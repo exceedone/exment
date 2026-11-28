@@ -170,10 +170,10 @@ class LookupEndpointsTest extends FeatureTestBase
     {
         $this->setFeatures(true);
         $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_USER2);
-        // the page of "no permission", without the form
-        $response = $this->get(admin_url('lookup_setting'));
+        // "no permission", without the form (as ajax: the page of "no permission" ends the process)
+        $response = $this->get(admin_url('lookup_setting'), static::AJAX);
         $this->assertStringNotContainsString('lookup_nta_app_id_new', strval($response->getContent()));
-        $this->post(admin_url('lookup_setting'), ['lookup_nta_app_id_new' => 'by-a-user']);
+        $this->post(admin_url('lookup_setting'), ['lookup_nta_app_id_new' => 'by-a-user'], static::AJAX);
         System::clearCache();
         $this->assertNull(System::lookup_nta_app_id());
     }
