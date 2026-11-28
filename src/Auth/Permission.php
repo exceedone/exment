@@ -313,6 +313,7 @@ class Permission
             case "api_keys":
             case "maintenance":
             case "scheduled_jobs":
+            case "mail_queue":
             case "api_rate_raises":
             case "sync":
                 if ($this->role_type == RoleType::SYSTEM) {

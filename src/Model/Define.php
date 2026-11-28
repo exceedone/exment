@@ -454,6 +454,10 @@ class Define
             'uri' => 'log_management',
             'icon' => 'fa-archive',
         ],
+        'mail_queue' => [
+            'uri' => 'mail_queue',
+            'icon' => 'fa-envelope',
+        ],
         'scheduled_jobs' => [
             'uri' => 'scheduled_jobs',
             'icon' => 'fa-clock-o',
