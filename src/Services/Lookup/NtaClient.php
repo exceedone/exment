@@ -121,8 +121,17 @@ class NtaClient
             }
             return [static::invoiceResult($number, $found)];
         });
-        /** @var array{found: bool, registered: bool, number: string, name: string, address: string, registration_date: string, disposal_date: string, expire_date: string} */
-        return $result[0];
+        $first = $result[0] ?? [];
+        return [
+            'found' => boolval($first['found'] ?? false),
+            'registered' => boolval($first['registered'] ?? false),
+            'number' => strval($first['number'] ?? $number),
+            'name' => strval($first['name'] ?? ''),
+            'address' => strval($first['address'] ?? ''),
+            'registration_date' => strval($first['registration_date'] ?? ''),
+            'disposal_date' => strval($first['disposal_date'] ?? ''),
+            'expire_date' => strval($first['expire_date'] ?? ''),
+        ];
     }
 
     /**
@@ -202,7 +211,8 @@ class NtaClient
     {
         $body = $response->body();
         if (!mb_check_encoding($body, 'UTF-8')) {
-            $body = mb_convert_encoding($body, 'UTF-8', 'SJIS-win');
+            $converted = mb_convert_encoding($body, 'UTF-8', 'SJIS-win');
+            $body = is_string($converted) ? $converted : '';
         }
         foreach (preg_split('/\r\n|\r|\n/', $body) ?: [] as $line) {
             $cells = str_getcsv($line, ',', '"', '');
@@ -234,7 +244,7 @@ class NtaClient
             throw new LookupException('failed', 'not the answer of the corporate number Web-API');
         }
         $items = [];
-        foreach ($xml->corporation as $corporation) {
+        foreach ($xml->corporation ?? [] as $corporation) {
             $text = function (string $name) use ($corporation): string {
                 return trim(strval($corporation->{$name} ?? ''));
             };

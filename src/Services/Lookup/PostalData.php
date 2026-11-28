@@ -170,7 +170,8 @@ class PostalData
                 $encoding = mb_check_encoding($line, 'UTF-8') ? 'UTF-8' : 'SJIS-win';
             }
             if ($encoding === 'SJIS-win') {
-                $line = mb_convert_encoding($line, 'UTF-8', 'SJIS-win');
+                $converted = mb_convert_encoding($line, 'UTF-8', 'SJIS-win');
+                $line = is_string($converted) ? $converted : '';
             }
             if (!mb_check_encoding($line, 'UTF-8')) {
                 throw new LookupException('invalid_data', "line $number is not Shift_JIS nor UTF-8");

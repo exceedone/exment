@@ -190,7 +190,7 @@ class LookupEndpointsTest extends FeatureTestBase
 
         $this->setFeatures(true);
         $attributes = LookupColumnOptions::fieldAttributes($column);
-        $this->assertSame(['prefecture' => 'pref', 'city' => 'city'], json_decode($attributes['data-exment-postal'], true), 'a name that is not one of a column is left out');
+        $this->assertSame(['prefecture' => 'pref', 'city' => 'city'], json_decode(strval($attributes['data-exment-postal'] ?? ''), true), 'a name that is not one of a column is left out');
         $this->assertArrayNotHasKey('data-exment-corporate', $attributes);
 
         // the company search: only with the application ID

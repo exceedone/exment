@@ -29,9 +29,9 @@ class InvoiceNumberRule implements Rule, DataAwareRule
      * @param array<mixed> $data
      * @return $this
      */
-    public function setData($data)
+    public function setData(array $data)
     {
-        $this->data = is_array($data) ? $data : [];
+        $this->data = $data;
         return $this;
     }
 

@@ -51,7 +51,7 @@ class LookupSettingController extends SystemSettingPageControllerBase
      */
     public function index(Request $request, Content $content)
     {
-        static::guard($request);
+        static::denyUnlessUsed($request);
         return parent::index($request, $content);
     }
 
@@ -60,14 +60,14 @@ class LookupSettingController extends SystemSettingPageControllerBase
      */
     public function post(Request $request)
     {
-        static::guard($request);
+        static::denyUnlessUsed($request);
         return parent::post($request);
     }
 
     /**
      * Not found while none of the features is used.
      */
-    protected static function guard(Request $request): void
+    protected static function denyUnlessUsed(Request $request): void
     {
         if (!Lookup::anyEnabled()) {
             throw new \Illuminate\Http\Exceptions\HttpResponseException(Features::deny(Lookup::POSTAL_FEATURE, $request));
@@ -108,7 +108,7 @@ class LookupSettingController extends SystemSettingPageControllerBase
         );
 
         // the API of Japan Post
-        $apiFilter = json_encode(['key' => 'lookup_postal_source', 'value' => [Lookup::SOURCE_JAPANPOST_API]]);
+        $apiFilter = strval(json_encode(['key' => 'lookup_postal_source', 'value' => [Lookup::SOURCE_JAPANPOST_API]]));
         $form->descriptionHtml(esc_html(exmtrans('lookup.setting.japanpost_help')))
             ->attribute(['data-filter' => $apiFilter]);
         $form->text('lookup_japanpost_client_id', exmtrans('lookup.setting.lookup_japanpost_client_id'))

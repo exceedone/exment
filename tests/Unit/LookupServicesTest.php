@@ -407,7 +407,7 @@ class LookupServicesTest extends UnitTestBase
             'limited' => [fn () => Http::response('', 403), 'limited'],
             'the ID refused' => [fn () => Http::response('', 404), 'rejected'],
             'too many' => [fn () => Http::response("180,検索結果件数が多いため結果をお返しできません。\r\n", 400), 'too_many'],
-            'a request refused' => [fn () => Http::response(mb_convert_encoding("101,商号又は名称にはUTF-8でエンコードして設定してください。\r\n", 'SJIS-win', 'UTF-8'), 400), 'invalid'],
+            'a request refused' => [fn () => Http::response(strval(mb_convert_encoding("101,商号又は名称にはUTF-8でエンコードして設定してください。\r\n", 'SJIS-win', 'UTF-8')), 400), 'invalid'],
             'a failure' => [fn () => Http::response('', 500), 'failed'],
             'not the answer' => [fn () => Http::response('<html></html>', 200), 'failed'],
             'not reached' => [fn () => throw new ConnectionException('cURL error 28: timed out for ' . static::HOUJIN . '/name?id=' . static::APP_ID), 'unreachable'],
