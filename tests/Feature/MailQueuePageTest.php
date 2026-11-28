@@ -422,11 +422,11 @@ class MailQueuePageTest extends FeatureTestBase
  */
 class MailQueueTestFailer implements FailedJobProviderInterface, CountableFailedJobProvider
 {
-    /** @var array<int, object> */
+    /** @var array<int, \stdClass> */
     public array $records;
 
     /**
-     * @param array<int, object> $records
+     * @param array<int, \stdClass> $records
      */
     public function __construct(array $records)
     {
