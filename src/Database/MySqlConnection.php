@@ -693,8 +693,8 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
      */
     protected function dropTablesNotInBackup(array $backupTables, bool $complete = true)
     {
+        // logged by Restore::execute(), after the log files of the backup are brought back
         if (!$complete) {
-            \Log::warning('Restore: the table definition of the backup is cut short (no "-- Dump completed"): the tables it does not have are kept, and their data is loaded into them.');
             return;
         }
 

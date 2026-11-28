@@ -114,10 +114,6 @@ class Restore
             // before anything is changed: every file to import has data, and the client connects
             \ExmentDB::checkRestore($this->diskService->tmpDiskItem()->dirFullPath());
             $this->definitionCutShort = $this->hasDefinitionCutShort();
-            if ($this->definitionCutShort) {
-                // the log of the run, the command and the history of the screen
-                $progress->warn(strval(exmtrans('backup.message.restore_definition_incomplete')));
-            }
 
             $result = 0;
 
@@ -163,6 +159,12 @@ class Restore
             if (!$this->rebuildViews()) {
                 $progress->error('the views could not be made after the database was restored');
                 $result = -1;
+            }
+
+            // the log of the run, the command and the history of the screen. Here: the log files
+            // of the backup replace the log (copyFiles())
+            if ($this->definitionCutShort) {
+                $progress->warn(strval(exmtrans('backup.message.restore_definition_incomplete')));
             }
 
             System::clearCache();
