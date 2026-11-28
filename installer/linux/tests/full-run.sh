@@ -100,7 +100,9 @@ owner=$(stat -c '%U' "$APP/storage")
 HOST=$(sed -n 's/^APP_URL=http:\/\///p' "$APP/.env")
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $HOST" http://127.0.0.1/)
 case "$code" in 200|301|302|303) pass "/ answers $code" ;; *) fail "/ answers $code" ;; esac
-final=$(curl -s -L -o /tmp/page.html -w '%{http_code} %{url_effective}' -H "Host: $HOST" http://127.0.0.1/)
+PREFIX=$(sed -n 's/^ADMIN_ROUTE_PREFIX=//p' "$APP/.env" | tr -d '"/')
+grep -q '^ADMIN_ROUTE_PREFIX=' "$APP/.env" || PREFIX='admin'
+final=$(curl -s -L -o /tmp/page.html -w '%{http_code} %{url_effective}' -H "Host: $HOST" "http://127.0.0.1/${PREFIX:+$PREFIX/}")
 case "$final" in
     200*install*) pass "the web installer opens: $final" ;;
     *) fail "the web installer does not open: $final"; head -c 2000 /tmp/page.html; echo ;;

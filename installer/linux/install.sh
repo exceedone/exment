@@ -104,6 +104,9 @@ end_step() {
 }
 
 changed() {
+    if [ "$DRY_RUN" = 1 ]; then
+        return 0
+    fi
     CHANGES+=("$1")
 }
 
@@ -277,7 +280,8 @@ ask() {
 # ------------------------------------------------------------------ services
 
 have_systemd() {
-    [ -d /run/systemd/system ]
+    # a dry run prints the commands of systemd (what a server runs)
+    [ "$DRY_RUN" = 1 ] || [ -d /run/systemd/system ]
 }
 
 # start a service now and at boot (without systemd, as in a container: start it now only)
@@ -857,13 +861,21 @@ step_tools() {
     if [ "$OS_FAMILY" = 'debian' ]; then
         export DEBIAN_FRONTEND=noninteractive
         run apt-get update -q
-        local tools=(ca-certificates curl unzip cron)
+        local tools=(ca-certificates unzip cron)
+        if ! have curl; then
+            tools+=(curl)
+        fi
         if [ "$NEED_PHP_REPO" = 1 ]; then
             tools+=(gnupg)
         fi
         run apt-get install -y -q --no-install-recommends "${tools[@]}"
     else
-        run dnf install -y -q curl ca-certificates unzip tar cronie
+        # RHEL has curl-minimal (it conflicts with the package curl)
+        local tools=(ca-certificates unzip tar cronie)
+        if ! have curl; then
+            tools+=(curl-minimal)
+        fi
+        run dnf install -y -q "${tools[@]}"
     fi
     changed "$(m 'installed the tools (curl, unzip, cron)' '道具を入れた（curl、unzip、cron）')"
     end_step
@@ -1379,11 +1391,13 @@ step_check() {
     begin_step 'Check that Exment answers' 'Exment が応えるか確かめる'
     local host=${DOMAIN:-$ADDRESS}
     run runuser -u "$WEB_USER" -- "$PHP_BIN" "$APP_DIR/artisan" --version
-    printf '    $ curl -s -o /dev/null -w %%{http_code} -H "Host: %s" http://127.0.0.1/\n' "$host"
+    # the pages of Exment (the installer until it is set up), under the prefix of the .env
+    local path="/${ADMIN_PREFIX:+$ADMIN_PREFIX/}install"
+    printf '    $ curl -s -o /dev/null -w %%{http_code} -H "Host: %s" http://127.0.0.1%s\n' "$host" "$path"
     if [ "$DRY_RUN" = 0 ]; then
         local code=''
         for _ in 1 2 3 4 5; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -H "Host: $host" http://127.0.0.1/ || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -H "Host: $host" "http://127.0.0.1$path" || true)
             case "$code" in
                 200|301|302|303) break ;;
             esac
@@ -1440,7 +1454,7 @@ print_done() {
     info "$(m 'Open:' '開く:')      $install_url"
     info "$(m '(it asks for the database, installs, and makes the first administrator)' '（データベースを聞き、インストールして、最初の管理者を作ります）')"
     say ''
-    info "URL:        $base/"
+    info "URL:        $base/${ADMIN_PREFIX:+$ADMIN_PREFIX/}"
     info "$(m 'Folder' 'フォルダー'):     $APP_DIR ($(m 'owner' '持ち主') $WEB_USER, .env 640)"
     if [ "$DB_KIND" = 'external' ]; then
         info "$(m 'Database' 'データベース'):   $DB_USER@$DB_HOST:$DB_PORT/$DB_NAME ($(m 'enter its password in the web installer' 'パスワードは Web インストーラーで入れます'))"
