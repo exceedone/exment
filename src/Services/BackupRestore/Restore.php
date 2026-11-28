@@ -132,6 +132,13 @@ class Restore
 
             $this->runRestoreRules('after');
 
+            // the data left out of a backup (Backup::DATA_EXCLUDED_TABLES) is imported again
+            try {
+                \Exceedone\Exment\Services\Lookup\PostalImporter::afterRestore();
+            } catch (\Throwable $e) {
+                $progress->error('the state of the postal code data was not reset: ' . $e->getMessage());
+            }
+
             // Everything cached so far describes rows that no longer exist, and the migrations
             // below read Exment's own models - clear before, and again after, so the caller
             // starts from a clean cache whichever way the migration step goes.

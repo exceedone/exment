@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\Lookup;
 
 use Exceedone\Exment\Model\System;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -23,6 +24,14 @@ use Illuminate\Support\Facades\Log;
 class PostalImporter
 {
     public const TABLE = 'postal_codes';
+
+    /** One import at a time (the schedule, the command, the button of the settings). */
+    public const LOCK = 'exment_lookup_postal_import';
+
+    /** While an import runs: when it began (the page of the settings shows it). */
+    public const RUNNING = 'exment_lookup_postal_import_running';
+
+    protected const LOCK_SECONDS = 3600;
 
     protected const CHUNK = 500;
 
@@ -95,6 +104,56 @@ class PostalImporter
      * @throws LookupException
      */
     public function import(array $files, string $sha, bool $checkRows): array
+    {
+        $lock = Cache::lock(static::LOCK, static::LOCK_SECONDS);
+        if (!$lock->get()) {
+            throw new LookupException('running');
+        }
+        Cache::put(static::RUNNING, now()->toDateTimeString(), static::LOCK_SECONDS);
+        try {
+            return $this->importLocked($files, $sha, $checkRows);
+        } finally {
+            Cache::forget(static::RUNNING);
+            $lock->release();
+        }
+    }
+
+    /**
+     * When the import that runs now began, null: none runs.
+     */
+    public static function runningSince(): ?string
+    {
+        $since = Cache::get(static::RUNNING);
+        return is_string($since) && $since !== '' ? $since : null;
+    }
+
+    /**
+     * After a restore: the data of the postal codes is not in a backup (Backup::backsUpData), only
+     * the table. The import kept in the settings is forgotten when its rows are not there, so that
+     * the page tells to import again (php artisan exment:postal-import).
+     */
+    public static function afterRestore(): void
+    {
+        if (!hasTable(static::TABLE)) {
+            return;
+        }
+        $importId = intval(System::lookup_postal_import_id());
+        if ($importId > 0 && DB::table(static::TABLE)->where('import_id', $importId)->exists()) {
+            return;
+        }
+        System::lookup_postal_import_id(null);
+        System::lookup_postal_rows(null);
+        System::lookup_postal_imported_at(null);
+        System::lookup_postal_sha256(null);
+        System::clearCache();
+    }
+
+    /**
+     * @param array<int, array{0: string, 1: int}> $files
+     * @return array{imported: bool, rows: int, offices: int, sha256: string}
+     * @throws LookupException
+     */
+    protected function importLocked(array $files, string $sha, bool $checkRows): array
     {
         $current = intval(System::lookup_postal_import_id());
         $importId = max($current, intval(DB::table(static::TABLE)->max('import_id'))) + 1;

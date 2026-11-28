@@ -443,6 +443,9 @@ return [
         'dump_options' => env('EXMENT_DB_DUMP_OPTIONS'),
         'restore_options' => env('EXMENT_DB_RESTORE_OPTIONS'),
         'def_file' => 'table_definition.sql',
+        // more tables whose rows are not in a backup (their definition is), separated by commas:
+        // data made again from elsewhere. The postal codes (postal_codes) are never in it.
+        'exclude_data_tables' => env('EXMENT_BACKUP_EXCLUDE_DATA_TABLES'),
     ],
 
     /*

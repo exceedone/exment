@@ -265,6 +265,7 @@ class RouteServiceProvider extends ServiceProvider
             // the postal code, the company search and the invoice number check (Services\Lookup)
             $router->get('lookup_setting', 'LookupSettingController@index');
             $router->post('lookup_setting', 'LookupSettingController@post');
+            $router->post('lookup_setting/import', 'LookupSettingController@import');
 
             // Tuning: what would make the site faster (ISS00414)
             $router->get('tuning', 'TuningController@index');

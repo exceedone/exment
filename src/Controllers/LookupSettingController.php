@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Lookup\Lookup;
+use Exceedone\Exment\Services\Lookup\PostalImporter;
 use Illuminate\Http\Request;
 
 /**
@@ -100,12 +101,33 @@ class LookupSettingController extends SystemSettingPageControllerBase
             ? exmtrans('lookup.setting.postal_not_imported')
             : exmtrans('lookup.setting.postal_imported', ['date' => $importedAt, 'rows' => number_format(intval(System::lookup_postal_rows()))]);
         $error = strval(System::lookup_postal_last_error());
+        $running = PostalImporter::runningSince();
+        $unavailable = static::importUnavailable();
+        $button = '<button type="button" class="btn btn-sm btn-primary" id="lookup_postal_import_now" data-url="' . esc_html(admin_url('lookup_setting/import')) . '"'
+            . ($unavailable === null ? '' : ' disabled') . '>' . esc_html(exmtrans('lookup.setting.import_now')) . '</button>';
         $form->descriptionHtml(
             '<p>' . esc_html($state) . '</p>'
             . ($error === '' ? '' : '<p class="text-danger">' . esc_html(exmtrans('lookup.setting.postal_last_error', ['error' => $error])) . '</p>')
+            . ($running === null ? '' : '<p class="text-info"><i class="fa fa-spinner fa-spin"></i> ' . esc_html(exmtrans('lookup.setting.import_running', ['time' => $running])) . '</p>')
+            . '<p>' . $button . ($unavailable === null ? '' : ' <span class="text-muted small">' . esc_html(static::unavailableText($unavailable)) . '</span>') . '</p>'
+            . '<p class="text-muted small">' . esc_html(exmtrans('lookup.setting.backup_note')) . '</p>'
             . '<p>' . esc_html(exmtrans('lookup.setting.postal_import_help')) . '</p>'
             . '<pre>php artisan exment:postal-import' . "\n" . 'php artisan exment:postal-import --file=/path/to/ken_all.zip</pre>'
         );
+        // the button asks by ajax, then the page is shown again (the state of the import)
+        \Admin::script(<<<'EOT'
+$('#lookup_postal_import_now').off('click').on('click', function () {
+    var $button = $(this);
+    $button.prop('disabled', true);
+    $.ajax({ url: $button.data('url'), method: 'POST', dataType: 'json', data: { _token: LA.token } })
+        .always(function (data) {
+            var json = (data && data.responseJSON) ? data.responseJSON : data;
+            var ok = !!(json && json.result === true);
+            toastr[ok ? 'success' : 'error']((json && json.message) || 'error');
+            setTimeout(function () { window.location.reload(); }, 1500);
+        });
+});
+EOT);
 
         // the API of Japan Post
         $apiFilter = strval(json_encode(['key' => 'lookup_postal_source', 'value' => [Lookup::SOURCE_JAPANPOST_API]]));
@@ -124,6 +146,80 @@ class LookupSettingController extends SystemSettingPageControllerBase
         $form->exmheader(exmtrans('lookup.setting.nta_header'))->hr();
         $form->descriptionHtml(esc_html(exmtrans('lookup.setting.nta_help')));
         $this->secretFields($form, 'lookup_nta_app_id', null);
+    }
+
+    /**
+     * Why "Import now" cannot start (null: it can): api (the API is used), off (the feature),
+     * running, demo.
+     */
+    public static function importUnavailable(): ?string
+    {
+        if (DemoMode::enabled()) {
+            return 'demo';
+        }
+        if (!Lookup::postalEnabled()) {
+            return 'off';
+        }
+        if (Lookup::postalSource() === Lookup::SOURCE_JAPANPOST_API) {
+            return 'api';
+        }
+        if (PostalImporter::runningSince() !== null) {
+            return 'running';
+        }
+        return null;
+    }
+
+    protected static function unavailableText(string $reason): string
+    {
+        return strval(exmtrans('lookup.setting.import_unavailable.' . $reason));
+    }
+
+    /**
+     * "Import now": the import of the command (php artisan exment:postal-import), started in the
+     * background when PHP may start a process, else run here. One at a time (PostalImporter::LOCK).
+     * Answers JSON (the button asks it by ajax).
+     */
+    public function import(Request $request): \Illuminate\Http\JsonResponse
+    {
+        static::denyUnlessUsed($request);
+        $reason = static::importUnavailable();
+        if ($reason !== null) {
+            return response()->json(['result' => false, 'message' => static::unavailableText($reason)], 409);
+        }
+        try {
+            $started = (static::$launcher ?? function (): bool {
+                return static::launch();
+            })();
+        } catch (\Throwable $ex) {
+            \Log::warning('[Exment] the postal code import was not started: ' . $ex->getMessage());
+            $started = false;
+        }
+        if (!$started) {
+            return response()->json(['result' => false, 'message' => exmtrans('lookup.setting.import_not_started')], 500);
+        }
+        return response()->json(['result' => true, 'message' => exmtrans('lookup.setting.import_started')]);
+    }
+
+    /** @var (\Closure(): bool)|null what starts the import (a test sets it) */
+    public static ?\Closure $launcher = null;
+
+    /**
+     * Start the import: in the background (the command), or here when PHP may not start a
+     * process (it waits for the end).
+     */
+    protected static function launch(): bool
+    {
+        if (\Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::processAvailable()) {
+            $php = \Exceedone\Exment\Services\SystemRequire\Tuning\CliPhp::path();
+            $command = $php . ' ' . escapeshellarg(base_path('artisan')) . ' exment:postal-import';
+            $line = windows_os()
+                ? 'start /b cmd /c "' . $command . ' > NUL 2>&1"'
+                : $command . ' > /dev/null 2>&1 &';
+            \Symfony\Component\Process\Process::fromShellCommandline($line, base_path(), null, null, null)->run();
+            return true;
+        }
+        @set_time_limit(0);
+        return \Artisan::call('exment:postal-import') === 0;
     }
 
     /**
