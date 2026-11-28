@@ -3353,6 +3353,16 @@
   }
 }
 
+.main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header {
+  background-color: #263544;
+  color: #fff;
+}
+.main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header > p,
+.main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header > p > small,
+.main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header > p > small * {
+  color: #fff;
+}
+
 .main-header .user-menu > .dropdown-menu > .user-body,
 .main-header .user-menu > .dropdown-menu > .user-footer {
   background-color: #eceff1;
