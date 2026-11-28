@@ -186,11 +186,12 @@ class LookupEndpointsTest extends FeatureTestBase
             'postal_target_city' => 'city',
             'postal_target_town' => 'town" onmouseover="x',
         ]]);
-        $this->assertSame([], LookupColumnOptions::fieldAttributes($column), 'the feature is off');
+        $off = LookupColumnOptions::fieldAttributes($column);
+        $this->assertSame([], $off, 'the feature is off');
 
         $this->setFeatures(true);
         $attributes = LookupColumnOptions::fieldAttributes($column);
-        $this->assertSame(['prefecture' => 'pref', 'city' => 'city'], json_decode(strval($attributes['data-exment-postal'] ?? ''), true), 'a name that is not one of a column is left out');
+        $this->assertSame(['prefecture' => 'pref', 'city' => 'city'], json_decode($attributes['data-exment-postal'], true), 'a name that is not one of a column is left out');
         $this->assertArrayNotHasKey('data-exment-corporate', $attributes);
 
         // the company search: only with the application ID

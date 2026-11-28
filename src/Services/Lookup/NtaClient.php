@@ -211,8 +211,7 @@ class NtaClient
     {
         $body = $response->body();
         if (!mb_check_encoding($body, 'UTF-8')) {
-            $converted = mb_convert_encoding($body, 'UTF-8', 'SJIS-win');
-            $body = is_string($converted) ? $converted : '';
+            $body = mb_convert_encoding($body, 'UTF-8', 'SJIS-win');
         }
         foreach (preg_split('/\r\n|\r|\n/', $body) ?: [] as $line) {
             $cells = str_getcsv($line, ',', '"', '');
