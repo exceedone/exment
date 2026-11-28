@@ -272,6 +272,19 @@ class BackupCoverageTest extends FeatureTestBase
             ->run();
     }
 
+    public function testTheDefinitionDumpLeavesOutTheViews(): void
+    {
+        // the fake mysqldump tells its --ignore-table arguments, then fails
+        $this->fakeMysqlBin("for a in \"\$@\"; do case \"\$a\" in --ignore-table=*) printf '[%s] ' \"\$a\" >&2;; esac; done\nexit 2");
+        $database = strval(config('database.connections.mysql.database'));
+
+        // the table definition is dumped first: without the views, which need the SHOW VIEW privilege
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->expectsOutputToContain("[--ignore-table={$database}.view_workflow_start] [--ignore-table={$database}.view_workflow_value_unions]")
+            ->assertExitCode(1)
+            ->run();
+    }
+
     public function testWithoutTheSslCaOfPdoNoTlsOptionIsGiven(): void
     {
         $this->fakeMysqlBin("for a in \"\$@\"; do printf '[%s] ' \"\$a\" >&2; done\nexit 2");
