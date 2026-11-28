@@ -73,6 +73,8 @@ class QueueStatus
     protected static function failer(): ?FailedJobProviderInterface
     {
         try {
+            // (a test or an application may bind another provider)
+            /** @var mixed $failer */
             $failer = app('queue.failer');
         } catch (\Throwable $e) {
             return null;

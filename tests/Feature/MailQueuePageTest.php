@@ -438,6 +438,9 @@ class MailQueueTestFailer implements FailedJobProviderInterface, CountableFailed
         return null;
     }
 
+    /**
+     * @return array<int, string>
+     */
     public function ids($queue = null)
     {
         return array_map(function ($record) {
@@ -445,6 +448,9 @@ class MailQueueTestFailer implements FailedJobProviderInterface, CountableFailed
         }, $this->records);
     }
 
+    /**
+     * @return array<int, \stdClass>
+     */
     public function all()
     {
         return $this->records;
