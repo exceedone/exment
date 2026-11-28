@@ -335,6 +335,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
             $def = path_join($dirFullPath, config('exment.backup_info.def_file'));
             if (\File::exists($def)) {
                 $backupTables = $this->getDefinitionTables($def);
+                $this->removeViewDefiners($def);
 
                 // a definition that did not load leaves the database half replaced: stopped here
                 static::importSqlFile($mysqlcmd, $def, $password);
@@ -363,6 +364,26 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         }
     }
 
+
+    /**
+     * Remove the DEFINER of the views in a backup table definition file.
+     *
+     * A backup of an older version has the views, with the user who made them as the DEFINER:
+     * a database user without SET_USER_ID (SUPER) cannot make a view of another user, and the
+     * restore stopped there. Without the DEFINER, the view is made by the user of the restore
+     * (and made again after the restore: Restore::rebuildViews()).
+     *
+     * @param string $def table definition file path
+     * @return void
+     */
+    protected function removeViewDefiners($def)
+    {
+        $contents = \File::get($def);
+        $removed = preg_replace('#^/\*!50013 DEFINER=.*\*/\h*\R#m', '', $contents);
+        if (is_string($removed) && $removed !== $contents) {
+            \File::put($def, $removed);
+        }
+    }
 
     /**
      * Get the table names a backup table definition file creates.
