@@ -306,8 +306,9 @@ class FeaturePacks
                             ->where('form_column_type', FormColumnType::COLUMN)->where('form_column_target_id', $column->id)->exists()) {
                             continue;
                         }
-                        // the last of the block (the model sorts by its order)
-                        $last = CustomFormColumn::query()->where('custom_form_block_id', $block->id)->orderBy('id')->get()->last();
+                        // the last of the block
+                        $maxOrder = CustomFormColumn::query()->where('custom_form_block_id', $block->id)->max('order');
+                        $last = isset($maxOrder) ? CustomFormColumn::query()->where('custom_form_block_id', $block->id)->where('order', $maxOrder)->orderByDesc('id')->first() : null;
                         $formColumn = new CustomFormColumn();
                         $formColumn->custom_form_block_id = $block->id;
                         $formColumn->form_column_type = FormColumnType::COLUMN;

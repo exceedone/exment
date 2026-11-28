@@ -568,7 +568,7 @@ class SalesFeatureTest extends FeatureTestBase
         FeaturePacks::turnOn(Features::SALES);
 
         foreach (static::COLUMNS_731 as $name => $type) {
-            [$table, $column] = explode('.', $name);
+            [$table, $column] = explode('.', strval($name));
             $this->assertSame($type, CustomColumn::getEloquent($column, CustomTable::getEloquent($table))?->column_type, $name);
         }
         $activity = CustomTable::getEloquent('sales_activity');
@@ -592,7 +592,7 @@ class SalesFeatureTest extends FeatureTestBase
         FeaturePacks::turnOn(Features::SALES);
         // as 7.3.0 made it
         foreach (array_keys(static::COLUMNS_731) as $name) {
-            [$table, $column] = explode('.', $name);
+            [$table, $column] = explode('.', strval($name));
             $this->removeColumn($table, $column);
         }
         System::clearCache();
@@ -618,7 +618,7 @@ class SalesFeatureTest extends FeatureTestBase
         $expected = array_values(array_diff(array_keys(static::COLUMNS_731), ['sales_deal.won_date']));
         $this->assertEqualsCanonicalizing($expected, $made);
         foreach (static::COLUMNS_731 as $name => $type) {
-            [$table, $column] = explode('.', $name);
+            [$table, $column] = explode('.', strval($name));
             $this->assertSame($name === 'sales_deal.won_date' ? 'text' : $type, CustomColumn::getEloquent($column, CustomTable::getEloquent($table))?->column_type, $name);
         }
         $this->assertSame(1, CustomColumn::query()->where('custom_table_id', $deal->id)->where('column_name', 'won_date')->count());
