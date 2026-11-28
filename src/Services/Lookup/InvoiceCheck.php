@@ -1,0 +1,103 @@
+<?php
+
+namespace Exceedone\Exment\Services\Lookup;
+
+use Exceedone\Exment\Model\CustomColumn;
+
+/**
+ * The check of an invoice registration number when the data is saved (the option of a text
+ * column, while the feature is used; Validator\InvoiceNumberRule):
+ *
+ * - the form: "T" and 13 digits
+ * - registered now (the Web-API of the invoice issuer publication site), not cancelled nor ended
+ * - registered as the name of the record (a column of the same table, when it is chosen): the
+ *   width, the spaces and "（株）" / "株式会社" do not count
+ *
+ * A problem found is "certain"; a check that could not be made (no application ID, the Web-API
+ * did not answer) is not, and it never stops a save. The check digit is the one of the corporate
+ * number for a company: when the Web-API cannot be asked, a wrong one is a warning only (the
+ * numbers of the sole proprietors are other numbers, the Web-API decides for them).
+ */
+class InvoiceCheck
+{
+    /** @var array<string, bool> the warnings already shown in this request */
+    protected static array $warned = [];
+
+    /**
+     * The problem of a number (its message, and whether it is certain); null: none.
+     *
+     * @return array{0: string, 1: bool}|null
+     */
+    public static function check(string $value, ?string $name = null, ?NtaClient $client = null): ?array
+    {
+        if (!Lookup::invoiceEnabled()) {
+            return null;
+        }
+        $number = Lookup::normalizeInvoiceNumber($value);
+        if ($number === null) {
+            return [strval(exmtrans('lookup.invoice.invalid_format')), true];
+        }
+        try {
+            $client = $client ?? NtaClient::fromSettings();
+            $result = $client->checkInvoice($number);
+        } catch (LookupException $ex) {
+            // not asked: the check digit only (a number of a sole proprietor may have another one)
+            if (!Lookup::invoiceCheckDigitOk($number)) {
+                return [strval(exmtrans('lookup.invoice.check_digit', ['number' => $number])), false];
+            }
+            return [strval(exmtrans('lookup.invoice.not_checked', ['reason' => Lookup::errorMessage($ex)])), false];
+        }
+        if (!$result['found']) {
+            return [strval(exmtrans('lookup.invoice.not_found', ['number' => $number])), true];
+        }
+        if (!$result['registered']) {
+            $date = $result['disposal_date'] !== '' ? $result['disposal_date'] : $result['expire_date'];
+            return [strval(exmtrans('lookup.invoice.not_registered', ['number' => $number, 'date' => $date])), true];
+        }
+        if (!is_nullorempty($name) && !static::sameName(strval($name), $result['name'])) {
+            return [strval(exmtrans('lookup.invoice.name_mismatch', ['number' => $number, 'name' => $result['name']])), true];
+        }
+        return null;
+    }
+
+    /**
+     * Whether two names are the one of the same company (one in the other, after the width,
+     * the spaces and the kind written short made the same).
+     */
+    public static function sameName(string $a, string $b): bool
+    {
+        $a = Lookup::comparableName($a);
+        $b = Lookup::comparableName($b);
+        if ($a === '' || $b === '') {
+            return true;
+        }
+        return $a === $b || str_contains($a, $b) || str_contains($b, $a);
+    }
+
+    public static function blocks(CustomColumn $column): bool
+    {
+        return $column->getOption('invoice_check_mode') === Lookup::INVOICE_MODE_BLOCK;
+    }
+
+    /**
+     * A warning shown with the page after the save (once a request for a message).
+     */
+    public static function warn(CustomColumn $column, string $message): void
+    {
+        $text = strval($column->column_view_name) . ': ' . $message;
+        if (array_key_exists($text, static::$warned)) {
+            return;
+        }
+        static::$warned[$text] = true;
+        try {
+            admin_toastr($text, 'warning', ['timeOut' => 15000]);
+        } catch (\Throwable $ex) {
+            // without a session (the API, the console): nothing is shown
+        }
+    }
+
+    public static function reset(): void
+    {
+        static::$warned = [];
+    }
+}

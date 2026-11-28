@@ -1,0 +1,32 @@
+{
+  "lastUpdateDate": "2026-11-27",
+  "count": "1",
+  "divideNumber": "1",
+  "divideSize": "1",
+  "announcement": [{
+    "sequenceNumber": "1",
+    "registratedNumber": "T3040001999901",
+    "process": "04",
+    "correct": "0",
+    "kind": "2",
+    "country": "1",
+    "latest": "1",
+    "registrationDate": "2023-10-01",
+    "updateDate": "2026-09-30",
+    "disposalDate": "2026-09-30",
+    "expireDate": "",
+    "address": "千葉県船橋市本町１丁目１番１号",
+    "addressPrefectureCode": "12",
+    "addressCityCode": "204",
+    "addressRequest": "",
+    "addressRequestPrefectureCode": "",
+    "addressRequestCityCode": "",
+    "kana": "",
+    "name": "国税商事有限会社",
+    "addressInside": "",
+    "addressInsidePrefectureCode": "",
+    "addressInsideCityCode": "",
+    "tradeName": "",
+    "popularName_previousName": ""
+  }]
+}

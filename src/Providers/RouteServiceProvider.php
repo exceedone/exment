@@ -262,6 +262,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('mail_oauth_setting', 'MailOAuthSettingController@post');
             $router->get('mail_oauth_setting/google', 'MailOAuthSettingController@connectGoogle');
             $router->get('mail_oauth_setting/google/callback', 'MailOAuthSettingController@googleCallback');
+            // the postal code, the company search and the invoice number check (Services\Lookup)
+            $router->get('lookup_setting', 'LookupSettingController@index');
+            $router->post('lookup_setting', 'LookupSettingController@post');
 
             // Tuning: what would make the site faster (ISS00414)
             $router->get('tuning', 'TuningController@index');
@@ -661,6 +664,11 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('webapi/mention/users', 'MentionController@users');
             // the log of the browsers (ISS02904): at most a sending a second a user
             $router->post('webapi/browser_log', 'BrowserLogController@store')->middleware('throttle:60,1');
+            // the postal code and the company search of the forms (Services\Lookup): a few a minute a user
+            $lookupThrottle = 'throttle:' . max(1, intval(config('exment.lookup.per_minute', 30))) . ',1';
+            $router->get('webapi/postal_lookup/code', 'LookupController@postalCode')->middleware($lookupThrottle);
+            $router->get('webapi/postal_lookup/address', 'LookupController@postalAddress')->middleware($lookupThrottle);
+            $router->get('webapi/corporate_lookup/search', 'LookupController@corporate')->middleware($lookupThrottle);
 
             $router->get("webapi/{tableKey}/cellstylepreset", 'CellStylePresetController@presets');
             $router->get("webapi/{tableKey}/cellstylepreset/modal", 'CellStylePresetController@modal');

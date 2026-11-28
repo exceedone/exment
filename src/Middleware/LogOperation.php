@@ -205,6 +205,11 @@ class LogOperation extends BaseLogOperation
             'system_mail_oauth_client_secret',
             // the refresh token of the mailbox (Google): whoever has it sends mail as the mailbox
             'system_mail_oauth_refresh_token',
+            // the secret of the Japan Post API and the application ID of the National Tax Agency
+            'lookup_japanpost_secret_key',
+            'lookup_japanpost_secret_key_new',
+            'lookup_nta_app_id',
+            'lookup_nta_app_id_new',
         ];
     }
 

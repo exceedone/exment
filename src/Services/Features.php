@@ -270,6 +270,30 @@ class Features
             'pack' => 'sales_pack',
             'who' => false,
         ]);
+        // the postal code to the address (Services\Lookup): the option of a text column, the data of
+        // Japan Post kept on the server (or its API). Off until it is turned on
+        $core[Lookup\Lookup::POSTAL_FEATURE] = static::definition([
+            'label' => 'exment::exment.lookup.features.postal',
+            'description' => 'exment::exment.lookup.features.postal_help',
+            'api' => ['postal_lookup'],
+            'manual' => 'lookup',
+        ]);
+        // the search of a company by its name or its corporate number (the Web-API of the National
+        // Tax Agency): the name typed leaves the site, so it is off until it is turned on
+        $core[Lookup\Lookup::CORPORATE_FEATURE] = static::definition([
+            'label' => 'exment::exment.lookup.features.corporate',
+            'description' => 'exment::exment.lookup.features.corporate_help',
+            'api' => ['corporate_lookup'],
+            'manual' => 'lookup',
+        ]);
+        // the check of an invoice registration number when the data is saved (the Web-API of the
+        // National Tax Agency): off until it is turned on
+        $core[Lookup\Lookup::INVOICE_FEATURE] = static::definition([
+            'label' => 'exment::exment.lookup.features.invoice',
+            'description' => 'exment::exment.lookup.features.invoice_help',
+            'manual' => 'lookup',
+            'who' => false,
+        ]);
         // the advice is about the server (php.ini, .env): a SaaS keeps it from the tenants
         // with EXMENT_FEATURES_LOCKED=tuning (ISS00428)
         $core[static::TUNING] = static::definition([
