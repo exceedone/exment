@@ -122,9 +122,9 @@ class NotifyTarget
         return is_nullorempty($this->chatwork_id) ? null : strval($this->chatwork_id);
     }
 
-    public function name(): ?string
+    public function name(): string
     {
-        return is_null($this->name) ? null : strval($this->name);
+        return strval($this->name);
     }
 
 

@@ -36,6 +36,9 @@ class ChatworkNotifyTest extends UnitTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->initAllTest();
+        // the bells are read as the administrator (they go to the system administrators)
+        $this->be(LoginUser::find(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         config([
             'exment.chatwork.api_url' => static::API,
             // the fake host does not resolve: allowed by name, as an administrator allows a host

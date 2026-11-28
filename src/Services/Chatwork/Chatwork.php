@@ -137,7 +137,7 @@ class Chatwork
         $text = static::escape(static::plainText($body));
         $room = static::MAX_BODY - mb_strlen($open) - mb_strlen($close);
         if (mb_strlen($text) > $room) {
-            $text = mb_substr($text, 0, max(0, $room - 1)) . '…';
+            $text = mb_substr($text, 0, intval(max(0, $room - 1))) . '…';
         }
         if ($text === '' && $title === '') {
             $text = '-';
