@@ -161,7 +161,12 @@ web() {
     # web METHOD PATH [curl args...]: the page into /tmp/page.html; prints "code url"
     local method=$1 path=$2
     shift 2
-    curl -s -L -b "$JAR" -c "$JAR" -H "Host: $HOST" -X "$method" -o /tmp/page.html -w '%{http_code} %{url_effective}' "$@" "http://127.0.0.1$path"
+    # the address of the site itself (its cookies belong to it)
+    # a POST is sent by its data (-X would POST again after the redirect too)
+    if [ "$method" = 'POST' ]; then
+        set -- --data-urlencode 'exment_test=1' "$@"
+    fi
+    curl -s -L -b "$JAR" -c "$JAR" -o /tmp/page.html -w '%{http_code} %{url_effective}' "$@" "http://$HOST$path"
 }
 csrf() {
     sed -n 's/.*name="_token" value="\([^"]*\)".*/\1/p' /tmp/page.html | head -n 1
