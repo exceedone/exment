@@ -477,7 +477,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
 
     /**
      * The first INSERT of a data file of mysqldump: its columns (when it names them), and the
-     * number of the values of its first row.
+     * number of the values of its first row. The rows may be on lines of their own (MariaDB).
      *
      * @param string $path
      * @return array{columns: array<string>|null, count: int}|bool true: no INSERT, false: not read
@@ -488,59 +488,79 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         if ($handle === false) {
             return false;
         }
-        $found = false;
+
         try {
-            while (($line = fgets($handle)) !== false) {
-                if (preg_match('/^INSERT INTO `(?:[^`]|``)+`\s*(?:\(([^)]*)\)\s*)?VALUES\s*\(/i', $line, $match, PREG_OFFSET_CAPTURE)) {
-                    $found = true;
+            // the INSERT: from its line to "VALUES ("
+            $text = null;
+            while (($read = fgets($handle)) !== false) {
+                if (is_null($text) && stripos($read, 'INSERT INTO ') !== 0) {
+                    continue;
+                }
+                $text = strval($text) . $read;
+                if (preg_match('/^INSERT INTO `(?:[^`]|``)+`\s*(?:\(([^)]*)\)\s*)?VALUES\s*\(/is', $text, $match)) {
                     break;
                 }
+                // not an INSERT mysqldump writes
+                if (strlen($text) > 65536) {
+                    return false;
+                }
             }
+            if (is_null($text)) {
+                return true;
+            }
+            if (!isset($match[0])) {
+                return false;
+            }
+
+            $columns = null;
+            if (isset($match[1]) && $match[1] !== '') {
+                preg_match_all('/`((?:[^`]|``)+)`/', $match[1], $names);
+                $columns = array_map(function ($name) {
+                    return strtolower(str_replace('``', '`', $name));
+                }, $names[1]);
+            }
+
+            // the values of the first row: the commas outside of the strings and of the brackets
+            $count = 1;
+            $depth = 1;
+            $quote = null;
+            $escaped = false;
+            $chunk = substr($text, strlen($match[0]));
+            do {
+                $length = strlen($chunk);
+                for ($i = 0; $i < $length; $i++) {
+                    $char = $chunk[$i];
+                    if ($escaped) {
+                        $escaped = false;
+                        continue;
+                    }
+                    if (!is_null($quote)) {
+                        if ($char === '\\') {
+                            $escaped = true;
+                        } elseif ($char === $quote) {
+                            $quote = null;
+                        }
+                        continue;
+                    }
+                    if ($char === "'" || $char === '"') {
+                        $quote = $char;
+                    } elseif ($char === '(') {
+                        $depth++;
+                    } elseif ($char === ')') {
+                        if (--$depth === 0) {
+                            return ['columns' => $columns, 'count' => $count];
+                        }
+                    } elseif ($char === ',' && $depth === 1) {
+                        $count++;
+                    }
+                }
+            } while (($chunk = fgets($handle)) !== false);
+
+            // the row does not end
+            return false;
         } finally {
             fclose($handle);
         }
-        if (!$found || $line === false || !isset($match)) {
-            return true;
-        }
-
-        $columns = null;
-        if (isset($match[1]) && $match[1][1] >= 0) {
-            preg_match_all('/`((?:[^`]|``)+)`/', $match[1][0], $names);
-            $columns = array_map(function ($name) {
-                return strtolower(str_replace('``', '`', $name));
-            }, $names[1]);
-        }
-
-        // the values of the first row: the commas outside of the strings and of the brackets
-        $count = 1;
-        $depth = 1;
-        $quote = null;
-        $length = strlen($line);
-        for ($i = strlen($match[0][0]); $i < $length; $i++) {
-            $char = $line[$i];
-            if (!is_null($quote)) {
-                if ($char === '\\') {
-                    $i++;
-                } elseif ($char === $quote) {
-                    $quote = null;
-                }
-                continue;
-            }
-            if ($char === "'" || $char === '"') {
-                $quote = $char;
-            } elseif ($char === '(') {
-                $depth++;
-            } elseif ($char === ')') {
-                if (--$depth === 0) {
-                    return ['columns' => $columns, 'count' => $count];
-                }
-            } elseif ($char === ',' && $depth === 1) {
-                $count++;
-            }
-        }
-
-        // the row does not end on the line
-        return false;
     }
 
     /**
