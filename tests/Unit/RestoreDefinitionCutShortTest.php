@@ -89,6 +89,13 @@ class RestoreDefinitionCutShortTest extends UnitTestBase
         $dir = $this->folder(['workflow_values.sql' => str_replace('),(2,NULL)', ',NULL),(2,NULL)', $insert)]);
         $this->assertCutShortRefused($dir, 'workflow_values');
 
+        // the rows on lines of their own (mysqldump of MariaDB)
+        $lines = 'INSERT INTO `workflow_values` VALUES' . "\n(" . implode(',', $values) . "),\n(2,NULL);\n";
+        $dir = $this->folder(['workflow_values.sql' => $lines]);
+        $this->callConnection('checkTablesNotInDefinition', [$dir, $dir . '/table_definition.sql']);
+        $dir = $this->folder(['workflow_values.sql' => str_replace("),\n(2,NULL)", ",NULL),\n(2,NULL)", $lines)]);
+        $this->assertCutShortRefused($dir, 'workflow_values');
+
         // a table the database does not have
         $dir = $this->folder(['workflow_noview_missing.sql' => "INSERT INTO `workflow_noview_missing` VALUES (1);\n"]);
         $this->assertCutShortRefused($dir, 'workflow_noview_missing');
