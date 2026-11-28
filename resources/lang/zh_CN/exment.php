@@ -294,7 +294,14 @@ return [
             'database' => '数据库',
             'username' => '用户名',
             'password' => '密码',
+            'password_set' => '已设置密码：留空则保持不变',
         ],
+        'setup_token' => [
+            'label' => '设置令牌',
+            'help' => '服务器安装程序写入的令牌（在服务器上：sudo cat /root/exment-setup-token.txt）。',
+            'wrong' => '设置令牌不正确。',
+        ],
+
         'system_require' => [
             'header' => '检查系统要求',
         ],

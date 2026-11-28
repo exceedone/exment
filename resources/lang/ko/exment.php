@@ -294,7 +294,14 @@ return [
             'database' => '데이터베이스',
             'username' => '사용자 이름',
             'password' => '비밀번호',
+            'password_set' => '비밀번호가 설정되어 있습니다. 유지하려면 비워 두십시오',
         ],
+        'setup_token' => [
+            'label' => '설정 토큰',
+            'help' => '서버의 설치 프로그램이 기록한 토큰입니다(서버에서: sudo cat /root/exment-setup-token.txt).',
+            'wrong' => '설정 토큰이 올바르지 않습니다.',
+        ],
+
         'system_require' => [
             'header' => '시스템 요구 사항 확인',
         ],

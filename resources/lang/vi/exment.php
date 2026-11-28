@@ -294,7 +294,14 @@ return [
             'database' => 'Cơ sở dữ liệu',
             'username' => 'Tên người dùng',
             'password' => 'Mật khẩu',
+            'password_set' => 'Đã đặt mật khẩu: để trống để giữ nguyên',
         ],
+        'setup_token' => [
+            'label' => 'Mã thiết lập',
+            'help' => 'Mã do trình cài đặt của máy chủ ghi ra (trên máy chủ: sudo cat /root/exment-setup-token.txt).',
+            'wrong' => 'Mã thiết lập không đúng.',
+        ],
+
         'system_require' => [
             'header' => 'Kiểm tra yêu cầu hệ thống',
         ],

@@ -294,7 +294,14 @@ return [
             'database' => 'Datenbank',
             'username' => 'Benutzername',
             'password' => 'Passwort',
+            'password_set' => 'Ein Passwort ist gesetzt: leer lassen, um es zu behalten',
         ],
+        'setup_token' => [
+            'label' => 'Setup-Token',
+            'help' => 'Das Token, das das Installationsprogramm des Servers geschrieben hat (auf dem Server: sudo cat /root/exment-setup-token.txt).',
+            'wrong' => 'Das Setup-Token ist nicht richtig.',
+        ],
+
         'system_require' => [
             'header' => 'Systemanforderungen prüfen',
         ],

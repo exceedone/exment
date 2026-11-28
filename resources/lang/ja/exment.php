@@ -301,6 +301,13 @@ return [
             'database' => 'データベース',
             'username' => 'ユーザー名',
             'password' => 'パスワード',
+            'password_set' => 'パスワードは設定済みです。変えないときは空のままにしてください',
+        ],
+
+        'setup_token' => [
+            'label' => 'セットアップ用のトークン',
+            'help' => 'サーバーのインストーラーが書いたトークンです（サーバーで sudo cat /root/exment-setup-token.txt）。',
+            'wrong' => 'セットアップ用のトークンが違います。',
         ],
 
         'system_require' => [

@@ -301,6 +301,13 @@ return [
             'database' => 'Database',
             'username' => 'User Name',
             'password' => 'Password',
+            'password_set' => 'A password is set: leave this empty to keep it',
+        ],
+
+        'setup_token' => [
+            'label' => 'Setup token',
+            'help' => 'The token the installer of the server wrote (on the server: sudo cat /root/exment-setup-token.txt).',
+            'wrong' => 'The setup token is not right.',
         ],
 
         'system_require' => [
