@@ -60,8 +60,12 @@ class PluginBootGuard
                 ? get_class($error) . ': ' . $error->getMessage() . ' at ' . static::relativePath($error->getFile()) . ':' . $error->getLine()
                 : strval($error);
 
+            // a file of the plugin that cannot be read (a ParseError) fails the same way in each
+            // step that loads the plugin: it is logged once for the plugin, not once for each step
+            $keyStep = $error instanceof \CompileError ? '*' : $step;
+
             // a long process (a queue worker) logs it again after the time too
-            $key = static::cacheKey($name, $step, $reason);
+            $key = static::cacheKey($name, $keyStep, $reason);
             if (isset(static::$logged[$key]) && time() - static::$logged[$key] < static::LOG_SECONDS) {
                 return;
             }
