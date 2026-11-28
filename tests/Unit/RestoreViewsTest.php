@@ -65,6 +65,35 @@ class RestoreViewsTest extends UnitTestBase
         }
     }
 
+    public function testTheDefinersOfTheViewsOfAnOlderBackupAreRemoved(): void
+    {
+        // the views as mysqldump writes them (a backup of an older version)
+        $def = tempnam(sys_get_temp_dir(), 'exment_def');
+        file_put_contents($def, implode("\n", [
+            'CREATE TABLE `workflows` (',
+            '  `id` int(10) unsigned NOT NULL AUTO_INCREMENT',
+            ');',
+            '/*!50001 DROP VIEW IF EXISTS `view_workflow_start`*/;',
+            '/*!50001 CREATE ALGORITHM=UNDEFINED */',
+            '/*!50013 DEFINER=`another_user`@`%` SQL SECURITY DEFINER */',
+            '/*!50001 VIEW `view_workflow_start` AS select 1 AS `workflow_id` */;',
+            '',
+        ]));
+
+        try {
+            $reflection = new \ReflectionMethod(MySqlConnection::class, 'removeViewDefiners');
+            $reflection->setAccessible(true);
+            $reflection->invoke(\DB::connection(), $def);
+            $contents = strval(file_get_contents($def));
+        } finally {
+            unlink($def);
+        }
+
+        $this->assertStringNotContainsString('DEFINER', $contents);
+        $this->assertStringContainsString("/*!50001 CREATE ALGORITHM=UNDEFINED */\n/*!50001 VIEW `view_workflow_start` AS select 1 AS `workflow_id` */;", $contents);
+        $this->assertStringContainsString('CREATE TABLE `workflows` (', $contents);
+    }
+
     public function testARestoreMakesTheViewsAfterMigrate(): void
     {
         $this->fakeMysqlBin();
