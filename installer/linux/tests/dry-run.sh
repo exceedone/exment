@@ -136,6 +136,8 @@ expect 1 'system folder' --dry-run --non-interactive --dir /etc/exment
 expect 1 'folder on the top' --dry-run --non-interactive --dir /exment
 expect 1 'folder with ..' --dry-run --non-interactive --dir /var/www/../etc
 expect 1 'bad database name' --dry-run --non-interactive --db-name 'a;b'
+expect 1 '--lock without an Exment' --lock --dry-run
+has '--lock: no Exment' 'There is no Exment'
 expect 1 'no terminal, no --non-interactive' --domain example.com --email admin@example.com
 has 'says how to run without a terminal' '--non-interactive'
 

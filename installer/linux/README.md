@@ -18,25 +18,37 @@ Use a new server, with 2 GB of memory or more and 3 GB of free disk space.
 With a domain that already points to this server (HTTPS with Let's Encrypt):
 
 ```sh
-curl -fsSL https://exment.net/install.sh | sudo bash -s -- --domain example.com --email admin@example.com
+curl -fsSL https://exment.net/downloads/install.sh | sudo bash -s -- --domain example.com --email admin@example.com
 ```
 
 Without a domain (http on the IP address, for a test or a closed network):
 
 ```sh
-curl -fsSL https://exment.net/install.sh | sudo bash
+curl -fsSL https://exment.net/downloads/install.sh | sudo bash
 ```
 
 The safer way: download it, read it, look at the plan, then run it:
 
 ```sh
-curl -fsSLo exment-install.sh https://exment.net/install.sh
-less exment-install.sh
-sudo bash exment-install.sh --dry-run
-sudo bash exment-install.sh --domain example.com --email admin@example.com
+curl -fsSLO https://exment.net/downloads/install.sh
+curl -fsSLO https://exment.net/downloads/install.sh.sha256
+sha256sum -c install.sh.sha256
+less install.sh
+sudo bash install.sh --dry-run
+sudo bash install.sh --domain example.com --email admin@example.com
 ```
 
-At the end it prints the URL. Open `<URL>/admin/install` (or `<URL>/install` when the prefix of the admin pages is empty) and follow the web installer. Do it soon: until it is done, anyone who opens the URL can set up the site.
+`install.sh.sha256` has the line `<sha256>  install.sh`; `sha256sum -c` prints `install.sh: OK` when the download is the published script.
+
+At the end it prints the URL. Open `<URL>/admin/install` (or `<URL>/install` when the prefix of the admin pages is empty) and follow the web installer. Its first page asks for the setup token (Exment 7.3 and later): `sudo cat /root/exment-setup-token.txt`. Its database page shows the host, the name and the user; the password is in `/root/exment-db.txt`. Do it soon.
+
+When the web installer is done, close the setup:
+
+```sh
+sudo bash install.sh --lock
+```
+
+It makes `.env` 640, takes back the write access of php-fpm to the code, and deletes the token file.
 
 ### What it does
 
@@ -50,7 +62,13 @@ At the end it prints the URL. Open `<URL>/admin/install` (or `<URL>/install` whe
    - `mariadb` (default; MariaDB 10.11) or `mysql` (default on Ubuntu 22.04, whose MariaDB is 10.6): installed on this server, listening on 127.0.0.1 only. A database `exment` (utf8mb4) and a user `exment` with rights on it only are made; the password is generated and written to `/root/exment-db.txt` (mode 600, root only). It is never printed.
    - `external`: a database on another server, made beforehand. Nothing is installed or changed there.
 6. Downloads the zip of the release, checks its size and sha256, checks that every entry is inside `exment/` (no `..`, no links), and unpacks it into the folder (`/var/www/exment`).
-7. Writes `.env`: a new `APP_KEY`, `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, and the database without its password (the web installer shows the host, the name and the user; enter the password there, from `/root/exment-db.txt`). The files belong to the user of php-fpm (`www-data`, or `apache` on the RHEL family); `.env` is 640. With SELinux on, the files are labeled for the web server.
+7. Writes `.env`: a new `APP_KEY`, `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, and the database without its password (the web installer shows the host, the name and the user; enter the password there, from `/root/exment-db.txt`). A one-time setup token is generated: the token goes to `/root/exment-setup-token.txt` (600, root only), its sha256 to `.env` (`EXMENT_SETUP_TOKEN_SHA256`). From Exment 7.3, the web installer asks for it before the database step, so that who only knows the URL cannot set up the site; older releases ignore it.
+
+   Owner and permissions:
+   - the code belongs to root, with the group of php-fpm (`www-data`, or `apache` on the RHEL family): 755 / 644, not writable by php-fpm. Updates of Exment are done as root (composer).
+   - `storage/` and `bootstrap/cache/` belong to the user of php-fpm (775 / 664).
+   - while the web installer runs: `.env` is 660 (root, group of php-fpm), and the folders the web installer publishes its files to (`public/`, `resources/lang/`, `resources/views/vendor/`, `app/Exment/`, `app/Admin/`) are writable by the group. `--lock` closes them and makes `.env` 640. To change `.env` from Exment later (as when restoring a backup from the web), make it 660 for that time.
+   - With SELinux on, the files are labeled for the web server (`storage/`, `bootstrap/cache/` and `.env` writable; the folders of the setup until `--lock`).
 8. Writes a server block of its own for nginx (`/etc/nginx/sites-available/exment.conf` and its link, or `/etc/nginx/conf.d/exment.conf`). Other sites are not touched. Only `index.php` runs; hidden files are closed. On Ubuntu, when nginx was installed just now, its welcome page is turned off (the link `sites-enabled/default`).
 9. Opens http (and https) in firewalld or ufw when one of them is on.
 10. Writes `/etc/cron.d/exment` for `php artisan schedule:run` every minute.
@@ -75,6 +93,7 @@ When a step fails, it stops and prints the step, what was done before it, what w
 | `--dry-run` | print the plan only; change nothing |
 | `--non-interactive` | ask nothing; a missing option is an error |
 | `--yes` | do not ask "continue?" |
+| `--lock` | after the web installer: `.env` 640, the code not writable by php-fpm, the token file deleted (with `--dir` when not `/var/www/exment`) |
 
 Without `--non-interactive`, it asks on the terminal for what is missing (the domain, the database on another server) and before it changes anything.
 
@@ -83,9 +102,14 @@ Without `--non-interactive`, it asks on the terminal for what is missing (the do
 `installer/linux/tests/` (run by `.github/workflows/installer.yml`):
 
 - `dry-run.sh`: the plan and the checks of the options, in containers of Ubuntu 22.04 / 24.04, Rocky Linux 9 and AlmaLinux 9; the dry runs must change nothing.
-- `full-run.sh`: a real run in a throwaway container (Ubuntu without systemd; AlmaLinux 9 with systemd), then checks: the web installer opens, `.env` is 640, the password is in the root-only file only, the database user connects, a second run is refused. Never run it on a real server.
+- `full-run.sh`: a real run in a throwaway container (Ubuntu without systemd; AlmaLinux 9 with systemd), then checks: the owner and the permissions (php-fpm cannot write the code), the password and the token in their root-only files only (not in the output, not in `.env`), the database user and its rights, a second run is refused; then it goes through the web installer as a browser does (the token when the release asks for it, the database, the install, until `/admin/initialize`), runs `--lock` and checks again. Never run it on a real server.
 
-HTTPS needs a real domain, so it is tested by hand: on a new server with a domain that points to it, run with `--domain` and `--email`, then check that `https://<domain>/` opens with a valid certificate, that `http://` redirects to it, and that `certbot renew --dry-run` passes.
+Tested by hand on a real server (CI cannot):
+
+- HTTPS: on a new server with a domain that points to it, run with `--domain` and `--email`; `https://<domain>/` opens with a valid certificate, `http://` redirects to it, `certbot renew --dry-run` passes, `systemctl list-timers` shows the renewal.
+- SELinux: on Rocky Linux / AlmaLinux with `getenforce` = Enforcing, the web installer finishes (no AVC denials in `ausearch -m avc -ts recent`), and after `--lock` the site still works.
+- firewalld (RHEL family) and ufw (Ubuntu, when on): http / https are open after the run.
+- A reboot: nginx, php-fpm, the database and cron start again.
 
 ## 日本語
 
@@ -103,25 +127,37 @@ HTTPS needs a real domain, so it is tested by hand: on a new server with a domai
 このサーバーを指しているドメインがあるとき（Let's Encrypt で HTTPS にします）:
 
 ```sh
-curl -fsSL https://exment.net/install.sh | sudo bash -s -- --domain example.com --email admin@example.com
+curl -fsSL https://exment.net/downloads/install.sh | sudo bash -s -- --domain example.com --email admin@example.com
 ```
 
 ドメインがないとき（IP アドレスで http。試しや閉じたネットワーク向け）:
 
 ```sh
-curl -fsSL https://exment.net/install.sh | sudo bash
+curl -fsSL https://exment.net/downloads/install.sh | sudo bash
 ```
 
 より安全なやり方: ダウンロードして、中を読み、すること（プラン）を見てから動かします。
 
 ```sh
-curl -fsSLo exment-install.sh https://exment.net/install.sh
-less exment-install.sh
-sudo bash exment-install.sh --dry-run
-sudo bash exment-install.sh --domain example.com --email admin@example.com
+curl -fsSLO https://exment.net/downloads/install.sh
+curl -fsSLO https://exment.net/downloads/install.sh.sha256
+sha256sum -c install.sh.sha256
+less install.sh
+sudo bash install.sh --dry-run
+sudo bash install.sh --domain example.com --email admin@example.com
 ```
 
-最後に URL が出ます。`<URL>/admin/install`（管理画面の URL の接頭辞が空のときは `<URL>/install`）を開き、Web インストーラーの案内にそって進めてください。すぐに終えてください。終わるまでは、URL を開いただれでも設定できてしまいます。
+`install.sh.sha256` には `<sha256>  install.sh` の 1 行があります。ダウンロードしたものが公開されたスクリプトのとおりなら、`sha256sum -c` は `install.sh: OK` と出します。
+
+最後に URL が出ます。`<URL>/admin/install`（管理画面の URL の接頭辞が空のときは `<URL>/install`）を開き、Web インストーラーの案内にそって進めてください。最初の画面でセットアップ用のトークンを聞かれます（Exment 7.3 から）: `sudo cat /root/exment-setup-token.txt`。データベースの画面にはホスト・名前・ユーザーが出ます。パスワードは `/root/exment-db.txt` にあります。すぐに終えてください。
+
+Web インストーラーが終わったら、セットアップを閉じます。
+
+```sh
+sudo bash install.sh --lock
+```
+
+`.env` を 640 にし、php-fpm からコードに書けないように戻し、トークンのファイルを消します。
 
 ### すること
 
@@ -135,7 +171,13 @@ sudo bash exment-install.sh --domain example.com --email admin@example.com
    - `mariadb`（標準。MariaDB 10.11）か `mysql`（Ubuntu 22.04 の標準。Ubuntu 22.04 の MariaDB は 10.6 のため）: このサーバーに入れ、127.0.0.1 だけで待ち受けます。データベース `exment`（utf8mb4）と、それだけを使えるユーザー `exment` を作ります。パスワードは自動で作り、`/root/exment-db.txt`（600。root だけが読めます）に書きます。画面には出しません。
    - `external`: ほかのサーバーのデータベース（先に作っておくこと）。そちらには何も入れず、何も変えません。
 6. リリースの zip をダウンロードし、大きさと sha256 を確かめ、中身がすべて `exment/` の中にあること（`..` やリンクがないこと）を確かめてから、フォルダー（`/var/www/exment`）に展開します。
-7. `.env` を書きます: 新しい `APP_KEY`、`APP_ENV=production`、`APP_DEBUG=false`、`APP_URL`、パスワードなしのデータベースの設定（Web インストーラーにホスト・名前・ユーザーが出ます。パスワードは `/root/exment-db.txt` を見て、そこで入れてください）。ファイルの持ち主は php-fpm のユーザー（`www-data`。RHEL 系は `apache`）、`.env` は 640 です。SELinux が有効なときは、Web サーバー用のラベルを付けます。
+7. `.env` を書きます: 新しい `APP_KEY`、`APP_ENV=production`、`APP_DEBUG=false`、`APP_URL`、パスワードなしのデータベースの設定（Web インストーラーにホスト・名前・ユーザーが出ます。パスワードは `/root/exment-db.txt` を見て、そこで入れてください）。1 回かぎりのセットアップ用のトークンも作ります。トークンは `/root/exment-setup-token.txt`（600。root だけ）に、その sha256 は `.env`（`EXMENT_SETUP_TOKEN_SHA256`）に書きます。Exment 7.3 からは、Web インストーラーがデータベースの前にトークンを聞くので、URL を知っているだけの人は設定できません（古い版は使いません）。
+
+   持ち主と権限:
+   - コードの持ち主は root、グループは php-fpm のもの（`www-data`。RHEL 系は `apache`）: 755 / 644 で、php-fpm からは書けません。Exment のアップデートは root で（composer）行います。
+   - `storage/` と `bootstrap/cache/` の持ち主は php-fpm のユーザーです（775 / 664）。
+   - Web インストーラーのあいだだけ: `.env` は 660（root、php-fpm のグループ）、Web インストーラーがファイルを置くフォルダー（`public/`、`resources/lang/`、`resources/views/vendor/`、`app/Exment/`、`app/Admin/`）はグループが書けます。`--lock` で閉じ、`.env` を 640 にします。あとで Exment から `.env` を変えるとき（Web からのバックアップの復元など）は、そのあいだだけ 660 にしてください。
+   - SELinux が有効なときは、Web サーバー用のラベルを付けます（`storage/`、`bootstrap/cache/`、`.env` は書き込み可。セットアップのフォルダーは `--lock` まで）。
 8. nginx に Exment 専用の server ブロックを書きます（`/etc/nginx/sites-available/exment.conf` とそのリンク、または `/etc/nginx/conf.d/exment.conf`）。ほかのサイトは触りません。動かす PHP は `index.php` だけで、隠しファイルは開けません。Ubuntu で nginx をいま入れたときは、ようこその画面（`sites-enabled/default` のリンク）を止めます。
 9. firewalld か ufw が動いているときは、http（と https）を通します。
 10. `/etc/cron.d/exment` に、毎分の `php artisan schedule:run` を書きます。
@@ -160,6 +202,7 @@ sudo bash exment-install.sh --domain example.com --email admin@example.com
 | `--dry-run` | すること（プラン）を出すだけで、何も変えません |
 | `--non-interactive` | 何も聞きません。足りないオプションはエラーにします |
 | `--yes` | 「続けますか」を聞きません |
+| `--lock` | Web インストーラーのあとに: `.env` を 640 に、コードを php-fpm から書けないようにし、トークンのファイルを消します（`/var/www/exment` でないときは `--dir` も） |
 
 `--non-interactive` がないときは、足りないこと（ドメイン、ほかのサーバーのデータベース）と、変える前の「続けますか」を端末で聞きます。
 
@@ -168,6 +211,11 @@ sudo bash exment-install.sh --domain example.com --email admin@example.com
 `installer/linux/tests/`（`.github/workflows/installer.yml` が動かします）:
 
 - `dry-run.sh`: プランとオプションのチェック。Ubuntu 22.04 / 24.04、Rocky Linux 9、AlmaLinux 9 のコンテナで動かし、ドライランが何も変えないことも確かめます。
-- `full-run.sh`: 使い捨てのコンテナで本当に動かし（Ubuntu は systemd なし、AlmaLinux 9 は systemd あり）、Web インストーラーが開くこと、`.env` が 640 なこと、パスワードが root だけのファイルにしかないこと、データベースのユーザーがつながること、2 回目は断ることを確かめます。本物のサーバーでは動かさないでください。
+- `full-run.sh`: 使い捨てのコンテナで本当に動かし（Ubuntu は systemd なし、AlmaLinux 9 は systemd あり）、持ち主と権限（php-fpm がコードに書けないこと）、パスワードとトークンが root だけのファイルにしかないこと（出力にも `.env` にもないこと）、データベースのユーザーと権限、2 回目は断ることを確かめます。そのあと、ブラウザーと同じように Web インストーラーを進め（リリースが聞くときはトークン、データベース、インストール、`/admin/initialize` まで）、`--lock` を動かして、もう一度確かめます。本物のサーバーでは動かさないでください。
 
-HTTPS には本物のドメインが要るので、手で試します。そのドメインが指している新しいサーバーで `--domain` と `--email` を付けて動かし、`https://<ドメイン>/` が正しい証明書で開くこと、`http://` がそこへ転送されること、`certbot renew --dry-run` が通ることを確かめます。
+本物のサーバーで手で試すこと（CI ではできません）:
+
+- HTTPS: ドメインが指している新しいサーバーで `--domain` と `--email` を付けて動かし、`https://<ドメイン>/` が正しい証明書で開くこと、`http://` がそこへ転送されること、`certbot renew --dry-run` が通ること、`systemctl list-timers` に更新が出ること。
+- SELinux: `getenforce` が Enforcing の Rocky Linux / AlmaLinux で、Web インストーラーが終わること（`ausearch -m avc -ts recent` に拒否が出ないこと）、`--lock` のあとも動くこと。
+- firewalld（RHEL 系）と ufw（Ubuntu で有効なとき）: 動かしたあと http / https が通ること。
+- 再起動: nginx、php-fpm、データベース、cron がまた起動すること。

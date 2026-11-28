@@ -2,15 +2,17 @@
 #
 # Exment installer for Linux servers.
 #
-#   curl -fsSL https://exment.net/install.sh | sudo bash
-#   curl -fsSL https://exment.net/install.sh | sudo bash -s -- --domain example.com --email admin@example.com
+#   curl -fsSL https://exment.net/downloads/install.sh | sudo bash
+#   curl -fsSL https://exment.net/downloads/install.sh | sudo bash -s -- --domain example.com --email admin@example.com
 #
 # Safer: download it, read it, then run it:
 #
-#   curl -fsSLo exment-install.sh https://exment.net/install.sh
-#   less exment-install.sh
-#   sudo bash exment-install.sh --dry-run      # prints the plan only
-#   sudo bash exment-install.sh
+#   curl -fsSLO https://exment.net/downloads/install.sh
+#   curl -fsSLO https://exment.net/downloads/install.sh.sha256
+#   sha256sum -c install.sh.sha256
+#   less install.sh
+#   sudo bash install.sh --dry-run      # prints the plan only
+#   sudo bash install.sh
 #
 # On a new Ubuntu 22.04 / 24.04 or RHEL 9 family (Rocky Linux, AlmaLinux) server it sets up:
 # PHP with the extensions Exment needs, nginx and php-fpm, MariaDB or MySQL on this server (or a
@@ -40,6 +42,9 @@ PHP_MIN_DEFAULT='8.2'
 PHP_MAX='8.5'
 CRON_FILE='/etc/cron.d/exment'
 DB_SECRET_FILE='/root/exment-db.txt'
+SETUP_TOKEN_FILE='/root/exment-setup-token.txt'
+# the file of Exment that tells its web installer has run (InstalledState::MARKER, under storage/)
+INSTALLED_MARKER='app/.exment_installed'
 
 # ------------------------------------------------------------------ options (defaults)
 
@@ -56,6 +61,7 @@ ADDRESS=''            # the address in the URL when there is no domain (detected
 DRY_RUN=0
 NON_INTERACTIVE=0
 ASSUME_YES=0
+LOCK=0
 
 # ------------------------------------------------------------------ state
 
@@ -325,7 +331,7 @@ usage() {
 Exment のインストーラー（Linux サーバー用）
 
 使い方:
-  curl -fsSL https://exment.net/install.sh | sudo bash -s -- [オプション]
+  curl -fsSL https://exment.net/downloads/install.sh | sudo bash -s -- [オプション]
   sudo bash install.sh [オプション]
 
 オプション:
@@ -344,6 +350,8 @@ Exment のインストーラー（Linux サーバー用）
   --dry-run              何をするかを出すだけで、何も変えません
   --non-interactive      何も聞きません（足りないオプションはエラーにします）
   --yes                  「続けますか」を聞きません
+  --lock                 Web インストーラーのあとに: .env を 640 に、コードを php-fpm から書けないようにし、
+                         セットアップ用のトークンを消します
   --help                 この説明
   --version              インストーラーの版
 EOF
@@ -352,7 +360,7 @@ EOF
 Exment installer for Linux servers
 
 Usage:
-  curl -fsSL https://exment.net/install.sh | sudo bash -s -- [options]
+  curl -fsSL https://exment.net/downloads/install.sh | sudo bash -s -- [options]
   sudo bash install.sh [options]
 
 Options:
@@ -371,6 +379,8 @@ Options:
   --dry-run              print the plan only; change nothing
   --non-interactive      ask nothing (a missing option is an error)
   --yes                  do not ask "continue?"
+  --lock                 after the web installer: .env 640, the code not writable by php-fpm,
+                         the setup token deleted
   --help                 this text
   --version              the version of the installer
 EOF
@@ -407,6 +417,7 @@ parse_args() {
             --dry-run) DRY_RUN=1; shift ;;
             --non-interactive) NON_INTERACTIVE=1; ASSUME_YES=1; shift ;;
             --yes|-y) ASSUME_YES=1; shift ;;
+            --lock) LOCK=1; shift ;;
             --help|-h) SHOW_HELP=1; shift ;;
             --version) SHOW_VERSION=1; shift ;;
             *) die "$(m "Unknown option: $1 (see --help)" "知らないオプションです: $1（--help をご覧ください）")" ;;
@@ -466,6 +477,7 @@ FPM_SERVICE=''
 FPM_POOL=''
 FPM_SOCK=''
 WEB_USER=''
+WEB_GROUP=''
 NGINX_GROUP=''
 NGINX_CONF=''
 NGINX_LINK=''
@@ -484,6 +496,7 @@ set_names() {
         FPM_POOL="/etc/php/$PHP_VER/fpm/pool.d/exment.conf"
         FPM_SOCK='/run/php/exment.sock'
         WEB_USER='www-data'
+        WEB_GROUP='www-data'
         NGINX_GROUP='www-data'
         NGINX_CONF='/etc/nginx/sites-available/exment.conf'
         NGINX_LINK='/etc/nginx/sites-enabled/exment.conf'
@@ -496,6 +509,7 @@ set_names() {
         FPM_POOL='/etc/php-fpm.d/exment.conf'
         FPM_SOCK='/run/php-fpm/exment.sock'
         WEB_USER='apache'
+        WEB_GROUP='apache'
         NGINX_GROUP='nginx'
         NGINX_CONF='/etc/nginx/conf.d/exment.conf'
         NGINX_LINK=''
@@ -695,6 +709,9 @@ preflight() {
     done
     if [ -e "$FPM_POOL" ]; then
         problems+=("$(m "$FPM_POOL is already there (from an Exment installed before?)." "$FPM_POOL がもうあります（前に入れた Exment のもの？）。")")
+    fi
+    if [ -e "$SETUP_TOKEN_FILE" ]; then
+        problems+=("$(m "$SETUP_TOKEN_FILE is already there (from an Exment installed before?)." "$SETUP_TOKEN_FILE がもうあります（前に入れた Exment のもの？）。")")
     fi
     if [ "$DB_KIND" != 'external' ] && [ -e "$DB_SECRET_FILE" ]; then
         problems+=("$(m "$DB_SECRET_FILE is already there (from an Exment installed before?)." "$DB_SECRET_FILE がもうあります（前に入れた Exment のもの？）。")")
@@ -1233,12 +1250,36 @@ step_settings() {
         env_set "$env" DB_PASSWORD ''
         ADMIN_PREFIX=$(env_get "$env" ADMIN_ROUTE_PREFIX admin)
     fi
-    # the app belongs to the user of php-fpm: Exment writes its .env (the web installer),
-    # storage, bootstrap/cache, and its plugins and updates
-    run chown -R "$WEB_USER:$WEB_USER" "$APP_DIR"
+    # the one-time setup token: the token into a file only root reads, its sha256 into .env (the
+    # web installer asks for it before the database, on the versions of Exment that know it)
+    printf '    %s\n' "$(m "make a setup token, write it to $SETUP_TOKEN_FILE (600, root only), its sha256 to .env (EXMENT_SETUP_TOKEN_SHA256)" "セットアップ用のトークンを作り、$SETUP_TOKEN_FILE（600。root だけ）に、その sha256 を .env（EXMENT_SETUP_TOKEN_SHA256）に書く")"
+    if [ "$DRY_RUN" = 0 ]; then
+        local token hash
+        token=$(random_token)
+        (
+            umask 077
+            printf '%s\n' "$token" > "$SETUP_TOKEN_FILE"
+        )
+        chown root:root "$SETUP_TOKEN_FILE"
+        chmod 0600 "$SETUP_TOKEN_FILE"
+        hash=$(printf '%s' "$token" | sha256sum | awk '{ print $1 }')
+        token=''
+        env_set "$env" EXMENT_SETUP_TOKEN_SHA256 "$hash"
+        changed "$(m "wrote $SETUP_TOKEN_FILE" "$SETUP_TOKEN_FILE を書いた")"
+        remove_hint "$SETUP_TOKEN_FILE"
+    fi
+    # the code belongs to root (php-fpm cannot change it), its group is the one of php-fpm;
+    # php-fpm writes storage and bootstrap/cache only, and .env while the web installer runs
+    run chown -R "root:$WEB_GROUP" "$APP_DIR"
     run find "$APP_DIR" -type d -exec chmod 0755 {} +
     run find "$APP_DIR" -type f -exec chmod 0644 {} +
-    run chmod 0640 "$env"
+    run chown -R "$WEB_USER:$WEB_GROUP" "$APP_DIR/storage" "$APP_DIR/bootstrap/cache"
+    run find "$APP_DIR/storage" "$APP_DIR/bootstrap/cache" -type d -exec chmod 0775 {} +
+    run find "$APP_DIR/storage" "$APP_DIR/bootstrap/cache" -type f -exec chmod 0664 {} +
+    # until the web installer is done: .env, and the folders it publishes its files to, writable
+    # by the group of php-fpm (closed again with --lock)
+    run chmod 0660 "$env"
+    setup_paths_writable
     if have selinuxenabled && selinuxenabled; then
         info "$(m 'SELinux is on: the files are labeled for the web server; storage, bootstrap/cache and .env writable.' 'SELinux が有効です。Web サーバー用のラベルを付けます（storage、bootstrap/cache、.env は書き込みできるように）。')"
         local spec
@@ -1249,11 +1290,63 @@ step_settings() {
             fi
         done
         run restorecon -R "$APP_DIR"
+        # the folders of the setup, writable until --lock (a label that restorecon takes back)
+        local p
+        for p in "${SETUP_PATHS[@]}"; do
+            run chcon -R -t httpd_sys_rw_content_t "$APP_DIR/$p"
+        done
         # Exment connects out: exment.net (plugins, updates), mail, an external database
         run setsebool -P httpd_can_network_connect 1
         changed "$(m 'labeled the files for SELinux, set httpd_can_network_connect' 'SELinux のラベルを付け、httpd_can_network_connect を有効にした')"
     fi
-    changed "$(m "wrote $env (640), owner $WEB_USER" "$env を書いた（640）。持ち主 $WEB_USER")"
+    changed "$(m "wrote $env; the code belongs to root (group $WEB_GROUP); storage and bootstrap/cache to $WEB_USER; .env and the folders of the setup writable by the group until --lock" "$env を書いた。コードの持ち主は root（グループ $WEB_GROUP）、storage と bootstrap/cache は $WEB_USER。.env とセットアップのフォルダーは --lock までグループが書ける")"
+    end_step
+}
+
+# the folders the web installer of Exment publishes its files to (vendor:publish, the bootstrap
+# of Exment, the folder of laravel-admin), under the app
+SETUP_PATHS=(public resources/lang resources/views/vendor app/Exment app/Admin)
+
+setup_paths_writable() {
+    local p
+    for p in "${SETUP_PATHS[@]}"; do
+        run mkdir -p "$APP_DIR/$p"
+        run chown -R "root:$WEB_GROUP" "$APP_DIR/$p"
+        run chmod -R g+w "$APP_DIR/$p"
+        run find "$APP_DIR/$p" -type d -exec chmod g+s {} +
+    done
+}
+
+# --lock: after the web installer, nothing of the code is writable by php-fpm any more
+lock_mode() {
+    STEP_TOTAL=1
+    begin_step "Close the setup of $APP_DIR (after the web installer)" "$APP_DIR のセットアップを閉じる（Web インストーラーのあと）"
+    if [ "$(id -u)" != 0 ] && [ "$DRY_RUN" = 0 ]; then
+        die "$(m 'Run it as root: sudo bash install.sh --lock' 'root で動かしてください: sudo bash install.sh --lock')"
+    fi
+    if [ ! -f "$APP_DIR/artisan" ] || [ ! -f "$APP_DIR/.env" ]; then
+        die "$(m "There is no Exment in $APP_DIR (see --dir)." "$APP_DIR に Exment がありません（--dir をご覧ください）。")"
+    fi
+    if [ "$DRY_RUN" = 0 ] && [ ! -f "$APP_DIR/storage/$INSTALLED_MARKER" ] && ! grep -q '^EXMENT_INITIALIZE=' "$APP_DIR/.env"; then
+        die "$(m 'The web installer of Exment is not done yet: finish it first.' 'Exment の Web インストーラーが、まだ終わっていません。先に終えてください。')"
+    fi
+    local p
+    for p in "${SETUP_PATHS[@]}"; do
+        if [ -e "$APP_DIR/$p" ]; then
+            run chown -R "root:$WEB_GROUP" "$APP_DIR/$p"
+            run chmod -R g-w "$APP_DIR/$p"
+            run find "$APP_DIR/$p" -type d -exec chmod g-s {} +
+        fi
+    done
+    run chown "root:$WEB_GROUP" "$APP_DIR/.env"
+    run chmod 0640 "$APP_DIR/.env"
+    if have selinuxenabled && selinuxenabled; then
+        run restorecon -R "$APP_DIR"
+    fi
+    if [ -f "$SETUP_TOKEN_FILE" ]; then
+        run rm -f -- "$SETUP_TOKEN_FILE"
+    fi
+    info "$(m "Done: .env is 640, the code is not writable by $WEB_USER. To change .env later (or restore a backup from the web), make it writable for that time: chmod 0660 $APP_DIR/.env" "終わりました。.env は 640、コードは $WEB_USER から書けません。あとで .env を変えるとき（Web からのバックアップの復元など）は、そのあいだだけ chmod 0660 $APP_DIR/.env にしてください。")"
     end_step
 }
 
@@ -1453,9 +1546,11 @@ print_done() {
     say ''
     info "$(m 'Open:' '開く:')      $install_url"
     info "$(m '(it asks for the database, installs, and makes the first administrator)' '（データベースを聞き、インストールして、最初の管理者を作ります）')"
+    info "$(m "Setup token: in $SETUP_TOKEN_FILE (root only): sudo cat $SETUP_TOKEN_FILE (asked on the first page by the versions of Exment that know it)" "セットアップ用のトークン: $SETUP_TOKEN_FILE にあります（root だけ）: sudo cat $SETUP_TOKEN_FILE（対応している版の Exment が、最初の画面で聞きます）")"
+    info "$(m "After the web installer: sudo bash install.sh --lock$( [ "$APP_DIR" != /var/www/exment ] && printf ' --dir %s' "$APP_DIR") (.env 640, the code closed, the token deleted)" "Web インストーラーのあとに: sudo bash install.sh --lock$( [ "$APP_DIR" != /var/www/exment ] && printf ' --dir %s' "$APP_DIR")（.env を 640 に、コードを閉じ、トークンを消します）")"
     say ''
     info "URL:        $base/${ADMIN_PREFIX:+$ADMIN_PREFIX/}"
-    info "$(m 'Folder' 'フォルダー'):     $APP_DIR ($(m 'owner' '持ち主') $WEB_USER, .env 640)"
+    info "$(m 'Folder' 'フォルダー'):     $APP_DIR ($(m "code: root, group $WEB_GROUP; writable by $WEB_USER: storage, bootstrap/cache, and until --lock .env (660) and the folders of the setup" "コード: root、グループ $WEB_GROUP。$WEB_USER が書けるのは storage、bootstrap/cache と、--lock までの .env（660）とセットアップのフォルダー"))"
     if [ "$DB_KIND" = 'external' ]; then
         info "$(m 'Database' 'データベース'):   $DB_USER@$DB_HOST:$DB_PORT/$DB_NAME ($(m 'enter its password in the web installer' 'パスワードは Web インストーラーで入れます'))"
     else
@@ -1504,6 +1599,10 @@ main() {
     say "Exment installer $INSTALLER_VERSION$(if [ "$DRY_RUN" = 1 ]; then printf ' (--dry-run)'; fi)"
     detect_os
     set_names
+    if [ "$LOCK" = 1 ]; then
+        lock_mode
+        exit 0
+    fi
     choose_db
     if [ "$NON_INTERACTIVE" = 0 ] && [ -c /dev/tty ] && (exec </dev/tty) 2>/dev/null; then
         exec 3</dev/tty
