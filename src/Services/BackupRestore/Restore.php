@@ -133,6 +133,11 @@ class Restore
                 $result = -1;
             }
 
+            // here: the log files of the backup replace the log (copyFiles())
+            if ($this->definitionCutShort) {
+                \Log::warning('Restore: the table definition of the backup is cut short (no "-- Dump completed"): the tables it does not have were kept, and their data was loaded into them.');
+            }
+
             System::clearCache();
 
             return $result;
