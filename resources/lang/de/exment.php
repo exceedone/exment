@@ -4764,6 +4764,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'target_custom_value' => 'Zieldaten',
         'data_refer' => 'Mit dieser Benachrichtigung verknüpfte Daten anzeigen',
         'show_content' => 'Benachrichtigung ansehen',
+        'show_more' => 'Mehr anzeigen',
         'all_check' => 'Alle als gelesen markieren',
         'read_all' => 'Alle Benachrichtigungen als gelesen markieren',
         'unread_all' => 'Alle Benachrichtigungen als ungelesen markieren',

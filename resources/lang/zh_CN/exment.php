@@ -4764,6 +4764,7 @@ IP 地址: :ip
         'target_custom_value' => '目标数据',
         'data_refer' => '显示与此通知关联的数据',
         'show_content' => '查看通知内容',
+        'show_more' => '查看更多',
         'all_check' => '批量标为已读',
         'read_all' => '将所有通知标为已读',
         'unread_all' => '将所有通知标为未读',

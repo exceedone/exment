@@ -4764,6 +4764,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'target_custom_value' => 'Dữ liệu đối tượng',
         'data_refer' => 'Hiển thị dữ liệu liên kết với thông báo này',
         'show_content' => 'Xem nội dung thông báo',
+        'show_more' => 'Xem thêm',
         'all_check' => 'Đánh dấu đã đọc hàng loạt',
         'read_all' => 'Đánh dấu tất cả thông báo là đã đọc',
         'unread_all' => 'Đánh dấu tất cả thông báo là chưa đọc',

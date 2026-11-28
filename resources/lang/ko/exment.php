@@ -4764,6 +4764,7 @@ IP 주소: :ip
         'target_custom_value' => '대상 데이터',
         'data_refer' => '이 알림에 연결된 데이터 표시',
         'show_content' => '알림 내용 보기',
+        'show_more' => '더 보기',
         'all_check' => '일괄 읽음',
         'read_all' => '모든 알림을 읽음으로 표시',
         'unread_all' => '모든 알림을 읽지 않음으로 표시',
