@@ -134,6 +134,8 @@ use Cache;
  * @method static string|void system_lineworks_private_key($arg = null)
  * @method static string|void system_lineworks_bot_id($arg = null)
  * @method static string|void system_lineworks_user_column($arg = null)
+ * @method static string|void system_chatwork_api_token($arg = null)
+ * @method static string|void system_chatwork_user_column($arg = null)
  * @method static string|void system_line_oa_basic_id($arg = null)
  * @method static boolean|void safety_check_auto_enabled($arg = null)
  * @method static int|void safety_check_min_scale($arg = null)

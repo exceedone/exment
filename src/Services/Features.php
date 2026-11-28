@@ -55,6 +55,7 @@ class Features
     public const TEAMS_NOTIFY = 'teams_notify';
     public const WEBHOOK_NOTIFY = 'webhook_notify';
     public const LINE_WORKS_NOTIFY = 'lineworks_notify';
+    public const CHATWORK_NOTIFY = 'chatwork_notify';
     public const MAIL_OAUTH = 'mail_oauth';
     public const SALES = 'sales';
 
@@ -225,6 +226,14 @@ class Features
             'label' => 'exment::exment.feature.features.lineworks_notify',
             'description' => 'exment::exment.feature.features.lineworks_notify_help',
             'manual' => 'notify_lineworks',
+            'who' => false,
+        ]);
+        // notifications to a Chatwork room: the data leaves the site, so it is off until a system
+        // administrator turns it on (and sets the API token)
+        $core[static::CHATWORK_NOTIFY] = static::definition([
+            'label' => 'exment::exment.feature.features.chatwork_notify',
+            'description' => 'exment::exment.feature.features.chatwork_notify_help',
+            'manual' => 'notify_chatwork',
             'who' => false,
         ]);
         // the trash (Services\Trash, ISS00334): the deleted rows of all the tables on one page. Off

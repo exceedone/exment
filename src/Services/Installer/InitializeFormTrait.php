@@ -255,6 +255,20 @@ trait InitializeFormTrait
                 ->options($this->getUserOrgSlackColumns('user'));
         }
 
+        // Chatwork, while its feature is used: the API token of the site is not put back on the
+        // page (a new one replaces it, an empty field keeps it)
+        if (\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::CHATWORK_NOTIFY)) {
+            $form->exmheader(exmtrans('system.system_chatwork'))->hr();
+            $form->descriptionHtml(exmtrans('system.system_chatwork_help', ['manual' => getManualUrl('notify_chatwork')]));
+            $form->display('system_chatwork_api_token_state', exmtrans('system.system_chatwork_api_token'))
+                ->default(is_nullorempty(System::system_chatwork_api_token()) ? exmtrans('system.system_teams_workflow_unset') : exmtrans('system.system_teams_workflow_set'));
+            $form->password('system_chatwork_api_token_new', exmtrans('system.system_chatwork_api_token_new'))->default('');
+            $form->switchbool('system_chatwork_api_token_clear', exmtrans('system.system_chatwork_api_token_clear'))->default(false);
+            $form->select('system_chatwork_user_column', exmtrans('system.system_chatwork_user_column'))
+                ->help(exmtrans('system.help.system_chatwork_user_column'))
+                ->options($this->getUserOrgSlackColumns('user'));
+        }
+
         // the safety check has a page of its own (Controllers\SafetyCheckSettingController, #2157)
     }
 
@@ -322,6 +336,21 @@ trait InitializeFormTrait
                     $inputs[$secret] = null;
                 }
             }
+        }
+
+        // the API token of Chatwork is never on the page: a new one, or cleared, or kept
+        if (array_key_exists('system_chatwork_api_token', $inputs) || $request->has('system_chatwork_api_token_new')) {
+            array_forget($inputs, 'system_chatwork_api_token');
+            $new = trim(strval($request->input('system_chatwork_api_token_new')));
+            if ($new !== '') {
+                $inputs['system_chatwork_api_token'] = $new;
+            } elseif (boolval($request->input('system_chatwork_api_token_clear'))) {
+                $inputs['system_chatwork_api_token'] = null;
+            }
+        }
+        // the column is on the page only while the feature is used: kept while it is not
+        if (!\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::CHATWORK_NOTIFY)) {
+            array_forget($inputs, 'system_chatwork_user_column');
         }
 
         // demo mode: the mail, LINE, search server, IP filter, reCAPTCHA and API settings are kept
