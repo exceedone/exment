@@ -132,12 +132,15 @@ class DatabaseForm
     /**
      * The password to use: the one entered, or, when the field is left empty, the one already set.
      */
-    public static function passwordToUse($entered, $current): ?string
+    public static function passwordToUse(mixed $entered, mixed $current): ?string
     {
         if (!is_nullorempty($entered)) {
             return strval($entered);
         }
-        return is_nullorempty($current) ? $entered : strval($current);
+        if (is_nullorempty($current)) {
+            return is_null($entered) ? null : strval($entered);
+        }
+        return strval($current);
     }
 
     /**

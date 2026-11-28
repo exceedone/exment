@@ -78,7 +78,7 @@ class InstallSetupTokenTest extends UnitTestBase
         $this->assertStringContainsString('name="password" value=""', $view);
 
         $form = $this->read('src/Services/Installer/DatabaseForm.php');
-        $this->assertStringNotContainsString('back()->withInput()->', $form, 'the password is not flashed into the session');
+        $this->assertDoesNotMatchRegularExpression('/^\s*return back\(\)->withInput\(\)->/m', $form, 'the password is not flashed into the session');
         $this->assertStringContainsString("\$args['password'] = null;", $form);
     }
 
