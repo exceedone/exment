@@ -132,7 +132,14 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
 
         if ($table == null) {
             $file = path_join($tempDir, config('exment.backup_info.def_file', 'table_definition.sql'));
-            $command = sprintf('%s -d %s', $command, escapeshellarg($database));
+            // the tables only: the views (view_workflow_*) are made again after a restore
+            // (Restore::rebuildViews()). Dumping a view needs the SHOW VIEW privilege, which the
+            // database user may not have
+            $arguments = array_map(function ($view) use ($database) {
+                return escapeshellarg('--ignore-table=' . $database . '.' . $view);
+            }, $this->getViewListing(strval($database)));
+            $arguments[] = escapeshellarg($database);
+            $command = sprintf('%s -d %s', $command, implode(' ', $arguments));
         } else {
             $file = sprintf('%s.sql', path_join($tempDir, $table));
             $command = sprintf('%s -t %s %s', $command, escapeshellarg($database), escapeshellarg($table));
@@ -180,6 +187,26 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         $output = shell_exec(static::getMysqlDumpPath() . ' --help');
 
         return static::$isContainsSetGtidPurged = is_string($output) && strpos($output, '--set-gtid-purged') !== false;
+    }
+
+    /**
+     * Get the views of the database.
+     *
+     * Read from information_schema.TABLES, which lists a view without the SHOW VIEW privilege.
+     *
+     * @param string $database
+     * @return array<string>
+     */
+    protected function getViewListing(string $database): array
+    {
+        $rows = $this->selectFromWriteConnection(
+            "select TABLE_NAME as view_name from information_schema.TABLES where TABLE_SCHEMA = ? and TABLE_TYPE = 'VIEW' order by TABLE_NAME",
+            [$database]
+        );
+
+        return array_map(function ($row) {
+            return strval(((array)$row)['view_name']);
+        }, $rows);
     }
 
     /**
