@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Services\BackupRestore;
 
+use Exceedone\Exment\Database\MySqlConnection;
 use Exceedone\Exment\Database\View;
 use Exceedone\Exment\Enums\BackupTarget;
 use Exceedone\Exment\Enums\SystemTableName;
@@ -24,6 +25,13 @@ class Restore
      * @var bool
      */
     protected $configSkipped = false;
+
+    /**
+     * Whether the last restore was of a backup whose table definition is cut short.
+     *
+     * @var bool
+     */
+    protected $definitionCutShort = false;
 
     /**
      * Create a new command instance.
@@ -75,6 +83,7 @@ class Restore
     public function execute($file = null, ?bool $tmp = null)
     {
         $this->configSkipped = false;
+        $this->definitionCutShort = false;
 
         try {
             \Artisan::call('down');
@@ -87,6 +96,7 @@ class Restore
 
             // before anything is changed: every file to import has data, and the client connects
             \ExmentDB::checkRestore($this->diskService->tmpDiskItem()->dirFullPath());
+            $this->definitionCutShort = $this->hasDefinitionCutShort();
 
             $result = 0;
 
@@ -379,6 +389,29 @@ class Restore
     public function isConfigSkipped(): bool
     {
         return $this->configSkipped;
+    }
+
+    /**
+     * Whether the last restore was of a backup whose table definition is cut short (a backup
+     * before 7.2.9): the tables it does not have were kept, and their data loaded into them.
+     *
+     * @return bool
+     */
+    public function isDefinitionCutShort(): bool
+    {
+        return $this->definitionCutShort;
+    }
+
+    /**
+     * Whether the table definition of the unzipped backup is cut short.
+     *
+     * @return bool
+     */
+    protected function hasDefinitionCutShort(): bool
+    {
+        $def = path_join($this->diskService->tmpDiskItem()->dirFullPath(), config('exment.backup_info.def_file', 'table_definition.sql'));
+
+        return \File::exists($def) && \DB::connection() instanceof MySqlConnection && !MySqlConnection::isDefinitionComplete($def);
     }
 
     /**

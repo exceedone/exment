@@ -373,7 +373,19 @@ trait MySqlClientTrait
                 throw RestoreFailedException::nothingChanged($reason . ' / ' . strval(exmtrans('backup.message.local_infile_hint')));
             }
         }
+
+        // a table definition cut short (a backup before 7.2.9): the data of the tables it does
+        // not have must go into the tables there are
+        $this->checkTablesNotInDefinition($dirFullPath, $def);
     }
+
+    /**
+     * A table definition cut short: the data of each table it does not have must go into the
+     * table the database has (MySqlConnection).
+     *
+     * @throws RestoreFailedException nothing was restored
+     */
+    abstract protected function checkTablesNotInDefinition(string $dirFullPath, string $def): void;
 
     /**
      * Load one .tsv file with LOAD DATA LOCAL INFILE.
