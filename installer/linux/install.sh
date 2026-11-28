@@ -983,7 +983,7 @@ php_packages() {
             printf '%s ' "php$PHP_VER-$e"
         done
     else
-        printf '%s ' php-fpm php-cli php-common php-mysqlnd php-mbstring php-xml php-gd php-pecl-zip php-bcmath php-intl php-opcache php-sodium php-process
+        printf '%s ' php-fpm php-cli php-common php-mysqlnd php-mbstring php-xml php-gd php-pecl-zip php-bcmath php-intl php-opcache php-process
     fi
 }
 
@@ -1021,7 +1021,7 @@ step_packages() {
             die "$(m "PHP $v is there; Exment needs $REL_PHP_MIN or later and before $PHP_MAX." "PHP $v が入っています。Exment には $REL_PHP_MIN 以上、$PHP_MAX 未満が要ります。")"
         fi
         mods=$("$PHP_BIN" -m | tr '[:upper:]' '[:lower:]') || mods=''
-        for e in pdo_mysql mbstring openssl zip gd fileinfo dom xml tokenizer ctype json curl bcmath intl sodium; do
+        for e in pdo_mysql mbstring openssl zip gd fileinfo dom xml tokenizer ctype json curl bcmath intl; do
             if ! grep -qx "$e" <<<"$mods"; then
                 missing+=("$e")
             fi
