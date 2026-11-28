@@ -2,7 +2,9 @@
 
 namespace Exceedone\Exment\Services\BackupRestore;
 
+use Exceedone\Exment\Database\View;
 use Exceedone\Exment\Enums\BackupTarget;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Exceptions\InvalidZipEntryException;
 use Exceedone\Exment\Services\CoreExtensions;
 use Exceedone\Exment\Services\Installer\EnvTrait;
@@ -116,6 +118,11 @@ class Restore
                 $result = -1;
             }
 
+            // after migrate: the views read the columns of the current schema
+            if (!$this->rebuildViews()) {
+                $result = -1;
+            }
+
             System::clearCache();
 
             return $result;
@@ -175,6 +182,29 @@ class Restore
             // lands here. Do not rethrow: the data restore itself did succeed, and the finally
             // block of execute() still has to bring the application back up.
             \Log::error('Restore: migrate threw after restoring the database. The schema is still at the version of the backup.', [
+                'exception' => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
+    /**
+     * Make Exment's views (view_workflow_*) again.
+     *
+     * A backup has the tables only (MySqlConnection::dumpDatabase()): dumping a view needs the
+     * SHOW VIEW privilege, which the database user may not have. The views are replaced
+     * (CREATE OR REPLACE), so a view an older backup brought back is made again too.
+     *
+     * @return bool true when the views are made
+     */
+    protected function rebuildViews(): bool
+    {
+        try {
+            \ExmentDB::createView(SystemTableName::VIEW_WORKFLOW_VALUE_UNION, View\WorkflowValueView::createWorkflowValueUnionView());
+            \ExmentDB::createView(SystemTableName::VIEW_WORKFLOW_START, View\WorkflowStartView::createWorkflowStartView());
+            return true;
+        } catch (\Throwable $e) {
+            \Log::error('Restore: the views could not be made after restoring the database.', [
                 'exception' => $e->getMessage(),
             ]);
             return false;
