@@ -567,7 +567,7 @@ class BackupCoverageTest extends FeatureTestBase
     public function testARestoreWithoutLocalInfileChangesNothing(): void
     {
         $this->fakeMysqlBin('exit 0', 'exit 0');
-        $dir = $this->restoreFolder(['table_definition.sql' => '-- definition', 'exm__abc.tsv' => "id\n1\n"]);
+        $dir = $this->restoreFolder(['table_definition.sql' => "-- definition\n-- Dump completed on 2026-11-29  7:05:41\n", 'exm__abc.tsv' => "id\n1\n"]);
 
         // the server does not allow it (local_infile=OFF, the default of MySQL 8)
         \Exceedone\Exment\Database\MySqlConnection::localInfileUsing(function () {

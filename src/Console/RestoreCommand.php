@@ -78,6 +78,9 @@ class RestoreCommand extends Command
             if ($this->restore->isConfigSkipped()) {
                 $this->warn(exmtrans('backup.message.restore_config_skipped'));
             }
+            if ($this->restore->isDefinitionCutShort()) {
+                $this->warn(exmtrans('backup.message.restore_definition_incomplete'));
+            }
         } catch (BackupRestoreCheckException $e) {
             $this->error($e->getMessage());
             return 1;
