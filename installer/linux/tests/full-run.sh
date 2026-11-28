@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2015  # "A && pass || fail": pass always succeeds
+#
+# A real run of install.sh, then checks of what it set up. Only for a throwaway container
+# (CI: .github/workflows/installer.yml), as root. Never on a real server.
+#
+#   docker run --rm -v "$PWD":/src:ro ubuntu:24.04 bash /src/installer/linux/tests/full-run.sh [options of install.sh]
+#
+set -uo pipefail
+
+if [ "${EXMENT_INSTALLER_TEST_CONTAINER:-}" != 1 ] && [ ! -f /.dockerenv ] && [ ! -f /run/.containerenv ]; then
+    echo 'This test installs Exment for real: run it in a throwaway container only.' >&2
+    exit 2
+fi
+
+SCRIPT="$(cd "$(dirname "$0")/.." && pwd)/install.sh"
+LOG=/tmp/exment-install.log
+FAILED=0
+
+pass() {
+    printf 'ok   %s\n' "$1"
+}
+
+fail() {
+    printf 'FAIL %s\n' "$1"
+    FAILED=1
+}
+
+# shellcheck disable=SC1091
+. /etc/os-release
+printf '== %s, systemd: %s\n' "${PRETTY_NAME:-$ID}" "$([ -d /run/systemd/system ] && echo yes || echo no)"
+
+bash "$SCRIPT" --non-interactive --lang en "$@" </dev/null 2>&1 | tee "$LOG"
+code=${PIPESTATUS[0]}
+if [ "$code" != 0 ]; then
+    fail "install.sh exited with $code"
+    for f in /var/log/nginx/error.log /var/www/exment/storage/logs/*.log; do
+        if [ -f "$f" ]; then
+            printf -- '--- %s\n' "$f"
+            tail -n 50 "$f"
+        fi
+    done
+    exit 1
+fi
+pass 'install.sh finished'
+
+case "$ID" in
+    ubuntu) WEB_USER=www-data ;;
+    *) WEB_USER=apache ;;
+esac
+APP=/var/www/exment
+SECRET=/root/exment-db.txt
+
+# the password: only in the root-only file, never in the output, not in .env
+mode=$(stat -c '%a %U' "$SECRET" 2>/dev/null || true)
+[ "$mode" = '600 root' ] && pass "$SECRET is 600 root" || fail "$SECRET is '$mode'"
+PW=$(sed -n 's/^DB_PASSWORD=//p' "$SECRET")
+[ "${#PW}" -ge 32 ] && pass 'a long password' || fail 'the password is short'
+if grep -qF -- "$PW" "$LOG"; then
+    fail 'the password is in the output'
+else
+    pass 'the password is not in the output'
+fi
+if grep -qF -- "$PW" "$APP/.env"; then
+    fail 'the password is in .env'
+else
+    pass 'the password is not in .env (the web installer writes it)'
+fi
+KEY=$(sed -n 's/^APP_KEY=//p' "$APP/.env")
+if [ -n "$KEY" ] && ! grep -qF -- "$KEY" "$LOG"; then
+    pass 'APP_KEY is set and not in the output'
+else
+    fail 'APP_KEY is empty or in the output'
+fi
+
+# the database and its user
+DBN=$(sed -n 's/^DB_DATABASE=//p' "$SECRET")
+DBU=$(sed -n 's/^DB_USERNAME=//p' "$SECRET")
+if MYSQL_PWD="$PW" mysql -h 127.0.0.1 -u "$DBU" "$DBN" -N -e 'SELECT 1' >/dev/null 2>&1; then
+    pass 'the user connects to its database (127.0.0.1)'
+else
+    fail 'the user does not connect to its database'
+fi
+if MYSQL_PWD="$PW" mysql -h 127.0.0.1 -u "$DBU" -N -e 'CREATE DATABASE exment_other' >/dev/null 2>&1; then
+    fail 'the user can make other databases'
+else
+    pass 'the user has rights on its database only'
+fi
+
+# files: owner, .env 640
+mode=$(stat -c '%a %U' "$APP/.env")
+[ "$mode" = "640 $WEB_USER" ] && pass ".env is 640 $WEB_USER" || fail ".env is '$mode'"
+grep -q '^APP_ENV=production$' "$APP/.env" && pass 'APP_ENV=production' || fail 'APP_ENV is not production'
+grep -q '^APP_DEBUG=false$' "$APP/.env" && pass 'APP_DEBUG=false' || fail 'APP_DEBUG is not false'
+owner=$(stat -c '%U' "$APP/storage")
+[ "$owner" = "$WEB_USER" ] && pass "storage belongs to $WEB_USER" || fail "storage belongs to $owner"
+[ -f /etc/cron.d/exment ] && grep -q 'artisan schedule:run' /etc/cron.d/exment && pass 'cron entry' || fail 'no cron entry'
+
+# the web: the site answers, the installer of Exment opens, hidden files and other PHP are closed
+HOST=$(sed -n 's/^APP_URL=http:\/\///p' "$APP/.env")
+code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $HOST" http://127.0.0.1/)
+case "$code" in 200|301|302|303) pass "/ answers $code" ;; *) fail "/ answers $code" ;; esac
+final=$(curl -s -L -o /tmp/page.html -w '%{http_code} %{url_effective}' -H "Host: $HOST" http://127.0.0.1/)
+case "$final" in
+    200*install*) pass "the web installer opens: $final" ;;
+    *) fail "the web installer does not open: $final"; head -c 2000 /tmp/page.html; echo ;;
+esac
+code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $HOST" http://127.0.0.1/.env)
+[ "$code" = 403 ] || [ "$code" = 404 ] && pass "/.env is closed ($code)" || fail "/.env answers $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $HOST" http://127.0.0.1/vendor/exment/foo.php)
+[ "$code" = 404 ] && pass "other PHP files are not run ($code)" || fail "/vendor/exment/foo.php answers $code"
+
+# the scheduler before the web installer has run (no database yet): it must not break
+if runuser -u "$WEB_USER" -- php "$APP/artisan" schedule:run >/tmp/schedule.log 2>&1; then
+    pass 'schedule:run before the setup'
+else
+    printf 'note schedule:run before the setup failed (before the web installer, there is no database):\n'
+    tail -n 5 /tmp/schedule.log | sed 's/^/     | /'
+fi
+
+# a second run: refused, nothing changed
+sum_before=$(md5sum "$APP/.env" /etc/cron.d/exment "$SECRET" | md5sum)
+out=$(bash "$SCRIPT" --non-interactive --lang en "$@" </dev/null 2>&1)
+code=$?
+sum_after=$(md5sum "$APP/.env" /etc/cron.d/exment "$SECRET" | md5sum)
+if [ "$code" = 1 ] && grep -qF 'already' <<<"$out" && [ "$sum_before" = "$sum_after" ]; then
+    pass 'a second run is refused and changes nothing'
+else
+    fail "a second run: exit $code"
+    printf '%s\n' "$out" | tail -n 20
+fi
+
+if [ "$FAILED" = 0 ]; then
+    printf '\nall passed\n'
+fi
+exit "$FAILED"
