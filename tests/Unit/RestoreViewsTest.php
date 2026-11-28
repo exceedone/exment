@@ -102,6 +102,9 @@ class RestoreViewsTest extends UnitTestBase
             /** @var array<int, string> */
             public $steps = [];
 
+            /**
+             * @param string|null $file
+             */
             protected function unzipFile($file, ?bool $tmp = null): void
             {
                 // the files only: the database part is not run here
