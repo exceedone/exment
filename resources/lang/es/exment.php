@@ -532,6 +532,8 @@ return [
         'version_develope' => 'Esta es una versión de desarrollo.',
         'version_old' => 'Hay una nueva versión disponible.',
         'version_error' => 'No se pudo comprobar la versión del sistema.',
+        'version_latest_stable_label' => 'Última versión estable',
+        'version_pre_release' => 'Está usando una versión preliminar (última versión estable: :version).',
         'version_info' => [
             'web_server' => 'Servidor web',
             'database' => 'Base de datos',

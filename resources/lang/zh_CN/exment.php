@@ -532,6 +532,8 @@ return [
         'version_develope' => '当前系统为开发版本。',
         'version_old' => '有可用的新版本。',
         'version_error' => '获取版本信息失败。',
+        'version_latest_stable_label' => '最新稳定版本',
+        'version_pre_release' => '您正在使用预发布版本（最新稳定版本：:version）。',
         'version_info' => [
             'web_server' => 'Web 服务器',
             'database' => '数据库',

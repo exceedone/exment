@@ -532,6 +532,8 @@ return [
         'version_develope' => 'Đây là phiên bản phát triển.',
         'version_old' => 'Đã có phiên bản mới.',
         'version_error' => 'Kiểm tra phiên bản hệ thống thất bại.',
+        'version_latest_stable_label' => 'Phiên bản ổn định mới nhất',
+        'version_pre_release' => 'Bạn đang dùng bản phát hành trước (phiên bản ổn định mới nhất: :version).',
         'version_info' => [
             'web_server' => 'Máy chủ web',
             'database' => 'Cơ sở dữ liệu',

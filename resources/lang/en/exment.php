@@ -547,6 +547,8 @@ return [
         'version_develope' => 'This is developer version.',
         'version_old' => 'New version is available.',
         'version_error' => 'Checking system version is failed.',
+        'version_latest_stable_label' => 'Latest stable version',
+        'version_pre_release' => 'You are using a pre-release (latest stable version: :version).',
         'version_info' => [
             'web_server' => 'Web server',
             'database' => 'Database',

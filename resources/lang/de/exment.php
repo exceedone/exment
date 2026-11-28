@@ -532,6 +532,8 @@ return [
         'version_develope' => 'Dies ist eine Entwicklerversion.',
         'version_old' => 'Eine neue Version ist verfügbar.',
         'version_error' => 'Die Prüfung der Systemversion ist fehlgeschlagen.',
+        'version_latest_stable_label' => 'Neueste stabile Version',
+        'version_pre_release' => 'Sie verwenden eine Vorabversion (neueste stabile Version: :version).',
         'version_info' => [
             'web_server' => 'Webserver',
             'database' => 'Datenbank',

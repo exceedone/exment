@@ -532,6 +532,8 @@ return [
         'version_develope' => '이 시스템은 개발 버전입니다.',
         'version_old' => '새 버전을 사용할 수 있습니다.',
         'version_error' => '버전 정보를 가져오지 못했습니다.',
+        'version_latest_stable_label' => '최신 안정 버전',
+        'version_pre_release' => '사전 출시 버전을 사용하고 있습니다 (최신 안정 버전: :version).',
         'version_info' => [
             'web_server' => 'Web 서버',
             'database' => '데이터베이스',

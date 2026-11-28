@@ -547,6 +547,8 @@ return [
         'version_develope' => 'このシステムは開発バージョンです。',
         'version_old' => '新しいバージョンがあります。',
         'version_error' => 'バージョンの取得に失敗しました。',
+        'version_latest_stable_label' => '最新の安定版',
+        'version_pre_release' => 'プレリリースを使っています（最新の安定版 :version）。',
         'version_info' => [
             'web_server' => 'Web サーバー',
             'database' => 'データベース',
