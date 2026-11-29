@@ -1631,6 +1631,14 @@ return [
         'api_url' => env('EXMENT_LINEWORKS_API_URL', 'https://www.worksapis.com/v1.0'),
     ],
 
+    // Chatwork API v2 (Services\Chatwork): the address, and the seconds at most to wait when
+    // Chatwork answers 429 (too many requests) and there is no queue worker (a worker waits until
+    // the time Chatwork tells)
+    'chatwork' => [
+        'api_url' => env('EXMENT_CHATWORK_API_URL', 'https://api.chatwork.com/v2'),
+        'sync_max_wait' => env('EXMENT_CHATWORK_SYNC_MAX_WAIT', 15),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | X-Frame-Options of the admin pages

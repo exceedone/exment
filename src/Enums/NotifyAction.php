@@ -18,6 +18,8 @@ class NotifyAction extends EnumBase
     // LINE WORKS (ISS00114): the bot of the app to a channel, or to each person
     public const LINE_WORKS = "8";
     public const LINE_WORKS_PERSONAL = "9";
+    // Chatwork: a message to a room, with mentions of the users notified
+    public const CHATWORK = "10";
 
     /**
      * Whether this action is chat message.
@@ -34,7 +36,7 @@ class NotifyAction extends EnumBase
         $notify_action = is_array($action_setting) ? array_get($action_setting, 'notify_action') : $action_setting;
 
         // a webhook is sent once to its URL, as a chat message is (not to each user)
-        if (in_array($notify_action, [static::SLACK, static::MICROSOFT_TEAMS, static::WEBHOOK, static::LINE_WORKS])) {
+        if (in_array($notify_action, [static::SLACK, static::MICROSOFT_TEAMS, static::WEBHOOK, static::LINE_WORKS, static::CHATWORK])) {
             return true;
         }
 
@@ -88,6 +90,15 @@ class NotifyAction extends EnumBase
                     //'get_organization' => true,
                 ];
 
+            case static::CHATWORK:
+                // the users are only mentioned: they need the column of their Chatwork account id
+                if (is_nullorempty(System::system_chatwork_user_column())) {
+                    return [];
+                }
+                return [
+                    'get_user' => true,
+                ];
+
             case static::MICROSOFT_TEAMS:
             case static::LINE_WORKS:
                 return [
@@ -120,6 +131,9 @@ class NotifyAction extends EnumBase
         }
         if (!\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::LINE_WORKS_NOTIFY)) {
             unset($options[static::LINE_WORKS], $options[static::LINE_WORKS_PERSONAL]);
+        }
+        if (!\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::CHATWORK_NOTIFY)) {
+            unset($options[static::CHATWORK]);
         }
         return $options;
     }

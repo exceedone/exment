@@ -131,6 +131,9 @@ class DemoMode
         'system_lineworks_private_key',
         'system_lineworks_bot_id',
         'system_lineworks_user_column',
+        // Chatwork
+        'system_chatwork_api_token',
+        'system_chatwork_user_column',
         // automatic safety check sends by itself
         'safety_check_auto_enabled',
         // full-text search server
@@ -173,6 +176,7 @@ class DemoMode
         'system_teams_workflow_url',
         'system_lineworks_client_secret',
         'system_lineworks_private_key',
+        'system_chatwork_api_token',
         'meili_key',
         'recaptcha_site_key',
         'recaptcha_secret_key',
