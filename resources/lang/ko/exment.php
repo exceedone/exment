@@ -529,6 +529,11 @@ return [
         'safety_check_excluded_users' => '전송 제외 사용자',
         'grid_pager_count' => '데이터 목록 표시 건수',
         'datalist_pager_count' => '검색 및 대시보드 표시 건수',
+        'grid_default_order' => '정렬을 정하지 않은 목록',
+        'grid_default_order_options' => [
+            'desc' => '새로운 순',
+            'asc' => '오래된 순',
+        ],
         'menu_open' => '메뉴 여는 방법(기본값)',
         'menu_open_options' => [
             'flyout' => '옆에 표시',
@@ -713,6 +718,7 @@ return [
             'outside_api' => 'YES로 설정하면 Exment 최신 버전 알림 등 외부 서버와 통신하는 처리를 실행할 수 있습니다. 데이터 수신만 수행합니다. ※외부 네트워크에 연결할 수 없는 환경에서 사용하는 등 통신을 하지 않는 경우에는 NO로 설정하십시오.',
             'grid_pager_count' => '목록 페이지에 표시되는 데이터의 기본 표시 건수입니다. 시스템 전체에 반영됩니다.',
             'datalist_pager_count' => '키워드 검색 및 대시보드의 데이터 목록에 표시되는 데이터의 기본 표시 건수입니다. 시스템 전체에 반영됩니다.',
+            'grid_default_order' => '뷰에도 열 머리글에도 정렬이 없을 때 데이터 목록의 순서입니다. "새로운 순"이면 방금 만든 데이터가 1페이지에 나옵니다. 같은 값의 데이터는 항상 ID 순으로 나열됩니다.',
             'menu_open' => '왼쪽 메뉴에서 아래에 메뉴가 있는 항목을 여는 방식의 기본값입니다. 사용자가 개인 설정에서 고른 경우에는 그것을 씁니다. 스마트폰 등 손가락으로 조작하는 화면에서는 항상 아래로 열립니다.',
             'meili_host' => '예: http://127.0.0.1:7700',
             'meili_key' => 'Meilisearch 서버의 마스터 API 키입니다. 암호화되어 저장됩니다. 이 필드를 비우고 저장하면 빈 키가 저장되고 .env의 MEILISEARCH_KEY 값이 대신 사용됩니다.',
