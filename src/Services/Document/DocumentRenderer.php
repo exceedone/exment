@@ -107,8 +107,8 @@ class DocumentRenderer
             if (!is_array($block) || ($block['visible'] ?? true) === false) {
                 continue;
             }
-            $renderer->overlays = [];
-            $segments[] = [$renderer->block($block) . '<div style="font-size:5pt;">&nbsp;</div>', $renderer->overlays];
+            $html = $renderer->block($block) . '<div style="font-size:5pt;">&nbsp;</div>';
+            $segments[] = [$html, $renderer->takeOverlays()];
         }
         $hasOverlays = array_filter($segments, fn ($segment) => $segment[1] !== []) !== [];
         $fileName = $renderer->fileName();
@@ -152,6 +152,18 @@ class DocumentRenderer
             throw new DocumentRenderException('too_many_pages', ['max' => (string)self::MAX_PAGES]);
         }
         return new DocumentPdf(strval($pdf->Output('', 'S')), $pages, $fileName, $font, $fallback);
+    }
+
+    /**
+     * The seals of the blocks drawn since the last call (to draw over their row), and none after.
+     *
+     * @return array<int, array{content: string, width: int, x: int, y: int, opacity: int, column: string}>
+     */
+    protected function takeOverlays(): array
+    {
+        $overlays = $this->overlays;
+        $this->overlays = [];
+        return $overlays;
     }
 
     /**
