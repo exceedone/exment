@@ -50,6 +50,7 @@ use Cache;
  * @method static string|void default_date_format($arg = null)
  * @method static int|void grid_pager_count($arg = null)
  * @method static int|void datalist_pager_count($arg = null)
+ * @method static string|void grid_default_order($arg = null)
  * @method static mixed db_maintenance_plan($arg = null)
  * @method static mixed db_maintenance_log($arg = null)
  * @method static string|null|void menu_open($arg = null)

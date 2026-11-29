@@ -545,6 +545,11 @@ return [
         'safety_check_excluded_users' => 'Excluded Users',
         'grid_pager_count' => 'Number of displayed data list',
         'datalist_pager_count' => 'Number of displayed search and dashboard',
+        'grid_default_order' => 'Lists with no sort',
+        'grid_default_order_options' => [
+            'desc' => 'Newest first',
+            'asc' => 'Oldest first',
+        ],
         'menu_open' => 'Opening the menu (default)',
         'menu_open_options' => [
             'flyout' => 'To the side',
@@ -733,6 +738,7 @@ return [
             'outside_api' => 'When set to YES, you can perform processing that performs external server communication, such as notification of the latest version of Exment. It only receives data. * If you do not perform communication, such as when using in an environment where you can not connect to an external network, set this to NO.',
             'grid_pager_count' => 'This is the default number of items displayed on the list page. It is reflected in the whole system.',
             'datalist_pager_count' => 'It is the default number of display of data that is displayed in keyword search and data list of dashboard. It is reflected in the whole system.',
+            'grid_default_order' => 'The order of a data list when neither the view nor the column headers sort it. With "Newest first", a row just made shows on page 1. Rows with the same value are always in the order of their ID.',
             'menu_open' => 'The default of how an item of the left menu with items under it opens. When a user chooses in the personal settings, their choice is used. On a phone or other touch screen they always open below.',
             'meili_host' => 'e.g. http://127.0.0.1:7700',
             'meili_key' => 'Master API key of the Meilisearch server. Stored encrypted. Clearing this field saves an empty key, and the MEILISEARCH_KEY value in .env is used instead.',

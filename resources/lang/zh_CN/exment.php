@@ -530,6 +530,11 @@ return [
         'safety_check_excluded_users' => '排除的用户',
         'grid_pager_count' => '数据列表的显示条数',
         'datalist_pager_count' => '搜索和仪表板的显示条数',
+        'grid_default_order' => '未指定排序的列表',
+        'grid_default_order_options' => [
+            'desc' => '最新优先',
+            'asc' => '最早优先',
+        ],
         'menu_open' => '菜单的打开方式（默认值）',
         'menu_open_options' => [
             'flyout' => '显示在旁边',
@@ -714,6 +719,7 @@ return [
             'outside_api' => '选择“是”后，可以执行与外部服务器通信的处理，例如 Exment 最新版本的通知。仅接收数据。※在无法连接外部网络的环境中使用等不进行通信的情况下，请设置为“否”。',
             'grid_pager_count' => '列表页面中数据的默认显示条数。将应用于整个系统。',
             'datalist_pager_count' => '关键字搜索和仪表板数据列表中数据的默认显示条数。将应用于整个系统。',
+            'grid_default_order' => '视图和列标题都未排序时数据列表的顺序。选择“最新优先”时，刚创建的数据会显示在第 1 页。值相同的数据总是按 ID 顺序排列。',
             'menu_open' => '左侧菜单中带有子菜单的项目的打开方式的默认值。用户在个人设置中选择后，以用户的选择为准。在手机等触摸屏上总是向下展开。',
             'meili_host' => '例如：http://127.0.0.1:7700',
             'meili_key' => 'Meilisearch 服务器的主 API 密钥。将加密保存。清空此字段后保存会保存空密钥，此时将使用 .env 中的 MEILISEARCH_KEY。',

@@ -530,6 +530,11 @@ return [
         'safety_check_excluded_users' => 'Usuarios excluidos',
         'grid_pager_count' => 'Número de elementos en la lista de datos',
         'datalist_pager_count' => 'Número de elementos en la búsqueda y el panel',
+        'grid_default_order' => 'Listas sin orden',
+        'grid_default_order_options' => [
+            'desc' => 'Más recientes primero',
+            'asc' => 'Más antiguas primero',
+        ],
         'menu_open' => 'Apertura del menú (predeterminado)',
         'menu_open_options' => [
             'flyout' => 'Al lado',
@@ -714,6 +719,7 @@ return [
             'outside_api' => 'Si selecciona SÍ, se podrán ejecutar procesos que se comunican con servidores externos, como la notificación de la última versión de Exment. Solo se reciben datos. *Si no desea realizar comunicaciones, por ejemplo, cuando se utiliza en un entorno sin conexión a una red externa, seleccione NO.',
             'grid_pager_count' => 'Es el número predeterminado de elementos que se muestran en las páginas de lista. Se aplica a todo el sistema.',
             'datalist_pager_count' => 'Es el número predeterminado de datos que se muestran en la búsqueda por palabra clave y en las listas de datos del panel. Se aplica a todo el sistema.',
+            'grid_default_order' => 'El orden de una lista de datos cuando ni la vista ni los encabezados de columna la ordenan. Con «Más recientes primero», una fila recién creada aparece en la página 1. Las filas con el mismo valor siempre siguen el orden de su ID.',
             'menu_open' => 'El valor predeterminado de cómo se abre un elemento del menú izquierdo que tiene elementos debajo. Si un usuario elige en su configuración personal, se usa su elección. En el móvil u otras pantallas táctiles siempre se abren debajo.',
             'meili_host' => 'p. ej.: http://127.0.0.1:7700',
             'meili_key' => 'Clave de API maestra del servidor Meilisearch. Se guarda cifrada. Si deja este campo vacío, se guarda una clave vacía y se utiliza en su lugar el valor MEILISEARCH_KEY de .env.',

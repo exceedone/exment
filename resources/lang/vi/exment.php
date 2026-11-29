@@ -530,6 +530,11 @@ return [
         'safety_check_excluded_users' => 'Người dùng bị loại trừ',
         'grid_pager_count' => 'Số dòng hiển thị của danh sách dữ liệu',
         'datalist_pager_count' => 'Số dòng hiển thị của tìm kiếm và bảng điều khiển',
+        'grid_default_order' => 'Danh sách chưa chọn thứ tự',
+        'grid_default_order_options' => [
+            'desc' => 'Mới nhất trước',
+            'asc' => 'Cũ nhất trước',
+        ],
         'menu_open' => 'Cách mở menu (mặc định)',
         'menu_open_options' => [
             'flyout' => 'Hiện bên cạnh',
@@ -714,6 +719,7 @@ return [
             'outside_api' => 'Khi chọn YES, hệ thống có thể thực hiện các xử lý giao tiếp với máy chủ bên ngoài, chẳng hạn như thông báo phiên bản mới nhất của Exment. Hệ thống chỉ nhận dữ liệu. *Nếu không thực hiện giao tiếp, ví dụ khi sử dụng trong môi trường không thể kết nối mạng bên ngoài, vui lòng chọn NO.',
             'grid_pager_count' => 'Số dòng hiển thị mặc định trên trang danh sách. Áp dụng cho toàn hệ thống.',
             'datalist_pager_count' => 'Số dòng hiển thị mặc định của dữ liệu trong tìm kiếm từ khóa và danh sách dữ liệu trên bảng điều khiển. Áp dụng cho toàn hệ thống.',
+            'grid_default_order' => 'Thứ tự của danh sách dữ liệu khi cả chế độ xem lẫn tiêu đề cột đều không sắp xếp. Với "Mới nhất trước", dòng vừa tạo sẽ hiện ở trang 1. Các dòng có cùng giá trị luôn theo thứ tự ID.',
             'menu_open' => 'Giá trị mặc định cho cách mở mục có menu con ở menu bên trái. Nếu người dùng chọn trong thiết lập cá nhân thì dùng lựa chọn đó. Trên điện thoại và màn hình cảm ứng, menu luôn mở xuống dưới.',
             'meili_host' => 'Ví dụ: http://127.0.0.1:7700',
             'meili_key' => 'Khóa API chính của máy chủ Meilisearch. Được lưu ở dạng mã hóa. Nếu xóa trống trường này, khóa rỗng sẽ được lưu và giá trị MEILISEARCH_KEY trong .env sẽ được sử dụng thay thế.',

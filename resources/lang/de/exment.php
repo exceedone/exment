@@ -530,6 +530,11 @@ return [
         'safety_check_excluded_users' => 'Ausgeschlossene Benutzer',
         'grid_pager_count' => 'Anzahl der angezeigten Einträge in der Datenliste',
         'datalist_pager_count' => 'Anzahl der angezeigten Einträge in Suche und Dashboard',
+        'grid_default_order' => 'Listen ohne Sortierung',
+        'grid_default_order_options' => [
+            'desc' => 'Neueste zuerst',
+            'asc' => 'Älteste zuerst',
+        ],
         'menu_open' => 'Öffnen des Menüs (Standard)',
         'menu_open_options' => [
             'flyout' => 'Seitlich',
@@ -714,6 +719,7 @@ return [
             'outside_api' => 'Bei JA können Vorgänge mit externer Serverkommunikation ausgeführt werden, z. B. die Benachrichtigung über die neueste Exment-Version. Es werden nur Daten empfangen. * Wenn keine Kommunikation erfolgen soll, z. B. in einer Umgebung ohne Verbindung zu einem externen Netzwerk, wählen Sie NEIN.',
             'grid_pager_count' => 'Standardanzahl der auf der Listenseite angezeigten Einträge. Gilt für das gesamte System.',
             'datalist_pager_count' => 'Standardanzahl der angezeigten Einträge in der Stichwortsuche und in Datenlisten des Dashboards. Gilt für das gesamte System.',
+            'grid_default_order' => 'Die Reihenfolge einer Datenliste, wenn weder die Ansicht noch die Spaltenköpfe sortieren. Mit „Neueste zuerst“ erscheint eine gerade erstellte Zeile auf Seite 1. Zeilen mit gleichem Wert stehen immer in der Reihenfolge ihrer ID.',
             'menu_open' => 'Der Standard dafür, wie sich ein Eintrag im linken Menü mit Untereinträgen öffnet. Wählt ein Benutzer in den persönlichen Einstellungen selbst, gilt seine Wahl. Auf Smartphones und anderen Touchscreens öffnen sie sich immer darunter.',
             'meili_host' => 'z. B. http://127.0.0.1:7700',
             'meili_key' => 'Master-API-Schlüssel des Meilisearch-Servers. Wird verschlüsselt gespeichert. Wenn Sie dieses Feld leeren, wird ein leerer Schlüssel gespeichert und stattdessen der Wert MEILISEARCH_KEY aus .env verwendet.',
