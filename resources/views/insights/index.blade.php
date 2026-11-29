@@ -79,7 +79,7 @@
                 @endif
                 <table class="exm-in-table" style="margin-top:10px"><thead><tr><th>{{ exmtrans('insights.least_used') }}</th><th class="num">{{ exmtrans('insights.uses') }}</th></tr></thead><tbody>
                 @foreach ($tables['least'] as $t)
-                    <tr><td><a href="{{ $links['data'] }}/{{ $t['name'] }}">{{ $t['label'] }}</a></td><td class="num">{{ number_format($t['total']) }}</td></tr>
+                    <tr><td><a href="{{ $links['data'] }}/{{ $t['name'] }}">{{ $t['label'] }}</a>@if($t['total'] === 0 && !in_array($t['name'], ['user', 'organization'], true) && \Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE)) <a class="small" href="{{ admin_url('data_archive') }}?tab=table&amp;table={{ urlencode($t['name']) }}" data-archive-table="{{ $t['name'] }}">{{ exmtrans('data_archive.whole_from_insights') }}</a>@endif</td><td class="num">{{ number_format($t['total']) }}</td></tr>
                 @endforeach
                 </tbody></table>
             </div>

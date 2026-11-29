@@ -11,6 +11,7 @@ use Exceedone\Exment\Services\DataArchive\ArchiveException;
 use Exceedone\Exment\Services\DataArchive\ArchiveStore;
 use Exceedone\Exment\Services\DataArchive\DataArchiver;
 use Exceedone\Exment\Services\DataArchive\Sources;
+use Exceedone\Exment\Services\DataArchive\TableArchiver;
 use Exceedone\Exment\Services\DataArchive\TableRows;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ use Illuminate\Http\Request;
  */
 class DataArchiveController extends AdminControllerBase
 {
-    public const TABS = ['sources', 'archives', 'trash', 'events', 'search'];
+    public const TABS = ['sources', 'archives', 'trash', 'events', 'search', 'table'];
 
     public const PAGE_ROWS = 100;
 
@@ -61,6 +62,8 @@ class DataArchiveController extends AdminControllerBase
             $data['tableForm'] = $this->tableForm($request);
         } elseif ($ready && $tab === 'search') {
             $data['search'] = $this->searchOf($request);
+        } elseif ($ready && $tab === 'table') {
+            $data['whole'] = $this->wholeOf($request);
         } elseif ($ready && in_array($tab, ['archives', 'trash'], true)) {
             $query = DataArchive::query()->orderByDesc('id');
             $tab === 'trash' ? $query->whereNotNull('deleted_at') : $query->whereNull('deleted_at');
@@ -109,6 +112,11 @@ class DataArchiveController extends AdminControllerBase
         if (TableRows::is($key)) {
             $table = TableRows::tableOf(strval($key));
             return isset($table) ? strval($table->table_view_name) : substr(strval($key), strlen(TableRows::PREFIX));
+        }
+        if (TableArchiver::is($key)) {
+            $name = TableArchiver::nameOf(strval($key));
+            $table = \Exceedone\Exment\Model\CustomTable::getEloquent($name);
+            return strval(exmtrans('data_archive.whole_label', ['table' => isset($table) ? strval($table->table_view_name) : $name]));
         }
         return strval(exmtrans('data_archive.sources.' . $key));
     }
@@ -166,6 +174,46 @@ class DataArchiveController extends AdminControllerBase
         } catch (ArchiveException $e) {
             return ['archive' => $archive, 'q' => $q, 'error' => $e->text(), 'rows' => [], 'more' => false, 'columns' => $columns];
         }
+    }
+
+    /**
+     * The archive of a whole table (part 3): what it would take, and what depends on it.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function wholeOf(Request $request): ?array
+    {
+        $table = \Exceedone\Exment\Model\CustomTable::getEloquent(strval($request->get('table')));
+        if (!isset($table)) {
+            return null;
+        }
+        return ['table' => $table, 'preview' => TableArchiver::preview($table)];
+    }
+
+    /**
+     * Archive a whole table, then delete it (system administrators).
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function tableArchive(Request $request)
+    {
+        $this->systemOnly();
+        $table = \Exceedone\Exment\Model\CustomTable::getEloquent(strval($request->get('table')));
+        if (!isset($table) || !is_numeric($request->get('expected')) || strval($request->get('confirm')) !== strval($table->table_name)) {
+            admin_error(exmtrans('data_archive.header'), exmtrans('data_archive.errors.confirm'));
+            return redirect()->to(admin_url('data_archive') . '?tab=table&table=' . urlencode(strval($request->get('table'))));
+        }
+        try {
+            $archive = TableArchiver::archive($table, intval($request->get('expected')), $this->userId());
+            admin_toastr(exmtrans('data_archive.whole_archived', ['count' => number_format($archive->row_count)]));
+            return redirect()->to(admin_url('data_archive') . '?tab=archives');
+        } catch (ArchiveException $e) {
+            admin_error(exmtrans('data_archive.header'), $e->text());
+        } catch (\Throwable $e) {
+            \Log::error('[Exment] data archive: a table: ' . $e->getMessage());
+            admin_error(exmtrans('data_archive.header'), exmtrans('data_archive.errors.write'));
+        }
+        return redirect()->to(admin_url('data_archive') . '?tab=table&table=' . urlencode($table->table_name));
     }
 
     /**

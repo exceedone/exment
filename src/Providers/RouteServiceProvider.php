@@ -307,6 +307,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('data_archive/run', 'DataArchiveController@run');
             $router->post('data_archive/policies', 'DataArchiveController@policies');
             $router->post('data_archive/table_policy', 'DataArchiveController@tablePolicy');
+            $router->post('data_archive/table_archive', 'DataArchiveController@tableArchive');
             $router->post('data_archive/{id}/restore', 'DataArchiveController@restore')->where('id', '[0-9]+');
             $router->post('data_archive/{id}/action', 'DataArchiveController@action')->where('id', '[0-9]+');
             // failed mails and queue
