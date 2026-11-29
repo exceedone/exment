@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "16235033806270047181"
+      "templateHash": "17170619957100577971"
     }
   },
   "parameters": {
@@ -146,8 +146,7 @@
       "type": "string",
       "defaultValue": "8.0.21",
       "allowedValues": [
-        "8.0.21",
-        "8.4"
+        "8.0.21"
       ],
       "metadata": {
         "description": "The MySQL version (with azure-mysql)."
