@@ -253,6 +253,7 @@ return [
             'selectedListLabel' => '選択済データ一覧',
             'help' => '左の列から、該当するデータを選択し、右の列に移動してください。',
         ],
+        'manual' => 'マニュアル',
     ],
 
     'error' => [
@@ -1566,6 +1567,7 @@ return [
             'restore_connect_failed' => 'mysql クライアントがデータベースにつながりませんでした（終了コード :code）。:detail',
             'restore_import_failed' => ':file の読み込みが完了しませんでした（終了コード :code）。:detail',
             'restore_zip_empty' => 'バックアップのファイルが空です。中にファイルがありません。',
+            'restore_newer_version' => 'このバックアップは Exment :backup でとったもので、いまの Exment :current より新しい版です。古い版にリストアすると、データベースがこわれることがあります。先に Exment を :backup 以上に更新してから、リストアしてください。',
             'restore_backup_empty' => 'バックアップに、リストアするものがありません。',
             'restore_no_definition' => 'バックアップにデータベースのデータはありますが、:file（テーブルの定義）がありません。',
             'restore_local_infile_off' => 'MySQL のサーバーで LOAD DATA LOCAL INFILE が許されていません（local_infile が OFF）。リストアは、カスタムテーブルのデータにこれを使います。',
@@ -4850,6 +4852,7 @@ IPアドレス: :ip
         'description' => '特定の条件で、通知を行うための設定を行います。',
         'notify_moved' => '通知設定は移動しました',
         'notify_moved_tag' => '一覧画面表示',
+        'notify_moved_manual' => '通知の設定のしかた（マニュアル）',
         'notify_name' => '通知名(英数字)',
         'notify_view_name' => '通知表示名',
         'notify_target' => '対象',
@@ -5046,6 +5049,8 @@ IPアドレス: :ip
     ],
     
     'api' => [
+        'api_off_page' => 'このサイトでは API を使わない設定です。システム設定の「APIを使用する」を YES にすると、この画面を使えます。',
+        'api_off_link' => 'システム設定を開く',
         'mcp' => [
             'header' => 'MCP サーバー',
             'on' => 'オン',
@@ -5480,6 +5485,8 @@ IPアドレス: :ip
         'message_not_used' => 'この機能は、このサイトでは使っていません。',
         'message_incomplete' => 'フォームが途中で切れたので、保存しませんでした（送れる項目の数の上限 max_input_vars）。サーバーの管理者に伝えてください。',
         'changes' => '変えて、まだ保存していない機能: :count',
+        'message_saved' => '機能の管理を保存しました。',
+        'message_saved_count' => '機能の管理を保存しました（変えた機能: :count）。',
         'message_not_allowed' => 'この機能を使う権限がありません。管理者にお問い合わせください。',
         'back_home' => 'ホームへ戻る',
         'status' => '使う／使わない',
@@ -5692,6 +5699,7 @@ IPアドレス: :ip
         'start_now' => '今すぐメンテナンスを始める',
         'confirm_start' => 'メンテナンスを始めます。ほかの人は入れなくなり、ログイン中の人はログアウトします。よろしいですか？',
         'message' => [
+            'saved' => 'メンテナンスの予定と設定を保存しました。',
             'started' => 'メンテナンスを始めました。',
             'ended' => 'メンテナンスを終えました。',
             'operator_remains' => 'この画面のメンテナンスは終えましたが、サーバーの運営のメンテナンスが続いています。',

@@ -249,6 +249,7 @@ return [
             'selectedListLabel' => 'Ausgewählte Daten',
             'help' => 'Wählen Sie in der linken Spalte die gewünschten Daten aus und verschieben Sie sie in die rechte Spalte.',
         ],
+        'manual' => 'Handbuch',
     ],
     'error' => [
         'undefined_error' => 'Ein unerwarteter Fehler ist aufgetreten.',
@@ -627,7 +628,7 @@ return [
         'date_format_options' => [
             'format_default' => 'Standard (Y-m-d H:i:s)',
             'format_slash' => 'Benutzerdefiniert (Y/m/d H:i:s)',
-            'format_local' => 'Lokal (Y年m月d日 H時i分s秒)',
+            'format_local' => 'Lokal (d.m.Y H:i:s)',
         ],
         'filter_search_type_options' => [
             'forward' => 'Beginnt mit',
@@ -1519,6 +1520,7 @@ return [
             'restore_connect_failed' => 'Der mysql-Client konnte keine Verbindung zur Datenbank herstellen (Exit-Code :code). :detail',
             'restore_import_failed' => 'Der Import von :file wurde nicht abgeschlossen (Exit-Code :code). :detail',
             'restore_zip_empty' => 'Die Sicherungsdatei ist leer: Sie enthält keine Dateien.',
+            'restore_newer_version' => 'Diese Sicherung wurde mit Exment :backup erstellt, das neuer ist als das laufende Exment :current. Eine Wiederherstellung in eine ältere Version kann die Datenbank beschädigen. Aktualisieren Sie Exment zuerst auf :backup oder neuer und stellen Sie dann wieder her.',
             'restore_backup_empty' => 'Die Sicherung enthält nichts zum Wiederherstellen.',
             'restore_no_definition' => 'Die Sicherung enthält Daten der Datenbank, aber nicht :file (die Definition der Tabellen).',
             'restore_local_infile_off' => 'Der MySQL-Server erlaubt LOAD DATA LOCAL INFILE nicht (local_infile ist OFF), das die Wiederherstellung für die Daten der benutzerdefinierten Tabellen verwendet.',
@@ -4816,6 +4818,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'description' => 'Hier legen Sie Einstellungen fest, um unter bestimmten Bedingungen Benachrichtigungen zu senden.',
         'notify_moved' => 'Die Benachrichtigungseinstellungen wurden verschoben',
         'notify_moved_tag' => 'Anzeige auf der Listenseite',
+        'notify_moved_manual' => 'So richten Sie Benachrichtigungen ein (Handbuch)',
         'notify_name' => 'Benachrichtigungsname (alphanumerisch)',
         'notify_view_name' => 'Anzeigename der Benachrichtigung',
         'notify_target' => 'Ziel',
@@ -5001,6 +5004,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
     ],
     'api' => [
+        'api_off_page' => 'Diese Website verwendet die API nicht. Setzen Sie in den Systemeinstellungen „API verwenden“ auf YES, um diese Seite zu nutzen.',
+        'api_off_link' => 'Systemeinstellungen öffnen',
         'mcp' => [
             'header' => 'MCP-Server',
             'on' => 'Ein',
@@ -5456,6 +5461,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'message_not_used' => 'Diese Funktion wird auf dieser Website nicht verwendet.',
         'message_incomplete' => 'Das Formular wurde unterwegs abgeschnitten, daher wurde nichts gespeichert (Begrenzung der Anzahl sendbarer Felder, max_input_vars). Bitte informieren Sie den Administrator des Servers.',
         'changes' => 'Geänderte, noch nicht gespeicherte Funktionen: :count',
+        'message_saved' => 'Die Funktionsverwaltung wurde gespeichert.',
+        'message_saved_count' => 'Die Funktionsverwaltung wurde gespeichert (geänderte Funktionen: :count).',
         'message_not_allowed' => 'Sie haben keine Berechtigung, diese Funktion zu nutzen. Bitte wenden Sie sich an Ihren Administrator.',
         'back_home' => 'Zurück zur Startseite',
         'status' => 'Verwenden / Nicht verwenden',
@@ -5666,6 +5673,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'start_now' => 'Wartung jetzt starten',
         'confirm_start' => 'Wartung starten? Andere Benutzer haben dann keinen Zugang, und angemeldete Benutzer werden abgemeldet.',
         'message' => [
+            'saved' => 'Der Wartungsplan und die Einstellungen wurden gespeichert.',
             'started' => 'Die Wartung wurde gestartet.',
             'ended' => 'Die Wartung wurde beendet.',
             'operator_remains' => 'Die Wartung dieser Seite wurde beendet, die Wartung durch den Serverbetreiber dauert jedoch an.',

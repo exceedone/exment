@@ -249,6 +249,7 @@ return [
             'selectedListLabel' => '已选数据列表',
             'help' => '请从左侧列表中选择相应的数据，并将其移动到右侧列表。',
         ],
+        'manual' => '使用手册',
     ],
     'error' => [
         'undefined_error' => '发生了意外错误。',
@@ -1519,6 +1520,7 @@ return [
             'restore_connect_failed' => 'mysql 客户端无法连接数据库（退出代码 :code）。:detail',
             'restore_import_failed' => ':file 的导入未完成（退出代码 :code）。:detail',
             'restore_zip_empty' => '备份文件为空：其中没有文件。',
+            'restore_newer_version' => '此备份由 Exment :backup 创建，比当前运行的 Exment :current 更新。还原到旧版本可能会损坏数据库。请先将 Exment 更新到 :backup 或更高版本，然后再还原。',
             'restore_backup_empty' => '备份中没有可还原的内容。',
             'restore_no_definition' => '备份中有数据库的数据，但没有 :file（表的定义）。',
             'restore_local_infile_off' => 'MySQL 服务器不允许 LOAD DATA LOCAL INFILE（local_infile 为 OFF），还原时自定义表的数据需要使用它。',
@@ -4816,6 +4818,7 @@ IP 地址: :ip
         'description' => '设置在特定条件下发送通知。',
         'notify_moved' => '通知设置已移动',
         'notify_moved_tag' => '列表页面显示',
+        'notify_moved_manual' => '如何设置通知（使用手册）',
         'notify_name' => '通知名称（英文数字）',
         'notify_view_name' => '通知显示名称',
         'notify_target' => '目标',
@@ -5001,6 +5004,8 @@ IP 地址: :ip
         ],
     ],
     'api' => [
+        'api_off_page' => '本站点设置为不使用 API。在系统设置中将“使用 API”设为 YES 后即可使用此页面。',
+        'api_off_link' => '打开系统设置',
         'mcp' => [
             'header' => 'MCP 服务器',
             'on' => '开',
@@ -5456,6 +5461,8 @@ IP 地址: :ip
         'message_not_used' => '本站点未使用此功能。',
         'message_incomplete' => '表单在中途被截断，因此未保存任何内容（可发送字段数的上限 max_input_vars）。请告知服务器管理员。',
         'changes' => '已更改但尚未保存的功能：:count',
+        'message_saved' => '已保存功能管理。',
+        'message_saved_count' => '已保存功能管理（已更改的功能：:count）。',
         'message_not_allowed' => '您没有使用此功能的权限。请联系管理员。',
         'back_home' => '返回首页',
         'status' => '使用 / 不使用',
@@ -5666,6 +5673,7 @@ IP 地址: :ip
         'start_now' => '立即开始维护',
         'confirm_start' => '要开始维护吗？其他人将无法进入，已登录的用户将被注销。',
         'message' => [
+            'saved' => '已保存维护的计划和设置。',
             'started' => '维护已开始。',
             'ended' => '维护已结束。',
             'operator_remains' => '此页面的维护已结束，但服务器运营方的维护仍在继续。',
