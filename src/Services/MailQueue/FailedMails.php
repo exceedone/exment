@@ -197,6 +197,18 @@ class FailedMails
     }
 
     /**
+     * Kept longer than keepDays() (from its created_at), as prune() sees it.
+     */
+    public static function expired(MailFailedContent $content, ?Carbon $now = null): bool
+    {
+        if (!isset($content->created_at)) {
+            return false;
+        }
+        $now = $now ?? Carbon::now();
+        return $content->created_at->lt($now->copy()->subDays(static::keepDays()));
+    }
+
+    /**
      * Why the row cannot be sent again (REASON_*), or null when it can.
      */
     public static function unavailable(?MailFailedContent $content): ?string
@@ -209,6 +221,10 @@ class FailedMails
         }
         if (!is_nullorempty($content->reason)) {
             return strval($content->reason);
+        }
+        // past keepDays(): not sent again, also before the nightly prune removed the mail
+        if (static::expired($content)) {
+            return static::REASON_EXPIRED;
         }
         $mail = $content->mail();
         if (!isset($mail)) {
