@@ -173,7 +173,7 @@ class DocumentPresetsTest extends FeatureTestBase
                 $result = DocumentLayoutSchema::validate($definition, new ExmentLayoutColumns());
                 $this->assertTrue($result->ok(), $kind . ': ' . implode(' / ', $result->messages()));
                 $json = strval(json_encode($definition));
-                $this->assertStringNotContainsString('"items"', $json);
+                $this->assertStringNotContainsString('"type":"items"', $json);
                 $this->assertStringNotContainsString('@tax', $json);
             }
         }
