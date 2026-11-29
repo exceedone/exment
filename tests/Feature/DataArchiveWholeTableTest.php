@@ -45,11 +45,21 @@ class DataArchiveWholeTableTest extends FeatureTestBase
     protected const DIR = 'iss2970_whole_test';
     protected const PARENT_MENU = 'zz_iss2970_parent';
 
+    /**
+     * The settings before the test: nothing is rolled back here, so they are put back as they
+     * were (the tests after this one need the features they had, e.g. the file server).
+     *
+     * @var array<string, mixed>
+     */
+    protected $settings = [];
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
         $this->removeAll();
+        System::clearCache();
+        $this->settings = ['features' => System::features(), 'data_archive_driver' => System::data_archive_driver()];
         DataArchive::forgetTableExists();
         System::data_archive_driver(ArchiveStore::DRIVER_LOCAL);
         System::clearCache();
@@ -59,7 +69,10 @@ class DataArchiveWholeTableTest extends FeatureTestBase
     protected function tearDown(): void
     {
         $this->removeAll();
-        System::features([]);
+        if (count($this->settings) > 0) {
+            System::features($this->settings['features']);
+            System::data_archive_driver($this->settings['data_archive_driver']);
+        }
         System::clearCache();
         Features::reset();
         parent::tearDown();
