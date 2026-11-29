@@ -54,7 +54,7 @@ class EncryptedColumnsRelatedApiTest extends ApiTestBase
     {
         /** @var CustomValue $parent */
         $parent = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE)->getValueModel()->withoutGlobalScopes()->orderBy('id')->first();
-        /** @var CustomValue $child */
+        /** @var CustomValue|null $child */
         $child = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE)->getValueModel()->withoutGlobalScopes()
             ->where('parent_id', $parent->id)->orderBy('id')->first();
         $this->assertNotNull($child);
