@@ -45,6 +45,13 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Ghi chú"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "Nguồn",
+                    "options": {
+                        "select_item_valtext": "inquiry,Liên hệ\nreferral,Giới thiệu\nevent,Triển lãm\nweb,Web\nother,Khác"
+                    }
                 }
             ]
         },
@@ -117,6 +124,28 @@
                 {
                     "column_name": "detail",
                     "column_view_name": "Nội dung"
+                },
+                {
+                    "column_name": "won_date",
+                    "column_view_name": "Ngày thành công"
+                },
+                {
+                    "column_name": "lost_reason",
+                    "column_view_name": "Lý do thất bại",
+                    "options": {
+                        "select_item_valtext": "price,Giá\nfeature,Tính năng\ntiming,Thời điểm\ncompetitor,Đối thủ\nother,Khác"
+                    }
+                },
+                {
+                    "column_name": "next_action_date",
+                    "column_view_name": "Ngày hành động tiếp theo"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "Nguồn",
+                    "options": {
+                        "select_item_valtext": "inquiry,Liên hệ\nreferral,Giới thiệu\nevent,Triển lãm\nweb,Web\nother,Khác"
+                    }
                 }
             ]
         },
@@ -183,6 +212,13 @@
                 {
                     "column_name": "amount",
                     "column_view_name": "Thành tiền"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Thuế suất",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (giảm)\n0,0% (miễn thuế)"
+                    }
                 }
             ]
         },
@@ -268,6 +304,17 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Nội dung"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Trạng thái",
+                    "options": {
+                        "select_item_valtext": "planned,Dự kiến\ndone,Đã xong"
+                    }
+                },
+                {
+                    "column_name": "contact",
+                    "column_view_name": "Người liên hệ"
                 }
             ]
         }

@@ -2,6 +2,12 @@
 
 namespace Exceedone\Exment\Services;
 
+use Exceedone\Exment\Enums\FormColumnType;
+use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomForm;
+use Exceedone\Exment\Model\CustomFormBlock;
+use Exceedone\Exment\Model\CustomFormColumn;
+use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\Dashboard;
@@ -110,8 +116,31 @@ class FeaturePacks
      *
      * It makes tables (DDL), so it runs outside of a transaction: call it after the
      * transaction of the settings is committed.
+     *
+     * One install of a pack at a time: two at once (the button pressed twice, two tabs, a retry
+     * of a slow request) both found no menu and made it, so a site had the parent of the menu
+     * twice and its items twice. The second waits for the first, then finds what it made.
      */
     public static function install(string $key): void
+    {
+        $lock = \Cache::lock(static::LOCK_PREFIX . $key, static::LOCK_SECONDS);
+        try {
+            $lock->block(static::$lockWaitSeconds, function () use ($key) {
+                static::installNow($key);
+            });
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException $e) {
+            throw new \RuntimeException('another install of the pack "' . $key . '" goes on', 0, $e);
+        }
+    }
+
+    /** The lock of an install of a pack (one at a time), how long it may last, how long to wait. */
+    public const LOCK_PREFIX = 'exment_feature_pack_install_';
+    public const LOCK_SECONDS = 900;
+
+    /** @var int how long a second install waits for the first (a test makes it short) */
+    public static $lockWaitSeconds = 600;
+
+    protected static function installNow(string $key): void
     {
         $json = static::config($key);
         $tableNames = array_values(array_filter(array_map(function ($table) {
@@ -137,6 +166,9 @@ class FeaturePacks
         $existingGroups = RoleGroup::query()->whereIn('role_group_name', array_filter(array_column($roles, 'role_group_name')))
             ->get()->keyBy('role_group_name');
 
+        // the columns that a table there lacks: made by the import, then put in the form (below)
+        $missingColumns = static::missingColumns($json);
+
         // the menus that are there (a menu made now is placed below)
         $menusBefore = Menu::query()->whereIn('menu_name', array_filter(array_column((array) array_get($json, 'admin_menu', []), 'menu_name')))
             ->get(['menu_type', 'menu_name'])->map(function ($menu) {
@@ -149,6 +181,7 @@ class FeaturePacks
 
         static::placeNewMenus($json, $menusBefore);
         static::refreshDashboardLinks($json);
+        static::addColumnsToForms($missingColumns);
 
         // an install stopped on the way (an error, a timeout) may have left a view or a dashboard
         // of the pack without its parts: they are made again
@@ -162,6 +195,156 @@ class FeaturePacks
         // all done: the pack is installed (Feature management does not install it again by itself)
         static::markInstalled($key);
         System::clearCache();
+    }
+
+    /**
+     * The columns a newer version of the pack has and a site that installed it before lacks
+     * (7.3.1: the date a deal was won, why it was lost, the next action, where it came from, the
+     * status of an activity and whom it was with, the tax rate of a quote line): they are made in
+     * the tables of the pack the site has, and put in the form of the table.
+     *
+     * Only what is missing is made: a column the site has under the same name (whatever its type
+     * or settings) is left as it is, a table the site does not have is not made (that is the
+     * install's), and running it again makes nothing. The views and the dashboard are not changed.
+     *
+     * @return string[] the columns made ("table.column")
+     */
+    public static function addMissingColumns(string $key): array
+    {
+        if (!static::exists($key)) {
+            return [];
+        }
+        $json = static::config($key);
+        $missing = static::missingColumns($json);
+        if (count($missing) === 0) {
+            return [];
+        }
+
+        // only the tables there and their missing columns: no table, label, form or view is touched
+        $tables = [];
+        foreach ((array) array_get($json, 'custom_tables', []) as $table) {
+            $name = is_array($table) ? strval(array_get($table, 'table_name')) : '';
+            if (!array_key_exists($name, $missing)) {
+                continue;
+            }
+            $table = array_except($table, ['custom_column_multisettings']);
+            $table['custom_columns'] = array_values(array_filter((array) array_get($table, 'custom_columns', []), function ($column) use ($missing, $name) {
+                return is_array($column) && in_array(strval(array_get($column, 'column_name')), $missing[$name], true);
+            }));
+            $tables[] = $table;
+        }
+        app(TemplateImporter::class)->import(['custom_tables' => $tables], false, true);
+        System::clearCache();
+
+        static::addColumnsToForms($missing);
+        System::clearCache();
+
+        $made = [];
+        foreach ($missing as $table => $columns) {
+            foreach ($columns as $column) {
+                $made[] = "$table.$column";
+            }
+        }
+        return $made;
+    }
+
+    /**
+     * addMissingColumns() for every pack the site installed (or whose feature is on): the update
+     * of Exment (a migration) calls it. A pack that fails is logged and does not stop the others.
+     *
+     * @return string[] the columns made ("table.column")
+     */
+    public static function addMissingColumnsOfInstalled(): array
+    {
+        $made = [];
+        foreach (static::keys() as $key) {
+            try {
+                if (static::installedAt($key) === null && !Features::setting($key)['enabled']) {
+                    continue;
+                }
+                $made = array_merge($made, static::addMissingColumns($key));
+            } catch (\Throwable $e) {
+                \Log::warning('[Exment] the new columns of the pack of ' . $key . ': ' . $e->getMessage());
+            }
+        }
+        return $made;
+    }
+
+    /**
+     * The columns of the pack that the tables of the site lack (the tables the site does not have
+     * are not counted).
+     *
+     * @param array<string, mixed> $json the pack
+     * @return array<string, string[]> table name => column names
+     */
+    protected static function missingColumns(array $json): array
+    {
+        $missing = [];
+        foreach ((array) array_get($json, 'custom_tables', []) as $table) {
+            $name = is_array($table) ? strval(array_get($table, 'table_name')) : '';
+            $tableId = $name === '' ? null : CustomTable::query()->where('table_name', $name)->value('id');
+            if (!isset($tableId)) {
+                continue;
+            }
+            $there = CustomColumn::query()->where('custom_table_id', $tableId)->pluck('column_name')->map('strval')->all();
+            foreach ((array) array_get($table, 'custom_columns', []) as $column) {
+                $columnName = is_array($column) ? strval(array_get($column, 'column_name')) : '';
+                if ($columnName !== '' && !in_array($columnName, $there, true)) {
+                    $missing[$name][] = $columnName;
+                }
+            }
+        }
+        return $missing;
+    }
+
+    /**
+     * The columns made now in a table that was there go at the end of its form: the block of the
+     * table in its default form (or its first one), and the block of its lines in the form of its
+     * parent (the lines of a quote). A block that has the column already is left as it is.
+     *
+     * @param array<string, string[]> $columns table name => column names
+     */
+    protected static function addColumnsToForms(array $columns): void
+    {
+        if (count($columns) === 0) {
+            return;
+        }
+        System::clearCache();
+        \ExmentDB::transaction(function () use ($columns) {
+            foreach ($columns as $tableName => $names) {
+                $table = CustomTable::query()->where('table_name', $tableName)->first();
+                if (!isset($table)) {
+                    continue;
+                }
+                $owners = array_merge([$table->id], CustomRelation::query()->where('child_custom_table_id', $table->id)->pluck('parent_custom_table_id')->all());
+                foreach ($owners as $ownerId) {
+                    $form = CustomForm::query()->where('custom_table_id', $ownerId)->orderByDesc('default_flg')->orderBy('id')->first();
+                    $block = isset($form) ? CustomFormBlock::query()->where('custom_form_id', $form->id)->where('form_block_target_table_id', $table->id)->orderBy('id')->first() : null;
+                    if (!isset($block)) {
+                        continue;
+                    }
+                    foreach ($names as $name) {
+                        $column = CustomColumn::query()->where('custom_table_id', $table->id)->where('column_name', $name)->first();
+                        if (!isset($column) || CustomFormColumn::query()->where('custom_form_block_id', $block->id)
+                            ->where('form_column_type', FormColumnType::COLUMN)->where('form_column_target_id', $column->id)->exists()) {
+                            continue;
+                        }
+                        // the last of the block
+                        $maxOrder = CustomFormColumn::query()->where('custom_form_block_id', $block->id)->max('order');
+                        $last = isset($maxOrder) ? CustomFormColumn::query()->where('custom_form_block_id', $block->id)->where('order', $maxOrder)->orderByDesc('id')->first() : null;
+                        $formColumn = new CustomFormColumn();
+                        $formColumn->custom_form_block_id = $block->id;
+                        $formColumn->form_column_type = FormColumnType::COLUMN;
+                        $formColumn->form_column_target_id = $column->id;
+                        $formColumn->row_no = isset($last) ? $last->row_no : 1;
+                        $formColumn->column_no = isset($last) ? $last->column_no : 1;
+                        $formColumn->width = isset($last) ? $last->width : 2;
+                        $formColumn->order = isset($last) ? intval($last->order) + 1 : 1;
+                        $formColumn->save();
+                    }
+                }
+            }
+        });
     }
 
     /**

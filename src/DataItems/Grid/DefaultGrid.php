@@ -78,6 +78,8 @@ class DefaultGrid extends GridBase
                 $this->custom_view->resetSearchService();
             }
             $this->custom_view->filterSortModel($grid->model(), ['callback' => $this->callback]);
+            // nobody sorted it: by id, newest first by default (ISS02977)
+            \Exceedone\Exment\Services\ListOrder::applyDefault($grid->model(), $this->custom_table, $this->custom_view);
         }
 
         $this->setCustomGridFilters($grid);

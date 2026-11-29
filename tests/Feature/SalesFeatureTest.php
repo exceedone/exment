@@ -169,7 +169,7 @@ class SalesFeatureTest extends FeatureTestBase
         // the activities: kinds, linked to the customer and the deal, the date and time, the owner, the notes
         $activity = CustomTable::getEloquent('sales_activity');
         $columns = $activity->custom_columns()->pluck('column_type', 'column_name')->all();
-        $this->assertSame(['activity_type' => 'select_valtext', 'subject' => 'text', 'activity_at' => 'datetime', 'customer' => 'select_table', 'deal' => 'select_table', 'owner' => 'user', 'note' => 'textarea'], $columns);
+        $this->assertSame(['activity_type' => 'select_valtext', 'subject' => 'text', 'activity_at' => 'datetime', 'customer' => 'select_table', 'deal' => 'select_table', 'owner' => 'user', 'note' => 'textarea', 'status' => 'select_valtext', 'contact' => 'select_table'], $columns);
         $kinds = CustomColumn::getEloquent('activity_type', $activity)->getOption('select_item_valtext');
         foreach (['visit', 'call', 'email', 'next'] as $kind) {
             $this->assertStringContainsString($kind . ',', strval($kinds));
@@ -557,6 +557,137 @@ class SalesFeatureTest extends FeatureTestBase
         Menu::query()->where('menu_name', 'sales_dashboard')->update(['uri' => 'data/sales_deal']);
         FeaturePacks::install(Features::SALES);
         $this->assertSame('data/sales_deal', strval(Menu::query()->where('menu_name', 'sales_dashboard')->value('uri')));
+    }
+
+    /**
+     * The columns of 7.3.1 (the date a deal was won, the next action, the status of an activity,
+     * the tax rate of a quote line...): a new install has them, with their forms.
+     */
+    public function testANewInstallHasTheColumnsOf731(): void
+    {
+        FeaturePacks::turnOn(Features::SALES);
+
+        foreach (static::COLUMNS_731 as $name => $type) {
+            [$table, $column] = explode('.', strval($name));
+            $this->assertSame($type, CustomColumn::getEloquent($column, CustomTable::getEloquent($table))?->column_type, $name);
+        }
+        $activity = CustomTable::getEloquent('sales_activity');
+        $this->assertSame(strval(CustomTable::getEloquent('sales_customer_contact')->id), strval(CustomColumn::getEloquent('contact', $activity)->getOption('select_target_table')));
+        $this->assertSame('done', strval(CustomColumn::getEloquent('status', $activity)->getOption('default')));
+        $this->assertSame('10', strval(CustomColumn::getEloquent('tax_rate', CustomTable::getEloquent('sales_quote_detail'))->getOption('default')));
+
+        // the form of the customers has the source, the lines of the quote have the tax rate
+        $this->assertTrue($this->inForm('sales_customer', 'sales_customer', 'source'));
+        $this->assertTrue($this->inForm('sales_quote', 'sales_quote_detail', 'tax_rate'));
+        $this->assertSame([], FeaturePacks::addMissingColumns(Features::SALES), 'nothing is missing');
+    }
+
+    /**
+     * A site that installed the pack of 7.3.0 (without the columns of 7.3.1): the update adds the
+     * missing columns and puts them in the forms; a column the site has under the same name and
+     * what the site changed stay; once more makes nothing.
+     */
+    public function testTheUpdateAddsOnlyTheMissingColumns(): void
+    {
+        FeaturePacks::turnOn(Features::SALES);
+        // as 7.3.0 made it
+        foreach (array_keys(static::COLUMNS_731) as $name) {
+            [$table, $column] = explode('.', strval($name));
+            $this->removeColumn($table, $column);
+        }
+        System::clearCache();
+        $this->assertFalse($this->inForm('sales_quote', 'sales_quote_detail', 'tax_rate'));
+
+        // what the site has: its own column won_date (text), a changed column of the pack
+        $deal = CustomTable::getEloquent('sales_deal');
+        $own = new CustomColumn();
+        $own->custom_table_id = $deal->id;
+        $own->column_name = 'won_date';
+        $own->column_view_name = '受注の日（自分で作った）';
+        $own->column_type = 'text';
+        $own->save();
+        $stage = CustomColumn::getEloquent('stage', $deal);
+        $stage->column_view_name = '私たちの段階';
+        $stage->save();
+        System::clearCache();
+        $counts = $this->counts();
+
+        $made = FeaturePacks::addMissingColumnsOfInstalled();
+        System::clearCache();
+
+        $expected = array_values(array_diff(array_keys(static::COLUMNS_731), ['sales_deal.won_date']));
+        $this->assertEqualsCanonicalizing($expected, $made);
+        foreach (static::COLUMNS_731 as $name => $type) {
+            [$table, $column] = explode('.', strval($name));
+            $this->assertSame($name === 'sales_deal.won_date' ? 'text' : $type, CustomColumn::getEloquent($column, CustomTable::getEloquent($table))?->column_type, $name);
+        }
+        $this->assertSame(1, CustomColumn::query()->where('custom_table_id', $deal->id)->where('column_name', 'won_date')->count());
+        $this->assertSame('受注の日（自分で作った）', CustomColumn::query()->whereKey($own->id)->value('column_view_name'));
+        $this->assertSame('私たちの段階', CustomColumn::query()->whereKey($stage->id)->value('column_view_name'));
+        $this->assertSame(strval(CustomTable::getEloquent('sales_customer_contact')->id), strval(CustomColumn::getEloquent('contact', CustomTable::getEloquent('sales_activity'))->getOption('select_target_table')));
+        $this->assertTrue($this->inForm('sales_customer', 'sales_customer', 'source'));
+        $this->assertTrue($this->inForm('sales_quote', 'sales_quote_detail', 'tax_rate'));
+
+        // only the columns are new: the tables, the views, the dashboard and the rest are as they were
+        $after = $this->counts();
+        $this->assertSame($counts['columns'] + count($expected), $after['columns']);
+        unset($counts['columns'], $after['columns']);
+        $this->assertSame($counts, $after);
+
+        // once more: nothing
+        $formColumns = \Exceedone\Exment\Model\CustomFormColumn::query()->count();
+        $this->assertSame([], FeaturePacks::addMissingColumnsOfInstalled());
+        $this->assertSame($formColumns, \Exceedone\Exment\Model\CustomFormColumn::query()->count());
+    }
+
+    /**
+     * The update on a site without the pack makes nothing (not even a table).
+     */
+    public function testTheUpdateWithoutThePackMakesNothing(): void
+    {
+        $this->assertSame([], FeaturePacks::addMissingColumnsOfInstalled());
+        $this->assertSame(0, $this->counts()['tables']);
+    }
+
+    /** The columns of the pack of 7.3.1: "table.column" => type */
+    protected const COLUMNS_731 = [
+        'sales_customer.source' => 'select_valtext',
+        'sales_deal.won_date' => 'date',
+        'sales_deal.lost_reason' => 'select_valtext',
+        'sales_deal.next_action_date' => 'date',
+        'sales_deal.source' => 'select_valtext',
+        'sales_quote_detail.tax_rate' => 'select_valtext',
+        'sales_activity.status' => 'select_valtext',
+        'sales_activity.contact' => 'select_table',
+    ];
+
+    /**
+     * Whether the form of a table has a column in its block of a table (the table itself, or its lines).
+     */
+    protected function inForm(string $formTable, string $blockTable, string $column): bool
+    {
+        $form = \Exceedone\Exment\Model\CustomForm::query()->where('custom_table_id', CustomTable::getEloquent($formTable)->id)->orderByDesc('default_flg')->orderBy('id')->first();
+        if (!isset($form)) {
+            return false;
+        }
+        $block = \Exceedone\Exment\Model\CustomFormBlock::query()->where('custom_form_id', $form->id)->where('form_block_target_table_id', CustomTable::getEloquent($blockTable)->id)->first();
+        $target = CustomColumn::getEloquent($column, CustomTable::getEloquent($blockTable));
+        return isset($block, $target) && \Exceedone\Exment\Model\CustomFormColumn::query()->where('custom_form_block_id', $block->id)
+            ->where('form_column_type', \Exceedone\Exment\Enums\FormColumnType::COLUMN)->where('form_column_target_id', $target->id)->exists();
+    }
+
+    /**
+     * A column of the pack taken out, with its place in the forms (as a site of 7.3.0 has it).
+     */
+    protected function removeColumn(string $table, string $column): void
+    {
+        $model = CustomColumn::getEloquent($column, CustomTable::getEloquent($table));
+        if (!isset($model)) {
+            return;
+        }
+        \Exceedone\Exment\Model\CustomFormColumn::query()->where('form_column_type', \Exceedone\Exment\Enums\FormColumnType::COLUMN)->where('form_column_target_id', $model->id)->delete();
+        $model->delete();
+        System::clearCache();
     }
 
     public function testTheKanbanAndTheDashboardRender(): void
