@@ -55,6 +55,7 @@ class Features
     public const TEAMS_NOTIFY = 'teams_notify';
     public const WEBHOOK_NOTIFY = 'webhook_notify';
     public const LINE_WORKS_NOTIFY = 'lineworks_notify';
+    public const CHATWORK_NOTIFY = 'chatwork_notify';
     public const MAIL_OAUTH = 'mail_oauth';
     public const SALES = 'sales';
 
@@ -229,6 +230,14 @@ class Features
             'manual' => 'notify_lineworks',
             'who' => false,
         ]);
+        // notifications to a Chatwork room: the data leaves the site, so it is off until a system
+        // administrator turns it on (and sets the API token)
+        $core[static::CHATWORK_NOTIFY] = static::definition([
+            'label' => 'exment::exment.feature.features.chatwork_notify',
+            'description' => 'exment::exment.feature.features.chatwork_notify_help',
+            'manual' => 'notify_chatwork',
+            'who' => false,
+        ]);
         // the trash (Services\Trash, ISS00334): the deleted rows of all the tables on one page. Off
         // until it is turned on; who may use it is the permission to see the deleted rows of a table
         $core[Trash::FEATURE] = static::definition([
@@ -270,6 +279,30 @@ class Features
             'label' => 'exment::exment.feature.features.sales',
             'description' => 'exment::exment.feature.features.sales_help',
             'pack' => 'sales_pack',
+            'who' => false,
+        ]);
+        // the postal code to the address (Services\Lookup): the option of a text column, the data of
+        // Japan Post kept on the server (or its API). Off until it is turned on
+        $core[Lookup\Lookup::POSTAL_FEATURE] = static::definition([
+            'label' => 'exment::exment.lookup.features.postal',
+            'description' => 'exment::exment.lookup.features.postal_help',
+            'api' => ['postal_lookup'],
+            'manual' => 'lookup',
+        ]);
+        // the search of a company by its name or its corporate number (the Web-API of the National
+        // Tax Agency): the name typed leaves the site, so it is off until it is turned on
+        $core[Lookup\Lookup::CORPORATE_FEATURE] = static::definition([
+            'label' => 'exment::exment.lookup.features.corporate',
+            'description' => 'exment::exment.lookup.features.corporate_help',
+            'api' => ['corporate_lookup'],
+            'manual' => 'lookup',
+        ]);
+        // the check of an invoice registration number when the data is saved (the Web-API of the
+        // National Tax Agency): off until it is turned on
+        $core[Lookup\Lookup::INVOICE_FEATURE] = static::definition([
+            'label' => 'exment::exment.lookup.features.invoice',
+            'description' => 'exment::exment.lookup.features.invoice_help',
+            'manual' => 'lookup',
             'who' => false,
         ]);
         // the advice is about the server (php.ini, .env): a SaaS keeps it from the tenants

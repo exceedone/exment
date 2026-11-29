@@ -303,6 +303,7 @@ class Permission
             case "safety_check_setting":
             case "meili_setting":
             case "mail_oauth_setting":
+            case "lookup_setting":
             case "backup":
             case "login_setting":
             case "database":

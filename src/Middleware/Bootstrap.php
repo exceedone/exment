@@ -203,6 +203,13 @@ class Bootstrap
             'help' => getManualUrl('troubleshooting_firewall'),
         ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . '); }');
 
+        // the postal code and the company search of the forms (Services\Lookup), while one is used
+        if (\Exceedone\Exment\Services\Lookup\Lookup::postalEnabled() || \Exceedone\Exment\Services\Lookup\Lookup::corporateEnabled()) {
+            // @phpstan-ignore-next-line
+            Ad::jslast(admin_asset('vendor/exment/js/address_lookup.js?ver='.$ver));
+            Ad::script('if (window.ExmentAddressLookup) { window.ExmentAddressLookup.start(' . json_encode(\Exceedone\Exment\Services\Lookup\Lookup::scriptConfig(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) . '); }');
+        }
+
         // the log of the browser (ISS02904): only for a user who has it, nothing for the others
         if (\Exceedone\Exment\Services\LogManagement\BrowserLogs::active()) {
             // @phpstan-ignore-next-line

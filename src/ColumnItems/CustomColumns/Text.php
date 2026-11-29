@@ -8,6 +8,8 @@ use Exceedone\Exment\Form\Field;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Validator;
 use Exceedone\Exment\Enums\FilterOption;
+use Exceedone\Exment\Services\Lookup\Lookup;
+use Exceedone\Exment\Services\Lookup\LookupColumnOptions;
 
 class Text extends CustomItem
 {
@@ -39,6 +41,12 @@ class Text extends CustomItem
         if (isset($regex['regex']) && !is_nullorempty($regex['regex'])) {
             $field->attribute(['pattern' => $regex['regex']]);
         }
+
+        // a postal code, a company to search (Services\Lookup): what to fill, for the script
+        $lookup = LookupColumnOptions::fieldAttributes($this->custom_column);
+        if (count($lookup) > 0) {
+            $field->attribute($lookup);
+        }
     }
 
     // @phpstan-ignore-next-line
@@ -54,6 +62,11 @@ class Text extends CustomItem
         $info = $this->getAvailableCharactersInfo();
         foreach ($info['validates'] as $v) {
             $validates[] = $v;
+        }
+
+        // an invoice registration number, checked when it is saved (Services\Lookup\InvoiceCheck)
+        if (boolval($this->custom_column->getOption(Lookup::OPTION_INVOICE)) && Lookup::invoiceEnabled()) {
+            $validates[] = new Validator\InvoiceNumberRule($this->custom_column);
         }
     }
 
@@ -153,5 +166,8 @@ class Text extends CustomItem
                 ->rules('regularExpression')
                 ->help(sprintf(exmtrans("custom_column.help.regex_validate"), $manual_url));
         }
+
+        // the postal code, the company, the invoice number (Services\Lookup), while they are used
+        LookupColumnOptions::setOptionForm($form, $this->custom_column);
     }
 }

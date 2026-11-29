@@ -125,8 +125,8 @@ class Insights
             InsightDaily::query()->where('date', $day->format('Y-m-d'))->whereNotIn('metric', $keep)->delete();
             $insert = [];
             foreach ($rows as $metric => $values) {
-                foreach ($values as $key => $value) {
-                    $insert[] = ['date' => $day->format('Y-m-d'), 'metric' => $metric, 'key' => static::key($key), 'value' => intval($value)];
+                foreach (static::keptKeys($values) as $key => $value) {
+                    $insert[] = ['date' => $day->format('Y-m-d'), 'metric' => $metric, 'key' => strval($key), 'value' => $value];
                 }
             }
             foreach (array_chunk($insert, 500) as $chunk) {
@@ -508,6 +508,35 @@ class Insights
         } catch (\Throwable $e) {
             \Log::debug('[Exment] insights: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * The keys of a metric as kept, the values of the keys the same once kept added up: two long
+     * paths the same in the first 191 characters, or two keys different only in the case (or in
+     * the spaces at the end), are one row for a database whose comparison ignores those (a *_ci
+     * collation), and two rows would break the unique index (date, metric, key).
+     *
+     * @param array<mixed, mixed> $values key => value
+     * @return array<int|string, int> the kept key (the first one met) => the sum
+     */
+    public static function keptKeys(array $values): array
+    {
+        $keys = [];
+        $sums = [];
+        foreach ($values as $key => $value) {
+            $kept = static::key($key);
+            $same = rtrim(mb_strtolower($kept), ' ');
+            if (!array_key_exists($same, $keys)) {
+                $keys[$same] = $kept;
+                $sums[$same] = 0;
+            }
+            $sums[$same] += intval($value);
+        }
+        $result = [];
+        foreach ($keys as $same => $kept) {
+            $result[$kept] = $sums[$same];
+        }
+        return $result;
     }
 
     /** A key as kept (at most 191 characters). */
