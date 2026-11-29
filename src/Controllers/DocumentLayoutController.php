@@ -232,7 +232,7 @@ class DocumentLayoutController extends AdminControllerBase
         }
         return '<form method="get" action="' . esc_html(admin_urls(static::URI, 'create')) . '" class="form-inline">'
             . '<label for="document-layout-table">' . esc_html(exmtrans('document_layout.manage.table')) . '</label> '
-            . '<select name="table" id="document-layout-table" class="form-control">' . $options . '</select> '
+            . '<select name="table" id="document-layout-table" class="form-control form-select" style="width:auto;display:inline-block;">' . $options . '</select> '
             . '<button type="submit" class="btn btn-primary">' . esc_html(exmtrans('document_layout.manage.next')) . '</button></form>';
     }
 
@@ -242,7 +242,7 @@ class DocumentLayoutController extends AdminControllerBase
     protected static function presetForm(CustomTable $table, array $old): string
     {
         $select = function (string $name, array $options, $selected, string $id) {
-            $html = '<select name="' . esc_html($name) . '" id="' . esc_html($id) . '" class="form-control"><option value=""></option>';
+            $html = '<select name="' . esc_html($name) . '" id="' . esc_html($id) . '" class="form-control form-select"><option value=""></option>';
             foreach ($options as $value => $label) {
                 $html .= '<option value="' . esc_html((string)$value) . '"' . ((string)$selected === (string)$value ? ' selected' : '') . '>' . esc_html($label) . '</option>';
             }
