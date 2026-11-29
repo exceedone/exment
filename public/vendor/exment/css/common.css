@@ -4199,6 +4199,53 @@ label.checkboxone-label:has(input[readonly][type=checkbox]) {
   background-color: #367fa9;
 }
 
+/* The trees (the menu): a row is a flex line, its name and address cut with "..." when the
+   row is narrow, the edit and delete buttons at the right, never over the text, and big
+   enough to press on a phone */
+.content-wrapper .dd .dd-handle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  min-height: 38px;
+}
+.content-wrapper .dd .dd-handle > strong,
+.content-wrapper .dd .dd-handle > a.dd-nodrag {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.content-wrapper .dd .dd-handle > a.dd-nodrag {
+  flex: 1 1 auto;
+}
+.content-wrapper .dd .dd-handle > .pull-right.dd-nodrag {
+  float: none !important;
+  margin-left: auto;
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+.content-wrapper .dd .dd-handle > .pull-right.dd-nodrag > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+}
+@media (max-width: 767px) {
+  .content-wrapper .dd .dd-handle {
+    min-height: 44px;
+  }
+  .content-wrapper .dd .dd-handle > .pull-right.dd-nodrag > a {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  /* the save button of the order says "save" on a phone too (not only the icon) */
+  .content-wrapper a.btn[onclick^="admin.tree.save"] > span.d-none {
+    display: inline !important;
+  }
+}
 /* The filters of the system pages are Bootstrap 3 inline forms (form.form-inline,
    input-sm), which Bootstrap 5 shows full width, one field a row. Back on one row
    (wrapping on a phone); the small select is high enough for its text. */
