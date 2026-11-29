@@ -295,7 +295,14 @@ return [
             'database' => 'Base de datos',
             'username' => 'Nombre de usuario',
             'password' => 'Contraseña',
+            'password_set' => 'Hay una contraseña establecida: déjelo vacío para mantenerla',
         ],
+        'setup_token' => [
+            'label' => 'Token de configuración',
+            'help' => 'El token que escribió el instalador del servidor (en el servidor: sudo cat /root/exment-setup-token.txt).',
+            'wrong' => 'El token de configuración no es correcto.',
+        ],
+
         'system_require' => [
             'header' => 'Comprobar los requisitos del sistema',
         ],
