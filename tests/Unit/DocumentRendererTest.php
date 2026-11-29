@@ -326,6 +326,32 @@ class DocumentRendererTest extends UnitTestBase
         $this->assertSame('見積書_ご提案 _tcpdf method=_AddPage_ __2026-11-29.pdf', $pdf->fileName);
     }
 
+    public function testTheSealOverTheNameOfTheIssuer(): void
+    {
+        $name = mb_convert_encoding('株式会社サンプル<テスト>', 'UTF-16BE', 'UTF-8');
+        $plain = DocumentRenderer::pdf($this->quote(), $this->context($this->quoteRecord()), ['compress' => false]);
+
+        $definition = $this->quote();
+        $definition['blocks'][1]['right'][2] += ['overlap' => true, 'offset_x_mm' => 3, 'offset_y_mm' => 2, 'opacity' => 70];
+        $pdf = DocumentRenderer::pdf($definition, $this->context($this->quoteRecord()), ['compress' => false]);
+
+        // the name is still text in the PDF, on the one page, and the seal drawn once, after it
+        $this->assertSame(1, $pdf->pages);
+        $this->assertSame(substr_count($plain->content, $name), substr_count($pdf->content, $name));
+        $this->assertGreaterThan(0, substr_count($pdf->content, $name));
+        // the images: the logo (in the HTML) and the seal (drawn over); the seal the last one, after the text
+        $this->assertSame(2, preg_match_all('#/I\d+ Do#', $pdf->content, $images, PREG_OFFSET_CAPTURE));
+        $this->assertGreaterThan(strrpos($pdf->content, $name), $images[0][1][1]);
+        // a little transparent: the graphic state of the opacity
+        $this->assertMatchesRegularExpression('#/ca 0\.7\b#', $pdf->content);
+        $this->assertDoesNotMatchRegularExpression('#/ca 0\.7\b#', $plain->content);
+
+        // in the HTML (the preview), the seal is in its place
+        $this->assertSame(2, substr_count(DocumentRenderer::html($definition, $this->context($this->quoteRecord())), '<img '));
+        // the people who may not use the seal: refused, as without overlap
+        $this->assertRenderRefused('seal_denied', $definition, $this->context($this->quoteRecord(), false));
+    }
+
     public function testALongQuoteRepeatsTheHeaderOfTheLines(): void
     {
         $definition = $this->quote();
