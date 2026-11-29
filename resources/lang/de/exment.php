@@ -627,7 +627,7 @@ return [
         'date_format_options' => [
             'format_default' => 'Standard (Y-m-d H:i:s)',
             'format_slash' => 'Benutzerdefiniert (Y/m/d H:i:s)',
-            'format_local' => 'Lokal (Y年m月d日 H時i分s秒)',
+            'format_local' => 'Lokal (d.m.Y H:i:s)',
         ],
         'filter_search_type_options' => [
             'forward' => 'Beginnt mit',
