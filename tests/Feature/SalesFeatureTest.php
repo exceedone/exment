@@ -30,7 +30,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class SalesFeatureTest extends FeatureTestBase
 {
-    protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity'];
+    protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity', 'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'];
     protected const KANBAN = '5a1e5c0a7b3d4e2f9a01';
     protected const DASHBOARD = 'exment_sales_dashboard';
     protected const MONTHLY = '5a1e5c0a7b3d4e2f9a02';
