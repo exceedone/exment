@@ -150,6 +150,13 @@ class DocumentLayoutSchemaTest extends UnitTestBase
         $this->assertSame(['blocks[0].overlap' => ['unknown_key']], $this->codes(['schema' => 1, 'table' => 'sales_quote', 'blocks' => [['type' => 'title', 'text' => 'X', 'overlap' => true]]]));
     }
 
+    public function testTheFieldsWithLines(): void
+    {
+        $fields = fn ($border) => ['schema' => 1, 'table' => 'sales_quote', 'blocks' => [['type' => 'fields', 'border' => $border, 'items' => [['label' => 'A', 'value' => '@value.quote_title']]]]];
+        $this->assertTrue(DocumentLayoutSchema::validate($fields(true), $this->columns())->ok());
+        $this->assertSame(['blocks[0].border' => ['type']], $this->codes($fields('yes')));
+    }
+
     public function testEveryBlockTypeIsInTheQuote(): void
     {
         $types = [];
