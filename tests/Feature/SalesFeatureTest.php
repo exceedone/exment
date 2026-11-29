@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\Dashboard;
 use Exceedone\Exment\Model\DocumentIssuer;
+use Exceedone\Exment\Model\DocumentLayout;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\Menu;
 use Exceedone\Exment\Model\Notify;
@@ -17,6 +18,8 @@ use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Document\DocumentAutoValues;
 use Exceedone\Exment\Services\Document\DocumentLayouts;
+use Exceedone\Exment\Services\Document\DocumentPresets;
+use Exceedone\Exment\Services\Document\DocumentPrinter;
 use Exceedone\Exment\Services\FeaturePacks;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Installer\InitializeForm;
@@ -353,6 +356,55 @@ class SalesFeatureTest extends FeatureTestBase
         } finally {
             \DB::table('document_number_sequences')->whereIn('sequence_key', ['invoice', 'quote'])->delete();
             DocumentIssuer::query()->delete();
+        }
+    }
+
+    public function testTheDocumentsOfThePack(): void
+    {
+        FeaturePacks::turnOn(Features::SALES);
+        Features::save([DocumentLayouts::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        System::clearCache();
+        Features::reset();
+        try {
+            $this->assertTrue(DocumentPresets::salesPackWithoutDrafts());
+            // the button of the page of the layouts
+            $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+            $this->assertStringContainsString('id="document-layout-sales-pack"', strval($this->get(admin_url('document_layout'))->getContent()));
+            $this->post(admin_urls('document_layout', 'sales_pack'))->assertRedirect(admin_url('document_layout'));
+            $layouts = DocumentLayout::query()->get();
+            $this->assertCount(5, $layouts);
+            $this->assertTrue($layouts->every(fn ($layout) => $layout->status === DocumentLayout::STATUS_DRAFT));
+            $this->assertFalse(DocumentPresets::salesPackWithoutDrafts());
+            $this->assertSame([], DocumentPresets::createSalesPackDrafts());
+
+            // an invoice of the pack: the lines with the quantity, the unit and the unit price
+            DocumentLayouts::saveIssuer(['name' => '株式会社サンプル', 'address' => '東京都', 'registration_number' => 'T1234567890123', 'bank_account' => 'テスト銀行']);
+            $customer = CustomTable::getEloquent('sales_customer')->getValueModel();
+            $customer->setValue(['customer_name' => '株式会社お客様', 'customer_type' => 'customer', 'address' => '大阪府']);
+            $customer->save();
+            $invoice = CustomTable::getEloquent('sales_invoice')->getValueModel();
+            $invoice->setValue(['customer' => $customer->id, 'invoice_date' => '2026-12-05', 'subject' => '保守', 'note' => 'よろしくお願いします']);
+            $invoice->save();
+            foreach ([['保守', 1, '式', 50000, 10], ['お弁当', 3, '個', 1080, 8]] as $i => [$name, $quantity, $unit, $price, $rate]) {
+                $line = CustomTable::getEloquent('sales_invoice_detail')->getValueModel();
+                $line->parent_id = $invoice->id;
+                $line->parent_type = 'sales_invoice';
+                $line->setValue(['sort_no' => $i + 1, 'item_name' => $name, 'quantity' => $quantity, 'unit' => $unit, 'unit_price' => $price, 'amount' => $quantity * $price, 'tax_rate' => $rate]);
+                $line->save();
+            }
+            $layout = DocumentLayout::query()->where('custom_table_id', CustomTable::getEloquent('sales_invoice')->id)->firstOrFail();
+            $layout = DocumentLayouts::activate($layout, \Exment::user());
+            $record = CustomTable::getEloquent('sales_invoice')->getValueModel($invoice->id);
+            $html = DocumentPrinter::html($layout, $record);
+            foreach ([exmtrans('document_layout.presets.line.quantity'), exmtrans('document_layout.presets.line.unit'), exmtrans('document_layout.presets.line.unit_price'),
+                '株式会社お客様', '大阪府', 'INV-202612-0001', '2027年1月31日', '¥50,000', '¥3,240', '¥5,259', '¥58,499', 'よろしくお願いします', 'テスト銀行'] as $text) {
+                $this->assertStringContainsString($text, $html);
+            }
+            $this->assertStringStartsWith('%PDF-', DocumentPrinter::pdf($layout, $record)->content);
+        } finally {
+            DocumentLayout::query()->delete();
+            DocumentIssuer::query()->delete();
+            \DB::table('document_number_sequences')->where('sequence_key', 'invoice')->delete();
         }
     }
 

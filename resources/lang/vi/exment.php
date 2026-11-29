@@ -7253,6 +7253,9 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'not_activated' => 'Không thể kích hoạt.',
             'deactivated' => 'Đã đưa về bản nháp.',
             'line' => 'Dòng :line',
+            'sales_pack' => 'Tạo chứng từ của gói bán hàng',
+            'sales_pack_confirm' => 'Tạo bố cục nháp cho báo giá, đơn hàng, phiếu giao hàng, hóa đơn và biên lai của gói bán hàng (chỉ các bảng chưa có bố cục)?',
+            'sales_pack_done' => 'Đã tạo :count bản nháp. Hãy kiểm tra rồi kích hoạt.',
             'roles' => [
                 'number' => 'Số',
                 'date' => 'Ngày',

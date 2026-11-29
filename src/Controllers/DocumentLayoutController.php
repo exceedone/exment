@@ -57,7 +57,15 @@ class DocumentLayoutController extends AdminControllerBase
         }
         $html = '<p>' . esc_html(exmtrans('document_layout.manage.help')) . '</p>'
             . '<p><a class="btn btn-sm btn-primary" href="' . esc_html(admin_urls(static::URI, 'create')) . '"><i class="fa fa-plus"></i> '
-            . esc_html(exmtrans('document_layout.manage.new')) . '</a></p>'
+            . esc_html(exmtrans('document_layout.manage.new')) . '</a>'
+            . (DocumentPresets::salesPackWithoutDrafts()
+                ? ' <form method="post" action="' . esc_html(admin_urls(static::URI, 'sales_pack')) . '" style="display:inline;" data-exment-confirm="'
+                    . esc_html(exmtrans('document_layout.manage.sales_pack_confirm')) . '">'
+                    . '<input type="hidden" name="_token" value="' . esc_html(csrf_token()) . '">'
+                    . '<button type="submit" class="btn btn-sm btn-default btn-secondary" id="document-layout-sales-pack"><i class="fa fa-briefcase"></i> '
+                    . esc_html(exmtrans('document_layout.manage.sales_pack')) . '</button></form>'
+                : '')
+            . '</p>'
             . ($rows === '' ? '<p class="text-muted">' . esc_html(exmtrans('document_layout.manage.none')) . '</p>'
                 : '<table class="table table-hover" id="document-layouts"><thead><tr><th>' . esc_html(exmtrans('document_layout.manage.name')) . '</th><th>'
                     . esc_html(exmtrans('document_layout.manage.table')) . '</th><th>' . esc_html(exmtrans('document_layout.manage.state')) . '</th><th>'
@@ -124,6 +132,17 @@ class DocumentLayoutController extends AdminControllerBase
         }
         admin_toastr(exmtrans('document_layout.manage.created'));
         return redirect()->to(admin_urls(static::URI, $layout->id, 'edit'));
+    }
+
+    /**
+     * The drafts of the documents of the sales pack (one for each kind whose table has no layout).
+     */
+    public function salesPack(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        static::denyUnlessUsed($request);
+        $made = DocumentPresets::createSalesPackDrafts();
+        admin_toastr(exmtrans('document_layout.manage.sales_pack_done', ['count' => (string)count($made)]));
+        return redirect()->to(admin_url(static::URI));
     }
 
     /**

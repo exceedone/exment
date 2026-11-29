@@ -7253,6 +7253,9 @@ IP 地址: :ip
             'not_activated' => '无法启用。',
             'deactivated' => '已退回草稿。',
             'line' => '第 :line 行',
+            'sales_pack' => '创建销售包的单据',
+            'sales_pack_confirm' => '要为销售包的报价、订单、送货单、发票和收据表创建草稿布局吗？（仅限还没有布局的表）',
+            'sales_pack_done' => '已创建 :count 个草稿。请确认内容后启用。',
             'roles' => [
                 'number' => '编号',
                 'date' => '日期',

@@ -7253,6 +7253,9 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'not_activated' => 'Konnte nicht aktiviert werden.',
             'deactivated' => 'Wieder ein Entwurf.',
             'line' => 'Zeile :line',
+            'sales_pack' => 'Belege des Vertriebspakets erstellen',
+            'sales_pack_confirm' => 'Entwurfslayouts für Angebote, Aufträge, Lieferscheine, Rechnungen und Quittungen des Vertriebspakets erstellen (nur Tabellen ohne Layout)?',
+            'sales_pack_done' => ':count Entwürfe erstellt. Prüfen und dann aktivieren.',
             'roles' => [
                 'number' => 'Nummer',
                 'date' => 'Datum',
