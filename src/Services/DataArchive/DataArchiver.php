@@ -513,7 +513,7 @@ class DataArchiver
      * $only: the ids of the rows to put back (the search), null for all.
      *
      * @param array<int, int|string>|null $only
-     * @return array{version: string|null, written_at: string|null, count: int, existing: int, insert: int, missing_columns: array<int, string>, table: bool}
+     * @return array{version: string|null, written_at: string|null, count: int, existing: int, insert: int, missing_columns: array<int, string>, table: bool, exists?: bool}
      */
     public static function restorePreview(DataArchive $archive, ?array $only = null): array
     {

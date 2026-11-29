@@ -183,7 +183,7 @@
             @if(count($rp['missing_columns']) > 0)
                 <p class="text-danger" id="data-archive-restore-refused">{{ exmtrans('data_archive.errors.columns', ['columns' => implode(', ', $rp['missing_columns'])]) }}</p>
             @elseif(!empty($rp['exists']))
-                <p class="text-danger" id="data-archive-restore-exists">{{ exmtrans('data_archive.errors.table_exists', ['table' => $label($restore['archive']->source)]) }}</p>
+                <p class="text-danger" id="data-archive-restore-exists">{{ exmtrans('data_archive.errors.table_exists', ['table' => \Exceedone\Exment\Services\DataArchive\TableArchiver::nameOf(strval($restore['archive']->source))]) }}</p>
             @elseif(!$rp['table'])
                 <p class="text-danger">{{ exmtrans('data_archive.errors.source') }}</p>
             @elseif($isSystem && $rp['insert'] > 0)

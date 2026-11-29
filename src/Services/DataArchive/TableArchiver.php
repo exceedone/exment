@@ -335,7 +335,7 @@ class TableArchiver
     public static function restorePreview(DataArchive $archive): array
     {
         $manifest = DataArchiver::read($archive);
-        $exists = isset(CustomTable::getEloquent(static::nameOf($archive->source)));
+        $exists = CustomTable::getEloquent(static::nameOf($archive->source)) !== null;
         return [
             'version' => isset($manifest['exment_version']) ? strval($manifest['exment_version']) : null,
             'written_at' => isset($manifest['created_at']) ? strval($manifest['created_at']) : null,
@@ -352,7 +352,7 @@ class TableArchiver
     public static function restore(DataArchive $archive, ?int $userId = null): int
     {
         $name = static::nameOf($archive->source);
-        if (isset(CustomTable::getEloquent($name))) {
+        if (CustomTable::getEloquent($name) !== null) {
             throw new ArchiveException('table_exists', ['table' => $name]);
         }
         $preview = static::restorePreview($archive);
@@ -377,11 +377,14 @@ class TableArchiver
             $importer->import($json);
             \Exceedone\Exment\Model\System::clearRequestSession();
             \Exceedone\Exment\Model\System::clearCache();
+            // made by the import just above (the check before the import saw none)
+            /** @var CustomTable|null $table */
             $table = CustomTable::getEloquent($name);
             if (!isset($table)) {
                 throw new ArchiveException('write');
             }
             $db = getDBTableName($table);
+            /** @var array<int, array<string, mixed>> $chunk the rows read, put in by the reader */
             $chunk = [];
             $put = [];
             $flush = function () use (&$chunk, &$inserted, &$put, $db) {
