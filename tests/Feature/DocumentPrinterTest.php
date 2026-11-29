@@ -76,10 +76,10 @@ class DocumentPrinterTest extends FeatureTestBase
     {
         $parent = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE)?->getValueModel();
         $this->assertInstanceOf(CustomValue::class, $parent);
-        $parent->setValue(['text' => '請求 <b>テスト</b> & Co.', 'integer' => 1, 'date' => '2026-11-29']);
+        $parent->setValue(['text' => '請求 "テスト" & Co.', 'integer' => 1, 'date' => '2026-11-29']);
         $parent->save();
 
-        foreach ([[1000, 10, 'サポート <script>'], [3000, 8, 'お弁当']] as [$amount, $rate, $text]) {
+        foreach ([[1000, 10, 'サポート & 保守'], [3000, 8, 'お弁当']] as [$amount, $rate, $text]) {
             $child = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE)?->getValueModel();
             $this->assertInstanceOf(CustomValue::class, $child);
             $child->parent_id = $parent->id;
@@ -154,8 +154,9 @@ class DocumentPrinterTest extends FeatureTestBase
 
         $html = DocumentPrinter::html($layout, $record);
         // escaped
-        $this->assertStringContainsString('請求 &lt;b&gt;テスト&lt;/b&gt; &amp; Co. 御中', $html);
-        $this->assertStringContainsString('サポート &lt;script&gt;', $html);
+        // (Exment takes the tags out of a value when it is saved: the quotes and the ampersand stay)
+        $this->assertStringContainsString('請求 &quot;テスト&quot; &amp; Co. 御中', $html);
+        $this->assertStringContainsString('サポート &amp; 保守', $html);
         $this->assertStringNotContainsString('<script', $html);
         // the lines and the tax: 1,000 at 10% → 100, 3,000 at 8% → 240; total 4,340
         $this->assertSame(2, substr_count($html, '<tr nobr="true"><td width="33.33%"'));
