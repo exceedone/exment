@@ -535,7 +535,7 @@ class LookupServicesTest extends UnitTestBase
         $this->assertTrue($rule->passes('value.invoice_no', 'T7000012050002'));
         // the same number the record has: not asked
         $rule = new InvoiceNumberRule($column, 'T7000012050002', true);
-        $this->assertTrue($rule->passes('value.invoice_no', 'ｔ７０００００１２０５０００２'));
+        $this->assertTrue($rule->passes('value.invoice_no', 'ｔ７００００１２０５０００２'));
         Http::assertNothingSent();
         // checked offline still: the form stops the save, a wrong check digit is a warning
         $this->assertFalse($rule->passes('value.invoice_no', 'T123'));
