@@ -42,6 +42,7 @@ class ScheduledJobs
         'exment:sync' => 'sync',
         'exment:queue-heartbeat' => 'queue_heartbeat',
         'exment:tuning-data' => 'tuning_data',
+        'exment:db-maintenance scheduled' => 'db_maintenance',
         'exment:insights' => 'insights',
         'exment:postal-import --scheduled' => 'postal_import',
     ];
@@ -52,6 +53,7 @@ class ScheduledJobs
         'exment:sync' => \Exceedone\Exment\Services\Sync\SyncEngine::FEATURE,
         'exment:postal-import --scheduled' => \Exceedone\Exment\Services\Lookup\Lookup::POSTAL_FEATURE,
         'exment:data-archive schedule' => \Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE,
+        'exment:db-maintenance scheduled' => \Exceedone\Exment\Services\DbMaintenance\DbMaintenance::FEATURE,
     ];
 
     /** A run of "Run now" still running after this many minutes is not waited for. */

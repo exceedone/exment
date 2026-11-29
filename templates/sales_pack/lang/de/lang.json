@@ -45,6 +45,13 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Notiz"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "Quelle",
+                    "options": {
+                        "select_item_valtext": "inquiry,Anfrage\nreferral,Empfehlung\nevent,Messe\nweb,Web\nother,Sonstiges"
+                    }
                 }
             ]
         },
@@ -117,6 +124,28 @@
                 {
                     "column_name": "detail",
                     "column_view_name": "Details"
+                },
+                {
+                    "column_name": "won_date",
+                    "column_view_name": "Gewonnen am"
+                },
+                {
+                    "column_name": "lost_reason",
+                    "column_view_name": "Verlustgrund",
+                    "options": {
+                        "select_item_valtext": "price,Preis\nfeature,Funktionen\ntiming,Zeitpunkt\ncompetitor,Wettbewerber\nother,Sonstiges"
+                    }
+                },
+                {
+                    "column_name": "next_action_date",
+                    "column_view_name": "Nächste Aktion am"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "Quelle",
+                    "options": {
+                        "select_item_valtext": "inquiry,Anfrage\nreferral,Empfehlung\nevent,Messe\nweb,Web\nother,Sonstiges"
+                    }
                 }
             ]
         },
@@ -183,6 +212,13 @@
                 {
                     "column_name": "amount",
                     "column_view_name": "Betrag"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Steuersatz",
+                    "options": {
+                        "select_item_valtext": "10,10 %\n8,8 % (ermäßigt)\n0,0 % (steuerfrei)"
+                    }
                 }
             ]
         },
@@ -268,6 +304,17 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Notizen"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "planned,Geplant\ndone,Erledigt"
+                    }
+                },
+                {
+                    "column_name": "contact",
+                    "column_view_name": "Ansprechpartner"
                 }
             ]
         }

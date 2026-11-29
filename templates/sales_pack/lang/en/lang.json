@@ -45,6 +45,13 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Note"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "Source",
+                    "options": {
+                        "select_item_valtext": "inquiry,Inquiry\nreferral,Referral\nevent,Trade show\nweb,Web\nother,Other"
+                    }
                 }
             ]
         },
@@ -117,6 +124,28 @@
                 {
                     "column_name": "detail",
                     "column_view_name": "Details"
+                },
+                {
+                    "column_name": "won_date",
+                    "column_view_name": "Won date"
+                },
+                {
+                    "column_name": "lost_reason",
+                    "column_view_name": "Lost reason",
+                    "options": {
+                        "select_item_valtext": "price,Price\nfeature,Features\ntiming,Timing\ncompetitor,Competitor\nother,Other"
+                    }
+                },
+                {
+                    "column_name": "next_action_date",
+                    "column_view_name": "Next action date"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "Source",
+                    "options": {
+                        "select_item_valtext": "inquiry,Inquiry\nreferral,Referral\nevent,Trade show\nweb,Web\nother,Other"
+                    }
                 }
             ]
         },
@@ -183,6 +212,13 @@
                 {
                     "column_name": "amount",
                     "column_view_name": "Amount"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Tax rate",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (reduced)\n0,0% (exempt)"
+                    }
                 }
             ]
         },
@@ -268,6 +304,17 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Notes"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "planned,Planned\ndone,Done"
+                    }
+                },
+                {
+                    "column_name": "contact",
+                    "column_view_name": "Contact"
                 }
             ]
         }

@@ -35,7 +35,7 @@
         </form>
         <p class="text-muted small">{{ exmtrans('mcp_log.help', ['days' => $retention ?? '-']) }}</p>
         <div class="table-responsive">
-        <table class="table table-condensed table-striped">
+        <table class="table exm-wrap table-condensed table-striped">
             <thead>
                 <tr>
                     <th>{{ exmtrans('log_management.column.datetime') }}</th>
@@ -90,8 +90,11 @@
                 <div class="col-sm-5 help-block">{{ exmtrans('mcp_log.retention_help', ['days' => $defaultDays]) }}</div>
             </div>
         </div>
-        <div class="box-footer">
-            <button type="submit" class="btn btn-primary">{{ trans('admin.save') }}</button>
+        <div class="box-footer d-flex">
+            <div class="col-md-2"></div>
+            <div class="col-md-8">
+                <div class="btn-group float-end"><button type="submit" class="btn btn-primary">{{ trans('admin.save') }}</button></div>
+            </div>
         </div>
     </form>
 </div>
