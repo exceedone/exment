@@ -5460,6 +5460,8 @@ IP 地址: :ip
         'plugin_everyone_option' => '该插件已设置为“所有用户均可使用”。',
         'message_not_used' => '本站点未使用此功能。',
         'message_incomplete' => '表单在中途被截断，因此未保存任何内容（可发送字段数的上限 max_input_vars）。请告知服务器管理员。',
+        'message_saved' => '已保存功能管理。',
+        'message_saved_count' => '已保存功能管理（已更改的功能：:count）。',
         'message_not_allowed' => '您没有使用此功能的权限。请联系管理员。',
         'back_home' => '返回首页',
         'status' => '使用 / 不使用',
@@ -5670,6 +5672,7 @@ IP 地址: :ip
         'start_now' => '立即开始维护',
         'confirm_start' => '要开始维护吗？其他人将无法进入，已登录的用户将被注销。',
         'message' => [
+            'saved' => '已保存维护的计划和设置。',
             'started' => '维护已开始。',
             'ended' => '维护已结束。',
             'operator_remains' => '此页面的维护已结束，但服务器运营方的维护仍在继续。',
