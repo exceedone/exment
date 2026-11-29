@@ -48,6 +48,14 @@ class BundledPlugins
      */
     protected static $unusable = [];
 
+    /**
+     * The reason codes of $unusable (ReleaseException::reason(), "other" for another error):
+     * [file name => code]. Not translated, so the same in every language.
+     *
+     * @var array<string, string>
+     */
+    protected static $unusableReasons = [];
+
     /** The versions kept to go back to (on the admin disk). */
     public const PREVIOUS_DIR = 'plugin_distribution/previous';
 
@@ -86,6 +94,7 @@ class BundledPlugins
     public static function releases(): array
     {
         static::$unusable = [];
+        static::$unusableReasons = [];
         $dir = static::path();
         if (!isset($dir)) {
             return [];
@@ -101,6 +110,7 @@ class BundledPlugins
                 static::verifyOnce($record, $zip, $json);
             } catch (\Throwable $e) {
                 static::$unusable[basename($json)] = $e->getMessage();
+                static::$unusableReasons[basename($json)] = $e instanceof ReleaseException ? $e->reason() : 'other';
                 continue;
             }
             $uuid = strval($record['uuid']);
@@ -143,6 +153,13 @@ class BundledPlugins
         } catch (\Throwable $e) {
             // no cache: checked
         }
+        // kept as the reason code (and its detail): told again in the language of this request
+        if (is_array($ng) && isset($ng['reason']) && is_string($ng['reason'])) {
+            throw new ReleaseException($ng['reason'], strval($ng['detail'] ?? ''));
+        }
+        if (is_array($ng) && isset($ng['message'])) {
+            throw new \RuntimeException(strval($ng['message']));
+        }
         if (is_string($ng)) {
             throw new \RuntimeException($ng);
         }
@@ -152,7 +169,9 @@ class BundledPlugins
             // one line in the log, once a day (the system administrators are told by AdminNotices)
             \Log::warning('[Exment] a bundled plugin is not used: ' . basename($json) . ': ' . $e->getMessage());
             try {
-                Cache::put($ngKey, $e->getMessage(), now()->addDay());
+                Cache::put($ngKey, $e instanceof ReleaseException
+                    ? ['reason' => $e->reason(), 'detail' => $e->detail()]
+                    : ['message' => $e->getMessage()], now()->addDay());
             } catch (\Throwable $ex) {
                 // not kept: checked again next time
             }
@@ -174,6 +193,17 @@ class BundledPlugins
     public static function unusable(): array
     {
         return static::$unusable;
+    }
+
+    /**
+     * The reason codes of unusable(): [file name => code] (zip, version, signature, ...; "other"
+     * for another error). They do not change with the language, so a notice is keyed by them.
+     *
+     * @return array<string, string>
+     */
+    public static function unusableReasons(): array
+    {
+        return static::$unusableReasons;
     }
 
     /**

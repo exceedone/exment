@@ -4,6 +4,9 @@
  * - a box with data-exment-postal (a postal code): 7 digits typed (with a hyphen or not, full-width
  *   too) fill the columns of the address; a button searches the postal code of an address typed
  *   in part. A digital address too, when the site uses the API of Japan Post.
+ *   The address found by itself (one hit of a code typed, or of a code a company filled) fills
+ *   only the columns that are empty: a column with another value keeps it, and a hint under the
+ *   box shows the candidate with a button to use it. An address chosen from the list fills all.
  * - a box with data-exment-corporate (the name or the corporate number of a company): a button
  *   searches the companies, and the one chosen fills the columns.
  *
@@ -87,6 +90,113 @@
                 setValue(target($input, column), item[what]);
             }
         });
+    }
+
+    /** The value a box has now (the text of the option chosen too, for a select). */
+    function currentOf($el) {
+        var value = $.trim(String($el.val() || ''));
+        if ($el.is('select') && value !== '') {
+            return { value: value, text: $.trim($el.find('option:selected').text()) };
+        }
+        return { value: value, text: value };
+    }
+
+    /**
+     * Which columns a candidate fills, and which keep a value of their own: a column empty (or
+     * with the candidate already, or the candidate followed by more, as the block of a town)
+     * is no conflict. columns: what => {current: {value, text}, value: the candidate}.
+     *
+     * @return {{fill: string[], conflicts: string[]}}
+     */
+    function splitFill(columns) {
+        var result = { fill: [], conflicts: [] };
+        $.each(columns || {}, function (what, column) {
+            var wanted = $.trim(String(column.value === undefined || column.value === null ? '' : column.value));
+            var current = column.current || { value: '', text: '' };
+            if (wanted === '') {
+                return;
+            }
+            if (current.value === '') {
+                result.fill.push(what);
+                return;
+            }
+            var same = [current.value, current.text].some(function (has) {
+                return has === wanted || (has !== '' && has.indexOf(wanted) === 0);
+            });
+            if (!same) {
+                result.conflicts.push(what);
+            }
+        });
+        return result;
+    }
+
+    function clearHint($input) {
+        var $hint = $input.data('exment-lookup-hint');
+        if ($hint) {
+            $hint.remove();
+            $input.removeData('exment-lookup-hint');
+        }
+    }
+
+    /** A hint under the box: the candidate of the columns that keep their value, to use with a click. */
+    function showHint($input, labels, apply) {
+        clearHint($input);
+        var $hint = $('<div class="exment-lookup-hint alert alert-info" role="status" style="margin:4px 0;padding:6px 8px"></div>');
+        $hint.append($('<div class="small"></div>').text(text('postal_kept')));
+        $hint.append($('<div class="small exment-lookup-hint-candidate" style="font-weight:bold"></div>').text(text('postal_candidate') + ': ' + labels.join(' / ')));
+        var $apply = $('<button type="button" class="btn btn-xs btn-sm btn-primary exment-lookup-hint-apply" style="margin-top:4px;margin-right:4px"></button>').text(text('postal_apply'));
+        var $dismiss = $('<button type="button" class="btn btn-xs btn-sm btn-default btn-light exment-lookup-hint-dismiss" style="margin-top:4px"></button>').text(text('close'));
+        $apply.on('click', function (e) {
+            e.preventDefault();
+            apply();
+            clearHint($input);
+        });
+        $dismiss.on('click', function (e) {
+            e.preventDefault();
+            clearHint($input);
+        });
+        $hint.append($apply).append($dismiss);
+        var $after = $input.closest('.input-group');
+        if (!$after.length) {
+            $after = $input;
+        }
+        var $tools = $after.next('.exment-lookup-tools');
+        ($tools.length ? $tools : $after).after($hint);
+        $input.data('exment-lookup-hint', $hint);
+    }
+
+    /**
+     * An address found by itself: the empty columns are filled, the others keep their value and
+     * the hint offers the candidate.
+     */
+    function fillEmpty($input, targets, item) {
+        var columns = {};
+        var boxes = {};
+        $.each(targets || {}, function (what, column) {
+            var $el = target($input, column);
+            if (!$el.length || !Object.prototype.hasOwnProperty.call(item, what)) {
+                return;
+            }
+            boxes[what] = $el;
+            columns[what] = { current: currentOf($el), value: item[what] };
+        });
+        var split = splitFill(columns);
+        $.each(split.fill, function (_, what) {
+            setValue(boxes[what], item[what]);
+        });
+        if (!split.conflicts.length) {
+            clearHint($input);
+            return split;
+        }
+        var labels = $.map(split.conflicts, function (what) {
+            return String(item[what]);
+        });
+        showHint($input, labels, function () {
+            $.each(split.conflicts, function (_, what) {
+                setValue(boxes[what], item[what]);
+            });
+        });
+        return split;
     }
 
     /** The address of a postal code item, for the columns: town with the office's block. */
@@ -244,11 +354,13 @@
         if (!query) {
             // typed again later, the same code is looked up again
             $input.data('exment-postal-last', null);
+            clearHint($input);
             return;
         }
         if ($input.data('exment-postal-last') === query) {
             return;
         }
+        clearHint($input);
         $input.data('exment-postal-last', query);
         var targets = parse($input.attr('data-exment-postal'));
         request(config.urls.postal_code, query, function (items, message) {
@@ -257,15 +369,22 @@
                 render(panel.find('.exment-lookup-list'), panel.find('.exment-lookup-status'), null, message, {});
                 return;
             }
-            var choose = function (item) {
+            var setCode = function (item) {
                 if (digital) {
                     $input.val(item.formatted_postal_code || item.postal_code).trigger('change');
                     $input.data('exment-postal-last', item.postal_code);
                 }
+            };
+            // chosen from the list: the user asks for the address
+            var choose = function (item) {
+                setCode(item);
+                clearHint($input);
                 fill($input, targets, postalFill(item));
             };
             if (items.length === 1) {
-                choose(items[0]);
+                // found by itself: a value typed (or filled by a company) is not overwritten
+                setCode(items[0]);
+                fillEmpty($input, targets, postalFill(items[0]));
                 return;
             }
             openPanel($input, { title: text(items.length ? 'postal_choose' : 'postal_title'), items: items, describe: describePostal, choose: choose });
@@ -294,6 +413,7 @@
             choose: function (item) {
                 $input.data('exment-postal-last', item.postal_code);
                 $input.val(item.formatted_postal_code || item.postal_code).trigger('change');
+                clearHint($input);
                 fill($input, targets, postalFill(item));
             }
         });
@@ -401,6 +521,9 @@
         },
         // for the tests of the page
         postalCodeOf: postalCodeOf,
-        digitalAddressOf: digitalAddressOf
+        digitalAddressOf: digitalAddressOf,
+        splitFill: splitFill,
+        fillEmpty: fillEmpty,
+        lookupPostal: lookupPostal
     };
 })(jQuery);
