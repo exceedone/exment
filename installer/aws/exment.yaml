@@ -492,9 +492,18 @@ Resources:
                 admin_cnf=$(mktemp)
                 trap 'rm -f "$admin_cnf"' EXIT
                 python3 - "$REGION" "$DB_ADMIN_ARN" "$DB_HOST" > "$admin_cnf" <<'PY'
-            import json, sys, boto3
+            import json, sys, time, boto3
             region, arn, host = sys.argv[1:4]
-            value = json.loads(boto3.client('secretsmanager', region_name=region).get_secret_value(SecretId=arn)['SecretString'])
+            client = boto3.client('secretsmanager', region_name=region)
+            # the policy of the role can take a few minutes to apply: retried for 10 minutes
+            for attempt in range(60):
+                try:
+                    value = json.loads(client.get_secret_value(SecretId=arn)['SecretString'])
+                    break
+                except Exception as e:
+                    if attempt == 59:
+                        sys.exit('cannot read the admin credentials of RDS: %s' % e)
+                    time.sleep(10)
             def quote(v):
                 return '"' + v.replace('\\', '\\\\').replace('"', '\\"') + '"'
             print('[client]')
