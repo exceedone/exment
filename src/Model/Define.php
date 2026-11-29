@@ -128,6 +128,9 @@ class Define
         'tuning_data_stats' => ['type' => 'json', 'default' => []],
         // the data archive (ISS02970): per source, the days the rows are kept and the days an archive stays in the trash
         'data_archive_policies' => ['type' => 'json', 'default' => []],
+        // the upkeep of the database (ISS02989): the plan an administrator set, and the last runs
+        'db_maintenance_plan' => ['type' => 'json', 'default' => []],
+        'db_maintenance_log' => ['type' => 'json', 'default' => []],
         'data_archive_driver' => ['default' => 'local'],
         // the columns whose index the tuning page is adding: column id => since when (AddColumnIndexJob)
         'tuning_index_pending' => ['type' => 'json', 'default' => []],
