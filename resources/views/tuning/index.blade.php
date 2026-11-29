@@ -47,6 +47,10 @@
     </div>
 </div>
 @endif
+{{-- the upkeep of the database (ISS02989), while its feature is on --}}
+@if(!empty($db))
+@include('exment::tuning.db', ['db' => $db])
+@endif
 <div class="box box-default">
     <div class="box-body">
         <p>{{ exmtrans('tuning.explain') }}</p>
