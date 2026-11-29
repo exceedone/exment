@@ -251,8 +251,8 @@ class ChatworkNotifyTest extends UnitTestBase
 
     public function testWithoutAWorkerARequestHasAShortTimeoutAndOneMoreTry(): void
     {
-        $options = [];
-        Http::fake(function (Request $request, array $opts) use (&$options) {
+        $options = new \ArrayObject();
+        Http::fake(function (Request $request, array $opts) use ($options) {
             $options[] = $opts;
             throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: Operation timed out');
         });
@@ -265,19 +265,20 @@ class ChatworkNotifyTest extends UnitTestBase
 
         // a setting cannot make it long
         config(['exment.chatwork.sync_timeout' => 600]);
-        $options = [];
+        $options->exchangeArray([]);
         NotifyService::notifyChatwork(['subject' => 'S', 'body' => 'B'], ['chatwork_room_id' => '66']);
         $this->assertEquals(10, $options[0]['timeout'] ?? null);
     }
 
     public function testAWorkerKeepsItsTimeoutAndWaitsForTheLimit(): void
     {
-        $options = [];
-        Http::fake(function (Request $request, array $opts) use (&$options) {
+        $options = new \ArrayObject();
+        Http::fake(function (Request $request, array $opts) use ($options) {
             $options[] = $opts;
             return Http::response(['errors' => ['Rate limit exceeded.']], 429, ['x-ratelimit-reset' => strval(time() + 120)]);
         });
         $job = new ChatworkSendJob('55', 'B', null, null);
+        /** @var \Illuminate\Contracts\Queue\Job&\Mockery\MockInterface $queueJob */
         $queueJob = \Mockery::mock(\Illuminate\Contracts\Queue\Job::class);
         $queueJob->shouldReceive('getConnectionName')->andReturn('database');
         $queueJob->shouldReceive('attempts')->andReturn(1);
