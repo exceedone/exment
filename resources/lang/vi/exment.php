@@ -5455,6 +5455,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'plugin_everyone_option' => 'Plugin đang được cài đặt là "tất cả người dùng đều có thể sử dụng".',
         'message_not_used' => 'Tính năng này không được sử dụng trên trang này.',
         'message_incomplete' => 'Biểu mẫu bị cắt giữa chừng nên không có gì được lưu (giới hạn số trường có thể gửi, max_input_vars). Vui lòng báo cho quản trị viên máy chủ.',
+        'message_saved' => 'Đã lưu quản lý tính năng.',
+        'message_saved_count' => 'Đã lưu quản lý tính năng (số tính năng đã thay đổi: :count).',
         'message_not_allowed' => 'Bạn không có quyền sử dụng tính năng này. Vui lòng liên hệ quản trị viên.',
         'back_home' => 'Quay lại trang chủ',
         'status' => 'Sử dụng / Không sử dụng',
@@ -5665,6 +5667,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'start_now' => 'Bắt đầu bảo trì ngay',
         'confirm_start' => 'Bắt đầu bảo trì? Những người khác sẽ không thể truy cập và người dùng đang đăng nhập sẽ bị đăng xuất.',
         'message' => [
+            'saved' => 'Đã lưu lịch và cài đặt bảo trì.',
             'started' => 'Đã bắt đầu bảo trì.',
             'ended' => 'Đã kết thúc bảo trì.',
             'operator_remains' => 'Đợt bảo trì của màn hình này đã kết thúc, nhưng đợt bảo trì của đơn vị vận hành máy chủ vẫn đang tiếp tục.',
