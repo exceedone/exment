@@ -159,9 +159,15 @@ class PluginController extends AdminControllerBase
     public function destroy($id)
     {
         foreach (stringToArray($id) as $i) {
+            // the folder is read before the row is deleted: after it, the plugin is not found
+            $plugin = Plugin::getEloquent($i);
+            $folder = isset($plugin) ? $plugin->getPath() : null;
+
             // @phpstan-ignore-next-line
             if ($this->form($i, true)->destroy($i)) {
-                $this->deleteFolder($i);
+                if (isset($folder)) {
+                    static::deletePluginFolder($folder);
+                }
             } else {
                 return response()->json([
                     'status' => false,
@@ -184,12 +190,33 @@ class PluginController extends AdminControllerBase
             if (!isset($plugin)) {
                 continue;
             }
+            static::deletePluginFolder($plugin->getPath());
+        }
+    }
 
-            // get disk
-            $disk = \Storage::disk(Define::DISKNAME_ADMIN);
-            $folder = $plugin->getPath();
-            if ($disk->exists($folder)) {
-                $disk->deleteDirectory($folder);
+    /**
+     * Delete a plugin's folder on every disk that keeps its files: the plugin disk (it may be
+     * a cloud disk), the local copy of it, and the admin disk.
+     *
+     * @param string $folder the plugin's folder, as Plugin::getPath() returns it
+     * @return void
+     */
+    public static function deletePluginFolder(string $folder): void
+    {
+        $folder = trim(str_replace('\\', '/', $folder), '/');
+        // never the root of a disk
+        if ($folder === '' || $folder === '.' || str_contains($folder, '..')) {
+            return;
+        }
+
+        foreach ([Define::DISKNAME_PLUGIN_SYNC, Define::DISKNAME_PLUGIN_LOCAL, Define::DISKNAME_ADMIN] as $diskName) {
+            try {
+                $disk = \Storage::disk($diskName);
+                if ($disk->exists($folder)) {
+                    $disk->deleteDirectory($folder);
+                }
+            } catch (\Throwable $e) {
+                \Log::warning("Plugin folder could not be deleted on disk [{$diskName}]: " . $e->getMessage());
             }
         }
     }
