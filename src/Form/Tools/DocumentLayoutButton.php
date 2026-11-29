@@ -35,13 +35,13 @@ class DocumentLayoutButton implements Renderable
             $url = admin_urls('data', $table->table_name, $this->value->id, 'document', $layout->uuid);
             $items .= '<li class="dropdown-header">' . $label . '</li>'
                 . '<li><a class="dropdown-item" style="padding:3px 20px;" href="' . esc_html($url) . '" target="_blank" rel="noopener" data-document-preview="' . esc_html($layout->uuid) . '">'
-                . '<i class="fa fa-fw fa-eye"></i> ' . esc_html(exmtrans('document_layout.issue.preview')) . '</a></li>';
+                . '<i class="fa fa-fw fa-eye" style="margin-right:4px;"></i>' . esc_html(exmtrans('document_layout.issue.preview')) . '</a></li>';
             if ($mayIssue) {
                 $items .= '<li><form method="post" action="' . esc_html($url . '/issue') . '" style="margin:0;"'
                     . ' data-exment-confirm="' . esc_html(exmtrans('document_layout.issue.confirm', ['name' => $layout->button_label ?? $layout->name])) . '">'
                     . '<input type="hidden" name="_token" value="' . esc_html(csrf_token()) . '">'
                     . '<button type="submit" class="dropdown-item" style="padding:3px 20px;" data-document-issue="' . esc_html($layout->uuid) . '">'
-                    . '<i class="fa fa-fw fa-file-pdf-o"></i> ' . esc_html(exmtrans('document_layout.issue.issue')) . '</button></form></li>';
+                    . '<i class="fa fa-fw fa-file-pdf-o" style="margin-right:4px;"></i>' . esc_html(exmtrans('document_layout.issue.issue')) . '</button></form></li>';
             }
         }
         return '<div class="btn-group pull-right" style="margin-right: 5px">'
