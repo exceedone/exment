@@ -448,7 +448,9 @@ class Insights
             ->where(function ($query) use ($plugins) {
                 $query->where('method', '<>', 'GET')->orWhere('path', 'like', $plugins . '%');
             })
-            ->selectRaw($date . ' as day, path, method, count(*) as total')->groupByRaw($date)->groupBy('path', 'method')->get()
+            // $date: SQL of the grammar (no value of a user)
+            ->selectRaw($date . ' as day, path, method, count(*) as total')
+            ->groupByRaw($date)->groupBy('path', 'method')->get()
             ->each(function ($row) use ($prefix, $plugins, &$days) {
                 $day = substr(strval($row->day), 0, 10);
                 if (!array_key_exists($day, $days)) {
