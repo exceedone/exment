@@ -532,6 +532,8 @@ return [
         'version_develope' => '이 시스템은 개발 버전입니다.',
         'version_old' => '새 버전을 사용할 수 있습니다.',
         'version_error' => '버전 정보를 가져오지 못했습니다.',
+        'version_latest_stable_label' => '최신 안정 버전',
+        'version_pre_release' => '사전 출시 버전을 사용하고 있습니다 (최신 안정 버전: :version).',
         'version_info' => [
             'web_server' => 'Web 서버',
             'database' => '데이터베이스',
@@ -4764,6 +4766,7 @@ IP 주소: :ip
         'target_custom_value' => '대상 데이터',
         'data_refer' => '이 알림에 연결된 데이터 표시',
         'show_content' => '알림 내용 보기',
+        'show_more' => '더 보기',
         'all_check' => '일괄 읽음',
         'read_all' => '모든 알림을 읽음으로 표시',
         'unread_all' => '모든 알림을 읽지 않음으로 표시',

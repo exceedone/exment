@@ -532,6 +532,8 @@ return [
         'version_develope' => '当前系统为开发版本。',
         'version_old' => '有可用的新版本。',
         'version_error' => '获取版本信息失败。',
+        'version_latest_stable_label' => '最新稳定版本',
+        'version_pre_release' => '您正在使用预发布版本（最新稳定版本：:version）。',
         'version_info' => [
             'web_server' => 'Web 服务器',
             'database' => '数据库',
@@ -4764,6 +4766,7 @@ IP 地址: :ip
         'target_custom_value' => '目标数据',
         'data_refer' => '显示与此通知关联的数据',
         'show_content' => '查看通知内容',
+        'show_more' => '查看更多',
         'all_check' => '批量标为已读',
         'read_all' => '将所有通知标为已读',
         'unread_all' => '将所有通知标为未读',

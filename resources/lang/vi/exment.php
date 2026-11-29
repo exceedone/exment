@@ -532,6 +532,8 @@ return [
         'version_develope' => 'Đây là phiên bản phát triển.',
         'version_old' => 'Đã có phiên bản mới.',
         'version_error' => 'Kiểm tra phiên bản hệ thống thất bại.',
+        'version_latest_stable_label' => 'Phiên bản ổn định mới nhất',
+        'version_pre_release' => 'Bạn đang dùng bản phát hành trước (phiên bản ổn định mới nhất: :version).',
         'version_info' => [
             'web_server' => 'Máy chủ web',
             'database' => 'Cơ sở dữ liệu',
@@ -4764,6 +4766,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'target_custom_value' => 'Dữ liệu đối tượng',
         'data_refer' => 'Hiển thị dữ liệu liên kết với thông báo này',
         'show_content' => 'Xem nội dung thông báo',
+        'show_more' => 'Xem thêm',
         'all_check' => 'Đánh dấu đã đọc hàng loạt',
         'read_all' => 'Đánh dấu tất cả thông báo là đã đọc',
         'unread_all' => 'Đánh dấu tất cả thông báo là chưa đọc',

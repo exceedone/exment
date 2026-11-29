@@ -532,6 +532,8 @@ return [
         'version_develope' => 'Dies ist eine Entwicklerversion.',
         'version_old' => 'Eine neue Version ist verfügbar.',
         'version_error' => 'Die Prüfung der Systemversion ist fehlgeschlagen.',
+        'version_latest_stable_label' => 'Neueste stabile Version',
+        'version_pre_release' => 'Sie verwenden eine Vorabversion (neueste stabile Version: :version).',
         'version_info' => [
             'web_server' => 'Webserver',
             'database' => 'Datenbank',
@@ -4764,6 +4766,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'target_custom_value' => 'Zieldaten',
         'data_refer' => 'Mit dieser Benachrichtigung verknüpfte Daten anzeigen',
         'show_content' => 'Benachrichtigung ansehen',
+        'show_more' => 'Mehr anzeigen',
         'all_check' => 'Alle als gelesen markieren',
         'read_all' => 'Alle Benachrichtigungen als gelesen markieren',
         'unread_all' => 'Alle Benachrichtigungen als ungelesen markieren',
