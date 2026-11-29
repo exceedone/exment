@@ -589,6 +589,7 @@ class RouteServiceProvider extends ServiceProvider
             // the plain value of an encrypted column, shown on purpose and logged (ISS00148)
             $router->post("data/{tableKey}/{id}/reveal/{column}", 'EncryptedValueController@reveal');
             // the documents of a layout: the preview, and the PDF kept as an attachment (forms without templates)
+            $router->post("data/{tableKey}/document_preview/{layoutUuid}", 'DocumentLayoutDataController@unsaved');
             $router->get("data/{tableKey}/{id}/document/{layoutUuid}", 'DocumentLayoutDataController@preview');
             $router->post("data/{tableKey}/{id}/document/{layoutUuid}/issue", 'DocumentLayoutDataController@issue');
             $router->post("data/{tableKey}/{id}/operationClick", 'CustomValueController@operationClick');
