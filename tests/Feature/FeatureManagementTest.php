@@ -493,7 +493,7 @@ class FeatureManagementTest extends FeatureTestBase
         $page = $this->get(admin_url('feature'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
         $this->assertSame(3, substr_count((string) $page->getContent(), '<span class="exm-feature-changes" aria-live="polite" hidden></span>'));
         $page->assertSee('<div class="exm-feature-float" hidden>', false);
-        $page->assertSee(json_encode(exmtrans('feature.changes')), false)
+        $page->assertSee(strval(json_encode(exmtrans('feature.changes'))), false)
             ->assertSee('el.checked !== el.defaultChecked', false)
             ->assertSee('.exm-feature tr.exm-feature-changed > td:first-child', false);
     }
