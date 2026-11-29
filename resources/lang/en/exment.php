@@ -253,6 +253,7 @@ return [
             'selectedListLabel' => 'Selected data list',
             'help' => 'From the left column, select the appropriate data and move it to the right column.',
         ],
+        'manual' => 'Manual',
     ],
 
     'error' => [

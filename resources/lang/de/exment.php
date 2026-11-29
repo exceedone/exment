@@ -249,6 +249,7 @@ return [
             'selectedListLabel' => 'Ausgewählte Daten',
             'help' => 'Wählen Sie in der linken Spalte die gewünschten Daten aus und verschieben Sie sie in die rechte Spalte.',
         ],
+        'manual' => 'Handbuch',
     ],
     'error' => [
         'undefined_error' => 'Ein unerwarteter Fehler ist aufgetreten.',

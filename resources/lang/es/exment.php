@@ -249,6 +249,7 @@ return [
             'selectedListLabel' => 'Lista de datos seleccionados',
             'help' => 'En la columna de la izquierda, seleccione los datos correspondientes y muévalos a la columna de la derecha.',
         ],
+        'manual' => 'Manual',
     ],
     'error' => [
         'undefined_error' => 'Se produjo un error inesperado.',

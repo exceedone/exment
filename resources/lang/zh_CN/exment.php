@@ -249,6 +249,7 @@ return [
             'selectedListLabel' => '已选数据列表',
             'help' => '请从左侧列表中选择相应的数据，并将其移动到右侧列表。',
         ],
+        'manual' => '使用手册',
     ],
     'error' => [
         'undefined_error' => '发生了意外错误。',

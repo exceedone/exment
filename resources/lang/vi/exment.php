@@ -249,6 +249,7 @@ return [
             'selectedListLabel' => 'Danh sách dữ liệu đã chọn',
             'help' => 'Vui lòng chọn dữ liệu phù hợp ở cột bên trái và chuyển sang cột bên phải.',
         ],
+        'manual' => 'Hướng dẫn sử dụng',
     ],
     'error' => [
         'undefined_error' => 'Đã xảy ra lỗi không mong muốn.',
