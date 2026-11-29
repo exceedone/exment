@@ -204,6 +204,10 @@ class Define
         'system_lineworks_bot_id' => ['group' => 'notify'],
         // the column of the users with their LINE WORKS id (the mail address by default)
         'system_lineworks_user_column' => ['group' => 'notify'],
+        // Chatwork: the API token of the site (a notification may have its own), kept encrypted and
+        // never shown again; the column of the users with their Chatwork account id (mentions)
+        'system_chatwork_api_token' => ['type' => 'password', 'group' => 'notify', 'data_key' => true],
+        'system_chatwork_user_column' => ['group' => 'notify'],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
 
         // the postal code, the corporate number and the invoice number (Services\Lookup): its page

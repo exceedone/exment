@@ -26,6 +26,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | setup token of the web installer
+    |--------------------------------------------------------------------------
+    |
+    | The sha256 (64 hex) of a one-time token. When it is set, the web installer asks for the
+    | token before the database step. installer/linux/install.sh sets it and writes the token
+    | to a file only root can read.
+    |
+    */
+    'setup_token_sha256' => env('EXMENT_SETUP_TOKEN_SHA256'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Plugin upload / code editing
     |--------------------------------------------------------------------------
     |
@@ -1645,6 +1657,14 @@ return [
         'cache_seconds' => env('EXMENT_LOOKUP_CACHE_SECONDS', 86400),
         // the searches of a user a minute
         'per_minute' => env('EXMENT_LOOKUP_PER_MINUTE', 30),
+    ],
+
+    // Chatwork API v2 (Services\Chatwork): the address, and the seconds at most to wait when
+    // Chatwork answers 429 (too many requests) and there is no queue worker (a worker waits until
+    // the time Chatwork tells)
+    'chatwork' => [
+        'api_url' => env('EXMENT_CHATWORK_API_URL', 'https://api.chatwork.com/v2'),
+        'sync_max_wait' => env('EXMENT_CHATWORK_SYNC_MAX_WAIT', 15),
     ],
 
     /*

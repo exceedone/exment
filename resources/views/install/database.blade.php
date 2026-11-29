@@ -68,7 +68,8 @@
                 @endforeach @endif
 
                 <label class="form-label fw-bold">{{exmtrans('install.database.password')}}:</label>
-                <input type="password" class="form-control" name="password" value="{{ old('password', $password) }}" />
+                {{-- the password is never sent back to the browser: empty keeps the one already set --}}
+                <input type="password" class="form-control" name="password" value="" autocomplete="new-password" @if(!empty($password_set)) placeholder="{{ exmtrans('install.database.password_set') }}" @endif />
             </div>
 
             <div class="row pt-3 ">

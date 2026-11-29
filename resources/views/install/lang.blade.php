@@ -47,6 +47,22 @@
             </select>
         </div>
 
+        @if(!empty($setup_token_required))
+        <div class="mb-3 {!! !$errors->has('setup_token') ?: 'has-error' !!}">
+            @if($errors->has('setup_token'))
+                @foreach($errors->get('setup_token') as $message)
+                    <label class="form-label text-danger" for="inputError">
+                        <i class="fas fa-times-circle"></i> {{$message}}
+                    </label><br>
+                @endforeach
+            @endif
+
+            <label class="form-label fw-bold">{{ exmtrans('install.setup_token.label') }}:</label>
+            <input type="password" name="setup_token" class="form-control" value="" autocomplete="off" required />
+            <small class="form-text text-muted">{{ exmtrans('install.setup_token.help') }}</small>
+        </div>
+        @endif
+
         <div class="row">
             <div class="col-12 col-sm-8 offset-sm-2 d-flex justify-content-start">
                 <input type="hidden" name="_token" value="{{ csrf_token() }}">
