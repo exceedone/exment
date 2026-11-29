@@ -45,8 +45,14 @@ class Insights
     /** "My insights": the numbers of the user who looks, only (ISS02964). */
     public const MY_FEATURE = 'my_insights';
 
-    /** The metrics of one user (key "user id|..."): read only by that user, never on the page of the site. */
-    public const USER_METRICS = ['user_login_hour', 'user_view', 'user_file'];
+    /**
+     * The metrics of one user (key "user id|..."): read only by that user, never on the page of the
+     * site. (The sign-ins by the hour are read from login_logs by the page: not kept.)
+     */
+    public const USER_METRICS = ['user_view', 'user_file', self::USER_COUNTED];
+
+    /** A row of each day counted for "My insights" (the nightly run without the page of the site). */
+    public const USER_COUNTED = 'user_counted';
 
     /** A page shown in more time than this is slow (milliseconds). */
     public const SLOW_PAGE_MS = 3000;
@@ -86,6 +92,12 @@ class Insights
         return (Features::enabled(static::FEATURE) || Features::enabled(static::MY_FEATURE)) && InsightDaily::tableExists();
     }
 
+    /** Only "My insights" is used: the night counts the numbers of the users only, not those of the site. */
+    public static function onlyMine(): bool
+    {
+        return !Features::enabled(static::FEATURE) && Features::enabled(static::MY_FEATURE);
+    }
+
     // ============================================================ the nightly count
 
     /**
@@ -98,15 +110,16 @@ class Insights
     {
         $yesterday = static::now()->startOfDay()->subDay();
         $to = isset($to) ? $to->copy()->startOfDay() : $yesterday;
+        $onlyMine = static::onlyMine();
         if (!isset($from)) {
-            $last = InsightDaily::query()->where('metric', 'active_day')->max('date');
+            $last = InsightDaily::query()->where('metric', $onlyMine ? static::USER_COUNTED : 'active_day')->max('date');
             $from = isset($last) ? Carbon::parse($last)->startOfDay()->addDay() : $to->copy()->subDays(static::FIRST_DAYS - 1);
         }
         $days = [];
         $operations = [];
         for ($day = $from->copy()->startOfDay(); $day->lte($to); $day->addDay()) {
             // the operation log of several days read at once (one query, not two for each day)
-            if (!array_key_exists($day->format('Y-m-d'), $operations)) {
+            if (!$onlyMine && !array_key_exists($day->format('Y-m-d'), $operations)) {
                 $until = $day->copy()->addDays(static::OPERATION_DAYS)->min($to->copy()->addDay());
                 try {
                     $operations = static::operations($day, $until);
@@ -137,13 +150,20 @@ class Insights
     {
         $day = $day->copy()->startOfDay();
         $rows = static::day($day, false, $operations);
-        \DB::transaction(function () use ($day, $rows) {
+        $onlyMine = static::onlyMine();
+        \DB::transaction(function () use ($day, $rows, $onlyMine) {
             $keep = static::HIT_METRICS;
             if (!$day->eq(static::now()->startOfDay()->subDay())) {
                 // a day counted again later: its rows and bytes stay as they were that night
                 $keep = array_merge($keep, ['table_rows', 'storage']);
             }
-            InsightDaily::query()->where('date', $day->format('Y-m-d'))->whereNotIn('metric', $keep)->delete();
+            $delete = InsightDaily::query()->where('date', $day->format('Y-m-d'));
+            // only "My insights": its rows only (the numbers of the site, kept before, stay)
+            if ($onlyMine) {
+                $delete->whereIn('metric', static::USER_METRICS)->delete();
+            } else {
+                $delete->whereNotIn('metric', $keep)->delete();
+            }
             $insert = [];
             foreach ($rows as $metric => $values) {
                 foreach (static::keptKeys($values) as $key => $value) {
@@ -154,7 +174,9 @@ class Insights
                 InsightDaily::query()->insert($chunk);
             }
         });
-        static::keepApiKeyUse($day);
+        if (!$onlyMine) {
+            static::keepApiKeyUse($day);
+        }
     }
 
     /**
@@ -168,8 +190,13 @@ class Insights
         $from = $day->copy()->startOfDay();
         $to = $from->copy()->addDay();
         $rows = [];
-        $add = function (string $metric, callable $count) use (&$rows, $live) {
+        // only "My insights" (at night): the numbers of the users, not those of the site
+        $onlyMine = !$live && static::onlyMine();
+        $add = function (string $metric, callable $count) use (&$rows, $live, $onlyMine) {
             if ($live && !in_array($metric, static::LIVE, true)) {
+                return;
+            }
+            if ($onlyMine && !in_array($metric, static::USER_METRICS, true)) {
                 return;
             }
             try {
@@ -281,9 +308,6 @@ class Insights
         });
         // the numbers of each user, for "My insights" only, while it is used
         if (!$live && Features::enabled(static::MY_FEATURE)) {
-            $add('user_login_hour', function () use ($from, $to) {
-                return static::userLoginHours($from, $to);
-            });
             $add('user_view', function () use ($from, $to) {
                 if (!DataAccessLog::tableExists()) {
                     return [];
@@ -310,6 +334,8 @@ class Insights
                     });
                 return $counts;
             });
+            // the day is counted (the next night starts after it)
+            $rows[static::USER_COUNTED] = ['' => 1];
         }
         $add('job', function () use ($from, $to) {
             if (!\Schema::hasTable(ScheduledJobRun::TABLE)) {
@@ -327,26 +353,6 @@ class Insights
                 ->selectRaw('job_key, count(*) as total')->groupBy('job_key')->pluck('total', 'job_key')->all();
         });
         return $rows;
-    }
-
-    /**
-     * The sign-ins of each user by the hour of the day: "user id|hour".
-     *
-     * @return array<string, int>
-     */
-    protected static function userLoginHours(Carbon $from, Carbon $to): array
-    {
-        if (!LoginLog::tableExists()) {
-            return [];
-        }
-        $counts = [];
-        LoginLog::query()->where('result', LoginLog::RESULT_SUCCESS)->whereNotNull('base_user_id')
-            ->where('created_at', '>=', $from)->where('created_at', '<', $to)->select(['base_user_id', 'created_at'])->get()
-            ->each(function ($row) use (&$counts) {
-                $key = intval($row->base_user_id) . '|' . $row->created_at->format('H');
-                $counts[$key] = ($counts[$key] ?? 0) + 1;
-            });
-        return $counts;
     }
 
     /**
