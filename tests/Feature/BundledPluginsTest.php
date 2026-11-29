@@ -240,6 +240,48 @@ class BundledPluginsTest extends FeatureTestBase
         }), implode(', ', $keys));
     }
 
+    public function testTheSameReasonInTwoLanguagesIsToldOnce(): void
+    {
+        [, $zipPath] = $this->makeRelease('1.0.1');
+        file_put_contents($zipPath, 'x', FILE_APPEND);
+        $file = 'ExmentSignSample-1.0.1.json';
+        $admins = array_map(fn ($user) => intval($user->id), AdminNotices::administrators());
+        $this->assertNotEmpty($admins);
+        $count = fn () => NotifyNavbar::withoutGlobalScopes()->whereIn('target_user_id', $admins)
+            ->where('notify_subject', 'like', '%' . $file . '%')->count();
+        $before = $count();
+
+        $locale = \App::getLocale();
+        $messages = [];
+        try {
+            foreach (['ja', 'en'] as $lang) {
+                // the web and the schedule in other languages (and a cache that ended between them)
+                \App::setLocale($lang);
+                \Illuminate\Support\Facades\Cache::flush();
+                BundledPlugins::releases();
+                $messages[$lang] = BundledPlugins::unusable()[$file] ?? null;
+                $this->assertSame('zip', BundledPlugins::unusableReasons()[$file] ?? null);
+                if ($lang === 'ja') {
+                    $this->assertArrayHasKey('unusable:' . $file . ':zip', AdminNotices::pending());
+                } else {
+                    $this->assertArrayNotHasKey('unusable:' . $file . ':zip', AdminNotices::pending(), 'already told in the other language');
+                }
+                AdminNotices::deliver();
+            }
+
+            // the reason from the cache is told in the language of the request too
+            \App::setLocale('ja');
+            BundledPlugins::releases();
+            $this->assertSame($messages['ja'], BundledPlugins::unusable()[$file] ?? null);
+            $this->assertSame('zip', BundledPlugins::unusableReasons()[$file] ?? null);
+        } finally {
+            \App::setLocale($locale);
+        }
+
+        $this->assertNotSame($messages['ja'], $messages['en'], 'the text differs by the language');
+        $this->assertSame($before + count($admins), $count(), 'one notice for each administrator');
+    }
+
     public function testNothingIsInstalledUntilChosen(): void
     {
         $this->makeRelease('1.0.0');
