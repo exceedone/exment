@@ -266,11 +266,15 @@ class DocumentRenderer
                 return $html;
 
             case 'fields':
-                $html = '<table cellpadding="2">';
+                $border = ($block['border'] ?? false) === true;
+                $html = $border ? '<table border="0.5" cellpadding="3">' : '<table cellpadding="2">';
                 foreach ((array)($block['items'] ?? []) as $item) {
                     $value = $this->format($this->resolve(strval($item['value'] ?? '')), $item['format'] ?? null);
-                    $html .= '<tr><td width="35%" style="color:#555555;">' . static::text(strval($item['label'] ?? ''))
-                        . '</td><td width="65%">' . static::text($value) . '</td></tr>';
+                    $html .= $border
+                        ? '<tr><td width="45%" style="background-color:#eeeeee;">' . static::text(strval($item['label'] ?? ''))
+                            . '</td><td width="55%" align="right">' . static::text($value) . '</td></tr>'
+                        : '<tr><td width="35%" style="color:#555555;">' . static::text(strval($item['label'] ?? ''))
+                            . '</td><td width="65%">' . static::text($value) . '</td></tr>';
                 }
                 return $html . '</table>';
 
