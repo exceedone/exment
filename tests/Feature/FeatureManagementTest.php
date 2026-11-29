@@ -486,6 +486,18 @@ class FeatureManagementTest extends FeatureTestBase
         $this->assertTrue(Features::setting(Features::STUDIO)['enabled'], 'not turned off by a cut form');
     }
 
+    public function testOnAPhoneTheRowsAreCards(): void
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        // each cell has its header, shown above it when the rows are cards
+        $this->get(admin_url('feature'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
+            ->assertSee('<td data-label="' . e(exmtrans('feature.status')) . '">', false)
+            ->assertSee('<td data-label="' . e(exmtrans('feature.who')) . '">', false)
+            ->assertSee('<td data-label="' . e(exmtrans('feature.menu')) . '">', false)
+            ->assertSee('.exm-feature td[data-label]::before { content: attr(data-label);', false)
+            ->assertDontSee('.exm-feature table { table-layout: auto; }', false);
+    }
+
     public function testThePageKeepsThePluginsAsTheyAre(): void
     {
         $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);

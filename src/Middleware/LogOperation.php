@@ -201,10 +201,19 @@ class LogOperation extends BaseLogOperation
             'system_lineworks_client_secret_new',
             'system_lineworks_private_key',
             'system_lineworks_private_key_new',
+            // the Chatwork API token: whoever has it posts as its account
+            'system_chatwork_api_token',
+            'system_chatwork_api_token_new',
+            'chatwork_api_token',
             // the application of the mail with OAuth (ISS02913)
             'system_mail_oauth_client_secret',
             // the refresh token of the mailbox (Google): whoever has it sends mail as the mailbox
             'system_mail_oauth_refresh_token',
+            // the secret of the Japan Post API and the application ID of the National Tax Agency
+            'lookup_japanpost_secret_key',
+            'lookup_japanpost_secret_key_new',
+            'lookup_nta_app_id',
+            'lookup_nta_app_id_new',
         ];
     }
 

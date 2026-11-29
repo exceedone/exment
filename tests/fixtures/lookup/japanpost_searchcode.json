@@ -1,0 +1,29 @@
+{
+  "addresses": [{
+    "dgacode": null,
+    "zip_code": "1000001",
+    "pref_code": "13",
+    "pref_name": "東京都",
+    "pref_kana": "トウキョウト",
+    "pref_roma": "TOKYO",
+    "city_code": "13101",
+    "city_name": "千代田区",
+    "city_kana": "チヨダク",
+    "city_roma": "CHIYODA-KU",
+    "town_name": "千代田",
+    "town_kana": "チヨダ",
+    "town_roma": "CHIYODA",
+    "biz_name": null,
+    "biz_kana": null,
+    "biz_roma": null,
+    "block_name": null,
+    "other_name": null,
+    "address": null,
+    "longitude": null,
+    "latitude": null
+  }],
+  "searchtype": "zipcode",
+  "limit": 100,
+  "count": 1,
+  "page": 1
+}

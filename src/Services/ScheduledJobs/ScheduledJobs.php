@@ -42,6 +42,7 @@ class ScheduledJobs
         'exment:queue-heartbeat' => 'queue_heartbeat',
         'exment:tuning-data' => 'tuning_data',
         'exment:insights' => 'insights',
+        'exment:postal-import --scheduled' => 'postal_import',
     ];
 
     /** The feature a job is for: when it is not used, the job does nothing. */
@@ -49,6 +50,7 @@ class ScheduledJobs
         'exment:safetywatch' => Features::SAFETY_CHECK,
         'exment:sync' => \Exceedone\Exment\Services\Sync\SyncEngine::FEATURE,
         'exment:insights' => \Exceedone\Exment\Services\Insights\Insights::FEATURE,
+        'exment:postal-import --scheduled' => \Exceedone\Exment\Services\Lookup\Lookup::POSTAL_FEATURE,
     ];
 
     /** A run of "Run now" still running after this many minutes is not waited for. */
