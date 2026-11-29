@@ -31,6 +31,7 @@
             <p>{{ exmtrans('data_archive.preview_none', ['before' => substr($preview['before'], 0, 10)]) }}</p>
         @else
             <p>{{ exmtrans('data_archive.preview_text', ['count' => number_format($preview['count']), 'before' => substr($preview['before'], 0, 10), 'from' => substr(strval($preview['from']), 0, 10), 'to' => substr(strval($preview['to']), 0, 10), 'mb' => $mb($preview['bytes']), 'zip' => $mb($preview['compressed'])]) }}</p>
+            @if(count($preview['months']) > 0)
             <div class="table-responsive" style="max-height:240px;overflow:auto">
             <table class="table table-condensed">
                 <thead><tr><th>{{ exmtrans('data_archive.month') }}</th><th class="text-right">{{ exmtrans('data_archive.rows') }}</th></tr></thead>
@@ -41,8 +42,12 @@
                 </tbody>
             </table>
             </div>
+            @endif
             <p class="small text-muted">{{ exmtrans('data_archive.preview_help', ['driver' => exmtrans('data_archive.drivers.' . $driver)]) }}</p>
-            @if($isSystem)
+            @if(!empty($preview['too_many']))
+            {{-- more rows than the screen takes in one request: the command on the server --}}
+            <p class="text-warning" id="data-archive-too-many">{{ exmtrans('data_archive.errors.too_many', \Exceedone\Exment\Services\DataArchive\DataArchiver::tooManyValues($preview['source'], \Carbon\Carbon::parse($preview['before']), $preview['count'], intval($preview['limit']))) }}</p>
+            @elseif($isSystem)
             <form method="post" action="{{ admin_urls('data_archive', 'run') }}" id="data-archive-run"
                 onsubmit="return confirm({{ json_encode(exmtrans('data_archive.confirm_run', ['count' => number_format($preview['count']), 'mb' => $mb($preview['bytes'])])) }});">
                 {{ csrf_field() }}

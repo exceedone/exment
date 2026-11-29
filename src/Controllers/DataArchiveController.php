@@ -130,7 +130,7 @@ class DataArchiveController extends AdminControllerBase
             return ['source' => $source, 'error' => exmtrans('data_archive.errors.before')];
         }
         try {
-            return DataArchiver::preview($source, $before, $this->userId());
+            return DataArchiver::preview($source, $before, $this->userId(), true, DataArchiver::webMaxRows());
         } catch (ArchiveException $e) {
             return ['source' => $source, 'error' => $e->text()];
         }
@@ -150,7 +150,8 @@ class DataArchiveController extends AdminControllerBase
             abort(400);
         }
         try {
-            $archive = DataArchiver::archive($source, $before, intval($request->get('expected')), $this->userId());
+            // up to webMaxRows() in one request; more: the command on the server
+            $archive = DataArchiver::archive($source, $before, intval($request->get('expected')), $this->userId(), DataArchiver::webMaxRows());
             admin_toastr(exmtrans('data_archive.archived', ['count' => number_format($archive->deleted_count)]));
             if ($archive->warning) {
                 admin_warning(exmtrans('data_archive.header'), strval($archive->message));
@@ -268,10 +269,14 @@ class DataArchiveController extends AdminControllerBase
         }
     }
 
+    /**
+     * The system administrators only: also on a site where the roles are not used
+     * (hasPermission(SYSTEM) is true for everyone there).
+     */
     protected function isSystem(): bool
     {
         $user = \Exment::user();
-        return isset($user) && boolval($user->hasPermission(Permission::SYSTEM));
+        return isset($user) && boolval($user->isAdministrator());
     }
 
     protected function systemOnly(): void
