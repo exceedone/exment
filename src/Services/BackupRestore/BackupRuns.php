@@ -527,6 +527,8 @@ class BackupRuns
         $restore->setProgress($progress);
         $safety = null;
         try {
+            // a backup of a newer Exment: refused before the backup of the data now is made
+            Restore::refuseNewerBackupFile($file, $tmp);
             if ($backupFirst) {
                 $safety = static::backupBeforeRestore($progress, $output);
             }

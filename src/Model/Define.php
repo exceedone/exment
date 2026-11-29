@@ -80,6 +80,8 @@ class Define
         'datalist_pager_count' => ['type' => 'int', 'default' => '5', 'group' => 'advanced'],
         // how an item of the left menu with items under it opens: "flyout" (to the side) or "inline" (ISS02958)
         'menu_open' => ['type' => 'string', 'default' => 'flyout', 'group' => 'advanced'],
+        // the order of a list of data nobody sorted: "desc" (newest first) or "asc" (ISS02977)
+        'grid_default_order' => ['type' => 'string', 'default' => 'desc', 'group' => 'advanced'],
         'data_submit_redirect' => ['type' => 'string', 'default' => null, 'group' => 'advanced'],
         'header_user_info' => ['type' => 'array', 'default' => SystemColumn::CREATED_AT, 'group' => 'advanced'],
         // the languages the users can choose (ISS02835). Empty: all the installed languages
@@ -128,6 +130,9 @@ class Define
         'tuning_data_stats' => ['type' => 'json', 'default' => []],
         // the data archive (ISS02970): per source, the days the rows are kept and the days an archive stays in the trash
         'data_archive_policies' => ['type' => 'json', 'default' => []],
+        // the upkeep of the database (ISS02989): the plan an administrator set, and the last runs
+        'db_maintenance_plan' => ['type' => 'json', 'default' => []],
+        'db_maintenance_log' => ['type' => 'json', 'default' => []],
         'data_archive_driver' => ['default' => 'local'],
         // the columns whose index the tuning page is adding: column id => since when (AddColumnIndexJob)
         'tuning_index_pending' => ['type' => 'json', 'default' => []],
@@ -767,6 +772,10 @@ class Define
         ['uri'=> 'sync', 'help_uri'=> 'sync'],
         ['uri'=> 'log_management', 'help_uri'=> 'log_management'],
         ['uri'=> 'feature', 'help_uri'=> 'feature'],
+        ['uri'=> 'maintenance', 'help_uri'=> 'maintenance'],
+        ['uri'=> 'trash', 'help_uri'=> 'trash'],
+        ['uri'=> 'lookup_setting', 'help_uri'=> 'lookup'],
+        ['uri'=> 'mail_queue', 'help_uri'=> 'additional_queue'],
         ['uri'=> '/', 'help_uri'=> 'dashboard'],
     ];
 
