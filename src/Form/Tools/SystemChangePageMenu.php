@@ -118,6 +118,14 @@ class SystemChangePageMenu extends ModalTileMenuButton
                 'description' => exmtrans('system.mail_oauth.description'),
                 'permission' => \Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MAIL_OAUTH) && \Exment::user()->hasPermission(Permission::SYSTEM),
             ],
+            // the postal code, the company search, the invoice number check, while one is used
+            [
+                'href' => admin_url('lookup_setting'),
+                'icon' => 'fa-map-marker',
+                'header' => exmtrans('lookup.setting.header'),
+                'description' => exmtrans('lookup.setting.description'),
+                'permission' => \Exceedone\Exment\Services\Lookup\Lookup::anyEnabled() && \Exment::user()->hasPermission(Permission::SYSTEM),
+            ],
         ])->filter(function ($item) {
             return $item['permission'];
         })->toArray();

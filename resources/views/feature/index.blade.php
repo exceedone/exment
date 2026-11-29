@@ -16,9 +16,18 @@
 /* the save button stays in sight on a long page (as at the bottom of a form) */
 .exm-feature .exm-feature-save { position: sticky; bottom: 0; z-index: 5; margin-bottom: 0; }
 .exm-feature .exm-feature-save .box-footer { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+/* a phone: each row is a card, its cells one under the other with their header above them
+   (the columns were too narrow: the text broke after each letter) */
 @media (max-width: 767px) {
-    .exm-feature table { table-layout: auto; }
-    .exm-feature .exm-feature-col { width: auto !important; }
+    .exm-feature table, .exm-feature tbody, .exm-feature tr, .exm-feature td { display: block; width: 100% !important; }
+    .exm-feature thead { display: none; }
+    .exm-feature tbody tr { border: 1px solid rgba(0, 0, 0, .125); border-radius: 6px; margin-bottom: 10px; padding: 8px 10px; }
+    .exm-feature tbody td { border: 0 !important; padding: 4px 0 !important; overflow-wrap: break-word; }
+    .exm-feature td[data-label]::before { content: attr(data-label); display: block; font-size: .8em; font-weight: 600; opacity: .7; margin-bottom: 2px; }
+    .exm-feature .exm-feature-child { margin-left: 12px; width: calc(100% - 12px) !important; }
+    .exm-feature .exm-feature-child td:first-child { padding-left: 0 !important; }
+    .exm-feature .exm-feature-groups { max-height: none; }
+    .exm-feature .table-responsive { overflow-x: visible; }
 }
 </style>
 <form method="post" action="{{ $action }}" class="exm-feature" id="exm-feature-form">
@@ -70,9 +79,9 @@
                             <td><strong>{{ $p['label'] }}</strong> <span class="exm-feature-help">{{ $p['name'] }} {{ $p['version'] }}</span>
                                 <input type="hidden" name="plugins[{{ $p['name'] }}][present]" value="1">
                                 <input type="hidden" name="plugins[{{ $p['name'] }}][shown]" value="{{ json_encode($p['role_groups']) }}"></td>
-                            <td>{{ $p['enabled'] ? exmtrans('feature.state_on') : exmtrans('feature.state_plugin_off') }}
+                            <td data-label="{{ exmtrans('feature.status') }}">{{ $p['enabled'] ? exmtrans('feature.state_on') : exmtrans('feature.state_plugin_off') }}
                                 <p class="exm-feature-help"><a href="{{ $p['edit_url'] }}">{{ exmtrans('feature.plugin_setting_link') }}</a></p></td>
-                            <td>
+                            <td data-label="{{ exmtrans('feature.who') }}">
                                 @if ($p['everyone'])
                                     {{ exmtrans('feature.who_all') }}<p class="exm-feature-help">{{ $p['everyone_reason'] }}</p>
                                 @else
@@ -86,7 +95,7 @@
                                     <p class="exm-feature-help">{{ exmtrans('feature.who_admin_help') }}</p>
                                 @endif
                             </td>
-                            <td><label style="font-weight:normal"><input type="checkbox" name="plugins[{{ $p['name'] }}][menu]" value="1" @checked($p['menu'])> {{ exmtrans('feature.show') }}</label></td>
+                            <td data-label="{{ exmtrans('feature.menu') }}"><label style="font-weight:normal"><input type="checkbox" name="plugins[{{ $p['name'] }}][menu]" value="1" @checked($p['menu'])> {{ exmtrans('feature.show') }}</label></td>
                         </tr>
                         @foreach ($p['features'] as $f)
                             @include('exment::feature._row', ['f' => $f, 'role_groups' => $role_groups, 'menu_url' => $menu_url, 'child' => true, 'muted' => !$p['enabled']])

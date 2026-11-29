@@ -207,7 +207,27 @@ class Define
         'system_lineworks_bot_id' => ['group' => 'notify'],
         // the column of the users with their LINE WORKS id (the mail address by default)
         'system_lineworks_user_column' => ['group' => 'notify'],
+        // Chatwork: the API token of the site (a notification may have its own), kept encrypted and
+        // never shown again; the column of the users with their Chatwork account id (mentions)
+        'system_chatwork_api_token' => ['type' => 'password', 'group' => 'notify', 'data_key' => true],
+        'system_chatwork_user_column' => ['group' => 'notify'],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
+
+        // the postal code, the corporate number and the invoice number (Services\Lookup): its page
+        // (LookupSettingController). The secrets kept encrypted, never shown again ("lookup_secret":
+        // saved by the page itself, not with the others); what the import did ("lookup_state")
+        'lookup_postal_source' => ['default' => 'local', 'group' => 'lookup'],
+        'lookup_postal_auto_update' => ['type' => 'boolean', 'default' => '1', 'group' => 'lookup'],
+        'lookup_postal_office' => ['type' => 'boolean', 'default' => '0', 'group' => 'lookup'],
+        'lookup_japanpost_client_id' => ['group' => 'lookup'],
+        'lookup_japanpost_forwarded_for' => ['group' => 'lookup'],
+        'lookup_japanpost_secret_key' => ['type' => 'password', 'group' => 'lookup_secret', 'data_key' => true],
+        'lookup_nta_app_id' => ['type' => 'password', 'group' => 'lookup_secret', 'data_key' => true],
+        'lookup_postal_import_id' => ['type' => 'int', 'group' => 'lookup_state'],
+        'lookup_postal_imported_at' => ['group' => 'lookup_state'],
+        'lookup_postal_rows' => ['type' => 'int', 'group' => 'lookup_state'],
+        'lookup_postal_sha256' => ['group' => 'lookup_state'],
+        'lookup_postal_last_error' => ['group' => 'lookup_state'],
 
         // Group "safety_check": the page of its own (SafetyCheckSettingController, #2157)
         'safety_check_auto_enabled' => ['type' => 'boolean', 'default' => '0', 'group' => 'safety_check'],
@@ -456,6 +476,15 @@ class Define
         'log_management' => [
             'uri' => 'log_management',
             'icon' => 'fa-archive',
+        ],
+        'mail_queue' => [
+            'uri' => 'mail_queue',
+            'icon' => 'fa-envelope',
+        ],
+        // the insights from the logs (ISS02964)
+        'insights' => [
+            'uri' => 'insights',
+            'icon' => 'fa-line-chart',
         ],
         'scheduled_jobs' => [
             'uri' => 'scheduled_jobs',

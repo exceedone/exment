@@ -472,7 +472,7 @@ class SystemController extends AdminControllerBase
         $form = new WidgetForm();
         $form->disableReset()->disableSubmit();
 
-        $form->display('version_latest', exmtrans('system.version_latest_label'))
+        $form->display('version_latest', exmtrans($version == SystemVersion::PRE_RELEASE ? 'system.version_latest_stable_label' : 'system.version_latest_label'))
             ->default($latest);
 
         $updateButton = false;
@@ -482,6 +482,9 @@ class SystemController extends AdminControllerBase
             $message = exmtrans("system.version_develope");
         } elseif ($version == SystemVersion::LATEST) {
             $message = exmtrans("system.version_latest");
+        } elseif ($version == SystemVersion::PRE_RELEASE) {
+            // the latest stable version is older than this one: not an update
+            $message = exmtrans("system.version_pre_release", ['version' => $latest]);
         } else {
             $message = exmtrans("system.version_old") . '(' . $latest . ')';
             $updateButton = true;

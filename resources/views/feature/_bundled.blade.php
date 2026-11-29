@@ -25,12 +25,12 @@
                                 @endif
                                 @if ($b['description'] !== '')<p class="exm-feature-help">{{ $b['description'] }}</p>@endif
                             </td>
-                            <td>{{ $b['version'] }}
+                            <td data-label="{{ exmtrans('plugin_distribution.version') }}">{{ $b['version'] }}
                                 @if (isset($b['installed_version']) && $b['installed_version'] !== $b['version'])
                                     <p class="exm-feature-help">{{ exmtrans('plugin_distribution.installed_version', ['version' => $b['installed_version']]) }}</p>
                                 @endif
                             </td>
-                            <td>
+                            <td data-label="{{ exmtrans('feature.status') }}">
                                 @switch($b['status'])
                                     @case('not_installed')
                                         <p class="exm-feature-help">{{ exmtrans('plugin_distribution.status_not_installed') }}</p>

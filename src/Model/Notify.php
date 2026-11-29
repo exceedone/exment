@@ -196,6 +196,25 @@ class Notify extends ModelBase
     }
 
     /**
+     * The mentions of a Chatwork message: the users notified with a Chatwork account id (the
+     * user column of the system setting), and their names.
+     *
+     * @param iterable<mixed> $users
+     * @return array<int, array{id: string, name: string}>
+     */
+    public function getChatworkMentions($users): array
+    {
+        $mentions = [];
+        foreach ($users as $user) {
+            if (!$user instanceof NotifyTarget || is_nullorempty($user->chatwork_id())) {
+                continue;
+            }
+            $mentions[] = ['id' => strval($user->chatwork_id()), 'name' => strval($user->name())];
+        }
+        return \Exceedone\Exment\Services\Chatwork\Chatwork::normalizeMentions($mentions);
+    }
+
+    /**
      * Get schedule date's column item.
      *
      * @return mixed|null
@@ -247,6 +266,7 @@ class Notify extends ModelBase
                         'custom_value' => $custom_value,
                         'mention_here' => $this->getMentionHere($action_setting),
                         'mention_users' => $this->getMentionUsers($users),
+                        'chatwork_mentions' => $this->getChatworkMentions($users),
                         'is_chat' => true,
                         'action_setting' => $action_setting,
                     ]);
@@ -392,6 +412,7 @@ class Notify extends ModelBase
                     'custom_value' => $custom_value,
                     'mention_here' => $this->getMentionHere($action_setting),
                     'mention_users' => $this->getMentionUsers($users),
+                    'chatwork_mentions' => $this->getChatworkMentions($users),
                     'is_chat' => true,
                     'action_setting' => $action_setting,
                 ]);
@@ -476,6 +497,7 @@ class Notify extends ModelBase
                     'custom_value' => $custom_value,
                     'mention_here' => $this->getMentionHere($action_setting),
                     'mention_users' => $this->getMentionUsers($users),
+                    'chatwork_mentions' => $this->getChatworkMentions($users),
                     'is_chat' => true,
                     'replaceOptions' => [
                         'workflow_action' => $workflow_action,
@@ -617,6 +639,7 @@ class Notify extends ModelBase
                     'body' => $body,
                     'mention_here' => $this->getMentionHere($action_setting),
                     'mention_users' => $this->getMentionUsers($users),
+                    'chatwork_mentions' => $this->getChatworkMentions($users),
                     'is_chat' => true,
                     'action_setting' => $action_setting,
                 ]);
@@ -959,11 +982,19 @@ class Notify extends ModelBase
                 $model->attributes['custom_table_id'] = 0;
             }
 
-            // the secret of a JSON webhook is kept encrypted (ISS02912)
+            // the secret of a JSON webhook is kept encrypted (ISS02912), as the token of Chatwork
             $action_settings = $model->action_settings;
             if (is_array($action_settings)) {
                 $changed = false;
                 foreach ($action_settings as $index => $action_setting) {
+                    // the API token of a Chatwork notification, kept encrypted too
+                    if (is_array($action_setting) && !is_nullorempty($action_setting['chatwork_api_token'] ?? null)) {
+                        $encrypted = \Exceedone\Exment\Services\Chatwork\Chatwork::encryptToken(strval($action_setting['chatwork_api_token']));
+                        if ($encrypted !== $action_setting['chatwork_api_token']) {
+                            $action_settings[$index]['chatwork_api_token'] = $encrypted;
+                            $changed = true;
+                        }
+                    }
                     if (!is_array($action_setting) || is_nullorempty($action_setting['webhook_secret'] ?? null)) {
                         continue;
                     }

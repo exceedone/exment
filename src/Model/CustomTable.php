@@ -4,6 +4,8 @@ namespace Exceedone\Exment\Model;
 
 use Exceedone\Exment\Database\Eloquent\ExtendedBuilder;
 use Exceedone\Exment\Enums\Permission;
+use Exceedone\Exment\Enums\ValidateCalledType;
+use Exceedone\Exment\Services\Lookup\InvoiceCheck;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\RoleType;
@@ -756,6 +758,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             'appendErrorAllColumn' => false, // if error, append error message for all column
             'validateLock' => true, // whether validate update lock
             'calledType' => null, // Whether this validation is called.
+            'batch' => false, // one of many records saved together (an import, a save of many by the API)
         ], $options);
         $systemColumn = $options['systemColumn'];
         $column_name_prefix = $options['column_name_prefix'];
@@ -770,8 +773,14 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         // set required column's name for validation.
         $this->setColumnsName($value, $custom_value, $options);
 
-        // get rules for validation
-        $rules = $this->getValidateRules($value, $custom_value, $options);
+        // get rules for validation (in a batch save, the rules do not ask the Web-APIs for each record)
+        if (boolval($options['batch']) || $options['calledType'] === ValidateCalledType::IMPORT) {
+            $rules = InvoiceCheck::batch(function () use ($value, $custom_value, $options) {
+                return $this->getValidateRules($value, $custom_value, $options);
+            });
+        } else {
+            $rules = $this->getValidateRules($value, $custom_value, $options);
+        }
 
         // get custom attributes
         $customAttributes = $this->getValidateCustomAttributes($systemColumn, $column_name_prefix, $appendKeyName);
