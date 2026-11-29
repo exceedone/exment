@@ -7145,6 +7145,14 @@ IP 주소: :ip
             'remove' => ':name 제거',
             'seal_role_groups' => '인감을 사용할 수 있는 역할 그룹',
             'help_seal_role_groups' => '인감이 있는 장표를 만들 수 있는 역할 그룹입니다. 선택하지 않으면 시스템 관리자만 사용할 수 있습니다.',
+            'payment_term' => '지불 기한 규칙',
+            'help_payment_term' => '지불 기한이 비어 있는 채로 저장된 청구서에, 청구일부터 넣는 날입니다(거래처별 규칙은 이후 단계에서 쓸 수 있게 합니다).',
+            'payment_terms' => [
+                'next_month_end' => '다음 달 말',
+                'next_next_month_end' => '다다음 달 말',
+                'month_end' => '이번 달 말',
+                'days_30' => '30일 후',
+            ],
         ],
         'kinds' => [
             'quote' => '견적서',

@@ -7145,6 +7145,14 @@ IP 地址: :ip
             'remove' => '移除:name',
             'seal_role_groups' => '可使用印章的角色组',
             'help_seal_role_groups' => '可以制作带印章单据的角色组。不选择时，只有系统管理员可以使用。',
+            'payment_term' => '付款期限规则',
+            'help_payment_term' => '发票在付款期限为空时保存，将从开票日期起填入的日期（各客户的规则将在后续阶段提供）。',
+            'payment_terms' => [
+                'next_month_end' => '次月末',
+                'next_next_month_end' => '次次月末',
+                'month_end' => '当月末',
+                'days_30' => '30天后',
+            ],
         ],
         'kinds' => [
             'quote' => '报价单',

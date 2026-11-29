@@ -8,12 +8,15 @@ use Exceedone\Exment\Model\CustomColumnMulti;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\Dashboard;
+use Exceedone\Exment\Model\DocumentIssuer;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\Menu;
 use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\RoleGroup;
 use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Document\DocumentAutoValues;
+use Exceedone\Exment\Services\Document\DocumentLayouts;
 use Exceedone\Exment\Services\FeaturePacks;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Installer\InitializeForm;
@@ -296,6 +299,71 @@ class SalesFeatureTest extends FeatureTestBase
         System::clearCache();
         $this->assertSame([], FeaturePacks::addNewTablesOfInstalled());
         $this->assertNull(CustomTable::getEloquent('sales_receipt'));
+    }
+
+    public function testTheNumberAndTheDueDateOfADocumentSavedEmpty(): void
+    {
+        FeaturePacks::turnOn(Features::SALES);
+        Features::save([DocumentLayouts::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        System::clearCache();
+        Features::reset();
+        try {
+            $customer = CustomTable::getEloquent('sales_customer')->getValueModel();
+            $customer->setValue(['customer_name' => '株式会社お客様', 'customer_type' => 'customer']);
+            $customer->save();
+            $invoice = function (array $values) use ($customer) {
+                $model = CustomTable::getEloquent('sales_invoice')->getValueModel();
+                $model->setValue($values + ['customer' => $customer->id, 'subject' => '保守']);
+                $model->save();
+                return CustomTable::getEloquent('sales_invoice')->getValueModel($model->id);
+            };
+
+            // the number of the month of the invoice date; the due date at the end of the next month
+            $first = $invoice(['invoice_date' => '2026-12-05']);
+            $this->assertSame('INV-202612-0001', $first->getValue('invoice_no'));
+            $this->assertSame('2027-01-31', substr(strval($first->getValue('due_date')), 0, 10));
+            $this->assertSame('INV-202612-0002', $invoice(['invoice_date' => '2026-12-20'])->getValue('invoice_no'));
+            $this->assertSame('INV-202701-0001', $invoice(['invoice_date' => '2027-01-10'])->getValue('invoice_no'));
+
+            // what a person wrote stays; saved again, the number stays
+            $own = $invoice(['invoice_date' => '2026-12-05', 'invoice_no' => 'MY-1', 'due_date' => '2026-12-15']);
+            $this->assertSame('MY-1', $own->getValue('invoice_no'));
+            $this->assertSame('2026-12-15', substr(strval($own->getValue('due_date')), 0, 10));
+            $first->setValue('subject', '保守（直した）');
+            $first->save();
+            $this->assertSame('INV-202612-0001', CustomTable::getEloquent('sales_invoice')->getValueModel($first->id)->getValue('invoice_no'));
+
+            // the payment term of the issuer
+            DocumentLayouts::saveIssuer(['name' => '株式会社サンプル', 'payment_term' => 'month_end']);
+            $this->assertSame('2026-12-31', substr(strval($invoice(['invoice_date' => '2026-12-05'])->getValue('due_date')), 0, 10));
+
+            // a quote: its own numbers
+            $quote = CustomTable::getEloquent('sales_quote')->getValueModel();
+            $quote->setValue(['quote_title' => '見積', 'customer' => $customer->id, 'quote_date' => '2026-12-01']);
+            $quote->save();
+            $this->assertSame('Q-202612-0001', CustomTable::getEloquent('sales_quote')->getValueModel($quote->id)->getValue('quote_no'));
+
+            // while the documents are not used: nothing is filled
+            Features::save([DocumentLayouts::FEATURE => ['enabled' => false, 'role_groups' => null]]);
+            System::clearCache();
+            Features::reset();
+            $off = $invoice(['invoice_date' => '2026-12-05']);
+            $this->assertNull($off->getValue('invoice_no'));
+            $this->assertNull($off->getValue('due_date'));
+        } finally {
+            \DB::table('document_number_sequences')->whereIn('sequence_key', ['invoice', 'quote'])->delete();
+            DocumentIssuer::query()->delete();
+        }
+    }
+
+    public function testTheDueDates(): void
+    {
+        $date = fn (string $day) => \Carbon\Carbon::parse($day);
+        $this->assertSame('2027-02-28', DocumentAutoValues::dueDate($date('2027-01-31'), 'next_month_end')->format('Y-m-d'));
+        $this->assertSame('2027-03-31', DocumentAutoValues::dueDate($date('2027-01-31'), 'next_next_month_end')->format('Y-m-d'));
+        $this->assertSame('2027-01-31', DocumentAutoValues::dueDate($date('2027-01-05'), 'month_end')->format('Y-m-d'));
+        $this->assertSame('2027-03-02', DocumentAutoValues::dueDate($date('2027-01-31'), 'days_30')->format('Y-m-d'));
+        $this->assertSame('2027-02-28', DocumentAutoValues::dueDate($date('2027-01-31'), 'unknown')->format('Y-m-d'));
     }
 
     public function testASiteWithoutThePackGetsNoTable(): void

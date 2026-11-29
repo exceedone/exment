@@ -7145,6 +7145,14 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'remove' => ':name entfernen',
             'seal_role_groups' => 'Rollengruppen, die den Stempel verwenden dürfen',
             'help_seal_role_groups' => 'Die Rollengruppen, die Belege mit Stempel erstellen können. Keine: nur Systemadministratoren.',
+            'payment_term' => 'Zahlungsbedingung',
+            'help_payment_term' => 'Das Fälligkeitsdatum einer ohne Fälligkeit gespeicherten Rechnung, ab dem Rechnungsdatum (die Bedingungen je Kunde folgen später).',
+            'payment_terms' => [
+                'next_month_end' => 'Ende des Folgemonats',
+                'next_next_month_end' => 'Ende des übernächsten Monats',
+                'month_end' => 'Ende dieses Monats',
+                'days_30' => '30 Tage',
+            ],
         ],
         'kinds' => [
             'quote' => 'Angebot',

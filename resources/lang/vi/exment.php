@@ -7145,6 +7145,14 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'remove' => 'Bỏ :name',
             'seal_role_groups' => 'Nhóm vai trò được dùng con dấu',
             'help_seal_role_groups' => 'Các nhóm vai trò được tạo chứng từ có con dấu. Không chọn: chỉ quản trị viên hệ thống.',
+            'payment_term' => 'Điều kiện thanh toán',
+            'help_payment_term' => 'Hạn thanh toán gán cho hóa đơn được lưu mà chưa có hạn, tính từ ngày hóa đơn (điều kiện theo từng khách hàng sẽ có ở bước sau).',
+            'payment_terms' => [
+                'next_month_end' => 'Cuối tháng sau',
+                'next_next_month_end' => 'Cuối tháng sau nữa',
+                'month_end' => 'Cuối tháng này',
+                'days_30' => '30 ngày',
+            ],
         ],
         'kinds' => [
             'quote' => 'Báo giá',

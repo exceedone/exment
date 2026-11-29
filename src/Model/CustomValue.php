@@ -641,6 +641,9 @@ abstract class CustomValue extends ModelBase
                     'custom_value' => $model,
                 ]);
 
+                // the number and the due date of a sales document saved with them empty (ISS02990)
+                \Exceedone\Exment\Services\Document\DocumentAutoValues::fill($model);
+
                 // re-get field data --------------------------------------------------
                 $model->prepareValue();
             }

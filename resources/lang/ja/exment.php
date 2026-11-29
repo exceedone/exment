@@ -7173,6 +7173,14 @@ IPアドレス: :ip
             'remove' => ':nameを外す',
             'seal_role_groups' => '印影を使える役割グループ',
             'help_seal_role_groups' => '印影のある帳票を作れる役割グループです。選ばないと、システム管理者だけが使えます。',
+            'payment_term' => 'お支払期限のきまり',
+            'help_payment_term' => '請求書のお支払期限が空のまま保存されたときに、請求日から入れる日です（取引先のきまりは、あとの段で使えるようにします）。',
+            'payment_terms' => [
+                'next_month_end' => '翌月末',
+                'next_next_month_end' => '翌々月末',
+                'month_end' => '当月末',
+                'days_30' => '30日後',
+            ],
         ],
         'kinds' => [
             'quote' => '見積書',
