@@ -116,8 +116,31 @@ class FeaturePacks
      *
      * It makes tables (DDL), so it runs outside of a transaction: call it after the
      * transaction of the settings is committed.
+     *
+     * One install of a pack at a time: two at once (the button pressed twice, two tabs, a retry
+     * of a slow request) both found no menu and made it, so a site had the parent of the menu
+     * twice and its items twice. The second waits for the first, then finds what it made.
      */
     public static function install(string $key): void
+    {
+        $lock = \Cache::lock(static::LOCK_PREFIX . $key, static::LOCK_SECONDS);
+        try {
+            $lock->block(static::$lockWaitSeconds, function () use ($key) {
+                static::installNow($key);
+            });
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException $e) {
+            throw new \RuntimeException('another install of the pack "' . $key . '" goes on', 0, $e);
+        }
+    }
+
+    /** The lock of an install of a pack (one at a time), how long it may last, how long to wait. */
+    public const LOCK_PREFIX = 'exment_feature_pack_install_';
+    public const LOCK_SECONDS = 900;
+
+    /** @var int how long a second install waits for the first (a test makes it short) */
+    public static $lockWaitSeconds = 600;
+
+    protected static function installNow(string $key): void
     {
         $json = static::config($key);
         $tableNames = array_values(array_filter(array_map(function ($table) {
