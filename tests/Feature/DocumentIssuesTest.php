@@ -123,7 +123,9 @@ class DocumentIssuesTest extends FeatureTestBase
      */
     protected function attachments(CustomValue $record)
     {
-        return CustomTable::getEloquent(SystemTableName::DOCUMENT)->getValueQuery()
+        $documents = CustomTable::getEloquent(SystemTableName::DOCUMENT);
+        $this->assertInstanceOf(CustomTable::class, $documents);
+        return $documents->getValueQuery()
             ->where('parent_id', $record->id)->where('parent_type', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE)->get();
     }
 
