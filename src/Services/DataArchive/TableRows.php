@@ -298,7 +298,11 @@ class TableRows
         return Storage::disk(config('admin.upload.disk'));
     }
 
-    /** The path of a file (a row of "files") on its disk. */
+    /**
+     * The path of a file (a row of "files") on its disk.
+     *
+     * @param array<string, mixed> $file
+     */
     public static function pathOf(array $file): string
     {
         return path_join(strval($file['local_dirname'] ?? ''), strval($file['local_filename'] ?? ''));
