@@ -76,7 +76,7 @@ class DocumentNumbers
                 if (isset($match[2]) && ((int)$match[2] < 1 || (int)$match[2] > self::MAX_DIGITS)) {
                     $errors[] = 'digits';
                 }
-            } elseif (!in_array($name, ['YYYY', 'YY', 'MM', 'DD'], true) || (isset($match[2]) && $match[2] !== '')) {
+            } elseif (!in_array($name, ['YYYY', 'YY', 'MM', 'DD'], true) || (isset($match[2]))) {
                 $errors[] = 'unknown_part';
             }
         }
@@ -138,7 +138,7 @@ class DocumentNumbers
                 case 'DD':
                     return $date->format('d');
                 case 'SEQ':
-                    $digits = isset($match[2]) && $match[2] !== '' ? (int)$match[2] : 0;
+                    $digits = isset($match[2]) ? (int)$match[2] : 0;
                     return $digits > 0 ? str_pad((string)$number, $digits, '0', STR_PAD_LEFT) : (string)$number;
             }
             return $match[0];
