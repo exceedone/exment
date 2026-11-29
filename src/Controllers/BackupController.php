@@ -394,13 +394,13 @@ class BackupController extends AdminControllerBase
                     // cleanup must never break a successful restore response
                 }
             }
-            admin_toastr(exmtrans('backup.message.restore_file_success'));
+            admin_toastr($this->restoredMessage());
             \Auth::guard('admin')->logout();
             $request->session()->invalidate();
 
             return response()->json([
                 'result'  => true,
-                'toastr' => exmtrans('backup.message.restore_file_success'),
+                'toastr' => $this->restoredMessage(),
                 'redirect' => admin_url(''),
             ]);
         } else {
@@ -444,13 +444,13 @@ class BackupController extends AdminControllerBase
         }
 
         if (isset($result) && $result === 0) {
-            admin_toastr(exmtrans('backup.message.restore_file_success'));
+            admin_toastr($this->restoredMessage());
             \Auth::guard('admin')->logout();
             $request->session()->invalidate();
 
             return response()->json([
                 'result'  => true,
-                'message' => exmtrans('backup.message.restore_file_success'),
+                'message' => $this->restoredMessage(),
                 'redirect' => admin_url(''),
             ]);
         } else {
@@ -515,5 +515,20 @@ class BackupController extends AdminControllerBase
             'result'  => true,
             'message' => trans('admin.update_succeeded'),
         ]);
+    }
+
+    /**
+     * The message of a restore that succeeded: with the note of a backup cut short.
+     *
+     * @return string
+     */
+    protected function restoredMessage(): string
+    {
+        $message = strval(exmtrans('backup.message.restore_file_success'));
+        if ($this->restore->isDefinitionCutShort()) {
+            $message .= ' ' . strval(exmtrans('backup.message.restore_definition_incomplete'));
+        }
+
+        return $message;
     }
 }

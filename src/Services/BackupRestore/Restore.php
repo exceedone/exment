@@ -2,7 +2,10 @@
 
 namespace Exceedone\Exment\Services\BackupRestore;
 
+use Exceedone\Exment\Database\MySqlConnection;
+use Exceedone\Exment\Database\View;
 use Exceedone\Exment\Enums\BackupTarget;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Exceptions\InvalidZipEntryException;
 use Exceedone\Exment\Services\CoreExtensions;
 use Exceedone\Exment\Services\Installer\EnvTrait;
@@ -22,6 +25,13 @@ class Restore
      * @var bool
      */
     protected $configSkipped = false;
+
+    /**
+     * Whether the last restore was of a backup whose table definition is cut short.
+     *
+     * @var bool
+     */
+    protected $definitionCutShort = false;
 
     /**
      * Create a new command instance.
@@ -73,6 +83,7 @@ class Restore
     public function execute($file = null, ?bool $tmp = null)
     {
         $this->configSkipped = false;
+        $this->definitionCutShort = false;
 
         try {
             \Artisan::call('down');
@@ -85,6 +96,7 @@ class Restore
 
             // before anything is changed: every file to import has data, and the client connects
             \ExmentDB::checkRestore($this->diskService->tmpDiskItem()->dirFullPath());
+            $this->definitionCutShort = $this->hasDefinitionCutShort();
 
             $result = 0;
 
@@ -114,6 +126,16 @@ class Restore
 
             if (!$this->migrateToCurrentSchema()) {
                 $result = -1;
+            }
+
+            // after migrate: the views read the columns of the current schema
+            if (!$this->rebuildViews()) {
+                $result = -1;
+            }
+
+            // here: the log files of the backup replace the log (copyFiles())
+            if ($this->definitionCutShort) {
+                \Log::warning('Restore: the table definition of the backup is cut short (no "-- Dump completed"): the tables it does not have were kept, and their data was loaded into them.');
             }
 
             System::clearCache();
@@ -175,6 +197,29 @@ class Restore
             // lands here. Do not rethrow: the data restore itself did succeed, and the finally
             // block of execute() still has to bring the application back up.
             \Log::error('Restore: migrate threw after restoring the database. The schema is still at the version of the backup.', [
+                'exception' => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
+    /**
+     * Make Exment's views (view_workflow_*) again.
+     *
+     * A backup has the tables only (MySqlConnection::dumpDatabase()): dumping a view needs the
+     * SHOW VIEW privilege, which the database user may not have. The views are replaced
+     * (CREATE OR REPLACE), so a view an older backup brought back is made again too.
+     *
+     * @return bool true when the views are made
+     */
+    protected function rebuildViews(): bool
+    {
+        try {
+            \ExmentDB::createView(SystemTableName::VIEW_WORKFLOW_VALUE_UNION, View\WorkflowValueView::createWorkflowValueUnionView());
+            \ExmentDB::createView(SystemTableName::VIEW_WORKFLOW_START, View\WorkflowStartView::createWorkflowStartView());
+            return true;
+        } catch (\Throwable $e) {
+            \Log::error('Restore: the views could not be made after restoring the database.', [
                 'exception' => $e->getMessage(),
             ]);
             return false;
@@ -349,6 +394,29 @@ class Restore
     public function isConfigSkipped(): bool
     {
         return $this->configSkipped;
+    }
+
+    /**
+     * Whether the last restore was of a backup whose table definition is cut short (a backup
+     * before 7.2.9): the tables it does not have were kept, and their data loaded into them.
+     *
+     * @return bool
+     */
+    public function isDefinitionCutShort(): bool
+    {
+        return $this->definitionCutShort;
+    }
+
+    /**
+     * Whether the table definition of the unzipped backup is cut short.
+     *
+     * @return bool
+     */
+    protected function hasDefinitionCutShort(): bool
+    {
+        $def = path_join($this->diskService->tmpDiskItem()->dirFullPath(), config('exment.backup_info.def_file', 'table_definition.sql'));
+
+        return \File::exists($def) && \DB::connection() instanceof MySqlConnection && !MySqlConnection::isDefinitionComplete($def);
     }
 
     /**
