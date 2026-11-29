@@ -7197,6 +7197,11 @@ IP 地址: :ip
             'receipt_for' => '事由',
             'receipt_text' => '上述金额已如数收讫。',
             'note' => '备注',
+            'sum' => [
+                'subtotal' => '小计',
+                'tax' => '消费税',
+                'total' => '合计',
+            ],
             'line' => [
                 'no' => '序号',
                 'name' => '品名',

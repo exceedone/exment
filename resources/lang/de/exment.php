@@ -7197,6 +7197,11 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'receipt_for' => 'Für',
             'receipt_text' => 'Den obigen Betrag dankend erhalten.',
             'note' => 'Anmerkungen',
+            'sum' => [
+                'subtotal' => 'Zwischensumme',
+                'tax' => 'Steuer',
+                'total' => 'Summe',
+            ],
             'line' => [
                 'no' => 'Nr.',
                 'name' => 'Artikel',

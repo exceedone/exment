@@ -7197,6 +7197,11 @@ IP 주소: :ip
             'receipt_for' => '단',
             'receipt_text' => '위 금액을 정히 영수하였습니다.',
             'note' => '비고',
+            'sum' => [
+                'subtotal' => '소계',
+                'tax' => '소비세',
+                'total' => '합계',
+            ],
             'line' => [
                 'no' => 'No.',
                 'name' => '품명',
