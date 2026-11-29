@@ -33,7 +33,7 @@
         <div class="alert alert-info scheduled-jobs-no-process">{{ exmtrans('scheduled_jobs.run_unavailable.no_process') }}</div>
         @endif
         <div class="table-responsive">
-        <table class="table table-hover scheduled-jobs-table">
+        <table class="table exm-wrap table-hover scheduled-jobs-table">
             <thead>
                 <tr>
                     <th>{{ exmtrans('scheduled_jobs.column.name') }}</th>
@@ -94,7 +94,7 @@
                     <td colspan="6" style="border-top: none; padding-top: 0;">
                         <details>
                             <summary class="text-muted">{{ exmtrans('scheduled_jobs.runs_header', ['count' => $row['runs']->count()]) }}</summary>
-                            <table class="table table-condensed" style="margin-top: 8px;">
+                            <table class="table exm-wrap table-condensed" style="margin-top: 8px;">
                                 <thead>
                                     <tr>
                                         <th>{{ exmtrans('scheduled_jobs.column.started_at') }}</th>

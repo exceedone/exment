@@ -33,7 +33,7 @@
             <p>{{ exmtrans('data_archive.preview_text', ['count' => number_format($preview['count']), 'before' => substr($preview['before'], 0, 10), 'from' => substr(strval($preview['from']), 0, 10), 'to' => substr(strval($preview['to']), 0, 10), 'mb' => $mb($preview['bytes']), 'zip' => $mb($preview['compressed'])]) }}</p>
             @if(count($preview['months']) > 0)
             <div class="table-responsive" style="max-height:240px;overflow:auto">
-            <table class="table table-condensed">
+            <table class="table exm-wrap table-condensed">
                 <thead><tr><th>{{ exmtrans('data_archive.month') }}</th><th class="text-right">{{ exmtrans('data_archive.rows') }}</th></tr></thead>
                 <tbody>
                 @foreach($preview['months'] as $month => $n)
@@ -67,7 +67,7 @@
         <div class="box-body table-responsive">
         <form method="post" action="{{ admin_urls('data_archive', 'policies') }}" id="data-archive-policies">
             {{ csrf_field() }}
-            <table class="table table-condensed">
+            <table class="table exm-wrap table-condensed">
                 <thead><tr>
                     <th>{{ exmtrans('data_archive.source') }}</th>
                     <th class="text-right">{{ exmtrans('data_archive.rows') }}</th>
@@ -96,14 +96,17 @@
             </table>
             <p class="small text-muted">{{ exmtrans('data_archive.policy_help', ['days' => $trashDays, 'notice' => $noticeDays]) }}</p>
             @if($isSystem)
-            <div class="form-inline">
-                <label>{{ exmtrans('data_archive.driver') }}</label>
-                <select name="driver" class="form-control input-sm" style="display:inline-block;width:auto;margin:0 8px">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <label for="data-archive-driver" class="mb-0">{{ exmtrans('data_archive.driver') }}</label>
+                <select name="driver" id="data-archive-driver" class="form-control input-sm" style="display:inline-block;width:auto">
                     @foreach(\Exceedone\Exment\Services\DataArchive\ArchiveStore::DRIVERS as $d)
                     <option value="{{ $d }}" @if($driver === $d) selected @endif>{{ exmtrans('data_archive.drivers.' . $d) }}</option>
                     @endforeach
                 </select>
-                <button type="submit" class="btn btn-primary btn-sm">{{ trans('admin.save') }}</button>
+            </div>
+            {{-- the save button where the other forms have it --}}
+            <div class="d-flex justify-content-end border-top pt-3 mt-3">
+                <button type="submit" class="btn btn-primary">{{ trans('admin.save') }}</button>
             </div>
             @endif
         </form>
@@ -145,7 +148,7 @@
     <div class="box box-default" id="data-archive-list">
         <div class="box-body table-responsive">
         @if($tab === 'trash')<p class="small text-muted">{{ exmtrans('data_archive.trash_help', ['notice' => $noticeDays]) }}</p>@endif
-        <table class="table table-condensed table-striped">
+        <table class="table exm-wrap table-condensed table-striped">
             <thead><tr>
                 <th>#</th>
                 <th>{{ exmtrans('data_archive.source') }}</th>
@@ -222,7 +225,7 @@
             </select>
             <button type="submit" class="btn btn-default btn-sm"><i class="fa fa-search" aria-hidden="true"></i> {{ trans('admin.filter') }}</button>
         </form>
-        <table class="table table-condensed table-striped">
+        <table class="table exm-wrap table-condensed table-striped">
             <thead><tr>
                 <th>{{ exmtrans('log_management.column.datetime') }}</th>
                 <th>{{ exmtrans('data_archive.action') }}</th>
