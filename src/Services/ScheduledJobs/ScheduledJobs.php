@@ -41,6 +41,7 @@ class ScheduledJobs
         'exment:sync' => 'sync',
         'exment:queue-heartbeat' => 'queue_heartbeat',
         'exment:tuning-data' => 'tuning_data',
+        'exment:insights' => 'insights',
         'exment:postal-import --scheduled' => 'postal_import',
     ];
 
