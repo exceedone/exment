@@ -1520,6 +1520,7 @@ return [
             'restore_connect_failed' => 'El cliente mysql no pudo conectarse a la base de datos (código de salida :code). :detail',
             'restore_import_failed' => 'La importación de :file no se completó (código de salida :code). :detail',
             'restore_zip_empty' => 'El archivo de copia de seguridad está vacío: no contiene archivos.',
+            'restore_newer_version' => 'Esta copia de seguridad se creó con Exment :backup, que es más reciente que el Exment :current en ejecución. Restaurarla en una versión anterior puede dañar la base de datos. Actualice primero Exment a :backup o posterior y luego restaure.',
             'restore_backup_empty' => 'La copia de seguridad no tiene nada que restaurar.',
             'restore_no_definition' => 'La copia de seguridad tiene datos de la base de datos, pero no :file (la definición de las tablas).',
             'restore_local_infile_off' => 'El servidor MySQL no permite LOAD DATA LOCAL INFILE (local_infile está en OFF), que la restauración usa para los datos de las tablas personalizadas.',
