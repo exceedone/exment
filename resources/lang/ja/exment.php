@@ -5479,6 +5479,7 @@ IPアドレス: :ip
         'plugin_everyone_option' => 'プラグインの設定で「すべてのユーザーが使える」になっています。',
         'message_not_used' => 'この機能は、このサイトでは使っていません。',
         'message_incomplete' => 'フォームが途中で切れたので、保存しませんでした（送れる項目の数の上限 max_input_vars）。サーバーの管理者に伝えてください。',
+        'changes' => '変えて、まだ保存していない機能: :count',
         'message_not_allowed' => 'この機能を使う権限がありません。管理者にお問い合わせください。',
         'back_home' => 'ホームへ戻る',
         'status' => '使う／使わない',

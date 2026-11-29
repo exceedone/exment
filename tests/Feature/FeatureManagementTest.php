@@ -486,6 +486,18 @@ class FeatureManagementTest extends FeatureTestBase
         $this->assertTrue(Features::setting(Features::STUDIO)['enabled'], 'not turned off by a cut form');
     }
 
+    public function testTheChangesNotSavedAreCounted(): void
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        // a counter by each save button (top, the floating one, the bar at the bottom), filled by the script
+        $page = $this->get(admin_url('feature'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
+        $this->assertSame(3, substr_count((string) $page->getContent(), '<span class="exm-feature-changes" aria-live="polite" hidden></span>'));
+        $page->assertSee('<div class="exm-feature-float" hidden>', false);
+        $page->assertSee(json_encode(exmtrans('feature.changes')), false)
+            ->assertSee('el.checked !== el.defaultChecked', false)
+            ->assertSee('.exm-feature tr.exm-feature-changed > td:first-child', false);
+    }
+
     public function testOnAPhoneTheRowsAreCards(): void
     {
         $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
