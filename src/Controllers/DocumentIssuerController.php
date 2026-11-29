@@ -159,15 +159,16 @@ class DocumentIssuerController extends AdminControllerBase
         $form->exmheader(exmtrans('document_layout.issuer.images_header'))->hr();
         $form->descriptionHtml(esc_html(exmtrans('document_layout.issuer.help_images')));
         foreach (['logo', 'seal'] as $key) {
+            $form->file($key, exmtrans("document_layout.issuer.{$key}"))
+                ->attribute(['accept' => 'image/png,image/jpeg'])
+                ->help(exmtrans('document_layout.issuer.help_' . $key));
+            // the image kept now, under its own field, and the switch that removes it
             $file = isset($issuer) ? DocumentIssuer::exmentFile($issuer->{"{$key}_file_uuid"}) : null;
             if (isset($file)) {
                 $form->descriptionHtml('<p>' . esc_html(exmtrans("document_layout.issuer.{$key}")) . ': '
                     . '<a href="' . esc_html(admin_urls('files', $file->uuid)) . '" target="_blank" rel="noopener">' . esc_html(strval($file->filename)) . '</a></p>');
                 $form->switchbool("{$key}_remove", exmtrans('document_layout.issuer.remove', ['name' => exmtrans("document_layout.issuer.{$key}")]))->default('0');
             }
-            $form->file($key, exmtrans("document_layout.issuer.{$key}"))
-                ->attribute(['accept' => 'image/png,image/jpeg'])
-                ->help(exmtrans('document_layout.issuer.help_' . $key));
         }
         $form->multipleSelect('seal_role_groups', exmtrans('document_layout.issuer.seal_role_groups'))
             ->options(fn () => RoleGroup::all()->pluck('role_group_view_name', 'id'))
