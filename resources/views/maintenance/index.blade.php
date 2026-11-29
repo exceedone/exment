@@ -99,11 +99,13 @@
             </div>
         </div>
     </div>
-    <div class="box-footer">
-        <div class="col-sm-offset-2">
-            <button type="submit" class="btn btn-primary">{{ exmtrans('maintenance.save') }}</button>
+    {{-- the save button where the other forms have it; starting now apart, on the left --}}
+    <div class="box-footer d-flex">
+        <div class="col-md-2"></div>
+        <div class="col-md-8">
+            <div class="btn-group float-end"><button type="submit" class="btn btn-primary">{{ exmtrans('maintenance.save') }}</button></div>
             @if(!isset($current))
-            <button type="submit" class="btn btn-warning" formaction="{{ $startUrl }}" onclick="return window.confirm({{ json_encode(exmtrans('maintenance.confirm_start'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) }});">{{ exmtrans('maintenance.start_now') }}</button>
+            <div class="btn-group float-start"><button type="submit" class="btn btn-warning" formaction="{{ $startUrl }}" onclick="return window.confirm({{ json_encode(exmtrans('maintenance.confirm_start'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) }});">{{ exmtrans('maintenance.start_now') }}</button></div>
             @endif
         </div>
     </div>

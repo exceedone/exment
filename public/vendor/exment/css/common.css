@@ -4232,3 +4232,71 @@ label.checkboxone-label:has(input[readonly][type=checkbox]) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* Readable boxes, labels and warnings on white (WCAG AA 4.5:1), and a focus
+   ring that shows where the keyboard is. Both designs; the colors only. */
+.content-wrapper .callout.callout-info,
+.content-wrapper .callout.callout-warning,
+.content-wrapper .callout.callout-danger,
+.content-wrapper .callout.callout-success {
+  color: #1f2933 !important;
+  border-width: 0 0 0 4px;
+  border-style: solid;
+}
+.content-wrapper .callout.callout-info {
+  background-color: #e8f4fb !important;
+  border-color: #0b7fb3 !important;
+}
+.content-wrapper .callout.callout-warning {
+  background-color: #fff6e5 !important;
+  border-color: #c77700 !important;
+}
+.content-wrapper .callout.callout-danger {
+  background-color: #fdecea !important;
+  border-color: #c62828 !important;
+}
+.content-wrapper .callout.callout-success {
+  background-color: #e8f6ee !important;
+  border-color: #1b7f4a !important;
+}
+.content-wrapper .callout a,
+.content-wrapper .callout a:hover {
+  color: #0b5c86 !important;
+  text-decoration: underline;
+}
+.content-wrapper .label-success,
+.content-wrapper .badge.bg-success {
+  background-color: #1b7f4a !important;
+}
+.content-wrapper .label-danger,
+.content-wrapper .badge.bg-danger {
+  background-color: #c62828 !important;
+}
+.content-wrapper .text-warning {
+  color: #9a5b00 !important;
+}
+.btn.btn-twitter {
+  background-color: #1f6fa8;
+  border-color: #1a5f90;
+  color: #fff;
+}
+.btn.btn-twitter:hover,
+.btn.btn-twitter:focus {
+  background-color: #1a5f90;
+  border-color: #154e77;
+  color: #fff;
+}
+.main-header a:focus-visible,
+.main-header input:focus-visible,
+.main-header button:focus-visible,
+.main-sidebar a:focus-visible,
+.content-wrapper a:focus-visible,
+.content-wrapper .btn:focus-visible,
+.content-wrapper input:focus-visible,
+.content-wrapper select:focus-visible,
+.content-wrapper textarea:focus-visible,
+.content-wrapper [tabindex]:focus-visible,
+.modal a:focus-visible,
+.modal .btn:focus-visible {
+  outline: 2px solid #1d4ed8 !important;
+  outline-offset: 2px;
+}
