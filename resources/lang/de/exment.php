@@ -7060,6 +7060,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'render' => [
             'feature_off' => 'Die Dokumentlayouts werden nicht verwendet.',
             'denied' => 'Sie haben keine Berechtigung, diese Daten zu sehen.',
+            'denied_issue' => 'Sie dürfen diesen Datensatz nicht ändern und ihn daher nicht ausstellen (die Vorschau steht Ihnen offen).',
             'not_active' => 'Dieses Layout ist ein Entwurf. Aktivieren Sie es zuerst.',
             'wrong_table' => 'Dieses Layout gehört nicht zur Tabelle dieser Daten.',
             'seal_denied' => 'Sie haben keine Berechtigung, das Siegel des Ausstellers ":issuer" zu verwenden.',
@@ -7151,6 +7152,13 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'delivery' => 'Lieferschein',
             'invoice' => 'Rechnung',
             'receipt' => 'Quittung',
+        ],
+        'issue' => [
+            'button' => 'Belege',
+            'preview' => 'Vorschau',
+            'issue' => 'Ausstellen und als Anhang speichern',
+            'confirm' => '":name" ausstellen und als Anhang dieses Datensatzes speichern?',
+            'done' => '":name" ausgestellt und als Anhang gespeichert.',
         ],
     ],
 ];
