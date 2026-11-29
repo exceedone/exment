@@ -307,6 +307,10 @@ class DocumentRenderer
                 $text = isset($block['value'])
                     ? $this->format($this->resolve(strval($block['value'])), null)
                     : strval($block['text'] ?? '');
+                // a note of a value that is empty: nothing, not even its label
+                if (isset($block['value']) && trim($text) === '') {
+                    return '';
+                }
                 $label = strval($block['label'] ?? '');
                 return '<div>' . ($label !== '' ? '<b>' . static::text($label) . '</b><br />' : '') . static::text($text) . '</div>';
 
