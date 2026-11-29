@@ -154,7 +154,29 @@ class MailSendJob extends Notification implements ShouldQueue
         if (is_null($mailInfo) || is_null($mailHistory)) {
             return;
         }
-        (new MailChannel())->saveHistory($this->toMail(null), MailChannel::RESULT_FAILED, static::errorReason($exception));
+        $mailMessage = $this->toMail(null);
+        $log = (new MailChannel())->saveHistory($mailMessage, MailChannel::RESULT_FAILED, static::errorReason($exception));
+
+        // the mail itself, to be sent again from the page "Failed mails and queue" (while it is used)
+        try {
+            \Exceedone\Exment\Services\MailQueue\FailedMails::keep($log, $mailMessage, $this->triesMade());
+        } catch (\Throwable $e) {
+            \Log::error($e);
+        }
+    }
+
+    /**
+     * The tries made before the job failed: one when the mail is sent at once (sync), else the
+     * tries of the job.
+     */
+    public function triesMade(): int
+    {
+        $connection = $this->connection ?? config('queue.default', 'sync');
+        $driver = strval(config("queue.connections.{$connection}.driver", $connection));
+        if ($driver === 'sync' || $driver === '') {
+            return 1;
+        }
+        return max(1, intval($this->tries));
     }
 
     /**

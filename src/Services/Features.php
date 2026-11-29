@@ -337,6 +337,15 @@ class Features
             'manual' => 'scheduled_jobs',
             'who' => false,
         ]);
+        // failed mails and queue (MailQueue\FailedMails): the system administrators only. Off until
+        // it is turned on: the failed mails are kept to be sent again only while it is used
+        $core[MailQueue\FailedMails::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.mail_queue',
+            'description' => 'exment::exment.feature.features.mail_queue_help',
+            'endpoints' => ['mail_queue'],
+            'menu' => 'mail_queue',
+            'who' => false,
+        ]);
         // the insights from the logs (Insights\Insights, ISS02964): the system administrators and
         // Audit (Auth\Permission). Off until it is turned on: the nightly count runs only while it is used
         $core[Insights\Insights::FEATURE] = static::definition([
