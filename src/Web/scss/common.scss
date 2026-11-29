@@ -47,6 +47,19 @@
     }
 }
 
+// The panel at the top of the user menu: its own background and a text color
+// that goes with it, so the name is readable whatever the skin paints around it.
+.main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header {
+    background-color: #263544;
+    color: #fff;
+
+    > p,
+    > p > small,
+    > p > small * {
+        color: #fff;
+    }
+}
+
 // The lower part of the user menu (LINE, setting, logout): gray, so the white
 // buttons stand out from it.
 .main-header .user-menu > .dropdown-menu {

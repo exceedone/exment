@@ -432,6 +432,16 @@ return [
     */
     'backup_info' => [
         'mysql_dir' => env('EXMENT_MYSQL_BIN_DIR'),
+        // extra options of the client commands, separated by spaces (each one is escaped), e.g.
+        // "--ssl-mode=DISABLED" (MySQL client) or "--skip-ssl-verify-server-cert" (MariaDB client).
+        // The TLS files of the PDO options the connection has (MYSQL_ATTR_SSL_CA of .env) are
+        // given to the commands first, as --ssl-ca (and --ssl-capath / --ssl-cert / --ssl-key when
+        // the options have them; the --ssl-capath of the MariaDB client works only when it is built
+        // with OpenSSL); these options come after them and can change them.
+        // MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=false is not given: add e.g.
+        // "--skip-ssl-verify-server-cert" or "--ssl-mode=REQUIRED" here for that.
+        'dump_options' => env('EXMENT_DB_DUMP_OPTIONS'),
+        'restore_options' => env('EXMENT_DB_RESTORE_OPTIONS'),
         'def_file' => 'table_definition.sql',
     ],
 
@@ -2001,4 +2011,16 @@ return [
     'file_server_audit_days' => env('EXMENT_FILE_SERVER_AUDIT_DAYS', 0),
     'file_server_notify' => env('EXMENT_FILE_SERVER_NOTIFY', true),
     'file_server_notify_mail' => env('EXMENT_FILE_SERVER_NOTIFY_MAIL', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | The web installer
+    |--------------------------------------------------------------------------
+    | The install runs in steps (install/step): each request works for about
+    | install_step_seconds (it ends the migration it is in), well under the
+    | timeout of a proxy (nginx: 60 seconds). install_poll_ms: how often the
+    | page asks for the progress while a step is working.
+    */
+    'install_step_seconds' => env('EXMENT_INSTALL_STEP_SECONDS', 15),
+    'install_poll_ms' => env('EXMENT_INSTALL_POLL_MS', 1500),
 ];

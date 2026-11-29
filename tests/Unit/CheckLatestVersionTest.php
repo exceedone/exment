@@ -241,4 +241,35 @@ class CheckLatestVersionTest extends TestCase
         $this->assertNull($this->exment()->pickLatestStableVersion([]));
         $this->assertNull($this->exment()->pickLatestStableVersion(null));
     }
+
+    // ---- pre-releases ----------------------------------------------------
+
+    /**
+     * A pre-release newer than the latest stable version: neither "the latest" nor an update.
+     *
+     * @return void
+     */
+    public function testPreReleaseNewerThanLatestStable()
+    {
+        $this->assertSame(SystemVersion::PRE_RELEASE, $this->exment()->classifyVersion('v7.2.8', '7.3.0-rc1'));
+        $this->assertSame(SystemVersion::PRE_RELEASE, $this->exment()->classifyVersion('7.2.8', 'v7.3.0-RC2'));
+        $this->assertSame(SystemVersion::PRE_RELEASE, $this->exment()->classifyVersion('7.2.8', '7.3.0-beta1'));
+        // the stable version of the pre-release is out: an update
+        $this->assertSame(SystemVersion::HAS_NEXT, $this->exment()->classifyVersion('7.3.0', '7.3.0-rc1'));
+        // a stable version is compared as before
+        $this->assertSame(SystemVersion::LATEST, $this->exment()->classifyVersion('7.2.8', '7.3.0'));
+    }
+
+    /**
+     * @return void
+     */
+    public function testIsPreReleaseVersion()
+    {
+        foreach (['7.3.0-rc1', 'v7.3.0-RC2', '7.3.0-beta1', '7.3.0-alpha', '7.3.0rc1'] as $version) {
+            $this->assertTrue($this->exment()->isPreReleaseVersion($version), $version);
+        }
+        foreach (['7.3.0', '7.2.8', '', null, 'dev-master'] as $version) {
+            $this->assertFalse($this->exment()->isPreReleaseVersion($version), (string) $version);
+        }
+    }
 }
