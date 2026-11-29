@@ -33,6 +33,12 @@ class InvoiceCheckBatchTest extends FeatureTestBase
     protected const INVOICE = 'https://invoice.example.invalid/1';
     protected const APP_ID = 'APPID-BATCH-0001';
 
+    /** @var mixed the features of the site before the test */
+    protected $features;
+
+    /** @var mixed the application ID of the site before the test */
+    protected $appId;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -43,7 +49,10 @@ class InvoiceCheckBatchTest extends FeatureTestBase
             'exment.features_locked' => '',
             'exment.lookup.invoice_api_url' => static::INVOICE,
         ]);
-        System::features([
+        // not in a transaction (the table is made): the settings of the site are put back in tearDown()
+        $this->features = System::features();
+        $this->appId = System::lookup_nta_app_id();
+        Features::save([
             Lookup::INVOICE_FEATURE => ['enabled' => true, 'role_groups' => null],
         ]);
         System::lookup_nta_app_id(static::APP_ID);
@@ -61,10 +70,9 @@ class InvoiceCheckBatchTest extends FeatureTestBase
     {
         System::clearRequestSession();
         CustomTable::where('table_name', static::TABLE)->first()?->delete();
-        System::features([
-            Lookup::INVOICE_FEATURE => ['enabled' => false, 'role_groups' => null],
-        ]);
-        System::lookup_nta_app_id(null);
+        // the features of the site as they were (all of them: System::features() replaces the whole)
+        System::features($this->features);
+        System::lookup_nta_app_id($this->appId);
         System::clearCache();
         Features::reset();
         parent::tearDown();
