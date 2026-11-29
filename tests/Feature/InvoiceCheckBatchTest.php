@@ -159,7 +159,7 @@ class InvoiceCheckBatchTest extends FeatureTestBase
 
         System::clearRequestSession();
         $response = $this->post(admin_urls('data', static::TABLE), ['value' => ['invoice_no' => 'T7000012050002']]);
-        $this->assertNotEmpty(Http::recorded(), 'the Web-API is asked');
+        $this->assertGreaterThan(0, Http::recorded()->count(), 'the Web-API is asked');
 
         // the warning is a box on the page after the save (a flash), not a toastr: the toastr of
         // the form ("saved") would take the place of it
