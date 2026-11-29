@@ -336,6 +336,7 @@ class SalesFeatureTest extends FeatureTestBase
             $this->assertSame('2027-03-31', substr(strval($invoice(['invoice_date' => '2026-12-25'])->getValue('due_date')), 0, 10));
             $customer->setValue(['closing_day' => null, 'payment_term' => null]);
             $customer->save();
+            System::clearRequestSession();
 
             // what a person wrote stays; saved again, the number stays
             $own = $invoice(['invoice_date' => '2026-12-05', 'invoice_no' => 'MY-1', 'due_date' => '2026-12-15']);

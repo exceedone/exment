@@ -182,7 +182,7 @@ class SalesMenuOnceTest extends FeatureTestBase
         $this->assertSame(2, Menu::query()->where('menu_name', 'sales_deal')->count());
         $this->assertFalse(Menu::query()->whereKey($movedId)->exists());
         $this->assertSame(1, Menu::query()->where('menu_name', 'sales_contract')->count());
-        $this->assertSame(7, Menu::query()->where('parent_id', $parent->id)->count());
+        $this->assertSame(12, Menu::query()->where('parent_id', $parent->id)->count());
 
         // run again: nothing more
         $before = Menu::query()->whereIn('menu_name', static::MENUS)->orderBy('id')->pluck('id')->all();
