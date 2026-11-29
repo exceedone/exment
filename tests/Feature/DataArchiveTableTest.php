@@ -96,7 +96,7 @@ class DataArchiveTableTest extends FeatureTestBase
         $table = $this->table(TestDefine::TESTDATA_TABLE_NAME_EDIT);
         $db = getDBTableName($table);
         $ids = $this->oldRows($table, 3);
-        $file = (array)DB::table('files')->where('parent_type', $table->table_name)->where('parent_id', $ids[0])->first();
+        $file = (array)DB::table('files')->where('parent_type', $table->table_name)->where('parent_id', $ids[0])->where('local_dirname', static::DIR)->first();
         $path = TableRows::pathOf($file);
         $comment = getDBTableName(CustomTable::getEloquent(SystemTableName::COMMENT));
         $original = DB::table($db)->whereIn('id', $ids)->orderBy('id')->get()->map(function ($row) {
