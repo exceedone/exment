@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Carbon\Carbon;
+use Exceedone\Exment\Model\DataAccessLog;
 use Exceedone\Exment\Model\InsightDaily;
 use Exceedone\Exment\Model\LoginLog;
 use Exceedone\Exment\Model\LoginUser;
@@ -14,6 +15,7 @@ use Exceedone\Exment\Services\Insights\Insights;
 use Exceedone\Exment\Services\Insights\MyInsights;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
+use ExmentAdminCore\Admin\Auth\Database\OperationLog;
 
 /**
  * "My insights" (ISS02964): each user sees only their own numbers, an administrator too; the
@@ -120,17 +122,71 @@ class MyInsightsTest extends FeatureTestBase
             ->assertDontSee('203.0.113.77')->assertDontSee('198.51.100.9');
     }
 
+    /** A view id no other row uses (the count of user_view needs no view). */
+    protected const VIEW_ID = 987654;
+
+    protected function viewShown(LoginUser $user, Carbon $at): void
+    {
+        DataAccessLog::query()->insert([
+            'base_user_id' => $user->base_user_id, 'custom_table_id' => 1, 'custom_view_id' => static::VIEW_ID,
+            'kind' => DataAccessLog::KIND_LIST, 'via' => DataAccessLog::VIA_PAGE, 'created_at' => $at,
+        ]);
+    }
+
+    /**
+     * Only "My insights" on: the night counts the numbers of the users, not those of the site (no
+     * read of the operation log), and leaves the numbers of the site kept before.
+     */
+    public function testOnlyMyInsightsCountsOnlyTheUsers(): void
+    {
+        $this->features([Insights::MY_FEATURE => true]);
+        $user1 = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $day = Carbon::parse(static::DAY);
+        $this->signIn($user1, '192.0.2.10', $day->copy()->setTime(10, 15));
+        $this->viewShown($user1, $day->copy()->setTime(10, 20));
+        $at = $day->copy()->setTime(11, 0);
+        OperationLog::query()->insert(['user_id' => $user1->id, 'path' => trim(strval(config('admin.route.prefix')), '/') . '/role_group/1', 'method' => 'PUT', 'ip' => '192.0.2.10', 'input' => '{}', 'created_at' => $at, 'updated_at' => $at]);
+        // a number of the site kept before (when the page of the site was on)
+        InsightDaily::query()->insert(['date' => static::DAY, 'metric' => 'login', 'key' => 'success', 'value' => 7]);
+        Insights::$now = $day->copy()->addDay()->setTime(4, 50);
+
+        $table = strval(config('admin.database.operation_log_table') ?: 'admin_operation_log');
+        \DB::flushQueryLog();
+        \DB::enableQueryLog();
+        $this->assertSame([static::DAY], Insights::collectUntilYesterday($day, $day));
+        $read = array_filter(\DB::getQueryLog(), function ($query) use ($table) {
+            return str_contains(strval($query['query']), $table);
+        });
+        \DB::disableQueryLog();
+        $this->assertCount(0, $read, 'the operation log is not read');
+
+        // the users: counted
+        $this->assertSame(1, intval(InsightDaily::query()->where('date', static::DAY)->where('metric', 'user_view')->where('key', $user1->base_user_id . '|' . static::VIEW_ID)->value('value')));
+        $this->assertSame(1, InsightDaily::query()->where('date', static::DAY)->where('metric', Insights::USER_COUNTED)->count());
+        // the site: not counted; what was kept stays
+        $metrics = InsightDaily::query()->where('date', static::DAY)->distinct()->pluck('metric')->all();
+        $this->assertEqualsCanonicalizing(['login', 'user_view', Insights::USER_COUNTED], $metrics);
+        $this->assertSame(7, intval(InsightDaily::query()->where('date', static::DAY)->where('metric', 'login')->value('value')));
+
+        // the next night starts after the day counted
+        Insights::$now = $day->copy()->addDays(2)->setTime(4, 50);
+        $this->assertSame([$day->copy()->addDay()->format('Y-m-d')], Insights::collectUntilYesterday());
+    }
+
     public function testTheNumbersOfAUserStayWithTheUser(): void
     {
         $this->features([Insights::FEATURE => true, Insights::MY_FEATURE => true]);
         $user1 = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $day = Carbon::parse(static::DAY);
         $this->signIn($user1, '192.0.2.10', $day->copy()->setTime(10, 15));
+        $this->viewShown($user1, $day->copy()->setTime(10, 20));
         Insights::$now = $day->copy()->addDay()->setTime(4, 50);
         Insights::collect($day);
 
         // kept by the user
-        $this->assertSame(1, intval(InsightDaily::query()->where('date', static::DAY)->where('metric', 'user_login_hour')->where('key', $user1->base_user_id . '|10')->value('value')));
+        $this->assertSame(1, intval(InsightDaily::query()->where('date', static::DAY)->where('metric', 'user_view')->where('key', $user1->base_user_id . '|' . static::VIEW_ID)->value('value')));
+        // the sign-ins by the hour: read from the log by the page, not kept
+        $this->assertSame(0, InsightDaily::query()->where('date', static::DAY)->where('metric', 'user_login_hour')->count());
         // not on the page of the site, nor in its CSV
         $report = new InsightReport($day, $day, true);
         foreach ($report->csvRows() as $row) {
