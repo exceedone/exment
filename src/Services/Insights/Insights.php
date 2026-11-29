@@ -443,7 +443,7 @@ class Insights
         $query = OperationLog::query()->toBase();
         /** @var \Exceedone\Exment\Database\Query\Grammars\GrammarInterface $grammar */
         $grammar = $query->getGrammar();
-        $date = strval($grammar->getDateFormatString(GroupCondition::YMD(), 'created_at', true));
+        $date = strval($grammar->getDateFormatString(new GroupCondition(GroupCondition::YMD), 'created_at', true));
         $query->where('created_at', '>=', $from)->where('created_at', '<', $to)
             ->where(function ($query) use ($plugins) {
                 $query->where('method', '<>', 'GET')->orWhere('path', 'like', $plugins . '%');
