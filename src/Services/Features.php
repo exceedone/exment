@@ -154,11 +154,13 @@ class Features
         ]);
         // the API of the members (Controllers\ApiMemberController, ISS00335): the users of an
         // organization and the members of the role groups. Off until it is turned on; who may use it
-        // is the permission of the role groups
+        // is the permission of the role groups. Only its own paths ("*" is one part of the path):
+        // webapi/user/... and webapi/organization/... are also the API of the screens for the
+        // tables user and organization (the cell style presets, the filters), which must not need it
         $core[\Exceedone\Exment\Controllers\ApiMemberController::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.api_members',
             'description' => 'exment::exment.feature.features.api_members_help',
-            'api' => ['organization', 'user', 'role_group'],
+            'api' => ['organization/*/users', 'user/*/organizations', 'role_group'],
             'manual' => 'api_members',
             'who' => false,
         ]);
@@ -917,13 +919,29 @@ class Features
         foreach (static::definitions() as $key => $definition) {
             $endpoints = (array)$definition[$kind];
             foreach ($endpoints as $endpoint) {
-                if (($path === $endpoint || str_starts_with($path, $endpoint . '/') || str_starts_with($path, $endpoint . '.')) && strlen($endpoint) > $length) {
+                if (static::pathIn($path, $endpoint) && strlen($endpoint) > $length) {
                     $found = strval($key);
                     $length = strlen($endpoint);
                 }
             }
         }
         return $found;
+    }
+
+    /**
+     * Whether the path is the endpoint or under it. A "*" in the endpoint is one
+     * part of the path (an id): the endpoint of user/5/organizations does not
+     * take user/cellstylepreset.
+     */
+    protected static function pathIn(string $path, string $endpoint): bool
+    {
+        if (!str_contains($endpoint, '*')) {
+            return $path === $endpoint || str_starts_with($path, $endpoint . '/') || str_starts_with($path, $endpoint . '.');
+        }
+        $pattern = implode('[^/]+', array_map(function ($part) {
+            return preg_quote($part, '#');
+        }, explode('*', $endpoint)));
+        return preg_match('#\A' . $pattern . '(?:[/.]|\z)#u', $path) === 1;
     }
 
     /**
