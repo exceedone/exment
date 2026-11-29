@@ -97,10 +97,12 @@ class DocumentPresets
         }
 
         // the right: the issuer, and its seal (over the name on an invoice and a receipt)
-        $right = [['type' => 'issuer', 'show' => self::ISSUER_FIELDS[$kind]]];
+        $overName = boolval($options['seal'] ?? true) && in_array($kind, self::SEAL_OVER_NAME, true) && boolval($options['seal_over_name'] ?? true);
+        // over the name: the issuer on the right, so that its name ends where the seal is
+        $right = [['type' => 'issuer', 'show' => self::ISSUER_FIELDS[$kind]] + ($overName ? ['align' => 'right'] : [])];
         if (boolval($options['seal'] ?? true)) {
-            $right[] = in_array($kind, self::SEAL_OVER_NAME, true) && boolval($options['seal_over_name'] ?? true)
-                ? ['type' => 'seal', 'width_mm' => 18, 'overlap' => true, 'offset_x_mm' => 4, 'offset_y_mm' => 0, 'opacity' => 85]
+            $right[] = $overName
+                ? ['type' => 'seal', 'width_mm' => 16, 'overlap' => true, 'offset_x_mm' => 0, 'offset_y_mm' => 0, 'opacity' => 75]
                 : ['type' => 'seal', 'width_mm' => 18, 'align' => 'right'];
         }
 
