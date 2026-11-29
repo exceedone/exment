@@ -1652,13 +1652,21 @@
         {
             "order": "12",
             "menu_type": "system",
+            "menu_name": "mail_queue",
+            "title": "Failed Mails and Queue",
+            "parent_name": "admin",
+            "menu_target_name": "mail_queue"
+        },
+        {
+            "order": "13",
+            "menu_type": "system",
             "menu_name": "insights",
             "title": "Insights",
             "parent_name": "admin",
             "menu_target_name": "insights"
         },
         {
-            "order": "13",
+            "order": "14",
             "menu_type": "system",
             "menu_name": "maintenance",
             "title": "Maintenance Mode",

@@ -1985,6 +1985,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Failed mails and queue
+    |--------------------------------------------------------------------------
+    | While the page "Failed mails and queue" (the feature mail_queue) is used, a mail that could
+    | not be sent is kept (encrypted) so that it can be sent again from the page.
+    | keep_days: how many days such a mail is kept (default 30).
+    */
+    'mail_queue' => [
+        'keep_days' => env('EXMENT_MAIL_QUEUE_KEEP_DAYS', 30),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | File server (ISS00293)
     |--------------------------------------------------------------------------
     | file_server_workspace_create: who may make a workspace. "admin" (system permission; the default) or "all".
