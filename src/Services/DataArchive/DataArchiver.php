@@ -463,11 +463,13 @@ class DataArchiver
         $table = strval(Sources::table($archive->source));
         $connection = Sources::connection($archive->source);
         $inserted = 0;
+        /** @var array<int, array<string, mixed>> $chunk the rows read, put in by the reader */
         $chunk = [];
         $flush = function () use (&$chunk, &$inserted, $connection, $table) {
             if (static::none($chunk)) {
                 return;
             }
+            /** @var array<int, array<string, mixed>> $rows */
             $rows = $chunk;
             $chunk = [];
             $there = $connection->table($table)->whereIn('id', array_column($rows, 'id'))->pluck('id')->map(function ($id) {
