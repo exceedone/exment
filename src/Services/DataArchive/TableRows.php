@@ -272,13 +272,15 @@ class TableRows
     public static function belonging(CustomTable $table, array $ids): array
     {
         $related = [];
+        // the columns of the values only (never the generated columns of the indexes)
+        $columns = \Schema::getColumnListing('custom_values');
         foreach (static::RELATED as $name) {
             $related[$name] = [];
             $system = CustomTable::getEloquent($name);
             if (!isset($system)) {
                 continue;
             }
-            $rows = \DB::table(getDBTableName($system))->where('parent_type', $table->table_name)->whereIn('parent_id', $ids)->get();
+            $rows = \DB::table(getDBTableName($system))->select($columns)->where('parent_type', $table->table_name)->whereIn('parent_id', $ids)->get();
             foreach ($rows as $row) {
                 $related[$name][] = (array)$row;
             }
