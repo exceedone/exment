@@ -155,5 +155,15 @@
             e.preventDefault();
         }
     });
+    // sent once: a second press while it is sent is not sent again (two saves at once installed a
+    // pack twice). The buttons are turned off after the browser took the pressed one's value.
+    form.addEventListener('submit', function (e) {
+        if (e.defaultPrevented) { return; }
+        if (form.dataset.sending) { e.preventDefault(); return; }
+        form.dataset.sending = '1';
+        setTimeout(function () {
+            form.querySelectorAll('button[type="submit"], input[type="submit"], button:not([type])').forEach(function (b) { b.disabled = true; });
+        }, 0);
+    });
 })();
 </script>
