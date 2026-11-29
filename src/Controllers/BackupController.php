@@ -14,6 +14,8 @@ use Exceedone\Exment\Enums;
 use Exceedone\Exment\Form\Widgets\ModalForm;
 use Exceedone\Exment\Services\BackupRestore;
 use Exceedone\Exment\Exceptions\BackupRestoreCheckException;
+use Exceedone\Exment\Exceptions\BackupFailedException;
+use Exceedone\Exment\Exceptions\RestoreFailedException;
 use Exceedone\Exment\Exceptions\BackupRunLockedException;
 use Exceedone\Exment\Model\BackupRun;
 use Exceedone\Exment\Model\LoginUser;
@@ -449,6 +451,14 @@ class BackupController extends AdminControllerBase
 
         try {
             $result = BackupRuns::runBackup($run, $target);
+        } catch (BackupFailedException $e) {
+            // the database dump failed, or no backup file was made: an error with its reason
+            // (without the password). toastr shows the message as HTML: the reason is escaped
+            return response()->json([
+                'result'  => false,
+                'run' => $run->uuid,
+                'message' => esc_html(exmtrans("backup.message.backup_error") . ' ' . $e->getMessage()),
+            ]);
         } catch (BackupRestoreCheckException $e) {
             return response()->json([
                 'result'  => false,
@@ -642,6 +652,14 @@ class BackupController extends AdminControllerBase
                 'toastr' => $e->getMessage(),
                 'errors' => [],
             ]);
+        } catch (RestoreFailedException $e) {
+            // stopped: before the database was changed (nothing was restored), or midway.
+            // toastr shows the message as HTML: it is escaped
+            return getAjaxResponse([
+                'result' => false,
+                'toastr' => esc_html($e->getMessage()),
+                'errors' => [],
+            ]);
         }
 
         if (isset($result) && $result === 0) {
@@ -658,13 +676,13 @@ class BackupController extends AdminControllerBase
                     // cleanup must never break a successful restore response
                 }
             }
-            admin_toastr(exmtrans('backup.message.restore_file_success'));
+            admin_toastr($this->restoredMessage());
             \Auth::guard('admin')->logout();
             $request->session()->invalidate();
 
             return response()->json([
                 'result'  => true,
-                'toastr' => exmtrans('backup.message.restore_file_success'),
+                'toastr' => $this->restoredMessage(),
                 'redirect' => admin_url(''),
             ]);
         } else {
@@ -703,6 +721,12 @@ class BackupController extends AdminControllerBase
                     'result'  => false,
                     'toastr' => $e->getMessage(),
                 ]);
+            } catch (RestoreFailedException $e) {
+                // stopped: before the database was changed (nothing was restored), or midway
+                return response()->json([
+                    'result'  => false,
+                    'toastr' => esc_html($e->getMessage()),
+                ]);
             }
             if ($result instanceof BackupRun) {
                 return response()->json([
@@ -714,13 +738,13 @@ class BackupController extends AdminControllerBase
         }
 
         if (isset($result) && $result === 0) {
-            admin_toastr(exmtrans('backup.message.restore_file_success'));
+            admin_toastr($this->restoredMessage());
             \Auth::guard('admin')->logout();
             $request->session()->invalidate();
 
             return response()->json([
                 'result'  => true,
-                'message' => exmtrans('backup.message.restore_file_success'),
+                'message' => $this->restoredMessage(),
                 'redirect' => admin_url(''),
             ]);
         } else {
@@ -817,5 +841,20 @@ class BackupController extends AdminControllerBase
             'result'  => true,
             'message' => trans('admin.update_succeeded'),
         ]);
+    }
+
+    /**
+     * The message of a restore that succeeded: with the note of a backup cut short.
+     *
+     * @return string
+     */
+    protected function restoredMessage(): string
+    {
+        $message = strval(exmtrans('backup.message.restore_file_success'));
+        if ($this->restore->isDefinitionCutShort()) {
+            $message .= ' ' . strval(exmtrans('backup.message.restore_definition_incomplete'));
+        }
+
+        return $message;
     }
 }
