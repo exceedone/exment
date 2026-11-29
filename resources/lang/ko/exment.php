@@ -4817,6 +4817,7 @@ IP 주소: :ip
         'description' => '특정 조건에서 알림을 보내기 위한 설정을 합니다.',
         'notify_moved' => '알림 설정이 이동되었습니다',
         'notify_moved_tag' => '목록 화면 표시',
+        'notify_moved_manual' => '알림 설정 방법(매뉴얼)',
         'notify_name' => '알림 이름(영숫자)',
         'notify_view_name' => '알림 표시 이름',
         'notify_target' => '대상',

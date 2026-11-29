@@ -4851,6 +4851,7 @@ IPアドレス: :ip
         'description' => '特定の条件で、通知を行うための設定を行います。',
         'notify_moved' => '通知設定は移動しました',
         'notify_moved_tag' => '一覧画面表示',
+        'notify_moved_manual' => '通知の設定のしかた（マニュアル）',
         'notify_name' => '通知名(英数字)',
         'notify_view_name' => '通知表示名',
         'notify_target' => '対象',

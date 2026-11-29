@@ -4817,6 +4817,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'description' => 'Thiết lập để gửi thông báo theo các điều kiện cụ thể.',
         'notify_moved' => 'Cài đặt thông báo đã được di chuyển',
         'notify_moved_tag' => 'Hiển thị màn hình danh sách',
+        'notify_moved_manual' => 'Cách cài đặt thông báo (hướng dẫn sử dụng)',
         'notify_name' => 'Tên thông báo (chữ và số)',
         'notify_view_name' => 'Tên hiển thị thông báo',
         'notify_target' => 'Đối tượng',
