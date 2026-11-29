@@ -607,16 +607,42 @@ class ApiController extends AdminControllerBase
         // acting on a workflow, deleting a record), so their very next poll is fresh; what
         // OTHER users change becomes visible when the cache expires - within one interval,
         // the same delay polling itself already has.
-        $cacheKey = \Exceedone\Exment\Services\Workflow\WorkflowTaskService::navbarCacheKey();
-        if (is_null($cacheKey)) {
-            // no user record to key on (and nothing to scan for either: every read of such
-            // an account answers empty)
-            return $this->buildWorkflowTaskPage();
+        // A restore replaces the database (ISS02986): while it goes on, the tables of the workflows
+        // can be missing, or back without their views. The badge then says nothing (0), never an
+        // error; the empty answer is not cached, so the next poll after the restore is real.
+        if (\Exceedone\Exment\Services\BackupRestore\BackupRuns::restoringStatus() !== null) {
+            return $this->emptyWorkflowTaskPage();
         }
+        try {
+            $cacheKey = \Exceedone\Exment\Services\Workflow\WorkflowTaskService::navbarCacheKey();
+            if (is_null($cacheKey)) {
+                // no user record to key on (and nothing to scan for either: every read of such
+                // an account answers empty)
+                return $this->buildWorkflowTaskPage();
+            }
 
-        return \Cache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\WorkflowTaskNav::interval(), function () {
-            return $this->buildWorkflowTaskPage();
-        });
+            return \Cache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\WorkflowTaskNav::interval(), function () {
+                return $this->buildWorkflowTaskPage();
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            // only when what it reads is not there (a restore, or one that stopped half way): any
+            // other error of the database is an error as before
+            if (!\Exceedone\Exment\Services\Workflow\WorkflowTaskService::tablesMissing()) {
+                throw $e;
+            }
+            \Log::info('[Exment] the workflow tasks of the navbar: the tables of the workflows are not there (a restore?): ' . $e->getMessage());
+            return $this->emptyWorkflowTaskPage();
+        }
+    }
+
+    /**
+     * The answer of workflowTaskPage() when nothing can be read: no badge, no item.
+     *
+     * @return array{count: int, items: \Illuminate\Support\Collection<int, array<string, mixed>>, noItemMessage: mixed}
+     */
+    protected function emptyWorkflowTaskPage(): array
+    {
+        return ['count' => 0, 'items' => collect(), 'noItemMessage' => exmtrans('workflow_task.empty')];
     }
 
     /**
