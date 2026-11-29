@@ -266,6 +266,50 @@ class InsightsTest extends FeatureTestBase
     }
 
     /**
+     * What to do about it (ISS02970): a big table links to its archive (a system administrator,
+     * the feature of the archive on), the slow pages to the suggestions of the tuning.
+     */
+    public function testTheBigTablesAndTheSlowPagesSuggestAFix(): void
+    {
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $day = Carbon::parse(static::DAY);
+        $this->useFeature();
+        $this->logsOf($day);
+        Insights::$now = $day->copy()->addDay()->setTime(4, 50);
+        Insights::collect($day);
+        Insights::$now = null;
+        $query = '?from=2021-06-09&to=' . static::DAY;
+        $grown = (new InsightReport(Carbon::parse('2021-06-09'), $day, true))->growth()['tables'];
+        $big = null;
+        foreach ($grown as $t) {
+            if (!in_array($t['name'], ['user', 'organization'], true)) {
+                $big = $t;
+                break;
+            }
+        }
+        $this->assertNotNull($big);
+
+        // the archive is off: no link to it; the slow page links to the tuning
+        $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->get(admin_url('insights') . $query, $ajax)->assertOk()
+            ->assertDontSee('data-archive-rows=', false)
+            ->assertSee('id="insights-slow-suggest"', false)
+            ->assertSee(admin_url('tuning') . '#tuning-auto', false);
+
+        // on: the big table links to the settings of its archive
+        System::features([Insights::FEATURE => ['enabled' => true], \Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE => ['enabled' => true]]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+        $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->get(admin_url('insights') . $query, $ajax)->assertOk()
+            ->assertSee('data-archive-rows="' . $big['name'] . '"', false)
+            ->assertSee(admin_url('data_archive') . '?tab=sources&amp;table=' . urlencode($big['name']), false)
+            ->assertSee(exmtrans('insights.suggest_archive'))
+            ->assertDontSee('data-archive-rows="user"', false);
+    }
+
+    /**
      * The security: the checks of Exment as lights, the failed logins (the names only for Audit),
      * and whether the last backup has the database.
      */
