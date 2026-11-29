@@ -67,7 +67,11 @@ return new class extends Migration
         return $table . '_created_at_index';
     }
 
-    /** Whether an index (of any name) starts with created_at. */
+    /**
+     * Whether an index (of any name) starts with created_at.
+     *
+     * @phpstan-impure
+     */
     protected function hasIndex(string $table): bool
     {
         foreach (Schema::getIndexes($table) as $index) {
