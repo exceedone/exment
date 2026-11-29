@@ -6065,6 +6065,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'columns' => 'Một số cột của bản lưu trữ không còn trong bảng (:columns). Không khôi phục một phần nên không thể khôi phục.',
             'held' => 'Bản lưu trữ này đang được giữ lại nên không thể vào thùng rác.',
             'before' => 'Hãy nhập ngày theo dạng YYYY-MM-DD.',
+            'too_many' => 'Có :count dòng. Màn hình chỉ lưu trữ tối đa :max dòng mỗi lần. Hãy chạy trên máy chủ: :command',
         ],
         'notice_subject' => ':count bản lưu trữ sắp bị xóa hẳn',
         'notice_body' => ':count bản lưu trữ trong thùng rác sẽ bị xóa hẳn từ :date. Để giữ lại, hãy lấy chúng ra khỏi thùng rác hoặc đánh dấu giữ lại. :url',

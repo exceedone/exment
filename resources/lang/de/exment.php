@@ -6065,6 +6065,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'columns' => 'Einige Spalten des Archivs gibt es in der Tabelle nicht mehr (:columns). Eine teilweise Wiederherstellung wird nicht gemacht.',
             'held' => 'Dieses Archiv ist rechtlich gesperrt und kann nicht in den Papierkorb.',
             'before' => 'Geben Sie den Tag als YYYY-MM-DD ein.',
+            'too_many' => 'Es sind :count Zeilen. Der Bildschirm archiviert höchstens :max Zeilen auf einmal. Führen Sie es auf dem Server aus: :command',
         ],
         'notice_subject' => ':count Archive werden bald endgültig gelöscht',
         'notice_body' => ':count Archive im Papierkorb werden ab :date endgültig gelöscht. Um sie zu behalten, holen Sie sie aus dem Papierkorb oder setzen Sie eine rechtliche Sperre. :url',

@@ -6065,6 +6065,7 @@ IP 地址: :ip
             'columns' => '归档中的部分列在当前表中已不存在（:columns）。不进行部分恢复，因此无法恢复。',
             'held' => '此归档设置了法律保留，无法放入回收站。',
             'before' => '请以 YYYY-MM-DD 输入日期。',
+            'too_many' => '共有 :count 行。画面一次最多归档 :max 行。请在服务器上运行：:command',
         ],
         'notice_subject' => ':count 个归档即将被彻底删除',
         'notice_body' => '回收站中的 :count 个归档将于 :date 起彻底删除。如需保留，请从回收站还原或设置法律保留。:url',

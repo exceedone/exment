@@ -58,6 +58,15 @@ class DataArchiver
         return max(1, intval(config('exment.data_archive.max_rows', 1000000)));
     }
 
+    /**
+     * The most rows the screen takes in one request (config exment.data_archive.web_max_rows,
+     * 100,000 by default). More: the command on the server (exment:data-archive run).
+     */
+    public static function webMaxRows(): int
+    {
+        return max(1, intval(config('exment.data_archive.web_max_rows', 100000)));
+    }
+
     // ============================================================ the policies
 
     /**
@@ -95,10 +104,11 @@ class DataArchiver
 
     /**
      * What an archive of a source would take: the rows, by the month, the size (about).
+     * $limit (the screen): more rows than this are not counted by the month, and too_many is true.
      *
-     * @return array{source: string, before: string, count: int, from: string|null, to: string|null, months: array<string, int>, bytes: int, compressed: int}
+     * @return array{source: string, before: string, count: int, from: string|null, to: string|null, months: array<string, int>, bytes: int, compressed: int, too_many: bool, limit: int|null}
      */
-    public static function preview(string $source, Carbon $before, ?int $userId = null, bool $record = true): array
+    public static function preview(string $source, Carbon $before, ?int $userId = null, bool $record = true, ?int $limit = null): array
     {
         $query = Sources::query($source, $before);
         if (!isset($query)) {
@@ -108,8 +118,24 @@ class DataArchiver
         $count = (clone $query)->count();
         $from = $count > 0 ? (clone $query)->min($date) : null;
         $to = $count > 0 ? (clone $query)->max($date) : null;
+        $tooMany = isset($limit) && $count > $limit;
         $months = [];
-        if (isset($from)) {
+        if ($tooMany) {
+            // not counted by the month on the screen (the command does)
+        } elseif (isset($from) && $count <= static::webMaxRows()) {
+            // one read of the dates, not a count for each month
+            (clone $query)->select(['id', $date])->chunkById(5000, function ($rows) use (&$months, $date) {
+                foreach ($rows as $row) {
+                    $at = strval(((array)$row)[$date] ?? '');
+                    if ($at === '') {
+                        continue;
+                    }
+                    $key = preg_match('/^\d{4}-\d{2}/', $at) === 1 ? substr($at, 0, 7) : Carbon::parse($at)->format('Y-m');
+                    $months[$key] = ($months[$key] ?? 0) + 1;
+                }
+            }, 'id');
+            ksort($months);
+        } elseif (isset($from)) {
             $month = Carbon::parse($from)->startOfMonth();
             $end = Carbon::parse($to)->startOfMonth();
             for ($i = 0; $i < 240 && $month->lte($end); $i++, $month->addMonth()) {
@@ -137,6 +163,7 @@ class DataArchiver
             'source' => $source, 'before' => $before->format('Y-m-d H:i:s'), 'count' => $count,
             'from' => isset($from) ? strval($from) : null, 'to' => isset($to) ? strval($to) : null,
             'months' => $months, 'bytes' => $bytes, 'compressed' => intval($bytes * 0.2),
+            'too_many' => $tooMany, 'limit' => $limit,
         ];
     }
 
@@ -144,8 +171,9 @@ class DataArchiver
 
     /**
      * Archive the rows of a source older than $before. $expected: the count of the preview.
+     * $limit (the screen): more rows than this are refused (too_many), for the command.
      */
-    public static function archive(string $source, Carbon $before, ?int $expected = null, ?int $userId = null): DataArchive
+    public static function archive(string $source, Carbon $before, ?int $expected = null, ?int $userId = null, ?int $limit = null): DataArchive
     {
         $lock = \Cache::lock(static::LOCK, 3600);
         if (!$lock->get()) {
@@ -161,6 +189,9 @@ class DataArchiver
             $count = (clone $query)->count();
             if ($count === 0) {
                 throw new ArchiveException('nothing');
+            }
+            if (isset($limit) && $count > $limit) {
+                throw new ArchiveException('too_many', static::tooManyValues($source, $before, $count, $limit));
             }
             if (isset($expected) && abs($count - $expected) > max(1, intval($expected * static::COUNT_TOLERANCE))) {
                 throw new ArchiveException('changed', ['before' => $expected, 'now' => $count]);
@@ -620,6 +651,19 @@ class DataArchiver
     }
 
     // ============================================================ helpers
+
+    /**
+     * The values of the message too_many: the rows, the most of the screen, the command to run.
+     *
+     * @return array<string, string>
+     */
+    public static function tooManyValues(string $source, Carbon $before, int $count, int $limit): array
+    {
+        return [
+            'count' => number_format($count), 'max' => number_format($limit),
+            'command' => 'php artisan exment:data-archive run --source=' . $source . ' --before=' . $before->format('Y-m-d') . ' --expected=' . $count,
+        ];
+    }
 
     public static function event(?DataArchive $archive, ?string $source, string $action, ?int $rows, ?string $detail, ?int $userId): void
     {
