@@ -41,6 +41,7 @@ class ScheduledJobs
         'exment:sync' => 'sync',
         'exment:queue-heartbeat' => 'queue_heartbeat',
         'exment:tuning-data' => 'tuning_data',
+        'exment:insights' => 'insights',
         'exment:postal-import --scheduled' => 'postal_import',
     ];
 
@@ -48,6 +49,7 @@ class ScheduledJobs
     public const JOB_FEATURES = [
         'exment:safetywatch' => Features::SAFETY_CHECK,
         'exment:sync' => \Exceedone\Exment\Services\Sync\SyncEngine::FEATURE,
+        'exment:insights' => \Exceedone\Exment\Services\Insights\Insights::FEATURE,
         'exment:postal-import --scheduled' => \Exceedone\Exment\Services\Lookup\Lookup::POSTAL_FEATURE,
     ];
 
