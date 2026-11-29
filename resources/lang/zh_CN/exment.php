@@ -4816,6 +4816,7 @@ IP 地址: :ip
         'description' => '设置在特定条件下发送通知。',
         'notify_moved' => '通知设置已移动',
         'notify_moved_tag' => '列表页面显示',
+        'notify_moved_manual' => '如何设置通知（使用手册）',
         'notify_name' => '通知名称（英文数字）',
         'notify_view_name' => '通知显示名称',
         'notify_target' => '目标',

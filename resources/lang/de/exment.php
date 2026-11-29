@@ -4816,6 +4816,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'description' => 'Hier legen Sie Einstellungen fest, um unter bestimmten Bedingungen Benachrichtigungen zu senden.',
         'notify_moved' => 'Die Benachrichtigungseinstellungen wurden verschoben',
         'notify_moved_tag' => 'Anzeige auf der Listenseite',
+        'notify_moved_manual' => 'So richten Sie Benachrichtigungen ein (Handbuch)',
         'notify_name' => 'Benachrichtigungsname (alphanumerisch)',
         'notify_view_name' => 'Anzeigename der Benachrichtigung',
         'notify_target' => 'Ziel',

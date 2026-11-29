@@ -287,6 +287,10 @@ class AdminScreensContentTest extends FeatureTestBase
         $moved = $this->open('notify');
         $this->assertScreen($moved, exmtrans('notify.header'));
         $moved->assertSee(exmtrans('notify.notify_moved'));
+        // the links are links, not the text of a tag
+        $moved->assertSee(exmtrans('notify.notify_moved_manual'));
+        $moved->assertDontSee('&lt;a href', false);
+        $moved->assertSee('href="' . admin_url('table') . '"', false);
 
         $notify = Notify::findOrFail(1);
         $list = $this->open('notify/custom_value_edit_all');
