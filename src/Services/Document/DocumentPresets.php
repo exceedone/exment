@@ -102,7 +102,7 @@ class DocumentPresets
         $right = [['type' => 'issuer', 'show' => self::ISSUER_FIELDS[$kind]] + ($overName ? ['align' => 'right'] : [])];
         if (boolval($options['seal'] ?? true)) {
             $right[] = $overName
-                ? ['type' => 'seal', 'width_mm' => 16, 'overlap' => true, 'offset_x_mm' => 0, 'offset_y_mm' => 0, 'opacity' => 75]
+                ? ['type' => 'seal', 'width_mm' => 12, 'overlap' => true, 'offset_x_mm' => 0, 'offset_y_mm' => 0, 'opacity' => 75]
                 : ['type' => 'seal', 'width_mm' => 18, 'align' => 'right'];
         }
 
@@ -157,7 +157,7 @@ class DocumentPresets
                 // the subtotal, the tax and the total under the lines; the tax of each rate under them
                 $blocks[] = ['type' => 'two_columns',
                     'left' => [['type' => 'spacer', 'height_mm' => 1]],
-                    'right' => [['type' => 'fields', 'items' => [
+                    'right' => [['type' => 'fields', 'border' => true, 'items' => [
                         ['label' => $t('sum.subtotal'), 'value' => '@tax.subtotal', 'format' => 'yen'],
                         ['label' => $t('sum.tax'), 'value' => '@tax.tax', 'format' => 'yen'],
                         ['label' => $t('sum.total'), 'value' => '@tax.total_with_tax', 'format' => 'yen'],
