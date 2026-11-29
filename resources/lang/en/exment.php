@@ -1568,6 +1568,8 @@ return [
             'restore_file_error' => 'Restore failed. Please check upload file.',
             'restore_file_not_found' => 'The backup file was not found: :name',
             'restore_config_skipped' => 'The config files in the backup were not restored, because the backup was taken on another Laravel version (or before version information was recorded). If needed, take them from the backup zip and merge them by hand.',
+            'restore_definition_incomplete' => 'This backup is cut short: its table definition does not reach the end. The tables it does not define were kept, and their data was loaded into them as they are. Check the data.',
+            'restore_definition_cut' => 'This backup is cut short: its table definition does not reach the end, and the data of :table does not fit the table in the database (the table is missing, or its columns differ).',
             'edit_filename_confirm' => 'Edit File Name',
             'edit_filename_text' => 'Enter the file name of the backup file. Some of the characters cannot be used.',
             'same_filename' => 'A backup file with that file name has already been created.',
