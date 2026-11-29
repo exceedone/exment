@@ -521,4 +521,60 @@ class LookupServicesTest extends UnitTestBase
         $this->assertTrue($rule->passes('value.invoice_no', 'T2040001999902'));
         $this->assertTrue($rule->passes('value.invoice_no', ''), 'empty');
     }
+
+    public function testABatchSaveDoesNotAskTheWebApiForANumberThatDidNotChange(): void
+    {
+        $this->fakeInvoice();
+        $column = new CustomColumn(['column_name' => 'invoice_no', 'column_view_name' => 'Invoice', 'column_type' => 'text', 'options' => ['invoice_check' => '1', 'invoice_check_mode' => 'block']]);
+
+        // a new record of an import: not asked, even a number not registered passes
+        $rule = InvoiceCheck::batch(function () use ($column) {
+            return new InvoiceNumberRule($column);
+        });
+        $this->assertFalse(InvoiceCheck::inBatch(), 'batch() ends');
+        $this->assertTrue($rule->passes('value.invoice_no', 'T7000012050002'));
+        // the same number the record has: not asked
+        $rule = new InvoiceNumberRule($column, 'T7000012050002', true);
+        $this->assertTrue($rule->passes('value.invoice_no', 'ｔ７００００１２０５０００２'));
+        Http::assertNothingSent();
+        // checked offline still: the form stops the save, a wrong check digit is a warning
+        $this->assertFalse($rule->passes('value.invoice_no', 'T123'));
+        $this->assertTrue((new InvoiceNumberRule($column, null, true))->passes('value.invoice_no', 'T1040001999902'));
+        Http::assertNothingSent();
+
+        // a number that changed: asked
+        $rule = new InvoiceNumberRule($column, 'T2040001999902', true);
+        $this->assertFalse($rule->passes('value.invoice_no', 'T7000012050002'));
+        Http::assertSentCount(1);
+    }
+
+    public function testAScreenSaveAsksTheWebApi(): void
+    {
+        $this->fakeInvoice();
+        $column = new CustomColumn(['column_name' => 'invoice_no', 'column_view_name' => 'Invoice', 'column_type' => 'text', 'options' => ['invoice_check' => '1', 'invoice_check_mode' => 'block']]);
+        $rule = new InvoiceNumberRule($column, 'T7000012050002');
+        $this->assertFalse($rule->passes('value.invoice_no', 'T7000012050002'), 'asked, even for the same number');
+        Http::assertSentCount(1);
+    }
+
+    /**
+     * The answers are kept for a day (config exment.lookup.cache_seconds): a number found, and a
+     * number not found too.
+     */
+    public function testTheAnswersOfTheInvoiceWebApiAreKeptForADay(): void
+    {
+        $this->assertSame(86400, intval(config('exment.lookup.cache_seconds')));
+        $this->fakeInvoice();
+        $this->assertNull(InvoiceCheck::check('T2040001999902'));
+        $this->assertNull(InvoiceCheck::check('T2040001999902'));
+        $this->assertNotNull(InvoiceCheck::check('T7000012050002'));
+        $this->assertNotNull(InvoiceCheck::check('T7000012050002'));
+        Http::assertSentCount(2);
+
+        // after a day, asked again
+        $this->travel(86401)->seconds();
+        $this->assertNull(InvoiceCheck::check('T2040001999902'));
+        $this->assertNotNull(InvoiceCheck::check('T7000012050002'));
+        Http::assertSentCount(4);
+    }
 }
