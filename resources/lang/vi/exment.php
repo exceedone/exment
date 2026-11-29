@@ -5004,6 +5004,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
     ],
     'api' => [
+        'api_off_page' => 'Trang web này được cài đặt không dùng API. Hãy đặt "Sử dụng API" thành YES trong cài đặt hệ thống để dùng trang này.',
+        'api_off_link' => 'Mở cài đặt hệ thống',
         'mcp' => [
             'header' => 'Máy chủ MCP',
             'on' => 'Bật',

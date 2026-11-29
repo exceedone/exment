@@ -5050,6 +5050,8 @@ If it was not you, change your password and tell the administrators.",
     ],
     
     'api' => [
+        'api_off_page' => 'This site does not use the API. Set "API Available" to YES in the system settings to use this page.',
+        'api_off_link' => 'Open the system settings',
         'mcp' => [
             'header' => 'MCP server',
             'on' => 'On',

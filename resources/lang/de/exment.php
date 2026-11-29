@@ -5004,6 +5004,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
     ],
     'api' => [
+        'api_off_page' => 'Diese Website verwendet die API nicht. Setzen Sie in den Systemeinstellungen „API verwenden“ auf YES, um diese Seite zu nutzen.',
+        'api_off_link' => 'Systemeinstellungen öffnen',
         'mcp' => [
             'header' => 'MCP-Server',
             'on' => 'Ein',

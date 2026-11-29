@@ -385,6 +385,28 @@ class AdminScreensContentTest extends FeatureTestBase
         $this->assertArrayHasKey('script', (array) $options->json());
     }
 
+    /**
+     * While the API is off: the page says so, with the way to the system settings,
+     * instead of "no permission"; the other actions stay closed.
+     */
+    public function testApiSettingWhileTheApiIsOff(): void
+    {
+        $before = System::api_available();
+        try {
+            System::api_available(false);
+
+            $list = $this->open('api_setting');
+            $this->assertScreen($list, exmtrans('api.api_off_page'));
+            $list->assertSee('href="' . admin_url('system') . '"', false);
+            $list->assertDontSee(trans('admin.deny'));
+
+            // the form to add a client is not there
+            $this->assertStringNotContainsString('name="client_type"', $this->html($this->open('api_setting/create')));
+        } finally {
+            System::api_available($before);
+        }
+    }
+
     public function testApiSettingListsTheClients(): void
     {
         $list = $this->open('api_setting?per_page=100');
