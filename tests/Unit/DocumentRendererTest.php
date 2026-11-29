@@ -364,6 +364,17 @@ class DocumentRendererTest extends UnitTestBase
         $this->assertStringContainsString('件名&lt;b&gt;', $html);
     }
 
+    public function testANoteOfAnEmptyValueIsNotDrawn(): void
+    {
+        $definition = ['schema' => 1, 'table' => 'sales_quote', 'blocks' => [['type' => 'note', 'label' => 'NOTE-LABEL', 'value' => '@value.no_such_field']]];
+        $this->assertStringNotContainsString('NOTE-LABEL', DocumentRenderer::html($definition, $this->context($this->quoteRecord())));
+        // a text of its own: drawn with its label
+        $definition['blocks'][0] = ['type' => 'note', 'label' => 'NOTE-LABEL', 'text' => '以上'];
+        $html = DocumentRenderer::html($definition, $this->context($this->quoteRecord()));
+        $this->assertStringContainsString('NOTE-LABEL', $html);
+        $this->assertStringContainsString('以上', $html);
+    }
+
     public function testALongQuoteRepeatsTheHeaderOfTheLines(): void
     {
         $definition = $this->quote();
