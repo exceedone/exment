@@ -71,11 +71,23 @@ class SalesAmountsApiTest extends ApiTestBase
     }
 
     /**
+     * Laravel keeps the controller of a route after its first request, and the controller of the
+     * data takes its table when it is made: made again for each request of a test.
+     */
+    protected function freshControllers(): void
+    {
+        foreach (app('router')->getRoutes() as $route) {
+            $route->flushController();
+        }
+    }
+
+    /**
      * @param array<string, mixed> $body
      * @return array<string, mixed>
      */
     protected function create(string $token, string $table, array $body): array
     {
+        $this->freshControllers();
         $response = $this->withHeaders(['Authorization' => "Bearer $token"])
             ->post(admin_urls('api', 'data', $table), $body);
         $this->assertSame(201, $response->getStatusCode(), $table . ': ' . json_encode($body) . ' => ' . strval($response->getContent()));
@@ -115,16 +127,19 @@ class SalesAmountsApiTest extends ApiTestBase
         $this->assertSame(['subtotal' => 53739, 'tax' => 5308, 'total' => 59047], $this->invoice($invoice['id']));
 
         // changed and deleted through the API: the totals follow
+        $this->freshControllers();
         $this->withHeaders(['Authorization' => "Bearer $token"])
             ->put(admin_urls('api', 'data', 'sales_invoice_detail', $second['id']), ['value' => ['quantity' => 1]])
             ->assertStatus(200);
         $this->assertSame(['subtotal' => 51579, 'tax' => 5135, 'total' => 56714], $this->invoice($invoice['id']));
+        $this->freshControllers();
         $this->withHeaders(['Authorization' => "Bearer $token"])
             ->delete(admin_urls('api', 'data', 'sales_invoice_detail', $second['id']))
             ->assertStatus(204);
         $this->assertSame(['subtotal' => 50499, 'tax' => 5049, 'total' => 55548], $this->invoice($invoice['id']));
 
         // the total sent with the document is not kept either: it is the one of its lines
+        $this->freshControllers();
         $this->withHeaders(['Authorization' => "Bearer $token"])
             ->put(admin_urls('api', 'data', 'sales_invoice', $invoice['id']), ['value' => ['total' => 1, 'subject' => '保守（直した）']])
             ->assertStatus(200);
