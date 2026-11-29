@@ -78,7 +78,7 @@ class SalesAmountsApiTest extends ApiTestBase
     {
         $response = $this->withHeaders(['Authorization' => "Bearer $token"])
             ->post(admin_urls('api', 'data', $table), $body);
-        $this->assertSame(201, $response->getStatusCode(), $table . ': ' . strval($response->getContent()));
+        $this->assertSame(201, $response->getStatusCode(), $table . ': ' . json_encode($body) . ' => ' . strval($response->getContent()));
         return (array)json_decode(strval($response->getContent()), true);
     }
 
