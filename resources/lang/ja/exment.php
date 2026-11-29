@@ -7225,6 +7225,11 @@ IPアドレス: :ip
             'receipt_for' => '但し',
             'receipt_text' => '上記の金額を正に領収いたしました。',
             'note' => '備考',
+            'sum' => [
+                'subtotal' => '小計',
+                'tax' => '消費税',
+                'total' => '合計',
+            ],
             'line' => [
                 'no' => 'No.',
                 'name' => '品名',

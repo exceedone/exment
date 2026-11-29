@@ -7226,6 +7226,11 @@ If it was not you, change your password and tell the administrators.",
             'receipt_for' => 'For',
             'receipt_text' => 'Received the amount above with thanks.',
             'note' => 'Notes',
+            'sum' => [
+                'subtotal' => 'Subtotal',
+                'tax' => 'Tax',
+                'total' => 'Total',
+            ],
             'line' => [
                 'no' => 'No.',
                 'name' => 'Item',

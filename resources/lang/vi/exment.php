@@ -7197,6 +7197,11 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'receipt_for' => 'Nội dung',
             'receipt_text' => 'Đã nhận đủ số tiền trên.',
             'note' => 'Ghi chú',
+            'sum' => [
+                'subtotal' => 'Tạm tính',
+                'tax' => 'Thuế',
+                'total' => 'Tổng cộng',
+            ],
             'line' => [
                 'no' => 'STT',
                 'name' => 'Mặt hàng',

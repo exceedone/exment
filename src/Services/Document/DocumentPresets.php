@@ -37,12 +37,15 @@ class DocumentPresets
     ];
 
     protected const ISSUER_FIELDS = [
-        'quote' => ['logo', 'name', 'postal_code', 'address', 'tel', 'email'],
-        'order' => ['logo', 'name', 'postal_code', 'address', 'tel', 'email'],
-        'delivery' => ['logo', 'name', 'postal_code', 'address', 'tel', 'registration_number'],
-        'invoice' => ['logo', 'name', 'postal_code', 'address', 'tel', 'email', 'registration_number'],
-        'receipt' => ['logo', 'name', 'postal_code', 'address', 'tel', 'registration_number'],
+        'quote' => ['name', 'postal_code', 'address', 'tel', 'email'],
+        'order' => ['name', 'postal_code', 'address', 'tel', 'email'],
+        'delivery' => ['name', 'postal_code', 'address', 'tel', 'registration_number'],
+        'invoice' => ['name', 'postal_code', 'address', 'tel', 'email', 'registration_number'],
+        'receipt' => ['name', 'postal_code', 'address', 'tel', 'registration_number'],
     ];
+
+    /** the kinds whose seal is pressed over the name of the issuer, as a Japanese company seal is */
+    protected const SEAL_OVER_NAME = ['invoice', 'receipt'];
 
     /**
      * The definition of a layout of the kind for the table.
@@ -93,13 +96,19 @@ class DocumentPresets
             $left[] = ['type' => 'fields', 'items' => $fields];
         }
 
-        // the right: the issuer, and its seal
+        // the right: the issuer, and its seal (over the name on an invoice and a receipt)
         $right = [['type' => 'issuer', 'show' => self::ISSUER_FIELDS[$kind]]];
         if (boolval($options['seal'] ?? true)) {
-            $right[] = ['type' => 'seal', 'width_mm' => 18, 'align' => 'right'];
+            $right[] = in_array($kind, self::SEAL_OVER_NAME, true) && boolval($options['seal_over_name'] ?? true)
+                ? ['type' => 'seal', 'width_mm' => 18, 'overlap' => true, 'offset_x_mm' => 4, 'offset_y_mm' => 0, 'opacity' => 85]
+                : ['type' => 'seal', 'width_mm' => 18, 'align' => 'right'];
         }
 
-        $blocks = [['type' => 'title', 'text' => $title, 'size' => 'large']];
+        $blocks = [
+            // the logo of the issuer, at the top on the right (nothing when there is none)
+            ['type' => 'issuer', 'show' => ['logo'], 'align' => 'right'],
+            ['type' => 'title', 'text' => $title, 'size' => 'large'],
+        ];
         $blocks[] = $left === [] ? ['type' => 'two_columns', 'left' => [['type' => 'spacer', 'height_mm' => 1]], 'right' => $right]
             : ['type' => 'two_columns', 'left' => $left, 'right' => $right];
 
@@ -143,6 +152,15 @@ class DocumentPresets
             }
             $blocks[] = ['type' => 'items', 'source' => '@loop.' . $map['lines'], 'columns' => $columns];
             if ($hasTax && $kind !== 'receipt') {
+                // the subtotal, the tax and the total under the lines; the tax of each rate under them
+                $blocks[] = ['type' => 'two_columns',
+                    'left' => [['type' => 'spacer', 'height_mm' => 1]],
+                    'right' => [['type' => 'fields', 'items' => [
+                        ['label' => $t('sum.subtotal'), 'value' => '@tax.subtotal', 'format' => 'yen'],
+                        ['label' => $t('sum.tax'), 'value' => '@tax.tax', 'format' => 'yen'],
+                        ['label' => $t('sum.total'), 'value' => '@tax.total_with_tax', 'format' => 'yen'],
+                    ]]],
+                ];
                 $blocks[] = ['type' => 'tax_summary', 'source' => '@loop.' . $map['lines'], 'amount' => $row('line_amount'), 'rate' => $row('line_rate')];
             }
         }
@@ -179,13 +197,53 @@ class DocumentPresets
      */
     public static function createDraft(string $kind, string $table, array $map, ?string $name = null, array $options = [], ?LayoutColumns $columns = null): DocumentLayout
     {
-        $definition = static::definition($kind, $table, $map, $options);
+        $definition = static::definition($kind, $table, static::columnsThere($table, $map, $columns ?? new ExmentLayoutColumns()), $options);
         $title = strval(exmtrans("document_layout.presets.titles.{$kind}"));
         return DocumentLayouts::saveDraft([
             'name' => $name ?? $title,
             'button_label' => $title,
             'definition' => $definition,
         ], DocumentLayout::SOURCE_SCREEN, null, $columns);
+    }
+
+    /**
+     * The map without the columns the tables do not have: a sales pack of a site may lack the
+     * quantity, the unit or the unit price of its lines, and those parts are then not printed.
+     *
+     * @param array<string, mixed> $map
+     * @return array<string, mixed>
+     */
+    public static function columnsThere(string $table, array $map, LayoutColumns $columns): array
+    {
+        $there = function (string $owner, string $column) use ($columns): bool {
+            $parts = explode('.', $column, 2);
+            if (!$columns->columnExists($owner, $parts[0])) {
+                return false;
+            }
+            if (!isset($parts[1])) {
+                return true;
+            }
+            $target = $columns->selectTargetTable($owner, $parts[0]);
+            return $target !== null && $columns->columnExists($target, $parts[1]);
+        };
+        $lines = isset($map['lines']) && is_string($map['lines']) && $columns->isChildTable($table, $map['lines']) ? $map['lines'] : null;
+        $kept = [];
+        foreach ($map as $role => $column) {
+            if ($role === 'lines') {
+                if ($lines !== null) {
+                    $kept[$role] = $lines;
+                }
+            } elseif ($role === 'customer_lines') {
+                $kept[$role] = array_values(array_filter((array)$column, fn ($item) => is_string($item) && $there($table, $item)));
+            } elseif (in_array($role, self::LINE_ROLES, true)) {
+                if ($lines !== null && is_string($column) && $there($lines, $column)) {
+                    $kept[$role] = $column;
+                }
+            } elseif (is_string($column) && $there($table, $column)) {
+                $kept[$role] = $column;
+            }
+        }
+        return $kept;
     }
 
     /**
