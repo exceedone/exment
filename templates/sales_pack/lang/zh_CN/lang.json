@@ -45,6 +45,13 @@
                 {
                     "column_name": "note",
                     "column_view_name": "备注"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "来源",
+                    "options": {
+                        "select_item_valtext": "inquiry,咨询\nreferral,介绍\nevent,展会\nweb,网站\nother,其他"
+                    }
                 }
             ]
         },
@@ -117,6 +124,28 @@
                 {
                     "column_name": "detail",
                     "column_view_name": "详情"
+                },
+                {
+                    "column_name": "won_date",
+                    "column_view_name": "成交日期"
+                },
+                {
+                    "column_name": "lost_reason",
+                    "column_view_name": "丢单原因",
+                    "options": {
+                        "select_item_valtext": "price,价格\nfeature,功能\ntiming,时机\ncompetitor,竞争对手\nother,其他"
+                    }
+                },
+                {
+                    "column_name": "next_action_date",
+                    "column_view_name": "下次行动日期"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "来源",
+                    "options": {
+                        "select_item_valtext": "inquiry,咨询\nreferral,介绍\nevent,展会\nweb,网站\nother,其他"
+                    }
                 }
             ]
         },
@@ -183,6 +212,13 @@
                 {
                     "column_name": "amount",
                     "column_view_name": "金额"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "税率",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8%（减免）\n0,0%（免税）"
+                    }
                 }
             ]
         },
@@ -268,6 +304,17 @@
                 {
                     "column_name": "note",
                     "column_view_name": "内容"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "状态",
+                    "options": {
+                        "select_item_valtext": "planned,计划\ndone,已完成"
+                    }
+                },
+                {
+                    "column_name": "contact",
+                    "column_view_name": "对方联系人"
                 }
             ]
         }

@@ -38,7 +38,7 @@
             <p class="text-muted">{{ exmtrans('audit_report.none') }}</p>
         @else
             <div class="table-responsive">
-            <table class="table table-condensed table-striped">
+            <table class="table exm-wrap table-condensed table-striped">
                 <thead>
                     <tr>
                     @foreach($section['columns'] as $label)
@@ -81,7 +81,7 @@
             <p class="text-muted">{{ exmtrans('audit_report.none') }}</p>
         @else
         <div class="table-responsive">
-        <table class="table table-condensed table-striped">
+        <table class="table exm-wrap table-condensed table-striped">
             <thead>
                 <tr>
                     <th>{{ exmtrans('audit_report.made_at') }}</th>
@@ -138,8 +138,11 @@
                 </div>
             </div>
         </div>
-        <div class="box-footer">
-            <button type="submit" class="btn btn-primary pull-right">{{ trans('admin.save') }}</button>
+        <div class="box-footer d-flex">
+            <div class="col-md-2"></div>
+            <div class="col-md-8">
+                <div class="btn-group float-end"><button type="submit" class="btn btn-primary">{{ trans('admin.save') }}</button></div>
+            </div>
         </div>
     </form>
 </div>
