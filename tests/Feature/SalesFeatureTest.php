@@ -250,6 +250,60 @@ class SalesFeatureTest extends FeatureTestBase
         $this->assertSame('営業部のメニュー', Menu::query()->whereKey($menu->id)->value('title'));
     }
 
+    public function testASiteThatHadThePackGetsTheTablesOfTheDocumentsOnce(): void
+    {
+        $documents = FeaturePacks::ADDED_TABLES[Features::SALES]['7.3.2'];
+        FeaturePacks::turnOn(Features::SALES);
+        // installed now: the tables of the documents came with it
+        $this->assertContains('7.3.2', FeaturePacks::addedVersions(Features::SALES));
+        $this->assertSame([], FeaturePacks::addNewTables(Features::SALES));
+
+        // a site that installed the pack of 7.3.1: no table of the documents, no column that selects one
+        foreach (array_reverse($documents) as $name) {
+            CustomTable::getEloquent($name)?->delete();
+        }
+        CustomColumn::query()->where('custom_table_id', CustomTable::getEloquent('sales_quote_detail')->id)->whereIn('column_name', ['item', 'item_code', 'sort_no', 'line_type'])->get()->each->delete();
+        $settings = Features::settings();
+        $settings[FeaturePacks::ADDED] = [];
+        System::features($settings);
+        System::clearCache();
+        $group = RoleGroup::query()->where('role_group_name', 'sales_member_group')->firstOrFail();
+        $before = RoleGroupPermission::query()->where('role_group_id', $group->id)->count();
+
+        // the columns first (as the migration of 7.3.1 does): the one that selects the items waits for its table
+        $made = FeaturePacks::addMissingColumns(Features::SALES);
+        $this->assertNotContains('sales_quote_detail.item', $made);
+        $this->assertContains('sales_quote_detail.item_code', $made);
+
+        // the migration of 7.3.2: the tables, then the columns that select them
+        $this->assertEqualsCanonicalizing($documents, FeaturePacks::addNewTables(Features::SALES));
+        $this->assertSame(['sales_quote_detail.item'], FeaturePacks::addMissingColumns(Features::SALES));
+        System::clearCache();
+        $items = CustomTable::getEloquent('sales_item');
+        $this->assertNotNull($items);
+        $this->assertSame(strval($items->id), strval(CustomColumn::getEloquent('item', CustomTable::getEloquent('sales_quote_detail'))->getOption('select_target_table')));
+        $invoice = CustomTable::getEloquent('sales_invoice');
+        $this->assertNotNull($invoice);
+        $this->assertSame(11, CustomColumn::query()->where('custom_table_id', $invoice->id)->count());
+        $this->assertTrue($this->inForm('sales_invoice', 'sales_invoice_detail', 'unit_price'));
+        $parent = Menu::query()->where('menu_name', 'sales')->where('menu_type', 'parent_node')->firstOrFail();
+        $this->assertSame(strval($parent->id), strval(Menu::query()->where('menu_type', 'table')->where('menu_name', 'sales_invoice')->value('parent_id')));
+        $this->assertSame($before + count($documents), RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
+
+        // once: nothing again, and a table the site removes later does not come back
+        $this->assertSame([], FeaturePacks::addNewTables(Features::SALES));
+        CustomTable::getEloquent('sales_receipt')->delete();
+        System::clearCache();
+        $this->assertSame([], FeaturePacks::addNewTablesOfInstalled());
+        $this->assertNull(CustomTable::getEloquent('sales_receipt'));
+    }
+
+    public function testASiteWithoutThePackGetsNoTable(): void
+    {
+        $this->assertSame([], FeaturePacks::addNewTablesOfInstalled());
+        $this->assertNull(CustomTable::getEloquent('sales_invoice'));
+    }
+
     public function testAMissingTableIsMadeAgainAndTheRoleGroupThereGetsItsPermission(): void
     {
         FeaturePacks::turnOn(Features::SALES);
