@@ -153,6 +153,11 @@ class DataArchiveController extends AdminControllerBase
             // up to webMaxRows() in one request; more: the command on the server
             $archive = DataArchiver::archive($source, $before, intval($request->get('expected')), $this->userId(), DataArchiver::webMaxRows());
             admin_toastr(exmtrans('data_archive.archived', ['count' => number_format($archive->deleted_count)]));
+            // many rows deleted: the space stays in the table until it is compacted (ISS02989)
+            if (intval($archive->deleted_count) >= \Exceedone\Exment\Services\DbMaintenance\DbMaintenance::SUGGEST_AFTER_ROWS
+                && \Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\DbMaintenance\DbMaintenance::FEATURE)) {
+                admin_info(exmtrans('tuning.db.header'), exmtrans('tuning.db.suggest_after_archive', ['url' => admin_url('tuning') . '#tuning-db']));
+            }
             if ($archive->warning) {
                 admin_warning(exmtrans('data_archive.header'), strval($archive->message));
             }

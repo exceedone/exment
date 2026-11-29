@@ -5,6 +5,9 @@ namespace Exceedone\Exment\Controllers;
 use ExmentAdminCore\Admin\Layout\Content;
 use Exceedone\Exment\Enums\SystemRequireCalledType;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\DbMaintenance\DbMaintenance;
+use Exceedone\Exment\Services\DbMaintenance\DbMaintenanceException;
+use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\SystemRequire\SystemRequireList;
 use Exceedone\Exment\Services\SystemRequire\Tuning\AutoTuning;
 use Exceedone\Exment\Services\SystemRequire\Tuning\ConfigCacheTuning;
@@ -50,6 +53,8 @@ class TuningController extends AdminControllerBase
             'autoItems' => (new AutoTuning())->available(),
             // what it did last (at the setup or here)
             'autoLast' => AutoTuning::last(),
+            // the upkeep of the database (ISS02989), while its feature is on
+            'db' => static::dbData(),
         ]));
         return $content;
     }
@@ -80,6 +85,11 @@ class TuningController extends AdminControllerBase
                 admin_toastr(exmtrans('tuning.action_done'));
             }
             return redirect(admin_url('tuning'));
+        }
+
+        // the upkeep of the database (ISS02989)
+        if (in_array($action, ['db_analyze', 'db_optimize', 'db_plan'], true)) {
+            return $this->dbAction($request, $action);
         }
 
         // the search index of the chosen columns, added in the background (ISS02927)
@@ -119,5 +129,72 @@ class TuningController extends AdminControllerBase
 
         admin_toastr(exmtrans('tuning.action_done'));
         return redirect(admin_url('tuning'));
+    }
+
+    /**
+     * What the box of the upkeep of the database shows (null: the feature is off, or a database
+     * Exment has no upkeep for).
+     *
+     * @return array<string, mixed>|null
+     */
+    protected static function dbData(): ?array
+    {
+        if (!Features::allowed(DbMaintenance::FEATURE) || !DbMaintenance::supported()) {
+            return null;
+        }
+        try {
+            $tables = DbMaintenance::tables(30);
+        } catch (\Throwable $ex) {
+            \Log::warning('[Exment] the upkeep of the database: the tables: ' . $ex->getMessage());
+            return null;
+        }
+        return [
+            'driver' => DbMaintenance::driver(),
+            'tables' => $tables,
+            'unused' => DbMaintenance::unusedIndexes(),
+            'plan' => DbMaintenance::plan(),
+            'log' => array_slice(DbMaintenance::log(), 0, 10),
+            'diskFree' => DbMaintenance::diskFree(),
+            'backup' => DbMaintenance::recentBackup() !== null,
+            'backupDays' => DbMaintenance::BACKUP_DAYS,
+        ];
+    }
+
+    /**
+     * Refresh the statistics, compact a table, save the plan (system administrators, the feature on).
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    protected function dbAction(Request $request, string $action)
+    {
+        if (!Features::allowed(DbMaintenance::FEATURE)) {
+            abort(403);
+        }
+        $back = redirect(admin_url('tuning') . '#tuning-db');
+        $userId = \Exment::getUserId();
+        try {
+            if ($action === 'db_analyze') {
+                $done = DbMaintenance::analyze(array_values(array_map('strval', (array) $request->get('tables', []))), is_numeric($userId) ? intval($userId) : null);
+                admin_toastr(exmtrans('tuning.db.analyzed', ['count' => count($done)]));
+            } elseif ($action === 'db_optimize') {
+                // the page asks to confirm that the table is copied and locked a moment
+                if (!$request->boolean('understood')) {
+                    admin_toastr(exmtrans('tuning.db.errors.understood'), 'error');
+                    return $back;
+                }
+                $result = DbMaintenance::optimize(strval($request->get('table')), is_numeric($userId) ? intval($userId) : null, $request->boolean('without_backup'));
+                admin_toastr(exmtrans('tuning.db.optimized', ['table' => $result['table'], 'before' => DbMaintenance::mb($result['before']), 'after' => DbMaintenance::mb($result['after']), 'seconds' => $result['seconds']]));
+            } else {
+                $hour = $request->get('hour');
+                DbMaintenance::savePlan(is_numeric($hour) && intval($hour) >= 0 && intval($hour) <= 23 ? intval($hour) : null, array_values(array_map('strval', (array) $request->get('optimize', []))), $request->boolean('analyze'));
+                admin_toastr(exmtrans('tuning.db.plan_saved'));
+            }
+        } catch (DbMaintenanceException $ex) {
+            admin_toastr($ex->text(), 'error');
+        } catch (\Throwable $ex) {
+            \Log::error($ex);
+            admin_toastr(exmtrans('tuning.action_failed'), 'error');
+        }
+        return $back;
     }
 }

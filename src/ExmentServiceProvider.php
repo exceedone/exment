@@ -115,6 +115,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\LogDbCommand::class,
         \Exceedone\Exment\Console\TrashPurgeCommand::class,
         \Exceedone\Exment\Console\DataArchiveCommand::class,
+        \Exceedone\Exment\Console\DbMaintenanceCommand::class,
         \Exceedone\Exment\Console\PostalImportCommand::class,
         \Exceedone\Exment\Console\QueueHeartbeatCommand::class,
         \Exceedone\Exment\Console\TuningDataCommand::class,
@@ -765,6 +766,8 @@ class ExmentServiceProvider extends ServiceProvider
         $schedule->command('exment:audit-report')->dailyAt('04:10')->withoutOverlapping(60);
         // the counts of the data for the tuning page (ISS02927)
         $schedule->command('exment:tuning-data')->dailyAt('04:30')->withoutOverlapping(120);
+        // the upkeep of the database at the hour of its plan (ISS02989): nothing without a plan
+        $schedule->command('exment:db-maintenance scheduled')->hourlyAt(15)->withoutOverlapping(360);
         // the numbers of the page "Insights", after the counts of the data (ISS02964)
         $schedule->command('exment:insights')->dailyAt('04:50')->withoutOverlapping(120);
         // the postal code data of Japan Post (updated by Japan Post at the end of a month): imported
