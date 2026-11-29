@@ -4,11 +4,16 @@ namespace Exceedone\Exment\Services\DataArchive;
 
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\MenuType;
+use Exceedone\Exment\Enums\ShareTargetType;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\TemplateExportTarget;
+use Exceedone\Exment\Enums\ViewType;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomCopy;
+use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\DataArchive;
 use Exceedone\Exment\Model\Menu;
 use Exceedone\Exment\Model\Plugin;
@@ -121,19 +126,63 @@ class TableArchiver
         if (\Schema::hasTable('public_forms') && DB::table('public_forms')->whereIn('custom_form_id', $table->custom_forms()->pluck('id')->all())->exists()) {
             $warn[] = $t('public_form');
         }
-        $views = $table->custom_views()->withoutGlobalScope('showableViews')->pluck('id')->map(function ($id) {
-            return strval($id);
-        })->all();
-        if (count($views) > 0 && \Schema::hasTable('dashboard_boxes')) {
-            foreach (DB::table('dashboard_boxes')->get(['options']) as $box) {
-                $target = strval(array_get((array)json_decode(strval($box->options), true), 'target_view_id'));
-                if (in_array($target, $views, true)) {
-                    $warn[] = $t('dashboard');
-                    break;
-                }
-            }
+        if (static::onDashboards($table)) {
+            $warn[] = $t('dashboard');
         }
         return ['refuse' => array_values(array_unique($refuse)), 'warn' => array_values(array_unique($warn))];
+    }
+
+    /**
+     * Whether a box of a dashboard shows a view of the table.
+     */
+    protected static function onDashboards(CustomTable $table): bool
+    {
+        $views = CustomView::withoutGlobalScopes()->where('custom_table_id', $table->id)->pluck('id')->map(function ($id) {
+            return strval($id);
+        })->all();
+        if (count($views) === 0 || !\Schema::hasTable('dashboard_boxes')) {
+            return false;
+        }
+        foreach (DB::table('dashboard_boxes')->get(['options']) as $box) {
+            $target = strval(array_get((array)json_decode(strval($box->options), true), 'target_view_id'));
+            if (in_array($target, $views, true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * What the template of the table leaves out, kept in the manifest: the personal views (their
+     * definitions go into config.json with the others; here their owners and shares), the items of
+     * the menu, and whether dashboards show its views.
+     *
+     * @param array<string, mixed> $config the definition, the personal views are added to it
+     * @return array{user_views: array<int, array<string, mixed>>, menus: array<int, array<string, mixed>>, dashboard: bool}
+     */
+    protected static function extras(CustomTable $table, array &$config): array
+    {
+        $userViews = [];
+        $views = CustomView::withoutGlobalScopes()
+            ->with(['custom_view_columns', 'custom_view_filters', 'custom_view_sorts', 'custom_view_summaries', 'custom_view_grid_filters'])
+            ->where('custom_table_id', $table->id)->where('view_type', ViewType::USER)->orderBy('id')->get();
+        $items = (array)($config['custom_views'] ?? []);
+        foreach ($views as $view) {
+            $items[] = $view->getTemplateExportItems(false);
+            $shares = DB::table('data_share_authoritables')->where('parent_id', $view->id)->where('parent_type', ShareTargetType::VIEW()->toString())
+                ->get(['authoritable_type', 'authoritable_user_org_type', 'authoritable_target_id'])->map(function ($row) {
+                    return (array)$row;
+                })->all();
+            $userViews[] = ['suuid' => strval($view->suuid), 'name' => strval($view->view_view_name), 'user_id' => $view->created_user_id, 'shares' => $shares];
+        }
+        $config['custom_views'] = $items;
+
+        $menus = DB::table((new Menu())->getTable())->where('menu_type', MenuType::TABLE)->where('menu_target', $table->id)->orderBy('id')
+            ->get(['parent_id', 'order', 'title', 'icon', 'uri', 'menu_name', 'options'])->map(function ($row) {
+                return (array)$row;
+            })->all();
+
+        return ['user_views' => $userViews, 'menus' => $menus, 'dashboard' => static::onDashboards($table)];
     }
 
     // ============================================================ the archive
@@ -250,6 +299,7 @@ class TableArchiver
         $name = 'archive_' . $table->table_name;
         $config = TemplateExporter::getExportData($name, strval($table->table_view_name), '', $options);
         $lang = TemplateExporter::getExportData($name, strval($table->table_view_name), '', $options, true);
+        $extras = static::extras($table, $config);
         $locale = \App::getLocale();
         $configJson = strval(json_encode($config, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
         $langJson = strval(json_encode($lang, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
@@ -298,7 +348,7 @@ class TableArchiver
             'created_at' => DataArchiver::now()->format('Y-m-d H:i:s'), 'parts' => $parts, 'locale' => $locale,
             'definition' => ['config' => hash('sha256', $configJson), 'lang' => hash('sha256', $langJson)],
             'revisions' => ['name' => 'revisions.ndjson.gz', 'rows' => $revisionCount, 'sha256' => hash('sha256', $revisionsGz)],
-        ] + $belonging->close($zip);
+        ] + $extras + $belonging->close($zip);
         $zip->addFromString('manifest.json', strval(json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)));
         if (!$zip->close()) {
             throw new ArchiveException('write');
@@ -351,6 +401,7 @@ class TableArchiver
      */
     public static function restore(DataArchive $archive, ?int $userId = null): int
     {
+        static::$notes = [];
         $name = static::nameOf($archive->source);
         if (CustomTable::getEloquent($name) !== null) {
             throw new ArchiveException('table_exists', ['table' => $name]);
@@ -363,8 +414,11 @@ class TableArchiver
         $inserted = 0;
         try {
             // the definition: as a template is installed
-            DataArchiver::read($archive, null, function (\ZipArchive $zip, array $manifest) use ($work) {
+            /** @var array<string, mixed> $kept the manifest */
+            $kept = [];
+            DataArchiver::read($archive, null, function (\ZipArchive $zip, array $manifest) use ($work, &$kept) {
                 static::verify($zip, $manifest);
+                $kept = $manifest;
                 $locale = strval($manifest['locale'] ?? 'en');
                 $dir = $work . '/definition';
                 @mkdir($dir . '/lang/' . \App::getLocale(), 0700, true);
@@ -383,6 +437,7 @@ class TableArchiver
             if (!isset($table)) {
                 throw new ArchiveException('write');
             }
+            $notes = static::restoreExtras($table, $kept);
             $db = getDBTableName($table);
             /** @var array<int, array<string, mixed>> $chunk the rows read, put in by the reader */
             $chunk = [];
@@ -425,11 +480,87 @@ class TableArchiver
                     }
                 }
             });
-            $archive->update(['status' => DataArchive::STATUS_RESTORED, 'restored_count' => intval($archive->restored_count) + $inserted, 'custom_table_id' => $table->id]);
-            DataArchiver::event($archive, $archive->source, 'restore', $inserted, 'the table ' . $name, $userId);
+            static::$notes = $notes;
+            $message = count($notes) > 0 ? mb_substr(implode(' ', $notes), 0, 1000) : null;
+            $archive->update(['status' => DataArchive::STATUS_RESTORED, 'restored_count' => intval($archive->restored_count) + $inserted, 'custom_table_id' => $table->id, 'message' => $message]);
+            DataArchiver::event($archive, $archive->source, 'restore', $inserted, 'the table ' . $name . (isset($message) ? ': ' . $message : ''), $userId);
             return $inserted;
         } finally {
             ArchiveStore::removeDir($work);
         }
+    }
+
+    /**
+     * What the last restore made or could not make again (for the page).
+     *
+     * @var array<int, string>
+     */
+    public static $notes = [];
+
+    /**
+     * After the table is made again: its personal views back to their owners, a default form and
+     * view when none came back, the items of the menu, and the notice of the dashboards.
+     *
+     * @param array<string, mixed> $manifest
+     * @return array<int, string> what to tell
+     */
+    protected static function restoreExtras(CustomTable $table, array $manifest): array
+    {
+        $notes = [];
+        $t = function (string $key, array $values = []): string {
+            return strval(exmtrans('data_archive.whole_notes.' . $key, $values));
+        };
+
+        // the personal views: the import made them as the one who restores; give them back
+        $users = getDBTableName(CustomTable::getEloquent(SystemTableName::USER));
+        foreach ((array)($manifest['user_views'] ?? []) as $kept) {
+            $view = CustomView::withoutGlobalScopes()->where('custom_table_id', $table->id)->where('suuid', strval($kept['suuid'] ?? ''))->first();
+            if (!isset($view)) {
+                continue;
+            }
+            $owner = $kept['user_id'] ?? null;
+            if (!isset($owner) || !DB::table($users)->where('id', $owner)->whereNull('deleted_at')->exists()) {
+                $view->delete();
+                $notes[] = $t('view_owner_missing', ['view' => strval($kept['name'] ?? $view->view_view_name)]);
+                continue;
+            }
+            DB::table('custom_views')->where('id', $view->id)->update(['view_type' => ViewType::USER, 'created_user_id' => $owner, 'updated_user_id' => $owner]);
+            $type = ShareTargetType::VIEW()->toString();
+            DB::table('data_share_authoritables')->where('parent_id', $view->id)->where('parent_type', $type)->delete();
+            foreach ((array)($kept['shares'] ?? []) as $share) {
+                DB::table('data_share_authoritables')->insert(['parent_id' => $view->id, 'parent_type' => $type, 'created_at' => DataArchiver::now(), 'updated_at' => DataArchiver::now()] + array_intersect_key((array)$share, array_flip(['authoritable_type', 'authoritable_user_org_type', 'authoritable_target_id'])));
+            }
+        }
+
+        // nothing came back to enter or to list the rows: the defaults, as the screen makes them
+        if ($table->custom_forms()->count() === 0) {
+            CustomForm::getDefault($table);
+            $notes[] = $t('default_form');
+        }
+        if (CustomView::withoutGlobalScopes()->where('custom_table_id', $table->id)->count() === 0) {
+            CustomView::getAllData($table);
+            $notes[] = $t('default_view');
+        }
+
+        // the items of the menu, with the new id of the table
+        $menuTable = (new Menu())->getTable();
+        foreach ((array)($manifest['menus'] ?? []) as $menu) {
+            $menu = (array)$menu;
+            $parent = intval($menu['parent_id'] ?? 0);
+            $top = $parent !== 0 && !DB::table($menuTable)->where('id', $parent)->exists();
+            DB::table($menuTable)->insert([
+                'parent_id' => $top ? 0 : $parent, 'order' => intval($menu['order'] ?? 0),
+                'title' => $menu['title'] ?? $table->table_view_name, 'icon' => $menu['icon'] ?? null, 'uri' => $menu['uri'] ?? $table->table_name,
+                'menu_type' => MenuType::TABLE, 'menu_name' => $menu['menu_name'] ?? $table->table_name, 'menu_target' => $table->id,
+                'options' => $menu['options'] ?? null, 'created_at' => DataArchiver::now(), 'updated_at' => DataArchiver::now(),
+            ]);
+            $notes[] = $t($top ? 'menu_top' : 'menu_back');
+        }
+
+        if (boolval($manifest['dashboard'] ?? false)) {
+            $notes[] = $t('dashboard');
+        }
+        \Exceedone\Exment\Model\System::clearCache();
+        return array_values(array_unique($notes));
     }
 }

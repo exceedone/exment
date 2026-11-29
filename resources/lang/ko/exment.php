@@ -6102,6 +6102,14 @@ IP 주소: :ip
         'whole_run' => '아카이브하고 테이블을 삭제',
         'whole_archived' => '테이블을 아카이브하고 삭제했습니다(데이터 :count 건).',
         'whole_from_insights' => '아카이브',
+        'whole_notes' => [
+            'default_form' => '폼이 돌아오지 않아 기본 폼을 만들었습니다.',
+            'default_view' => '뷰가 돌아오지 않아 기본 뷰를 만들었습니다.',
+            'view_owner_missing' => '개인 뷰 ":view"은(는) 소유자가 더 이상 없어 되돌리지 않았습니다.',
+            'menu_back' => '메뉴 항목을 원래 위치로 되돌렸습니다.',
+            'menu_top' => '메뉴 항목을 되돌렸습니다. 원래의 상위 항목이 없어 맨 위에 두었습니다.',
+            'dashboard' => '이 테이블의 뷰를 표시하던 대시보드는 뷰의 ID가 바뀌었으므로 다시 설정하세요.',
+        ],
         'depends' => [
             'system' => '시스템 테이블입니다.',
             'relation' => '테이블 ":table"와(과) 관계가 있습니다.',

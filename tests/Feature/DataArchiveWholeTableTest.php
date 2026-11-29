@@ -3,11 +3,19 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\ConditionType;
+use Exceedone\Exment\Enums\MenuType;
+use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Enums\RelationType;
+use Exceedone\Exment\Enums\ShareTargetType;
 use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Enums\ViewKindType;
+use Exceedone\Exment\Enums\ViewType;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomView;
+use Exceedone\Exment\Model\CustomViewColumn;
 use Exceedone\Exment\Model\DataArchive;
 use Exceedone\Exment\Model\DataArchiveEvent;
 use Exceedone\Exment\Model\LoginUser;
@@ -35,6 +43,7 @@ class DataArchiveWholeTableTest extends FeatureTestBase
     protected const TABLE = 'zz_iss2970_whole';
     protected const OTHER = 'zz_iss2970_other';
     protected const DIR = 'iss2970_whole_test';
+    protected const PARENT_MENU = 'zz_iss2970_parent';
 
     protected function setUp(): void
     {
@@ -81,6 +90,8 @@ class DataArchiveWholeTableTest extends FeatureTestBase
             $comment = CustomTable::getEloquent(SystemTableName::COMMENT);
             DB::table(getDBTableName($comment))->where('parent_type', $name)->delete();
         }
+        Menu::query()->where('menu_name', static::PARENT_MENU)->delete();
+        TableArchiver::$notes = [];
         try {
             TableRows::disk()->deleteDirectory(static::DIR);
         } catch (\Throwable $e) {
@@ -228,6 +239,114 @@ class DataArchiveWholeTableTest extends FeatureTestBase
             return (array)$row;
         })->all());
         $this->assertSame(DataArchive::STATUS_RESTORED, $archive->refresh()->status);
+    }
+
+    /**
+     * A personal view of $table, owned by $owner (the id of a row of the users), shared with them.
+     */
+    protected function personalView(CustomTable $table, string $name, int $owner): CustomView
+    {
+        $view = new CustomView();
+        $view->forceFill([
+            'custom_table_id' => $table->id, 'view_view_name' => $name, 'view_type' => ViewType::USER, 'view_kind_type' => ViewKindType::DEFAULT,
+        ])->save();
+        $column = new CustomViewColumn();
+        $column->forceFill([
+            'custom_view_id' => $view->id, 'view_column_type' => ConditionType::COLUMN, 'view_column_table_id' => $table->id,
+            'view_column_target_id' => CustomColumn::getEloquent('title', $table)->id, 'order' => 1,
+        ])->save();
+        DB::table('custom_views')->where('id', $view->id)->update(['created_user_id' => $owner]);
+        DB::table('data_share_authoritables')->where('parent_id', $view->id)->where('parent_type', ShareTargetType::VIEW()->toString())->delete();
+        DB::table('data_share_authoritables')->insert([
+            'parent_id' => $view->id, 'parent_type' => ShareTargetType::VIEW()->toString(), 'authoritable_type' => Permission::DATA_SHARE_EDIT,
+            'authoritable_user_org_type' => SystemTableName::USER, 'authoritable_target_id' => $owner,
+        ]);
+        return $view;
+    }
+
+    public function testTheTableCanBeUsedAsBeforeAfterARestore(): void
+    {
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $table = $this->makeTable(static::TABLE);
+        $ids = $this->rows($table);
+        $user1 = intval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user_id);
+        $this->personalView($table, 'mine of user1', $user1);
+        $this->personalView($table, 'of a user gone', 999999);
+        $parent = Menu::create(['parent_id' => 0, 'order' => 90, 'title' => 'iss2970 parent', 'menu_type' => MenuType::PARENT_NODE, 'menu_name' => static::PARENT_MENU, 'uri' => '#']);
+        Menu::create(['parent_id' => $parent->id, 'order' => 3, 'title' => 'whole table menu', 'icon' => 'fa-table', 'uri' => static::TABLE, 'menu_type' => MenuType::TABLE, 'menu_name' => static::TABLE, 'menu_target' => $table->id]);
+        $oldId = intval($table->id);
+        System::clearCache();
+
+        $archive = TableArchiver::archive($table, 2, 1);
+        System::clearCache();
+        $this->assertSame(0, Menu::query()->where('menu_type', MenuType::TABLE)->where('menu_target', $oldId)->count());
+
+        $this->assertSame(2, DataArchiver::restore($archive, 1));
+        System::clearCache();
+        System::clearRequestSession();
+        $back = CustomTable::getEloquent(static::TABLE);
+        $this->assertNotNull($back);
+        $this->assertNotSame($oldId, intval($back->id));
+
+        // the menu item is back under its parent, pointing at the new table
+        $menu = Menu::query()->where('menu_type', MenuType::TABLE)->where('menu_name', static::TABLE)->firstOrFail();
+        $this->assertSame(intval($back->id), intval($menu->menu_target));
+        $this->assertSame(intval($parent->id), intval($menu->parent_id));
+        $this->assertSame('whole table menu', $menu->title);
+
+        // the personal view is back with its owner and its share; the one whose owner is gone is not
+        $mine = CustomView::withoutGlobalScopes()->where('custom_table_id', $back->id)->where('view_view_name', 'mine of user1')->firstOrFail();
+        $this->assertSame(strval(ViewType::USER), strval($mine->view_type));
+        $this->assertSame($user1, intval($mine->created_user_id));
+        $this->assertSame(1, $mine->custom_view_columns()->count());
+        $this->assertSame([$user1], DB::table('data_share_authoritables')->where('parent_id', $mine->id)->where('parent_type', ShareTargetType::VIEW()->toString())->pluck('authoritable_target_id')->map(function ($id) {
+            return intval($id);
+        })->all());
+        $this->assertFalse(CustomView::withoutGlobalScopes()->where('custom_table_id', $back->id)->where('view_view_name', 'of a user gone')->exists());
+
+        // told: the menu and the view that did not come back; no default was needed
+        $notes = implode(' ', TableArchiver::$notes);
+        $this->assertStringContainsString(strval(exmtrans('data_archive.whole_notes.menu_back')), $notes);
+        $this->assertStringContainsString(strval(exmtrans('data_archive.whole_notes.view_owner_missing', ['view' => 'of a user gone'])), $notes);
+        $this->assertStringNotContainsString(strval(exmtrans('data_archive.whole_notes.default_form')), $notes);
+        $this->assertSame($notes, strval($archive->refresh()->message));
+
+        // the form opens and the list shows the rows
+        $this->get(admin_url('data/' . static::TABLE . '/create'), $ajax)->assertOk();
+        $this->get(admin_url('data/' . static::TABLE), $ajax)->assertOk()->assertSee('first')->assertSee('second');
+        $this->get(admin_url('data/' . static::TABLE . '/' . $ids[0]), $ajax)->assertOk()->assertSee('first');
+    }
+
+    public function testAFormAndAViewAreMadeWhenNoneCameBack(): void
+    {
+        $table = $this->makeTable(static::TABLE);
+        $this->rows($table);
+        foreach ($table->custom_forms()->get() as $form) {
+            $form->delete();
+        }
+        foreach (CustomView::withoutGlobalScopes()->where('custom_table_id', $table->id)->get() as $view) {
+            $view->delete();
+        }
+        System::clearCache();
+        $this->assertSame(0, $table->custom_forms()->count());
+
+        $archive = TableArchiver::archive($table, 2, 1);
+        System::clearCache();
+        $this->assertSame(2, DataArchiver::restore($archive, 1));
+        System::clearCache();
+        System::clearRequestSession();
+        $back = CustomTable::getEloquent(static::TABLE);
+        $this->assertGreaterThan(0, $back->custom_forms()->count());
+        $this->assertGreaterThan(0, CustomView::withoutGlobalScopes()->where('custom_table_id', $back->id)->count());
+        $message = strval($archive->refresh()->message);
+        $this->assertStringContainsString(strval(exmtrans('data_archive.whole_notes.default_form')), $message);
+        $this->assertStringContainsString(strval(exmtrans('data_archive.whole_notes.default_view')), $message);
+        $this->assertStringContainsString(strval(exmtrans('data_archive.whole_notes.default_form')), strval(DataArchiveEvent::query()->where('data_archive_id', $archive->id)->where('action', 'restore')->value('detail')));
+
+        // the page tells it too
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->get(admin_url('data/' . static::TABLE . '/create'), $ajax)->assertOk();
+        $this->get(admin_url('data/' . static::TABLE), $ajax)->assertOk()->assertSee('second');
     }
 
     public function testARelationOrASelectingColumnIsRefused(): void

@@ -6102,6 +6102,14 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'whole_run' => 'Lưu trữ và xóa bảng',
         'whole_archived' => 'Đã lưu trữ và xóa bảng (:count dòng).',
         'whole_from_insights' => 'Lưu trữ',
+        'whole_notes' => [
+            'default_form' => 'Không có biểu mẫu nào được khôi phục, nên đã tạo biểu mẫu mặc định.',
+            'default_view' => 'Không có chế độ xem nào được khôi phục, nên đã tạo chế độ xem mặc định.',
+            'view_owner_missing' => 'Chế độ xem cá nhân ":view" không được khôi phục vì người sở hữu không còn nữa.',
+            'menu_back' => 'Đã đưa mục menu về chỗ cũ.',
+            'menu_top' => 'Đã đưa mục menu trở lại ở trên cùng vì mục cha không còn nữa.',
+            'dashboard' => 'Các bảng điều khiển hiển thị chế độ xem của bảng này cần được thiết lập lại vì ID của chế độ xem đã thay đổi.',
+        ],
         'depends' => [
             'system' => 'Đây là bảng hệ thống.',
             'relation' => 'Có quan hệ với bảng ":table".',

@@ -345,6 +345,10 @@ class DataArchiveController extends AdminControllerBase
         try {
             $count = DataArchiver::restore($archive, $this->userId(), $only);
             admin_toastr(exmtrans('data_archive.restored', ['count' => number_format($count)]));
+            // a whole table: what was made again by default, or could not come back
+            if (TableArchiver::is($archive->source) && count(TableArchiver::$notes) > 0) {
+                admin_warning(exmtrans('data_archive.header'), implode(' ', array_map('esc_html', TableArchiver::$notes)));
+            }
             if (isset($only)) {
                 return redirect()->to(admin_url('data_archive') . '?tab=search&archive=' . $archive->id);
             }

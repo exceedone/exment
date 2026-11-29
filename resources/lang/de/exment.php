@@ -6102,6 +6102,14 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'whole_run' => 'Archivieren und die Tabelle löschen',
         'whole_archived' => 'Die Tabelle wurde archiviert und gelöscht (:count Zeilen).',
         'whole_from_insights' => 'Archivieren',
+        'whole_notes' => [
+            'default_form' => 'Es kam kein Formular zurück, daher wurde das Standardformular erstellt.',
+            'default_view' => 'Es kam keine Ansicht zurück, daher wurde die Standardansicht erstellt.',
+            'view_owner_missing' => 'Die persönliche Ansicht „:view“ wurde nicht wiederhergestellt: Ihr Besitzer ist nicht mehr vorhanden.',
+            'menu_back' => 'Der Menüeintrag wurde an seinen Platz zurückgesetzt.',
+            'menu_top' => 'Der Menüeintrag wurde oben eingefügt: Sein übergeordneter Eintrag ist nicht mehr vorhanden.',
+            'dashboard' => 'Die Dashboards, die Ansichten dieser Tabelle zeigten, müssen neu eingerichtet werden: Die Ansichten haben neue IDs.',
+        ],
         'depends' => [
             'system' => 'Es ist eine Systemtabelle.',
             'relation' => 'Sie hat eine Beziehung zur Tabelle „:table“.',

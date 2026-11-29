@@ -6102,6 +6102,14 @@ IP 地址: :ip
         'whole_run' => '归档并删除表',
         'whole_archived' => '已归档并删除该表（数据 :count 件）。',
         'whole_from_insights' => '归档',
+        'whole_notes' => [
+            'default_form' => '没有还原任何表单，因此创建了默认表单。',
+            'default_view' => '没有还原任何视图，因此创建了默认视图。',
+            'view_owner_missing' => '个人视图“:view”未还原：其所有者已不存在。',
+            'menu_back' => '已将菜单项放回原处。',
+            'menu_top' => '已还原菜单项，并放在最上方：其上级项目已不存在。',
+            'dashboard' => '显示此表视图的仪表板需要重新设置：视图的 ID 已改变。',
+        ],
         'depends' => [
             'system' => '这是系统表。',
             'relation' => '与表“:table”有关联。',
