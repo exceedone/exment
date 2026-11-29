@@ -30,7 +30,7 @@
         </form>
         <p class="text-muted small">{{ exmtrans('browser_log.help', ['days' => $retention ?? '-']) }}</p>
         <div class="table-responsive">
-        <table class="table table-condensed table-striped">
+        <table class="table exm-wrap table-condensed table-striped">
             <thead>
                 <tr>
                     <th>{{ exmtrans('log_management.column.datetime') }}</th>

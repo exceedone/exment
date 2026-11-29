@@ -13,7 +13,7 @@
         <h3 class="box-title">{{ exmtrans('log_management.types_header') }}</h3>
     </div>
     <div class="box-body table-responsive">
-        <table class="table table-condensed">
+        <table class="table exm-wrap table-condensed">
             <thead>
                 <tr>
                     <th>{{ exmtrans('log_management.column.type') }}</th>
@@ -199,7 +199,7 @@
         </form>
         <p class="text-muted small">{{ exmtrans('log_management.logins_help', ['count' => $pageRows]) }}</p>
         <div class="table-responsive">
-        <table class="table table-condensed table-striped">
+        <table class="table exm-wrap table-condensed table-striped">
             <thead>
                 <tr>
                     <th>{{ exmtrans('log_management.column.datetime') }}</th>
@@ -239,7 +239,7 @@
     </div>
     <div class="box-body">
         <p class="text-muted small">{{ exmtrans('log_management.files_help') }}</p>
-        <table class="table table-condensed">
+        <table class="table exm-wrap table-condensed">
             <tbody>
             @forelse($files as $file)
                 <tr>
@@ -263,7 +263,7 @@
     </div>
     <div class="box-body">
         <p class="text-muted small">{{ exmtrans('log_management.archive.help') }}</p>
-        <table class="table table-condensed">
+        <table class="table exm-wrap table-condensed">
             <tbody>
             @forelse($archives as $path => $archive)
                 <tr>
