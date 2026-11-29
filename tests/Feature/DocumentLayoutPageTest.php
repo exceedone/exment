@@ -131,7 +131,8 @@ class DocumentLayoutPageTest extends FeatureTestBase
 
         // a right one, as the page sends it
         $definition = $layout->definitionArray();
-        $definition['blocks'][0]['text'] = '請求書（控）';
+        $title = array_search('title', array_column($definition['blocks'], 'type'), true);
+        $definition['blocks'][$title]['text'] = '請求書（控）';
         $this->post(admin_urls('document_layout', $layout->id), [
             'name' => '請求書（控）', 'button_label' => '控え', 'definition' => strval(json_encode($definition, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)),
         ])->assertRedirect(admin_urls('document_layout', $layout->id, 'edit'));
