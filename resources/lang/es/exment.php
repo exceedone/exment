@@ -5001,6 +5001,8 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         ],
     ],
     'api' => [
+        'api_off_page' => 'Este sitio no usa la API. Ponga «Usar API» en YES en la configuración del sistema para usar esta página.',
+        'api_off_link' => 'Abrir la configuración del sistema',
         'mcp' => [
             'header' => 'Servidor MCP',
             'on' => 'Activado',

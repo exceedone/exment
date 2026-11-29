@@ -5001,6 +5001,8 @@ IP 地址: :ip
         ],
     ],
     'api' => [
+        'api_off_page' => '本站点设置为不使用 API。在系统设置中将“使用 API”设为 YES 后即可使用此页面。',
+        'api_off_link' => '打开系统设置',
         'mcp' => [
             'header' => 'MCP 服务器',
             'on' => '开',
