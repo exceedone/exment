@@ -835,8 +835,9 @@ class Restore
         if (is_null($path)) {
             return;
         }
+        // read only: closing an archive without entries (a file of 0 bytes) would delete it
         $zip = new \ZipArchive();
-        if ($zip->open($path) !== true) {
+        if ($zip->open($path, \ZipArchive::RDONLY) !== true) {
             return;
         }
         try {

@@ -143,8 +143,10 @@ class RestoreNewerVersionTest extends UnitTestBase
             Restore::refuseNewerBackupFile($name, true);
             Restore::refuseNewerBackupFile(null, true);
             Restore::refuseNewerBackupFile('restore_newer_version_not_there.zip', true);
-            // none of them threw
-            $this->addToAssertionCount(1);
+            // a file of 0 bytes is kept (the restore then says it is empty)
+            $disk->put($name, '');
+            Restore::refuseNewerBackupFile($name, true);
+            $this->assertTrue($disk->exists($name), 'the check does not delete an empty file');
         } finally {
             $disk->delete($name);
         }
