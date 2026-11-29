@@ -23,7 +23,7 @@ class SystemConfirmDialogsTest extends UnitTestBase
     {
         return [
             'maintenance' => ['resources/views/maintenance/index.blade.php', 2, 2],
-            'data archive' => ['resources/views/data_archive/index.blade.php', 3, 2],
+            'data archive' => ['resources/views/data_archive/index.blade.php', 4, 2],
             'mail queue' => ['resources/views/mail_queue/index.blade.php', 4, 1],
             'scheduled jobs' => ['resources/views/scheduled_jobs/index.blade.php', 1, 0],
             'data maintenance' => ['resources/views/data_maintenance/index.blade.php', 1, 1],

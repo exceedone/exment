@@ -327,7 +327,7 @@
             <p class="small text-muted">{{ exmtrans('data_archive.search_help') }}</p>
             @if(isset($search['error']))<p class="text-danger">{{ $search['error'] }}</p>@endif
             <form method="post" action="{{ admin_urls('data_archive', $search['archive']->id, 'restore') }}"
-                onsubmit="return confirm({{ json_encode(exmtrans('data_archive.confirm_restore_chosen')) }});">
+                data-exment-confirm="{{ exmtrans('data_archive.confirm_restore_chosen') }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}">
                 {{ csrf_field() }}
                 <div class="table-responsive">
                 <table class="table table-condensed table-striped">
