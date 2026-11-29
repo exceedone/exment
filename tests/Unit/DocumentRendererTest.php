@@ -352,6 +352,18 @@ class DocumentRendererTest extends UnitTestBase
         $this->assertRenderRefused('seal_denied', $definition, $this->context($this->quoteRecord(), false));
     }
 
+    public function testTheFieldsWithLines(): void
+    {
+        $definition = ['schema' => 1, 'table' => 'sales_quote', 'blocks' => [['type' => 'fields', 'items' => [['label' => '件名<b>', 'value' => '@value.quote_title']]]]];
+        $plain = DocumentRenderer::html($definition, $this->context($this->quoteRecord()));
+        $this->assertStringContainsString('<table cellpadding="2">', $plain);
+        $definition['blocks'][0]['border'] = true;
+        $html = DocumentRenderer::html($definition, $this->context($this->quoteRecord()));
+        $this->assertStringContainsString('<table border="0.5" cellpadding="3">', $html);
+        $this->assertStringContainsString('align="right"', $html);
+        $this->assertStringContainsString('件名&lt;b&gt;', $html);
+    }
+
     public function testALongQuoteRepeatsTheHeaderOfTheLines(): void
     {
         $definition = $this->quote();
