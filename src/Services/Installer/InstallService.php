@@ -41,6 +41,12 @@ class InstallService
             return $response;
         }
 
+        // the first setup waits for the setup token too, when the server asks for one (SetupToken):
+        // nothing of it is shown or saved before the token is given, by a GET or by a POST
+        if ($status == InitializeStatus::INITIALIZE && !SetupToken::passed()) {
+            return (new SetupTokenForm())->index();
+        }
+
         $form = static::getForm($status);
 
         return $form->index();
@@ -59,6 +65,12 @@ class InstallService
 
         if (($response = static::redirect($status)) instanceof \Illuminate\Http\RedirectResponse) {
             return $response;
+        }
+
+        // the first setup waits for the setup token too, when the server asks for one (SetupToken):
+        // nothing of it is shown or saved before the token is given, by a GET or by a POST
+        if ($status == InitializeStatus::INITIALIZE && !SetupToken::passed()) {
+            return (new SetupTokenForm())->post();
         }
 
         $form = static::getForm($status);

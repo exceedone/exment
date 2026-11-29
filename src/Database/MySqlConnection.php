@@ -300,6 +300,13 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
 
         // backup each table
         foreach ($tables as $name) {
+            // the rows of the data imported again from elsewhere are left out (the definition is in it)
+            if (!\Exceedone\Exment\Services\BackupRestore\Backup::backsUpData(strval($name))) {
+                if (isset($progress)) {
+                    $progress(['total' => $total, 'table' => $name, 'exit_code' => 0, 'rows' => 0, 'path' => null]);
+                }
+                continue;
+            }
             if (stripos($name, 'exm__') === 0) {
                 // backup table data which has virtual column
                 $rows = $this->backupTable($tempDir, $name);

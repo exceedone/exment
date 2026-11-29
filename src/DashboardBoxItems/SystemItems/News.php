@@ -216,8 +216,7 @@ class News
             $this->items = static::filterItems(is_array($items) ? $items : [], (int)$query['per_page'], (int)$query['page'], (int)$query['categories']);
         } catch (\Exception $ex) {
             // the server cannot reach exment.net (a closed network, DNS): one line in the log, not a stack trace each time
-            $this->couldNotRead(get_class($ex) . ': ' . strtok($ex->getMessage(), "
-"));
+            $this->couldNotRead(get_class($ex) . ': ' . strtok($ex->getMessage(), "\n"));
         }
     }
 
