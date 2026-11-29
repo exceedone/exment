@@ -107,7 +107,7 @@ class UnsavedDocumentTest extends FeatureTestBase
         ];
     }
 
-    protected function count(string $table): int
+    protected function rowsOf(string $table): int
     {
         return CustomTable::getEloquent($table)?->getValueQuery()->withTrashed()->count() ?? -1;
     }
@@ -115,8 +115,8 @@ class UnsavedDocumentTest extends FeatureTestBase
     public function testTheValuesOfTheScreenAreDrawnAndNothingIsSaved(): void
     {
         $layout = $this->layout();
-        $parents = $this->count(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
-        $children = $this->count(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
+        $parents = $this->rowsOf(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $children = $this->rowsOf(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
 
         $json = $this->postJson($this->url($layout), $this->body())->assertStatus(200)->assertJson(['result' => true])->json();
         $html = strval($json['html'] ?? '');
@@ -133,8 +133,8 @@ class UnsavedDocumentTest extends FeatureTestBase
         $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
         $this->assertStringStartsWith('%PDF-', strval($response->getContent()));
 
-        $this->assertSame($parents, $this->count(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE));
-        $this->assertSame($children, $this->count(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE));
+        $this->assertSame($parents, $this->rowsOf(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE));
+        $this->assertSame($children, $this->rowsOf(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE));
     }
 
     public function testARecordSavedIsChangedInThePreviewOnly(): void
