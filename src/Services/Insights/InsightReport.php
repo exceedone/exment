@@ -115,8 +115,9 @@ class InsightReport
         InsightDaily::query()->where('date', '>=', $this->from->format('Y-m-d'))->where('date', '<=', $this->to->format('Y-m-d'))
             // never the numbers of one user (My insights)
             ->whereNotIn('metric', Insights::USER_METRICS)
-            ->get()->each(function (InsightDaily $row) use (&$rows) {
-                $rows[$row->date->format('Y-m-d')][$row->metric][$row->key] = intval($row->value);
+            // plain rows, not models: a long period has many (the rows of each table, each day)
+            ->toBase()->get(['date', 'metric', 'key', 'value'])->each(function ($row) use (&$rows) {
+                $rows[substr(strval($row->date), 0, 10)][strval($row->metric)][strval($row->key)] = intval($row->value);
             });
         if ($this->includesToday()) {
             $today = Insights::now()->format('Y-m-d');
