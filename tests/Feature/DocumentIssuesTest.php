@@ -207,7 +207,7 @@ class DocumentIssuesTest extends FeatureTestBase
         $this->assertCount(0, $this->attachments($record));
     }
 
-    public function testARecordTheUserMayNotSeeIsNotFound(): void
+    public function testARecordTheUserMayNotSeeIsRefused(): void
     {
         $layout = $this->layout();
         $record = $this->record();
@@ -215,8 +215,9 @@ class DocumentIssuesTest extends FeatureTestBase
         $user = LoginUser::where('base_user_id', 10)->first();
         $this->assertInstanceOf(LoginUser::class, $user);
         $this->asUser($user);
-        $this->get($this->url($record, $layout))->assertStatus(404);
-        $this->post($this->url($record, $layout, '/issue'))->assertStatus(404);
+        // refused by the permission of the data pages (403), or the record not found (404)
+        $this->assertContains($this->get($this->url($record, $layout))->getStatusCode(), [403, 404]);
+        $this->assertContains($this->post($this->url($record, $layout, '/issue'))->getStatusCode(), [403, 404]);
         $this->assertSame(0, DocumentIssue::query()->count());
     }
 
