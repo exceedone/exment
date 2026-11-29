@@ -99,6 +99,13 @@ class DocumentLayoutSchema
             'issuer' => ['type' => 'code'],
             'width_mm' => ['type' => 'int', 'min' => 5, 'max' => 50],
             'align' => ['type' => 'enum', 'values' => self::ALIGNS],
+            // over the text of its row (the name of the issuer), as a real seal is: drawn after the
+            // text, a little transparent, at offset_x_mm from the right edge of its column and
+            // offset_y_mm from the top of its row (in the PDF; the HTML shows it in its place)
+            'overlap' => ['type' => 'bool'],
+            'offset_x_mm' => ['type' => 'int', 'min' => 0, 'max' => 100],
+            'offset_y_mm' => ['type' => 'int', 'min' => 0, 'max' => 100],
+            'opacity' => ['type' => 'int', 'min' => 20, 'max' => 100],
         ],
         'addressee' => [
             'name' => ['type' => 'ref', 'context' => 'value', 'required' => true],
