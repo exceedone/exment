@@ -152,6 +152,42 @@ class InsightsTest extends FeatureTestBase
         $this->assertEquals(['hooks.example.com' => 1], $this->kept('webhook_failed', $day->copy()->addDay()->format('Y-m-d')));
     }
 
+    /**
+     * The keys the same once kept (two long paths the same in the first 191 characters, two keys
+     * different only in the case) are one row, their counts added up: the nightly count does not
+     * break the unique index.
+     */
+    public function testTheKeysTheSameOnceKept(): void
+    {
+        $long = '/admin/data/' . str_repeat('a', 200);
+        $this->assertEquals([Insights::key($long . '/one') => 5, 'My_Page' => 3, 'x' => 1], Insights::keptKeys([
+            $long . '/one' => 2, $long . '/two' => 3, 'My_Page' => 1, 'my_page' => 2, 'x' => 1,
+        ]));
+
+        $this->useFeature();
+        $day = Carbon::parse(static::DAY);
+        $admin = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $at = $day->copy()->setTime(10, 0);
+        BrowserLog::query()->insert([
+            ['base_user_id' => $admin->base_user_id, 'kind' => BrowserLog::KIND_ERROR, 'path' => $long . '/one', 'duration_ms' => null, 'count' => 2, 'created_at' => $at],
+            ['base_user_id' => $admin->base_user_id, 'kind' => BrowserLog::KIND_ERROR, 'path' => $long . '/two', 'duration_ms' => null, 'count' => 3, 'created_at' => $at],
+        ]);
+        $prefix = trim(strval(config('admin.route.prefix')), '/');
+        $start = ($prefix === '' ? '' : $prefix . '/') . 'plugins/';
+        OperationLog::query()->insert([
+            ['user_id' => $admin->id, 'path' => $start . 'My_Page/list', 'method' => 'GET', 'ip' => '192.0.2.1', 'input' => '{}', 'created_at' => $at, 'updated_at' => $at],
+            ['user_id' => $admin->id, 'path' => $start . 'my_page/edit', 'method' => 'GET', 'ip' => '192.0.2.1', 'input' => '{}', 'created_at' => $at, 'updated_at' => $at],
+        ]);
+        Insights::$now = $day->copy()->addDay()->setTime(4, 50);
+
+        $this->assertSame([static::DAY], Insights::collectUntilYesterday($day, $day));
+        $this->assertEquals([Insights::key($long . '/one') => 5], $this->kept('browser_error'));
+        $plugins = $this->kept('plugin_use');
+        $this->assertCount(1, $plugins);
+        $this->assertSame(2, array_sum($plugins));
+        $this->assertSame('my_page', mb_strtolower(strval(array_key_first($plugins))));
+    }
+
     public function testTheReportAndThePeople(): void
     {
         $this->useFeature();
