@@ -23,7 +23,7 @@
 @if($tab === 'sources')
     @if(isset($preview))
     <div class="box box-primary" id="data-archive-preview" data-source="{{ $preview['source'] }}">
-        <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('data_archive.preview_header', ['source' => exmtrans('data_archive.sources.' . $preview['source'])]) }}</h3></div>
+        <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('data_archive.preview_header', ['source' => $label($preview['source'])]) }}</h3></div>
         <div class="box-body">
         @if(isset($preview['error']))
             <p class="text-danger">{{ $preview['error'] }}</p>
@@ -79,11 +79,16 @@
                 <tbody>
                 @foreach($sources as $key => $s)
                     <tr data-source="{{ $key }}">
-                        <td>{{ exmtrans('data_archive.sources.' . $key) }}<div class="small text-muted">{{ $s['table'] ?? exmtrans('data_archive.no_table') }}</div></td>
+                        <td>{{ $label($key) }}<div class="small text-muted">{{ $s['table'] ?? exmtrans('data_archive.no_table') }}</div>@if(\Exceedone\Exment\Services\DataArchive\TableRows::is($key))<a href="{{ $url }}?tab=sources&table={{ urlencode(substr($key, 6)) }}#data-archive-table" class="small">{{ exmtrans('data_archive.table_edit') }}</a>@endif</td>
                         <td class="text-right">{{ is_null($s['rows']) ? '-' : number_format($s['rows']) }}</td>
                         <td>{{ $s['oldest'] ?? '-' }}</td>
+                        @if(\Exceedone\Exment\Services\DataArchive\TableRows::is($key))
+                        <td>{{ $s['policy']['older_days'] ?: '-' }}</td>
+                        <td>{{ $s['policy']['trash_days'] }}</td>
+                        @else
                         <td><input type="number" min="0" max="36500" class="form-control input-sm" style="width:90px" name="policies[{{ $key }}][older_days]" value="{{ $s['policy']['older_days'] ?: '' }}" placeholder="-" @if(!$isSystem) disabled @endif aria-label="{{ exmtrans('data_archive.older_days') }}"></td>
                         <td><input type="number" min="1" max="36500" class="form-control input-sm" style="width:90px" name="policies[{{ $key }}][trash_days]" value="{{ $s['policy']['trash_days'] }}" @if(!$isSystem) disabled @endif aria-label="{{ exmtrans('data_archive.trash_days') }}"></td>
+                        @endif
                         <td style="white-space:nowrap">
                             @if(isset($s['table']))
                             <input type="date" class="form-control input-sm" style="display:inline-block;width:150px" form="data-archive-estimate-{{ $key }}" name="before" value="{{ \Carbon\Carbon::today()->subDays($s['policy']['older_days'] ?: 365)->format('Y-m-d') }}" aria-label="{{ exmtrans('data_archive.before') }}">
@@ -115,6 +120,55 @@
                 <input type="hidden" name="tab" value="sources"><input type="hidden" name="preview" value="{{ $key }}">
             </form>
         @endforeach
+        </div>
+    </div>
+
+    <div class="box box-default" id="data-archive-table">
+        <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('data_archive.table_header') }}</h3></div>
+        <div class="box-body">
+            <p class="small text-muted">{{ exmtrans('data_archive.table_help') }}</p>
+            <form method="get" action="{{ $url }}" class="form-inline" style="margin-bottom:10px">
+                <input type="hidden" name="tab" value="sources">
+                <select name="table" class="form-control input-sm" style="display:inline-block;width:auto" aria-label="{{ exmtrans('data_archive.table') }}">
+                    <option value="">{{ exmtrans('data_archive.table_choose') }}</option>
+                    @foreach($tableForm['tables'] as $name => $view)
+                    <option value="{{ $name }}" @if($tableForm['table'] === $name) selected @endif>{{ $view }}</option>
+                    @endforeach
+                </select>
+                <button type="submit" class="btn btn-default btn-sm">{{ exmtrans('data_archive.table_open') }}</button>
+            </form>
+            @if(isset($tableForm['table']))
+            @php $tp = $tableForm['policy']; @endphp
+            <form method="post" action="{{ admin_urls('data_archive', 'table_policy') }}" id="data-archive-table-policy">
+                {{ csrf_field() }}
+                <input type="hidden" name="table" value="{{ $tableForm['table'] }}">
+                <div class="row">
+                    <div class="col-sm-3"><label class="small">{{ exmtrans('data_archive.date_column') }}</label>
+                        <select name="date_column" class="form-control input-sm" @if(!$isSystem) disabled @endif>
+                            @foreach($tableForm['dates'] as $k => $v)<option value="{{ $k }}" @if($tp['date_column'] === $k) selected @endif>{{ $v }}</option>@endforeach
+                        </select></div>
+                    <div class="col-sm-3"><label class="small">{{ exmtrans('data_archive.view') }}</label>
+                        <select name="view_id" class="form-control input-sm" @if(!$isSystem) disabled @endif>
+                            <option value="">{{ exmtrans('data_archive.view_none') }}</option>
+                            @foreach($tableForm['views'] as $k => $v)<option value="{{ $k }}" @if($tp['view_id'] === $k) selected @endif>{{ $v }}</option>@endforeach
+                        </select></div>
+                    <div class="col-sm-3"><label class="small">{{ exmtrans('data_archive.older_days') }}</label>
+                        <input type="number" min="0" max="36500" class="form-control input-sm" name="older_days" value="{{ $tp['older_days'] ?: '' }}" placeholder="-" @if(!$isSystem) disabled @endif></div>
+                    <div class="col-sm-3"><label class="small">{{ exmtrans('data_archive.trash_days') }}</label>
+                        <input type="number" min="1" max="36500" class="form-control input-sm" name="trash_days" value="{{ $tp['trash_days'] }}" @if(!$isSystem) disabled @endif></div>
+                </div>
+                <p class="small text-muted" style="margin-top:8px">{{ exmtrans('data_archive.table_keeps') }}</p>
+                @if(count($tableForm['referenced']) > 0)
+                <p class="small text-warning" id="data-archive-table-referenced">{{ exmtrans('data_archive.table_referenced', ['columns' => implode('、', $tableForm['referenced'])]) }}</p>
+                @endif
+                @if($isSystem)
+                <button type="submit" class="btn btn-primary btn-sm">{{ trans('admin.save') }}</button>
+                @if($tableForm['set'])
+                <button type="submit" name="remove" value="1" class="btn btn-default btn-sm">{{ exmtrans('data_archive.table_remove') }}</button>
+                @endif
+                @endif
+            </form>
+            @endif
         </div>
     </div>
 @endif
@@ -164,7 +218,7 @@
             @forelse($archives as $a)
                 <tr data-archive="{{ $a->id }}">
                     <td>{{ $a->id }}</td>
-                    <td>{{ exmtrans('data_archive.sources.' . $a->source) }}<div class="small text-muted">{{ exmtrans('data_archive.drivers.' . $a->disk) }}</div></td>
+                    <td>{{ $label($a->source) }}<div class="small text-muted">{{ exmtrans('data_archive.drivers.' . $a->disk) }}</div></td>
                     <td>
                         <span class="label {{ $statusClass[$a->status] ?? 'label-default' }}">{{ exmtrans('data_archive.statuses.' . $a->status) }}</span>
                         @if($a->warning)<span class="label label-warning">{{ exmtrans('data_archive.warning') }}</span>@endif
@@ -181,6 +235,9 @@
                         @php $act = admin_urls('data_archive', $a->id, 'action'); @endphp
                         @if($tab === 'archives' && in_array($a->status, ['completed', 'restored'], true))
                             <a href="{{ $url }}?tab=archives&restore={{ $a->id }}" class="btn btn-default btn-xs">{{ exmtrans('data_archive.restore') }}</a>
+                            @if($a->kind === 'table_rows')
+                            <a href="{{ $url }}?tab=search&archive={{ $a->id }}" class="btn btn-default btn-xs" data-search="{{ $a->id }}">{{ exmtrans('data_archive.search') }}</a>
+                            @endif
                         @endif
                         <form method="post" action="{{ $act }}" style="display:inline">{{ csrf_field() }}
                             <input type="hidden" name="do" value="{{ $a->legal_hold ? 'unhold' : 'hold' }}">
@@ -217,7 +274,7 @@
             <input type="hidden" name="tab" value="events">
             <select name="source" class="form-control input-sm" aria-label="{{ exmtrans('data_archive.source') }}">
                 <option value="">{{ exmtrans('data_archive.all_sources') }}</option>
-                @foreach($sourceKeys as $k)<option value="{{ $k }}" @if($filter['source'] === $k) selected @endif>{{ exmtrans('data_archive.sources.' . $k) }}</option>@endforeach
+                @foreach($sourceKeys as $k)<option value="{{ $k }}" @if($filter['source'] === $k) selected @endif>{{ $label($k) }}</option>@endforeach
             </select>
             <select name="action" class="form-control input-sm" aria-label="{{ exmtrans('data_archive.action') }}">
                 <option value="">{{ exmtrans('data_archive.all_actions') }}</option>
@@ -240,7 +297,7 @@
                 <tr data-event="{{ $e->action }}">
                     <td class="small" style="white-space:nowrap">{{ optional($e->created_at)->format('Y-m-d H:i:s') }}</td>
                     <td>{{ exmtrans('data_archive.actions.' . $e->action) }}</td>
-                    <td>{{ $e->source ? exmtrans('data_archive.sources.' . $e->source) : '-' }}</td>
+                    <td>{{ $label($e->source) }}</td>
                     <td>{{ $e->data_archive_id ?? '-' }}</td>
                     <td class="text-right">{{ is_null($e->rows) ? '' : number_format($e->rows) }}</td>
                     <td>{{ $userName($e->user_id) }}</td>
@@ -253,5 +310,54 @@
         </table>
         </div>
     </div>
+@endif
+
+@if($tab === 'search')
+    @if(!isset($search))
+    <div class="callout callout-warning"><p>{{ exmtrans('data_archive.none') }}</p></div>
+    @else
+    <div class="box box-default" id="data-archive-search" data-archive="{{ $search['archive']->id }}">
+        <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('data_archive.search_header', ['id' => $search['archive']->id, 'table' => $label($search['archive']->source)]) }}</h3></div>
+        <div class="box-body">
+            <form method="get" action="{{ $url }}" class="form-inline" style="margin-bottom:8px">
+                <input type="hidden" name="tab" value="search"><input type="hidden" name="archive" value="{{ $search['archive']->id }}">
+                <input type="text" name="q" value="{{ $search['q'] }}" class="form-control input-sm" placeholder="{{ exmtrans('data_archive.search_placeholder') }}" aria-label="{{ exmtrans('data_archive.search') }}">
+                <button type="submit" class="btn btn-default btn-sm"><i class="fa fa-search" aria-hidden="true"></i> {{ exmtrans('data_archive.search') }}</button>
+            </form>
+            <p class="small text-muted">{{ exmtrans('data_archive.search_help') }}</p>
+            @if(isset($search['error']))<p class="text-danger">{{ $search['error'] }}</p>@endif
+            <form method="post" action="{{ admin_urls('data_archive', $search['archive']->id, 'restore') }}"
+                data-exment-confirm="{{ exmtrans('data_archive.confirm_restore_chosen') }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}">
+                {{ csrf_field() }}
+                <div class="table-responsive">
+                <table class="table table-condensed table-striped">
+                    <thead><tr><th></th><th>ID</th><th>{{ exmtrans('common.updated_at') }}</th><th>{{ exmtrans('data_archive.detail') }}</th></tr></thead>
+                    <tbody>
+                    @forelse($search['rows'] as $row)
+                        @php $value = is_string($row['value'] ?? null) ? (array)json_decode($row['value'], true) : (array)($row['value'] ?? []); @endphp
+                        <tr data-row="{{ $row['id'] }}">
+                            <td>@if($isSystem)<input type="checkbox" name="ids[]" value="{{ $row['id'] }}" aria-label="{{ $row['id'] }}">@endif</td>
+                            <td>{{ $row['id'] }}</td>
+                            <td class="small" style="white-space:nowrap">{{ $row['updated_at'] ?? '' }}</td>
+                            <td class="small" style="word-break:break-all">
+                                @foreach(array_slice($value, 0, 6, true) as $k => $v)
+                                <span class="text-muted">{{ $search['columns'][$k] ?? $k }}:</span> {{ mb_strimwidth(is_scalar($v) ? strval($v) : strval(json_encode($v, JSON_UNESCAPED_UNICODE)), 0, 80, '…') }}@if(!$loop->last) / @endif
+                                @endforeach
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4" class="text-muted">{{ exmtrans('data_archive.none') }}</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+                </div>
+                @if($search['more'])<p class="small text-muted">{{ exmtrans('data_archive.search_more', ['count' => count($search['rows'])]) }}</p>@endif
+                @if($isSystem && count($search['rows']) > 0)
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-undo" aria-hidden="true"></i> {{ exmtrans('data_archive.restore_chosen') }}</button>
+                @endif
+            </form>
+        </div>
+    </div>
+    @endif
 @endif
 @endif

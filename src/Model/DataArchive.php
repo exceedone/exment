@@ -47,6 +47,9 @@ class DataArchive extends Model
 
     public const KIND_SYSTEM = 'system';
 
+    /** The rows of a custom table (part 2). */
+    public const KIND_TABLE_ROWS = 'table_rows';
+
     protected $table = 'data_archives';
 
     protected $guarded = ['id'];

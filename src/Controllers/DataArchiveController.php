@@ -11,6 +11,7 @@ use Exceedone\Exment\Services\DataArchive\ArchiveException;
 use Exceedone\Exment\Services\DataArchive\ArchiveStore;
 use Exceedone\Exment\Services\DataArchive\DataArchiver;
 use Exceedone\Exment\Services\DataArchive\Sources;
+use Exceedone\Exment\Services\DataArchive\TableRows;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 
@@ -22,9 +23,12 @@ use Illuminate\Http\Request;
  */
 class DataArchiveController extends AdminControllerBase
 {
-    public const TABS = ['sources', 'archives', 'trash', 'events'];
+    public const TABS = ['sources', 'archives', 'trash', 'events', 'search'];
 
     public const PAGE_ROWS = 100;
+
+    /** The rows of a search of an archive. */
+    public const SEARCH_ROWS = 50;
 
     public function __construct()
     {
@@ -47,10 +51,16 @@ class DataArchiveController extends AdminControllerBase
             'tab' => $tab, 'ready' => $ready, 'isSystem' => $this->isSystem(),
             'url' => admin_url('data_archive'), 'driver' => ArchiveStore::driver(),
             'trashDays' => DataArchiver::DEFAULT_TRASH_DAYS, 'noticeDays' => DataArchiver::NOTICE_DAYS,
+            'label' => function (?string $key): string {
+                return static::labelOf($key);
+            },
         ];
         if ($ready && $tab === 'sources') {
             $data['sources'] = $this->sources();
             $data['preview'] = $this->previewOf($request);
+            $data['tableForm'] = $this->tableForm($request);
+        } elseif ($ready && $tab === 'search') {
+            $data['search'] = $this->searchOf($request);
         } elseif ($ready && in_array($tab, ['archives', 'trash'], true)) {
             $query = DataArchive::query()->orderByDesc('id');
             $tab === 'trash' ? $query->whereNotNull('deleted_at') : $query->whereNull('deleted_at');
@@ -88,6 +98,105 @@ class DataArchiveController extends AdminControllerBase
         }
         $content->row(view('exment::data_archive.index', $data));
         return $content;
+    }
+
+    /** The name of a source on the page: of its table (part 2), or of its kind. */
+    public static function labelOf(?string $key): string
+    {
+        if (is_nullorempty($key)) {
+            return '-';
+        }
+        if (TableRows::is($key)) {
+            $table = TableRows::tableOf(strval($key));
+            return isset($table) ? strval($table->table_view_name) : substr(strval($key), strlen(TableRows::PREFIX));
+        }
+        return strval(exmtrans('data_archive.sources.' . $key));
+    }
+
+    /**
+     * The form of the policy of a table (part 2): the tables, and for the one chosen its dates,
+     * its views, its policy and the tables that select its rows.
+     *
+     * @return array<string, mixed>
+     */
+    protected function tableForm(Request $request): array
+    {
+        $tables = [];
+        foreach (TableRows::tables() as $table) {
+            $tables[$table->table_name] = strval($table->table_view_name);
+        }
+        $chosen = $request->get('table');
+        $table = is_string($chosen) && isset($tables[$chosen]) ? TableRows::tableOf(TableRows::PREFIX . $chosen) : null;
+        if (!isset($table)) {
+            return ['tables' => $tables, 'table' => null];
+        }
+        $set = false;
+        foreach (TableRows::withPolicy() as $with) {
+            $set = $set || $with->table_name === $table->table_name;
+        }
+        return [
+            'tables' => $tables, 'table' => $table->table_name, 'dates' => TableRows::dates($table),
+            'views' => TableRows::views($table), 'policy' => TableRows::policy($table), 'set' => $set,
+            'referenced' => TableRows::referencedBy($table),
+        ];
+    }
+
+    /**
+     * The search of an archive of a table (part 2).
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function searchOf(Request $request): ?array
+    {
+        $archive = DataArchive::find(intval($request->get('archive')));
+        if (!isset($archive) || !TableRows::is($archive->source)) {
+            return null;
+        }
+        $q = mb_substr(trim(strval($request->get('q'))), 0, 100);
+        $table = TableRows::tableOf($archive->source);
+        $columns = [];
+        if (isset($table)) {
+            foreach ($table->custom_columns_cache as $column) {
+                $columns[$column->column_name] = strval($column->column_view_name);
+            }
+        }
+        try {
+            $found = DataArchiver::search($archive, $q, static::SEARCH_ROWS);
+            return ['archive' => $archive, 'q' => $q, 'rows' => $found['rows'], 'more' => $found['more'], 'columns' => $columns];
+        } catch (ArchiveException $e) {
+            return ['archive' => $archive, 'q' => $q, 'error' => $e->text(), 'rows' => [], 'more' => false, 'columns' => $columns];
+        }
+    }
+
+    /**
+     * The policy of a table: set, or removed (system administrators).
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function tablePolicy(Request $request)
+    {
+        $this->systemOnly();
+        $table = TableRows::tableOf(TableRows::PREFIX . strval($request->get('table')));
+        if (!isset($table) || boolval($table->system_flg)) {
+            abort(400);
+        }
+        $remove = boolval($request->get('remove'));
+        if (!$remove) {
+            $validator = \Validator::make($request->all(), [
+                'older_days' => 'nullable|integer|min:0|max:36500',
+                'trash_days' => 'nullable|integer|min:1|max:36500',
+                'view_id' => 'nullable|integer',
+                'date_column' => 'required|string|max:100',
+            ]);
+            if ($validator->fails()) {
+                return back()->withInput()->withErrors($validator);
+            }
+        }
+        TableRows::savePolicy($table, $remove ? null : $request->only(['older_days', 'trash_days', 'date_column', 'view_id']));
+        \Exceedone\Exment\Model\System::clearCache();
+        DataArchiver::event(null, TableRows::keyOf($table), 'policy', null, $remove ? 'removed' : null, $this->userId());
+        admin_toastr(trans('admin.save_succeeded'));
+        return redirect()->to(admin_url('data_archive') . '?tab=sources' . ($remove ? '' : '&table=' . urlencode($table->table_name)));
     }
 
     /**
@@ -180,9 +289,22 @@ class DataArchiveController extends AdminControllerBase
     {
         $this->systemOnly();
         $archive = DataArchive::findOrFail(intval($id));
+        // the rows chosen in the search (part 2), or all
+        $only = null;
+        if (is_array($request->get('ids'))) {
+            $only = array_values(array_filter(array_map('intval', (array)$request->get('ids')), function ($id) {
+                return $id > 0;
+            }));
+            if (count($only) === 0) {
+                return redirect()->to(admin_url('data_archive') . '?tab=search&archive=' . $archive->id);
+            }
+        }
         try {
-            $count = DataArchiver::restore($archive, $this->userId());
+            $count = DataArchiver::restore($archive, $this->userId(), $only);
             admin_toastr(exmtrans('data_archive.restored', ['count' => number_format($count)]));
+            if (isset($only)) {
+                return redirect()->to(admin_url('data_archive') . '?tab=search&archive=' . $archive->id);
+            }
         } catch (ArchiveException $e) {
             admin_error(exmtrans('data_archive.header'), $e->text());
         } catch (\Throwable $e) {
