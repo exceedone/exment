@@ -77,8 +77,8 @@ class SalesAmountsApiTest extends ApiTestBase
     protected function create(string $token, string $table, array $body): array
     {
         $response = $this->withHeaders(['Authorization' => "Bearer $token"])
-            ->post(admin_urls('api', 'data', $table), $body)
-            ->assertStatus(201);
+            ->post(admin_urls('api', 'data', $table), $body);
+        $this->assertSame(201, $response->getStatusCode(), $table . ': ' . strval($response->getContent()));
         return (array)json_decode(strval($response->getContent()), true);
     }
 
