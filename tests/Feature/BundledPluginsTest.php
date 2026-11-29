@@ -259,8 +259,12 @@ class BundledPluginsTest extends FeatureTestBase
                 \App::setLocale($lang);
                 \Illuminate\Support\Facades\Cache::flush();
                 BundledPlugins::releases();
-                $messages[$lang] = BundledPlugins::unusable()[$file] ?? null;
-                $this->assertSame('zip', BundledPlugins::unusableReasons()[$file] ?? null);
+                $unusable = BundledPlugins::unusable();
+                $reasons = BundledPlugins::unusableReasons();
+                $this->assertArrayHasKey($file, $unusable);
+                $this->assertArrayHasKey($file, $reasons);
+                $messages[$lang] = $unusable[$file];
+                $this->assertSame('zip', $reasons[$file]);
                 if ($lang === 'ja') {
                     $this->assertArrayHasKey('unusable:' . $file . ':zip', AdminNotices::pending());
                 } else {
@@ -272,8 +276,12 @@ class BundledPluginsTest extends FeatureTestBase
             // the reason from the cache is told in the language of the request too
             \App::setLocale('ja');
             BundledPlugins::releases();
-            $this->assertSame($messages['ja'], BundledPlugins::unusable()[$file] ?? null);
-            $this->assertSame('zip', BundledPlugins::unusableReasons()[$file] ?? null);
+            $unusable = BundledPlugins::unusable();
+            $this->assertArrayHasKey($file, $unusable);
+            $this->assertSame($messages['ja'], $unusable[$file]);
+            $reasons = BundledPlugins::unusableReasons();
+            $this->assertArrayHasKey($file, $reasons);
+            $this->assertSame('zip', $reasons[$file]);
         } finally {
             \App::setLocale($locale);
         }
