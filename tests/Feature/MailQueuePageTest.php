@@ -415,6 +415,54 @@ class MailQueuePageTest extends FeatureTestBase
         $this->assertFalse(QueueStatus::retry('job-9'));
         $this->assertFalse(QueueStatus::forget(''));
     }
+
+    public function testAMailPastItsDaysIsNotSentAgain(): void
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $log = $this->failMail('mq past days ' . uniqid());
+        $content = $this->contentOf($log->id);
+        $this->assertNotNull($content);
+
+        // older than keepDays(), the nightly prune not run yet: the mail is still there, not sent again
+        $content->forceFill(['created_at' => now()->subDays(FailedMails::keepDays())->subHour()])->save();
+        $content->refresh();
+        $this->assertNotNull($content->content);
+        $this->assertTrue(FailedMails::expired($content));
+        $this->assertSame(FailedMails::REASON_EXPIRED, FailedMails::unavailable($content));
+
+        Notification::fake();
+        $this->post(admin_urls('mail_queue', 'resend'), ['id' => $log->id])->assertRedirect();
+        Notification::assertNothingSent();
+        $this->assertSame(['resent' => 0, 'skipped' => 1, 'failed' => 0], FailedMails::resend([$log->id], null));
+        Notification::assertNothingSent();
+        $this->assertNull($this->contentOf($log->id)?->resent_at);
+
+        // within its days: it can
+        $content->forceFill(['created_at' => now()->subDays(FailedMails::keepDays())->addHour()])->save();
+        $this->assertFalse(FailedMails::expired($content->refresh()));
+        $this->assertNull(FailedMails::unavailable($content));
+    }
+
+    public function testTheNightlyLogMaintenanceRemovesTheMailsPastTheirDaysAlsoWhenOff(): void
+    {
+        $old = $this->failMail('mq nightly old ' . uniqid());
+        $new = $this->failMail('mq nightly new ' . uniqid());
+        $oldContent = $this->contentOf($old->id);
+        $this->assertNotNull($oldContent);
+        $oldContent->forceFill(['created_at' => now()->subDays(FailedMails::keepDays() + 1)])->save();
+
+        // the page no longer used: the encrypted mails past their days still go
+        $this->useFeature(false);
+        $this->assertSame(0, \Artisan::call('exment:log-maintenance'));
+
+        $oldContent = $this->contentOf($old->id);
+        $this->assertNotNull($oldContent, 'the row stays (a year)');
+        $this->assertNull($oldContent->content);
+        $this->assertSame(FailedMails::REASON_EXPIRED, $oldContent->reason);
+        $newContent = $this->contentOf($new->id);
+        $this->assertNotNull($newContent);
+        $this->assertNotNull($newContent->content, 'within its days: kept');
+    }
 }
 
 /**

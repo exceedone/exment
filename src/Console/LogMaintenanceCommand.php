@@ -2,7 +2,9 @@
 
 namespace Exceedone\Exment\Console;
 
+use Exceedone\Exment\Model\MailFailedContent;
 use Exceedone\Exment\Services\LogManagement\LogCatalog;
+use Exceedone\Exment\Services\MailQueue\FailedMails;
 use Illuminate\Console\Command;
 
 /**
@@ -37,6 +39,18 @@ class LogMaintenanceCommand extends Command
         }
         foreach (LogCatalog::prune() as $key => $count) {
             $this->info("{$key}: {$count} deleted");
+        }
+        // the failed mails kept (encrypted) to be sent again: removed past their days, also when
+        // the page "Failed mails and queue" is no longer used (a cleanup, not a use of the page)
+        try {
+            if (hasTable(MailFailedContent::TABLE)) {
+                $count = FailedMails::prune();
+                if ($count > 0) {
+                    $this->info("mail_failed_contents: {$count} removed");
+                }
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('Exment log maintenance: mail_failed_contents: ' . get_class($e));
         }
         return 0;
     }
