@@ -49,7 +49,6 @@ class ScheduledJobs
     public const JOB_FEATURES = [
         'exment:safetywatch' => Features::SAFETY_CHECK,
         'exment:sync' => \Exceedone\Exment\Services\Sync\SyncEngine::FEATURE,
-        'exment:insights' => \Exceedone\Exment\Services\Insights\Insights::FEATURE,
         'exment:postal-import --scheduled' => \Exceedone\Exment\Services\Lookup\Lookup::POSTAL_FEATURE,
     ];
 
