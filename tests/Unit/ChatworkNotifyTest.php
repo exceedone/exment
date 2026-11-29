@@ -251,7 +251,7 @@ class ChatworkNotifyTest extends UnitTestBase
 
     public function testWithoutAWorkerARequestHasAShortTimeoutAndOneMoreTry(): void
     {
-        /** @var \ArrayObject<int, array<string, mixed>> $options */
+        /** @var \ArrayObject<int, array<mixed>> $options */
         $options = new \ArrayObject();
         Http::fake(function (Request $request, array $opts) use ($options) {
             $options[] = $opts;
@@ -273,7 +273,7 @@ class ChatworkNotifyTest extends UnitTestBase
 
     public function testAWorkerKeepsItsTimeoutAndWaitsForTheLimit(): void
     {
-        /** @var \ArrayObject<int, array<string, mixed>> $options */
+        /** @var \ArrayObject<int, array<mixed>> $options */
         $options = new \ArrayObject();
         Http::fake(function (Request $request, array $opts) use ($options) {
             $options[] = $opts;
