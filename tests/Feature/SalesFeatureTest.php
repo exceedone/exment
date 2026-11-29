@@ -290,7 +290,7 @@ class SalesFeatureTest extends FeatureTestBase
         $this->assertSame(strval($items->id), strval(CustomColumn::getEloquent('item', CustomTable::getEloquent('sales_quote_detail'))->getOption('select_target_table')));
         $invoice = CustomTable::getEloquent('sales_invoice');
         $this->assertNotNull($invoice);
-        $this->assertSame(11, CustomColumn::query()->where('custom_table_id', $invoice->id)->count());
+        $this->assertSame(13, CustomColumn::query()->where('custom_table_id', $invoice->id)->count());
         $this->assertTrue($this->inForm('sales_invoice', 'sales_invoice_detail', 'unit_price'));
         $parent = Menu::query()->where('menu_name', 'sales')->where('menu_type', 'parent_node')->firstOrFail();
         $this->assertSame(strval($parent->id), strval(Menu::query()->where('menu_type', 'table')->where('menu_name', 'sales_invoice')->value('parent_id')));
@@ -331,6 +331,8 @@ class SalesFeatureTest extends FeatureTestBase
             // the closing day and the payment term of the customer: 20日締め翌々月末
             $customer->setValue(['closing_day' => '20', 'payment_term' => 'next_next_month_end']);
             $customer->save();
+            // (a person changes the customer in a request before: not the one kept in this one)
+            System::clearRequestSession();
             $this->assertSame('2027-03-31', substr(strval($invoice(['invoice_date' => '2026-12-25'])->getValue('due_date')), 0, 10));
             $customer->setValue(['closing_day' => null, 'payment_term' => null]);
             $customer->save();

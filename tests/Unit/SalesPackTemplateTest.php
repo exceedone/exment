@@ -141,7 +141,12 @@ class SalesPackTemplateTest extends UnitTestBase
             }
         }
         $this->assertSame('${value:quantity} * ${value:unit_price}', $columns['sales_quote_detail.amount'] ?? null);
-        $this->assertSame('${sum:sales_quote_detail.amount}', $columns['sales_quote.total'] ?? null);
+        // the totals of the documents: computed by the server from the lines, with the tax (DocumentAutoValues)
+        foreach (['sales_quote', 'sales_order', 'sales_delivery', 'sales_invoice'] as $document) {
+            $this->assertNull($columns[$document . '.total'] ?? 'missing', $document);
+            $this->assertArrayHasKey($document . '.subtotal', $columns);
+            $this->assertArrayHasKey($document . '.tax', $columns);
+        }
     }
 
     /**

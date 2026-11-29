@@ -25,8 +25,10 @@ use Illuminate\Support\Facades\DB;
  */
 class SalesMenuOnceTest extends FeatureTestBase
 {
-    protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity'];
-    protected const MENUS = ['sales', 'sales_dashboard', 'sales_customer', 'sales_deal', 'sales_quote', 'sales_contract', 'sales_activity'];
+    protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity',
+        'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'];
+    protected const MENUS = ['sales', 'sales_dashboard', 'sales_customer', 'sales_deal', 'sales_quote', 'sales_contract', 'sales_activity',
+        'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_item'];
 
     /** @var mixed */
     protected $features;
@@ -94,7 +96,7 @@ class SalesMenuOnceTest extends FeatureTestBase
         System::clearCache();
         $this->assertSame(array_fill_keys(static::MENUS, 1), $this->counts(), $when);
         $parent = Menu::query()->where('menu_name', 'sales')->firstOrFail();
-        $this->assertSame(6, Menu::query()->where('parent_id', $parent->id)->count(), $when . ': the items under the parent');
+        $this->assertSame(11, Menu::query()->where('parent_id', $parent->id)->count(), $when . ': the items under the parent');
     }
 
     public function testTwiceOnThenOffAndOnAgain(): void
