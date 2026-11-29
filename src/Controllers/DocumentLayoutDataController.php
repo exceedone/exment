@@ -70,14 +70,14 @@ class DocumentLayoutDataController extends Controller
                 return response()->json(['result' => false, 'message' => $e->getMessage(), 'toastr' => $e->getMessage()], $e->isDenied() ? 403 : 422);
             }
             admin_toastr($e->getMessage(), 'error');
-            return redirect($value->getUrl());
+            return redirect()->to($value->getUrl());
         }
         $message = strval(exmtrans('document_layout.issue.done', ['name' => $issue->file_name]));
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json(['result' => true, 'message' => $message, 'toastr' => $message, 'file_uuid' => $issue->file_uuid, 'sha256' => $issue->sha256], 201);
         }
         admin_toastr($message);
-        return redirect($value->getUrl());
+        return redirect()->to($value->getUrl());
     }
 
     /**
