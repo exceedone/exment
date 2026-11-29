@@ -78,6 +78,25 @@
         overflow-wrap: anywhere;
     }
 
+    /* more columns than the width (the system and the tables): the checkboxes scroll
+       sideways. The scrollbar is always shown, and a shadow at the right says that
+       there is more (it goes when the end is reached) */
+    .checkboxtable .table-left {
+        background:
+            linear-gradient(to left, #fff 40%, rgba(255, 255, 255, 0)) 100% 0 / 32px 100% no-repeat local,
+            radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .22), rgba(0, 0, 0, 0)) 100% 0 / 16px 100% no-repeat scroll;
+    }
+    .checkboxtable .table-left::-webkit-scrollbar {
+        height: 10px;
+    }
+    .checkboxtable .table-left::-webkit-scrollbar-thumb {
+        background: rgba(0, 0, 0, .3);
+        border-radius: 5px;
+    }
+    .checkboxtable .table-left::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, .06);
+    }
+
     /* the whole cell is the checkbox (a bigger place to tap) */
     .checkboxtable .icheck > label.checkbox-inline {
         display: block;
