@@ -45,7 +45,7 @@ After the stack is created (the setup on the instance takes about 10 more minute
 
 The outputs never hold a password, a token or a secret: only the commands that show them on the instance, to root.
 
-With RDS, the instance reads the admin credentials of RDS from Secrets Manager once, makes a database `exment` and a user `exment` with rights on it only, and writes its password to `/root/exment-db.txt`. Exment connects to RDS with TLS (`MYSQL_ATTR_SSL_CA`, the CA bundle of RDS). The admin password of RDS is rotated by RDS; Exment does not use it. After the setup you may remove the inline policy `exment-database-admin-read` from the instance role (a stack update puts it back).
+With RDS, the instance reads the admin credentials of RDS from Secrets Manager once, makes a database `exment` and a user `exment` with rights on it only, and writes its password to `/root/exment-db.txt`. Exment connects to RDS with TLS (`MYSQL_ATTR_SSL_CA`, the CA bundle of RDS). The admin password of RDS is rotated by RDS; Exment does not use it. When the user is made, the instance deletes the inline policy `exment-database-admin-read` from its own role, so it can no longer read the admin credentials (the log says so; if it could not, remove the policy in the IAM console). A stack update that changes this policy puts it back until the next setup.
 
 With the S3 bucket, attachments are saved in S3 (`EXMENT_DRIVER_EXMENT=s3`, `AWS_BUCKET_EXMENT`, no access key). A download sends the browser to a signed URL of S3, so the browser must be able to reach S3. Backups, plugins and templates stay on the instance. The bucket is kept when the stack is deleted.
 
@@ -147,7 +147,7 @@ AWS で Exment を動かす方法は 2 つです。どちらも [Linux サーバ
 
 出力には、パスワード・トークン・シークレットは出しません。インスタンスの中で root がそれを見るコマンドだけです。
 
-RDS のときは、インスタンスが Secrets Manager から RDS の管理者の情報を 1 回だけ読み、データベース `exment` と、それだけを使えるユーザー `exment` を作り、そのパスワードを `/root/exment-db.txt` に書きます。Exment は TLS で RDS につなぎます（`MYSQL_ATTR_SSL_CA`。RDS の CA バンドル）。RDS の管理者のパスワードは RDS がローテーションしますが、Exment は使いません。セットアップのあと、インスタンスのロールからインラインポリシー `exment-database-admin-read` を外してもかまいません（スタックを更新するとまた付きます）。
+RDS のときは、インスタンスが Secrets Manager から RDS の管理者の情報を 1 回だけ読み、データベース `exment` と、それだけを使えるユーザー `exment` を作り、そのパスワードを `/root/exment-db.txt` に書きます。Exment は TLS で RDS につなぎます（`MYSQL_ATTR_SSL_CA`。RDS の CA バンドル）。RDS の管理者のパスワードは RDS がローテーションしますが、Exment は使いません。ユーザーを作ったら、インスタンスは自分のロールからインラインポリシー `exment-database-admin-read` を消し、管理者の情報を読めなくします（ログに出ます。消せなかったときは IAM コンソールで消してください）。このポリシーを変えるスタックの更新をすると、また付きます。
 
 S3 バケットのときは、添付ファイルを S3 に保存します（`EXMENT_DRIVER_EXMENT=s3`、`AWS_BUCKET_EXMENT`。アクセスキーなし）。ダウンロードはブラウザーを S3 の署名付き URL へ送るので、ブラウザーから S3 に届く必要があります。バックアップ・プラグイン・テンプレートはインスタンスに置いたままです。スタックを消しても、バケットは残ります。
 

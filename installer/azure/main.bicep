@@ -76,10 +76,12 @@ param mysqlSkuName string = 'Standard_B1ms'
 ])
 param mysqlSkuTier string = 'Burstable'
 
+// 8.4 is only in the preview API versions of Microsoft.DBforMySQL/flexibleServers (2025-06-01-preview
+// and later); the stable ones (2023-12-30, 2024-12-30) list 5.7 and 8.0.21. A one-click template
+// stays on a stable API version, so 8.0.21 until a stable version lists 8.4.
 @description('The MySQL version (with azure-mysql).')
 @allowed([
   '8.0.21'
-  '8.4'
 ])
 param mysqlVersion string = '8.0.21'
 

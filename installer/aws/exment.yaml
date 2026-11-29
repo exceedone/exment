@@ -242,6 +242,11 @@ Resources:
           - Effect: Allow
             Action: secretsmanager:GetSecretValue
             Resource: !GetAtt Database.MasterUserSecret.SecretArn
+          # then the instance deletes this policy (inline policies of its own role only: it can
+          # only take rights away, and once this policy is gone it cannot delete anything more)
+          - Effect: Allow
+            Action: iam:DeleteRolePolicy
+            Resource: !GetAtt InstanceRole.Arn
 
   InstanceProfile:
     Type: AWS::IAM::InstanceProfile
@@ -405,6 +410,7 @@ Resources:
             DB_MODE='${DbMode}'
             DB_HOST='${DbHost}'
             DB_ADMIN_ARN='${DbAdminArn}'
+            ROLE_NAME='${InstanceRole}'
             REGION='${AWS::Region}'
             BUCKET='${BucketName}'
 
@@ -529,6 +535,16 @@ Resources:
                 mv "$DB_FILE.tmp" "$DB_FILE"
                 DB_PASS=''
                 log "database user exment on $DB_HOST: OK (password in $DB_FILE, root only)"
+                # the admin credentials of RDS are not needed any more: the instance gives up its right to read them
+                if python3 - "$ROLE_NAME" <<'PY'
+            import sys, boto3
+            boto3.client('iam').delete_role_policy(RoleName=sys.argv[1], PolicyName='exment-database-admin-read')
+            PY
+                then
+                    log 'removed the policy exment-database-admin-read from the instance role'
+                else
+                    log "WARNING: could not remove the policy exment-database-admin-read from the role $ROLE_NAME; remove it in the IAM console"
+                fi
             fi
 
             # 4. the installer, without questions
