@@ -1,15 +1,31 @@
 ---
-name: Feature request / 機能要望
-about: Suggest an idea for this project / このプロジェクトのアイデアを提案する
+name: Feature request / 機能の要望
+about: Tell us what you would like Exment to do / Exment にほしい機能を教えてください
 title: ''
 labels: enhancement
 assignees: ''
 
 ---
 
-### Describe the feature you'd like / 希望する機能の説明を行ってください
-A clear and concise description of what you want to happen. / あなたが何をしたいのかについての、明確で簡潔な説明を行ってください。
+<!--
+Thank you! Requests from users shape each release. Japanese or English is fine.
+ありがとうございます。いただいた要望をもとに、次の版を作っています。日本語でも英語でもかまいません。
+-->
+
+### What do you want to do? / やりたいこと
+<!-- What are you trying to do, and in which screen or feature? / どの画面・機能で、何をしたいですか？ -->
 
 
-### Additional context / その他
-Add any other context or screenshots about the feature request here. / 機能リクエストに関する他のコンテキストまたはスクリーンショットをここに追加します。
+### What is hard today? / 今、困っていること
+<!-- How do you do it now, and what is the problem? / 今はどうしていて、何が不便ですか？ -->
+
+
+### Idea for how it could work (optional) / こうなるとよい（あれば）
+
+
+### Your environment (optional) / お使いの環境（あれば）
+- Exment version / 版:
+- Self-hosted or SaaS / 自分のサーバーか SaaS か:
+
+### Screenshots or other notes (optional) / 画面の写真・そのほか
+
