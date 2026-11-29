@@ -152,6 +152,21 @@ class LookupEndpointsTest extends FeatureTestBase
         $page->assertSee($corporate)->assertSee($invoice);
     }
 
+    /**
+     * The hint of an address not overwritten (address_lookup.js): its texts, in every language.
+     */
+    public function testTheTextsOfTheHintOfAnAddressKept(): void
+    {
+        $texts = Lookup::scriptConfig()['texts'];
+        foreach (['postal_kept', 'postal_candidate', 'postal_apply'] as $key) {
+            $this->assertArrayHasKey($key, $texts);
+            $this->assertStringNotContainsString('lookup.script', strval($texts[$key]));
+            foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $locale) {
+                $this->assertTrue(\Lang::has('exment::exment.lookup.script.' . $key, $locale, false), $locale . ': ' . $key);
+            }
+        }
+    }
+
     public function testTheSettingsKeepTheSecretsEncrypted(): void
     {
         $this->setFeatures(true);
