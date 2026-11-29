@@ -268,6 +268,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('lookup_setting', 'LookupSettingController@index');
             $router->post('lookup_setting', 'LookupSettingController@post');
             $router->post('lookup_setting/import', 'LookupSettingController@import');
+            // the issuer printed on the documents (forms without templates)
+            $router->get('document_issuer', 'DocumentIssuerController@index');
+            $router->post('document_issuer', 'DocumentIssuerController@post');
 
             // Tuning: what would make the site faster (ISS00414)
             $router->get('tuning', 'TuningController@index');
