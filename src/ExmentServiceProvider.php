@@ -769,7 +769,7 @@ class ExmentServiceProvider extends ServiceProvider
         $schedule->command('exment:insights')->dailyAt('04:50')->withoutOverlapping(120);
         // the postal code data of Japan Post (updated by Japan Post at the end of a month): imported
         // again when it changed, while the feature is used with the data on the server
-        $schedule->command('exment:postal-import --scheduled')->monthlyOn(3, '04:50')->withoutOverlapping(120)->when(function () {
+        $schedule->command('exment:postal-import --scheduled')->monthlyOn(3, '05:20')->withoutOverlapping(120)->when(function () {
             return \Exceedone\Exment\Console\PostalImportCommand::scheduled();
         });
 
