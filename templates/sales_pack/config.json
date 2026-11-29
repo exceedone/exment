@@ -182,6 +182,24 @@
                         "select_export_table_name": null,
                         "select_export_column_name": null
                     }
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "流入元",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "10",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_item_valtext": "inquiry,問い合わせ\nreferral,紹介\nevent,展示会\nweb,Web\nother,その他",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
                 }
             ],
             "custom_column_multisettings": [
@@ -509,6 +527,76 @@
                         "select_export_table_name": null,
                         "select_export_column_name": null
                     }
+                },
+                {
+                    "column_name": "won_date",
+                    "column_view_name": "受注日",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "9",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "lost_reason",
+                    "column_view_name": "失注の理由",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "10",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_item_valtext": "price,価格\nfeature,機能\ntiming,時期\ncompetitor,他社\nother,その他",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "next_action_date",
+                    "column_view_name": "次のアクション日",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "11",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "流入元",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "12",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_item_valtext": "inquiry,問い合わせ\nreferral,紹介\nevent,展示会\nweb,Web\nother,その他",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
                 }
             ],
             "custom_column_multisettings": [
@@ -828,6 +916,25 @@
                         "index_enabled": "0",
                         "string_length": "256",
                         "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "税率",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "7",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "default": "10",
+                        "select_item_valtext": "10,10%\n8,8%（軽減税率）\n0,0%（対象外）",
                         "select_import_table_name": null,
                         "select_import_column_name": null,
                         "select_export_table_name": null,
@@ -1185,6 +1292,41 @@
                         "select_export_table_name": null,
                         "select_export_column_name": null
                     }
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "状態",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "default": "done",
+                        "select_item_valtext": "planned,予定\ndone,済み",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "contact",
+                    "column_view_name": "相手の担当者",
+                    "column_type": "select_table",
+                    "description": null,
+                    "system_flg": "0",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_target_table_name": "sales_customer_contact",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
                 }
             ],
             "custom_column_multisettings": [
@@ -1391,6 +1533,23 @@
                             },
                             "order": "509",
                             "form_column_target_name": "note"
+                        },
+                        {
+                            "suuid": "b23cc02104b00d92afb6",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "510",
+                            "form_column_target_name": "source"
                         }
                     ],
                     "form_block_target_table_name": "sales_customer"
@@ -1733,6 +1892,23 @@
                             },
                             "order": "6",
                             "form_column_target_name": "note"
+                        },
+                        {
+                            "suuid": "5c7f8161d0715e9c0231",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "7",
+                            "form_column_target_name": "tax_rate"
                         }
                     ],
                     "form_block_target_table_name": "sales_quote_detail"
