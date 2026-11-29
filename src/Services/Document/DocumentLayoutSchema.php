@@ -118,6 +118,8 @@ class DocumentLayoutSchema
                 'value' => ['type' => 'ref', 'context' => 'value', 'required' => true],
                 'format' => ['type' => 'enum', 'values' => self::FORMATS],
             ]]],
+            // a table with thin lines, the labels shaded and the values on the right (the totals under the lines)
+            'border' => ['type' => 'bool'],
         ],
         'items' => [
             'source' => ['type' => 'ref', 'context' => 'loop', 'required' => true],
