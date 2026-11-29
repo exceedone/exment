@@ -60,8 +60,7 @@ class PluginParseErrorLogTest extends UnitTestBase
 
         $logged = [];
         Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged) {
-            $message = $event->message;
-            $text = $message instanceof \Throwable ? get_class($message) . ': ' . $message->getMessage() : strval($message);
+            $text = strval($event->message);
             if (strpos($text, static::NAME) !== false || strpos($text, 'ParseError') !== false) {
                 $logged[] = $text;
             }
