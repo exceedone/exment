@@ -980,7 +980,7 @@ step_tools() {
     begin_step 'Install the tools of the installer (curl, unzip, cron)' 'インストーラーの道具を入れる（curl、unzip、cron）'
     if [ "$OS_FAMILY" = 'debian' ]; then
         export DEBIAN_FRONTEND=noninteractive
-        apt_get update -q
+        apt_get -o APT::Update::Error-Mode=any update -q
         local tools=(ca-certificates unzip cron)
         if ! have curl; then
             tools+=(curl)
@@ -1041,7 +1041,7 @@ step_repos() {
 # PHP for Exment (added by the Exment installer): https://launchpad.net/~ondrej/+archive/ubuntu/php
 deb [signed-by=$keyring] https://ppa.launchpadcontent.net/ondrej/php/ubuntu ${OS_CODENAME:-jammy} main
 EOF
-        apt_get update -q
+        apt_get -o APT::Update::Error-Mode=any update -q
         end_step
         return
     fi
