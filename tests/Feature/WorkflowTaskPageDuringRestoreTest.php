@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\BackupRestore\BackupRuns;
@@ -35,9 +36,15 @@ class WorkflowTaskPageDuringRestoreTest extends FeatureTestBase
         $this->forgetTheCache();
     }
 
+    /** @var bool whether the test dropped view_workflow_start (made again in tearDown) */
+    protected $viewDropped = false;
+
     protected function tearDown(): void
     {
         $this->putBack();
+        if ($this->viewDropped) {
+            $this->makeTheViewAgain();
+        }
         if (isset($this->statusFile)) {
             @unlink($this->statusFile);
         }
@@ -87,6 +94,30 @@ class WorkflowTaskPageDuringRestoreTest extends FeatureTestBase
         Schema::rename(static::AWAY, 'workflow_values');
         $this->assertFalse(WorkflowTaskService::tablesMissing());
         $this->assertGreaterThanOrEqual(1, intval($this->poll()->assertOk()->json('count')));
+    }
+
+    public function testTheViewMissingAnswersAnEmptyBadge(): void
+    {
+        // what A15 saw: "Table '...view_workflow_start' doesn't exist" on the COUNT of the badge
+        $this->assertGreaterThanOrEqual(1, intval($this->poll()->assertOk()->json('count')));
+        $this->forgetTheCache();
+
+        $this->viewDropped = true;
+        \DB::statement('DROP VIEW IF EXISTS ' . SystemTableName::VIEW_WORKFLOW_START);
+        $this->assertTrue(WorkflowTaskService::tablesMissing());
+        $log = Log::spy();
+        $this->poll()->assertOk()->assertJson(['count' => 0, 'items' => []]);
+        $log->shouldNotHaveReceived('error');
+
+        $this->makeTheViewAgain();
+        $this->assertFalse(WorkflowTaskService::tablesMissing());
+        $this->assertGreaterThanOrEqual(1, intval($this->poll()->assertOk()->json('count')));
+    }
+
+    protected function makeTheViewAgain(): void
+    {
+        \ExmentDB::createView(SystemTableName::VIEW_WORKFLOW_START, \Exceedone\Exment\Database\View\WorkflowStartView::createWorkflowStartView());
+        $this->viewDropped = false;
     }
 
     public function testWhileARestoreGoesOnTheBadgeIsEmpty(): void
