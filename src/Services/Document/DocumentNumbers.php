@@ -73,7 +73,7 @@ class DocumentNumbers
             $name = $match[1];
             if ($name === 'SEQ') {
                 $seq++;
-                if (isset($match[2]) && $match[2] !== '' && ((int)$match[2] < 1 || (int)$match[2] > self::MAX_DIGITS)) {
+                if (isset($match[2]) && ((int)$match[2] < 1 || (int)$match[2] > self::MAX_DIGITS)) {
                     $errors[] = 'digits';
                 }
             } elseif (!in_array($name, ['YYYY', 'YY', 'MM', 'DD'], true) || (isset($match[2]) && $match[2] !== '')) {
