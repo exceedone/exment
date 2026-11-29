@@ -6930,6 +6930,30 @@ IP 주소: :ip
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
     'document_layout' => [
         'feature_off' => '「문서 레이아웃」을 사용하지 않습니다. 기능 관리에서 사용으로 하십시오.',
+        'render' => [
+            'feature_off' => '「문서 레이아웃」을 사용하지 않습니다.',
+            'denied' => '이 데이터를 볼 권한이 없습니다.',
+            'not_active' => '이 레이아웃은 초안입니다. 먼저 활성화하십시오.',
+            'wrong_table' => '이 레이아웃은 이 데이터의 테이블용이 아닙니다.',
+            'seal_denied' => '발행처 「:issuer」의 인감을 사용할 권한이 없습니다.',
+            'no_issuer' => '발행처가 없습니다. 발행처를 등록하십시오.',
+            'too_many_rows' => '명세가 너무 많습니다(:max 행까지).',
+            'too_many_pages' => '페이지가 너무 많습니다(:max 페이지까지).',
+            'tax_invalid' => '세금을 계산할 수 없습니다(:message).',
+            'invalid_layout' => '레이아웃이 현재 테이블과 맞지 않습니다: :message',
+        ],
+        'pdf' => [
+            'rate' => '세율',
+            'amount_excluded' => '대상 금액(세금 별도)',
+            'amount_included' => '대상 금액(세금 포함)',
+            'tax' => '소비세',
+            'reduced_note' => '※ 경감세율 대상입니다.',
+            'tel' => 'TEL',
+            'fax' => 'FAX',
+            'email' => '메일',
+            'registration_number' => '등록번호',
+            'bank_account' => '입금 계좌',
+        ],
         'errors' => [
             'whole' => '전체',
             'at' => ':path: :message',

@@ -144,7 +144,8 @@ class DocumentLayouts
      * Save an issuer (a new one, or $issuer). The first issuer is the default one.
      *
      * @param array<string, mixed> $attributes code, name, postal_code, address, tel, fax, email,
-     *   registration_number, bank_account, logo_file_uuid, seal_file_uuid, is_default, order
+     *   registration_number, bank_account, logo_file_uuid, seal_file_uuid, is_default, order,
+     *   seal_role_groups (the role groups who may print the seal; none: the system administrators only)
      * @throws DocumentLayoutException the feature is off, or the values are wrong
      */
     public static function saveIssuer(array $attributes, ?DocumentIssuer $issuer = null): DocumentIssuer
@@ -152,7 +153,7 @@ class DocumentLayouts
         static::ensureEnabled();
 
         $texts = ['name' => 200, 'postal_code' => 16, 'address' => 500, 'tel' => 32, 'fax' => 32, 'email' => 255, 'bank_account' => 2000];
-        $allowed = array_merge(['code'], array_keys($texts), ['registration_number', 'logo_file_uuid', 'seal_file_uuid', 'is_default', 'order']);
+        $allowed = array_merge(['code'], array_keys($texts), ['registration_number', 'logo_file_uuid', 'seal_file_uuid', 'seal_role_groups', 'is_default', 'order']);
         $errors = [];
         foreach (array_diff(array_keys($attributes), $allowed) as $key) {
             $errors[] = DocumentLayoutSchema::makeError((string)$key, null, 'unknown_key', ['key' => (string)$key, 'allowed' => implode(', ', $allowed)]);
@@ -213,6 +214,17 @@ class DocumentLayouts
             $values[$key] = $uuid;
         }
 
+        // who may print the seal: the role groups (none: the system administrators only)
+        $sealGroups = null;
+        if (array_key_exists('seal_role_groups', $attributes)) {
+            $groups = $attributes['seal_role_groups'] ?? [];
+            if (!is_array($groups) || array_filter($groups, fn ($id) => !is_int($id) && !(is_string($id) && ctype_digit($id))) !== []) {
+                $errors[] = DocumentLayoutSchema::makeError('seal_role_groups', null, 'type', ['expected' => 'list of role group ids']);
+            } else {
+                $sealGroups = array_values(array_unique(array_map('intval', $groups)));
+            }
+        }
+
         if ($errors !== [] || !is_string($code)) {
             throw DocumentLayoutException::invalid($errors);
         }
@@ -224,6 +236,9 @@ class DocumentLayouts
         }
         $issuer->fill($values);
         $issuer->code = $code;
+        if (isset($sealGroups)) {
+            $issuer->options = array_merge((array)($issuer->options ?? []), ['seal_role_groups' => $sealGroups]);
+        }
         $issuer->order = is_int($attributes['order'] ?? null) ? $attributes['order'] : ($issuer->order ?? 0);
         $isFirst = !DocumentIssuer::query()->when($issuer->exists, fn ($query) => $query->where('id', '!=', $issuer->id))->exists();
         $issuer->is_default = $isFirst || (bool)($attributes['is_default'] ?? $issuer->is_default ?? false);

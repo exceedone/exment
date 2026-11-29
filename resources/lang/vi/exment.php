@@ -6930,6 +6930,30 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
     'document_layout' => [
         'feature_off' => 'Bố cục chứng từ không được sử dụng. Hãy bật trong Quản lý chức năng.',
+        'render' => [
+            'feature_off' => 'Bố cục chứng từ không được sử dụng.',
+            'denied' => 'Bạn không có quyền xem dữ liệu này.',
+            'not_active' => 'Bố cục này là bản nháp. Hãy kích hoạt trước.',
+            'wrong_table' => 'Bố cục này không thuộc bảng của dữ liệu này.',
+            'seal_denied' => 'Bạn không có quyền dùng con dấu của đơn vị phát hành ":issuer".',
+            'no_issuer' => 'Chưa có đơn vị phát hành. Hãy đăng ký một đơn vị.',
+            'too_many_rows' => 'Quá nhiều dòng chi tiết (tối đa :max).',
+            'too_many_pages' => 'Quá nhiều trang (tối đa :max).',
+            'tax_invalid' => 'Không thể tính thuế (:message).',
+            'invalid_layout' => 'Bố cục không còn phù hợp với bảng: :message',
+        ],
+        'pdf' => [
+            'rate' => 'Thuế suất',
+            'amount_excluded' => 'Số tiền (chưa thuế)',
+            'amount_included' => 'Số tiền (gồm thuế)',
+            'tax' => 'Thuế',
+            'reduced_note' => '※ Thuế suất giảm.',
+            'tel' => 'ĐT',
+            'fax' => 'Fax',
+            'email' => 'Email',
+            'registration_number' => 'Số đăng ký',
+            'bank_account' => 'Tài khoản ngân hàng',
+        ],
         'errors' => [
             'whole' => 'toàn bộ',
             'at' => ':path: :message',

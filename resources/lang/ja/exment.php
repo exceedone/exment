@@ -6958,6 +6958,30 @@ IPアドレス: :ip
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
     'document_layout' => [
         'feature_off' => '「帳票のレイアウト」を使っていません。機能の管理で使うにしてください。',
+        'render' => [
+            'feature_off' => '「帳票のレイアウト」を使っていません。',
+            'denied' => 'このデータを見る権限がありません。',
+            'not_active' => 'このレイアウトは下書きです。有効にしてから使ってください。',
+            'wrong_table' => 'このレイアウトは、このデータのテーブルのものではありません。',
+            'seal_denied' => '発行元「:issuer」の印影を使う権限がありません。',
+            'no_issuer' => '発行元がありません。発行元を登録してください。',
+            'too_many_rows' => '明細が多すぎます（:max 行まで）。',
+            'too_many_pages' => 'ページが多すぎます（:max ページまで）。',
+            'tax_invalid' => '税の計算ができません（:message）。',
+            'invalid_layout' => 'レイアウトがいまのテーブルに合いません: :message',
+        ],
+        'pdf' => [
+            'rate' => '税率',
+            'amount_excluded' => '対象金額（税抜）',
+            'amount_included' => '対象金額（税込）',
+            'tax' => '消費税',
+            'reduced_note' => '※は軽減税率の対象です。',
+            'tel' => 'TEL',
+            'fax' => 'FAX',
+            'email' => 'メール',
+            'registration_number' => '登録番号',
+            'bank_account' => '振込先',
+        ],
         'errors' => [
             'whole' => '全体',
             'at' => ':path: :message',
