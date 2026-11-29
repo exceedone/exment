@@ -171,7 +171,8 @@ class FailedMails
         }
         try {
             $date = Carbon::createFromFormat('Y-m-d', $value);
-            return $date ? $date->format('Y-m-d') : null;
+            // a day that is not one (2020-13-45) is no filter, not another day
+            return $date && $date->format('Y-m-d') === $value ? $value : null;
         } catch (\Throwable $e) {
             return null;
         }
