@@ -117,11 +117,12 @@ jobs:
           # any https file stands for install.sh here; the sha256 given does not match it
           url="https://raw.githubusercontent.com/exceedone/exment/master/README.md"
           wrong=$(printf 'x' | sha256sum | awk '{ print $1 }')
+          # buildpack-deps:noble-curl: Ubuntu 24.04 with curl (no apt needed)
           for s in aws-bootstrap.sh azure-customdata.sh; do
             sed -i -e "s|^INSTALLER_URL=.*|INSTALLER_URL='$url'|" -e "s|^INSTALLER_SHA256=.*|INSTALLER_SHA256='$wrong'|" "scripts/$s"
             set +e
-            docker run --rm -v "$PWD/scripts":/s:ro ubuntu:24.04 bash -c \
-              'apt-get update -qq >/dev/null && apt-get install -y -qq curl psmisc ca-certificates >/dev/null && bash /s/'"$s"'; rc=$?; test ! -e /var/www/exment || { echo "/var/www/exment was made"; exit 9; }; exit $rc' \
+            docker run --rm -v "$PWD/scripts":/s:ro buildpack-deps:noble-curl bash -c \
+              'bash /s/'"$s"'; rc=$?; test ! -e /var/www/exment || { echo "/var/www/exment was made"; exit 9; }; exit $rc' \
               > "out-$s.log" 2>&1
             rc=$?
             set -e
