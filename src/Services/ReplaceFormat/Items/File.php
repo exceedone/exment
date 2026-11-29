@@ -25,10 +25,43 @@ class File extends ItemBase
             // get comma string from index 1.
             $this->length_array = $this->getColumnKeys(array_slice($this->length_array, 1));
 
+            // only the path of a file or an image column: the raw value of any other column
+            // (an encrypted one, ISS00148) must not come out of ${file:...}
+            if (!$this->isAttachmentColumn($target_value->custom_table, $this->length_array)) {
+                return '';
+            }
             $str = $target_value->getValue(implode(',', $this->length_array), false, $this->matchOptions) ?? '';
         }
 
         return $str;
+    }
+
+    /**
+     * Whether the keys lead to a file or an image column (through select_table columns).
+     *
+     * @param mixed $custom_table
+     * @param array<int, string> $keys
+     */
+    protected function isAttachmentColumn($custom_table, array $keys): bool
+    {
+        $column = null;
+        $keys = array_values($keys);
+        foreach ($keys as $index => $key) {
+            if (!isset($custom_table)) {
+                return false;
+            }
+            $column = \Exceedone\Exment\Model\CustomColumn::getEloquent($key, $custom_table);
+            if (!isset($column)) {
+                return false;
+            }
+            if ($index < count($keys) - 1) {
+                if (!\Exceedone\Exment\Enums\ColumnType::isSelectTable($column->column_type)) {
+                    return false;
+                }
+                $custom_table = $column->select_target_table;
+            }
+        }
+        return isset($column) && \Exceedone\Exment\Enums\ColumnType::isAttachment($column->column_type);
     }
 
     /**
