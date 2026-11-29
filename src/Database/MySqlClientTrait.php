@@ -19,12 +19,95 @@ trait MySqlClientTrait
      */
     public static function clientOptions(string $key): string
     {
+        return implode(' ', array_map('escapeshellarg', static::clientOptionList($key)));
+    }
+
+    /**
+     * The extra options of a client command from .env, not escaped.
+     *
+     * @param string $key "dump_options" or "restore_options"
+     * @return array<int, string>
+     */
+    protected static function clientOptionList(string $key): array
+    {
         $value = config('exment.backup_info.' . $key);
         if (!is_string($value) || trim($value) === '') {
+            return [];
+        }
+        return preg_split('/\s+/', trim($value)) ?: [];
+    }
+
+    /**
+     * The TLS options of PDO (config database.connections.mysql.options, as the connection has
+     * them, e.g. MYSQL_ATTR_SSL_CA of .env) as the options of the client commands, each one
+     * escaped: the client checks the server in the same way as PDO.
+     *
+     * - MYSQL_ATTR_SSL_CA: --ssl-ca
+     * - MYSQL_ATTR_SSL_CAPATH: --ssl-capath (the MariaDB client takes it only when it is built
+     *   with OpenSSL)
+     * - MYSQL_ATTR_SSL_CERT: --ssl-cert
+     * - MYSQL_ATTR_SSL_KEY: --ssl-key
+     *
+     * MYSQL_ATTR_SSL_VERIFY_SERVER_CERT is not passed: the options of .env
+     * (EXMENT_DB_DUMP_OPTIONS, EXMENT_DB_RESTORE_OPTIONS) can do it.
+     */
+    public static function sslOptions(): string
+    {
+        $options = config('database.connections.mysql.options');
+        if (!is_array($options)) {
             return '';
         }
-        $options = preg_split('/\s+/', trim($value)) ?: [];
-        return implode(' ', array_map('escapeshellarg', $options));
+
+        $arguments = [];
+        foreach (['SSL_CA' => '--ssl-ca', 'SSL_CAPATH' => '--ssl-capath', 'SSL_CERT' => '--ssl-cert', 'SSL_KEY' => '--ssl-key'] as $name => $option) {
+            $attribute = static::pdoMysqlAttribute($name);
+            if (is_null($attribute)) {
+                continue;
+            }
+            $value = $options[$attribute] ?? null;
+            if (!is_string($value) || trim($value) === '') {
+                continue;
+            }
+            $arguments[] = escapeshellarg($option . '=' . $value);
+        }
+        return implode(' ', $arguments);
+    }
+
+    /**
+     * The attribute of PDO for MySQL, e.g. "SSL_CA": Pdo\Mysql::ATTR_SSL_CA (PHP 8.4 or later)
+     * or PDO::MYSQL_ATTR_SSL_CA. null when pdo_mysql is not loaded.
+     */
+    public static function pdoMysqlAttribute(string $name): ?int
+    {
+        foreach (['Pdo\\Mysql::ATTR_' . $name, 'PDO::MYSQL_ATTR_' . $name] as $constant) {
+            if (defined($constant)) {
+                return intval(constant($constant));
+            }
+        }
+        return null;
+    }
+
+    /**
+     * All the options of a client command, each one escaped: the TLS options of PDO
+     * (sslOptions()), then the options of .env (clientOptions()), so that .env can change them.
+     *
+     * The options that mysql and mysqldump take only as the first ones (--defaults-file,
+     * --defaults-extra-file, --no-defaults, --login-path, --no-login-paths, ...) stay first.
+     *
+     * @param string $key "dump_options" or "restore_options"
+     */
+    public static function clientArguments(string $key): string
+    {
+        $first = [];
+        $rest = static::clientOptionList($key);
+        while (count($rest) > 0 && preg_match('/^--(?:no-defaults$|print-defaults$|no-login-paths$|defaults-file=|defaults-extra-file=|defaults-group-suffix=|login-path=)/', $rest[0]) === 1) {
+            $first[] = array_shift($rest);
+        }
+
+        $arguments = array_merge(array_map('escapeshellarg', $first), [static::sslOptions()], array_map('escapeshellarg', $rest));
+        return implode(' ', array_filter($arguments, function ($argument) {
+            return $argument !== '';
+        }));
     }
 
     /**
@@ -108,7 +191,8 @@ trait MySqlClientTrait
     }
 
     /**
-     * The mysql command of the restore (with EXMENT_DB_RESTORE_OPTIONS), and its password.
+     * The mysql command of the restore (with the TLS options of PDO and EXMENT_DB_RESTORE_OPTIONS,
+     * clientArguments()), and its password. The check of the connection (checkRestore()) uses it too.
      *
      * @return array{0: string, 1: string}
      */
@@ -121,7 +205,7 @@ trait MySqlClientTrait
         $dbport = config('database.connections.mysql.port', '');
         $charset = config('database.connections.mysql.charset', 'utf8mb4');
 
-        $options = static::clientOptions('restore_options');
+        $options = static::clientArguments('restore_options');
         $command = sprintf(
             '%s%s --default-character-set=%s -h %s -u %s --password=%s -P %s %s',
             static::getMysqlPath(),
@@ -159,8 +243,84 @@ trait MySqlClientTrait
     }
 
     /**
-     * Check a restore before the database is changed: every .sql file to import has data, and
-     * the mysql client connects (SELECT 1, with the options of the restore).
+     * fn(): array{0: bool, 1: bool}|null — whether LOAD DATA LOCAL INFILE is allowed on the server
+     * and on the client, in place of asking the database (tests).
+     *
+     * @var callable|null
+     */
+    protected static $localInfileResolver = null;
+
+    public static function localInfileUsing(?callable $resolver): void
+    {
+        static::$localInfileResolver = $resolver;
+    }
+
+    /**
+     * Whether LOAD DATA LOCAL INFILE (the data of the custom tables, importTsv()) is allowed:
+     * on the server (@@local_infile) and on the client (PDO::MYSQL_ATTR_LOCAL_INFILE).
+     *
+     * @return array{0: bool, 1: bool} [server, client]
+     */
+    protected function localInfileEnabled(): array
+    {
+        if (!is_null(static::$localInfileResolver)) {
+            $resolved = call_user_func(static::$localInfileResolver);
+            if (is_array($resolved)) {
+                return [boolval($resolved[0] ?? false), boolval($resolved[1] ?? false)];
+            }
+        }
+
+        $server = false;
+        try {
+            $row = (array) $this->selectOne('SELECT @@local_infile AS local_infile');
+            $value = strtolower(strval(array_values($row)[0] ?? ''));
+            $server = in_array($value, ['1', 'on', 'true'], true);
+        } catch (\Throwable $e) {
+            $server = false;
+        }
+
+        // the option of PDO (off by default; Exment turns it on, Initialize::initializeConfig()):
+        // of this connection, or of the settings of the connection
+        $client = false;
+        if (defined('PDO::MYSQL_ATTR_LOCAL_INFILE')) {
+            foreach ([$this->getConfig('options'), config('database.connections.' . $this->getName() . '.options')] as $options) {
+                if (is_array($options) && boolval($options[\PDO::MYSQL_ATTR_LOCAL_INFILE] ?? false)) {
+                    $client = true;
+                }
+            }
+        }
+
+        return [$server, $client];
+    }
+
+    /**
+     * Whether an error of the database is about LOAD DATA LOCAL INFILE not being allowed.
+     */
+    public static function isLocalInfileError(string $message): bool
+    {
+        return preg_match('/\b3948\b|\b2068\b|local data is disabled|local_infile|LOAD DATA LOCAL INFILE file request rejected/i', $message) === 1;
+    }
+
+    /**
+     * The message, and the hint about local_infile when the error is about it.
+     */
+    public static function withLocalInfileHint(string $message, string $error): string
+    {
+        if (!static::isLocalInfileError($error)) {
+            return $message;
+        }
+        return $message . ' / ' . strval(exmtrans('backup.message.local_infile_hint'));
+    }
+
+    /**
+     * Check a restore before the database is changed:
+     * - the backup has something to restore, and a definition of the tables with its data
+     * - every .sql file to import has data
+     * - the mysql client connects (SELECT 1, with the options of the restore)
+     * - LOAD DATA LOCAL INFILE is allowed, when there are data of the custom tables (.tsv)
+     *
+     * A backup of the files only (no data of the database) does not change the database: it is
+     * not refused.
      *
      * @param string $dirFullPath the folder of the unzipped backup
      * @return void
@@ -168,7 +328,27 @@ trait MySqlClientTrait
      */
     public function checkRestore($dirFullPath)
     {
-        foreach (static::restoreSqlFiles($dirFullPath) as $file) {
+        $def = path_join($dirFullPath, config('exment.backup_info.def_file', 'table_definition.sql'));
+        $contents = array_filter(\File::exists($dirFullPath) ? \File::allFiles($dirFullPath, true) : [], function ($file) {
+            return $file->getFilename() !== \Exceedone\Exment\Model\Define::BACKUP_VERSION_FILE;
+        });
+        if (count($contents) === 0) {
+            throw RestoreFailedException::nothingChanged(strval(exmtrans('backup.message.restore_backup_empty')));
+        }
+
+        $sqlFiles = static::restoreSqlFiles($dirFullPath);
+        $tsvFiles = array_filter(\File::files($dirFullPath), function ($file) {
+            return preg_match('/.+\.tsv$/i', $file->getFilename()) === 1;
+        });
+        if (count($sqlFiles) === 0 && count($tsvFiles) === 0) {
+            // the files only: the database is not changed
+            return;
+        }
+        if (!\File::exists($def)) {
+            throw RestoreFailedException::nothingChanged(strval(exmtrans('backup.message.restore_no_definition', ['file' => basename($def)])));
+        }
+
+        foreach ($sqlFiles as $file) {
             clearstatcache(true, $file);
             if (!is_file($file) || filesize($file) === 0) {
                 throw RestoreFailedException::nothingChanged(strval(exmtrans('backup.message.restore_empty_file', ['file' => basename($file)])));
@@ -183,6 +363,46 @@ trait MySqlClientTrait
                 'code' => $exitCode,
                 'detail' => $errors,
             ])), strval($errors)));
+        }
+
+        // the data of the custom tables are loaded with LOAD DATA LOCAL INFILE
+        if (count($tsvFiles) > 0) {
+            [$server, $client] = $this->localInfileEnabled();
+            if (!$server || !$client) {
+                $reason = strval(exmtrans($server ? 'backup.message.restore_local_infile_client' : 'backup.message.restore_local_infile_off'));
+                throw RestoreFailedException::nothingChanged($reason . ' / ' . strval(exmtrans('backup.message.local_infile_hint')));
+            }
+        }
+
+        // a table definition cut short (a backup before 7.2.9): the data of the tables it does
+        // not have must go into the tables there are
+        $this->checkTablesNotInDefinition($dirFullPath, $def);
+    }
+
+    /**
+     * A table definition cut short: the data of each table it does not have must go into the
+     * table the database has (MySqlConnection).
+     *
+     * @throws RestoreFailedException nothing was restored
+     */
+    abstract protected function checkTablesNotInDefinition(string $dirFullPath, string $def): void;
+
+    /**
+     * Load one .tsv file with LOAD DATA LOCAL INFILE.
+     *
+     * @return int the rows loaded
+     * @throws RestoreFailedException the database is changed already (midway)
+     */
+    protected function loadTsvFile(string $query, string $file): int
+    {
+        try {
+            return intval($this->getPdo()->exec($query));
+        } catch (\Throwable $e) {
+            $error = static::dumpErrorDetail($e->getMessage(), strval(config('database.connections.mysql.password', '')));
+            throw RestoreFailedException::midway(static::withLocalInfileHint(strval(exmtrans('backup.message.restore_load_failed', [
+                'file' => basename($file),
+                'detail' => $error,
+            ])), $error));
         }
     }
 

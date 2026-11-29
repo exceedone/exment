@@ -45,6 +45,7 @@ class BackupCoverageTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
+        \Exceedone\Exment\Database\MySqlConnection::localInfileUsing(null);
         foreach ($this->restoreFolders as $dir) {
             foreach (glob("{$dir}/*") ?: [] as $file) {
                 @unlink($file);
@@ -206,6 +207,7 @@ class BackupCoverageTest extends FeatureTestBase
     public function testTotalUpdateStopsWhenTheBackupFails(): void
     {
         $this->fakeMysqlBin("echo 'mysqldump: Got error: 2026: TLS/SSL error' >&2\nexit 2");
+        $log = \Log::spy();
 
         // the update is not run after a failed backup; the site is up again
         $this->runArtisan('exment:total-update', ['--publish' => 0])
@@ -213,6 +215,10 @@ class BackupCoverageTest extends FeatureTestBase
             ->assertExitCode(1)
             ->run();
         $this->assertFalse(app()->isDownForMaintenance(), 'the maintenance mode is ended');
+        // and kept in the log
+        $log->shouldHaveReceived('error')->withArgs(function ($message) {
+            return is_string($message) && str_contains($message, 'total-update stopped') && str_contains($message, 'TLS/SSL error');
+        });
     }
 
     public function testAShortPasswordIsMaskedOnlyInItsArgument(): void
@@ -246,6 +252,138 @@ class BackupCoverageTest extends FeatureTestBase
         );
         config(['exment.backup_info.restore_options' => null]);
         $this->assertSame('', \Exceedone\Exment\Database\MySqlConnection::clientOptions('restore_options'));
+    }
+
+    public function testTheSslCaOfPdoGoesToMysqldump(): void
+    {
+        // the fake mysqldump tells each of its arguments, then fails
+        $this->fakeMysqlBin("for a in \"\$@\"; do printf '[%s] ' \"\$a\" >&2; done\nexit 2");
+        $ca = "/tmp/exment ca/it's-ca.pem";
+        $this->setPdoOptions(['SSL_CA' => $ca]);
+        config(['exment.backup_info.dump_options' => null]);
+
+        $this->assertSame(escapeshellarg('--ssl-ca=' . $ca), \Exceedone\Exment\Database\MySqlConnection::sslOptions());
+        $this->assertSame(escapeshellarg('--ssl-ca=' . $ca), \Exceedone\Exment\Database\MySqlConnection::clientArguments('dump_options'));
+
+        // the path is one argument of mysqldump
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->expectsOutputToContain("[--ssl-ca={$ca}]")
+            ->assertExitCode(1)
+            ->run();
+    }
+
+    public function testTheDefinitionDumpLeavesOutTheViews(): void
+    {
+        // the fake mysqldump tells its --ignore-table arguments, then fails
+        $this->fakeMysqlBin("for a in \"\$@\"; do case \"\$a\" in --ignore-table=*) printf '[%s] ' \"\$a\" >&2;; esac; done\nexit 2");
+        $database = strval(config('database.connections.mysql.database'));
+
+        // the table definition is dumped first: without the views, which need the SHOW VIEW privilege
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->expectsOutputToContain("[--ignore-table={$database}.view_workflow_start] [--ignore-table={$database}.view_workflow_value_unions]")
+            ->assertExitCode(1)
+            ->run();
+    }
+
+    public function testWithoutTheSslCaOfPdoNoTlsOptionIsGiven(): void
+    {
+        $this->fakeMysqlBin("for a in \"\$@\"; do printf '[%s] ' \"\$a\" >&2; done\nexit 2");
+        $this->setPdoOptions([]);
+        config(['exment.backup_info.dump_options' => null, 'exment.backup_info.restore_options' => null]);
+
+        $connection = \Exceedone\Exment\Database\MySqlConnection::class;
+        $this->assertSame('', $connection::sslOptions());
+        $this->assertSame('', $connection::clientArguments('dump_options'));
+        $this->assertSame('', $connection::clientArguments('restore_options'));
+
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->expectsOutputToContain('[--no-tablespaces]')
+            ->doesntExpectOutputToContain('--ssl-')
+            ->assertExitCode(1)
+            ->run();
+    }
+
+    public function testTheTlsFilesOfPdoAreMapped(): void
+    {
+        $this->setPdoOptions([
+            'SSL_KEY' => '/etc/exment/client-key.pem',
+            'SSL_CERT' => '/etc/exment/client-cert.pem',
+            'SSL_CAPATH' => '/etc/ssl/certs',
+            'SSL_CA' => '/etc/exment/ca.pem',
+        ]);
+        $this->assertSame(implode(' ', [
+            escapeshellarg('--ssl-ca=/etc/exment/ca.pem'),
+            escapeshellarg('--ssl-capath=/etc/ssl/certs'),
+            escapeshellarg('--ssl-cert=/etc/exment/client-cert.pem'),
+            escapeshellarg('--ssl-key=/etc/exment/client-key.pem'),
+        ]), \Exceedone\Exment\Database\MySqlConnection::sslOptions());
+
+        // an empty value is not given
+        $this->setPdoOptions(['SSL_CA' => '', 'SSL_CERT' => '/etc/exment/client-cert.pem']);
+        $this->assertSame(escapeshellarg('--ssl-cert=/etc/exment/client-cert.pem'), \Exceedone\Exment\Database\MySqlConnection::sslOptions());
+    }
+
+    public function testTheOptionsOfEnvComeAfterTheTlsOptionsOfPdo(): void
+    {
+        $this->fakeMysqlBin("for a in \"\$@\"; do printf '[%s] ' \"\$a\" >&2; done\nexit 2");
+        $this->setPdoOptions(['SSL_CA' => '/etc/exment/ca.pem']);
+        config(['exment.backup_info.dump_options' => '--defaults-extra-file=/etc/exment/my.cnf --ssl-ca=/etc/exment/other-ca.pem --ssl-mode=DISABLED']);
+
+        // --defaults-extra-file stays first (mysqldump takes it only there)
+        $this->assertSame(implode(' ', [
+            escapeshellarg('--defaults-extra-file=/etc/exment/my.cnf'),
+            escapeshellarg('--ssl-ca=/etc/exment/ca.pem'),
+            escapeshellarg('--ssl-ca=/etc/exment/other-ca.pem'),
+            escapeshellarg('--ssl-mode=DISABLED'),
+        ]), \Exceedone\Exment\Database\MySqlConnection::clientArguments('dump_options'));
+
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->expectsOutputToContain('[--defaults-extra-file=/etc/exment/my.cnf] [--ssl-ca=/etc/exment/ca.pem] [--ssl-ca=/etc/exment/other-ca.pem] [--ssl-mode=DISABLED]')
+            ->assertExitCode(1)
+            ->run();
+    }
+
+    public function testTheLoginPathOfEnvStaysFirst(): void
+    {
+        $this->fakeMysqlBin("for a in \"\$@\"; do printf '[%s] ' \"\$a\" >&2; done\nexit 2");
+        $this->setPdoOptions(['SSL_CA' => '/etc/exment/ca.pem']);
+        $connection = \Exceedone\Exment\Database\MySqlConnection::class;
+
+        // mysql and mysqldump take --login-path and --no-login-paths only as the first options
+        config(['exment.backup_info.dump_options' => '--login-path=exment --ssl-mode=VERIFY_CA']);
+        $this->assertSame(implode(' ', [
+            escapeshellarg('--login-path=exment'),
+            escapeshellarg('--ssl-ca=/etc/exment/ca.pem'),
+            escapeshellarg('--ssl-mode=VERIFY_CA'),
+        ]), $connection::clientArguments('dump_options'));
+
+        config(['exment.backup_info.restore_options' => '--no-defaults --no-login-paths']);
+        $this->assertSame(implode(' ', [
+            escapeshellarg('--no-defaults'),
+            escapeshellarg('--no-login-paths'),
+            escapeshellarg('--ssl-ca=/etc/exment/ca.pem'),
+        ]), $connection::clientArguments('restore_options'));
+
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->expectsOutputToContain('[--login-path=exment] [--ssl-ca=/etc/exment/ca.pem] [--ssl-mode=VERIFY_CA]')
+            ->assertExitCode(1)
+            ->run();
+    }
+
+    public function testTheCheckOfARestoreUsesTheSslCaOfPdo(): void
+    {
+        // the fake mysql tells its arguments and does not connect
+        $this->fakeMysqlBin('exit 0', "for a in \"\$@\"; do printf '[%s] ' \"\$a\" >&2; done\nexit 1");
+        $this->setPdoOptions(['SSL_CA' => '/etc/exment/ca.pem']);
+        config(['exment.backup_info.restore_options' => '--ssl-mode=REQUIRED']);
+        $dir = $this->restoreFolder(['table_definition.sql' => '-- definition', 'custom_tables.sql' => 'INSERT INTO x VALUES (1);']);
+
+        $e = $this->restoreFailure(function () use ($dir) {
+            \ExmentDB::checkRestore($dir);
+        });
+        $this->assertFalse($e->databaseChanged());
+        $this->assertStringContainsString('[--ssl-ca=/etc/exment/ca.pem] [--ssl-mode=REQUIRED] [--default-character-set=', $e->getMessage());
+        $this->assertStringContainsString('[-e] [SELECT 1]', $e->getMessage());
     }
 
     public function testTheTlsErrorsAreKnown(): void
@@ -431,6 +569,103 @@ class BackupCoverageTest extends FeatureTestBase
         $this->assertStringContainsString(strval(exmtrans('backup.message.tls_hint')), $message);
     }
 
+    public function testAnEmptyZipIsNotRestored(): void
+    {
+        $this->fakeMysqlBin('exit 0');
+        // a file of 0 bytes: ZipArchive opens it as an archive without entries
+        $name = 'claudeempty' . substr(md5(uniqid('', true)), 0, 8);
+        $this->backupDisk()->put("list/{$name}.zip", '');
+        $this->createdBackups[] = "list/{$name}.zip";
+
+        $this->runArtisan('exment:restore', ['file' => $name, '--yes' => true])
+            ->expectsOutputToContain(strval(exmtrans('backup.message.restore_zip_empty')))
+            ->assertExitCode(1)
+            ->run();
+        $this->assertFalse(app()->isDownForMaintenance(), 'the site is up again');
+    }
+
+    public function testABackupWithNothingOrWithoutTheDefinitionIsNotRestored(): void
+    {
+        $this->fakeMysqlBin('exit 0');
+
+        // only the file of the versions
+        $e = $this->restoreFailure(function () {
+            \ExmentDB::checkRestore($this->restoreFolder([Define::BACKUP_VERSION_FILE => '{}']));
+        });
+        $this->assertFalse($e->databaseChanged());
+        $this->assertStringContainsString(strval(exmtrans('backup.message.restore_backup_empty')), $e->getMessage());
+
+        // data of the database without the definition of the tables
+        $e = $this->restoreFailure(function () {
+            \ExmentDB::checkRestore($this->restoreFolder(['custom_tables.sql' => 'INSERT INTO x VALUES (1);', 'exm__abc.tsv' => "id\n1\n"]));
+        });
+        $this->assertFalse($e->databaseChanged());
+        $this->assertStringContainsString(strval(exmtrans('backup.message.restore_no_definition', ['file' => 'table_definition.sql'])), $e->getMessage());
+    }
+
+    public function testABackupOfTheFilesOnlyIsNotRefused(): void
+    {
+        // the client is not asked: the database is not changed
+        $this->fakeMysqlBin('exit 0', "echo 'not to be called' >&2\nexit 1");
+        \ExmentDB::checkRestore($this->restoreFolder(['plugin.txt' => 'a file of a folder']));
+        $this->addToAssertionCount(1);
+    }
+
+    public function testARestoreWithoutLocalInfileChangesNothing(): void
+    {
+        $this->fakeMysqlBin('exit 0', 'exit 0');
+        $dir = $this->restoreFolder(['table_definition.sql' => "-- definition\n-- Dump completed on 2026-11-29  7:05:41\n", 'exm__abc.tsv' => "id\n1\n"]);
+
+        // the server does not allow it (local_infile=OFF, the default of MySQL 8)
+        \Exceedone\Exment\Database\MySqlConnection::localInfileUsing(function () {
+            return [false, true];
+        });
+        $e = $this->restoreFailure(function () use ($dir) {
+            \ExmentDB::checkRestore($dir);
+        });
+        $this->assertFalse($e->databaseChanged());
+        $this->assertStringContainsString(strval(exmtrans('backup.message.restore_local_infile_off')), $e->getMessage());
+        $this->assertStringContainsString(strval(exmtrans('backup.message.local_infile_hint')), $e->getMessage());
+
+        // the client (the option of PDO) does not allow it
+        \Exceedone\Exment\Database\MySqlConnection::localInfileUsing(function () {
+            return [true, false];
+        });
+        $e = $this->restoreFailure(function () use ($dir) {
+            \ExmentDB::checkRestore($dir);
+        });
+        $this->assertStringContainsString(strval(exmtrans('backup.message.restore_local_infile_client')), $e->getMessage());
+
+        // both allow it: no refusal
+        \Exceedone\Exment\Database\MySqlConnection::localInfileUsing(function () {
+            return [true, true];
+        });
+        \ExmentDB::checkRestore($dir);
+    }
+
+    public function testAFailedLoadOfTheDataSaysItStoppedMidway(): void
+    {
+        $this->fakeMysqlBin('exit 0');
+        $connection = \DB::connection();
+        $method = new \ReflectionMethod($connection, 'loadTsvFile');
+        $method->setAccessible(true);
+
+        // a query the database refuses, as LOAD DATA when local_infile is off
+        $e = $this->restoreFailure(function () use ($method, $connection) {
+            $method->invoke($connection, 'SELECT * FROM claude_no_such_table_x', '/tmp/exm__abc.tsv');
+        });
+        $this->assertTrue($e->databaseChanged());
+        $this->assertStringContainsString(strval(exmtrans('backup.message.restore_load_failed', ['file' => 'exm__abc.tsv', 'detail' => ''])), $e->getMessage());
+        $this->assertStringContainsString('php artisan exment:restore', $e->getMessage());
+
+        // the error of local_infile is told with its hint
+        $connectionClass = \Exceedone\Exment\Database\MySqlConnection::class;
+        $error = 'SQLSTATE[HY000]: General error: 3948 Loading local data is disabled; this must be enabled on both the client and server sides';
+        $this->assertTrue($connectionClass::isLocalInfileError($error));
+        $this->assertStringContainsString(strval(exmtrans('backup.message.local_infile_hint')), $connectionClass::withLocalInfileHint('x', $error));
+        $this->assertSame('x', $connectionClass::withLocalInfileHint('x', 'SQLSTATE[42S02]: Base table or view not found'));
+    }
+
     public function testRestoreCommandSaysWhenTheFileIsNotThere(): void
     {
         $before = \Exceedone\Exment\Model\BackupRun::query()->count();
@@ -487,6 +722,29 @@ class BackupCoverageTest extends FeatureTestBase
         }
         $this->fakeMysqlDir = $dir;
         config(['exment.backup_info.mysql_dir' => $dir]);
+    }
+
+    /**
+     * The TLS options of PDO of the connection (e.g. "SSL_CA" => path), in place of the TLS options
+     * it has. The connection that is open already is not changed.
+     *
+     * @param array<string, string> $files
+     */
+    private function setPdoOptions(array $files): void
+    {
+        $connection = \Exceedone\Exment\Database\MySqlConnection::class;
+        if (is_null($connection::pdoMysqlAttribute('SSL_CA'))) {
+            $this->markTestSkipped('pdo_mysql is not loaded');
+        }
+        $options = config('database.connections.mysql.options');
+        $options = is_array($options) ? $options : [];
+        foreach (['SSL_CA', 'SSL_CAPATH', 'SSL_CERT', 'SSL_KEY'] as $name) {
+            unset($options[intval($connection::pdoMysqlAttribute($name))]);
+        }
+        foreach ($files as $name => $value) {
+            $options[intval($connection::pdoMysqlAttribute($name))] = $value;
+        }
+        config(['database.connections.mysql.options' => $options]);
     }
 
     private function backupDisk(): Filesystem
