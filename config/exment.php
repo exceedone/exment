@@ -26,6 +26,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | setup token of the web installer
+    |--------------------------------------------------------------------------
+    |
+    | The sha256 (64 hex) of a one-time token. When it is set, the web installer asks for the
+    | token before the database step. installer/linux/install.sh sets it and writes the token
+    | to a file only root can read.
+    |
+    */
+    'setup_token_sha256' => env('EXMENT_SETUP_TOKEN_SHA256'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Plugin upload / code editing
     |--------------------------------------------------------------------------
     |
@@ -443,6 +455,9 @@ return [
         'dump_options' => env('EXMENT_DB_DUMP_OPTIONS'),
         'restore_options' => env('EXMENT_DB_RESTORE_OPTIONS'),
         'def_file' => 'table_definition.sql',
+        // more tables whose rows are not in a backup (their definition is), separated by commas:
+        // data made again from elsewhere. The postal codes (postal_codes) are never in it.
+        'exclude_data_tables' => env('EXMENT_BACKUP_EXCLUDE_DATA_TABLES'),
     ],
 
     /*
@@ -1617,6 +1632,39 @@ return [
     'lineworks' => [
         'auth_url' => env('EXMENT_LINEWORKS_AUTH_URL', 'https://auth.worksmobile.com/oauth2/v2.0/token'),
         'api_url' => env('EXMENT_LINEWORKS_API_URL', 'https://www.worksapis.com/v1.0'),
+    ],
+
+    // the postal code, the corporate number and the invoice registration number (Services\Lookup):
+    // the addresses of the official services, the time to wait for them, and the size of the data
+    'lookup' => [
+        // Japan Post: the postal code data (KEN_ALL, Shift_JIS) and the data of the offices (JIGYOSYO)
+        'postal_ken_all_url' => env('EXMENT_LOOKUP_POSTAL_KEN_ALL_URL', 'https://www.post.japanpost.jp/service/search/zipcode/download/kogaki/zip/ken_all.zip'),
+        'postal_office_url' => env('EXMENT_LOOKUP_POSTAL_OFFICE_URL', 'https://www.post.japanpost.jp/service/search/zipcode/download/office/zip/jigyosyo.zip'),
+        // a download smaller than this many rows is not imported (the whole data has about 120,000)
+        'postal_min_rows' => env('EXMENT_LOOKUP_POSTAL_MIN_ROWS', 100000),
+        // the largest zip downloaded, and the largest CSV in it (bytes)
+        'postal_max_download_bytes' => env('EXMENT_LOOKUP_POSTAL_MAX_DOWNLOAD_BYTES', 30 * 1024 * 1024),
+        'postal_max_csv_bytes' => env('EXMENT_LOOKUP_POSTAL_MAX_CSV_BYTES', 80 * 1024 * 1024),
+        'download_timeout' => env('EXMENT_LOOKUP_DOWNLOAD_TIMEOUT', 120),
+        // Japan Post "postal code and digital address API" (needs a registration)
+        'japanpost_api_url' => env('EXMENT_LOOKUP_JAPANPOST_API_URL', 'https://api.da.pf.japanpost.jp/api/v2'),
+        // National Tax Agency: the corporate number Web-API (version 4) and the invoice Web-API (version 1)
+        'houjin_api_url' => env('EXMENT_LOOKUP_HOUJIN_API_URL', 'https://api.houjin-bangou.nta.go.jp/4'),
+        'invoice_api_url' => env('EXMENT_LOOKUP_INVOICE_API_URL', 'https://web-api.invoice-kohyo.nta.go.jp/1'),
+        // the seconds to wait for an answer of an API at input time
+        'timeout' => env('EXMENT_LOOKUP_TIMEOUT', 8),
+        // the seconds an answer of an API is kept
+        'cache_seconds' => env('EXMENT_LOOKUP_CACHE_SECONDS', 86400),
+        // the searches of a user a minute
+        'per_minute' => env('EXMENT_LOOKUP_PER_MINUTE', 30),
+    ],
+
+    // Chatwork API v2 (Services\Chatwork): the address, and the seconds at most to wait when
+    // Chatwork answers 429 (too many requests) and there is no queue worker (a worker waits until
+    // the time Chatwork tells)
+    'chatwork' => [
+        'api_url' => env('EXMENT_CHATWORK_API_URL', 'https://api.chatwork.com/v2'),
+        'sync_max_wait' => env('EXMENT_CHATWORK_SYNC_MAX_WAIT', 15),
     ],
 
     /*

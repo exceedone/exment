@@ -680,7 +680,7 @@ class Exment
             }
             // the installed version, read again: this command runs after "composer update"
             $installed = $this->getVersionFromComposerLock();
-            if (!is_null($installed) && $this->classifyVersion($latest, $installed) === SystemVersion::LATEST) {
+            if (!is_null($installed) && in_array($this->classifyVersion($latest, $installed), [SystemVersion::LATEST, SystemVersion::PRE_RELEASE], true)) {
                 return [];
             }
             if (!$this->needsManualUpdate(false)) {
@@ -845,11 +845,28 @@ class Exment
         if ($this->isDevVersion($current)) {
             return SystemVersion::DEV;
         }
+        // a pre-release (7.3.0-rc1) newer than the latest stable version (7.2.8): not "the latest",
+        // and no update either
+        if ($this->isPreReleaseVersion($current) && version_compare($latest, $current, '<')) {
+            return SystemVersion::PRE_RELEASE;
+        }
         // LATEST when the installed version is at least as new as the latest released one
         if (version_compare($latest, $current, '<=')) {
             return SystemVersion::LATEST;
         }
         return SystemVersion::HAS_NEXT;
+    }
+
+    /**
+     * Whether the given version is a pre-release: alpha, beta or RC (7.3.0-rc1, 7.3.0-beta2).
+     *
+     * @param string|null $version
+     * @return bool
+     */
+    public function isPreReleaseVersion($version): bool
+    {
+        $version = ltrim((string)($version ?? ''), 'vV');
+        return preg_match('/\d[-.]?(alpha|beta|rc)\.?\d*$/i', $version) === 1;
     }
 
     /**

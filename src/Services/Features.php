@@ -55,6 +55,7 @@ class Features
     public const TEAMS_NOTIFY = 'teams_notify';
     public const WEBHOOK_NOTIFY = 'webhook_notify';
     public const LINE_WORKS_NOTIFY = 'lineworks_notify';
+    public const CHATWORK_NOTIFY = 'chatwork_notify';
     public const MAIL_OAUTH = 'mail_oauth';
     public const SALES = 'sales';
 
@@ -158,11 +159,13 @@ class Features
         ]);
         // the API of the members (Controllers\ApiMemberController, ISS00335): the users of an
         // organization and the members of the role groups. Off until it is turned on; who may use it
-        // is the permission of the role groups
+        // is the permission of the role groups. Only its own paths ("*" is one part of the path):
+        // webapi/user/... and webapi/organization/... are also the API of the screens for the
+        // tables user and organization (the cell style presets, the filters), which must not need it
         $core[\Exceedone\Exment\Controllers\ApiMemberController::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.api_members',
             'description' => 'exment::exment.feature.features.api_members_help',
-            'api' => ['organization', 'user', 'role_group'],
+            'api' => ['organization/*/users', 'user/*/organizations', 'role_group'],
             'manual' => 'api_members',
             'who' => false,
         ]);
@@ -227,6 +230,14 @@ class Features
             'manual' => 'notify_lineworks',
             'who' => false,
         ]);
+        // notifications to a Chatwork room: the data leaves the site, so it is off until a system
+        // administrator turns it on (and sets the API token)
+        $core[static::CHATWORK_NOTIFY] = static::definition([
+            'label' => 'exment::exment.feature.features.chatwork_notify',
+            'description' => 'exment::exment.feature.features.chatwork_notify_help',
+            'manual' => 'notify_chatwork',
+            'who' => false,
+        ]);
         // the trash (Services\Trash, ISS00334): the deleted rows of all the tables on one page. Off
         // until it is turned on; who may use it is the permission to see the deleted rows of a table
         $core[Trash::FEATURE] = static::definition([
@@ -270,6 +281,30 @@ class Features
             'pack' => 'sales_pack',
             'who' => false,
         ]);
+        // the postal code to the address (Services\Lookup): the option of a text column, the data of
+        // Japan Post kept on the server (or its API). Off until it is turned on
+        $core[Lookup\Lookup::POSTAL_FEATURE] = static::definition([
+            'label' => 'exment::exment.lookup.features.postal',
+            'description' => 'exment::exment.lookup.features.postal_help',
+            'api' => ['postal_lookup'],
+            'manual' => 'lookup',
+        ]);
+        // the search of a company by its name or its corporate number (the Web-API of the National
+        // Tax Agency): the name typed leaves the site, so it is off until it is turned on
+        $core[Lookup\Lookup::CORPORATE_FEATURE] = static::definition([
+            'label' => 'exment::exment.lookup.features.corporate',
+            'description' => 'exment::exment.lookup.features.corporate_help',
+            'api' => ['corporate_lookup'],
+            'manual' => 'lookup',
+        ]);
+        // the check of an invoice registration number when the data is saved (the Web-API of the
+        // National Tax Agency): off until it is turned on
+        $core[Lookup\Lookup::INVOICE_FEATURE] = static::definition([
+            'label' => 'exment::exment.lookup.features.invoice',
+            'description' => 'exment::exment.lookup.features.invoice_help',
+            'manual' => 'lookup',
+            'who' => false,
+        ]);
         // the advice is about the server (php.ini, .env): a SaaS keeps it from the tenants
         // with EXMENT_FEATURES_LOCKED=tuning (ISS00428)
         $core[static::TUNING] = static::definition([
@@ -310,6 +345,22 @@ class Features
             'endpoints' => ['mail_queue'],
             'menu' => 'mail_queue',
             'who' => false,
+        ]);
+        // the insights from the logs (Insights\Insights, ISS02964): the system administrators and
+        // Audit (Auth\Permission). Off until it is turned on: the nightly count runs only while it is used
+        $core[Insights\Insights::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.insights',
+            'description' => 'exment::exment.feature.features.insights_help',
+            'endpoints' => ['insights'],
+            'menu' => 'insights',
+            'who' => false,
+        ]);
+        // "My insights" (Insights\MyInsights, ISS02964): each user sees only their own numbers. Off until it is
+        // turned on; the role groups may be chosen
+        $core[Insights\Insights::MY_FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.my_insights',
+            'description' => 'exment::exment.feature.features.my_insights_help',
+            'endpoints' => ['auth/insights'],
         ]);
         // temporary raises of the API rate limit (ApiRateRaises, ISS00442): the system
         // administrators only. Off until it is turned on
@@ -1030,13 +1081,29 @@ class Features
         foreach (static::definitions() as $key => $definition) {
             $endpoints = (array)$definition[$kind];
             foreach ($endpoints as $endpoint) {
-                if (($path === $endpoint || str_starts_with($path, $endpoint . '/') || str_starts_with($path, $endpoint . '.')) && strlen($endpoint) > $length) {
+                if (static::pathIn($path, $endpoint) && strlen($endpoint) > $length) {
                     $found = strval($key);
                     $length = strlen($endpoint);
                 }
             }
         }
         return $found;
+    }
+
+    /**
+     * Whether the path is the endpoint or under it. A "*" in the endpoint is one
+     * part of the path (an id): the endpoint of user/5/organizations does not
+     * take user/cellstylepreset.
+     */
+    protected static function pathIn(string $path, string $endpoint): bool
+    {
+        if (!str_contains($endpoint, '*')) {
+            return $path === $endpoint || str_starts_with($path, $endpoint . '/') || str_starts_with($path, $endpoint . '.');
+        }
+        $pattern = implode('[^/]+', array_map(function ($part) {
+            return preg_quote($part, '#');
+        }, explode('*', $endpoint)));
+        return preg_match('#\A' . $pattern . '(?:[/.]|\z)#u', $path) === 1;
     }
 
     /**

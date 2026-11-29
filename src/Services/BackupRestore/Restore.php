@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Services\BackupRestore;
 
+use Exceedone\Exment\Database\MySqlConnection;
 use Exceedone\Exment\Database\View;
 use Exceedone\Exment\Enums\BackupTarget;
 use Exceedone\Exment\Enums\SystemTableName;
@@ -25,6 +26,13 @@ class Restore
      * @var bool
      */
     protected $configSkipped = false;
+
+    /**
+     * Whether the last restore was of a backup whose table definition is cut short.
+     *
+     * @var bool
+     */
+    protected $definitionCutShort = false;
 
     /**
      * Create a new command instance.
@@ -77,6 +85,7 @@ class Restore
     {
         $this->configSkipped = false;
         $progress = $this->progress();
+        $this->definitionCutShort = false;
 
         try {
             $progress->stage('verify');
@@ -104,6 +113,7 @@ class Restore
 
             // before anything is changed: every file to import has data, and the client connects
             \ExmentDB::checkRestore($this->diskService->tmpDiskItem()->dirFullPath());
+            $this->definitionCutShort = $this->hasDefinitionCutShort();
 
             $result = 0;
 
@@ -134,6 +144,13 @@ class Restore
 
             $this->runRestoreRules('after');
 
+            // the data left out of a backup (Backup::DATA_EXCLUDED_TABLES) is imported again
+            try {
+                \Exceedone\Exment\Services\Lookup\PostalImporter::afterRestore();
+            } catch (\Throwable $e) {
+                $progress->error('the state of the postal code data was not reset: ' . $e->getMessage());
+            }
+
             // Everything cached so far describes rows that no longer exist, and the migrations
             // below read Exment's own models - clear before, and again after, so the caller
             // starts from a clean cache whichever way the migration step goes.
@@ -149,6 +166,12 @@ class Restore
             if (!$this->rebuildViews()) {
                 $progress->error('the views could not be made after the database was restored');
                 $result = -1;
+            }
+
+            // the log of the run, the command and the history of the screen. Here: the log files
+            // of the backup replace the log (copyFiles())
+            if ($this->definitionCutShort) {
+                $progress->warn(strval(exmtrans('backup.message.restore_definition_incomplete')));
             }
 
             System::clearCache();
@@ -683,6 +706,29 @@ class Restore
     public function isConfigSkipped(): bool
     {
         return $this->configSkipped;
+    }
+
+    /**
+     * Whether the last restore was of a backup whose table definition is cut short (a backup
+     * before 7.2.9): the tables it does not have were kept, and their data loaded into them.
+     *
+     * @return bool
+     */
+    public function isDefinitionCutShort(): bool
+    {
+        return $this->definitionCutShort;
+    }
+
+    /**
+     * Whether the table definition of the unzipped backup is cut short.
+     *
+     * @return bool
+     */
+    protected function hasDefinitionCutShort(): bool
+    {
+        $def = path_join($this->diskService->tmpDiskItem()->dirFullPath(), config('exment.backup_info.def_file', 'table_definition.sql'));
+
+        return \File::exists($def) && \DB::connection() instanceof MySqlConnection && !MySqlConnection::isDefinitionComplete($def);
     }
 
     /**

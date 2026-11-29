@@ -300,6 +300,13 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
 
         // backup each table
         foreach ($tables as $name) {
+            // the rows of the data imported again from elsewhere are left out (the definition is in it)
+            if (!\Exceedone\Exment\Services\BackupRestore\Backup::backsUpData(strval($name))) {
+                if (isset($progress)) {
+                    $progress(['total' => $total, 'table' => $name, 'exit_code' => 0, 'rows' => 0, 'path' => null]);
+                }
+                continue;
+            }
             if (stripos($name, 'exm__') === 0) {
                 // backup table data which has virtual column
                 $rows = $this->backupTable($tempDir, $name);
@@ -387,6 +394,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
             $def = path_join($dirFullPath, config('exment.backup_info.def_file'));
             if (\File::exists($def)) {
                 $backupTables = $this->getDefinitionTables($def);
+                $complete = static::isDefinitionComplete($def);
                 $this->removeViewDefiners($def);
 
                 // a definition that did not load leaves the database half replaced: stopped here
@@ -400,7 +408,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                 }
                 \File::delete($def);
 
-                $this->dropTablesNotInBackup($backupTables);
+                $this->dropTablesNotInBackup($backupTables, $complete);
                 if (isset($progress)) {
                     $progress(['table' => null, 'exit_code' => 0]);
                 }
@@ -437,6 +445,202 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         }
     }
 
+
+    /**
+     * Whether a backup table definition file was written to the end ("-- Dump completed").
+     *
+     * A backup before 7.2.9 kept the file of a mysqldump that stopped: e.g. at a view the user
+     * could not read without SHOW VIEW. The tables after that place (workflow_*) are not in the
+     * file, while their data is in the backup.
+     *
+     * @param string $def table definition file path
+     * @return bool
+     */
+    public static function isDefinitionComplete(string $def): bool
+    {
+        $size = is_file($def) ? filesize($def) : false;
+        $handle = $size === false ? false : fopen($def, 'rb');
+        if ($size === false || $handle === false) {
+            return false;
+        }
+        fseek($handle, max(0, $size - 4096));
+        $tail = strval(fread($handle, 4096));
+        fclose($handle);
+
+        return strpos($tail, '-- Dump completed') !== false;
+    }
+
+    /**
+     * A table definition cut short: the data of each table it does not have must go into the
+     * table the database has. Checked before anything is changed.
+     *
+     * The restore keeps those tables (and loads their data into them) instead of dropping them:
+     * dropping them would lose the tables, and their data could not be loaded. When a table is not
+     * there, or its columns are not the columns of the data, the restore is stopped here.
+     *
+     * @param string $dirFullPath the folder of the unzipped backup
+     * @param string $def table definition file path
+     * @return void
+     * @throws RestoreFailedException nothing was restored
+     */
+    protected function checkTablesNotInDefinition(string $dirFullPath, string $def): void
+    {
+        if (static::isDefinitionComplete($def)) {
+            return;
+        }
+
+        $defined = array_map('strtolower', $this->getDefinitionTables($def));
+        foreach (\File::files($dirFullPath) as $file) {
+            if (!preg_match('/^(.+)\.(sql|tsv)$/i', $file->getFilename(), $match)
+                || preg_match('/^view_/i', $file->getFilename())
+                || $file->getRealPath() === realpath($def)
+                || in_array(strtolower($match[1]), $defined, true)) {
+                continue;
+            }
+
+            if (!$this->isDataOfTable($match[1], strval($file->getRealPath()), strtolower($match[2]))) {
+                throw RestoreFailedException::nothingChanged(strval(exmtrans('backup.message.restore_definition_cut', ['table' => $match[1]])));
+            }
+        }
+    }
+
+    /**
+     * Whether the data file (.sql of mysqldump, or .tsv) goes into the table the database has.
+     *
+     * @param string $table
+     * @param string $path
+     * @param string $extension "sql" or "tsv"
+     * @return bool
+     */
+    protected function isDataOfTable(string $table, string $path, string $extension): bool
+    {
+        if (!\Schema::hasTable($table)) {
+            return false;
+        }
+
+        $columns = collect(\Schema::getColumnDefinitions($table));
+        $all = $columns->map(function ($column) {
+            return strtolower($column['column_name']);
+        })->values()->all();
+        $stored = $columns->filter(function ($column) {
+            return !boolval($column['virtual']);
+        })->map(function ($column) {
+            return strtolower($column['column_name']);
+        })->values()->all();
+
+        // the tsv: the header has the columns, loaded in this order
+        if ($extension === 'tsv') {
+            $file = new \SplFileObject($path, 'r');
+            $file->setCsvControl("\t");
+            $header = $file->fgetcsv();
+
+            return is_array($header) && array_map(function ($name) {
+                return strtolower(strval($name));
+            }, $header) === $stored;
+        }
+
+        $insert = static::getFirstInsert($path);
+        // no data: nothing to load
+        if ($insert === true) {
+            return true;
+        }
+        if ($insert === false) {
+            return false;
+        }
+        if (isset($insert['columns'])) {
+            return count(array_diff($insert['columns'], $all)) === 0;
+        }
+
+        return $insert['count'] === count($all) || $insert['count'] === count($stored);
+    }
+
+    /**
+     * The first INSERT of a data file of mysqldump: its columns (when it names them), and the
+     * number of the values of its first row. The rows may be on lines of their own (MariaDB).
+     *
+     * @param string $path
+     * @return array{columns: array<string>|null, count: int}|bool true: no INSERT, false: not read
+     */
+    protected static function getFirstInsert(string $path)
+    {
+        $handle = fopen($path, 'rb');
+        if ($handle === false) {
+            return false;
+        }
+
+        try {
+            // the INSERT: from its line to "VALUES ("
+            $text = null;
+            while (($read = fgets($handle)) !== false) {
+                if (is_null($text) && stripos($read, 'INSERT INTO ') !== 0) {
+                    continue;
+                }
+                $text = strval($text) . $read;
+                if (preg_match('/^INSERT INTO `(?:[^`]|``)+`\s*(?:\(([^)]*)\)\s*)?VALUES\s*\(/is', $text, $match)) {
+                    break;
+                }
+                // not an INSERT mysqldump writes
+                if (strlen($text) > 65536) {
+                    return false;
+                }
+            }
+            if (is_null($text)) {
+                return true;
+            }
+            if (!isset($match[0])) {
+                return false;
+            }
+
+            $columns = null;
+            if (isset($match[1]) && $match[1] !== '') {
+                preg_match_all('/`((?:[^`]|``)+)`/', $match[1], $names);
+                $columns = array_map(function ($name) {
+                    return strtolower(str_replace('``', '`', $name));
+                }, $names[1]);
+            }
+
+            // the values of the first row: the commas outside of the strings and of the brackets
+            $count = 1;
+            $depth = 1;
+            $quote = null;
+            $escaped = false;
+            $chunk = substr($text, strlen($match[0]));
+            do {
+                $length = strlen($chunk);
+                for ($i = 0; $i < $length; $i++) {
+                    $char = $chunk[$i];
+                    if ($escaped) {
+                        $escaped = false;
+                        continue;
+                    }
+                    if (!is_null($quote)) {
+                        if ($char === '\\') {
+                            $escaped = true;
+                        } elseif ($char === $quote) {
+                            $quote = null;
+                        }
+                        continue;
+                    }
+                    if ($char === "'" || $char === '"') {
+                        $quote = $char;
+                    } elseif ($char === '(') {
+                        $depth++;
+                    } elseif ($char === ')') {
+                        if (--$depth === 0) {
+                            return ['columns' => $columns, 'count' => $count];
+                        }
+                    } elseif ($char === ',' && $depth === 1) {
+                        $count++;
+                    }
+                }
+            } while (($chunk = fgets($handle)) !== false);
+
+            // the row does not end
+            return false;
+        } finally {
+            fclose($handle);
+        }
+    }
 
     /**
      * Remove the DEFINER of the views in a backup table definition file.
@@ -486,11 +690,21 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
      * remove the framework tables the backup predates (sessions, cache, jobs, ...): dropping
      * "sessions" takes the whole site down with HTTP 500, and exment:update cannot recover it.
      *
+     * A table definition cut short (a backup before 7.2.9, isDefinitionComplete()) does not have
+     * the tables after the place mysqldump stopped (workflow_*), while their data is in the
+     * backup: nothing is dropped, and their data goes into them (checkTablesNotInDefinition()).
+     *
      * @param array<string> $backupTables
+     * @param bool $complete whether the table definition was written to the end
      * @return void
      */
-    protected function dropTablesNotInBackup(array $backupTables)
+    protected function dropTablesNotInBackup(array $backupTables, bool $complete = true)
     {
+        // logged by Restore::execute(), after the log files of the backup are brought back
+        if (!$complete) {
+            return;
+        }
+
         foreach ($this->getTablesNotInBackup($backupTables, \Schema::getTableListing()) as $table) {
             \DB::statement('DROP TABLE IF EXISTS ' . $this->getQueryGrammar()->wrap($table));
         }

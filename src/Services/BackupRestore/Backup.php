@@ -25,6 +25,29 @@ class Backup
         'woff', 'woff2',
     ];
 
+    /**
+     * The tables whose rows are not in a backup (their definition is, so a restore makes them
+     * empty): data that is imported again from elsewhere. The postal code data of Japan Post
+     * (about 150,000 rows): after a restore, php artisan exment:postal-import.
+     */
+    public const DATA_EXCLUDED_TABLES = [
+        \Exceedone\Exment\Services\Lookup\PostalImporter::TABLE,
+    ];
+
+    /**
+     * Whether the rows of a table are written to a backup (DATA_EXCLUDED_TABLES and config
+     * exment.backup_info.exclude_data_tables are not).
+     */
+    public static function backsUpData(string $table): bool
+    {
+        $more = array_filter(array_map('trim', explode(',', strval(config('exment.backup_info.exclude_data_tables')))));
+        $prefix = strval(\DB::connection()->getTablePrefix());
+        if ($prefix !== '' && stripos($table, $prefix) === 0) {
+            $table = substr($table, strlen($prefix));
+        }
+        return !in_array(strtolower($table), array_map('strtolower', array_merge(static::DATA_EXCLUDED_TABLES, $more)), true);
+    }
+
     /** The name of the backup file (without .zip); null: the time. */
     protected ?string $fileName = null;
 

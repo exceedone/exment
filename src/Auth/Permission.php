@@ -272,6 +272,7 @@ class Permission
             case "auth/setting":
             // the API keys of the login user: the feature (its role groups) is checked by the page
             case "auth/api_keys":
+            case "auth/insights":
             case "auth/reset":
             case "auth/change":
             case "auth/forget":
@@ -302,6 +303,7 @@ class Permission
             case "safety_check_setting":
             case "meili_setting":
             case "mail_oauth_setting":
+            case "lookup_setting":
             case "backup":
             case "login_setting":
             case "database":
@@ -322,6 +324,8 @@ class Permission
                 return false;
             // the log management: the system administrators, and Audit to read (ISS02839)
             case "log_management":
+            // the insights from the logs (ISS02964): the same people
+            case "insights":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_keys_exists([PermissionEnum::SYSTEM, PermissionEnum::AUDIT], $this->permission_details);
                 }

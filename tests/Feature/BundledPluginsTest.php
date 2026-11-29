@@ -218,6 +218,78 @@ class BundledPluginsTest extends FeatureTestBase
         }
     }
 
+    public function testABrokenReleaseIsLoggedOnceAndToldToTheAdministrators(): void
+    {
+        [, $zipPath] = $this->makeRelease('1.0.1');
+        // the zip changed after it was signed
+        file_put_contents($zipPath, 'x', FILE_APPEND);
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $log = \Illuminate\Support\Facades\Log::spy();
+        $this->assertSame([], BundledPlugins::releases());
+        $this->assertSame([], BundledPlugins::releases(), 'the second time from the cache');
+        $log->shouldHaveReceived('warning')->once();
+
+        $unusable = BundledPlugins::unusable();
+        $this->assertArrayHasKey('ExmentSignSample-1.0.1.json', $unusable);
+
+        AdminNotices::security();
+        $keys = array_keys(AdminNotices::pending());
+        $this->assertNotEmpty(array_filter($keys, function ($key) {
+            return strpos($key, 'unusable:ExmentSignSample-1.0.1.json:') === 0;
+        }), implode(', ', $keys));
+    }
+
+    public function testTheSameReasonInTwoLanguagesIsToldOnce(): void
+    {
+        [, $zipPath] = $this->makeRelease('1.0.1');
+        file_put_contents($zipPath, 'x', FILE_APPEND);
+        $file = 'ExmentSignSample-1.0.1.json';
+        $admins = array_map(fn ($user) => intval($user->id), AdminNotices::administrators());
+        $this->assertNotEmpty($admins);
+        $count = fn () => NotifyNavbar::withoutGlobalScopes()->whereIn('target_user_id', $admins)
+            ->where('notify_subject', 'like', '%' . $file . '%')->count();
+        $before = $count();
+
+        $locale = \App::getLocale();
+        $messages = [];
+        try {
+            foreach (['ja', 'en'] as $lang) {
+                // the web and the schedule in other languages (and a cache that ended between them)
+                \App::setLocale($lang);
+                \Illuminate\Support\Facades\Cache::flush();
+                BundledPlugins::releases();
+                $unusable = BundledPlugins::unusable();
+                $reasons = BundledPlugins::unusableReasons();
+                $this->assertArrayHasKey($file, $unusable);
+                $this->assertArrayHasKey($file, $reasons);
+                $messages[$lang] = $unusable[$file];
+                $this->assertSame('zip', $reasons[$file]);
+                if ($lang === 'ja') {
+                    $this->assertArrayHasKey('unusable:' . $file . ':zip', AdminNotices::pending());
+                } else {
+                    $this->assertArrayNotHasKey('unusable:' . $file . ':zip', AdminNotices::pending(), 'already told in the other language');
+                }
+                AdminNotices::deliver();
+            }
+
+            // the reason from the cache is told in the language of the request too
+            \App::setLocale('ja');
+            BundledPlugins::releases();
+            $unusable = BundledPlugins::unusable();
+            $this->assertArrayHasKey($file, $unusable);
+            $this->assertSame($messages['ja'], $unusable[$file]);
+            $reasons = BundledPlugins::unusableReasons();
+            $this->assertArrayHasKey($file, $reasons);
+            $this->assertSame('zip', $reasons[$file]);
+        } finally {
+            \App::setLocale($locale);
+        }
+
+        $this->assertNotSame($messages['ja'], $messages['en'], 'the text differs by the language');
+        $this->assertSame($before + count($admins), $count(), 'one notice for each administrator');
+    }
+
     public function testNothingIsInstalledUntilChosen(): void
     {
         $this->makeRelease('1.0.0');
