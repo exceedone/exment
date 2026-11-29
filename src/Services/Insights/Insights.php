@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\Insights;
 
 use Carbon\Carbon;
+use Exceedone\Exment\Enums\GroupCondition;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\BrowserLog;
 use Exceedone\Exment\Model\DataAccessDaily;
@@ -102,20 +103,40 @@ class Insights
             $from = isset($last) ? Carbon::parse($last)->startOfDay()->addDay() : $to->copy()->subDays(static::FIRST_DAYS - 1);
         }
         $days = [];
+        $operations = [];
         for ($day = $from->copy()->startOfDay(); $day->lte($to); $day->addDay()) {
-            static::collect($day);
+            // the operation log of several days read at once (one query, not two for each day)
+            if (!array_key_exists($day->format('Y-m-d'), $operations)) {
+                $until = $day->copy()->addDays(static::OPERATION_DAYS)->min($to->copy()->addDay());
+                try {
+                    $operations = static::operations($day, $until);
+                } catch (\Throwable $e) {
+                    // read again by each day (a day that fails still keeps its other numbers)
+                    \Log::warning('[Exment] insights: the operation log: ' . $e->getMessage());
+                    $operations = [];
+                    for ($each = $day->copy(); $each->lt($until); $each->addDay()) {
+                        $operations[$each->format('Y-m-d')] = null;
+                    }
+                }
+            }
+            static::collect($day, $operations[$day->format('Y-m-d')] ?? null);
             $days[] = $day->format('Y-m-d');
         }
         return $days;
     }
 
+    /** The days of the operation log read by one query in the nightly run (the first run: FIRST_DAYS). */
+    public const OPERATION_DAYS = 31;
+
     /**
      * Count a day and keep it (the rows of the day are replaced; the counters of hit() stay).
+     *
+     * @param array<string, array<string, int>>|null $operations the day of operations(), when read already
      */
-    public static function collect(Carbon $day): void
+    public static function collect(Carbon $day, ?array $operations = null): void
     {
         $day = $day->copy()->startOfDay();
-        $rows = static::day($day, false);
+        $rows = static::day($day, false, $operations);
         \DB::transaction(function () use ($day, $rows) {
             $keep = static::HIT_METRICS;
             if (!$day->eq(static::now()->startOfDay()->subDay())) {
@@ -139,9 +160,10 @@ class Insights
     /**
      * The numbers of a day, not kept: metric => key => value. $live: only the cheap ones (today).
      *
+     * @param array<string, array<string, int>>|null $operations the day of operations(), when read already
      * @return array<string, array<string, int>>
      */
-    public static function day(Carbon $day, bool $live): array
+    public static function day(Carbon $day, bool $live, ?array $operations = null): array
     {
         $from = $day->copy()->startOfDay();
         $to = $from->copy()->addDay();
@@ -204,11 +226,18 @@ class Insights
             }
             return ['' => PermissionChangeLog::query()->where('created_at', '>=', $from)->where('created_at', '<', $to)->count()];
         });
-        $add('admin_change', function () use ($from, $to) {
-            return static::adminChanges($from, $to);
+        // the operation log: one query for the two (none when read already)
+        $operation = function (string $metric) use (&$operations, $from, $to) {
+            if (!isset($operations)) {
+                $operations = static::operations($from, $to)[$from->format('Y-m-d')];
+            }
+            return $operations[$metric] ?? [];
+        };
+        $add('admin_change', function () use ($operation) {
+            return $operation('admin_change');
         });
-        $add('plugin_use', function () use ($from, $to) {
-            return static::pluginUse($from, $to);
+        $add('plugin_use', function () use ($operation) {
+            return $operation('plugin_use');
         });
         $add('mcp', function () use ($from, $to) {
             if (!McpLog::tableExists()) {
@@ -395,52 +424,58 @@ class Insights
     }
 
     /**
-     * The changes (not the reads) of the settings, by the page.
+     * The operation log of [from, to), read by created_at (indexed), by the day: the changes (not
+     * the reads) of the settings, by the page (admin_change), and the pages of the plugins opened,
+     * by the plugin, its URL name (plugin_use). One query for the days, grouped by the day, the
+     * path and the method.
      *
-     * @return array<string, int>
+     * @return array<string, array{admin_change: array<string, int>, plugin_use: array<string, int>}> date => metric => key => count
      */
-    protected static function adminChanges(Carbon $from, Carbon $to): array
+    public static function operations(Carbon $from, Carbon $to): array
     {
+        $days = [];
+        for ($day = $from->copy()->startOfDay(); $day->lt($to); $day->addDay()) {
+            $days[$day->format('Y-m-d')] = ['admin_change' => [], 'plugin_use' => []];
+        }
         $prefix = trim(strval(config('admin.route.prefix')), '/');
         $prefix = $prefix === '' ? '' : $prefix . '/';
-        $counts = [];
-        OperationLog::query()->where('created_at', '>=', $from)->where('created_at', '<', $to)->where('method', '<>', 'GET')
-            ->selectRaw('path, count(*) as total')->groupBy('path')->get()
-            ->each(function ($row) use ($prefix, &$counts) {
-                $path = strval($row->path);
-                if ($prefix !== '' && !str_starts_with($path, $prefix)) {
+        $plugins = $prefix . 'plugins/';
+        $query = OperationLog::query()->toBase();
+        /** @var \Exceedone\Exment\Database\Query\Grammars\GrammarInterface $grammar */
+        $grammar = $query->getGrammar();
+        $date = strval($grammar->getDateFormatString(GroupCondition::YMD, 'created_at', true));
+        $query->where('created_at', '>=', $from)->where('created_at', '<', $to)
+            ->where(function ($query) use ($plugins) {
+                $query->where('method', '<>', 'GET')->orWhere('path', 'like', $plugins . '%');
+            })
+            ->selectRaw($date . ' as day, path, method, count(*) as total')->groupByRaw($date)->groupBy('path', 'method')->get()
+            ->each(function ($row) use ($prefix, $plugins, &$days) {
+                $day = substr(strval($row->day), 0, 10);
+                if (!array_key_exists($day, $days)) {
                     return;
                 }
-                $path = substr($path, strlen($prefix));
-                foreach (static::ADMIN_PAGES as $page) {
-                    if ($path === $page || str_starts_with($path, $page . '/')) {
-                        $counts[$page] = ($counts[$page] ?? 0) + intval($row->total);
+                $path = strval($row->path);
+                $total = intval($row->total);
+                // the pages of the plugins, with any method ("like" of the database: any case)
+                if (stripos($path, $plugins) === 0) {
+                    $uri = explode('/', substr($path, strlen($plugins)))[0];
+                    if ($uri !== '') {
+                        $days[$day]['plugin_use'][$uri] = ($days[$day]['plugin_use'][$uri] ?? 0) + $total;
+                    }
+                }
+                // the changes of the settings: not the reads
+                if (strtoupper(strval($row->method)) === 'GET' || ($prefix !== '' && !str_starts_with($path, $prefix))) {
+                    return;
+                }
+                $page = substr($path, strlen($prefix));
+                foreach (static::ADMIN_PAGES as $name) {
+                    if ($page === $name || str_starts_with($page, $name . '/')) {
+                        $days[$day]['admin_change'][$name] = ($days[$day]['admin_change'][$name] ?? 0) + $total;
                         return;
                     }
                 }
             });
-        return $counts;
-    }
-
-    /**
-     * The pages of the plugins opened, by the plugin (its URL name).
-     *
-     * @return array<string, int>
-     */
-    protected static function pluginUse(Carbon $from, Carbon $to): array
-    {
-        $prefix = trim(strval(config('admin.route.prefix')), '/');
-        $start = ($prefix === '' ? '' : $prefix . '/') . 'plugins/';
-        $counts = [];
-        OperationLog::query()->where('created_at', '>=', $from)->where('created_at', '<', $to)->where('path', 'like', $start . '%')
-            ->selectRaw('path, count(*) as total')->groupBy('path')->get()
-            ->each(function ($row) use ($start, &$counts) {
-                $uri = explode('/', substr(strval($row->path), strlen($start)))[0];
-                if ($uri !== '') {
-                    $counts[$uri] = ($counts[$uri] ?? 0) + intval($row->total);
-                }
-            });
-        return $counts;
+        return $days;
     }
 
     /**

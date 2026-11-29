@@ -323,6 +323,79 @@ class InsightsTest extends FeatureTestBase
         }
     }
 
+    /** The indexes of the operation log that start with created_at. */
+    protected function createdAtIndexes(): int
+    {
+        $table = strval(config('admin.database.operation_log_table') ?: 'admin_operation_log');
+        return count(array_filter(\Schema::getIndexes($table), function ($index) {
+            return strtolower(strval(((array)($index['columns'] ?? []))[0] ?? '')) === 'created_at';
+        }));
+    }
+
+    /**
+     * The operation log has an index on created_at (the nightly count reads it by the time), and the
+     * update run again adds none (no change of the table: the test stays in its transaction).
+     */
+    public function testTheIndexOfTheOperationLog(): void
+    {
+        $this->assertSame(1, $this->createdAtIndexes());
+        $migration = require __DIR__ . '/../../database/migrations/2026_12_13_000002_add_created_at_index_to_admin_operation_log.php';
+        $migration->up();
+        $migration->up();
+        $this->assertSame(1, $this->createdAtIndexes());
+    }
+
+    /**
+     * Several days of the operation log are read by one query, with the same numbers as day by day.
+     */
+    public function testTheOperationLogOfSeveralDays(): void
+    {
+        $this->useFeature();
+        $admin = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $prefix = trim(strval(config('admin.route.prefix')), '/');
+        $first = Carbon::parse(static::DAY);
+        $log = function (Carbon $at, string $path, string $method) use ($admin, $prefix) {
+            OperationLog::query()->insert(['user_id' => $admin->id, 'path' => $prefix . '/' . $path, 'method' => $method, 'ip' => '192.0.2.1', 'input' => '{}', 'created_at' => $at, 'updated_at' => $at]);
+        };
+        // day 1: two changes of a role group (one at 00:00), a read; day 2: nothing; day 3: a plugin page (read, and a post), a change of the system at 23:59
+        $log($first->copy(), 'role_group/1', 'PUT');
+        $log($first->copy()->setTime(15, 0), 'role_group/2', 'POST');
+        $log($first->copy()->setTime(15, 0), 'role_group/2', 'GET');
+        $third = $first->copy()->addDays(2);
+        $log($third->copy()->setTime(9, 0), 'plugins/my_page/list', 'GET');
+        $log($third->copy()->setTime(9, 5), 'plugins/my_page/save', 'POST');
+        $log($third->copy()->setTime(23, 59, 59), 'system', 'POST');
+        // the day after: not in the days asked
+        $log($third->copy()->addDay(), 'system', 'POST');
+        Insights::$now = $third->copy()->addDay()->setTime(4, 50);
+
+        $table = strval(config('admin.database.operation_log_table') ?: 'admin_operation_log');
+        \DB::flushQueryLog();
+        \DB::enableQueryLog();
+        Insights::collectUntilYesterday($first, $third);
+        $queries = array_filter(\DB::getQueryLog(), function ($query) use ($table) {
+            return str_contains(strval($query['query']), $table);
+        });
+        \DB::disableQueryLog();
+        $this->assertCount(1, $queries, 'one query for the three days');
+
+        $expected = [
+            [static::DAY, ['role_group' => 2], []],
+            [$first->copy()->addDay()->format('Y-m-d'), [], []],
+            [$third->format('Y-m-d'), ['system' => 1], ['my_page' => 2]],
+        ];
+        foreach ($expected as [$date, $changes, $plugins]) {
+            $this->assertEquals($changes, $this->kept('admin_change', $date), $date);
+            $this->assertEquals($plugins, $this->kept('plugin_use', $date), $date);
+        }
+        // day by day: the same numbers
+        foreach ($expected as [$date, $changes, $plugins]) {
+            Insights::collect(Carbon::parse($date));
+            $this->assertEquals($changes, $this->kept('admin_change', $date), $date);
+            $this->assertEquals($plugins, $this->kept('plugin_use', $date), $date);
+        }
+    }
+
     public function testTheCommand(): void
     {
         // off: nothing counted
