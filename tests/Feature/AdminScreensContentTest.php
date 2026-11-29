@@ -287,6 +287,10 @@ class AdminScreensContentTest extends FeatureTestBase
         $moved = $this->open('notify');
         $this->assertScreen($moved, exmtrans('notify.header'));
         $moved->assertSee(exmtrans('notify.notify_moved'));
+        // the links are links, not the text of a tag
+        $moved->assertSee(exmtrans('notify.notify_moved_manual'));
+        $moved->assertDontSee('&lt;a href', false);
+        $moved->assertSee('href="' . admin_url('table') . '"', false);
 
         $notify = Notify::findOrFail(1);
         $list = $this->open('notify/custom_value_edit_all');
@@ -379,6 +383,28 @@ class AdminScreensContentTest extends FeatureTestBase
         $options = $this->open('login_setting/loginOptionHtml?' . http_build_query(['val' => 'github', 'form_type' => '1', 'form_uniqueName' => 'claude']))->assertOk();
         $this->assertStringContainsString('form_dynamic_options_response', strval($options->json('body')));
         $this->assertArrayHasKey('script', (array) $options->json());
+    }
+
+    /**
+     * While the API is off: the page says so, with the way to the system settings,
+     * instead of "no permission"; the other actions stay closed.
+     */
+    public function testApiSettingWhileTheApiIsOff(): void
+    {
+        $before = System::api_available();
+        try {
+            System::api_available(false);
+
+            $list = $this->open('api_setting');
+            $this->assertScreen($list, exmtrans('api.api_off_page'));
+            $list->assertSee('href="' . admin_url('system') . '"', false);
+            $list->assertDontSee(trans('admin.deny'));
+
+            // the form to add a client is not there
+            $this->assertStringNotContainsString('name="client_type"', $this->html($this->open('api_setting/create')));
+        } finally {
+            System::api_available($before);
+        }
     }
 
     public function testApiSettingListsTheClients(): void

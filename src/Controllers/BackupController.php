@@ -766,6 +766,9 @@ class BackupController extends AdminControllerBase
      */
     protected function runRestore(string $file, ?bool $tmp = null, bool $backupFirst = false)
     {
+        // a backup of a newer Exment: told at once, before a run starts (RestoreFailedException)
+        BackupRestore\Restore::refuseNewerBackupFile($file, $tmp);
+
         $detach = BackupRuns::detachAvailable();
         $run = BackupRuns::start(BackupRun::KIND_RESTORE, BackupRun::TRIGGER_SCREEN, [
             'file_name' => pathinfo($file, PATHINFO_FILENAME),
