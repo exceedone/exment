@@ -7197,6 +7197,11 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'receipt_for' => 'Concepto',
             'receipt_text' => 'Recibimos el importe indicado. Gracias.',
             'note' => 'Notas',
+            'sum' => [
+                'subtotal' => 'Subtotal',
+                'tax' => 'Impuesto',
+                'total' => 'Total',
+            ],
             'line' => [
                 'no' => 'N.º',
                 'name' => 'Artículo',

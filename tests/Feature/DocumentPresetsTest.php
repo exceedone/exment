@@ -145,6 +145,29 @@ class DocumentPresetsTest extends FeatureTestBase
         }
     }
 
+    public function testTheLinesTheTotalsAndTheSeal(): void
+    {
+        $table = TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE;
+        $map = $this->map() + ['line_unit' => 'text', 'line_unit_price' => 'integer'];
+        $invoice = DocumentPresets::definition('invoice', $table, $map);
+        $json = strval(json_encode($invoice, JSON_UNESCAPED_UNICODE));
+        // the lines: No, item, quantity, unit, unit price, amount, tax
+        $items = array_values(array_filter($invoice['blocks'], fn ($block) => $block['type'] === 'items'))[0];
+        $this->assertSame(['@row.no', '@row.text', '@row.integer', '@row.text', '@row.integer', '@row.integer', '@row.decimal'], array_column($items['columns'], 'value'));
+        // the subtotal, the tax and the total under the lines, then the tax of each rate
+        $this->assertStringContainsString('"value":"@tax.subtotal"', $json);
+        $this->assertStringContainsString('"value":"@tax.tax"', $json);
+        $types = array_column($invoice['blocks'], 'type');
+        $this->assertSame(['two_columns', 'tax_summary'], array_slice($types, array_search('items', $types, true) + 1, 2));
+        // the seal over the name on an invoice and a receipt; beside it on a quote
+        $this->assertStringContainsString('"overlap":true', $json);
+        $this->assertStringContainsString('"overlap":true', strval(json_encode(DocumentPresets::definition('receipt', $table, $map))));
+        $this->assertStringNotContainsString('"overlap"', strval(json_encode(DocumentPresets::definition('quote', $table, $map))));
+        $this->assertStringNotContainsString('"overlap"', strval(json_encode(DocumentPresets::definition('invoice', $table, $map, ['seal_over_name' => false]))));
+        // the note at the bottom
+        $this->assertSame('note', end($types));
+    }
+
     public function testTheIssuerShowsWhatTheKindNeeds(): void
     {
         $table = TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE;
@@ -194,14 +217,17 @@ class DocumentPresetsTest extends FeatureTestBase
         DocumentPresets::definition('purchase_order', $table, []);
     }
 
-    public function testAColumnTheTableDoesNotHaveIsRefusedAndNothingIsSavedWhileOff(): void
+    public function testAColumnTheTableDoesNotHaveIsLeftOutAndNothingIsSavedWhileOff(): void
     {
-        try {
-            DocumentPresets::createDraft('invoice', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE, ['customer' => 'no_such_column']);
-            $this->fail('saved a layout with a column the table does not have');
-        } catch (DocumentLayoutException $e) {
-            $this->assertNotSame([], $e->errors());
-        }
+        // the quantity, the unit, the unit price the lines lack: not printed (not an error)
+        $layout = DocumentPresets::createDraft('invoice', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE, $this->map() + [
+            'line_unit' => 'no_such_unit', 'line_unit_price' => 'no_such_price', 'subject' => 'no_such_column', 'customer_lines' => ['text', 'no_such_line'],
+        ]);
+        $json = strval(json_encode($layout->definitionArray(), JSON_UNESCAPED_UNICODE));
+        $this->assertStringNotContainsString('no_such', $json);
+        $this->assertStringContainsString('"@row.integer"', $json);
+        $this->assertStringContainsString('"@value.text"', $json);
+        $layout->delete();
         $this->turnOn(false);
         try {
             DocumentPresets::createDraft('invoice', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE, $this->map());
