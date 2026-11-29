@@ -213,6 +213,16 @@ class FeatureController extends AdminControllerBase
             ];
         }
 
+        // how many features change (for the message after the save)
+        $groups = fn ($g) => is_array($g) ? collect($g)->map(fn ($v) => intval($v))->unique()->sort()->values()->all() : null;
+        $changed = 0;
+        foreach ($values as $key => $value) {
+            $now = Features::setting(strval($key));
+            if (boolval($now['enabled']) !== boolval($value['enabled']) || boolval($now['menu']) !== boolval($value['menu']) || $groups($now['role_groups']) !== $groups($value['role_groups'])) {
+                $changed++;
+            }
+        }
+
         // the features with a pack that are turned on now, or that are on with their pack not all
         // there (an install that stopped on the way): they install it, below
         // [key => true when it is turned on now]
@@ -272,7 +282,7 @@ class FeatureController extends AdminControllerBase
             }
         }
 
-        admin_toastr(exmtrans('common.message.success_execute'));
+        admin_toastr($changed > 0 ? exmtrans('feature.message_saved_count', ['count' => $changed]) : exmtrans('feature.message_saved'));
         return redirect(admin_url('feature'));
     }
 

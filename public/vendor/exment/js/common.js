@@ -248,7 +248,8 @@ var Exment;
             const help_urls = String($('#help_urls').val());
             const helps = JSON.parse(help_urls);
             const pathname = trimAny(location.pathname, '/');
-            const $manual = $('#manual_link');
+            // the button of the header and the item of the user menu (narrow screens)
+            const $manual = $('#manual_link, #manual_link_menu');
             const manual_base_uri = $('#manual_base_uri').val();
             for (let i = 0; i < helps.length; i++) {
                 let help = helps[i];
@@ -312,6 +313,11 @@ var Exment;
          *
          */
         static CallbackExmentAjax(res, resolve = null) {
+            // an answer that is not Exment's (a firewall or a proxy in front of the site refused
+            // what was sent): the notice says so, not "no permission" or "an error"
+            if (CommonEvent.isBlockedAnswer(res)) {
+                return;
+            }
             if (hasValue(res.responseJSON)) {
                 res = res.responseJSON;
             }
@@ -420,6 +426,28 @@ var Exment;
             else {
                 $.pjax.reload('#pjax-container');
             }
+        }
+        /**
+         * Whether a failed ajax answer did not come from Exment (blocked_notice.js): then the notice
+         * of the block is shown, and the caller shows nothing of its own.
+         */
+        static isBlockedAnswer(xhr) {
+            const notice = window.ExmentBlockedNotice;
+            if (!hasValue(notice) || !hasValue(xhr) || typeof xhr.getResponseHeader !== 'function') {
+                return false;
+            }
+            if (!notice.isBlockedXhr(xhr, true)) {
+                return false;
+            }
+            if (swal.isVisible()) {
+                swal.close();
+            }
+            // the handler of the page shows the notice with where it was sent; this one, when that
+            // handler did not run (a call with global: false)
+            setTimeout(function () {
+                notice.fromXhr(xhr, null, null, true);
+            }, 0);
+            return true;
         }
         static UndefinedError() {
             let undefined_error = $('#exment_undefined_error').val();

@@ -241,6 +241,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('auth/setting/locale', 'AuthController@postLocale');
             // the API keys of the users (ISS00437): of the login user, and of the site
             $router->get('auth/api_keys', 'UserApiKeyController@index');
+            // "My insights": the user's own numbers (ISS02964)
+            $router->get('auth/insights', 'MyInsightsController@index');
             $router->post('auth/api_keys', 'UserApiKeyController@store');
             $router->post('auth/api_keys/{id}/revoke', 'UserApiKeyController@revoke')->where('id', '[0-9]+');
             $router->get('api_keys', 'UserApiKeyController@adminIndex');
@@ -262,6 +264,10 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('mail_oauth_setting', 'MailOAuthSettingController@post');
             $router->get('mail_oauth_setting/google', 'MailOAuthSettingController@connectGoogle');
             $router->get('mail_oauth_setting/google/callback', 'MailOAuthSettingController@googleCallback');
+            // the postal code, the company search and the invoice number check (Services\Lookup)
+            $router->get('lookup_setting', 'LookupSettingController@index');
+            $router->post('lookup_setting', 'LookupSettingController@post');
+            $router->post('lookup_setting/import', 'LookupSettingController@import');
 
             // Tuning: what would make the site faster (ISS00414)
             $router->get('tuning', 'TuningController@index');
@@ -273,6 +279,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('security_check/firewall', 'SecurityCheckController@firewall');
             // the scheduled jobs (ISS02832)
             $router->get('scheduled_jobs', 'ScheduledJobController@index');
+            // the insights from the logs (ISS02964)
+            $router->get('insights', 'InsightsController@index');
+            $router->get('insights/export.csv', 'InsightsController@csv');
             // the log management (ISS02839)
             $router->get('log_management', 'LogManagementController@index');
             $router->post('log_management/setting', 'LogManagementController@postSetting');
@@ -293,6 +302,17 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('log_management/audit/verify', 'AuditReportController@verify');
             $router->post('log_management/audit/setting', 'AuditReportController@postSetting');
             $router->post('scheduled_jobs/run', 'ScheduledJobController@run');
+            // the data archive (ISS02970)
+            $router->get('data_archive', 'DataArchiveController@index');
+            $router->post('data_archive/run', 'DataArchiveController@run');
+            $router->post('data_archive/policies', 'DataArchiveController@policies');
+            $router->post('data_archive/{id}/restore', 'DataArchiveController@restore')->where('id', '[0-9]+');
+            $router->post('data_archive/{id}/action', 'DataArchiveController@action')->where('id', '[0-9]+');
+            // failed mails and queue
+            $router->get('mail_queue', 'MailQueueController@index');
+            $router->post('mail_queue/resend', 'MailQueueController@resend');
+            $router->post('mail_queue/failed_jobs/retry', 'MailQueueController@retryJob');
+            $router->post('mail_queue/failed_jobs/forget', 'MailQueueController@forgetJob');
             // temporary raises of the API rate limit (ISS00442)
             $router->get('api_rate_raises', 'ApiRateRaiseController@index');
             $router->post('api_rate_raises', 'ApiRateRaiseController@store');
@@ -661,6 +681,11 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('webapi/mention/users', 'MentionController@users');
             // the log of the browsers (ISS02904): at most a sending a second a user
             $router->post('webapi/browser_log', 'BrowserLogController@store')->middleware('throttle:60,1');
+            // the postal code and the company search of the forms (Services\Lookup): a few a minute a user
+            $lookupThrottle = 'throttle:' . max(1, intval(config('exment.lookup.per_minute', 30))) . ',1';
+            $router->get('webapi/postal_lookup/code', 'LookupController@postalCode')->middleware($lookupThrottle);
+            $router->get('webapi/postal_lookup/address', 'LookupController@postalAddress')->middleware($lookupThrottle);
+            $router->get('webapi/corporate_lookup/search', 'LookupController@corporate')->middleware($lookupThrottle);
 
             $router->get("webapi/{tableKey}/cellstylepreset", 'CellStylePresetController@presets');
             $router->get("webapi/{tableKey}/cellstylepreset/modal", 'CellStylePresetController@modal');

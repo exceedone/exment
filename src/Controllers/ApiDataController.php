@@ -1101,6 +1101,8 @@ class ApiDataController extends AdminControllerTableBase
                 'appendKeyName' => false,
                 'asApi' => true,
                 'calledType' => ValidateCalledType::API,
+                // many records in a request: the Web-APIs are not asked for each
+                'batch' => !$is_single,
             ]);
 
             if ($validator->fails()) {

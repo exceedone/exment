@@ -2,8 +2,12 @@
 
 namespace Exceedone\Exment\Services\BackupRestore;
 
+use Exceedone\Exment\Database\MySqlConnection;
+use Exceedone\Exment\Database\View;
 use Exceedone\Exment\Enums\BackupTarget;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Exceptions\InvalidZipEntryException;
+use Exceedone\Exment\Exceptions\RestoreFailedException;
 use Exceedone\Exment\Services\CoreExtensions;
 use Exceedone\Exment\Services\Installer\EnvTrait;
 use Exceedone\Exment\Services\ZipService;
@@ -23,6 +27,13 @@ class Restore
      * @var bool
      */
     protected $configSkipped = false;
+
+    /**
+     * Whether the last restore was of a backup whose table definition is cut short.
+     *
+     * @var bool
+     */
+    protected $definitionCutShort = false;
 
     /**
      * Create a new command instance.
@@ -75,6 +86,7 @@ class Restore
     {
         $this->configSkipped = false;
         $progress = $this->progress();
+        $this->definitionCutShort = false;
 
         try {
             $progress->stage('verify');
@@ -100,8 +112,12 @@ class Restore
             // unzip backup file (the stage "extract" starts when the file is checked)
             $this->unzipFile($file, $tmp);
 
+            // a backup of a newer Exment is not restored: nothing is changed yet
+            $this->refuseNewerBackup();
+
             // before anything is changed: every file to import has data, and the client connects
             \ExmentDB::checkRestore($this->diskService->tmpDiskItem()->dirFullPath());
+            $this->definitionCutShort = $this->hasDefinitionCutShort();
 
             $result = 0;
 
@@ -132,6 +148,13 @@ class Restore
 
             $this->runRestoreRules('after');
 
+            // the data left out of a backup (Backup::DATA_EXCLUDED_TABLES) is imported again
+            try {
+                \Exceedone\Exment\Services\Lookup\PostalImporter::afterRestore();
+            } catch (\Throwable $e) {
+                $progress->error('the state of the postal code data was not reset: ' . $e->getMessage());
+            }
+
             // Everything cached so far describes rows that no longer exist, and the migrations
             // below read Exment's own models - clear before, and again after, so the caller
             // starts from a clean cache whichever way the migration step goes.
@@ -141,6 +164,18 @@ class Restore
             if (!$this->migrateToCurrentSchema()) {
                 $progress->error('migrate failed after the database was restored: the schema is still at the version of the backup');
                 $result = -1;
+            }
+
+            // after migrate: the views read the columns of the current schema
+            if (!$this->rebuildViews()) {
+                $progress->error('the views could not be made after the database was restored');
+                $result = -1;
+            }
+
+            // the log of the run, the command and the history of the screen. Here: the log files
+            // of the backup replace the log (copyFiles())
+            if ($this->definitionCutShort) {
+                $progress->warn(strval(exmtrans('backup.message.restore_definition_incomplete')));
             }
 
             System::clearCache();
@@ -332,6 +367,29 @@ class Restore
             // lands here. Do not rethrow: the data restore itself did succeed, and the finally
             // block of execute() still has to bring the application back up.
             \Log::error('Restore: migrate threw after restoring the database. The schema is still at the version of the backup.', [
+                'exception' => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
+    /**
+     * Make Exment's views (view_workflow_*) again.
+     *
+     * A backup has the tables only (MySqlConnection::dumpDatabase()): dumping a view needs the
+     * SHOW VIEW privilege, which the database user may not have. The views are replaced
+     * (CREATE OR REPLACE), so a view an older backup brought back is made again too.
+     *
+     * @return bool true when the views are made
+     */
+    protected function rebuildViews(): bool
+    {
+        try {
+            \ExmentDB::createView(SystemTableName::VIEW_WORKFLOW_VALUE_UNION, View\WorkflowValueView::createWorkflowValueUnionView());
+            \ExmentDB::createView(SystemTableName::VIEW_WORKFLOW_START, View\WorkflowStartView::createWorkflowStartView());
+            return true;
+        } catch (\Throwable $e) {
+            \Log::error('Restore: the views could not be made after restoring the database.', [
                 'exception' => $e->getMessage(),
             ]);
             return false;
@@ -655,6 +713,29 @@ class Restore
     }
 
     /**
+     * Whether the last restore was of a backup whose table definition is cut short (a backup
+     * before 7.2.9): the tables it does not have were kept, and their data loaded into them.
+     *
+     * @return bool
+     */
+    public function isDefinitionCutShort(): bool
+    {
+        return $this->definitionCutShort;
+    }
+
+    /**
+     * Whether the table definition of the unzipped backup is cut short.
+     *
+     * @return bool
+     */
+    protected function hasDefinitionCutShort(): bool
+    {
+        $def = path_join($this->diskService->tmpDiskItem()->dirFullPath(), config('exment.backup_info.def_file', 'table_definition.sql'));
+
+        return \File::exists($def) && \DB::connection() instanceof MySqlConnection && !MySqlConnection::isDefinitionComplete($def);
+    }
+
+    /**
      * Whether the backup's config files fit this installation.
      *
      * Only a backup taken on the same Laravel major version restores them. A backup without
@@ -680,15 +761,149 @@ class Restore
      */
     protected function getBackupLaravelVersion(): ?string
     {
+        return $this->getBackupRecordedVersion('laravel');
+    }
+
+    /**
+     * Get the Exment version the backup was taken on, null if the backup does not record it.
+     */
+    protected function getBackupExmentVersion(): ?string
+    {
+        return $this->getBackupRecordedVersion('exment');
+    }
+
+    /**
+     * A version written in the version file of the unzipped backup ('exment', 'laravel').
+     */
+    protected function getBackupRecordedVersion(string $key): ?string
+    {
         $file = path_join($this->diskService->tmpDiskItem()->dirFullPath(), Define::BACKUP_VERSION_FILE);
         if (!\File::exists($file)) {
             return null;
         }
 
-        $versions = json_decode_ex(\File::get($file), true);
-        $laravel = is_array($versions) ? array_get($versions, 'laravel') : null;
+        return static::versionOf(\File::get($file), $key);
+    }
 
-        return is_string($laravel) ? $laravel : null;
+    /**
+     * A version in the text of a version file, null when it is not there.
+     */
+    protected static function versionOf(?string $json, string $key): ?string
+    {
+        $versions = is_string($json) ? json_decode_ex($json, true) : null;
+        $version = is_array($versions) ? array_get($versions, $key) : null;
+
+        return is_string($version) && $version !== '' ? $version : null;
+    }
+
+    /**
+     * Stop the restore of a backup made by a newer Exment than the one running.
+     *
+     * The tables of a newer Exment have the migrations and columns of that version: this code
+     * cannot use them, and `migrate` cannot take them back. A backup that does not say its
+     * version (made before it was recorded), or a version that cannot be compared (a development
+     * build), is restored all the same with a warning: an existing backup is never blocked.
+     *
+     * @throws RestoreFailedException nothing was restored
+     */
+    protected function refuseNewerBackup(): void
+    {
+        $backup = $this->getBackupExmentVersion();
+        $current = \Exment::getExmentCurrentVersion();
+        $newer = static::isNewerExmentVersion($backup, $current);
+        if ($newer === true) {
+            throw static::newerBackupException(strval($backup), strval($current));
+        }
+        if ($newer === null) {
+            $context = ['backup' => $backup ?? '(not recorded)', 'current' => $current ?? '(unknown)'];
+            \Log::warning('Restore: the Exment version of the backup could not be compared with the running one. The backup is restored all the same.', $context);
+            $this->progress()->warn('the Exment version of the backup could not be compared', $context);
+        }
+    }
+
+    /**
+     * The same check before the restore starts (before the backup of the data now and the
+     * maintenance), read from the zip without extracting it: a stored backup of this server, or
+     * an uploaded file (with $tmp). Nothing is said when the file cannot be read here: execute()
+     * checks it again once it is extracted.
+     *
+     * @throws RestoreFailedException nothing was restored
+     */
+    public static function refuseNewerBackupFile(?string $file, ?bool $tmp = null): void
+    {
+        $path = static::localZipPath($file, $tmp);
+        if (is_null($path)) {
+            return;
+        }
+        // read only: closing an archive without entries (a file of 0 bytes) would delete it
+        $zip = new \ZipArchive();
+        if ($zip->open($path, \ZipArchive::RDONLY) !== true) {
+            return;
+        }
+        try {
+            $json = $zip->getFromName(Define::BACKUP_VERSION_FILE);
+        } finally {
+            $zip->close();
+        }
+        $backup = static::versionOf(is_string($json) ? $json : null, 'exment');
+        $current = \Exment::getExmentCurrentVersion();
+        if (static::isNewerExmentVersion($backup, $current) === true) {
+            throw static::newerBackupException(strval($backup), strval($current));
+        }
+    }
+
+    /**
+     * The path of the zip of a restore on this server, null when it is not here (a backup on
+     * another disk is read once it is downloaded, in execute()).
+     */
+    protected static function localZipPath(?string $file, ?bool $tmp): ?string
+    {
+        if (is_nullorempty($file)) {
+            return null;
+        }
+        try {
+            if (boolval($tmp)) {
+                $path = getFullpath(strval($file), Define::DISKNAME_ADMIN_TMP);
+            } else {
+                $fileKey = strval(pathinfo(strval($file), PATHINFO_FILENAME));
+                if (!preg_match('/^' . Define::RULES_REGEX_BACKUP_FILENAME . '$/u', $fileKey)) {
+                    return null;
+                }
+                $restore = (new self())->initBackupRestore($fileKey);
+                $path = $restore->disk()->path($restore->diskService()->diskItem()->filePath());
+            }
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return is_string($path) && is_file($path) ? $path : null;
+    }
+
+    /**
+     * Whether a backup made by Exment $backup is newer than the running Exment $current. Compared
+     * as Exment::classifyVersion() does (version_compare, without the leading "v"): a pre-release
+     * is older than its release (7.3.0-rc2 < 7.3.0). Null when they cannot be compared: a version
+     * that is not known, or a development build (dev-*, *-dev).
+     */
+    public static function isNewerExmentVersion(?string $backup, ?string $current): ?bool
+    {
+        $backup = ltrim(trim(strval($backup)), 'vV');
+        $current = ltrim(trim(strval($current)), 'vV');
+        foreach ([$backup, $current] as $version) {
+            if ($version === '' || \Exment::isDevVersion($version) || preg_match('/^\d+\.\d+/', $version) !== 1) {
+                return null;
+            }
+        }
+
+        return version_compare($backup, $current, '>');
+    }
+
+    protected static function newerBackupException(string $backup, string $current): RestoreFailedException
+    {
+        return RestoreFailedException::nothingChanged(strval(exmtrans('backup.message.restore_newer_version', [
+            'backup' => $backup,
+            'current' => $current,
+        ])));
     }
 
     /**

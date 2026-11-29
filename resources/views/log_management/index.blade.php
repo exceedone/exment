@@ -4,13 +4,16 @@
 @endif
 <p>
     <a href="{{ admin_urls('log_management', 'audit') }}" class="btn btn-default btn-sm" id="log-management-audit-report"><i class="fa fa-clipboard" aria-hidden="true"></i> {{ exmtrans('audit_report.header') }}</a>
+    @if(\Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE))
+    <a href="{{ admin_url('data_archive') }}" class="btn btn-default btn-sm" id="log-management-data-archive"><i class="fa fa-archive" aria-hidden="true"></i> {{ exmtrans('data_archive.header') }}</a>
+    @endif
 </p>
 <div class="box box-default" id="log-management-types">
     <div class="box-header with-border">
         <h3 class="box-title">{{ exmtrans('log_management.types_header') }}</h3>
     </div>
     <div class="box-body table-responsive">
-        <table class="table table-condensed">
+        <table class="table exm-wrap table-condensed">
             <thead>
                 <tr>
                     <th>{{ exmtrans('log_management.column.type') }}</th>
@@ -165,8 +168,11 @@
                 </div>
             </div>
         </div>
-        <div class="box-footer">
-            <div class="col-sm-offset-3"><button type="submit" class="btn btn-primary">{{ trans('admin.save') }}</button></div>
+        <div class="box-footer d-flex">
+            <div class="col-md-2"></div>
+            <div class="col-md-8">
+                <div class="btn-group float-end"><button type="submit" class="btn btn-primary">{{ trans('admin.save') }}</button></div>
+            </div>
         </div>
     </form>
 </div>
@@ -193,7 +199,7 @@
         </form>
         <p class="text-muted small">{{ exmtrans('log_management.logins_help', ['count' => $pageRows]) }}</p>
         <div class="table-responsive">
-        <table class="table table-condensed table-striped">
+        <table class="table exm-wrap table-condensed table-striped">
             <thead>
                 <tr>
                     <th>{{ exmtrans('log_management.column.datetime') }}</th>
@@ -233,7 +239,7 @@
     </div>
     <div class="box-body">
         <p class="text-muted small">{{ exmtrans('log_management.files_help') }}</p>
-        <table class="table table-condensed">
+        <table class="table exm-wrap table-condensed">
             <tbody>
             @forelse($files as $file)
                 <tr>
@@ -257,7 +263,7 @@
     </div>
     <div class="box-body">
         <p class="text-muted small">{{ exmtrans('log_management.archive.help') }}</p>
-        <table class="table table-condensed">
+        <table class="table exm-wrap table-condensed">
             <tbody>
             @forelse($archives as $path => $archive)
                 <tr>

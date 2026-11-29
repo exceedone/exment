@@ -126,6 +126,9 @@ class Define
         'scheduled_job_alerted' => ['type' => 'json', 'default' => []],
         // the counts of the data for the tuning page, made every night (Services\SystemRequire\Tuning\DataStats)
         'tuning_data_stats' => ['type' => 'json', 'default' => []],
+        // the data archive (ISS02970): per source, the days the rows are kept and the days an archive stays in the trash
+        'data_archive_policies' => ['type' => 'json', 'default' => []],
+        'data_archive_driver' => ['default' => 'local'],
         // the columns whose index the tuning page is adding: column id => since when (AddColumnIndexJob)
         'tuning_index_pending' => ['type' => 'json', 'default' => []],
         'recaptcha_type' => ['type' => 'string', 'group' => 'advanced'],
@@ -204,7 +207,27 @@ class Define
         'system_lineworks_bot_id' => ['group' => 'notify'],
         // the column of the users with their LINE WORKS id (the mail address by default)
         'system_lineworks_user_column' => ['group' => 'notify'],
+        // Chatwork: the API token of the site (a notification may have its own), kept encrypted and
+        // never shown again; the column of the users with their Chatwork account id (mentions)
+        'system_chatwork_api_token' => ['type' => 'password', 'group' => 'notify', 'data_key' => true],
+        'system_chatwork_user_column' => ['group' => 'notify'],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
+
+        // the postal code, the corporate number and the invoice number (Services\Lookup): its page
+        // (LookupSettingController). The secrets kept encrypted, never shown again ("lookup_secret":
+        // saved by the page itself, not with the others); what the import did ("lookup_state")
+        'lookup_postal_source' => ['default' => 'local', 'group' => 'lookup'],
+        'lookup_postal_auto_update' => ['type' => 'boolean', 'default' => '1', 'group' => 'lookup'],
+        'lookup_postal_office' => ['type' => 'boolean', 'default' => '0', 'group' => 'lookup'],
+        'lookup_japanpost_client_id' => ['group' => 'lookup'],
+        'lookup_japanpost_forwarded_for' => ['group' => 'lookup'],
+        'lookup_japanpost_secret_key' => ['type' => 'password', 'group' => 'lookup_secret', 'data_key' => true],
+        'lookup_nta_app_id' => ['type' => 'password', 'group' => 'lookup_secret', 'data_key' => true],
+        'lookup_postal_import_id' => ['type' => 'int', 'group' => 'lookup_state'],
+        'lookup_postal_imported_at' => ['group' => 'lookup_state'],
+        'lookup_postal_rows' => ['type' => 'int', 'group' => 'lookup_state'],
+        'lookup_postal_sha256' => ['group' => 'lookup_state'],
+        'lookup_postal_last_error' => ['group' => 'lookup_state'],
 
         // Group "safety_check": the page of its own (SafetyCheckSettingController, #2157)
         'safety_check_auto_enabled' => ['type' => 'boolean', 'default' => '0', 'group' => 'safety_check'],
@@ -453,6 +476,15 @@ class Define
         'log_management' => [
             'uri' => 'log_management',
             'icon' => 'fa-archive',
+        ],
+        'mail_queue' => [
+            'uri' => 'mail_queue',
+            'icon' => 'fa-envelope',
+        ],
+        // the insights from the logs (ISS02964)
+        'insights' => [
+            'uri' => 'insights',
+            'icon' => 'fa-line-chart',
         ],
         'scheduled_jobs' => [
             'uri' => 'scheduled_jobs',
@@ -735,6 +767,10 @@ class Define
         ['uri'=> 'sync', 'help_uri'=> 'sync'],
         ['uri'=> 'log_management', 'help_uri'=> 'log_management'],
         ['uri'=> 'feature', 'help_uri'=> 'feature'],
+        ['uri'=> 'maintenance', 'help_uri'=> 'maintenance'],
+        ['uri'=> 'trash', 'help_uri'=> 'trash'],
+        ['uri'=> 'lookup_setting', 'help_uri'=> 'lookup'],
+        ['uri'=> 'mail_queue', 'help_uri'=> 'additional_queue'],
         ['uri'=> '/', 'help_uri'=> 'dashboard'],
     ];
 

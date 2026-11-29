@@ -143,6 +143,7 @@ class Bootstrap
             'vendor/exment/js/common_all.js',
             'vendor/exment/js/menu-flyout.js',
             'vendor/exment/js/common.js',
+            'vendor/exment/js/confirm_submit.js',
             'vendor/exment/js/grid_tools.js',
             'vendor/exment/js/cellstyle_preset.js',
             'vendor/exment/js/dashboard.js',
@@ -202,6 +203,13 @@ class Bootstrap
             'texts' => $blockedTexts,
             'help' => getManualUrl('troubleshooting_firewall'),
         ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . '); }');
+
+        // the postal code and the company search of the forms (Services\Lookup), while one is used
+        if (\Exceedone\Exment\Services\Lookup\Lookup::postalEnabled() || \Exceedone\Exment\Services\Lookup\Lookup::corporateEnabled()) {
+            // @phpstan-ignore-next-line
+            Ad::jslast(admin_asset('vendor/exment/js/address_lookup.js?ver='.$ver));
+            Ad::script('if (window.ExmentAddressLookup) { window.ExmentAddressLookup.start(' . json_encode(\Exceedone\Exment\Services\Lookup\Lookup::scriptConfig(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) . '); }');
+        }
 
         // the log of the browser (ISS02904): only for a user who has it, nothing for the others
         if (\Exceedone\Exment\Services\LogManagement\BrowserLogs::active()) {

@@ -114,8 +114,11 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\LogMaintenanceCommand::class,
         \Exceedone\Exment\Console\LogDbCommand::class,
         \Exceedone\Exment\Console\TrashPurgeCommand::class,
+        \Exceedone\Exment\Console\DataArchiveCommand::class,
+        \Exceedone\Exment\Console\PostalImportCommand::class,
         \Exceedone\Exment\Console\QueueHeartbeatCommand::class,
         \Exceedone\Exment\Console\TuningDataCommand::class,
+        \Exceedone\Exment\Console\InsightsCommand::class,
         \Exceedone\Exment\Console\DataKeyCommand::class,
         \Exceedone\Exment\Console\SyncCommand::class,
         \Exceedone\Exment\Console\EncryptColumnCommand::class,
@@ -755,10 +758,20 @@ class ExmentServiceProvider extends ServiceProvider
 
         // the deleted data past the days of its table: archived, then deleted for good (ISS00147)
         $schedule->command('exment:trash-purge')->dailyAt('03:50')->withoutOverlapping(120);
+        // the data archive (ISS02970): the sources with a policy, then the purge of its trash (only
+        // while the feature is used)
+        $schedule->command('exment:data-archive schedule')->dailyAt('04:00')->withoutOverlapping(180);
         // the IT audit report of the month or the quarter before, when it is set (ISS02840)
         $schedule->command('exment:audit-report')->dailyAt('04:10')->withoutOverlapping(60);
         // the counts of the data for the tuning page (ISS02927)
         $schedule->command('exment:tuning-data')->dailyAt('04:30')->withoutOverlapping(120);
+        // the numbers of the page "Insights", after the counts of the data (ISS02964)
+        $schedule->command('exment:insights')->dailyAt('04:50')->withoutOverlapping(120);
+        // the postal code data of Japan Post (updated by Japan Post at the end of a month): imported
+        // again when it changed, while the feature is used with the data on the server
+        $schedule->command('exment:postal-import --scheduled')->monthlyOn(3, '05:20')->withoutOverlapping(120)->when(function () {
+            return \Exceedone\Exment\Console\PostalImportCommand::scheduled();
+        });
 
         // maintenance mode: the planned start and end (never skipped in a maintenance)
         $schedule->command('exment:maintenance tick')->everyMinute()->withoutOverlapping(5);

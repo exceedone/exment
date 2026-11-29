@@ -8,6 +8,7 @@ on:
       - '.github/workflows/ts-js.yml'
       - 'src/Web/ts/**'
       - 'public/vendor/exment/js/**'
+      - 'tests/js/**'
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
@@ -39,3 +40,6 @@ jobs:
             exit 1
           fi
           echo "the js matches the ts"
+
+      - name: The tests of the js (no browser, no package)
+        run: node --test tests/js/*.test.js

@@ -617,6 +617,16 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "mail_queue",
+            "title": "Correos fallidos y cola"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "Información"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "maintenance",
             "title": "Modo de mantenimiento"
         }
