@@ -33,7 +33,7 @@
             <p>{{ exmtrans('data_archive.preview_text', ['count' => number_format($preview['count']), 'before' => substr($preview['before'], 0, 10), 'from' => substr(strval($preview['from']), 0, 10), 'to' => substr(strval($preview['to']), 0, 10), 'mb' => $mb($preview['bytes']), 'zip' => $mb($preview['compressed'])]) }}</p>
             @if(count($preview['months']) > 0)
             <div class="table-responsive" style="max-height:240px;overflow:auto">
-            <table class="table table-condensed">
+            <table class="table exm-wrap table-condensed">
                 <thead><tr><th>{{ exmtrans('data_archive.month') }}</th><th class="text-right">{{ exmtrans('data_archive.rows') }}</th></tr></thead>
                 <tbody>
                 @foreach($preview['months'] as $month => $n)
@@ -67,7 +67,7 @@
         <div class="box-body table-responsive">
         <form method="post" action="{{ admin_urls('data_archive', 'policies') }}" id="data-archive-policies">
             {{ csrf_field() }}
-            <table class="table table-condensed">
+            <table class="table exm-wrap table-condensed">
                 <thead><tr>
                     <th>{{ exmtrans('data_archive.source') }}</th>
                     <th class="text-right">{{ exmtrans('data_archive.rows') }}</th>
@@ -145,7 +145,7 @@
     <div class="box box-default" id="data-archive-list">
         <div class="box-body table-responsive">
         @if($tab === 'trash')<p class="small text-muted">{{ exmtrans('data_archive.trash_help', ['notice' => $noticeDays]) }}</p>@endif
-        <table class="table table-condensed table-striped">
+        <table class="table exm-wrap table-condensed table-striped">
             <thead><tr>
                 <th>#</th>
                 <th>{{ exmtrans('data_archive.source') }}</th>
@@ -222,7 +222,7 @@
             </select>
             <button type="submit" class="btn btn-default btn-sm"><i class="fa fa-search" aria-hidden="true"></i> {{ trans('admin.filter') }}</button>
         </form>
-        <table class="table table-condensed table-striped">
+        <table class="table exm-wrap table-condensed table-striped">
             <thead><tr>
                 <th>{{ exmtrans('log_management.column.datetime') }}</th>
                 <th>{{ exmtrans('data_archive.action') }}</th>

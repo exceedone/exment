@@ -4198,3 +4198,20 @@ label.checkboxone-label:has(input[readonly][type=checkbox]) {
   color: #fff;
   background-color: #367fa9;
 }
+
+/* The tables of the system pages (scheduled jobs, logs, IT audit, archive, mail queue):
+   their text wraps, as the table of the grids does not (`.table tr td { white-space: nowrap }`
+   of the admin pages), so the last columns (the buttons) stay in the box */
+.content-wrapper table.exm-wrap > tbody > tr > td,
+.content-wrapper table.exm-wrap > thead > tr > th {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+/* a phone: a column is not narrower than a few letters (the table scrolls sideways in its box
+   instead of breaking each word into single letters) */
+@media (max-width: 767px) {
+  .content-wrapper table.exm-wrap > tbody > tr > td,
+  .content-wrapper table.exm-wrap > thead > tr > th {
+    min-width: 6em;
+  }
+}

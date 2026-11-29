@@ -8,7 +8,7 @@
         <h3 class="box-title">{{ exmtrans('mail_queue.queue_header') }}</h3>
     </div>
     <div class="box-body">
-        <table class="table table-condensed mail-queue-status-table" style="max-width: 720px;">
+        <table class="table exm-wrap table-condensed mail-queue-status-table" style="max-width: 720px;">
             <tbody>
                 <tr>
                     <th style="width: 40%;">{{ exmtrans('mail_queue.connection') }}</th>
@@ -47,7 +47,7 @@
         <details class="mail-queue-failed-jobs">
             <summary>{{ exmtrans('mail_queue.failed_jobs_list', ['count' => count($failedJobs)]) }}</summary>
             <div class="table-responsive" style="margin-top: 8px;">
-            <table class="table table-condensed table-hover">
+            <table class="table exm-wrap table-condensed table-hover">
                 <thead>
                     <tr>
                         <th>{{ exmtrans('mail_queue.column.failed_at') }}</th>
@@ -118,7 +118,7 @@
         <form method="post" action="{{ $resendUrl }}" class="mail-queue-resend-form" onsubmit="return window.confirm({{ $confirm(exmtrans('mail_queue.confirm_resend_selected')) }});">
             <input type="hidden" name="_token" value="{{ csrf_token() }}">
             <div class="table-responsive">
-            <table class="table table-hover mail-queue-table">
+            <table class="table exm-wrap table-hover mail-queue-table">
                 <thead>
                     <tr>
                         <th style="width: 1%;"><span class="sr-only">{{ exmtrans('mail_queue.select') }}</span></th>
