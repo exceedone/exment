@@ -424,8 +424,11 @@ class DataArchiver
         $manifest = static::read($archive, function (array $row) use (&$count, $hash) {
             $count++;
             hash_update($hash, $row['id'] . ',');
-        }, function (\ZipArchive $zip, array $manifest) {
+        }, function (\ZipArchive $zip, array $manifest) use ($archive) {
             ArchiveBelonging::verify($zip, $manifest);
+            if (TableArchiver::is($archive->source)) {
+                TableArchiver::verify($zip, $manifest);
+            }
         });
         $idsHash = hash_final($hash);
         if ($count !== intval($archive->row_count) || intval($manifest['count'] ?? -1) !== $count
@@ -510,10 +513,13 @@ class DataArchiver
      * $only: the ids of the rows to put back (the search), null for all.
      *
      * @param array<int, int|string>|null $only
-     * @return array{version: string|null, written_at: string|null, count: int, existing: int, insert: int, missing_columns: array<int, string>, table: bool}
+     * @return array{version: string|null, written_at: string|null, count: int, existing: int, insert: int, missing_columns: array<int, string>, table: bool, exists?: bool}
      */
     public static function restorePreview(DataArchive $archive, ?array $only = null): array
     {
+        if (TableArchiver::is($archive->source)) {
+            return TableArchiver::restorePreview($archive);
+        }
         $ids = [];
         $wanted = isset($only) ? array_flip(array_map('strval', $only)) : null;
         $manifest = static::read($archive, function (array $row) use (&$ids, $wanted) {
@@ -547,6 +553,9 @@ class DataArchiver
      */
     public static function restore(DataArchive $archive, ?int $userId = null, ?array $only = null): int
     {
+        if (TableArchiver::is($archive->source)) {
+            return TableArchiver::restore($archive, $userId);
+        }
         $preview = static::restorePreview($archive, $only);
         $wanted = isset($only) ? array_flip(array_map('strval', $only)) : null;
         $custom = TableRows::tableOf($archive->source);
@@ -815,6 +824,12 @@ class DataArchiver
     protected static function none(mixed $value): bool
     {
         return is_array($value) ? count($value) === 0 : intval($value) === 0;
+    }
+
+    /** The version of Exment that writes an archive. */
+    public static function versionOf(): ?string
+    {
+        return static::version();
     }
 
     protected static function version(): ?string

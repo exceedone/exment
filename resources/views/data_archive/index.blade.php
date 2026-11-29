@@ -157,7 +157,7 @@
                     <div class="col-sm-3"><label class="small">{{ exmtrans('data_archive.trash_days') }}</label>
                         <input type="number" min="1" max="36500" class="form-control input-sm" name="trash_days" value="{{ $tp['trash_days'] }}" @if(!$isSystem) disabled @endif></div>
                 </div>
-                <p class="small text-muted" style="margin-top:8px">{{ exmtrans('data_archive.table_keeps') }}</p>
+                <p class="small text-muted" style="margin-top:8px">{{ exmtrans('data_archive.table_keeps') }} <a href="{{ $url }}?tab=table&table={{ urlencode($tableForm['table']) }}" id="data-archive-whole-link">{{ exmtrans('data_archive.whole_open') }}</a></p>
                 @if(count($tableForm['referenced']) > 0)
                 <p class="small text-warning" id="data-archive-table-referenced">{{ exmtrans('data_archive.table_referenced', ['columns' => implode('、', $tableForm['referenced'])]) }}</p>
                 @endif
@@ -185,6 +185,8 @@
             <p>{{ exmtrans('data_archive.restore_text', ['version' => $rp['version'] ?? '-', 'at' => $rp['written_at'] ?? '-', 'count' => number_format($rp['count']), 'insert' => number_format($rp['insert']), 'existing' => number_format($rp['existing'])]) }}</p>
             @if(count($rp['missing_columns']) > 0)
                 <p class="text-danger" id="data-archive-restore-refused">{{ exmtrans('data_archive.errors.columns', ['columns' => implode(', ', $rp['missing_columns'])]) }}</p>
+            @elseif(!empty($rp['exists']))
+                <p class="text-danger" id="data-archive-restore-exists">{{ exmtrans('data_archive.errors.table_exists', ['table' => \Exceedone\Exment\Services\DataArchive\TableArchiver::nameOf(strval($restore['archive']->source))]) }}</p>
             @elseif(!$rp['table'])
                 <p class="text-danger">{{ exmtrans('data_archive.errors.source') }}</p>
             @elseif($isSystem && $rp['insert'] > 0)
@@ -310,6 +312,39 @@
         </table>
         </div>
     </div>
+@endif
+
+@if($tab === 'table')
+    @if(!isset($whole))
+    <div class="callout callout-warning"><p>{{ exmtrans('data_archive.errors.source') }}</p></div>
+    @else
+    @php $wp = $whole['preview']; $dep = $wp['dependencies']; @endphp
+    <div class="box box-default" id="data-archive-whole" data-table="{{ $whole['table']->table_name }}">
+        <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('data_archive.whole_header', ['table' => $whole['table']->table_view_name]) }}</h3></div>
+        <div class="box-body">
+            <p>{{ exmtrans('data_archive.whole_help') }}</p>
+            <p>{{ exmtrans('data_archive.whole_text', ['rows' => number_format($wp['rows']), 'files' => number_format($wp['files']), 'mb' => $mb($wp['bytes'])]) }}</p>
+            @if(count($dep['refuse']) > 0)
+            <div class="callout callout-danger" id="data-archive-whole-refuse"><p><b>{{ exmtrans('data_archive.whole_refuse') }}</b></p><ul>@foreach($dep['refuse'] as $r)<li>{{ $r }}</li>@endforeach</ul></div>
+            @endif
+            @if(count($dep['warn']) > 0)
+            <div class="callout callout-warning" id="data-archive-whole-warn"><p><b>{{ exmtrans('data_archive.whole_warn') }}</b></p><ul>@foreach($dep['warn'] as $w)<li>{{ $w }}</li>@endforeach</ul></div>
+            @endif
+            @if($isSystem && count($dep['refuse']) === 0)
+            <form method="post" action="{{ admin_urls('data_archive', 'table_archive') }}" id="data-archive-whole-run">
+                {{ csrf_field() }}
+                <input type="hidden" name="table" value="{{ $whole['table']->table_name }}">
+                <input type="hidden" name="expected" value="{{ $wp['rows'] }}">
+                <label class="small">{{ exmtrans('data_archive.whole_confirm', ['name' => $whole['table']->table_name]) }}</label>
+                <div class="form-inline">
+                    <input type="text" name="confirm" class="form-control input-sm" autocomplete="off" aria-label="{{ exmtrans('data_archive.whole_confirm', ['name' => $whole['table']->table_name]) }}">
+                    <button type="submit" class="btn btn-danger btn-sm"><i class="fa fa-archive" aria-hidden="true"></i> {{ exmtrans('data_archive.whole_run') }}</button>
+                </div>
+            </form>
+            @endif
+        </div>
+    </div>
+    @endif
 @endif
 
 @if($tab === 'search')
