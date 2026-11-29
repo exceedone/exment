@@ -66,6 +66,7 @@ class DocumentIssuerPageTest extends FeatureTestBase
     }
 
     /**
+     * @param array<string, mixed> $values
      * @return array<string, mixed>
      */
     protected function values(array $values = []): array
@@ -99,7 +100,7 @@ class DocumentIssuerPageTest extends FeatureTestBase
     public function testThePageAndItsMarks(): void
     {
         $this->assertSame(0, DocumentIssuer::query()->count());
-        $html = $this->get(admin_url('document_issuer'))->assertStatus(200)->getContent();
+        $html = strval($this->get(admin_url('document_issuer'))->assertStatus(200)->getContent());
         $this->assertStringContainsString('id="document-issuer-check"', $html);
         $this->assertStringContainsString('data-document-kind="invoice" data-missing="name,address,registration_number,bank_account"', $html);
 
@@ -109,7 +110,7 @@ class DocumentIssuerPageTest extends FeatureTestBase
         $this->assertSame('株式会社テスト', $issuer->name);
         $this->assertTrue($issuer->is_default);
 
-        $html = $this->get(admin_url('document_issuer'))->assertStatus(200)->getContent();
+        $html = strval($this->get(admin_url('document_issuer'))->assertStatus(200)->getContent());
         $this->assertStringContainsString('data-document-kind="quote" data-missing=""', $html);
         $this->assertStringContainsString('data-document-kind="invoice" data-missing="registration_number,bank_account"', $html);
         $this->assertStringContainsString('value="株式会社テスト"', $html);
@@ -117,7 +118,7 @@ class DocumentIssuerPageTest extends FeatureTestBase
         // saved again: the same issuer, now ready for every kind
         $this->post(admin_url('document_issuer'), $this->values())->assertRedirect(admin_url('document_issuer'));
         $this->assertSame(1, DocumentIssuer::query()->count());
-        $html = $this->get(admin_url('document_issuer'))->getContent();
+        $html = strval($this->get(admin_url('document_issuer'))->getContent());
         $this->assertStringContainsString('data-document-kind="invoice" data-missing=""', $html);
     }
 
