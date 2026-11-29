@@ -147,7 +147,7 @@ class DocumentLayoutPageTest extends FeatureTestBase
         $this->post(admin_urls('document_layout', $layout->id, 'activate'))->assertRedirect(admin_url('document_layout'));
         $layout->refresh();
         $this->assertTrue($layout->isActive());
-        $this->assertSame((int)\Exment::getUserId(), $layout->activated_user_id);
+        $this->assertSame((int)\Exment::getUserId(), (int)$layout->activated_user_id);
 
         // saved again: a draft again
         $this->post(admin_urls('document_layout', $layout->id), ['name' => $layout->name, 'button_label' => '', 'definition' => $layout->definition]);
