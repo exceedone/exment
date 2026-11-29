@@ -124,7 +124,7 @@
             <div class="box-body"><div class="exm-in-chart"><canvas data-insight="{{ $line([[exmtrans('insights.rows'), $growth['rows'], $c['blue']]]) }}" aria-label="{{ exmtrans('insights.cards.growth') }}" role="img"></canvas></div>
                 <table class="exm-in-table" style="margin-top:8px"><thead><tr><th>{{ exmtrans('insights.table') }}</th><th class="num">{{ exmtrans('insights.rows') }}</th><th class="num">{{ exmtrans('insights.added') }}</th></tr></thead><tbody>
                 @forelse ($growth['tables'] as $t)
-                    <tr><td>{{ $t['label'] }}</td><td class="num">{{ number_format($t['rows']) }}</td><td class="num">{{ $t['added'] >= 0 ? '+' : '' }}{{ number_format($t['added']) }}</td></tr>
+                    <tr><td>{{ $t['label'] }}@if($archiveTables && !in_array($t['name'], ['user', 'organization'], true)) <a class="small" href="{{ $links['data_archive'] }}?tab=sources&amp;table={{ urlencode($t['name']) }}#data-archive-table" data-archive-rows="{{ $t['name'] }}">{{ exmtrans('insights.suggest_archive') }}</a>@endif</td><td class="num">{{ number_format($t['rows']) }}</td><td class="num">{{ $t['added'] >= 0 ? '+' : '' }}{{ number_format($t['added']) }}</td></tr>
                 @empty
                     <tr><td colspan="3" class="exm-in-empty">{{ exmtrans('insights.empty_night') }}</td></tr>
                 @endforelse
@@ -361,6 +361,7 @@
                     <div class="exm-in-empty">{{ exmtrans('insights.empty') }}</div>
                 @else
                     <div class="exm-in-chart"><canvas data-insight="{{ $ranking($browser['slow'], exmtrans('insights.times'), $c['orange']) }}" aria-label="{{ exmtrans('insights.cards.slow') }}" role="img"></canvas></div>
+                    <p class="exm-in-help" id="insights-slow-suggest"><a href="{{ $links['tuning_indexes'] }}">{{ exmtrans('insights.suggest_index') }}</a></p>
                 @endif
                 <p class="exm-in-help">{{ exmtrans('insights.help.slow', number_format($slowMs / 1000, 0)) }}</p>
             </div>

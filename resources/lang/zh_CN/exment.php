@@ -6335,6 +6335,8 @@ IP 地址: :ip
         'source' => '来源日志',
         'empty' => '此期间没有。',
         'empty_night' => '尚未统计（每晚统计）。',
+        'suggest_archive' => '归档旧数据',
+        'suggest_index' => '页面较慢时，请在调优页面查看索引等建议。',
         'most_used' => '常用的表',
         'least_used' => '不常用的表',
         'reads' => '查看',

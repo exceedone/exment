@@ -6335,6 +6335,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'source' => 'Quellprotokoll',
         'empty' => 'Keine in diesem Zeitraum.',
         'empty_night' => 'Noch nicht gezählt (jede Nacht).',
+        'suggest_archive' => 'Alte Zeilen archivieren',
+        'suggest_index' => 'Bei langsamen Seiten finden Sie Vorschläge (Indizes und mehr) auf der Seite „Tuning“.',
         'most_used' => 'Meistgenutzte Tabellen',
         'least_used' => 'Wenig genutzte Tabellen',
         'reads' => 'Gelesen',

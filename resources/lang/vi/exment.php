@@ -6335,6 +6335,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'source' => 'Nhật ký gốc',
         'empty' => 'Không có trong khoảng thời gian này.',
         'empty_night' => 'Chưa đếm (đếm mỗi đêm).',
+        'suggest_archive' => 'Lưu trữ dữ liệu cũ',
+        'suggest_index' => 'Với các trang chậm, hãy xem đề xuất (chỉ mục và các mục khác) trên trang Tinh chỉnh.',
         'most_used' => 'Bảng dùng nhiều nhất',
         'least_used' => 'Bảng ít dùng',
         'reads' => 'Xem',
