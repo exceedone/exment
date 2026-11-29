@@ -249,6 +249,7 @@ return [
             'selectedListLabel' => '선택된 데이터 목록',
             'help' => '왼쪽 열에서 해당 데이터를 선택하여 오른쪽 열로 이동하십시오.',
         ],
+        'manual' => '매뉴얼',
     ],
     'error' => [
         'undefined_error' => '예기치 않은 오류가 발생했습니다.',
@@ -1572,6 +1573,7 @@ return [
             'restore_connect_failed' => 'mysql 클라이언트가 데이터베이스에 연결하지 못했습니다(종료 코드 :code). :detail',
             'restore_import_failed' => ':file 가져오기가 완료되지 않았습니다(종료 코드 :code). :detail',
             'restore_zip_empty' => '백업 파일이 비어 있습니다. 파일이 없습니다.',
+            'restore_newer_version' => '이 백업은 Exment :backup 에서 만들어졌으며, 현재 실행 중인 Exment :current 보다 새로운 버전입니다. 이전 버전에 복원하면 데이터베이스가 손상될 수 있습니다. 먼저 Exment 를 :backup 이상으로 업데이트한 후 복원하십시오.',
             'restore_backup_empty' => '백업에 복원할 것이 없습니다.',
             'restore_no_definition' => '백업에 데이터베이스 데이터는 있지만 :file(테이블 정의)이 없습니다.',
             'restore_local_infile_off' => 'MySQL 서버가 LOAD DATA LOCAL INFILE 을 허용하지 않습니다(local_infile 이 OFF). 복원은 사용자 정의 테이블의 데이터에 이것을 사용합니다.',
@@ -4869,6 +4871,7 @@ IP 주소: :ip
         'description' => '특정 조건에서 알림을 보내기 위한 설정을 합니다.',
         'notify_moved' => '알림 설정이 이동되었습니다',
         'notify_moved_tag' => '목록 화면 표시',
+        'notify_moved_manual' => '알림 설정 방법(매뉴얼)',
         'notify_name' => '알림 이름(영숫자)',
         'notify_view_name' => '알림 표시 이름',
         'notify_target' => '대상',
@@ -5054,6 +5057,8 @@ IP 주소: :ip
         ],
     ],
     'api' => [
+        'api_off_page' => '이 사이트는 API를 사용하지 않도록 설정되어 있습니다. 시스템 설정에서 "API 사용"을 YES로 하면 이 화면을 사용할 수 있습니다.',
+        'api_off_link' => '시스템 설정 열기',
         'mcp' => [
             'header' => 'MCP 서버',
             'on' => '켜짐',
@@ -5508,6 +5513,9 @@ IP 주소: :ip
         'plugin_everyone_option' => '플러그인 설정에서 "모든 사용자가 사용 가능"으로 설정되어 있습니다.',
         'message_not_used' => '이 사이트에서는 이 기능을 사용하지 않습니다.',
         'message_incomplete' => '폼이 도중에 잘려 저장하지 않았습니다(보낼 수 있는 항목 수의 상한 max_input_vars). 서버 관리자에게 알려 주십시오.',
+        'changes' => '변경했지만 아직 저장하지 않은 기능: :count',
+        'message_saved' => '기능 관리를 저장했습니다.',
+        'message_saved_count' => '기능 관리를 저장했습니다(변경한 기능: :count).',
         'message_not_allowed' => '이 기능을 사용할 권한이 없습니다. 관리자에게 문의해 주십시오.',
         'back_home' => '홈으로 돌아가기',
         'status' => '사용 / 사용 안 함',
@@ -5720,6 +5728,7 @@ IP 주소: :ip
         'start_now' => '지금 유지보수 시작',
         'confirm_start' => '유지보수를 시작하시겠습니까? 다른 사용자는 접속할 수 없게 되며, 로그인 중인 사용자는 로그아웃됩니다.',
         'message' => [
+            'saved' => '유지보수 일정과 설정을 저장했습니다.',
             'started' => '유지보수를 시작했습니다.',
             'ended' => '유지보수를 종료했습니다.',
             'operator_remains' => '이 화면의 유지보수는 종료했지만, 서버 운영자의 유지보수는 계속되고 있습니다.',

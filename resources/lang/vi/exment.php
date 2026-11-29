@@ -249,6 +249,7 @@ return [
             'selectedListLabel' => 'Danh sách dữ liệu đã chọn',
             'help' => 'Vui lòng chọn dữ liệu phù hợp ở cột bên trái và chuyển sang cột bên phải.',
         ],
+        'manual' => 'Hướng dẫn sử dụng',
     ],
     'error' => [
         'undefined_error' => 'Đã xảy ra lỗi không mong muốn.',
@@ -1572,6 +1573,7 @@ return [
             'restore_connect_failed' => 'Client mysql không kết nối được với cơ sở dữ liệu (mã thoát :code). :detail',
             'restore_import_failed' => 'Việc nhập :file chưa hoàn tất (mã thoát :code). :detail',
             'restore_zip_empty' => 'Tệp sao lưu trống: không có tệp nào bên trong.',
+            'restore_newer_version' => 'Bản sao lưu này được tạo bằng Exment :backup, mới hơn Exment :current đang chạy. Khôi phục vào phiên bản cũ hơn có thể làm hỏng cơ sở dữ liệu. Hãy cập nhật Exment lên :backup hoặc mới hơn trước, rồi khôi phục.',
             'restore_backup_empty' => 'Bản sao lưu không có gì để khôi phục.',
             'restore_no_definition' => 'Bản sao lưu có dữ liệu của cơ sở dữ liệu nhưng không có :file (định nghĩa các bảng).',
             'restore_local_infile_off' => 'Máy chủ MySQL không cho phép LOAD DATA LOCAL INFILE (local_infile đang OFF), thứ mà việc khôi phục dùng cho dữ liệu của các bảng tùy chỉnh.',
@@ -4869,6 +4871,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'description' => 'Thiết lập để gửi thông báo theo các điều kiện cụ thể.',
         'notify_moved' => 'Cài đặt thông báo đã được di chuyển',
         'notify_moved_tag' => 'Hiển thị màn hình danh sách',
+        'notify_moved_manual' => 'Cách cài đặt thông báo (hướng dẫn sử dụng)',
         'notify_name' => 'Tên thông báo (chữ và số)',
         'notify_view_name' => 'Tên hiển thị thông báo',
         'notify_target' => 'Đối tượng',
@@ -5054,6 +5057,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
     ],
     'api' => [
+        'api_off_page' => 'Trang web này được cài đặt không dùng API. Hãy đặt "Sử dụng API" thành YES trong cài đặt hệ thống để dùng trang này.',
+        'api_off_link' => 'Mở cài đặt hệ thống',
         'mcp' => [
             'header' => 'Máy chủ MCP',
             'on' => 'Bật',
@@ -5508,6 +5513,9 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'plugin_everyone_option' => 'Plugin đang được cài đặt là "tất cả người dùng đều có thể sử dụng".',
         'message_not_used' => 'Tính năng này không được sử dụng trên trang này.',
         'message_incomplete' => 'Biểu mẫu bị cắt giữa chừng nên không có gì được lưu (giới hạn số trường có thể gửi, max_input_vars). Vui lòng báo cho quản trị viên máy chủ.',
+        'changes' => 'Tính năng đã thay đổi nhưng chưa lưu: :count',
+        'message_saved' => 'Đã lưu quản lý tính năng.',
+        'message_saved_count' => 'Đã lưu quản lý tính năng (số tính năng đã thay đổi: :count).',
         'message_not_allowed' => 'Bạn không có quyền sử dụng tính năng này. Vui lòng liên hệ quản trị viên.',
         'back_home' => 'Quay lại trang chủ',
         'status' => 'Sử dụng / Không sử dụng',
@@ -5720,6 +5728,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'start_now' => 'Bắt đầu bảo trì ngay',
         'confirm_start' => 'Bắt đầu bảo trì? Những người khác sẽ không thể truy cập và người dùng đang đăng nhập sẽ bị đăng xuất.',
         'message' => [
+            'saved' => 'Đã lưu lịch và cài đặt bảo trì.',
             'started' => 'Đã bắt đầu bảo trì.',
             'ended' => 'Đã kết thúc bảo trì.',
             'operator_remains' => 'Đợt bảo trì của màn hình này đã kết thúc, nhưng đợt bảo trì của đơn vị vận hành máy chủ vẫn đang tiếp tục.',
