@@ -30,8 +30,30 @@ fail() {
 . /etc/os-release
 printf '== %s, systemd: %s\n' "${PRETTY_NAME:-$ID}" "$([ -d /run/systemd/system ] && echo yes || echo no)"
 
+# the first boot of a cloud server: apt / dpkg busy (a program named dpkg holds on)
+if [ "$ID" = ubuntu ]; then
+    cp /bin/sleep /tmp/dpkg
+    /tmp/dpkg 300 &
+    busy=$!
+    out=$(EXMENT_INSTALL_APT_WAIT=10 bash "$SCRIPT" --non-interactive --lang en "$@" </dev/null 2>&1)
+    code=$?
+    if [ "$code" = 1 ] && grep -qF 'still busy after 10 seconds' <<<"$out" && grep -qF 'Nothing was changed' <<<"$out"; then
+        pass 'apt busy too long: stops before any change, and says why'
+    else
+        fail "apt busy too long: exit $code"
+        printf '%s\n' "$out" | tail -n 15
+    fi
+    kill "$busy" 2>/dev/null
+    wait "$busy" 2>/dev/null
+    # busy for a while only: the installer waits, then goes on
+    /tmp/dpkg 20 &
+fi
+
 bash "$SCRIPT" --non-interactive --lang en "$@" </dev/null 2>&1 | tee "$LOG"
 code=${PIPESTATUS[0]}
+if [ "$ID" = ubuntu ]; then
+    grep -qF 'waiting for apt / dpkg' "$LOG" && pass 'it waited for apt / dpkg' || fail 'it did not wait for apt / dpkg'
+fi
 if [ "$code" != 0 ]; then
     fail "install.sh exited with $code"
     for f in /var/log/nginx/error.log /var/www/exment/storage/logs/*.log; do
@@ -166,7 +188,7 @@ web() {
     if [ "$method" = 'POST' ]; then
         set -- --data-urlencode 'exment_test=1' "$@"
     fi
-    curl -s -L -b "$JAR" -c "$JAR" -o /tmp/page.html -w '%{http_code} %{url_effective}' "$@" "http://$HOST$path"
+    curl -s -L -b "$JAR" -c "$JAR" --resolve "$HOST:80:127.0.0.1" -o /tmp/page.html -w '%{http_code} %{url_effective}' "$@" "http://$HOST$path"
 }
 csrf() {
     sed -n 's/.*name="_token" value="\([^"]*\)".*/\1/p' /tmp/page.html | head -n 1

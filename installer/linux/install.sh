@@ -41,6 +41,8 @@ ONDREJ_PPA_KEY_URL="https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&se
 PHP_MIN_DEFAULT='8.2'
 PHP_MAX='8.5'
 CRON_FILE='/etc/cron.d/exment'
+# how long to wait for apt / dpkg used by another program (the first boot of a cloud server)
+APT_LOCK_WAIT=${EXMENT_INSTALL_APT_WAIT:-900}
 DB_SECRET_FILE='/root/exment-db.txt'
 SETUP_TOKEN_FILE='/root/exment-setup-token.txt'
 # the file of Exment that tells its web installer has run (InstalledState::MARKER, under storage/)
@@ -54,10 +56,12 @@ DB_HOST=''
 DB_PORT='3306'
 DB_NAME='exment'
 DB_USER='exment'
+DB_CLIENT=''          # mysql | mariadb: the client (mysqldump for the backups) with --db external
 APP_DIR='/var/www/exment'
 DOMAIN=''
 EMAIL=''
 ADDRESS=''            # the address in the URL when there is no domain (detected when empty)
+ADDRESS_SOURCE=''
 DRY_RUN=0
 NON_INTERACTIVE=0
 ASSUME_YES=0
@@ -290,6 +294,47 @@ have_systemd() {
     [ "$DRY_RUN" = 1 ] || [ -d /run/systemd/system ]
 }
 
+# the programs that hold the lock of apt / dpkg (at the first boot of a cloud server:
+# cloud-init, unattended-upgrades), from /proc (no tool needed)
+apt_lock_holders() {
+    local f name out=''
+    for f in /proc/[0-9]*/comm; do
+        name=$(cat "$f" 2>/dev/null) || continue
+        case "$name" in
+            apt|apt-get|aptitude|dpkg|unattended-upgr|unattended-upgrade|packagekitd|apt.systemd.dai)
+                out="$out $name(${f//[!0-9]/})"
+                ;;
+        esac
+    done
+    printf '%s' "${out# }"
+}
+
+# wait until apt / dpkg is free (at most APT_LOCK_WAIT seconds), then go on
+wait_for_apt() {
+    if [ "$DRY_RUN" = 1 ] || [ "$OS_FAMILY" != 'debian' ]; then
+        return 0
+    fi
+    local waited=0 holders
+    holders=$(apt_lock_holders)
+    while [ -n "$holders" ]; do
+        if [ "$waited" -ge "$APT_LOCK_WAIT" ]; then
+            die "$(m "apt / dpkg is still busy after $APT_LOCK_WAIT seconds ($holders). At the first boot of a server, the updates of the system run for a while: run this again a little later (see: ps aux | grep -E 'apt|dpkg')." "$APT_LOCK_WAIT 秒待っても apt / dpkg が使われています（$holders）。サーバーの最初の起動では、しばらくシステムの更新が動きます。少しあとで、もう一度動かしてください（確かめ方: ps aux | grep -E 'apt|dpkg'）。")"
+        fi
+        if [ $((waited % 30)) = 0 ]; then
+            info "$(m "waiting for apt / dpkg ($holders): the updates of the system at the first boot... ($waited s)" "apt / dpkg の終わりを待っています（$holders）。最初の起動のシステムの更新です…（$waited 秒）")"
+        fi
+        sleep 5
+        waited=$((waited + 5))
+        holders=$(apt_lock_holders)
+    done
+}
+
+# apt-get, after the lock is free, and waiting for it (DPkg::Lock::Timeout) if another one takes it
+apt_get() {
+    wait_for_apt
+    run apt-get -o "DPkg::Lock::Timeout=$APT_LOCK_WAIT" "$@"
+}
+
 # start a service now and at boot (without systemd, as in a container: start it now only)
 svc_start() {
     local name=$1
@@ -343,6 +388,9 @@ Exment のインストーラー（Linux サーバー用）
                          データベース。mariadb / mysql はこのサーバーに入れます。
                          external は、ほかのサーバーのデータベースを使います（作ってあること）
   --db-host HOST         external のときのホスト
+  --db-client mysql|mariadb
+                         external のとき、入れるクライアント（バックアップの mysqldump。mysql が標準）。
+                         データベースのサーバーの種類に合わせてください
   --db-port PORT         ポート（3306）
   --db-name NAME         データベースの名前（exment）
   --db-user USER         データベースのユーザー（exment）
@@ -372,6 +420,9 @@ Options:
                          the database: mariadb / mysql are installed on this server;
                          external uses a database on another server (made beforehand)
   --db-host HOST         the host, with --db external
+  --db-client mysql|mariadb
+                         with --db external, the client installed (mysqldump for the backups;
+                         mysql by default): the kind of the database server
   --db-port PORT         the port (3306)
   --db-name NAME         the name of the database (exment)
   --db-user USER         the user of the database (exment)
@@ -413,6 +464,7 @@ parse_args() {
             --db-port) need_value "$@"; DB_PORT=$2; shift 2 ;;
             --db-name) need_value "$@"; DB_NAME=$2; shift 2 ;;
             --db-user) need_value "$@"; DB_USER=$2; shift 2 ;;
+            --db-client) need_value "$@"; DB_CLIENT=$2; shift 2 ;;
             --dir) need_value "$@"; APP_DIR=$2; shift 2 ;;
             --dry-run) DRY_RUN=1; shift ;;
             --non-interactive) NON_INTERACTIVE=1; ASSUME_YES=1; shift ;;
@@ -536,6 +588,56 @@ existing_db_server() {
     fi
 }
 
+# the public IPv4 of this server from the metadata of the cloud (only the link-local address of
+# the metadata service is asked, with a short timeout): EC2 (IMDSv2), then Azure; "" when none
+cloud_public_ip() {
+    if ! have curl; then
+        return 0
+    fi
+    local imds='http://169.254.169.254' token ip=''
+    token=$(curl -s --noproxy '*' --max-time 2 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' "$imds/latest/api/token" 2>/dev/null) || token=''
+    if [ -n "$token" ] && [[ "$token" != *'<'* ]]; then
+        ip=$(curl -s -f --noproxy '*' --max-time 2 -H "X-aws-ec2-metadata-token: $token" "$imds/latest/meta-data/public-ipv4" 2>/dev/null) || ip=''
+        if [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+            ADDRESS_SOURCE='EC2'
+            printf '%s' "$ip"
+            return 0
+        fi
+    fi
+    ip=$(curl -s -f --noproxy '*' --max-time 2 -H 'Metadata: true' "$imds/metadata/instance/network/interface/0/ipv4/ipAddress/0/publicIpAddress?api-version=2021-02-01&format=text" 2>/dev/null) || ip=''
+    if [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+        ADDRESS_SOURCE='Azure'
+        printf '%s' "$ip"
+    fi
+    return 0
+}
+
+is_private_ipv4() {
+    [[ "$1" =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|127\.|169\.254\.) ]]
+}
+
+# the address in the URL without --address: the public IP of the cloud, else the local one
+choose_address() {
+    ADDRESS_SOURCE=''
+    local tmp
+    tmp=$(mktemp)
+    # ADDRESS_SOURCE is set in a subshell: it comes back through the file
+    ( cloud_public_ip > "$tmp.ip"; printf '%s' "$ADDRESS_SOURCE" > "$tmp" ) || true
+    ADDRESS=$(cat "$tmp.ip" 2>/dev/null || true)
+    ADDRESS_SOURCE=$(cat "$tmp" 2>/dev/null || true)
+    rm -f -- "$tmp" "$tmp.ip"
+    if [ -n "$ADDRESS" ]; then
+        info "$(m "Address: $ADDRESS, the public IP from the metadata of $ADDRESS_SOURCE (--address to choose another)." "アドレス: $ADDRESS（$ADDRESS_SOURCE のメタデータの公開 IP。ほかにするときは --address）。")"
+        return 0
+    fi
+    ADDRESS=$(detect_address)
+    if is_private_ipv4 "$ADDRESS"; then
+        warn "$(m "No public IP was found: the private address $ADDRESS of this server is used in the URL. When Exment is opened from outside (through NAT, a load balancer), give that address with --address." "公開 IP が見つかりませんでした。URL には、このサーバーのプライベートなアドレス $ADDRESS を使います。外から（NAT やロードバランサーごしに）開くときは、そのアドレスを --address で指定してください。")"
+    else
+        info "$(m "Address: $ADDRESS (of this server; --address to choose another)." "アドレス: $ADDRESS（このサーバーのもの。ほかにするときは --address）。")"
+    fi
+}
+
 detect_address() {
     local a=''
     if have ip; then
@@ -635,7 +737,8 @@ choose_db() {
         fi
     fi
     if [ "$DB_KIND" = 'external' ]; then
-        DB_CONNECTION='mysql'
+        DB_CLIENT=${DB_CLIENT:-mysql}
+        DB_CONNECTION=$DB_CLIENT
     else
         DB_CONNECTION=$DB_KIND
         DB_HOST='127.0.0.1'
@@ -755,7 +858,7 @@ preflight() {
         fi
     fi
     if [ -z "$DOMAIN" ] && [ -z "$ADDRESS" ]; then
-        ADDRESS=$(detect_address)
+        choose_address
     fi
     info "$(m 'Fine: nothing of Exment is there yet.' '大丈夫です。Exment のものは、まだありません。')"
     end_step
@@ -836,7 +939,7 @@ print_plan() {
         web="nginx + php-fpm, http $(m '(no HTTPS)' '（HTTPS なし）')"
     fi
     case "$DB_KIND" in
-        external) db="$(m 'external' '外部'): $DB_USER@$DB_HOST:$DB_PORT/$DB_NAME $(m '(made beforehand; not changed)' '（作ってあること。変えません）')" ;;
+        external) db="$(m 'external' '外部') ($DB_CLIENT): $DB_USER@$DB_HOST:$DB_PORT/$DB_NAME $(m '(made beforehand; not changed; only its client is installed here)' '（作ってあること。変えません。ここにはクライアントだけ入れます）')" ;;
         *) db="$DB_KIND $(m 'on this server' '（このサーバー）'): $(m 'database' 'データベース') $DB_NAME, $(m 'user' 'ユーザー') $DB_USER $(m "(password into $DB_SECRET_FILE, root only)" "（パスワードは $DB_SECRET_FILE に。root だけが読めます）")" ;;
     esac
     say ''
@@ -877,7 +980,7 @@ step_tools() {
     begin_step 'Install the tools of the installer (curl, unzip, cron)' 'インストーラーの道具を入れる（curl、unzip、cron）'
     if [ "$OS_FAMILY" = 'debian' ]; then
         export DEBIAN_FRONTEND=noninteractive
-        run apt-get update -q
+        apt_get update -q
         local tools=(ca-certificates unzip cron)
         if ! have curl; then
             tools+=(curl)
@@ -885,7 +988,7 @@ step_tools() {
         if [ "$NEED_PHP_REPO" = 1 ]; then
             tools+=(gnupg)
         fi
-        run apt-get install -y -q --no-install-recommends "${tools[@]}"
+        apt_get install -y -q --no-install-recommends "${tools[@]}"
     else
         # RHEL has curl-minimal (it conflicts with the package curl)
         local tools=(ca-certificates unzip tar cronie)
@@ -938,7 +1041,7 @@ step_repos() {
 # PHP for Exment (added by the Exment installer): https://launchpad.net/~ondrej/+archive/ubuntu/php
 deb [signed-by=$keyring] https://ppa.launchpadcontent.net/ondrej/php/ubuntu ${OS_CODENAME:-jammy} main
 EOF
-        run apt-get update -q
+        apt_get update -q
         end_step
         return
     fi
@@ -1017,12 +1120,23 @@ step_packages() {
     case "$DB_KIND" in
         mariadb) pkgs+=(mariadb-server) ;;
         mysql) pkgs+=(mysql-server) ;;
+        external)
+            # the backups of Exment run mysqldump / mysql: the client of the kind of the server
+            local client
+            if [ "$OS_FAMILY" = 'debian' ]; then
+                client="$DB_CLIENT-client"
+            else
+                client=$DB_CLIENT
+            fi
+            info "$(m "the client for the backups (mysqldump, mysql): $client" "バックアップ用のクライアント（mysqldump、mysql）: $client")"
+            pkgs+=("$client")
+            ;;
     esac
     if [ -n "$DOMAIN" ]; then
         pkgs+=(certbot python3-certbot-nginx)
     fi
     if [ "$OS_FAMILY" = 'debian' ]; then
-        run apt-get install -y -q --no-install-recommends "${pkgs[@]}"
+        apt_get install -y -q --no-install-recommends "${pkgs[@]}"
     else
         if have selinuxenabled && selinuxenabled; then
             pkgs+=(policycoreutils-python-utils)
@@ -1047,6 +1161,9 @@ step_packages() {
             die "$(m "PHP lacks the extensions: ${missing[*]}" "PHP の拡張が足りません: ${missing[*]}")"
         fi
         info "$(m "PHP $v with the extensions Exment needs." "PHP $v と、Exment に要る拡張がそろいました。")"
+        if ! have mysqldump; then
+            die "$(m 'mysqldump is not there (the backups of Exment need it).' 'mysqldump がありません（Exment のバックアップに要ります）。')"
+        fi
     fi
     end_step
 }
@@ -1595,6 +1712,13 @@ main() {
     validate_options
     if [ -n "$DB_HOST" ] && [ "$DB_KIND" != 'external' ]; then
         die "$(m '--db-host is for --db external.' '--db-host は --db external のときに使います。')"
+    fi
+    case "$DB_CLIENT" in
+        ''|mysql|mariadb) ;;
+        *) die "$(m '--db-client: mysql | mariadb' '--db-client には mysql か mariadb を指定してください。')" ;;
+    esac
+    if [ -n "$DB_CLIENT" ] && [ "$DB_KIND" != 'external' ]; then
+        die "$(m '--db-client is for --db external (a database on this server comes with its client).' '--db-client は --db external のときに使います（このサーバーのデータベースには、クライアントも入ります）。')"
     fi
     say "Exment installer $INSTALLER_VERSION$(if [ "$DRY_RUN" = 1 ]; then printf ' (--dry-run)'; fi)"
     detect_os

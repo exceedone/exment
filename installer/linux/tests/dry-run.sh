@@ -118,6 +118,13 @@ expect 0 'dry run, external database' --dry-run --non-interactive --db external 
 has 'external database in the plan' 'exm_user@db.example.com:3306/exm'
 hasnt 'no database server installed' 'mariadb-server'
 has 'steps without a database' '==> [12/12]'
+has 'the client for the backups' 'the client for the backups (mysqldump, mysql): mysql'
+has 'external is MySQL by default' 'external (mysql)'
+
+expect 0 'dry run, external MariaDB' --dry-run --non-interactive --db external --db-host db.example.com --db-client mariadb
+has 'the MariaDB client' 'the client for the backups (mysqldump, mysql): mariadb'
+expect 1 'client without external' --dry-run --non-interactive --db-client mariadb
+expect 1 'bad client' --dry-run --non-interactive --db external --db-host db.example.com --db-client postgres
 
 expect 0 'dry run, other folder' --dry-run --non-interactive --dir /srv/exment --address 192.0.2.10
 has 'folder' '/srv/exment/public'

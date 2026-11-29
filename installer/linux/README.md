@@ -60,7 +60,7 @@ It makes `.env` 640, takes back the write access of php-fpm to the code, and del
 4. Writes a php-fpm pool of its own (`exment`), with its own socket.
 5. Database (`--db`):
    - `mariadb` (default; MariaDB 10.11) or `mysql` (default on Ubuntu 22.04, whose MariaDB is 10.6): installed on this server, listening on 127.0.0.1 only. A database `exment` (utf8mb4) and a user `exment` with rights on it only are made; the password is generated and written to `/root/exment-db.txt` (mode 600, root only). It is never printed.
-   - `external`: a database on another server, made beforehand. Nothing is installed or changed there.
+   - `external`: a database on another server, made beforehand. Nothing is installed or changed there; only its client (`mysqldump` and `mysql`, which the backups of Exment need) is installed here: `--db-client mysql` (default) or `--db-client mariadb`, the kind of the server.
 6. Downloads the zip of the release, checks its size and sha256, checks that every entry is inside `exment/` (no `..`, no links), and unpacks it into the folder (`/var/www/exment`).
 7. Writes `.env`: a new `APP_KEY`, `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, and the database without its password (the web installer shows the host, the name and the user; enter the password there, from `/root/exment-db.txt`). A one-time setup token is generated: the token goes to `/root/exment-setup-token.txt` (600, root only), its sha256 to `.env` (`EXMENT_SETUP_TOKEN_SHA256`). From Exment 7.3, the web installer asks for it before the database step, so that who only knows the URL cannot set up the site; older releases ignore it.
 
@@ -85,10 +85,11 @@ When a step fails, it stops and prints the step, what was done before it, what w
 | --- | --- |
 | `--domain NAME` | the domain of this server: HTTPS with Let's Encrypt (needs `--email`) |
 | `--email ADDRESS` | the e-mail address for Let's Encrypt |
-| `--address ADDRESS` | without a domain, the address in the URL (detected when not given; give the public IP when the server is behind NAT) |
+| `--address ADDRESS` | without a domain, the address in the URL. When not given: the public IP from the metadata of EC2 (IMDSv2) or Azure, else the address of the server (with a warning when it is a private one) |
 | `--lang ja\|en` | the language of the messages and of the release (from `LANG` when not given) |
 | `--db mariadb\|mysql\|external` | the database (see above) |
 | `--db-host`, `--db-port`, `--db-name`, `--db-user` | the database (`--db-host` with `--db external` only) |
+| `--db-client mysql\|mariadb` | with `--db external`: the client installed for the backups (`mysql` by default) |
 | `--dir PATH` | the folder of Exment (`/var/www/exment`) |
 | `--dry-run` | print the plan only; change nothing |
 | `--non-interactive` | ask nothing; a missing option is an error |
@@ -96,6 +97,8 @@ When a step fails, it stops and prints the step, what was done before it, what w
 | `--lock` | after the web installer: `.env` 640, the code not writable by php-fpm, the token file deleted (with `--dir` when not `/var/www/exment`) |
 
 Without `--non-interactive`, it asks on the terminal for what is missing (the domain, the database on another server) and before it changes anything.
+
+At the first boot of a cloud server, the updates of the system (cloud-init, unattended-upgrades) can hold apt for a while: on Ubuntu the installer waits for them (15 minutes at most; `EXMENT_INSTALL_APT_WAIT=<seconds>` to change it), then stops with a message before it changes anything.
 
 ### Tests
 
@@ -169,7 +172,7 @@ sudo bash install.sh --lock
 4. Exment 専用の php-fpm のプール（`exment`、専用のソケット）を書きます。
 5. データベース（`--db`）:
    - `mariadb`（標準。MariaDB 10.11）か `mysql`（Ubuntu 22.04 の標準。Ubuntu 22.04 の MariaDB は 10.6 のため）: このサーバーに入れ、127.0.0.1 だけで待ち受けます。データベース `exment`（utf8mb4）と、それだけを使えるユーザー `exment` を作ります。パスワードは自動で作り、`/root/exment-db.txt`（600。root だけが読めます）に書きます。画面には出しません。
-   - `external`: ほかのサーバーのデータベース（先に作っておくこと）。そちらには何も入れず、何も変えません。
+   - `external`: ほかのサーバーのデータベース（先に作っておくこと）。そちらには何も入れず、何も変えません。ここには、Exment のバックアップに要るクライアント（`mysqldump` と `mysql`）だけを入れます: `--db-client mysql`（標準）か `--db-client mariadb`。サーバーの種類に合わせてください。
 6. リリースの zip をダウンロードし、大きさと sha256 を確かめ、中身がすべて `exment/` の中にあること（`..` やリンクがないこと）を確かめてから、フォルダー（`/var/www/exment`）に展開します。
 7. `.env` を書きます: 新しい `APP_KEY`、`APP_ENV=production`、`APP_DEBUG=false`、`APP_URL`、パスワードなしのデータベースの設定（Web インストーラーにホスト・名前・ユーザーが出ます。パスワードは `/root/exment-db.txt` を見て、そこで入れてください）。1 回かぎりのセットアップ用のトークンも作ります。トークンは `/root/exment-setup-token.txt`（600。root だけ）に、その sha256 は `.env`（`EXMENT_SETUP_TOKEN_SHA256`）に書きます。Exment 7.3 からは、Web インストーラーがデータベースの前にトークンを聞くので、URL を知っているだけの人は設定できません（古い版は使いません）。
 
@@ -194,10 +197,11 @@ sudo bash install.sh --lock
 | --- | --- |
 | `--domain NAME` | このサーバーのドメイン。Let's Encrypt で HTTPS にします（`--email` も要ります） |
 | `--email ADDRESS` | Let's Encrypt に知らせるメールアドレス |
-| `--address ADDRESS` | ドメインがないときに URL に使うアドレス（ふだんは自動。NAT の中のサーバーでは公開 IP を指定してください） |
+| `--address ADDRESS` | ドメインがないときに URL に使うアドレス。ないときは、EC2（IMDSv2）か Azure のメタデータの公開 IP、なければこのサーバーのアドレス（プライベートなアドレスのときは注意を出します） |
 | `--lang ja\|en` | メッセージとリリースの言語（ふだんは `LANG` から） |
 | `--db mariadb\|mysql\|external` | データベース（上をご覧ください） |
 | `--db-host`、`--db-port`、`--db-name`、`--db-user` | データベース（`--db-host` は `--db external` のときだけ） |
+| `--db-client mysql\|mariadb` | `--db external` のとき、バックアップ用に入れるクライアント（標準は `mysql`） |
 | `--dir PATH` | Exment を置くフォルダー（`/var/www/exment`） |
 | `--dry-run` | すること（プラン）を出すだけで、何も変えません |
 | `--non-interactive` | 何も聞きません。足りないオプションはエラーにします |
@@ -205,6 +209,8 @@ sudo bash install.sh --lock
 | `--lock` | Web インストーラーのあとに: `.env` を 640 に、コードを php-fpm から書けないようにし、トークンのファイルを消します（`/var/www/exment` でないときは `--dir` も） |
 
 `--non-interactive` がないときは、足りないこと（ドメイン、ほかのサーバーのデータベース）と、変える前の「続けますか」を端末で聞きます。
+
+クラウドのサーバーの最初の起動では、システムの更新（cloud-init、unattended-upgrades）がしばらく apt を使います。Ubuntu では、インストーラーはその終わりを待ち（最大 15 分。`EXMENT_INSTALL_APT_WAIT=<秒>` で変えられます）、それでも終わらないときは、何も変えずにメッセージを出して止まります。
 
 ### テスト
 
