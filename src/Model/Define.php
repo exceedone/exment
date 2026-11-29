@@ -767,6 +767,10 @@ class Define
         ['uri'=> 'sync', 'help_uri'=> 'sync'],
         ['uri'=> 'log_management', 'help_uri'=> 'log_management'],
         ['uri'=> 'feature', 'help_uri'=> 'feature'],
+        ['uri'=> 'maintenance', 'help_uri'=> 'maintenance'],
+        ['uri'=> 'trash', 'help_uri'=> 'trash'],
+        ['uri'=> 'lookup_setting', 'help_uri'=> 'lookup'],
+        ['uri'=> 'mail_queue', 'help_uri'=> 'additional_queue'],
         ['uri'=> '/', 'help_uri'=> 'dashboard'],
     ];
 

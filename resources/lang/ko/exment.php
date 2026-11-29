@@ -249,6 +249,7 @@ return [
             'selectedListLabel' => '선택된 데이터 목록',
             'help' => '왼쪽 열에서 해당 데이터를 선택하여 오른쪽 열로 이동하십시오.',
         ],
+        'manual' => '매뉴얼',
     ],
     'error' => [
         'undefined_error' => '예기치 않은 오류가 발생했습니다.',
