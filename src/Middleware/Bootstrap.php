@@ -143,6 +143,7 @@ class Bootstrap
             'vendor/exment/js/common_all.js',
             'vendor/exment/js/menu-flyout.js',
             'vendor/exment/js/common.js',
+            'vendor/exment/js/confirm_submit.js',
             'vendor/exment/js/grid_tools.js',
             'vendor/exment/js/cellstyle_preset.js',
             'vendor/exment/js/dashboard.js',

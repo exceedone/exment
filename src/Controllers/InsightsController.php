@@ -36,6 +36,14 @@ class InsightsController extends AdminControllerBase
         return isset($user) && boolval($user->hasPermission(Permission::AUDIT));
     }
 
+    /** Whether the big tables link to their archive: a system administrator, the feature on. */
+    protected static function archiveAllowed(): bool
+    {
+        $user = \Exment::user();
+        return isset($user) && boolval($user->isAdministrator())
+            && \Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE);
+    }
+
     public function index(Request $request, Content $content)
     {
         static::denyUnlessAllowed();
@@ -70,6 +78,9 @@ class InsightsController extends AdminControllerBase
             'counted' => isset($counted) ? substr(strval($counted), 0, 10) : null,
             'inactiveDays' => InsightReport::INACTIVE_DAYS,
             'slowMs' => Insights::SLOW_PAGE_MS,
+            // what to do about it (ISS02970): archive a big table, see the indexes of the tuning.
+            // The archive is for the system administrators, and only while its feature is on.
+            'archiveTables' => static::archiveAllowed(),
             'url' => admin_url('insights'),
             'csvUrl' => admin_urls('insights', 'export.csv') . $query(),
             // where each number comes from, filtered by the period
@@ -90,6 +101,8 @@ class InsightsController extends AdminControllerBase
                 'feature' => admin_url('feature'),
                 'plugin' => admin_url('plugin'),
                 'data' => admin_url('data'),
+                'data_archive' => admin_url('data_archive'),
+                'tuning_indexes' => admin_url('tuning') . '#tuning-auto',
             ],
         ]));
         return $content;

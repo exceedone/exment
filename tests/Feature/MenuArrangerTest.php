@@ -87,6 +87,32 @@ class MenuArrangerTest extends FeatureTestBase
         $this->assertFalse((new MenuArranger())->canRestore());
     }
 
+    /**
+     * The official sales plugins (the sales app and the sales and billing one) go into the group
+     * "Sales & customers" of the feature map, as ExmentPM goes into "Projects".
+     */
+    public function testTheSalesPluginsGoIntoTheSalesGroup(): void
+    {
+        foreach (['ExmentCRM' => 'exment_crm', 'ExmentSales' => 'exment_sales'] as $name => $menuName) {
+            $plugin = new \Exceedone\Exment\Model\Plugin();
+            $plugin->uuid = (string) \Illuminate\Support\Str::uuid();
+            $plugin->plugin_name = $name;
+            $plugin->plugin_view_name = $name;
+            $plugin->plugin_types = \Exceedone\Exment\Enums\PluginType::PAGE;
+            $plugin->active_flg = true;
+            $plugin->version = '0.1.0';
+            $plugin->save();
+            DB::table('admin_menu')->insert([
+                'parent_id' => 0, 'order' => 50, 'title' => $name, 'icon' => 'fa-briefcase', 'uri' => '',
+                'menu_type' => 'plugin', 'menu_name' => $menuName, 'menu_target' => strval($plugin->id), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        (new MenuArranger())->arrange();
+
+        $this->assertEqualsCanonicalizing(['exment_crm', 'exment_sales'], array_values(array_intersect($this->children('sales'), ['exment_crm', 'exment_sales'])));
+    }
+
     public function testATitleAnAdministratorGaveStays(): void
     {
         DB::table('admin_menu')->where('menu_type', 'parent_node')->where('menu_name', 'master')->update(['title' => 'Our masters']);
