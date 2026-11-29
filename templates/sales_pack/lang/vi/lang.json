@@ -213,11 +213,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Tổng cộng"
+                    "column_view_name": "Tổng (gồm thuế)"
                 },
                 {
                     "column_name": "quote_no",
                     "column_view_name": "Số báo giá"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Tạm tính"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Thuế"
                 }
             ]
         },
@@ -454,11 +462,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Tổng"
+                    "column_view_name": "Tổng (gồm thuế)"
                 },
                 {
                     "column_name": "note",
                     "column_view_name": "Ghi chú"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Tạm tính"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Thuế"
                 }
             ]
         },
@@ -496,11 +512,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Tổng"
+                    "column_view_name": "Tổng (gồm thuế)"
                 },
                 {
                     "column_name": "note",
                     "column_view_name": "Ghi chú"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Tạm tính"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Thuế"
                 }
             ]
         },
@@ -553,11 +577,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Tổng"
+                    "column_view_name": "Tổng (gồm thuế)"
                 },
                 {
                     "column_name": "note",
                     "column_view_name": "Ghi chú"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Tạm tính"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Thuế"
                 }
             ]
         },

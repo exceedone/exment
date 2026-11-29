@@ -846,7 +846,7 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "合計",
+                    "column_view_name": "合計（税込）",
                     "column_type": "currency",
                     "description": null,
                     "system_flg": "0",
@@ -856,8 +856,7 @@
                         "index_enabled": "1",
                         "freeword_search": "0",
                         "currency_symbol": "JPY1",
-                        "number_format": "1",
-                        "calc_formula": "${sum:sales_quote_detail.amount}"
+                        "number_format": "1"
                     }
                 },
                 {
@@ -893,6 +892,36 @@
                         "select_import_column_name": null,
                         "select_export_table_name": null,
                         "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "小計",
+                    "column_type": "currency",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "30",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "currency_symbol": "JPY1",
+                        "number_format": "1"
+                    }
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "消費税",
+                    "column_type": "currency",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "31",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "currency_symbol": "JPY1",
+                        "number_format": "1"
                     }
                 }
             ],
@@ -1881,7 +1910,7 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "合計",
+                    "column_view_name": "合計（税込）",
                     "column_type": "currency",
                     "description": null,
                     "system_flg": "0",
@@ -1891,8 +1920,7 @@
                         "index_enabled": "1",
                         "freeword_search": "0",
                         "currency_symbol": "JPY1",
-                        "number_format": "1",
-                        "calc_formula": "${sum:sales_order_detail.amount}"
+                        "number_format": "1"
                     }
                 },
                 {
@@ -1910,6 +1938,36 @@
                         "select_import_column_name": null,
                         "select_export_table_name": null,
                         "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "小計",
+                    "column_type": "currency",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "30",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "currency_symbol": "JPY1",
+                        "number_format": "1"
+                    }
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "消費税",
+                    "column_type": "currency",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "31",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "currency_symbol": "JPY1",
+                        "number_format": "1"
                     }
                 }
             ]
@@ -2058,7 +2116,7 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "合計",
+                    "column_view_name": "合計（税込）",
                     "column_type": "currency",
                     "description": null,
                     "system_flg": "0",
@@ -2068,8 +2126,7 @@
                         "index_enabled": "1",
                         "freeword_search": "0",
                         "currency_symbol": "JPY1",
-                        "number_format": "1",
-                        "calc_formula": "${sum:sales_delivery_detail.amount}"
+                        "number_format": "1"
                     }
                 },
                 {
@@ -2087,6 +2144,36 @@
                         "select_import_column_name": null,
                         "select_export_table_name": null,
                         "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "小計",
+                    "column_type": "currency",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "30",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "currency_symbol": "JPY1",
+                        "number_format": "1"
+                    }
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "消費税",
+                    "column_type": "currency",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "31",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "currency_symbol": "JPY1",
+                        "number_format": "1"
                     }
                 }
             ]
@@ -2289,7 +2376,7 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "合計",
+                    "column_view_name": "合計（税込）",
                     "column_type": "currency",
                     "description": null,
                     "system_flg": "0",
@@ -2299,8 +2386,7 @@
                         "index_enabled": "1",
                         "freeword_search": "0",
                         "currency_symbol": "JPY1",
-                        "number_format": "1",
-                        "calc_formula": "${sum:sales_invoice_detail.amount}"
+                        "number_format": "1"
                     }
                 },
                 {
@@ -2318,6 +2404,36 @@
                         "select_import_column_name": null,
                         "select_export_table_name": null,
                         "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "小計",
+                    "column_type": "currency",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "30",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "currency_symbol": "JPY1",
+                        "number_format": "1"
+                    }
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "消費税",
+                    "column_type": "currency",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "31",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "currency_symbol": "JPY1",
+                        "number_format": "1"
                     }
                 }
             ]
@@ -3723,6 +3839,40 @@
                             },
                             "order": "432",
                             "form_column_target_name": "quote_no"
+                        },
+                        {
+                            "suuid": "d66d5ab6d6ebcb34d113",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "433",
+                            "form_column_target_name": "subtotal"
+                        },
+                        {
+                            "suuid": "b2e54a07664d5d84d151",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "434",
+                            "form_column_target_name": "tax"
                         }
                     ],
                     "form_block_target_table_name": "sales_quote"
@@ -4228,6 +4378,40 @@
                             },
                             "order": "9",
                             "form_column_target_name": "note"
+                        },
+                        {
+                            "suuid": "0aa6b99cd5d30d1f7a94",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "10",
+                            "form_column_target_name": "subtotal"
+                        },
+                        {
+                            "suuid": "423b21825b94c34fd1b5",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "11",
+                            "form_column_target_name": "tax"
                         }
                     ]
                 },
@@ -4561,6 +4745,40 @@
                             },
                             "order": "8",
                             "form_column_target_name": "note"
+                        },
+                        {
+                            "suuid": "d735c99c22ffe2eeec84",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "9",
+                            "form_column_target_name": "subtotal"
+                        },
+                        {
+                            "suuid": "978275b38deca064eab4",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "10",
+                            "form_column_target_name": "tax"
                         }
                     ]
                 },
@@ -4945,6 +5163,40 @@
                             },
                             "order": "11",
                             "form_column_target_name": "note"
+                        },
+                        {
+                            "suuid": "c08c324f1ba90636d3b9",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "12",
+                            "form_column_target_name": "subtotal"
+                        },
+                        {
+                            "suuid": "c54c2cb2a8abeda212c8",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "13",
+                            "form_column_target_name": "tax"
                         }
                     ]
                 },

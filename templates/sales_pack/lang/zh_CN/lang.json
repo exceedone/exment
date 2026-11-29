@@ -213,11 +213,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "合计"
+                    "column_view_name": "合计（含税）"
                 },
                 {
                     "column_name": "quote_no",
                     "column_view_name": "报价编号"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "小计"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "消费税"
                 }
             ]
         },
@@ -454,11 +462,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "合计"
+                    "column_view_name": "合计（含税）"
                 },
                 {
                     "column_name": "note",
                     "column_view_name": "备注"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "小计"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "消费税"
                 }
             ]
         },
@@ -496,11 +512,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "合计"
+                    "column_view_name": "合计（含税）"
                 },
                 {
                     "column_name": "note",
                     "column_view_name": "备注"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "小计"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "消费税"
                 }
             ]
         },
@@ -553,11 +577,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "合计"
+                    "column_view_name": "合计（含税）"
                 },
                 {
                     "column_name": "note",
                     "column_view_name": "备注"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "小计"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "消费税"
                 }
             ]
         },

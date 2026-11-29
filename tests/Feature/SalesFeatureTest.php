@@ -328,6 +328,13 @@ class SalesFeatureTest extends FeatureTestBase
             $this->assertSame('INV-202612-0002', $invoice(['invoice_date' => '2026-12-20'])->getValue('invoice_no'));
             $this->assertSame('INV-202701-0001', $invoice(['invoice_date' => '2027-01-10'])->getValue('invoice_no'));
 
+            // the closing day and the payment term of the customer: 20日締め翌々月末
+            $customer->setValue(['closing_day' => '20', 'payment_term' => 'next_next_month_end']);
+            $customer->save();
+            $this->assertSame('2027-03-31', substr(strval($invoice(['invoice_date' => '2026-12-25'])->getValue('due_date')), 0, 10));
+            $customer->setValue(['closing_day' => null, 'payment_term' => null]);
+            $customer->save();
+
             // what a person wrote stays; saved again, the number stays
             $own = $invoice(['invoice_date' => '2026-12-05', 'invoice_no' => 'MY-1', 'due_date' => '2026-12-15']);
             $this->assertSame('MY-1', $own->getValue('invoice_no'));
@@ -416,6 +423,13 @@ class SalesFeatureTest extends FeatureTestBase
         $this->assertSame('2027-01-31', DocumentAutoValues::dueDate($date('2027-01-05'), 'month_end')->format('Y-m-d'));
         $this->assertSame('2027-03-02', DocumentAutoValues::dueDate($date('2027-01-31'), 'days_30')->format('Y-m-d'));
         $this->assertSame('2027-02-28', DocumentAutoValues::dueDate($date('2027-01-31'), 'unknown')->format('Y-m-d'));
+        // the closing day of the customer: 20日締め翌月末払い
+        $this->assertSame('2027-01-31', DocumentAutoValues::dueDate($date('2026-12-20'), 'next_month_end', '20')->format('Y-m-d'));
+        $this->assertSame('2027-02-28', DocumentAutoValues::dueDate($date('2026-12-21'), 'next_month_end', '20')->format('Y-m-d'));
+        $this->assertSame('2027-01-20', DocumentAutoValues::closingDate($date('2026-12-21'), '20')->format('Y-m-d'));
+        $this->assertSame('2026-12-31', DocumentAutoValues::closingDate($date('2026-12-21'), 'end')->format('Y-m-d'));
+        $this->assertSame(499, DocumentAutoValues::multiply('1.50', '333'));
+        $this->assertSame(-1000, DocumentAutoValues::multiply(1, -1000));
     }
 
     public function testASiteWithoutThePackGetsNoTable(): void

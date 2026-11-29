@@ -213,11 +213,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Summe"
+                    "column_view_name": "Summe (inkl. Steuer)"
                 },
                 {
                     "column_name": "quote_no",
                     "column_view_name": "Angebotsnr."
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Zwischensumme"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Steuer"
                 }
             ]
         },
@@ -454,11 +462,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Summe"
+                    "column_view_name": "Summe (inkl. Steuer)"
                 },
                 {
                     "column_name": "note",
                     "column_view_name": "Anmerkung"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Zwischensumme"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Steuer"
                 }
             ]
         },
@@ -496,11 +512,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Summe"
+                    "column_view_name": "Summe (inkl. Steuer)"
                 },
                 {
                     "column_name": "note",
                     "column_view_name": "Anmerkung"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Zwischensumme"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Steuer"
                 }
             ]
         },
@@ -553,11 +577,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Summe"
+                    "column_view_name": "Summe (inkl. Steuer)"
                 },
                 {
                     "column_name": "note",
                     "column_view_name": "Anmerkung"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Zwischensumme"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Steuer"
                 }
             ]
         },

@@ -213,11 +213,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Total"
+                    "column_view_name": "Total (tax incl.)"
                 },
                 {
                     "column_name": "quote_no",
                     "column_view_name": "Quote No."
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Subtotal"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Tax"
                 }
             ]
         },
@@ -454,11 +462,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Total"
+                    "column_view_name": "Total (tax incl.)"
                 },
                 {
                     "column_name": "note",
                     "column_view_name": "Note"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Subtotal"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Tax"
                 }
             ]
         },
@@ -496,11 +512,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Total"
+                    "column_view_name": "Total (tax incl.)"
                 },
                 {
                     "column_name": "note",
                     "column_view_name": "Note"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Subtotal"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Tax"
                 }
             ]
         },
@@ -553,11 +577,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Total"
+                    "column_view_name": "Total (tax incl.)"
                 },
                 {
                     "column_name": "note",
                     "column_view_name": "Note"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Subtotal"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Tax"
                 }
             ]
         },

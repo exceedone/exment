@@ -664,6 +664,9 @@ abstract class CustomValue extends ModelBase
             // the kept dashboard aggregations of the table are aggregated again
             SummaryCache::touch($model->custom_table);
 
+            // a line of a sales document: the totals of its document again (ISS02990)
+            \Exceedone\Exment\Services\Document\DocumentAutoValues::afterLine($model);
+
             // The mention notifier is not always reached: savedEvent() bails out
             // when disable_saved_event is set, and a save with nothing dirty
             // never fires updated at all. A snapshot left behind would become
@@ -704,6 +707,9 @@ abstract class CustomValue extends ModelBase
         static::deleted(function ($model) {
             // a hard delete does not save the row first
             SummaryCache::touch($model->custom_table);
+
+            // a line of a sales document deleted: the totals of its document again (ISS02990)
+            \Exceedone\Exment\Services\Document\DocumentAutoValues::afterLine($model);
 
             // call deleted event plugins
             Plugin::pluginExecuteEvent(PluginEventType::DELETED, $model->custom_table, [
