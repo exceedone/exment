@@ -1566,6 +1566,7 @@ return [
             'restore_connect_failed' => 'The mysql client could not connect to the database (exit code :code). :detail',
             'restore_import_failed' => 'The import of :file did not complete (exit code :code). :detail',
             'restore_zip_empty' => 'The backup file is empty: it has no files.',
+            'restore_newer_version' => 'This backup was made by Exment :backup, which is newer than the running Exment :current. Restoring it into an older version can break the database. Update Exment to :backup or later first, then restore.',
             'restore_backup_empty' => 'The backup has nothing to restore.',
             'restore_no_definition' => 'The backup has data of the database, but not :file (the definition of the tables).',
             'restore_local_infile_off' => 'The MySQL server does not allow LOAD DATA LOCAL INFILE (local_infile is OFF), which the restore uses for the data of the custom tables.',

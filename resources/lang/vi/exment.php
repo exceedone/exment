@@ -1519,6 +1519,7 @@ return [
             'restore_connect_failed' => 'Client mysql không kết nối được với cơ sở dữ liệu (mã thoát :code). :detail',
             'restore_import_failed' => 'Việc nhập :file chưa hoàn tất (mã thoát :code). :detail',
             'restore_zip_empty' => 'Tệp sao lưu trống: không có tệp nào bên trong.',
+            'restore_newer_version' => 'Bản sao lưu này được tạo bằng Exment :backup, mới hơn Exment :current đang chạy. Khôi phục vào phiên bản cũ hơn có thể làm hỏng cơ sở dữ liệu. Hãy cập nhật Exment lên :backup hoặc mới hơn trước, rồi khôi phục.',
             'restore_backup_empty' => 'Bản sao lưu không có gì để khôi phục.',
             'restore_no_definition' => 'Bản sao lưu có dữ liệu của cơ sở dữ liệu nhưng không có :file (định nghĩa các bảng).',
             'restore_local_infile_off' => 'Máy chủ MySQL không cho phép LOAD DATA LOCAL INFILE (local_infile đang OFF), thứ mà việc khôi phục dùng cho dữ liệu của các bảng tùy chỉnh.',

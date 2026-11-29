@@ -1566,6 +1566,7 @@ return [
             'restore_connect_failed' => 'mysql クライアントがデータベースにつながりませんでした（終了コード :code）。:detail',
             'restore_import_failed' => ':file の読み込みが完了しませんでした（終了コード :code）。:detail',
             'restore_zip_empty' => 'バックアップのファイルが空です。中にファイルがありません。',
+            'restore_newer_version' => 'このバックアップは Exment :backup でとったもので、いまの Exment :current より新しい版です。古い版にリストアすると、データベースがこわれることがあります。先に Exment を :backup 以上に更新してから、リストアしてください。',
             'restore_backup_empty' => 'バックアップに、リストアするものがありません。',
             'restore_no_definition' => 'バックアップにデータベースのデータはありますが、:file（テーブルの定義）がありません。',
             'restore_local_infile_off' => 'MySQL のサーバーで LOAD DATA LOCAL INFILE が許されていません（local_infile が OFF）。リストアは、カスタムテーブルのデータにこれを使います。',

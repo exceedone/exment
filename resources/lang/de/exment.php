@@ -1519,6 +1519,7 @@ return [
             'restore_connect_failed' => 'Der mysql-Client konnte keine Verbindung zur Datenbank herstellen (Exit-Code :code). :detail',
             'restore_import_failed' => 'Der Import von :file wurde nicht abgeschlossen (Exit-Code :code). :detail',
             'restore_zip_empty' => 'Die Sicherungsdatei ist leer: Sie enthält keine Dateien.',
+            'restore_newer_version' => 'Diese Sicherung wurde mit Exment :backup erstellt, das neuer ist als das laufende Exment :current. Eine Wiederherstellung in eine ältere Version kann die Datenbank beschädigen. Aktualisieren Sie Exment zuerst auf :backup oder neuer und stellen Sie dann wieder her.',
             'restore_backup_empty' => 'Die Sicherung enthält nichts zum Wiederherstellen.',
             'restore_no_definition' => 'Die Sicherung enthält Daten der Datenbank, aber nicht :file (die Definition der Tabellen).',
             'restore_local_infile_off' => 'Der MySQL-Server erlaubt LOAD DATA LOCAL INFILE nicht (local_infile ist OFF), das die Wiederherstellung für die Daten der benutzerdefinierten Tabellen verwendet.',
