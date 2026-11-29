@@ -6469,6 +6469,11 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             ],
             'backup_note' => 'Los datos de códigos postales no están en una copia de seguridad (solo la tabla). Impórtelos de nuevo después de una restauración.',
         ],
+        // the terms of use of the Web-API of the National Tax Agency (article 6): shown where its information is
+        'notice' => [
+            'corporate' => 'Este servicio se ha creado a partir de información obtenida mediante la función Web-API del Sistema de Número Corporativo de la Agencia Nacional de Impuestos de Japón, pero el contenido del servicio no está garantizado por la Agencia Nacional de Impuestos. (original en japonés: 「このサービスは、国税庁法人番号システムWeb-API 機能を利用して取得した情報をもとに作成しているが、サービスの内容は国税庁によって保証されたものではない」)',
+            'invoice' => 'Este servicio se ha creado a partir de información obtenida mediante la función Web-API del Sistema de Publicación de Emisores de Facturas Cualificadas, pero el contenido del servicio no está garantizado por la Agencia Nacional de Impuestos de Japón. (original en japonés: 「このサービスは、適格請求書発行事業者公表システムWeb-API機能を利用して取得した情報をもとに作成しているが、サービスの内容は国税庁によって保証されたものではない」)',
+        ],
         'script' => [
             'too_many_requests' => 'Demasiadas búsquedas. Espere un momento.',
             'failed' => 'La búsqueda falló.',

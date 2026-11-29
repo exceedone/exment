@@ -6497,6 +6497,11 @@ IPアドレス: :ip
             ],
             'backup_note' => '郵便番号データはバックアップに入りません（テーブルの形だけ入ります）。リストアしたあとは、もう一度取りこんでください。',
         ],
+        // the terms of use of the Web-API of the National Tax Agency (article 6): shown where its information is
+        'notice' => [
+            'corporate' => 'このサービスは、国税庁法人番号システムWeb-API 機能を利用して取得した情報をもとに作成しているが、サービスの内容は国税庁によって保証されたものではない',
+            'invoice' => 'このサービスは、適格請求書発行事業者公表システムWeb-API機能を利用して取得した情報をもとに作成しているが、サービスの内容は国税庁によって保証されたものではない',
+        ],
         'script' => [
             'too_many_requests' => '検索が多すぎます。少し待ってからお試しください。',
             'failed' => '検索できませんでした。',

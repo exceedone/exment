@@ -180,6 +180,10 @@
             }
         }
         panel.append($status).append($list);
+        if (options.notice) {
+            // the source of the data, as the terms of its Web-API ask
+            panel.append($('<div class="exment-lookup-notice text-muted small" style="margin-top:6px"></div>').text(options.notice));
+        }
         if (options.items) {
             render($list, $status, options.items, null, options);
         }
@@ -312,6 +316,7 @@
         openPanel($input, {
             title: text('corporate_title'),
             placeholder: text('corporate_placeholder'),
+            notice: text('corporate_notice'),
             initial: $.trim($input.val() || ''),
             search: function (value, done) {
                 request(config.urls.corporate, value, done);

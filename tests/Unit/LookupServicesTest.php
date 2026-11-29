@@ -465,10 +465,15 @@ class LookupServicesTest extends UnitTestBase
         [$message, $certain] = InvoiceCheck::check('T2040001999902', '株式会社財務商事') ?? ['', false];
         $this->assertTrue($certain);
         $this->assertStringContainsString('株式会社国税商事', $message);
+        // what the Web-API answered, with its source (the terms of use, article 6)
+        $notice = strval(exmtrans('lookup.notice.invoice'));
+        $this->assertStringNotContainsString('lookup.notice', $notice);
+        $this->assertStringContainsString($notice, $message);
 
         [$message, $certain] = InvoiceCheck::check('T3040001999901') ?? ['', false];
         $this->assertTrue($certain);
         $this->assertStringContainsString('2026-09-30', $message);
+        $this->assertStringContainsString($notice, $message);
 
         [, $certain] = InvoiceCheck::check('T7000012050002') ?? ['', false];
         $this->assertTrue($certain, 'not registered');

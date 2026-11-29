@@ -145,6 +145,11 @@ EOT);
         // ---- the National Tax Agency
         $form->exmheader(exmtrans('lookup.setting.nta_header'))->hr();
         $form->descriptionHtml(esc_html(exmtrans('lookup.setting.nta_help')));
+        // the terms of use of the two Web-APIs (article 6): where the information comes from
+        $form->descriptionHtml(
+            '<p class="text-muted small exment-lookup-notice">' . esc_html(exmtrans('lookup.notice.corporate')) . '</p>'
+            . '<p class="text-muted small exment-lookup-notice">' . esc_html(exmtrans('lookup.notice.invoice')) . '</p>'
+        );
         $this->secretFields($form, 'lookup_nta_app_id', null);
     }
 

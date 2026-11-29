@@ -220,6 +220,8 @@ class Lookup
         foreach (['too_many_requests', 'failed', 'close', 'type_more', 'searching', 'not_found', 'postal_title', 'postal_choose', 'address_title', 'address_placeholder', 'address_button', 'digital_address', 'corporate_title', 'corporate_placeholder', 'corporate_button', 'corporate_number', 'closed'] as $key) {
             $texts[$key] = strval(exmtrans('lookup.script.' . $key));
         }
+        // the terms of use of the corporate number Web-API (article 6): shown with the companies found
+        $texts['corporate_notice'] = strval(exmtrans('lookup.notice.corporate'));
         return [
             'urls' => [
                 'postal_code' => admin_urls('webapi', 'postal_lookup', 'code'),

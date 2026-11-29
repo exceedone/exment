@@ -6469,6 +6469,11 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             ],
             'backup_note' => 'Dữ liệu mã bưu chính không có trong bản sao lưu (chỉ có bảng). Hãy nhập lại sau khi khôi phục.',
         ],
+        // the terms of use of the Web-API of the National Tax Agency (article 6): shown where its information is
+        'notice' => [
+            'corporate' => 'Dịch vụ này được xây dựng dựa trên thông tin lấy được bằng chức năng Web-API của Hệ thống mã số pháp nhân của Cục Thuế Quốc gia Nhật Bản, nhưng nội dung của dịch vụ không được Cục Thuế Quốc gia bảo đảm. (nguyên văn tiếng Nhật: 「このサービスは、国税庁法人番号システムWeb-API 機能を利用して取得した情報をもとに作成しているが、サービスの内容は国税庁によって保証されたものではない」)',
+            'invoice' => 'Dịch vụ này được xây dựng dựa trên thông tin lấy được bằng chức năng Web-API của Hệ thống công bố doanh nghiệp phát hành hóa đơn đủ điều kiện, nhưng nội dung của dịch vụ không được Cục Thuế Quốc gia Nhật Bản bảo đảm. (nguyên văn tiếng Nhật: 「このサービスは、適格請求書発行事業者公表システムWeb-API機能を利用して取得した情報をもとに作成しているが、サービスの内容は国税庁によって保証されたものではない」)',
+        ],
         'script' => [
             'too_many_requests' => 'Tìm kiếm quá nhiều. Hãy đợi một chút rồi thử lại.',
             'failed' => 'Không tìm được.',

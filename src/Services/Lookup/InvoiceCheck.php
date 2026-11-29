@@ -48,16 +48,25 @@ class InvoiceCheck
             return [strval(exmtrans('lookup.invoice.not_checked', ['reason' => Lookup::errorMessage($ex)])), false];
         }
         if (!$result['found']) {
-            return [strval(exmtrans('lookup.invoice.not_found', ['number' => $number])), true];
+            return [static::withNotice(exmtrans('lookup.invoice.not_found', ['number' => $number])), true];
         }
         if (!$result['registered']) {
             $date = $result['disposal_date'] !== '' ? $result['disposal_date'] : $result['expire_date'];
-            return [strval(exmtrans('lookup.invoice.not_registered', ['number' => $number, 'date' => $date])), true];
+            return [static::withNotice(exmtrans('lookup.invoice.not_registered', ['number' => $number, 'date' => $date])), true];
         }
         if (!is_nullorempty($name) && !static::sameName(strval($name), $result['name'])) {
-            return [strval(exmtrans('lookup.invoice.name_mismatch', ['number' => $number, 'name' => $result['name']])), true];
+            return [static::withNotice(exmtrans('lookup.invoice.name_mismatch', ['number' => $number, 'name' => $result['name']])), true];
         }
         return null;
+    }
+
+    /**
+     * A message made from what the Web-API answered, with the source of the information that
+     * the terms of use of the Web-API (article 6) ask to show.
+     */
+    public static function withNotice(mixed $message): string
+    {
+        return strval($message) . ' ' . strval(exmtrans('lookup.notice.invoice'));
     }
 
     /**

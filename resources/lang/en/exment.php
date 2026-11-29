@@ -6498,6 +6498,11 @@ If it was not you, change your password and tell the administrators.",
             ],
             'backup_note' => 'The postal code data is not in a backup (only the table is). Import it again after a restore.',
         ],
+        // the terms of use of the Web-API of the National Tax Agency (article 6): shown where its information is
+        'notice' => [
+            'corporate' => 'This service was created using information obtained through the Web-API function of the National Tax Agency Corporate Number System, but the content of the service is not guaranteed by the National Tax Agency. (Japanese original: 「このサービスは、国税庁法人番号システムWeb-API 機能を利用して取得した情報をもとに作成しているが、サービスの内容は国税庁によって保証されたものではない」)',
+            'invoice' => 'This service was created using information obtained through the Web-API function of the Qualified Invoice Issuer Publication System, but the content of the service is not guaranteed by the National Tax Agency. (Japanese original: 「このサービスは、適格請求書発行事業者公表システムWeb-API機能を利用して取得した情報をもとに作成しているが、サービスの内容は国税庁によって保証されたものではない」)',
+        ],
         'script' => [
             'too_many_requests' => 'Too many searches. Please wait a moment.',
             'failed' => 'The search failed.',

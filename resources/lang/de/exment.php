@@ -6469,6 +6469,11 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             ],
             'backup_note' => 'Die Postleitzahldaten sind nicht in einer Sicherung (nur die Tabelle). Importieren Sie sie nach einer Wiederherstellung erneut.',
         ],
+        // the terms of use of the Web-API of the National Tax Agency (article 6): shown where its information is
+        'notice' => [
+            'corporate' => 'Dieser Dienst wurde auf Grundlage von Informationen erstellt, die über die Web-API-Funktion des Unternehmensnummernsystems der Nationalen Steuerbehörde Japans abgerufen wurden; der Inhalt des Dienstes wird jedoch nicht von der Nationalen Steuerbehörde garantiert. (japanisches Original: 「このサービスは、国税庁法人番号システムWeb-API 機能を利用して取得した情報をもとに作成しているが、サービスの内容は国税庁によって保証されたものではない」)',
+            'invoice' => 'Dieser Dienst wurde auf Grundlage von Informationen erstellt, die über die Web-API-Funktion des Veröffentlichungssystems für qualifizierte Rechnungsaussteller abgerufen wurden; der Inhalt des Dienstes wird jedoch nicht von der Nationalen Steuerbehörde Japans garantiert. (japanisches Original: 「このサービスは、適格請求書発行事業者公表システムWeb-API機能を利用して取得した情報をもとに作成しているが、サービスの内容は国税庁によって保証されたものではない」)',
+        ],
         'script' => [
             'too_many_requests' => 'Zu viele Suchen. Bitte warten Sie einen Moment.',
             'failed' => 'Die Suche ist fehlgeschlagen.',
