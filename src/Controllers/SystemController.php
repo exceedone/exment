@@ -220,6 +220,11 @@ class SystemController extends AdminControllerBase
             ->default(5)
             ->help(exmtrans("system.help.datalist_pager_count"));
 
+        // two people saving the same record (ISS02991): on at first
+        $form->switchbool('data_optimistic_lock', exmtrans("system.data_optimistic_lock"))
+            ->default(1)
+            ->help(exmtrans("system.help.data_optimistic_lock"));
+
         // the default of how the left menu opens (ISS02958); a user's own choice wins
         $form->select('menu_open', exmtrans("system.menu_open"))
             ->options(\Exceedone\Exment\Services\MenuOpen::options())
