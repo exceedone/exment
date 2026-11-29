@@ -152,8 +152,10 @@ class DocumentIssuerPageTest extends FeatureTestBase
         $this->get(admin_urls('files', $seal->uuid))->assertStatus(200);
         $this->asUser(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $this->get(admin_urls('files', $seal->uuid))->assertStatus(403);
+        // without a login: the login comes first (401 or a redirect), never the image
         auth()->logout();
-        $this->get(admin_urls('files', $seal->uuid))->assertStatus(403);
+        $status = $this->get(admin_urls('files', $seal->uuid))->getStatusCode();
+        $this->assertContains($status, [302, 401, 403]);
 
         // removed: the issuer has no seal and the file is gone
         $this->asUser(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
