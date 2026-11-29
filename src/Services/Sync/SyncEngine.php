@@ -216,6 +216,7 @@ class SyncEngine
             'systemColumn' => false,
             'checkCustomValueExists' => !isset($record),
             'validateLock' => false,
+            'batch' => true,
         ]);
         if ($validator->fails()) {
             $messages = [];

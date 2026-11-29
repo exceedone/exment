@@ -474,6 +474,10 @@ class Define
             'uri' => 'log_management',
             'icon' => 'fa-archive',
         ],
+        'mail_queue' => [
+            'uri' => 'mail_queue',
+            'icon' => 'fa-envelope',
+        ],
         // the insights from the logs (ISS02964)
         'insights' => [
             'uri' => 'insights',

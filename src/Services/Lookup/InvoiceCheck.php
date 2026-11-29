@@ -23,12 +23,47 @@ class InvoiceCheck
     /** @var array<string, bool> the warnings already shown in this request */
     protected static array $warned = [];
 
+    /** @var int the depth of the batch saves running (batch()) */
+    protected static int $batch = 0;
+
+    /**
+     * Runs the callback as a batch save (an import, a save of many records by the API, a
+     * synchronization): the rules made in it do not ask the Web-API, unless the number of a
+     * record changes (InvoiceNumberRule).
+     *
+     * @template T
+     * @param \Closure(): T $callback
+     * @return T
+     */
+    public static function batch(\Closure $callback): mixed
+    {
+        static::$batch++;
+        try {
+            return $callback();
+        } finally {
+            static::$batch--;
+        }
+    }
+
+    /**
+     * Whether the saves now are a batch: in batch(), or in the console (a batch of a plugin, a
+     * job of the queue, a command), not in the tests.
+     */
+    public static function inBatch(): bool
+    {
+        if (static::$batch > 0) {
+            return true;
+        }
+        return app()->runningInConsole() && !app()->runningUnitTests();
+    }
+
     /**
      * The problem of a number (its message, and whether it is certain); null: none.
+     * Not online: the Web-API is not asked (the form and the check digit only).
      *
      * @return array{0: string, 1: bool}|null
      */
-    public static function check(string $value, ?string $name = null, ?NtaClient $client = null): ?array
+    public static function check(string $value, ?string $name = null, ?NtaClient $client = null, bool $online = true): ?array
     {
         if (!Lookup::invoiceEnabled()) {
             return null;
@@ -36,6 +71,13 @@ class InvoiceCheck
         $number = Lookup::normalizeInvoiceNumber($value);
         if ($number === null) {
             return [strval(exmtrans('lookup.invoice.invalid_format')), true];
+        }
+        if (!$online) {
+            // a wrong check digit is a warning only (a number of a sole proprietor may have another one)
+            if (!Lookup::invoiceCheckDigitOk($number)) {
+                return [strval(exmtrans('lookup.invoice.check_digit', ['number' => $number])), false];
+            }
+            return null;
         }
         try {
             $client = $client ?? NtaClient::fromSettings();

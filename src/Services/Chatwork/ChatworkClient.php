@@ -25,7 +25,15 @@ class ChatworkClient
     /** A wait asked by Chatwork is at most this (a wrong clock must not hold the job long). */
     public const MAX_WAIT = 300;
 
-    public function __construct(protected string $token)
+    /** The seconds for a request and for the connection (a queue worker sends it). */
+    public const TIMEOUT = 15;
+    public const CONNECT_TIMEOUT = 5;
+
+    /**
+     * @param int|null $timeout the seconds for a request; null: TIMEOUT
+     * @param int|null $connectTimeout the seconds for the connection; null: CONNECT_TIMEOUT
+     */
+    public function __construct(protected string $token, protected ?int $timeout = null, protected ?int $connectTimeout = null)
     {
     }
 
@@ -51,7 +59,9 @@ class ChatworkClient
         }
 
         try {
-            $response = Http::timeout(15)->connectTimeout(5)
+            $timeout = max(1, $this->timeout ?? static::TIMEOUT);
+            $response = Http::timeout($timeout)
+                ->connectTimeout(max(1, min($timeout, $this->connectTimeout ?? static::CONNECT_TIMEOUT)))
                 ->withOptions(static::connectOptions($url, $ips))
                 ->withHeaders([static::HEADER_TOKEN => $this->token, 'User-Agent' => 'Exment'])
                 ->asForm()

@@ -302,6 +302,11 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('log_management/audit/verify', 'AuditReportController@verify');
             $router->post('log_management/audit/setting', 'AuditReportController@postSetting');
             $router->post('scheduled_jobs/run', 'ScheduledJobController@run');
+            // failed mails and queue
+            $router->get('mail_queue', 'MailQueueController@index');
+            $router->post('mail_queue/resend', 'MailQueueController@resend');
+            $router->post('mail_queue/failed_jobs/retry', 'MailQueueController@retryJob');
+            $router->post('mail_queue/failed_jobs/forget', 'MailQueueController@forgetJob');
             // temporary raises of the API rate limit (ISS00442)
             $router->get('api_rate_raises', 'ApiRateRaiseController@index');
             $router->post('api_rate_raises', 'ApiRateRaiseController@store');

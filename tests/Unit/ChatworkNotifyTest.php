@@ -199,9 +199,11 @@ class ChatworkNotifyTest extends UnitTestBase
 
     public function testTooManyRequestsWaitsAndTriesAgain(): void
     {
+        // without a worker: a limit that ends within sync_max_wait is waited for
+        config(['exment.chatwork.sync_max_wait' => 2]);
         Http::fake([
             static::API . '/*' => Http::sequence()
-                ->push(['errors' => ['Rate limit for message posting per room exceeded.']], 429, ['x-ratelimit-reset' => strval(time() + 5)])
+                ->push(['errors' => ['Rate limit for message posting per room exceeded.']], 429, ['x-ratelimit-reset' => strval(time() + 1)])
                 ->push(['message_id' => '2'], 200),
         ]);
         $before = NotifyNavbar::query()->count();
@@ -220,11 +222,79 @@ class ChatworkNotifyTest extends UnitTestBase
         Http::fake([static::API . '/*' => Http::response(['errors' => ['boom']], 500)]);
         $before = NotifyNavbar::query()->count();
         NotifyService::notifyChatwork(['subject' => 'S', 'body' => 'B'], ['chatwork_room_id' => '99']);
-        Http::assertSentCount(3);
+        // without a worker: 2 tries (a worker tries 3 times)
+        Http::assertSentCount(ChatworkSendJob::SYNC_TRIES);
         $this->assertGreaterThan($before, NotifyNavbar::query()->count(), 'a bell');
         $bell = NotifyNavbar::query()->orderByDesc('id')->first();
         $this->assertStringContainsString('99', strval($bell->notify_body ?? ''));
         $this->assertStringNotContainsString(static::SITE_TOKEN, strval($bell->notify_body ?? ''));
+    }
+
+    public function testWithoutAWorkerALongLimitIsNotWaitedFor(): void
+    {
+        config(['exment.chatwork.sync_max_wait' => 3]);
+        Http::fake([
+            static::API . '/*' => Http::sequence()
+                ->push(['errors' => ['Rate limit exceeded.']], 429, ['x-ratelimit-reset' => strval(time() + 60)])
+                ->push(['message_id' => '3'], 200),
+        ]);
+        $before = NotifyNavbar::query()->count();
+        $start = microtime(true);
+        NotifyService::notifyChatwork(['subject' => 'S', 'body' => 'B'], ['chatwork_room_id' => '77']);
+        $this->assertLessThan(3, microtime(true) - $start, 'the page does not wait for a limit of a minute');
+        Http::assertSentCount(1);
+        $this->assertGreaterThan($before, NotifyNavbar::query()->count(), 'given up at once: a bell');
+        $bell = NotifyNavbar::query()->orderByDesc('id')->first();
+        $this->assertStringContainsString('77', strval($bell->notify_body ?? ''));
+        $this->assertStringContainsString('429', strval($bell->notify_body ?? ''));
+    }
+
+    public function testWithoutAWorkerARequestHasAShortTimeoutAndOneMoreTry(): void
+    {
+        /** @var \ArrayObject<int, array<mixed>> $options */
+        $options = new \ArrayObject();
+        Http::fake(function (Request $request, array $opts) use ($options) {
+            $options[] = $opts;
+            throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: Operation timed out');
+        });
+        $before = NotifyNavbar::query()->count();
+        NotifyService::notifyChatwork(['subject' => 'S', 'body' => 'B'], ['chatwork_room_id' => '66']);
+        $this->assertCount(ChatworkSendJob::SYNC_TRIES, $options, 'not reached: one more try only');
+        $this->assertEquals(ChatworkSendJob::SYNC_TIMEOUT, $options[0]['timeout'] ?? null);
+        $this->assertEquals(ChatworkSendJob::SYNC_CONNECT_TIMEOUT, $options[0]['connect_timeout'] ?? null);
+        $this->assertGreaterThan($before, NotifyNavbar::query()->count(), 'a bell');
+
+        // a setting cannot make it long
+        config(['exment.chatwork.sync_timeout' => 600]);
+        $options->exchangeArray([]);
+        NotifyService::notifyChatwork(['subject' => 'S', 'body' => 'B'], ['chatwork_room_id' => '66']);
+        $this->assertEquals(10, $options[0]['timeout'] ?? null);
+    }
+
+    public function testAWorkerKeepsItsTimeoutAndWaitsForTheLimit(): void
+    {
+        /** @var \ArrayObject<int, array<mixed>> $options */
+        $options = new \ArrayObject();
+        Http::fake(function (Request $request, array $opts) use ($options) {
+            $options[] = $opts;
+            return Http::response(['errors' => ['Rate limit exceeded.']], 429, ['x-ratelimit-reset' => strval(time() + 120)]);
+        });
+        $job = new ChatworkSendJob('55', 'B', null, null);
+        /** @var \Illuminate\Contracts\Queue\Job&\Mockery\MockInterface $queueJob */
+        $queueJob = \Mockery::mock(\Illuminate\Contracts\Queue\Job::class);
+        $queueJob->shouldReceive('getConnectionName')->andReturn('database');
+        $queueJob->shouldReceive('attempts')->andReturn(1);
+        $queueJob->shouldReceive('release')->once()->with(\Mockery::on(fn ($delay) => $delay >= 110 && $delay <= 120));
+        $job->setJob($queueJob);
+        $before = NotifyNavbar::query()->count();
+
+        $job->handle();
+
+        $this->assertCount(1, $options);
+        $this->assertEquals(ChatworkClient::TIMEOUT, $options[0]['timeout'] ?? null);
+        $this->assertEquals(ChatworkClient::CONNECT_TIMEOUT, $options[0]['connect_timeout'] ?? null);
+        $this->assertSame(3, $job->tries);
+        $this->assertSame($before, NotifyNavbar::query()->count(), 'released to try later: no bell yet');
     }
 
     public function testAClientErrorIsNotTriedAgain(): void

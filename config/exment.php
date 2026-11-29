@@ -1659,12 +1659,15 @@ return [
         'per_minute' => env('EXMENT_LOOKUP_PER_MINUTE', 30),
     ],
 
-    // Chatwork API v2 (Services\Chatwork): the address, and the seconds at most to wait when
-    // Chatwork answers 429 (too many requests) and there is no queue worker (a worker waits until
-    // the time Chatwork tells)
+    // Chatwork API v2 (Services\Chatwork): the address. Without a queue worker
+    // (QUEUE_CONNECTION=sync) the page waits for the message, so it is kept short: the seconds
+    // for a request (sync_timeout; a worker has 15), and the seconds at most to wait when Chatwork
+    // answers 429 (too many requests; a longer limit is not waited for, and the bell tells). A
+    // worker waits until the time Chatwork tells.
     'chatwork' => [
         'api_url' => env('EXMENT_CHATWORK_API_URL', 'https://api.chatwork.com/v2'),
-        'sync_max_wait' => env('EXMENT_CHATWORK_SYNC_MAX_WAIT', 15),
+        'sync_timeout' => env('EXMENT_CHATWORK_SYNC_TIMEOUT', 5),
+        'sync_max_wait' => env('EXMENT_CHATWORK_SYNC_MAX_WAIT', 3),
     ],
 
     /*
@@ -1978,6 +1981,18 @@ return [
     'scheduled_jobs' => [
         'keep_runs' => env('EXMENT_SCHEDULED_JOBS_KEEP_RUNS', 20),
         'alert_failures' => env('EXMENT_SCHEDULED_JOBS_ALERT_FAILURES', 3),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Failed mails and queue
+    |--------------------------------------------------------------------------
+    | While the page "Failed mails and queue" (the feature mail_queue) is used, a mail that could
+    | not be sent is kept (encrypted) so that it can be sent again from the page.
+    | keep_days: how many days such a mail is kept (default 30).
+    */
+    'mail_queue' => [
+        'keep_days' => env('EXMENT_MAIL_QUEUE_KEEP_DAYS', 30),
     ],
 
     /*
