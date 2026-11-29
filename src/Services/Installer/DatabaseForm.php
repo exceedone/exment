@@ -61,8 +61,10 @@ class DatabaseForm
 
         $request = request();
 
-        // an empty password keeps the one already set (the .env, or the one entered before)
-        $request->merge(['password' => static::passwordToUse($request->get('password'), config('database.connections.' . strval($request->get('connection')) . '.password'))]);
+        // an empty password keeps the one already set (the .env, or the one entered before), but only
+        // for the same server, database and user: the password is never sent to another server
+        $current = (array) config('database.connections.' . strval($request->get('connection')), []);
+        $request->merge(['password' => static::passwordToUse($request->get('password'), static::currentPasswordFor($request->all(), $current))]);
 
         $rules = [];
         foreach (static::settings as $s) {
@@ -127,6 +129,24 @@ class DatabaseForm
         // \Artisan::call('config:clear');
 
         return redirect(admin_url('install'));
+    }
+
+    /**
+     * The password already set, when the host, the port, the database and the user entered are the
+     * ones it was set for; else null (a changed one: the password is not given to it).
+     *
+     * @param array<string, mixed> $entered
+     * @param array<string, mixed> $current the connection already set (config database.connections.*)
+     */
+    public static function currentPasswordFor(array $entered, array $current): ?string
+    {
+        foreach (['host', 'port', 'database', 'username'] as $key) {
+            if (trim(strval(array_get($entered, $key))) !== trim(strval(array_get($current, $key)))) {
+                return null;
+            }
+        }
+        $password = array_get($current, 'password');
+        return is_null($password) ? null : strval($password);
     }
 
     /**
