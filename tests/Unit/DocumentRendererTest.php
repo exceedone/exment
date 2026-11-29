@@ -343,8 +343,8 @@ class DocumentRendererTest extends UnitTestBase
         $this->assertSame(2, preg_match_all('#/I\d+ Do#', $pdf->content, $images, PREG_OFFSET_CAPTURE));
         $this->assertGreaterThan(strrpos($pdf->content, $name), $images[0][1][1]);
         // a little transparent: the graphic state of the opacity
-        $this->assertMatchesRegularExpression('#/ca 0\.7\b#', $pdf->content);
-        $this->assertDoesNotMatchRegularExpression('#/ca 0\.7\b#', $plain->content);
+        $this->assertMatchesRegularExpression('#/ca 0\.70*[^0-9]#', $pdf->content);
+        $this->assertDoesNotMatchRegularExpression('#/ca 0\.70*[^0-9]#', $plain->content);
 
         // in the HTML (the preview), the seal is in its place
         $this->assertSame(2, substr_count(DocumentRenderer::html($definition, $this->context($this->quoteRecord())), '<img '));
