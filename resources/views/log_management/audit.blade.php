@@ -138,8 +138,11 @@
                 </div>
             </div>
         </div>
-        <div class="box-footer">
-            <button type="submit" class="btn btn-primary pull-right">{{ trans('admin.save') }}</button>
+        <div class="box-footer d-flex">
+            <div class="col-md-2"></div>
+            <div class="col-md-8">
+                <div class="btn-group float-end"><button type="submit" class="btn btn-primary">{{ trans('admin.save') }}</button></div>
+            </div>
         </div>
     </form>
 </div>

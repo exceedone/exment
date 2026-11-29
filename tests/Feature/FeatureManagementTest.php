@@ -479,6 +479,12 @@ class FeatureManagementTest extends FeatureTestBase
         DB::table('admin_menu')->where('menu_type', 'system')->where('menu_name', 'studio')->delete();
         $this->post(admin_url('feature'), ['features' => ['studio' => ['present' => '1', 'enabled' => '1', 'all' => '1', 'menu' => '1']], 'complete' => '1'])->assertRedirect();
         $this->assertTrue(DB::table('admin_menu')->where('menu_type', 'system')->where('menu_name', 'studio')->exists());
+        // the message says what was saved: one feature changed
+        $this->assertSame([exmtrans('feature.message_saved_count', ['count' => 1])], (array) session('toastr')?->get('message'));
+        // the same again: nothing changed
+        System::clearRequestSession();
+        $this->post(admin_url('feature'), ['features' => ['studio' => ['present' => '1', 'enabled' => '1', 'all' => '1', 'menu' => '1']], 'complete' => '1'])->assertRedirect();
+        $this->assertSame([exmtrans('feature.message_saved')], (array) session('toastr')?->get('message'));
 
         // a form cut on the way (no "complete"): nothing is saved
         $this->post(admin_url('feature'), ['features' => ['studio' => ['present' => '1', 'all' => '1', 'menu' => '1']]])->assertRedirect();

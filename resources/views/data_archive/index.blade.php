@@ -96,14 +96,17 @@
             </table>
             <p class="small text-muted">{{ exmtrans('data_archive.policy_help', ['days' => $trashDays, 'notice' => $noticeDays]) }}</p>
             @if($isSystem)
-            <div class="form-inline">
-                <label>{{ exmtrans('data_archive.driver') }}</label>
-                <select name="driver" class="form-control input-sm" style="display:inline-block;width:auto;margin:0 8px">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <label for="data-archive-driver" class="mb-0">{{ exmtrans('data_archive.driver') }}</label>
+                <select name="driver" id="data-archive-driver" class="form-control input-sm" style="display:inline-block;width:auto">
                     @foreach(\Exceedone\Exment\Services\DataArchive\ArchiveStore::DRIVERS as $d)
                     <option value="{{ $d }}" @if($driver === $d) selected @endif>{{ exmtrans('data_archive.drivers.' . $d) }}</option>
                     @endforeach
                 </select>
-                <button type="submit" class="btn btn-primary btn-sm">{{ trans('admin.save') }}</button>
+            </div>
+            {{-- the save button where the other forms have it --}}
+            <div class="d-flex justify-content-end border-top pt-3 mt-3">
+                <button type="submit" class="btn btn-primary">{{ trans('admin.save') }}</button>
             </div>
             @endif
         </form>
