@@ -52,6 +52,39 @@
                     "options": {
                         "select_item_valtext": "inquiry,Liên hệ\nreferral,Giới thiệu\nevent,Triển lãm\nweb,Web\nother,Khác"
                     }
+                },
+                {
+                    "column_name": "document_name",
+                    "column_view_name": "Tên trên chứng từ"
+                },
+                {
+                    "column_name": "honorific",
+                    "column_view_name": "Kính ngữ",
+                    "options": {
+                        "select_item_valtext": "onchu,Kính gửi công ty (御中)\nsama,Ông/Bà (様)"
+                    }
+                },
+                {
+                    "column_name": "billing_email",
+                    "column_view_name": "Email nhận hóa đơn"
+                },
+                {
+                    "column_name": "registration_number",
+                    "column_view_name": "Số đăng ký"
+                },
+                {
+                    "column_name": "closing_day",
+                    "column_view_name": "Ngày chốt",
+                    "options": {
+                        "select_item_valtext": "end,Cuối tháng\n5,Ngày 5\n10,Ngày 10\n15,Ngày 15\n20,Ngày 20\n25,Ngày 25"
+                    }
+                },
+                {
+                    "column_name": "payment_term",
+                    "column_view_name": "Điều kiện thanh toán",
+                    "options": {
+                        "select_item_valtext": "next_month_end,Cuối tháng sau\nnext_next_month_end,Cuối tháng sau nữa\nmonth_end,Cuối tháng này\ndays_30,30 ngày"
+                    }
                 }
             ]
         },
@@ -181,6 +214,10 @@
                 {
                     "column_name": "total",
                     "column_view_name": "Tổng cộng"
+                },
+                {
+                    "column_name": "quote_no",
+                    "column_view_name": "Số báo giá"
                 }
             ]
         },
@@ -219,6 +256,25 @@
                     "options": {
                         "select_item_valtext": "10,10%\n8,8% (giảm)\n0,0% (miễn thuế)"
                     }
+                },
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Thứ tự"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Loại dòng",
+                    "options": {
+                        "select_item_valtext": "normal,Thường\ntext,Văn bản\ndiscount,Giảm giá"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Mặt hàng"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Mã hàng"
                 }
             ]
         },
@@ -317,6 +373,399 @@
                     "column_view_name": "Người liên hệ"
                 }
             ]
+        },
+        {
+            "table_name": "sales_item",
+            "table_view_name": "Mặt hàng",
+            "description": "Mặt hàng và đơn giá dùng cho báo giá và hóa đơn.",
+            "custom_columns": [
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Mã hàng"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Tên hàng"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Đơn vị"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Đơn giá"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Thuế suất",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (giảm)\n0,0% (không chịu thuế)"
+                    }
+                },
+                {
+                    "column_name": "price_included",
+                    "column_view_name": "Giá đã gồm thuế"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "Đang dùng"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_order",
+            "table_view_name": "Đơn hàng",
+            "description": "Đơn hàng và các dòng.",
+            "custom_columns": [
+                {
+                    "column_name": "order_no",
+                    "column_view_name": "Số đơn hàng"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Khách hàng"
+                },
+                {
+                    "column_name": "deal",
+                    "column_view_name": "Cơ hội"
+                },
+                {
+                    "column_name": "quote_ref",
+                    "column_view_name": "Báo giá"
+                },
+                {
+                    "column_name": "order_date",
+                    "column_view_name": "Ngày đặt hàng"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Tiêu đề"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Trạng thái",
+                    "options": {
+                        "select_item_valtext": "received,Đã nhận\ndelivered,Đã giao\ninvoiced,Đã lập hóa đơn\ncanceled,Đã hủy"
+                    }
+                },
+                {
+                    "column_name": "total",
+                    "column_view_name": "Tổng"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_delivery",
+            "table_view_name": "Phiếu giao hàng",
+            "description": "Phiếu giao hàng và các dòng.",
+            "custom_columns": [
+                {
+                    "column_name": "delivery_no",
+                    "column_view_name": "Số phiếu giao"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Khách hàng"
+                },
+                {
+                    "column_name": "order_ref",
+                    "column_view_name": "Đơn hàng"
+                },
+                {
+                    "column_name": "delivery_date",
+                    "column_view_name": "Ngày giao hàng"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Tiêu đề"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Trạng thái",
+                    "options": {
+                        "select_item_valtext": "draft,Bản nháp\nissued,Đã phát hành\nsent,Đã gửi"
+                    }
+                },
+                {
+                    "column_name": "total",
+                    "column_view_name": "Tổng"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice",
+            "table_view_name": "Hóa đơn",
+            "description": "Hóa đơn và các dòng. Số và hạn thanh toán được điền khi lưu nếu để trống.",
+            "custom_columns": [
+                {
+                    "column_name": "invoice_no",
+                    "column_view_name": "Số hóa đơn"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Khách hàng"
+                },
+                {
+                    "column_name": "order_ref",
+                    "column_view_name": "Đơn hàng"
+                },
+                {
+                    "column_name": "delivery_ref",
+                    "column_view_name": "Phiếu giao hàng"
+                },
+                {
+                    "column_name": "invoice_date",
+                    "column_view_name": "Ngày hóa đơn"
+                },
+                {
+                    "column_name": "due_date",
+                    "column_view_name": "Hạn thanh toán"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Tiêu đề"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Trạng thái",
+                    "options": {
+                        "select_item_valtext": "draft,Bản nháp\nissued,Đã phát hành\nsent,Đã gửi\npaid,Đã thanh toán\npartially_paid,Thanh toán một phần\noverdue,Quá hạn\ncanceled,Đã hủy"
+                    }
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "Thuế",
+                    "options": {
+                        "select_item_valtext": "exclusive,Chưa gồm thuế\ninclusive,Đã gồm thuế"
+                    }
+                },
+                {
+                    "column_name": "total",
+                    "column_view_name": "Tổng"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_receipt",
+            "table_view_name": "Biên lai",
+            "description": "Biên lai.",
+            "custom_columns": [
+                {
+                    "column_name": "receipt_no",
+                    "column_view_name": "Số biên lai"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Khách hàng"
+                },
+                {
+                    "column_name": "invoice_ref",
+                    "column_view_name": "Hóa đơn"
+                },
+                {
+                    "column_name": "receipt_date",
+                    "column_view_name": "Ngày nhận"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Thành tiền"
+                },
+                {
+                    "column_name": "receipt_for",
+                    "column_view_name": "Nội dung"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_order_detail",
+            "table_view_name": "Dòng đơn hàng",
+            "description": "Một dòng của đơn hàng.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Thứ tự"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Loại dòng",
+                    "options": {
+                        "select_item_valtext": "normal,Thường\ntext,Văn bản\ndiscount,Giảm giá"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Mặt hàng"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Mã hàng"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Tên hàng"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Số lượng"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Đơn vị"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Đơn giá"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Thành tiền"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Thuế suất",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (giảm)\n0,0% (không chịu thuế)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_delivery_detail",
+            "table_view_name": "Dòng phiếu giao hàng",
+            "description": "Một dòng của phiếu giao hàng.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Thứ tự"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Loại dòng",
+                    "options": {
+                        "select_item_valtext": "normal,Thường\ntext,Văn bản\ndiscount,Giảm giá"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Mặt hàng"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Mã hàng"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Tên hàng"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Số lượng"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Đơn vị"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Đơn giá"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Thành tiền"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Thuế suất",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (giảm)\n0,0% (không chịu thuế)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_detail",
+            "table_view_name": "Dòng hóa đơn",
+            "description": "Một dòng của hóa đơn.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Thứ tự"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Loại dòng",
+                    "options": {
+                        "select_item_valtext": "normal,Thường\ntext,Văn bản\ndiscount,Giảm giá"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Mặt hàng"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Mã hàng"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Tên hàng"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Số lượng"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Đơn vị"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Đơn giá"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Thành tiền"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Thuế suất",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (giảm)\n0,0% (không chịu thuế)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
         }
     ],
     "custom_forms": [
@@ -326,6 +775,44 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
+            "form_view_name": "Biểu mẫu"
+        },
+        {
+            "suuid": "f0ae00967e983f28887f",
+            "form_view_name": "Biểu mẫu"
+        },
+        {
+            "suuid": "04a807f4a2dd377c26bf",
+            "form_view_name": "Biểu mẫu",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_order_detail",
+                    "form_block_view_name": "Dòng đơn hàng"
+                }
+            ]
+        },
+        {
+            "suuid": "5dce60524587059e6015",
+            "form_view_name": "Biểu mẫu",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_delivery_detail",
+                    "form_block_view_name": "Dòng phiếu giao hàng"
+                }
+            ]
+        },
+        {
+            "suuid": "bf7f48026e0db98906b7",
+            "form_view_name": "Biểu mẫu",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_invoice_detail",
+                    "form_block_view_name": "Dòng hóa đơn"
+                }
+            ]
+        },
+        {
+            "suuid": "63164e908190c60b7685",
             "form_view_name": "Biểu mẫu"
         }
     ],
@@ -442,13 +929,38 @@
             "menu_type": "table",
             "menu_name": "sales_activity",
             "title": "Hoạt động"
+        },
+        {
+            "title": "Đơn hàng",
+            "menu_type": "table",
+            "menu_name": "sales_order"
+        },
+        {
+            "title": "Phiếu giao hàng",
+            "menu_type": "table",
+            "menu_name": "sales_delivery"
+        },
+        {
+            "title": "Hóa đơn",
+            "menu_type": "table",
+            "menu_name": "sales_invoice"
+        },
+        {
+            "title": "Biên lai",
+            "menu_type": "table",
+            "menu_name": "sales_receipt"
+        },
+        {
+            "title": "Mặt hàng",
+            "menu_type": "table",
+            "menu_name": "sales_item"
         }
     ],
     "roles": [
         {
             "role_group_name": "sales_member_group",
             "role_group_view_name": "Bán hàng",
-            "description": "Người xem, tạo và chỉnh sửa khách hàng, cơ hội bán hàng, báo giá, hợp đồng và hoạt động."
+            "description": "Người xem, tạo và sửa khách hàng, cơ hội, báo giá, đơn hàng, phiếu giao hàng, hóa đơn, biên lai, mặt hàng, hợp đồng và hoạt động."
         }
     ],
     "notifies": [
