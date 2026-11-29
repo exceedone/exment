@@ -498,7 +498,10 @@ class NotifyNavbarFilterTableListTest extends FeatureTestBase
             if (!$cell instanceof \DOMElement) {
                 continue; // e.g. "no data" row
             }
-            $result[] = trim($cell->textContent);
+            // the subject only, not the "more" button of the phone layout beside it
+            $subject = $xpath->query('.//span[contains(@class, "exm-notify-subject")]', $cell);
+            $first = $subject !== false ? $subject->item(0) : null;
+            $result[] = trim($first instanceof \DOMElement ? $first->textContent : $cell->textContent);
         }
 
         return $result;

@@ -26,6 +26,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | setup token of the web installer
+    |--------------------------------------------------------------------------
+    |
+    | The sha256 (64 hex) of a one-time token. When it is set, the web installer asks for the
+    | token before the database step. installer/linux/install.sh sets it and writes the token
+    | to a file only root can read.
+    |
+    */
+    'setup_token_sha256' => env('EXMENT_SETUP_TOKEN_SHA256'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Plugin upload / code editing
     |--------------------------------------------------------------------------
     |

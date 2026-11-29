@@ -88,6 +88,11 @@ class InstallService
             return InitializeStatus::INITIALIZE;
         }
 
+        // a setup token is asked (SetupToken): every step waits for it on the first page
+        if (!SetupToken::passed()) {
+            return InitializeStatus::LANG;
+        }
+
         if (is_null($status)) {
             return InitializeStatus::LANG;
         }
