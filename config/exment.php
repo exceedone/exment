@@ -2095,8 +2095,12 @@ return [
     | subset: only the letters used), as an OFL Japanese font (Noto Sans JP,
     | IPAex Gothic). Without it, the PDF uses the CID font cid0jp (no font in
     | the PDF: smaller, the letters as the viewer has them).
+    | number_formats: the formats of the numbers of each kind of document, as
+    | ['invoice' => 'INV-{YYYY}{MM}-{SEQ:4}'] (Services\Document\DocumentNumbers;
+    | the kinds not here keep DocumentNumbers::DEFAULT_FORMATS).
     */
     'document_layout' => [
         'font_file' => env('EXMENT_DOCUMENT_FONT_FILE'),
+        'number_formats' => [],
     ],
 ];
