@@ -49,7 +49,7 @@
             <p class="text-warning" id="data-archive-too-many">{{ exmtrans('data_archive.errors.too_many', \Exceedone\Exment\Services\DataArchive\DataArchiver::tooManyValues($preview['source'], \Carbon\Carbon::parse($preview['before']), $preview['count'], intval($preview['limit']))) }}</p>
             @elseif($isSystem)
             <form method="post" action="{{ admin_urls('data_archive', 'run') }}" id="data-archive-run"
-                onsubmit="return confirm({{ json_encode(exmtrans('data_archive.confirm_run', ['count' => number_format($preview['count']), 'mb' => $mb($preview['bytes'])])) }});">
+                data-exment-confirm="{{ exmtrans('data_archive.confirm_run', ['count' => number_format($preview['count']), 'mb' => $mb($preview['bytes'])]) }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}" data-exment-confirm-danger="1">
                 {{ csrf_field() }}
                 <input type="hidden" name="source" value="{{ $preview['source'] }}">
                 <input type="hidden" name="before" value="{{ substr($preview['before'], 0, 10) }}">
@@ -135,7 +135,7 @@
                 <p class="text-danger">{{ exmtrans('data_archive.errors.source') }}</p>
             @elseif($isSystem && $rp['insert'] > 0)
             <form method="post" action="{{ admin_urls('data_archive', $restore['archive']->id, 'restore') }}"
-                onsubmit="return confirm({{ json_encode(exmtrans('data_archive.confirm_restore', ['count' => number_format($rp['insert'])])) }});">
+                data-exment-confirm="{{ exmtrans('data_archive.confirm_restore', ['count' => number_format($rp['insert'])]) }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}">
                 {{ csrf_field() }}
                 <button type="submit" class="btn btn-primary"><i class="fa fa-undo" aria-hidden="true"></i> {{ exmtrans('data_archive.restore') }}</button>
             </form>
@@ -187,7 +187,7 @@
                             <button type="submit" class="btn btn-default btn-xs">{{ exmtrans($a->legal_hold ? 'data_archive.unhold' : 'data_archive.hold') }}</button>
                         </form>
                         @if($tab === 'archives' && !$a->legal_hold)
-                        <form method="post" action="{{ $act }}" style="display:inline" onsubmit="return confirm({{ json_encode(exmtrans('data_archive.confirm_trash', ['days' => \Exceedone\Exment\Services\DataArchive\DataArchiver::policy($a->source)['trash_days']])) }});">{{ csrf_field() }}
+                        <form method="post" action="{{ $act }}" style="display:inline" data-exment-confirm="{{ exmtrans('data_archive.confirm_trash', ['days' => \Exceedone\Exment\Services\DataArchive\DataArchiver::policy($a->source)['trash_days']]) }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}" data-exment-confirm-danger="1">{{ csrf_field() }}
                             <input type="hidden" name="do" value="trash">
                             <button type="submit" class="btn btn-danger btn-xs">{{ exmtrans('data_archive.trash') }}</button>
                         </form>

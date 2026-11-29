@@ -27,7 +27,7 @@
                 <br>{{ exmtrans('maintenance.end_at', ['end_at' => $local($settings['end_at'], 'Y-m-d H:i')]) }}
                 @endif
             </p>
-            <form method="post" action="{{ $endUrl }}" style="display:inline" onsubmit="return window.confirm({{ json_encode(exmtrans('maintenance.confirm_end'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) }});">
+            <form method="post" action="{{ $endUrl }}" style="display:inline" data-exment-confirm="{{ exmtrans('maintenance.confirm_end') }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}" data-exment-confirm-danger="1">
                 <input type="hidden" name="_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-success">{{ exmtrans('maintenance.end_now') }}</button>
             </form>
@@ -105,7 +105,7 @@
         <div class="col-md-8">
             <div class="btn-group float-end"><button type="submit" class="btn btn-primary">{{ exmtrans('maintenance.save') }}</button></div>
             @if(!isset($current))
-            <div class="btn-group float-start"><button type="submit" class="btn btn-warning" formaction="{{ $startUrl }}" onclick="return window.confirm({{ json_encode(exmtrans('maintenance.confirm_start'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) }});">{{ exmtrans('maintenance.start_now') }}</button></div>
+            <div class="btn-group float-start"><button type="submit" class="btn btn-warning" formaction="{{ $startUrl }}" data-exment-confirm="{{ exmtrans('maintenance.confirm_start') }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}" data-exment-confirm-danger="1">{{ exmtrans('maintenance.start_now') }}</button></div>
             @endif
         </div>
     </div>

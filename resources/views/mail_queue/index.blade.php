@@ -1,6 +1,5 @@
 {{-- Failed mails and queue: MailQueueController --}}
 @php
-    $confirm = function ($text) { return json_encode(strval($text), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); };
     $workerLabel = ['ok' => 'label-success', 'stale' => 'label-danger', 'unknown' => 'label-warning', 'unused' => 'label-default'];
 @endphp
 <div class="box box-default" id="mail-queue-status">
@@ -65,12 +64,12 @@
                         <td>{{ $job['connection'] }} / {{ $job['queue'] }}</td>
                         <td><small>{{ $job['exception'] }}</small></td>
                         <td class="text-right" style="white-space: nowrap;">
-                            <form method="post" action="{{ $retryUrl }}" style="display:inline" onsubmit="return window.confirm({{ $confirm(exmtrans('mail_queue.confirm_retry')) }});">
+                            <form method="post" action="{{ $retryUrl }}" style="display:inline" data-exment-confirm="{{ exmtrans('mail_queue.confirm_retry') }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}">
                                 <input type="hidden" name="_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="id" value="{{ $job['id'] }}">
                                 <button type="submit" class="btn btn-xs btn-primary mail-queue-retry">{{ exmtrans('mail_queue.retry') }}</button>
                             </form>
-                            <form method="post" action="{{ $forgetUrl }}" style="display:inline" onsubmit="return window.confirm({{ $confirm(exmtrans('mail_queue.confirm_forget')) }});">
+                            <form method="post" action="{{ $forgetUrl }}" style="display:inline" data-exment-confirm="{{ exmtrans('mail_queue.confirm_forget') }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}" data-exment-confirm-danger="1">
                                 <input type="hidden" name="_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="id" value="{{ $job['id'] }}">
                                 <button type="submit" class="btn btn-xs btn-default mail-queue-forget">{{ exmtrans('mail_queue.forget') }}</button>
@@ -115,7 +114,7 @@
         @if(count($rows) === 0)
             <p class="mail-queue-no-failed">{{ exmtrans('mail_queue.no_failed_mails') }}</p>
         @else
-        <form method="post" action="{{ $resendUrl }}" class="mail-queue-resend-form" onsubmit="return window.confirm({{ $confirm(exmtrans('mail_queue.confirm_resend_selected')) }});">
+        <form method="post" action="{{ $resendUrl }}" class="mail-queue-resend-form" data-exment-confirm="{{ exmtrans('mail_queue.confirm_resend_selected') }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}">
             <input type="hidden" name="_token" value="{{ csrf_token() }}">
             <div class="table-responsive">
             <table class="table exm-wrap table-hover mail-queue-table">
@@ -150,7 +149,7 @@
                         <td>{{ $row['tries'] ?? '-' }}</td>
                         <td class="text-right" style="white-space: nowrap;">
                             @if(is_null($row['reason']))
-                            <button type="submit" name="id" value="{{ $row['id'] }}" class="btn btn-sm btn-primary mail-queue-resend" onclick="return window.confirm({{ $confirm(exmtrans('mail_queue.confirm_resend')) }}) ? (this.form.onsubmit = null, true) : false;">{{ exmtrans('mail_queue.resend') }}</button>
+                            <button type="submit" name="id" value="{{ $row['id'] }}" class="btn btn-sm btn-primary mail-queue-resend" data-exment-confirm="{{ exmtrans('mail_queue.confirm_resend') }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}">{{ exmtrans('mail_queue.resend') }}</button>
                             @elseif($row['reason'] === 'resent')
                             <span class="label label-success mail-queue-resent">{{ exmtrans('mail_queue.resent') }}</span><br>
                             <small class="text-muted">{{ exmtrans('mail_queue.resent_by', ['user' => $row['resent_by'], 'at' => $row['resent_at']]) }}</small>
