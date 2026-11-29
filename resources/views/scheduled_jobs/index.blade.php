@@ -1,6 +1,5 @@
 {{-- The scheduled jobs (ISS02832): ScheduledJobController --}}
 @php
-    $confirm = function ($text) { return json_encode(strval($text), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); };
     $resultLabel = ['running' => 'label-info', 'success' => 'label-success', 'failed' => 'label-danger', 'skipped' => 'label-default'];
 @endphp
 <div class="box box-default" id="scheduled-jobs-cron">
@@ -78,7 +77,7 @@
                     </td>
                     <td class="text-right" style="white-space: nowrap;">
                         @if(is_null($row['unavailable']))
-                        <form method="post" action="{{ $runUrl }}" style="display:inline" onsubmit="return window.confirm({{ $confirm(exmtrans('scheduled_jobs.confirm_run', ['name' => $row['label']])) }});">
+                        <form method="post" action="{{ $runUrl }}" style="display:inline" data-exment-confirm="{{ exmtrans('scheduled_jobs.confirm_run', ['name' => $row['label']]) }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}">
                             <input type="hidden" name="_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="job" value="{{ $row['key'] }}">
                             <button type="submit" class="btn btn-sm btn-primary scheduled-job-run">{{ exmtrans('scheduled_jobs.run_now') }}</button>
