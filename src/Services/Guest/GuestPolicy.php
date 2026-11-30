@@ -45,7 +45,26 @@ class GuestPolicy
         if (!($user instanceof LoginUser)) {
             return false;
         }
-        return strval($user->getAttribute('user_type') ?? static::USER) === static::GUEST;
+        if (strval($user->getAttribute('user_type') ?? static::USER) === static::GUEST) {
+            return true;
+        }
+        // a guest is a person: any login of the person (a login made later by SSO, LDAP or OAuth
+        // is a guest too, AccountGate refuses it as the rules say)
+        return static::columnExists() && isset($user->base_user_id)
+            && in_array(intval($user->base_user_id), static::guestUserIds(), true);
+    }
+
+    /**
+     * A login made for a person (by SSO, LDAP, OAuth): it takes what the person is (a guest).
+     */
+    public static function inheritPerson(LoginUser $login): void
+    {
+        if (!static::columnExists() || !isset($login->base_user_id)) {
+            return;
+        }
+        if (LoginUser::query()->where('base_user_id', $login->base_user_id)->where('user_type', static::GUEST)->exists()) {
+            $login->user_type = static::GUEST;
+        }
     }
 
     /**
@@ -61,7 +80,9 @@ class GuestPolicy
         if (!static::tableExists()) {
             return null;
         }
-        return GuestProfile::query()->where('login_user_id', $user->id)->first();
+        // the profile of the login, else of the person (a login made later by SSO or LDAP)
+        return GuestProfile::query()->where('login_user_id', $user->id)->first()
+            ?? GuestProfile::query()->where('base_user_id', $user->base_user_id)->orderBy('id')->first();
     }
 
     /**
