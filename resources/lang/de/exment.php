@@ -6721,6 +6721,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'expired' => 'Die Mail ist nicht mehr gespeichert (:days Tage lang gespeichert). Bitte dort erneut senden, wo sie gesendet wurde.',
             'unreadable' => 'Die Mail kann nicht gelesen werden (der Schlüssel der Anwendung wurde geändert). Bitte dort erneut senden, wo sie gesendet wurde.',
             'attachment_missing' => 'Eine angehängte Datei ist nicht mehr vorhanden. Bitte dort erneut senden, wo sie gesendet wurde.',
+            'no_key' => 'Die Mail wurde nicht aufbewahrt (der Dienst der Verschlüsselungsschlüssel war nicht erreichbar, daher wurde der Text nicht gespeichert). Senden Sie sie dort erneut, wo sie gesendet wurde.',
             'resent' => 'Bereits erneut gesendet.',
         ],
         'message' => [

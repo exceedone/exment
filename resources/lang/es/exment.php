@@ -6721,6 +6721,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'expired' => 'El correo ya no se guarda (se guarda :days días). Reenvíelo desde donde se envió.',
             'unreadable' => 'El correo no se puede leer (cambió la clave de la aplicación). Reenvíelo desde donde se envió.',
             'attachment_missing' => 'Un archivo adjunto ya no existe. Reenvíelo desde donde se envió.',
+            'no_key' => 'El correo no se conservó (no se pudo acceder al servicio de claves de cifrado, así que no se guardó el cuerpo). Vuelva a enviarlo desde donde se envió.',
             'resent' => 'Ya se reenvió.',
         ],
         'message' => [

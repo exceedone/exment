@@ -76,10 +76,12 @@ class AppKeySecretsReadAndWriteTest extends UnitTestBase
         $this->assertSame('plain-6', Secrets::decrypt($stored));
         $hook = JsonWebhook::encryptSecret('hook-7');
         $this->assertSame('hook-7', JsonWebhook::plainSecret($hook));
-        // the field of the passwords (plugins, login settings): written so, read by trydecrypt
+        // the field of the passwords of the plugins: still the form of before in 7.3.1 (a plugin of
+        // another may decrypt() it itself), read by trydecrypt and decrypt() alike
         $field = new \Exceedone\Exment\Form\Field\EncPassword('crud_auth_password', ['label']);
         $prepared = $field->prepare('field-8');
-        $this->assertTrue(EncryptedValue::isEncrypted($prepared));
+        $this->assertFalse(EncryptedValue::isEncrypted($prepared));
+        $this->assertSame('field-8', decrypt($prepared));
         $this->assertSame('field-8', trydecrypt($prepared));
         // the values of before are still read beside them
         $this->assertSame('old-9', Secrets::decrypt(encrypt('old-9')));

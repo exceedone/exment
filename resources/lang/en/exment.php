@@ -6749,6 +6749,7 @@ If it was not you, change your password and tell the administrators.",
             'expired' => 'The mail is no longer kept (kept for :days days). Send it again from where it was sent.',
             'unreadable' => 'The mail cannot be read (the key of the application changed). Send it again from where it was sent.',
             'attachment_missing' => 'A file attached to the mail is no longer there. Send it again from where it was sent.',
+            'no_key' => 'The mail was not kept (the service of the encryption keys was not reached, so its body was not kept). Send it again from where it was sent.',
             'resent' => 'Sent again already.',
         ],
         'message' => [

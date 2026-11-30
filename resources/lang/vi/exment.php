@@ -6721,6 +6721,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'expired' => 'Email không còn được lưu (chỉ lưu :days ngày). Hãy gửi lại từ nơi đã gửi.',
             'unreadable' => 'Không đọc được email (khóa của ứng dụng đã thay đổi). Hãy gửi lại từ nơi đã gửi.',
             'attachment_missing' => 'Một tệp đính kèm không còn nữa. Hãy gửi lại từ nơi đã gửi.',
+            'no_key' => 'Thư không được giữ lại (không kết nối được dịch vụ khóa mã hóa nên nội dung không được giữ). Hãy gửi lại từ nơi đã gửi.',
             'resent' => 'Đã gửi lại rồi.',
         ],
         'message' => [
