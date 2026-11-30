@@ -235,6 +235,49 @@ class SyncController extends AdminControllerBase
         return redirect()->to(admin_urls('sync', 'mappings', $mapping->id, 'edit'));
     }
 
+    /**
+     * The export of a record (SyncExport): GET tries it (nothing is sent) and shows what would be
+     * sent; POST sends it.
+     */
+    public function export(Request $request, Content $content, string $id, string $record)
+    {
+        static::guard();
+        /** @var SyncMapping $mapping */
+        $mapping = SyncMapping::query()->findOrFail($id);
+        $table = $mapping->customTable();
+        $value = isset($table) ? $table->getValueModel()->query()->find(intval($record)) : null;
+        if (!$value instanceof \Exceedone\Exment\Model\CustomValue) {
+            abort(404);
+        }
+        $back = admin_urls('data', $table->table_name, $value->id);
+        $send = $request->isMethod('post');
+        try {
+            $result = \Exceedone\Exment\Services\Sync\SyncExport::run($mapping, $value, !$send, static::userId());
+            $error = null;
+        } catch (\Exceedone\Exment\Services\Sync\SyncException $e) {
+            $result = null;
+            $error = $e->getMessage();
+        }
+        if ($send) {
+            if (isset($error)) {
+                admin_toastr($error, 'error');
+            } else {
+                admin_toastr(exmtrans('sync.export.done.' . $result->kind));
+            }
+            return redirect()->to($back);
+        }
+        $this->AdminContent($content);
+        $content->row(view('exment::sync.export', [
+            'mapping' => $mapping,
+            'record' => $value,
+            'result' => $result,
+            'error' => $error,
+            'link' => \Exceedone\Exment\Services\Sync\SyncExport::link($mapping, $value),
+            'back' => $back,
+        ]));
+        return $content;
+    }
+
     public function testConnection(string $id): \Illuminate\Http\RedirectResponse
     {
         static::guard();

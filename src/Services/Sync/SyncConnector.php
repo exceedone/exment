@@ -74,7 +74,7 @@ interface SyncConnector
     public function attachments(SyncConnection $connection, string $object, RemoteItem $item): array;
 
     /**
-     * What a unit can do: ['import' => true, 'export' => false] (export is not used in 7.3).
+     * What a unit can do: ['import' => true, 'export' => false]. Export needs SyncExporter too (7.3.1).
      *
      * @return array<string, bool>
      */
