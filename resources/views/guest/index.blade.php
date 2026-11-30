@@ -17,6 +17,18 @@
     </form>
 </div>
 
+<div class="box box-default" id="guest-switch">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('guest.switch.to_guest_title') }}</h3></div>
+    <form method="get" action="{{ admin_url('guests/switch/to-guest') }}" class="form-horizontal">
+        <div class="box-body">
+            <p class="help-block">{{ exmtrans('guest.switch.to_guest_help') }}</p>
+            <div class="form-group row"><label class="col-sm-2 control-label">{{ exmtrans('guest.switch.who') }}</label>
+                <div class="col-sm-6"><input type="text" class="form-control" name="user" required maxlength="256" placeholder="{{ exmtrans('guest.switch.who_placeholder') }}"></div></div>
+        </div>
+        <div class="box-footer"><button type="submit" class="btn btn-default pull-right">{{ exmtrans('guest.switch.check') }}</button></div>
+    </form>
+</div>
+
 <div class="box box-default" id="guest-invitations">
     <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('guest.invite.list') }}</h3></div>
     <div class="box-body table-responsive">
@@ -57,6 +69,7 @@
                     <td>{{ $profile->company }}</td>
                     <td>{{ isset($profile->expires_at) ? $profile->expires_at->format('Y-m-d H:i') : exmtrans('guest.no_end') }}@if($profile->isExpired()) ({{ exmtrans('guest.ended_label') }})@endif</td>
                     <td>
+                        <a href="{{ admin_urls('guests', $profile->login_user_id, 'switch', 'to-user') }}" class="btn btn-xs btn-default" style="margin-bottom:2px">{{ exmtrans('guest.switch.to_user') }}</a>
                         @if(!$profile->isExpired())
                         <form method="post" action="{{ admin_urls('guests', $profile->login_user_id, 'end') }}" style="margin:0" data-exment-confirm="{{ exmtrans('guest.end_confirm') }}">
                             <input type="hidden" name="_token" value="{{ csrf_token() }}">

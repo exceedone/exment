@@ -338,6 +338,10 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('guests/invite', 'GuestController@invite');
             $router->post('guests/invitations/{id}/revoke', 'GuestController@revoke');
             $router->post('guests/{id}/end', 'GuestController@end');
+            $router->get('guests/switch/to-guest', 'GuestSwitchController@toGuestForm');
+            $router->post('guests/switch/to-guest', 'GuestSwitchController@toGuest');
+            $router->get('guests/{id}/switch/to-user', 'GuestSwitchController@toUserForm');
+            $router->post('guests/{id}/switch/to-user', 'GuestSwitchController@toUser');
             $router->get('sync', 'SyncController@index');
             $router->get('sync/connections/create', 'SyncController@connection');
             $router->post('sync/connections', 'SyncController@saveConnection');
