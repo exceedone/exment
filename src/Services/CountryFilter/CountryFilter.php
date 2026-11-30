@@ -193,9 +193,9 @@ class CountryFilter
     public static function daily(): bool
     {
         $ok = static::update();
-        // written again (or, turned off on the server, taken away; never written then)
+        // written again (or, turned off on the server or the feature not used, taken away; never written then)
         if (static::settings()['target'] === 'htaccess' || !is_null(Htaccess::current())) {
-            Htaccess::write(static::settings(), !boolval(config('exment.country_filter.disabled', false)));
+            Htaccess::write(static::settings(), !Htaccess::filterTurnedOff());
         }
         return $ok;
     }

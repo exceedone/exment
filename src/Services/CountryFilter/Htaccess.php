@@ -218,7 +218,7 @@ class Htaccess
     {
         try {
             // turned off on the server (EXMENT_COUNTRY_FILTER_DISABLED): the section goes
-            $section = ($settings['target'] ?? 'laravel') === 'htaccess' && !boolval(config('exment.country_filter.disabled', false))
+            $section = ($settings['target'] ?? 'laravel') === 'htaccess' && !static::filterTurnedOff()
                 ? static::section($settings) : null;
         } catch (\LengthException $e) {
             // too many blocks: the section taken away, Laravel stops alone
@@ -254,6 +254,19 @@ class Htaccess
         return static::keep(['ok' => true, 'lines' => $lines, 'message' => isset($section) ? 'written' : 'removed']);
     }
 
+    /** Off on the server, or the feature not used (an error reading it: not taken as off). */
+    public static function filterTurnedOff(): bool
+    {
+        if (boolval(config('exment.country_filter.disabled', false))) {
+            return true;
+        }
+        try {
+            return !\Exceedone\Exment\Services\Features::enabled(CountryFilter::FEATURE);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     /** The file of .htaccess as it was before the last change. */
     public static function backupFile(): string
     {
@@ -261,13 +274,14 @@ class Htaccess
     }
 
     /**
-     * Take the section away when the server turned the filter off (EXMENT_COUNTRY_FILTER_DISABLED):
-     * looked at once a process, on the requests PHP gets.
+     * Take the section away when the filter is off: turned off on the server
+     * (EXMENT_COUNTRY_FILTER_DISABLED), or the feature not used any more (feature management).
+     * Looked at once a process, on the requests PHP gets.
      */
     public static function removeWhenDisabled(): void
     {
         static $done = false;
-        if ($done || !boolval(config('exment.country_filter.disabled', false))) {
+        if ($done || !static::filterTurnedOff()) {
             return;
         }
         $done = true;

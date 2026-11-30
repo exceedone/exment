@@ -58,6 +58,9 @@ class CountryFilterHtaccessTest extends FeatureTestBase
         }
         @rmdir($this->dir . '/geoip');
         @rmdir($this->dir);
+        // the copy of .htaccess the writes kept (in the site's storage)
+        @unlink(Htaccess::backupFile());
+        @rmdir(dirname(Htaccess::backupFile()));
         parent::tearDown();
     }
 
@@ -178,6 +181,30 @@ class CountryFilterHtaccessTest extends FeatureTestBase
         $this->get(admin_url('auth/login'))->assertOk();
         $this->assertNull(Htaccess::current());
         config(['exment.country_filter.disabled' => false]);
+    }
+
+    public function testTheFeatureNotUsedTakesTheLinesAway(): void
+    {
+        CountryFilter::save($this->settings());
+        Htaccess::write(CountryFilter::settings(), false);
+        $this->assertNotNull(Htaccess::current());
+        // the feature turned off in the feature management: the daily run takes the lines away
+        Features::save([CountryFilter::FEATURE => ['enabled' => false, 'role_groups' => null]]);
+        Features::reset();
+        $this->assertTrue(Htaccess::filterTurnedOff());
+        config(['exment.country_filter.auto_update' => false]);
+        CountryFilter::daily();
+        $this->assertNull(Htaccess::current());
+        $this->assertSame(static::OTHER, file_get_contents($this->file));
+        // and the command without option
+        Features::save([CountryFilter::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        Features::reset();
+        Htaccess::write(CountryFilter::settings(), false);
+        $this->assertNotNull(Htaccess::current());
+        Features::save([CountryFilter::FEATURE => ['enabled' => false, 'role_groups' => null]]);
+        Features::reset();
+        $this->artisan('exment:country-filter')->assertExitCode(0);
+        $this->assertNull(Htaccess::current());
     }
 
     public function testTheCheckAsksAppUrlAndTheBackupIsTheSites(): void
