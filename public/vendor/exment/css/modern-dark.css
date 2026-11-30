@@ -110,6 +110,22 @@ body.exm-dark a { color: var(--exm-ui-link); }
 body.exm-dark .nav-tabs .nav-link, body.exm-dark .nav-tabs > li > a { color: var(--exm-ui-text-sub); }
 body.exm-dark .nav-tabs .nav-link.active, body.exm-dark .nav-tabs > li.active > a { color: var(--exm-ui-text); background-color: var(--exm-ui-bg); border-color: var(--exm-ui-line); }
 
+/* the search box of the header: a line around it, on the dark bar */
+body.exm-dark[class*="skin-"] .main-header .search-form input[type="text"],
+body.exm-dark[class*="skin-"] .main-header .search-form .btn {
+  background-color: var(--exm-ui-bg-sub); border: 1px solid #4b5563 !important;
+}
+body.exm-dark[class*="skin-"] .main-header .search-form input[type="text"] { border-right: 0 !important; }
+body.exm-dark[class*="skin-"] .main-header .search-form .btn { border-left: 0 !important; color: var(--exm-ui-text-sub); }
+
+/* the YES / NO switch: the side not chosen and the handle in the middle, dark */
+body.exm-dark .bootstrap-switch { background-color: var(--exm-ui-bg); border-color: #4b5563; }
+body.exm-dark .bootstrap-switch .bootstrap-switch-label,
+body.exm-dark .bootstrap-switch .bootstrap-switch-handle-off.bootstrap-switch-default,
+body.exm-dark .bootstrap-switch .bootstrap-switch-handle-on.bootstrap-switch-default {
+  background: var(--exm-ui-bg-hover) !important; color: var(--exm-ui-text) !important;
+}
+
 /* the logo for a dark ground */
 body.exm-dark .exment-default-logo { content: url("../../../images/exment_logo_dark.svg"); }
 
@@ -219,6 +235,22 @@ body.exm-dark img:not(.exment-default-logo), body.exm-dark canvas, body.exm-dark
   body.exm-dark-auto a { color: var(--exm-ui-link); }
   body.exm-dark-auto .nav-tabs .nav-link, body.exm-dark-auto .nav-tabs > li > a { color: var(--exm-ui-text-sub); }
   body.exm-dark-auto .nav-tabs .nav-link.active, body.exm-dark-auto .nav-tabs > li.active > a { color: var(--exm-ui-text); background-color: var(--exm-ui-bg); border-color: var(--exm-ui-line); }
+
+  /* the search box of the header: a line around it, on the dark bar */
+  body.exm-dark-auto[class*="skin-"] .main-header .search-form input[type="text"],
+  body.exm-dark-auto[class*="skin-"] .main-header .search-form .btn {
+    background-color: var(--exm-ui-bg-sub); border: 1px solid #4b5563 !important;
+  }
+  body.exm-dark-auto[class*="skin-"] .main-header .search-form input[type="text"] { border-right: 0 !important; }
+  body.exm-dark-auto[class*="skin-"] .main-header .search-form .btn { border-left: 0 !important; color: var(--exm-ui-text-sub); }
+
+  /* the YES / NO switch: the side not chosen and the handle in the middle, dark */
+  body.exm-dark-auto .bootstrap-switch { background-color: var(--exm-ui-bg); border-color: #4b5563; }
+  body.exm-dark-auto .bootstrap-switch .bootstrap-switch-label,
+  body.exm-dark-auto .bootstrap-switch .bootstrap-switch-handle-off.bootstrap-switch-default,
+  body.exm-dark-auto .bootstrap-switch .bootstrap-switch-handle-on.bootstrap-switch-default {
+    background: var(--exm-ui-bg-hover) !important; color: var(--exm-ui-text) !important;
+  }
 
   /* the logo for a dark ground */
   body.exm-dark-auto .exment-default-logo { content: url("../../../images/exment_logo_dark.svg"); }
