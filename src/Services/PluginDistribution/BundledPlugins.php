@@ -271,7 +271,7 @@ class BundledPlugins
     public static function localized(array $config, string $field, ?string $locale = null): ?string
     {
         $locale = $locale ?? strval(app()->getLocale());
-        $tries = array_unique(array_filter([$locale, explode('_', $locale)[0]], 'strlen'));
+        $tries = array_unique(array_filter([$locale, explode('_', $locale)[0]], fn ($v) => $v !== ''));
         foreach ($tries as $loc) {
             $text = $config[$field . '_' . $loc] ?? null;
             if (is_string($text) && trim($text) !== '') {
