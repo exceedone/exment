@@ -5498,6 +5498,9 @@ IP 地址: :ip
         ],
     ],
     'feature' => [
+        'pack_formula_kept_subject' => '已保留合计的计算公式',
+        'pack_formula_kept' => '表“:table”的列“:column”的计算公式在本站点被修改过，因此予以保留。从 7.3.0 起，保存时由服务器根据明细计算含税合计。编辑时显示的数字可能与保存后的合计不同。如果不需要该公式，请在列的设置中删除。',
+        'pack_formula_open' => '打开列的设置',
         'header' => '功能管理',
         'description' => '决定使用哪些功能和插件、谁可以使用，以及是否显示其菜单。',
         'help' => '新功能默认不使用。不使用的功能不会显示在菜单中，即使通过 URL 也无法打开其页面。其数据会保留，重新设为使用后即可恢复。系统管理员始终可以使用已启用的功能。',
@@ -7145,6 +7148,14 @@ IP 地址: :ip
             'remove' => '移除:name',
             'seal_role_groups' => '可使用印章的角色组',
             'help_seal_role_groups' => '可以制作带印章单据的角色组。不选择时，只有系统管理员可以使用。',
+            'payment_term' => '付款期限规则',
+            'help_payment_term' => '发票在付款期限为空时保存，将从开票日期起填入的日期（各客户的规则将在后续阶段提供）。',
+            'payment_terms' => [
+                'next_month_end' => '次月末',
+                'next_next_month_end' => '次次月末',
+                'month_end' => '当月末',
+                'days_30' => '30天后',
+            ],
         ],
         'kinds' => [
             'quote' => '报价单',
@@ -7245,6 +7256,9 @@ IP 地址: :ip
             'not_activated' => '无法启用。',
             'deactivated' => '已退回草稿。',
             'line' => '第 :line 行',
+            'sales_pack' => '创建销售包的单据',
+            'sales_pack_confirm' => '要为销售包的报价、订单、送货单、发票和收据表创建草稿布局吗？（仅限还没有布局的表）',
+            'sales_pack_done' => '已创建 :count 个草稿。请确认内容后启用。',
             'roles' => [
                 'number' => '编号',
                 'date' => '日期',

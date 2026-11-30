@@ -47,6 +47,68 @@ class DocumentPresets
     /** the kinds whose seal is pressed over the name of the issuer, as a Japanese company seal is */
     protected const SEAL_OVER_NAME = ['invoice', 'receipt'];
 
+    /** the columns of the lines of the sales pack (the quote, the order, the delivery note, the invoice) */
+    protected const SALES_LINES = [
+        'line_name' => 'item_name', 'line_quantity' => 'quantity', 'line_unit' => 'unit',
+        'line_unit_price' => 'unit_price', 'line_amount' => 'amount', 'line_rate' => 'tax_rate',
+    ];
+
+    /**
+     * The tables of the sales pack and what their columns are, for each kind (ISS02990, S2).
+     *
+     * @var array<string, array{0: string, 1: array<string, mixed>}>
+     */
+    public const SALES_PACK = [
+        'quote' => ['sales_quote', ['number' => 'quote_no', 'date' => 'quote_date', 'valid_until' => 'valid_until', 'subject' => 'quote_title',
+            'customer' => 'customer.customer_name', 'customer_lines' => ['customer.address'], 'note' => 'note', 'lines' => 'sales_quote_detail'] + self::SALES_LINES],
+        'order' => ['sales_order', ['number' => 'order_no', 'date' => 'order_date', 'subject' => 'subject',
+            'customer' => 'customer.customer_name', 'customer_lines' => ['customer.address'], 'note' => 'note', 'lines' => 'sales_order_detail'] + self::SALES_LINES],
+        'delivery' => ['sales_delivery', ['number' => 'delivery_no', 'delivery_date' => 'delivery_date', 'subject' => 'subject',
+            'customer' => 'customer.customer_name', 'customer_lines' => ['customer.address'], 'note' => 'note', 'lines' => 'sales_delivery_detail'] + self::SALES_LINES],
+        'invoice' => ['sales_invoice', ['number' => 'invoice_no', 'date' => 'invoice_date', 'due_date' => 'due_date', 'subject' => 'subject',
+            'customer' => 'customer.customer_name', 'customer_lines' => ['customer.address'], 'note' => 'note', 'lines' => 'sales_invoice_detail'] + self::SALES_LINES],
+        'receipt' => ['sales_receipt', ['number' => 'receipt_no', 'date' => 'receipt_date', 'receipt_amount' => 'amount', 'receipt_for' => 'receipt_for',
+            'customer' => 'customer.customer_name', 'note' => 'note']],
+    ];
+
+    /**
+     * The drafts of the documents of the sales pack: one for each kind whose table the site has and
+     * that has no layout yet (a person checks them and makes them active).
+     *
+     * @return array<int, DocumentLayout> the drafts made
+     */
+    public static function createSalesPackDrafts(?LayoutColumns $columns = null): array
+    {
+        $columns ??= new ExmentLayoutColumns();
+        $made = [];
+        foreach (self::SALES_PACK as $kind => [$table, $map]) {
+            if (!$columns->tableExists($table)) {
+                continue;
+            }
+            $tableId = \Exceedone\Exment\Model\CustomTable::getEloquent($table)?->id;
+            if ($tableId === null || DocumentLayout::query()->where('custom_table_id', $tableId)->exists()) {
+                continue;
+            }
+            $made[] = static::createDraft($kind, $table, $map, null, [], $columns);
+        }
+        return $made;
+    }
+
+    /**
+     * Whether the site has a table of the sales pack without a layout (the button of the page).
+     */
+    public static function salesPackWithoutDrafts(?LayoutColumns $columns = null): bool
+    {
+        $columns ??= new ExmentLayoutColumns();
+        foreach (self::SALES_PACK as [$table]) {
+            $tableId = $columns->tableExists($table) ? \Exceedone\Exment\Model\CustomTable::getEloquent($table)?->id : null;
+            if ($tableId !== null && !DocumentLayout::query()->where('custom_table_id', $tableId)->exists()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * The definition of a layout of the kind for the table.
      *

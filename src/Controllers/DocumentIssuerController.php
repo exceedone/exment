@@ -10,6 +10,7 @@ use Exceedone\Exment\Form\Tools;
 use Exceedone\Exment\Model\DocumentIssuer;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\RoleGroup;
+use Exceedone\Exment\Services\Document\DocumentAutoValues;
 use Exceedone\Exment\Services\Document\DocumentIssuerCheck;
 use Exceedone\Exment\Services\Document\DocumentLayoutException;
 use Exceedone\Exment\Services\Document\DocumentLayouts;
@@ -81,6 +82,8 @@ class DocumentIssuerController extends AdminControllerBase
             $value = $request->input($key);
             $attributes[$key] = is_string($value) ? trim($value) : null;
         }
+        $term = $request->input('payment_term');
+        $attributes['payment_term'] = is_string($term) && $term !== '' ? $term : null;
         $groups = $request->input('seal_role_groups');
         $attributes['seal_role_groups'] = array_values(array_filter(is_array($groups) ? $groups : [], fn ($id) => is_string($id) && ctype_digit($id)));
 
@@ -132,6 +135,7 @@ class DocumentIssuerController extends AdminControllerBase
     {
         $values = isset($issuer) ? $issuer->only(['name', 'postal_code', 'address', 'tel', 'fax', 'email', 'registration_number', 'bank_account']) : [];
         $values['seal_role_groups'] = isset($issuer) ? (array)array_get((array)($issuer->options ?? []), 'seal_role_groups', []) : [];
+        $values['payment_term'] = isset($issuer) ? array_get((array)($issuer->options ?? []), 'payment_term') : null;
         $form = new WidgetForm($values);
         $form->disableReset();
         $form->action(admin_url(static::URI));
@@ -155,6 +159,15 @@ class DocumentIssuerController extends AdminControllerBase
         $form->textarea('bank_account', exmtrans('document_layout.issuer.bank_account'))
             ->rows(3)->rules(['nullable', 'max:2000'])
             ->help(exmtrans('document_layout.issuer.help_bank_account'));
+        $terms = [];
+        foreach (DocumentAutoValues::TERMS as $term) {
+            $terms[$term] = exmtrans("document_layout.issuer.payment_terms.{$term}");
+        }
+        $form->select('payment_term', exmtrans('document_layout.issuer.payment_term'))
+            ->options($terms)
+            ->default(DocumentAutoValues::DEFAULT_TERM)
+            ->rules(['nullable', 'in:' . implode(',', DocumentAutoValues::TERMS)])
+            ->help(exmtrans('document_layout.issuer.help_payment_term'));
 
         $form->exmheader(exmtrans('document_layout.issuer.images_header'))->hr();
         $form->descriptionHtml(esc_html(exmtrans('document_layout.issuer.help_images')));

@@ -215,7 +215,7 @@ class FeaturePacks
             return [];
         }
         $json = static::config($key);
-        $missing = static::missingColumns($json);
+        $missing = static::missingColumns($json, true);
         if (count($missing) === 0) {
             return [];
         }
@@ -277,7 +277,7 @@ class FeaturePacks
      * @param array<string, mixed> $json the pack
      * @return array<string, string[]> table name => column names
      */
-    protected static function missingColumns(array $json): array
+    protected static function missingColumns(array $json, bool $targetsThere = false): array
     {
         $missing = [];
         foreach ((array) array_get($json, 'custom_tables', []) as $table) {
@@ -289,6 +289,12 @@ class FeaturePacks
             $there = CustomColumn::query()->where('custom_table_id', $tableId)->pluck('column_name')->map('strval')->all();
             foreach ((array) array_get($table, 'custom_columns', []) as $column) {
                 $columnName = is_array($column) ? strval(array_get($column, 'column_name')) : '';
+                // a column that selects a table the site does not have yet (a table a newer version
+                // added): made later, after that table (addNewTables, then this again)
+                $target = is_array($column) ? array_get($column, 'options.select_target_table_name') : null;
+                if ($targetsThere && is_string($target) && $target !== '' && !CustomTable::query()->where('table_name', $target)->exists()) {
+                    continue;
+                }
                 if ($columnName !== '' && !in_array($columnName, $there, true)) {
                     $missing[$name][] = $columnName;
                 }
@@ -417,7 +423,8 @@ class FeaturePacks
     }
 
     /**
-     * Write that the pack of a feature is installed completely.
+     * Write that the pack of a feature is installed completely. The tables the versions of the
+     * pack added (ADDED_TABLES) came with it: they are not added again (addNewTables).
      */
     public static function markInstalled(string $key): void
     {
@@ -426,8 +433,211 @@ class FeaturePacks
         $installed = is_array($installed) ? $installed : [];
         $installed[$key] = now()->toDateTimeString();
         $settings[static::INSTALLED] = $installed;
+        $added = array_get($settings, static::ADDED);
+        $added = is_array($added) ? $added : [];
+        $added[$key] = array_values(array_unique(array_merge((array) ($added[$key] ?? []), array_keys(static::ADDED_TABLES[$key] ?? []))));
+        $settings[static::ADDED] = $added;
         System::features($settings);
         System::clearCache();
+    }
+
+    /**
+     * The tables a version of a pack added (a site that installed the pack before gets them once,
+     * addNewTables): the sales documents of 7.3.0 (ISS02990).
+     *
+     * @var array<string, array<string, string[]>> feature => version => table names
+     */
+    public const ADDED_TABLES = [
+        Features::SALES => [
+            '7.3.0' => ['sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt',
+                'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'],
+        ],
+    ];
+
+    /** The setting of the versions whose tables a site has got: {"<feature>": ["7.3.0"]}, under "_pack_added". */
+    public const ADDED = '_pack_added';
+
+    /**
+     * The versions of a pack whose tables the site has got (with the install, or addNewTables).
+     *
+     * @return string[]
+     */
+    public static function addedVersions(string $key): array
+    {
+        $added = array_get(Features::settings(), static::ADDED);
+        return is_array($added) ? array_values(array_map('strval', (array) ($added[$key] ?? []))) : [];
+    }
+
+    /**
+     * The tables a newer version of the pack added, for a site that installed the pack before:
+     * made once, with their columns, relations, forms, views and menus, and the permission of the
+     * role groups of the pack the site has (a role group it removed is not made again). Then the
+     * version is written down: a table the site removes later does not come back, and a table the
+     * site has under the same name is left as it is.
+     *
+     * @return string[] the tables made
+     */
+    public static function addNewTables(string $key): array
+    {
+        if (!static::exists($key)) {
+            return [];
+        }
+        $done = static::addedVersions($key);
+        $versions = array_diff(array_keys(static::ADDED_TABLES[$key] ?? []), $done);
+        if (count($versions) === 0) {
+            return [];
+        }
+        $names = [];
+        foreach ($versions as $version) {
+            $names = array_merge($names, static::ADDED_TABLES[$key][$version]);
+        }
+        $existing = CustomTable::query()->whereIn('table_name', $names)->pluck('table_name')->map('strval')->all();
+        $newTables = array_values(array_diff($names, $existing));
+
+        $json = static::config($key);
+        $of = function (string $list, string $name) use ($json, $newTables): array {
+            return array_values(array_filter((array) array_get($json, $list, []), function ($item) use ($name, $newTables) {
+                return is_array($item) && in_array(array_get($item, $name), $newTables, true);
+            }));
+        };
+        $part = [
+            'custom_tables' => $of('custom_tables', 'table_name'),
+            'custom_relations' => $of('custom_relations', 'child_custom_table_name'),
+            'custom_forms' => $of('custom_forms', 'table_name'),
+            'custom_views' => $of('custom_views', 'table_name'),
+            'admin_menu' => array_values(array_filter((array) array_get($json, 'admin_menu', []), function ($menu) use ($newTables) {
+                return is_array($menu) && array_get($menu, 'menu_type') === 'table' && in_array(array_get($menu, 'menu_name'), $newTables, true);
+            })),
+        ];
+
+        if (count($newTables) > 0) {
+            $menusBefore = Menu::query()->whereIn('menu_name', $newTables)->get(['menu_type', 'menu_name'])->map(function ($menu) {
+                return $menu->menu_type . ':' . $menu->menu_name;
+            })->all();
+            app(TemplateImporter::class)->import($part, false, true);
+            static::placeNewMenus($part, $menusBefore);
+            System::clearCache();
+
+            $roles = array_merge((array) array_get($json, 'roles', []), (array) array_get($json, 'role_groups', []));
+            $groups = RoleGroup::query()->whereIn('role_group_name', array_filter(array_column($roles, 'role_group_name')))
+                ->get()->keyBy('role_group_name');
+            if ($groups->isNotEmpty()) {
+                static::addPermissions($roles, $groups, $newTables);
+            }
+        }
+
+        $settings = Features::settings();
+        $added = array_get($settings, static::ADDED);
+        $added = is_array($added) ? $added : [];
+        $added[$key] = array_values(array_unique(array_merge($done, $versions)));
+        $settings[static::ADDED] = $added;
+        System::features($settings);
+        System::clearCache();
+        return $newTables;
+    }
+
+    /**
+     * The formulas of the totals the sales pack had until 7.3.0 rc3 (the sum of the amounts of the
+     * lines, without the tax). The server computes the totals with the tax now (DocumentAutoValues).
+     *
+     * @var array<string, string> "table.column" => the formula of the pack
+     */
+    public const OLD_FORMULAS = [
+        'sales_quote.total' => '${sum:sales_quote_detail.amount}',
+    ];
+
+    /**
+     * Remove the old formulas of the totals (OLD_FORMULAS) a site has as the pack made them: the
+     * screen then shows the total the server writes. A formula the site changed stays (and is
+     * written to the log: its total is still written by the server when it is saved).
+     *
+     * @return string[] the columns whose formula was removed ("table.column")
+     */
+    public static function removeOldFormulas(): array
+    {
+        $removed = [];
+        foreach (static::OLD_FORMULAS as $name => $formula) {
+            [$tableName, $columnName] = explode('.', $name, 2);
+            $table = CustomTable::getEloquent($tableName);
+            $column = isset($table) ? CustomColumn::getEloquent($columnName, $table) : null;
+            if (!$column instanceof CustomColumn) {
+                continue;
+            }
+            $current = $column->getOption('calc_formula');
+            if ($current === null || $current === '') {
+                continue;
+            }
+            if ($current !== $formula) {
+                \Log::warning('[Exment] the formula of ' . $name . ' was changed by the site and stays: ' . json_encode($current)
+                    . '. The server writes the total with the tax when a document is saved.');
+                static::addNotice('formula:' . $name);
+                continue;
+            }
+            // null, not forgotten: the saving of a column puts back an option that is not there (prepareJson)
+            $column->setOption('calc_formula', null);
+            $column->save();
+            $removed[] = $name;
+        }
+        System::clearCache();
+        return $removed;
+    }
+
+    /** The notices of the packs to the system administrators (the dashboard): ["formula:sales_quote.total"], under "_pack_notices". */
+    public const NOTICES = '_pack_notices';
+
+    /**
+     * The notices of the packs not closed yet.
+     *
+     * @return string[]
+     */
+    public static function notices(): array
+    {
+        $notices = array_get(Features::settings(), static::NOTICES);
+        return is_array($notices) ? array_values(array_map('strval', $notices)) : [];
+    }
+
+    public static function addNotice(string $notice): void
+    {
+        $settings = Features::settings();
+        $settings[static::NOTICES] = array_values(array_unique(array_merge(static::notices(), [$notice])));
+        System::features($settings);
+        System::clearCache();
+    }
+
+    /**
+     * The administrator closed the notices.
+     */
+    public static function clearNotices(): void
+    {
+        if (static::notices() === []) {
+            return;
+        }
+        $settings = Features::settings();
+        unset($settings[static::NOTICES]);
+        System::features($settings);
+        System::clearCache();
+    }
+
+    /**
+     * addNewTables() for every pack the site installed (or whose feature is on): the update of
+     * Exment (a migration) calls it. A pack that fails is logged and does not stop the others.
+     *
+     * @return string[] the tables made
+     */
+    public static function addNewTablesOfInstalled(): array
+    {
+        $made = [];
+        foreach (static::keys() as $key) {
+            try {
+                if (static::installedAt($key) === null && !Features::setting($key)['enabled']) {
+                    continue;
+                }
+                $made = array_merge($made, static::addNewTables($key));
+            } catch (\Throwable $e) {
+                \Log::warning('[Exment] the new tables of the pack of ' . $key . ': ' . $e->getMessage());
+            }
+        }
+        return $made;
     }
 
     /**

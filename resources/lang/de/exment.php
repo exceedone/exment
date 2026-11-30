@@ -5498,6 +5498,9 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
     ],
     'feature' => [
+        'pack_formula_kept_subject' => 'Die Formel einer Summe wurde behalten',
+        'pack_formula_kept' => 'Die Formel der Spalte ":column" der Tabelle ":table" wurde auf dieser Seite geändert und daher behalten. Ab 7.3.0 berechnet der Server die Summe beim Speichern aus den Positionen, mit Steuer. Die Zahl beim Bearbeiten kann von der gespeicherten Summe abweichen. Wenn Sie die Formel nicht brauchen, entfernen Sie sie in den Einstellungen der Spalte.',
+        'pack_formula_open' => 'Einstellungen der Spalte öffnen',
         'header' => 'Funktionsverwaltung',
         'description' => 'Legen Sie fest, welche Funktionen und Plugins verwendet werden, wer sie nutzen darf und ob ihre Menüs angezeigt werden.',
         'help' => 'Eine neue Funktion ist anfangs deaktiviert. Eine deaktivierte Funktion erscheint nicht im Menü, und ihre Seiten lassen sich auch nicht über die URL öffnen. Ihre Daten bleiben erhalten; wird sie wieder aktiviert, ist alles wie vorher. Systemadministratoren können aktivierte Funktionen jederzeit nutzen.',
@@ -7145,6 +7148,14 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'remove' => ':name entfernen',
             'seal_role_groups' => 'Rollengruppen, die den Stempel verwenden dürfen',
             'help_seal_role_groups' => 'Die Rollengruppen, die Belege mit Stempel erstellen können. Keine: nur Systemadministratoren.',
+            'payment_term' => 'Zahlungsbedingung',
+            'help_payment_term' => 'Das Fälligkeitsdatum einer ohne Fälligkeit gespeicherten Rechnung, ab dem Rechnungsdatum (die Bedingungen je Kunde folgen später).',
+            'payment_terms' => [
+                'next_month_end' => 'Ende des Folgemonats',
+                'next_next_month_end' => 'Ende des übernächsten Monats',
+                'month_end' => 'Ende dieses Monats',
+                'days_30' => '30 Tage',
+            ],
         ],
         'kinds' => [
             'quote' => 'Angebot',
@@ -7245,6 +7256,9 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'not_activated' => 'Konnte nicht aktiviert werden.',
             'deactivated' => 'Wieder ein Entwurf.',
             'line' => 'Zeile :line',
+            'sales_pack' => 'Belege des Vertriebspakets erstellen',
+            'sales_pack_confirm' => 'Entwurfslayouts für Angebote, Aufträge, Lieferscheine, Rechnungen und Quittungen des Vertriebspakets erstellen (nur Tabellen ohne Layout)?',
+            'sales_pack_done' => ':count Entwürfe erstellt. Prüfen und dann aktivieren.',
             'roles' => [
                 'number' => 'Nummer',
                 'date' => 'Datum',

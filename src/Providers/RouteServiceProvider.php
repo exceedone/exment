@@ -275,6 +275,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('document_layout', 'DocumentLayoutController@index');
             $router->get('document_layout/create', 'DocumentLayoutController@create');
             $router->post('document_layout/create', 'DocumentLayoutController@store');
+            $router->post('document_layout/sales_pack', 'DocumentLayoutController@salesPack');
             $router->get('document_layout/{id}/edit', 'DocumentLayoutController@edit')->where('id', '[0-9]+');
             $router->get('document_layout/{id}/preview', 'DocumentLayoutController@preview')->where('id', '[0-9]+');
             $router->post('document_layout/{id}', 'DocumentLayoutController@update')->where('id', '[0-9]+');

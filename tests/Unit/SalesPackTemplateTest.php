@@ -36,7 +36,7 @@ class SalesPackTemplateTest extends UnitTestBase
     {
         $config = $this->config();
         $tables = array_column($config['custom_tables'], 'table_name');
-        $this->assertSame(['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity'], $tables);
+        $this->assertSame(['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity', 'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'], $tables);
         foreach ($config['custom_tables'] as $table) {
             foreach ($table['custom_columns'] as $column) {
                 if ($column['column_type'] === 'select_table') {
@@ -141,7 +141,13 @@ class SalesPackTemplateTest extends UnitTestBase
             }
         }
         $this->assertSame('${value:quantity} * ${value:unit_price}', $columns['sales_quote_detail.amount'] ?? null);
-        $this->assertSame('${sum:sales_quote_detail.amount}', $columns['sales_quote.total'] ?? null);
+        // the totals of the documents: computed by the server from the lines, with the tax (DocumentAutoValues)
+        foreach (['sales_quote', 'sales_order', 'sales_delivery', 'sales_invoice'] as $document) {
+            $this->assertArrayHasKey($document . '.total', $columns);
+            $this->assertNull($columns[$document . '.total'], $document);
+            $this->assertArrayHasKey($document . '.subtotal', $columns);
+            $this->assertArrayHasKey($document . '.tax', $columns);
+        }
     }
 
     /**

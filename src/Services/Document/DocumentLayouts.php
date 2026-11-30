@@ -153,7 +153,7 @@ class DocumentLayouts
         static::ensureEnabled();
 
         $texts = ['name' => 200, 'postal_code' => 16, 'address' => 500, 'tel' => 32, 'fax' => 32, 'email' => 255, 'bank_account' => 2000];
-        $allowed = array_merge(['code'], array_keys($texts), ['registration_number', 'logo_file_uuid', 'seal_file_uuid', 'seal_role_groups', 'is_default', 'order']);
+        $allowed = array_merge(['code'], array_keys($texts), ['registration_number', 'logo_file_uuid', 'seal_file_uuid', 'seal_role_groups', 'is_default', 'order', 'payment_term']);
         $errors = [];
         foreach (array_diff(array_keys($attributes), $allowed) as $key) {
             $errors[] = DocumentLayoutSchema::makeError((string)$key, null, 'unknown_key', ['key' => (string)$key, 'allowed' => implode(', ', $allowed)]);
@@ -225,6 +225,15 @@ class DocumentLayouts
             }
         }
 
+        // the payment term of the invoices (their due date when it is empty: DocumentAutoValues)
+        $term = null;
+        if (array_key_exists('payment_term', $attributes)) {
+            $term = $attributes['payment_term'];
+            if ($term !== null && $term !== '' && (!is_string($term) || !in_array($term, DocumentAutoValues::TERMS, true))) {
+                $errors[] = DocumentLayoutSchema::makeError('payment_term', null, 'enum', ['allowed' => implode(', ', DocumentAutoValues::TERMS)]);
+            }
+        }
+
         if ($errors !== [] || !is_string($code)) {
             throw DocumentLayoutException::invalid($errors);
         }
@@ -238,6 +247,9 @@ class DocumentLayouts
         $issuer->code = $code;
         if (isset($sealGroups)) {
             $issuer->options = array_merge((array)($issuer->options ?? []), ['seal_role_groups' => $sealGroups]);
+        }
+        if (array_key_exists('payment_term', $attributes)) {
+            $issuer->options = array_merge((array)($issuer->options ?? []), ['payment_term' => is_string($term) && $term !== '' ? $term : null]);
         }
         $issuer->order = is_int($attributes['order'] ?? null) ? $attributes['order'] : ($issuer->order ?? 0);
         $isFirst = !DocumentIssuer::query()->when($issuer->exists, fn ($query) => $query->where('id', '!=', $issuer->id))->exists();
