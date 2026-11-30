@@ -110,6 +110,7 @@ use Cache;
  * @method static int|null|void log_archive_years($arg = null)
  * @method static bool|void log_store_input($arg = null)
  * @method static string|null|void log_ip_mode($arg = null)
+ * @method static mixed app_key_migrate($arg = null)
  * @method static bool|void log_archive_encrypt($arg = null)
  * @method static bool|void mail_log_no_body($arg = null)
  * @method static bool|void browser_log_pages($arg = null)
