@@ -12,6 +12,9 @@ class DavCaptureSapi extends Sapi
 {
     public static ?ResponseInterface $response = null;
 
+    /**
+     * @return void
+     */
     public static function sendResponse(ResponseInterface $response)
     {
         static::$response = $response;

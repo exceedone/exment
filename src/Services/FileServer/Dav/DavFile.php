@@ -80,16 +80,25 @@ class DavFile extends File
         return isset($this->node->updated_at) ? $this->node->updated_at->getTimestamp() : null;
     }
 
+    /**
+     * @return never
+     */
     public function put($data)
     {
         throw new Forbidden();
     }
 
+    /**
+     * @return never
+     */
     public function delete()
     {
         throw new Forbidden();
     }
 
+    /**
+     * @return never
+     */
     public function setName($name)
     {
         throw new Forbidden();

@@ -85,21 +85,33 @@ class DavFolder extends Collection
         return array_key_exists($name, $this->children());
     }
 
+    /**
+     * @return never
+     */
     public function createFile($name, $data = null)
     {
         throw new Forbidden();
     }
 
+    /**
+     * @return never
+     */
     public function createDirectory($name)
     {
         throw new Forbidden();
     }
 
+    /**
+     * @return never
+     */
     public function delete()
     {
         throw new Forbidden();
     }
 
+    /**
+     * @return never
+     */
     public function setName($name)
     {
         throw new Forbidden();

@@ -128,6 +128,10 @@ class FileServerDavTest extends FeatureTestBase
         return $this->call($method, FileServerDavController::baseUri() . ltrim($path, '/'), [], [], [], $server, $body);
     }
 
+    /**
+     * @param array{0: string, 1: string}|null $credentials
+     * @return \Illuminate\Testing\TestResponse<\Symfony\Component\HttpFoundation\Response>
+     */
     protected function propfind(string $path, ?array $credentials, string $depth = '1')
     {
         return $this->dav('PROPFIND', $path, $credentials, ['Depth' => $depth, 'Content-Type' => 'application/xml'],
