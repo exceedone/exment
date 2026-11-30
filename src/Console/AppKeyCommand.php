@@ -44,9 +44,9 @@ class AppKeyCommand extends Command
         if ($action === 'status') {
             $rows = [];
             foreach (AppKeyMigration::status() as $item => $counts) {
-                $rows[] = [$item, $counts['current'], $counts['move'], $counts['unreadable']];
+                $rows[] = [$item, $counts['current'], $counts['move'], $counts['unreadable'], $counts['failed'] ?? 0];
             }
-            $this->table(['kind', 'the way of now', 'to move', 'not read'], $rows);
+            $this->table(['kind', 'the way of now', 'to move', 'not read', 'failed'], $rows);
             $this->line('plugins, log_archives: written again with the APP_KEY of now in the form they had (a plugin of another goes on decrypt()ing its options).');
             $this->line('plugin_tables: the plugins\' own tables, as they tell them (AppKeyMigratable).');
             $unchecked = AppKeyMigration::uncheckedPlugins();
@@ -62,7 +62,12 @@ class AppKeyCommand extends Command
                 $this->error($e->getMessage());
                 return 1;
             }
-            $this->info('.env changed; the one before is kept: ' . $result['kept']);
+            if ($action === 'forget-previous') {
+                $this->info('.env changed: APP_PREVIOUS_KEYS taken away. The copies of .env (they kept the keys forgotten) taken away: ' . $result['removed']);
+            } else {
+                $this->info('.env changed; the one before is kept: ' . $result['kept']);
+            }
+            $this->line('With more than one web server (or a queue worker on another server), make .env the same on every server.');
             if ($action === 'rotate') {
                 $this->line('Next: php artisan exment:app-key migrate (the values move to the new key; the old one is read meanwhile).');
                 $this->line('Restart the queue workers (php artisan queue:restart) and PHP-FPM if the config is cached.');
@@ -87,9 +92,9 @@ class AppKeyCommand extends Command
         }
         $rows = [];
         foreach ($result['moved'] as $item => $moved) {
-            $rows[] = [$item, $moved, $result['unreadable'][$item] ?? 0];
+            $rows[] = [$item, $moved, $result['unreadable'][$item] ?? 0, $result['failed'][$item] ?? 0];
         }
-        $this->table(['kind', $dryRun ? 'to move' : 'moved', 'not read (left as they are)'], $rows);
+        $this->table(['kind', $dryRun ? 'to move' : 'moved', 'not read (left as they are)', 'failed (need the key before; see the log)'], $rows);
         if ($dryRun) {
             $this->info('Dry run: nothing was changed.');
         } elseif (!$result['done']) {

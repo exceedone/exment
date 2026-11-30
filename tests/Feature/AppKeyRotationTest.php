@@ -180,6 +180,49 @@ class AppKeyRotationTest extends FeatureTestBase
         $this->assertSame('not a secret', FakePluginSecrets::$rows['plain']);
     }
 
+    public function testAFailureKeepsTheKeysBefore(): void
+    {
+        $old = 'base64:' . base64_encode(str_repeat('o', 32));
+        $new = 'base64:' . base64_encode(str_repeat('n', 32));
+        file_put_contents($this->env, "APP_KEY=" . $new . "\nAPP_PREVIOUS_KEYS=" . $old . "\n");
+        $this->key($new, [$old]);
+        // a plugin whose hook throws: failed, and the keys before are kept
+        AppKeyMigration::$pluginHooks = ['Broken' => ['state' => 'hook', 'class' => ThrowingPluginSecrets::class]];
+        $status = AppKeyMigration::status();
+        $this->assertSame(1, $status['plugin_tables']['failed']);
+        $this->assertSame(1, AppKeyMigration::failed($status));
+        try {
+            AppKeyRotation::forgetPrevious();
+            $this->fail('forgotten with a failure');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('failed', $e->getMessage());
+        }
+        $this->assertSame([$old], AppKeyRotation::previousKeys());
+
+        // a dry run gives no value to keep, whatever the plugin does
+        $this->key($old);
+        FakePluginSecrets::$rows = ['a' => Secrets::encrypt('dry')];
+        $this->key($new, [$old]);
+        AppKeyMigration::$pluginHooks = ['FakePlugin' => ['state' => 'hook', 'class' => FakePluginSecrets::class]];
+        FakePluginSecrets::$ignoreDryRun = true;
+        try {
+            AppKeyMigration::pluginTables(true);
+        } finally {
+            FakePluginSecrets::$ignoreDryRun = false;
+        }
+        $this->assertFalse(AppKeyMigration::readableWithCurrentKey(FakePluginSecrets::$rows['a']));
+
+        // moved: forgotten, and the copies of .env (with the keys forgotten) taken away
+        $this->backup();
+        $this->assertTrue(AppKeyMigration::migrate()['done']);
+        $this->assertSame('dry', Secrets::decrypt(FakePluginSecrets::$rows['a']));
+        AppKeyRotation::rollback();
+        $this->assertNotEmpty(glob($this->env . '.kept/env.*'));
+        file_put_contents($this->env, "APP_KEY=" . $new . "\nAPP_PREVIOUS_KEYS=" . $old . "\n");
+        $this->assertGreaterThanOrEqual(2, AppKeyRotation::forgetPrevious()["removed"]);
+        $this->assertSame([], glob($this->env . '.kept/env.*') ?: []);
+    }
+
     public function testTheCommand(): void
     {
         $this->artisan('exment:app-key', ['action' => 'rotate'])->assertExitCode(1);
@@ -198,16 +241,28 @@ class FakePluginSecrets implements AppKeyMigratable
     /** @var array<string, string> */
     public static $rows = [];
 
+    /** @var bool a careless plugin: writes on a dry run too */
+    public static $ignoreDryRun = false;
+
     public static function appKeySecrets(\Closure $convert, bool $dryRun): array
     {
         $counts = ['current' => 0, 'move' => 0, 'unreadable' => 0];
         foreach (static::$rows as $id => $stored) {
             $result = $convert($stored);
             $counts[$result['state']]++;
-            if (!$dryRun && $result['state'] === 'move') {
+            if ((!$dryRun || static::$ignoreDryRun) && $result['state'] === 'move' && isset($result['new'])) {
                 static::$rows[$id] = strval($result['new']);
             }
         }
         return $counts;
+    }
+}
+
+/** A plugin whose hook fails. */
+class ThrowingPluginSecrets implements AppKeyMigratable
+{
+    public static function appKeySecrets(\Closure $convert, bool $dryRun): array
+    {
+        throw new \RuntimeException('broken');
     }
 }

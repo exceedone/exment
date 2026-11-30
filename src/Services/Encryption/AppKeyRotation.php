@@ -66,7 +66,14 @@ class AppKeyRotation
             @mkdir($dir, 0700, true);
         }
         $file = $dir . DIRECTORY_SEPARATOR . 'env.' . Carbon::now()->format('YmdHis') . '.' . $why;
-        if (!@copy(static::envPath(), $file)) {
+        // 0600 from its making (never readable by others, even for a moment)
+        $mask = umask(0077);
+        try {
+            $copied = @copy(static::envPath(), $file);
+        } finally {
+            umask($mask);
+        }
+        if (!$copied) {
             throw new \RuntimeException('.env could not be kept before it is changed: ' . $file);
         }
         @chmod($file, 0600);
@@ -81,7 +88,7 @@ class AppKeyRotation
     }
 
     /**
-     * @return array{kept: string}
+     * @return array{kept: string, removed: int}
      * @throws \RuntimeException no backup, .env not written
      */
     public static function rotate(): array
@@ -101,19 +108,24 @@ class AppKeyRotation
             'APP_KEY' => $new,
             'APP_PREVIOUS_KEYS' => implode(',', array_values(array_unique(array_merge([$old], static::previousKeys())))),
         ], false, static::envPath());
-        return ['kept' => $kept];
+        return ['kept' => $kept, 'removed' => 0];
     }
 
     /**
-     * @return array{kept: string}
-     * @throws \RuntimeException something still needs a key before, a plugin not checked, .env not written
+     * @return array{kept: string, removed: int}
+     * @throws \RuntimeException something still needs a key before or failed, a plugin not checked, .env not written
      */
     public static function forgetPrevious(): array
     {
         if (count(static::previousKeys()) === 0) {
             throw new \RuntimeException('APP_PREVIOUS_KEYS is empty: nothing to forget.');
         }
-        $needed = AppKeyMigration::previousKeyNeeded();
+        $status = AppKeyMigration::status();
+        $failed = AppKeyMigration::failed($status);
+        if ($failed > 0) {
+            throw new \RuntimeException($failed . ' value(s) failed to move (read with a key before only, or a plugin failed; see the log): they would be lost. Nothing was changed.');
+        }
+        $needed = AppKeyMigration::previousKeyNeeded($status);
         if ($needed > 0) {
             throw new \RuntimeException($needed . ' value(s) still need a key APP_KEY had before: run exment:app-key migrate first. Nothing was changed.');
         }
@@ -123,13 +135,27 @@ class AppKeyRotation
                 . '. They must tell them (AppKeyMigratable) or say they have none (config.json "app_key_secrets": "none"). Nothing was changed.');
         }
         static::writable();
-        $kept = static::keepEnv('forget');
+        static::keepEnv('forget');
         EnvService::setEnv(['APP_PREVIOUS_KEYS' => ''], true, static::envPath());
-        return ['kept' => $kept];
+        // the copies of .env keep the keys forgotten: taken away too
+        return ['kept' => '', 'removed' => static::removeCopies()];
+    }
+
+    /** The copies of .env taken away (they keep keys forgotten): how many. */
+    public static function removeCopies(): int
+    {
+        $dir = static::$backupPath ?? storage_path('app/' . static::BACKUP_DIR);
+        $removed = 0;
+        foreach (glob($dir . DIRECTORY_SEPARATOR . 'env.*') ?: [] as $file) {
+            if (is_file($file) && @unlink($file)) {
+                $removed++;
+            }
+        }
+        return $removed;
     }
 
     /**
-     * @return array{kept: string}
+     * @return array{kept: string, removed: int}
      * @throws \RuntimeException no key before, .env not written
      */
     public static function rollback(): array
@@ -146,6 +172,6 @@ class AppKeyRotation
             'APP_KEY' => $back,
             'APP_PREVIOUS_KEYS' => implode(',', array_values(array_unique(array_filter(array_merge([$now], $previous))))),
         ], false, static::envPath());
-        return ['kept' => $kept];
+        return ['kept' => $kept, 'removed' => 0];
     }
 }

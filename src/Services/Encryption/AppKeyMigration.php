@@ -62,7 +62,9 @@ class AppKeyMigration
     public static $pluginHooks;
 
     /**
-     * The state of a value kept: "current" (the way of now), "move", "unreadable".
+     * The state of a value kept: "current" (the way of now), "move", "unreadable" (no key reads it),
+     * "failed" (read with a key before, but not written again the same: the key before is still
+     * needed for it).
      */
     public static function state(string $stored, ?string $item = null): string
     {
@@ -123,7 +125,7 @@ class AppKeyMigration
             }
             $plain = strval(Secrets::decrypt($stored));
             $new = Secrets::encrypt($plain);
-            return Secrets::decrypt($new) === $plain ? ['state' => 'move', 'new' => $new] : ['state' => 'unreadable', 'new' => null];
+            return Secrets::decrypt($new) === $plain ? ['state' => 'move', 'new' => $new] : ['state' => 'failed', 'new' => null];
         }
         if (!static::isPayload($stored)) {
             return ['state' => 'current', 'new' => null];
@@ -137,7 +139,7 @@ class AppKeyMigration
         }
         [$plain, $serialized] = $read;
         $new = encrypt($plain, $serialized);
-        return static::plainAndForm($new) === $read ? ['state' => 'move', 'new' => $new] : ['state' => 'unreadable', 'new' => null];
+        return static::plainAndForm($new) === $read ? ['state' => 'move', 'new' => $new] : ['state' => 'failed', 'new' => null];
     }
 
     /**
@@ -375,13 +377,13 @@ class AppKeyMigration
     /**
      * The counts of each kind.
      *
-     * @return array<string, array<string, int>> kind => current / move / unreadable
+     * @return array<string, array<string, int>> kind => current / move / unreadable / failed
      */
     public static function status(): array
     {
         $out = [];
         foreach (static::ITEMS as $item) {
-            $counts = ['current' => 0, 'move' => 0, 'unreadable' => 0];
+            $counts = ['current' => 0, 'move' => 0, 'unreadable' => 0, 'failed' => 0];
             foreach (static::rows($item, '') as [$id, $values]) {
                 foreach ($values as $stored) {
                     if ($item === 'log_archives') {
@@ -447,23 +449,32 @@ class AppKeyMigration
     /**
      * The secrets of the plugins' own tables, through their hooks.
      *
-     * @return array{current: int, move: int, unreadable: int}
+     * A dry run gives the plugins a convert that gives no value to keep (nothing can be written,
+     * whatever the plugin does). A plugin that fails (an exception) counts as "failed": the keys
+     * before are not forgotten while it does.
+     *
+     * @return array{current: int, move: int, unreadable: int, failed: int}
      */
     public static function pluginTables(bool $dryRun): array
     {
-        $total = ['current' => 0, 'move' => 0, 'unreadable' => 0];
+        $total = ['current' => 0, 'move' => 0, 'unreadable' => 0, 'failed' => 0];
+        $convert = $dryRun
+            ? function (string $stored): array {
+                return ['state' => static::convert($stored)['state'], 'new' => null];
+            }
+            : fn (string $stored): array => static::convert($stored);
         foreach (static::pluginHooks() as $name => $hook) {
             if ($hook['state'] !== 'hook') {
                 continue;
             }
             try {
-                $counts = ($hook['class'])::appKeySecrets(fn (string $stored) => static::convert($stored), $dryRun);
+                $counts = ($hook['class'])::appKeySecrets($convert, $dryRun);
                 foreach ($total as $key => $value) {
-                    $total[$key] += intval($counts[$key] ?? 0);
+                    $total[$key] += max(0, intval(is_array($counts) ? ($counts[$key] ?? 0) : 0));
                 }
             } catch (\Throwable $e) {
                 \Log::warning('[AppKeyMigration] the plugin ' . $name . ': ' . get_class($e));
-                $total['unreadable']++;
+                $total['failed']++;
             }
         }
         return $total;
@@ -489,7 +500,23 @@ class AppKeyMigration
     {
         $total = 0;
         foreach ($status ?? static::status() as $counts) {
-            $total += intval($counts['move'] ?? 0);
+            // "failed": read with a key before only, so still needing it
+            $total += intval($counts['move'] ?? 0) + intval($counts['failed'] ?? 0);
+        }
+        return $total;
+    }
+
+    /**
+     * The values that failed (read with a key before, not written again the same; a plugin's hook
+     * that threw).
+     *
+     * @param array<string, array<string, int>>|null $status
+     */
+    public static function failed(?array $status = null): int
+    {
+        $total = 0;
+        foreach ($status ?? static::status() as $counts) {
+            $total += intval($counts['failed'] ?? 0);
         }
         return $total;
     }
@@ -546,11 +573,11 @@ class AppKeyMigration
     /**
      * Move the values (or count them: $dryRun), from where the last run stopped.
      *
-     * @return array{done: bool, moved: array<string, int>, unreadable: array<string, int>, stopped: ?string}
+     * @return array{done: bool, moved: array<string, int>, unreadable: array<string, int>, failed: array<string, int>, stopped: ?string}
      */
     public static function migrate(bool $dryRun = false, int $seconds = 0): array
     {
-        $result = ['done' => false, 'moved' => [], 'unreadable' => [], 'stopped' => null];
+        $result = ['done' => false, 'moved' => [], 'unreadable' => [], 'failed' => [], 'stopped' => null];
         if (!$dryRun && !static::hasRecentBackup()) {
             $result['stopped'] = 'no_backup';
             return $result;
@@ -562,6 +589,7 @@ class AppKeyMigration
         foreach (static::ITEMS as $item) {
             $result['moved'][$item] = 0;
             $result['unreadable'][$item] = 0;
+            $result['failed'][$item] = 0;
             if (($cursor[$item] ?? null) === true) {
                 continue;
             }
@@ -582,8 +610,8 @@ class AppKeyMigration
                         continue;
                     }
                     $state = static::state($stored, $item);
-                    if ($state === 'unreadable') {
-                        $result['unreadable'][$item]++;
+                    if ($state === 'unreadable' || $state === 'failed') {
+                        $result[$state][$item]++;
                         continue;
                     }
                     if ($state !== 'move') {
@@ -597,7 +625,7 @@ class AppKeyMigration
                         // the form it had (a plugin of another decrypt()s it, or reads "app:" with Secrets)
                         $converted = static::convert($stored);
                         if (!isset($converted['new'])) {
-                            $result['unreadable'][$item]++;
+                            $result[$converted['state'] === 'unreadable' ? 'unreadable' : 'failed'][$item]++;
                             continue;
                         }
                         $moved[$path] = ['old' => $stored, 'new' => $converted['new']];
@@ -607,7 +635,7 @@ class AppKeyMigration
                     $new = Secrets::encrypt($plain, $item !== 'system');
                     // read again before it is saved: never a value no key reads
                     if (Secrets::decrypt($new) !== $plain) {
-                        $result['unreadable'][$item]++;
+                        $result['failed'][$item]++;
                         continue;
                     }
                     $moved[$path] = ['old' => $stored, 'new' => $new];
@@ -640,6 +668,7 @@ class AppKeyMigration
         $tables = static::pluginTables($dryRun);
         $result['moved']['plugin_tables'] = $tables['move'];
         $result['unreadable']['plugin_tables'] = $tables['unreadable'];
+        $result['failed']['plugin_tables'] = $tables['failed'];
         $written = $written || (!$dryRun && $tables['move'] > 0);
         if (!$dryRun) {
             // all through: the next run starts from the first again
