@@ -13,6 +13,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Sync\ChangesPage;
 use Exceedone\Exment\Services\Sync\RemoteItem;
+use Exceedone\Exment\Services\Sync\RemoteObject;
 use Exceedone\Exment\Services\Sync\SyncConnector;
 use Exceedone\Exment\Services\Sync\SyncConnectors;
 use Exceedone\Exment\Services\Sync\SyncEngine;
@@ -61,7 +62,7 @@ class FakeReviewConnector implements SyncConnector, SyncWriter
 
     public function objects(SyncConnection $connection): array
     {
-        return [new xceedonexmentServicesSyncRemoteObject('contacts', 'Contacts')];
+        return [new RemoteObject('contacts', 'Contacts')];
     }
 
     public function fields(SyncConnection $connection, string $object): array

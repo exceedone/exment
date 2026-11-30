@@ -31,6 +31,8 @@ class SyncReview extends Model
     protected $guarded = ['id'];
 
     protected $casts = [
+        'sync_mapping_id' => 'integer',
+        'decided_user_id' => 'integer',
         'candidates' => 'array',
         'decided_at' => 'datetime',
         'resolved_at' => 'datetime',
