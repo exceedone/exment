@@ -413,7 +413,8 @@ class DocumentRenderer
                     $html .= '<div style="font-size:12pt;font-weight:bold;">' . static::text($value) . '</div>';
                     break;
                 case 'postal_code':
-                    $html .= '<div>〒' . static::text($value) . '</div>';
+                    // the postal mark is Japanese
+                    $html .= '<div>' . (str_starts_with(strval(app()->getLocale()), 'ja') ? '〒' : '') . static::text($value) . '</div>';
                     break;
                 case 'address':
                     $html .= '<div>' . static::text($value) . '</div>';
@@ -725,7 +726,17 @@ class DocumentRenderer
             case 'date_ja':
                 $date = static::date($raw);
                 if ($date !== null) {
-                    return $format === 'date_ja' ? $date->format('Y年n月j日') : $date->format('Y/m/d');
+                    if ($format !== 'date_ja') {
+                        return $date->format('Y/m/d');
+                    }
+                    // the long date of the language of the document (rendered in it: DocumentPrinter)
+                    $locale = strval(app()->getLocale());
+                    if (str_starts_with($locale, 'ja')) {
+                        return $date->format('Y年n月j日');
+                    }
+                    $local = \Carbon\Carbon::instance($date);
+                    $local->setLocale($locale);
+                    return $local->isoFormat('LL');
                 }
                 break;
         }

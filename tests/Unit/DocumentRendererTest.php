@@ -425,6 +425,24 @@ class DocumentRendererTest extends UnitTestBase
         }
     }
 
+    public function testTheDatesAndThePostalMarkOfTheLanguage(): void
+    {
+        $before = app()->getLocale();
+        try {
+            app()->setLocale('vi');
+            $html = DocumentRenderer::html($this->quote(), $this->context($this->quoteRecord()));
+            // no Japanese date nor postal mark in a Vietnamese document
+            $this->assertStringNotContainsString('年', $html);
+            $this->assertStringNotContainsString('〒', $html);
+            app()->setLocale('ja');
+            $html = DocumentRenderer::html($this->quote(), $this->context($this->quoteRecord()));
+            $this->assertMatchesRegularExpression('/\d{4}年\d{1,2}月\d{1,2}日/u', $html);
+            $this->assertStringContainsString('〒', $html);
+        } finally {
+            app()->setLocale($before);
+        }
+    }
+
     public function testTheLettersAFontHasNotAreLogged(): void
     {
         // a Japanese font and a Vietnamese text: the accented letters are not in it

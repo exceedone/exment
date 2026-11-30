@@ -33,12 +33,33 @@ class DocumentPrinter
      */
     public static function pdf(DocumentLayout $layout, CustomValue $value, bool $preview = false, array $options = []): DocumentPdf
     {
-        [$definition, $context] = static::prepare($layout, $value, $preview);
-        $options += [
-            'font_file' => static::fontFile(static::documentLocale($definition)),
-            'font_dir' => storage_path('app/document_fonts'),
-        ];
-        return DocumentRenderer::pdf($definition, $context, $options);
+        return static::inLanguageOf($layout, function () use ($layout, $value, $preview, $options) {
+            [$definition, $context] = static::prepare($layout, $value, $preview);
+            $options += [
+                'font_file' => static::fontFile(static::documentLocale($definition)),
+                'font_dir' => storage_path('app/document_fonts'),
+            ];
+            return DocumentRenderer::pdf($definition, $context, $options);
+        });
+    }
+
+    /**
+     * Drawn in the language of the document: the words printed (the headers, the notes, the
+     * labels) and the long dates are of it, whoever looks at it.
+     *
+     * @template T
+     * @param \Closure(): T $draw
+     * @return T
+     */
+    protected static function inLanguageOf(DocumentLayout $layout, \Closure $draw)
+    {
+        $before = app()->getLocale();
+        app()->setLocale(static::documentLocale($layout->definitionArray()));
+        try {
+            return $draw();
+        } finally {
+            app()->setLocale($before);
+        }
     }
 
     /**
@@ -79,8 +100,10 @@ class DocumentPrinter
      */
     public static function html(DocumentLayout $layout, CustomValue $value, bool $preview = false): string
     {
-        [$definition, $context] = static::prepare($layout, $value, $preview);
-        return DocumentRenderer::html($definition, $context);
+        return static::inLanguageOf($layout, function () use ($layout, $value, $preview) {
+            [$definition, $context] = static::prepare($layout, $value, $preview);
+            return DocumentRenderer::html($definition, $context);
+        });
     }
 
     /**
