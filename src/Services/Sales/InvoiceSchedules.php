@@ -20,7 +20,9 @@ use Illuminate\Support\Facades\DB;
  * - the invoice is a draft: it is sent only when someone presses Send. Who made the schedule is
  *   told (the bell)
  * - a schedule stopped (active off), or after its end date, makes nothing; the next date moves on
- *   once an invoice is made, in the same transaction (never two invoices for one date)
+ *   once an invoice is made, in the same transaction; each period is written once in
+ *   sales_invoice_schedule_runs (unique): a run that comes late (the server was stopped that night)
+ *   makes the periods missed once each, and never a second invoice for a period
  * Nothing while the feature invoice_schedule (off by default) or the sales pack is not used.
  */
 class InvoiceSchedules
@@ -29,6 +31,9 @@ class InvoiceSchedules
 
     public const TABLE = 'sales_invoice_schedule';
     public const LINES = 'sales_invoice_schedule_detail';
+
+    /** one row a schedule and a period, unique: never a second invoice for a period */
+    public const RUNS = 'sales_invoice_schedule_runs';
 
     /** the invoices one schedule may make in one run (dates missed while the job did not run) */
     public const MAX_CATCH_UP = 12;
@@ -62,6 +67,10 @@ class InvoiceSchedules
                     \Log::warning('[Sales] the invoice schedule ' . $schedule->id . ' did not make its invoice: ' . $e->getMessage());
                     $failed++;
                     break;
+                }
+                if ($invoice === false) {
+                    // the period was made by another run: its date moved on, look at the next one
+                    continue;
                 }
                 if (!isset($invoice)) {
                     break;
@@ -104,7 +113,11 @@ class InvoiceSchedules
      * Make the invoice of the next date of a schedule when its day has come (null: not yet, ended,
      * stopped).
      */
-    public static function makeOne(CustomValue $schedule, Carbon $today): ?CustomValue
+    /**
+     * @return CustomValue|false|null the invoice made; false: the period was made already (by a run
+     *                                that came before or at the same time), its date moved on; null: nothing to make now
+     */
+    public static function makeOne(CustomValue $schedule, Carbon $today)
     {
         return DB::transaction(function () use ($schedule, $today) {
             // read again, locked: two runs at once make one invoice
@@ -125,6 +138,23 @@ class InvoiceSchedules
             $before = max(0, intval($fresh->getValue('create_days_before')));
             if ($today->lt($next->copy()->subDays($before))) {
                 return null;
+            }
+
+            $interval = max(1, min(12, intval($fresh->getValue('interval_months') ?: 1)));
+            $following = static::onDay($next->copy()->startOfMonth()->addMonthsNoOverflow($interval), strval($fresh->getValue('invoice_day') ?? 'end'))->toDateString();
+            // the period taken first (unique in the database): a run late or at the same time makes
+            // no second invoice for it, and only moves the date on
+            $taken = DB::table(static::RUNS)->insertOrIgnore([
+                'schedule_id' => $fresh->id,
+                'period' => $next->toDateString(),
+                'created_at' => Carbon::now(),
+            ]);
+            if ($taken === 0) {
+                $fresh->setValue('next_date', $following);
+                $fresh->saved_notify(false);
+                $fresh->save();
+                $schedule->setRawAttributes($fresh->getAttributes());
+                return false;
             }
 
             $invoice = CustomTable::getEloquent('sales_invoice')->getValueModel();
@@ -162,9 +192,9 @@ class InvoiceSchedules
             $invoice->saved_notify(false);
             $invoice->save();
 
-            $interval = max(1, min(12, intval($fresh->getValue('interval_months') ?: 1)));
+            DB::table(static::RUNS)->where('schedule_id', $fresh->id)->where('period', $next->toDateString())->update(['invoice_id' => $invoice->id]);
             $fresh->setValue([
-                'next_date' => static::onDay($next->copy()->startOfMonth()->addMonthsNoOverflow($interval), strval($fresh->getValue('invoice_day') ?? 'end'))->toDateString(),
+                'next_date' => $following,
                 'last_invoice' => $invoice->id,
                 'last_created_at' => Carbon::now()->toDateTimeString(),
             ]);

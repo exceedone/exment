@@ -57,6 +57,7 @@ class SalesInvoiceScheduleTest extends FeatureTestBase
     {
         $this->removePack();
         NotifyNavbar::query()->where('parent_type', 'sales_invoice')->delete();
+        \DB::table(InvoiceSchedules::RUNS)->delete();
         // the numbers as they were: the tests after this one count from their first number
         \DB::table('document_number_sequences')->delete();
         foreach ($this->sequences as $row) {
@@ -162,14 +163,22 @@ class SalesInvoiceScheduleTest extends FeatureTestBase
         $this->assertSame(['2026-12-31', '2027-01-31', '2027-02-28', '2027-03-31'],
             $this->invoices()->map(fn ($value) => strval(array_get($value->value, 'invoice_date')))->all());
 
+        // each period once in the database: a period made already (a run at the same time) is not made again
+        $this->assertSame(4, \DB::table(InvoiceSchedules::RUNS)->where('schedule_id', $schedule->id)->count());
+        $this->assertSame(0, \DB::table(InvoiceSchedules::RUNS)->where('schedule_id', $schedule->id)->whereNull('invoice_id')->count());
+        \DB::table(InvoiceSchedules::RUNS)->insert(['schedule_id' => $schedule->id, 'period' => '2027-04-30', 'created_at' => now()]);
+        $this->assertSame(0, InvoiceSchedules::run(Carbon::parse('2027-04-30'))['made']);
+        $this->assertCount(4, $this->invoices());
+        $this->assertSame('2027-05-31', strval(array_get((array) CustomTable::getEloquent('sales_invoice_schedule')->getValueQuery()->withoutGlobalScopes()->whereKey($schedule->id)->first()->value, 'next_date')));
+
         // the end date: nothing after it (read again: the model kept by the table is the one of before)
         /** @var CustomValue $schedule */
         $schedule = CustomTable::getEloquent('sales_invoice_schedule')->getValueQuery()->withoutGlobalScopes()->whereKey($schedule->id)->first();
-        $schedule->setValue('end_date', '2027-04-15');
+        $schedule->setValue('end_date', '2027-05-15');
         $schedule->save();
         $saved = CustomTable::getEloquent('sales_invoice_schedule')->getValueQuery()->withoutGlobalScopes()->whereKey($schedule->id)->first();
-        $this->assertSame('2027-04-15', substr(strval(array_get((array) $saved->value, 'end_date')), 0, 10), strval(json_encode($saved->value)));
-        $this->assertSame(0, InvoiceSchedules::run(Carbon::parse('2027-05-31'))['made']);
+        $this->assertSame('2027-05-15', substr(strval(array_get((array) $saved->value, 'end_date')), 0, 10), strval(json_encode($saved->value)));
+        $this->assertSame(0, InvoiceSchedules::run(Carbon::parse('2027-06-30'))['made']);
     }
 
     public function testStoppedAndMadeBefore(): void
