@@ -97,15 +97,13 @@ class AppKeyMigration
         } catch (\Throwable $e) {
             return false;
         }
-        foreach ([true, false] as $unserialize) {
-            try {
-                $encrypter->decrypt($payload, $unserialize);
-                return true;
-            } catch (\Throwable $e) {
-                // the other form, or another key
-            }
+        // not unserialized: either form is read so (no warning of unserialize for encryptString)
+        try {
+            $encrypter->decrypt($payload, false);
+            return true;
+        } catch (\Throwable $e) {
+            return false;
         }
-        return false;
     }
 
     /**
@@ -181,18 +179,18 @@ class AppKeyMigration
     public static function plainAndForm(string $payload): ?array
     {
         try {
-            $plain = decrypt($payload);
-            if (is_string($plain)) {
-                return [$plain, true];
-            }
-        } catch (\Throwable $e) {
-            // not serialized, or no key
-        }
-        try {
-            return [strval(decrypt($payload, false)), false];
+            $raw = strval(decrypt($payload, false));
         } catch (\Throwable $e) {
             return null;
         }
+        // the payload of encrypt(): a serialized string; else of encryptString (no warning asked for)
+        if (preg_match('/^s:\d+:".*";$/s', $raw) === 1) {
+            $value = @unserialize($raw, ['allowed_classes' => false]);
+            if (is_string($value)) {
+                return [$value, true];
+            }
+        }
+        return [$raw, false];
     }
 
     /**
