@@ -228,7 +228,7 @@ class SyncReviewTest extends FeatureTestBase
         // a dry run keeps no review
         $dry = $this->runAll($mapping, true, 'manual');
         $dry->refresh();
-        $this->assertSame(2, $dry->count('review'), json_encode([$dry->status, $dry->counts, \Exceedone\Exment\Model\SyncRunError::query()->where('sync_run_id', $dry->id)->pluck('message')]));
+        $this->assertSame(2, $dry->count('review'), strval(json_encode([$dry->status, $dry->counts, \Exceedone\Exment\Model\SyncRunError::query()->where('sync_run_id', $dry->id)->pluck('message')])));
         $this->assertSame(0, SyncReview::query()->where('sync_mapping_id', $mapping->id)->count());
 
         // the run: both wait, nothing written, no link
@@ -291,9 +291,8 @@ class SyncReviewTest extends FeatureTestBase
         FakeReviewConnector::$items = [new RemoteItem('u1', ['title' => 'ReviewOnly Ltd.'])];
         $mapping = $this->mapping();
         $this->runAll($mapping, false, 'manual');
-        /** @var SyncReview $review */
         $review = SyncReview::waiting(intval($mapping->id))->first();
-        $this->assertNotNull($review);
+        $this->assertInstanceOf(SyncReview::class, $review);
 
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
         // as ajax: a page of a refusal ends the process otherwise (the test would stop unseen)

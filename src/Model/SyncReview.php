@@ -84,8 +84,10 @@ class SyncReview extends Model
      */
     public static function waiting(int $mappingId)
     {
-        return static::query()->where('sync_mapping_id', $mappingId)->whereNull('resolved_at')
+        /** @var \Illuminate\Database\Eloquent\Collection<int, self> $reviews */
+        $reviews = static::query()->where('sync_mapping_id', $mappingId)->whereNull('resolved_at')
             ->orderByRaw('decision is not null')->orderBy('id')->get();
+        return $reviews;
     }
 
     /** Whether a choice is one this review offers (a candidate or NEW). */
@@ -95,7 +97,7 @@ class SyncReview extends Model
             return true;
         }
         foreach ((array) $this->candidates as $candidate) {
-            if (strval($candidate['id'] ?? '') === $choice) {
+            if (strval($candidate['id']) === $choice) {
                 return true;
             }
         }
