@@ -24,4 +24,6 @@ class MailKeyName extends EnumBase
     public const GUEST_INVITE = 'guest_invite';
     // a guest ends soon: to the user who invited them (ISS02980)
     public const GUEST_EXPIRING = 'guest_expiring';
+    /** a link to choose a password, for a person switched to a guest who signed in by SSO or LDAP only */
+    public const GUEST_PASSWORD = 'guest_password';
 }

@@ -56,8 +56,18 @@ class GuestDaily
             if (isset($last) && $last->greaterThanOrEqualTo($limit)) {
                 continue;
             }
+            // brought back or given a later end date since: counted from then
+            $extended = GuestSwitches::lastExtended(intval($profile->base_user_id));
+            if (isset($extended) && $extended->greaterThanOrEqualTo($limit)) {
+                continue;
+            }
             $profile->expires_at = $now;
             $profile->save();
+            // in the records, done by nobody (automatic)
+            $login = \Exceedone\Exment\Model\LoginUser::query()->find($profile->login_user_id);
+            if (isset($login)) {
+                GuestSwitches::recordEnd($login, null, null);
+            }
             // its OAuth tokens too: a token got before stops
             GuestPolicy::revokeOAuthTokens(intval($profile->base_user_id));
             \Log::info('[Guest] ended: no sign-in for ' . $days . ' days (user ' . $profile->base_user_id . ')');

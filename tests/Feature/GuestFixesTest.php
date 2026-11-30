@@ -1,0 +1,214 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Carbon\Carbon;
+use Exceedone\Exment\Model\GuestInvitation;
+use Exceedone\Exment\Model\GuestProfile;
+use Exceedone\Exment\Model\GuestSwitch;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Auth2factor\Auth2factorService;
+use Exceedone\Exment\Services\Auth2factor\Providers\Email;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Guest\GuestDaily;
+use Exceedone\Exment\Services\Guest\GuestInvitations;
+use Exceedone\Exment\Services\Guest\GuestPolicy;
+use Exceedone\Exment\Services\Guest\GuestRules;
+use Exceedone\Exment\Services\Guest\GuestSwitches;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Support\Facades\Notification;
+
+/**
+ * Guests, the gaps found while writing the manual (ISS02980): a guest's end date made later, and
+ * an ended guest brought back (a reason, in the records; not ended again the next night); the
+ * records on the page; the page in the menu; a person who signed in only by SSO or LDAP gets a link
+ * to choose a password when switched to a guest; a guest always gets a code by mail.
+ */
+class GuestFixesTest extends FeatureTestBase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        config(['exment.throttle' => false, 'exment.guest_max' => null]);
+        System::features([GuestPolicy::FEATURE => ['enabled' => true]]);
+        System::guest_policy([]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+        Notification::fake();
+        $this->be($this->admin());
+    }
+
+    protected function tearDown(): void
+    {
+        System::guest_policy([]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+        parent::tearDown();
+    }
+
+    protected function admin(): LoginUser
+    {
+        return LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+    }
+
+    protected function guest(string $email): LoginUser
+    {
+        [$invitation] = GuestInvitations::invite($email, 'Partner Co.', null, null, intval($this->admin()->base_user_id), false);
+        return GuestInvitations::accept($invitation, 'Guest ' . $email, 'Guest-pass-1234');
+    }
+
+    public function testTheEndDateMadeLaterAndAGuestBroughtBack(): void
+    {
+        $login = $this->guest('later@partner.invalid');
+        $adminId = intval($this->admin()->base_user_id);
+        GuestProfile::query()->where('login_user_id', $login->id)->update(['expires_at' => Carbon::now()->addDays(3), 'expiry_warned_at' => Carbon::now()]);
+
+        // a reason is needed; a date in the past is refused
+        foreach ([[Carbon::now()->addDays(30), ' '], [Carbon::now()->subDay(), 'more work']] as [$until, $reason]) {
+            try {
+                GuestSwitches::extend($login, $until, $reason, $adminId);
+                $this->fail('refused');
+            } catch (\InvalidArgumentException $e) {
+                $this->assertNotSame('', $e->getMessage());
+            }
+        }
+
+        $switch = GuestSwitches::extend($login, Carbon::now()->addDays(60), 'The project goes on', $adminId);
+        $profile = GuestProfile::query()->where('login_user_id', $login->id)->firstOrFail();
+        $this->assertSame(Carbon::now()->addDays(60)->toDateString(), $profile->expires_at->toDateString());
+        // told again before the new end
+        $this->assertNull($profile->expiry_warned_at);
+        $this->assertSame(GuestSwitch::EXTEND, $switch->direction);
+        $this->assertFalse($switch->changes['back']);
+
+        // ended now (in the records), then brought back
+        GuestInvitations::end($login, $adminId);
+        $this->assertTrue(GuestPolicy::profileOf($login->refresh())->isExpired());
+        $this->assertSame(1, GuestSwitch::query()->where('login_user_id', $login->id)->where('direction', GuestSwitch::END)->count());
+        $back = GuestSwitches::extend($login, Carbon::now()->addDays(10), 'Back for the audit', $adminId);
+        $this->assertTrue($back->changes['back']);
+        $this->assertFalse(GuestPolicy::profileOf($login->refresh())->isExpired());
+        $this->assertTrue(GuestRules::loginAllowed($login));
+
+        // not a guest: refused
+        $this->expectException(\InvalidArgumentException::class);
+        GuestSwitches::extend($this->admin(), Carbon::now()->addDays(10), 'no', $adminId);
+    }
+
+    public function testAGuestBroughtBackIsNotEndedAgainTheNextNight(): void
+    {
+        System::guest_policy(['idle_days' => 30]);
+        System::clearCache();
+        $login = $this->guest('idle@partner.invalid');
+        // made long ago and never signed in: ended by the night (in the records, by nobody)
+        GuestProfile::query()->where('login_user_id', $login->id)->update(['created_at' => Carbon::now()->subDays(60)]);
+        $this->assertSame(1, GuestDaily::stopIdle(Carbon::now()));
+        $ended = GuestSwitch::query()->where('login_user_id', $login->id)->where('direction', GuestSwitch::END)->firstOrFail();
+        $this->assertNull($ended->switched_user_id);
+
+        // brought back: the idle days count from then
+        GuestSwitches::extend($login, Carbon::now()->addDays(20), 'Back', intval($this->admin()->base_user_id));
+        $this->assertSame(0, GuestDaily::stopIdle(Carbon::now()));
+        $this->assertFalse(GuestPolicy::profileOf($login->refresh())->isExpired());
+    }
+
+    public function testThePageExtendsAndShowsTheRecords(): void
+    {
+        $login = $this->guest('page@partner.invalid');
+        $this->post(admin_urls('guests', $login->id, 'extend'), ['guest_until' => Carbon::now()->addDays(40)->toDateString(), 'reason' => 'Longer contract'])
+            ->assertRedirect();
+        $this->assertSame(Carbon::now()->addDays(40)->toDateString(), GuestPolicy::profileOf($login->refresh())->expires_at->toDateString());
+        // a reason is needed
+        $this->post(admin_urls('guests', $login->id, 'extend'), ['guest_until' => Carbon::now()->addDays(50)->toDateString(), 'reason' => ''])
+            ->assertSessionHasErrors('reason');
+
+        $guests = $this->get(admin_url('guests'))->assertOk()->getContent();
+        $this->assertStringContainsString('data-guest-extend="' . $login->id . '"', strval($guests));
+        $this->assertStringNotContainsString(strval(exmtrans('guest.records.help')), strval($guests));
+        $records = $this->get(admin_url('guests') . '?tab=records')->assertOk()->getContent();
+        $this->assertStringContainsString('data-direction="extend"', strval($records));
+        $this->assertStringContainsString('Longer contract', strval($records));
+    }
+
+    public function testThePageIsInTheMenuWhileTheFeatureIsOn(): void
+    {
+        $definition = Features::definitions()[GuestPolicy::FEATURE] ?? null;
+        $this->assertNotNull($definition);
+        $this->assertSame('guests', array_get($definition, 'menu'));
+        $this->assertSame('guest', array_get($definition, 'manual'));
+        $this->assertSame('guests', array_get(\Exceedone\Exment\Model\Define::MENU_SYSTEM_DEFINITION, 'guests.uri'));
+        // the migration puts it under the admin menu, once
+        $migration = require dirname(__DIR__, 2) . '/database/migrations/2027_01_18_000001_add_guests_menu_under_admin.php';
+        $migration->up();
+        $migration->up();
+        $table = config('admin.database.menu_table', 'admin_menu');
+        if (\DB::table($table)->where('menu_name', 'admin')->where('menu_type', 'parent_node')->exists()) {
+            $this->assertSame(1, \DB::table($table)->where('menu_type', 'system')->where('menu_name', 'guests')->count());
+        }
+    }
+
+    public function testAPersonOfSsoOnlyGetsALinkToChooseAPassword(): void
+    {
+        $login = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $userId = intval($login->base_user_id);
+        // signs in only by SSO
+        LoginUser::query()->where('base_user_id', $userId)->update(['login_provider' => 'test_saml', 'login_type' => 'saml']);
+        $this->assertTrue(GuestSwitches::withoutPassword($userId));
+        $form = $this->get(admin_url('guests/switch/to-guest') . '?user=' . urlencode(strval($login->base_user->getValue('email'))))->assertOk()->getContent();
+        $this->assertStringContainsString('id="guest-switch-password-link"', strval($form));
+
+        GuestSwitches::toGuest($login->refresh(), 'Now a contractor', null, [], null, intval($this->admin()->base_user_id));
+        /** @var GuestInvitation $link */
+        $link = GuestInvitation::query()->where('for_user_id', $userId)->firstOrFail();
+        $this->assertTrue($link->usable());
+        // not a guest to come: not counted against the limit
+        $this->assertSame(0, GuestInvitation::query()->whereNull('for_user_id')->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', Carbon::now())->count() - GuestRules::waitingInvitations());
+
+        // the link: only the password; a login with a password of Exment, a guest with the same end
+        $token = 'ab' . str_repeat('cd', 19);
+        GuestInvitation::query()->whereKey($link->id)->update(['token_hash' => GuestInvitations::hash($token)]);
+        $page = $this->get(GuestInvitations::url($token))->assertOk()->getContent();
+        $this->assertStringNotContainsString('name="user_name"', strval($page));
+        $this->post(GuestInvitations::url($token), ['password' => 'Guest-pass-5678', 'password_confirmation' => 'Guest-pass-5678', 'terms' => '1'])->assertRedirect();
+        /** @var LoginUser $pure */
+        $pure = LoginUser::query()->where('base_user_id', $userId)->whereNull('login_provider')->firstOrFail();
+        $this->assertTrue(GuestPolicy::is($pure));
+        $this->assertTrue(GuestRules::loginAllowed($pure));
+        $profiles = GuestProfile::query()->where('base_user_id', $userId)->get();
+        $this->assertSame(1, $profiles->pluck('expires_at')->map(fn ($at) => $at->toDateString())->unique()->count());
+        $this->assertNotNull(GuestProfile::query()->where('login_user_id', $pure->id)->value('terms_accepted_at'));
+        $this->assertNull(GuestInvitations::find($token));
+    }
+
+    public function testAPersonOfSsoOnlyWithoutAMailIsNotSwitched(): void
+    {
+        $login = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $userId = intval($login->base_user_id);
+        LoginUser::query()->where('base_user_id', $userId)->update(['login_provider' => 'test_saml', 'login_type' => 'saml']);
+        $user = $login->base_user;
+        $user->setValue('email', null);
+        $user->saved_notify(false);
+        $user->save();
+        $this->expectException(\InvalidArgumentException::class);
+        GuestSwitches::toGuest($login->refresh(), 'Now a contractor', null, [], null, intval($this->admin()->base_user_id));
+    }
+
+    public function testAGuestGetsACodeByMailWhateverTheSiteUses(): void
+    {
+        System::login_2factor_provider('google');
+        System::clearCache();
+        $login = $this->guest('code@partner.invalid');
+        $this->be($login);
+        $this->assertInstanceOf(Email::class, Auth2factorService::getProvider());
+        // a user: as the site says
+        $this->be($this->admin());
+        $this->assertNotInstanceOf(Email::class, Auth2factorService::getProvider());
+    }
+}

@@ -32,12 +32,14 @@ class GuestInviteController extends Controller
     {
         $invitation = GuestPolicy::enabled() ? GuestInvitations::find($token) : null;
         if (!isset($invitation)) {
-            return view('exment::auth.guest_invite', static::loginPageData(['token' => null, 'email' => null, 'company' => null]));
+            return view('exment::auth.guest_invite', static::loginPageData(['token' => null, 'email' => null, 'company' => null, 'passwordOnly' => false]));
         }
         return view('exment::auth.guest_invite', static::loginPageData([
             'token' => $token,
             'email' => $invitation->email,
             'company' => $invitation->company,
+            // a person already a guest: only the password
+            'passwordOnly' => isset($invitation->for_user_id),
         ]));
     }
 
@@ -50,13 +52,17 @@ class GuestInviteController extends Controller
         if (!isset($invitation)) {
             return redirect()->to(GuestInvitations::url($token));
         }
-        $request->validate([
-            'user_name' => 'required|string|max:256',
+        $passwordOnly = isset($invitation->for_user_id);
+        $request->validate(($passwordOnly ? [] : ['user_name' => 'required|string|max:256']) + [
             'password' => get_password_rule(true, null),
             'terms' => 'accepted',
         ]);
         try {
-            GuestInvitations::accept($invitation, strval($request->get('user_name')), strval($request->get('password')));
+            if ($passwordOnly) {
+                GuestInvitations::acceptPassword($invitation, strval($request->get('password')));
+            } else {
+                GuestInvitations::accept($invitation, strval($request->get('user_name')), strval($request->get('password')));
+            }
         } catch (\InvalidArgumentException $e) {
             return redirect()->to(GuestInvitations::url($token))->withErrors(['user_name' => $e->getMessage()]);
         }

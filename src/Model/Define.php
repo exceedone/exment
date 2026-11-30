@@ -502,6 +502,11 @@ class Define
             'uri' => 'sync',
             'icon' => 'fa-refresh',
         ],
+        // the guests (ISS02980)
+        'guests' => [
+            'uri' => 'guests',
+            'icon' => 'fa-user-secret',
+        ],
         'maintenance' => [
             'uri' => 'maintenance',
             'icon' => 'fa-wrench',
@@ -772,6 +777,7 @@ class Define
         ['uri'=> 'security_check', 'help_uri'=> 'security_check'],
         ['uri'=> 'scheduled_jobs', 'help_uri'=> 'scheduled_jobs'],
         ['uri'=> 'sync', 'help_uri'=> 'sync'],
+        ['uri'=> 'guests', 'help_uri'=> 'guest'],
         ['uri'=> 'log_management', 'help_uri'=> 'log_management'],
         ['uri'=> 'feature', 'help_uri'=> 'feature'],
         ['uri'=> 'maintenance', 'help_uri'=> 'maintenance'],
