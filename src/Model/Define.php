@@ -289,6 +289,8 @@ class Define
         // what the logs keep of personal data (part 4)
         'log_store_input' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'log_ip_mode' => ['default' => 'keep', 'group' => 'log_management'],
+        // the alerts of the logs (ISS00150): Services\LogManagement\LogAlerts::settings
+        'log_alerts' => ['type' => 'json', 'default' => []],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'mail_log_no_body' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         // the log of the browsers (ISS02904): the pages opened too, the days kept
