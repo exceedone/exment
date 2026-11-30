@@ -66,7 +66,7 @@ class FakeReviewConnector implements SyncConnector, SyncWriter
 
     public function fields(SyncConnection $connection, string $object): array
     {
-        return ['title' => 'Title'];
+        return [];
     }
 
     public function changes(SyncConnection $connection, string $object, ?string $cursor, int $limit): ChangesPage
@@ -295,7 +295,9 @@ class SyncReviewTest extends FeatureTestBase
         $this->assertNotNull($review);
 
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
-        $this->post(admin_urls('sync', 'mappings', $mapping->id, 'reviews'), ['decision' => [$review->id => strval($acme->id)]], ['X-Requested-With' => 'XMLHttpRequest'])
+        // as ajax: a page of a refusal ends the process otherwise (the test would stop unseen)
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->post(admin_urls('sync', 'mappings', $mapping->id, 'reviews'), ['decision' => [$review->id => strval($acme->id)]])
             ->assertStatus(403);
         $this->assertNull($review->fresh()->decision);
 
