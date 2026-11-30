@@ -38,7 +38,7 @@ class CustomViewColumn extends ModelBase
 
     /**
      * The name in the language of the user, when one is given for it (a view of a template:
-     * TemplateViewNames): the stored name otherwise, and always on the pages and in the code that
+     * TemplateNames): the stored name otherwise, and always on the pages and in the code that
      * edit or export it (NameLocales).
      *
      * @param mixed $value the stored name

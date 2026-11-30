@@ -98,7 +98,7 @@ class SalesFeatureTest extends FeatureTestBase
     /**
      * The names of the columns of the summaries of the pack ("件数", "見込み金額": the headers and
      * the axes of the dashboard) in the language of the reader: given on the import, and given to
-     * a site that imported the pack before (TemplateViewNames), not to a name the site changed.
+     * a site that imported the pack before (TemplateNames), not to a name the site changed.
      */
     public function testTheNamesOfTheSummariesInTheLanguageOfTheReader(): void
     {
@@ -133,12 +133,41 @@ class SalesFeatureTest extends FeatureTestBase
             }
             \DB::table($amount->getTable())->where('id', $amount->id)->update(['view_column_name' => '見込み（税抜）']);
             $dir = exment_package_path('templates/sales_pack');
-            $this->assertGreaterThanOrEqual(1, \Exceedone\Exment\Services\TemplateImportExport\TemplateViewNames::apply($dir));
+            $this->assertGreaterThanOrEqual(1, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
             [$count, $amount] = [$summaries()[0], $summaries()[1]];
             $this->assertSame('Deals', $count->options['name_locale_en'] ?? null);
             $this->assertArrayNotHasKey('name_locale_en', (array) $amount->options);
             // again: nothing more
-            $this->assertSame(0, \Exceedone\Exment\Services\TemplateImportExport\TemplateViewNames::apply($dir));
+            $this->assertSame(0, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
+
+            // the description of a table and the choices of a column, the same way
+            $deal = fn () => CustomTable::query()->where('table_name', 'sales_deal')->firstOrFail();
+            $stage = fn () => CustomColumn::query()->where('custom_table_id', $deal()->id)->where('column_name', 'stage')->firstOrFail();
+            $this->assertSame('Follow each deal by stage and expected amount.', $deal()->options['description_locale_en'] ?? null);
+            app()->setLocale('en');
+            \Exceedone\Exment\Services\NameLocales::reset();
+            $this->assertSame('Follow each deal by stage and expected amount.', $deal()->description);
+            $this->assertSame('Lead', $stage()->createSelectOptions()['lead'] ?? null);
+            app()->setLocale('ja');
+            \Exceedone\Exment\Services\NameLocales::reset();
+            $this->assertSame('問い合わせ', $stage()->createSelectOptions()['lead'] ?? null);
+            // a site that imported the pack before: the description and the choices get them too;
+            // choices the site changed do not
+            $strip = function ($model) {
+                $options = array_filter((array) $model->options, fn ($k) => !preg_match('/_locale_/', strval($k)), ARRAY_FILTER_USE_KEY);
+                \DB::table($model->getTable())->where('id', $model->id)->update(['options' => json_encode($options, JSON_UNESCAPED_UNICODE)]);
+            };
+            $strip($deal());
+            $strip($stage());
+            $this->assertGreaterThanOrEqual(2, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
+            $this->assertSame('Follow each deal by stage and expected amount.', $deal()->options['description_locale_en'] ?? null);
+            $this->assertStringStartsWith('lead,Lead', strval($stage()->options['select_item_valtext_locale_en'] ?? ''));
+            $strip($stage());
+            $changed = $stage()->options;
+            $changed['select_item_valtext'] = "lead,見込み\nproposal,提案\nquote,見積\nwon,受注\nlost,失注";
+            \DB::table('custom_columns')->where('id', $stage()->id)->update(['options' => json_encode($changed, JSON_UNESCAPED_UNICODE)]);
+            \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir);
+            $this->assertArrayNotHasKey('select_item_valtext_locale_en', (array) $stage()->options);
         } finally {
             app()->setLocale($before);
             \Exceedone\Exment\Services\NameLocales::reset();

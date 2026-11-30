@@ -96,6 +96,19 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         $options = $this->getAttributeValue('options');
         return \Exceedone\Exment\Services\NameLocales::pick(is_array($options) ? $options : null, $value);
     }
+
+    /**
+     * The description in the language of the user, when a template gave it (TemplateNames): the
+     * stored one otherwise, and always on the pages and in the code that edit or export it.
+     *
+     * @param mixed $value the stored description
+     * @return mixed
+     */
+    public function getDescriptionAttribute($value)
+    {
+        $options = $this->getAttributeValue('options');
+        return \Exceedone\Exment\Services\NameLocales::pickField(is_array($options) ? $options : null, 'description', $value);
+    }
     protected $guarded = ['id', 'suuid', 'system_flg'];
 
 

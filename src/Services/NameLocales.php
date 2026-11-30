@@ -104,6 +104,32 @@ class NameLocales
     }
 
     /**
+     * The key in the options of another field in one language: description_locale_<locale>,
+     * select_item_valtext_locale_<locale> (the templates give them: TemplateImporter, TemplateNames).
+     */
+    public static function fieldKey(string $field, string $locale): string
+    {
+        return $field . '_locale_' . $locale;
+    }
+
+    /**
+     * Another field in the language of the page: the one of the options, or the stored one.
+     *
+     * @param array<string, mixed>|null $options
+     * @param mixed $stored
+     * @return mixed
+     */
+    public static function pickField(?array $options, string $field, $stored, ?string $locale = null)
+    {
+        if (!static::active() || empty($options)) {
+            return $stored;
+        }
+        $locale = $locale ?? strval(app()->getLocale());
+        $value = $options[static::fieldKey($field, $locale)] ?? null;
+        return is_string($value) && trim($value) !== '' ? $value : $stored;
+    }
+
+    /**
      * The names of the languages an object has: locale => name (for the API).
      *
      * @param array<string, mixed>|null $options
