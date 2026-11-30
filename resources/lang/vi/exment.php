@@ -5588,7 +5588,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'data_sync_help' => 'Liên tục nhập dữ liệu của dịch vụ khác (kintone, Backlog...) vào bảng Exment, dùng cả khi chuyển sang Exment. Phần của từng dịch vụ được thêm bằng plugin (connector). Chỉ quản trị viên hệ thống.',
             'api_members' => 'API thành viên của tổ chức và nhóm vai trò',
             'api_members_help' => 'Đọc và thay đổi người dùng của tổ chức và người dùng, tổ chức của nhóm vai trò bằng API. Chỉ quản trị viên hệ thống và người có quyền quản lý nhóm vai trò. Nhóm vai trò có quyền hệ thống chỉ quản trị viên hệ thống mới thay đổi được.',
-            'document_layout' => 'Bố cục chứng từ (không cần mẫu)',
+            'document_layout' => 'Bố cục chứng từ',
             'document_layout_help' => 'Tạo báo giá, hóa đơn, phiếu giao hàng, biên lai và các chứng từ khác thành PDF từ bố cục được đặt trên màn hình, không cần mẫu Excel hay PDF và không cần dịch vụ bên ngoài. Bố cục chỉ là dữ liệu (các khối cố định và các cột chúng hiển thị): không chạy mã nào. Khi tắt, không thể lưu hay thay đổi bố cục và đơn vị phát hành (dữ liệu đã lưu vẫn được giữ).',
             'api_rate_raise' => 'Tạm thời nâng giới hạn API',
             'api_rate_raise_help' => 'Cho một người dùng hoặc API client gọi API nhiều lần hơn mỗi phút cho đến một thời điểm, khi nhập hoặc chuyển dữ liệu. Hết hạn thì quay về giới hạn cũ. Chỉ quản trị viên hệ thống dùng được.',

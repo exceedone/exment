@@ -167,6 +167,55 @@ class DocumentIssuerPageTest extends FeatureTestBase
         $this->assertNull(ExmentFile::query()->where('uuid', $seal->uuid)->first());
     }
 
+    /**
+     * A site of the release candidates of 7.3.0 kept the files of its issuer as '7', the type that
+     * Exment SaaS uses for its own files: the migration makes only those of the issuer '8'.
+     */
+    public function testTheFilesOfTheIssuerOfAReleaseCandidateBecomeTheirType(): void
+    {
+        $this->post(admin_url('document_issuer'), $this->values([
+            'seal' => UploadedFile::fake()->image('seal.png', 60, 60),
+            'logo' => UploadedFile::fake()->image('logo.jpg', 120, 40),
+        ]))->assertRedirect(admin_url('document_issuer'));
+        $issuer = DocumentIssuer::findByCode(null);
+        $this->assertNotNull($issuer);
+        $seal = $issuer->sealFile();
+        $logo = $issuer->logoFile();
+        $this->assertNotNull($seal);
+        $this->assertNotNull($logo);
+        $this->assertSame('8', FileType::DOCUMENT_ISSUER);
+
+        // as on a site of the release candidates, and a file of Exment SaaS of the type '7'
+        ExmentFile::query()->whereIn('uuid', [$seal->uuid, $logo->uuid])->update(['file_type' => '7']);
+        $add = function (string $dir, string $name): string {
+            $uuid = (string)\Illuminate\Support\Str::uuid();
+            \DB::table('files')->insert([
+                'uuid' => $uuid, 'file_type' => '7', 'local_dirname' => $dir, 'local_filename' => $name, 'filename' => $name,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            return $uuid;
+        };
+        $other = $add('ai_ocr', 'scan.pdf');
+        // a file of the type '7' in the folder of the issuers, but of no issuer: left too
+        $stray = $add('document_issuer', 'stray.png');
+
+        $migration = require __DIR__ . '/../../database/migrations/2026_12_19_000000_document_issuer_file_type.php';
+        $migration->up();
+        // again: nothing more
+        $migration->up();
+
+        $type = fn ($uuid) => (string)ExmentFile::query()->where('uuid', $uuid)->value('file_type');
+        $this->assertSame(FileType::DOCUMENT_ISSUER, $type($seal->uuid));
+        $this->assertSame(FileType::DOCUMENT_ISSUER, $type($logo->uuid));
+        $this->assertSame('7', $type($other));
+        $this->assertSame('7', $type($stray));
+
+        // the seal is still the issuer's: a system administrator opens it, a user does not
+        $this->get(admin_urls('files', $seal->uuid))->assertStatus(200);
+        $this->asUser(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->get(admin_urls('files', $seal->uuid))->assertStatus(403);
+    }
+
     public function testOnlyTheSystemAdministratorsWhileTheFeatureIsUsed(): void
     {
         $this->asUser(TestDefine::TESTDATA_USER_LOGINID_USER1);
