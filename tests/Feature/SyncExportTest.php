@@ -32,6 +32,17 @@ class FakeExportConnector implements SyncConnector, SyncExporter
     /** @var array<string, array<string, mixed>> the service: id => values */
     public static array $remote = [];
 
+    /**
+     * The items of the "service" now (read again each time: an export changes them).
+     *
+     * @phpstan-impure
+     * @return array<string, array<string, mixed>>
+     */
+    public static function remote(): array
+    {
+        return static::$remote;
+    }
+
     /** @var array<int, string> what export() did: "create x1", "update x1" */
     public static array $did = [];
 
@@ -216,7 +227,7 @@ class SyncExportTest extends FeatureTestBase
         $this->assertStringContainsString('id="sync-export"', $page);
         $this->assertStringContainsString('ExportNote one', $page);
         $this->assertStringContainsString('data-sync-export-send', $page);
-        $this->assertSame([], FakeExportConnector::$remote);
+        $this->assertSame([], FakeExportConnector::remote());
         $this->assertSame(0, SyncLink::query()->where('sync_mapping_id', $mapping->id)->count());
 
         // sent: made once, the id in the service kept
@@ -245,8 +256,8 @@ class SyncExportTest extends FeatureTestBase
         $this->assertStringContainsString('https://fake.invalid/x1', $page);
         $this->post($this->url($mapping, $record))->assertRedirect($back);
         $this->assertSame(['create x1', 'update x1'], FakeExportConnector::$did);
-        $this->assertCount(1, FakeExportConnector::$remote);
-        $this->assertSame(['x1' => 'ExportNote one, changed'], array_map(fn ($values) => $values['title'] ?? null, FakeExportConnector::$remote));
+        $this->assertCount(1, FakeExportConnector::remote());
+        $this->assertSame(['x1' => 'ExportNote one, changed'], array_map(fn ($values) => $values['title'] ?? null, FakeExportConnector::remote()));
         $this->assertSame(1, SyncLink::query()->where('sync_mapping_id', $mapping->id)->count());
 
         // the import of the same item: no new record, the record linked
