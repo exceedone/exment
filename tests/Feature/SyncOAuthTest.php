@@ -232,6 +232,8 @@ class SyncOAuthTest extends FeatureTestBase
     {
         $connection = $this->connection();
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
+        // as ajax: a page of a refusal ends the process otherwise (the test would stop unseen)
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
         $this->get(admin_urls('sync', 'connections', $connection->id, 'oauth'))->assertStatus(403);
         $this->get(admin_urls('sync', 'oauth', 'callback', 'fakeoauth') . '?code=a&state=b')->assertStatus(403);
 
