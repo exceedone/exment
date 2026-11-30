@@ -573,9 +573,7 @@ class FeaturePacks
                 static::addNotice('formula:' . $name);
                 continue;
             }
-            $options = (array) $column->options;
-            unset($options['calc_formula']);
-            $column->options = $options;
+            $column->forgetOption('calc_formula');
             $column->save();
             $removed[] = $name;
         }
