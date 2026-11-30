@@ -7516,6 +7516,7 @@ Para mantenerlo, amplíe la fecha de fin en la página "Invitados".',
         ],
     ],
     'access_review' => [
+        'stop_needs_inactivity' => 'Para detener la cuenta, active "Revisión de cuentas no usadas" en la gestión de funciones (una cuenta detenida se recupera en esa página).',
         'header' => 'Revisión de permisos',
         'description' => 'Revise periódicamente los usuarios y sus permisos, y guarde los resultados.',
         'start_title' => 'Iniciar una revisión',

@@ -7516,6 +7516,7 @@ Um ihn zu behalten, verlängern Sie das Enddatum auf der Seite „Gäste“.',
         ],
     ],
     'access_review' => [
+        'stop_needs_inactivity' => 'Um das Konto zu sperren, aktivieren Sie in der Funktionsverwaltung "Überprüfung nicht genutzter Konten" (ein gesperrtes Konto wird auf dieser Seite wiederhergestellt).',
         'header' => 'Überprüfung der Berechtigungen',
         'description' => 'Überprüfen Sie Benutzer und Berechtigungen regelmäßig und halten Sie die Ergebnisse fest.',
         'start_title' => 'Überprüfung starten',

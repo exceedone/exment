@@ -7516,6 +7516,7 @@ IP 地址: :ip
         ],
     ],
     'access_review' => [
+        'stop_needs_inactivity' => '要停用账户，请在功能管理中启用“未使用账户的审查”（停用的账户在该页面恢复）。',
         'header' => '权限审查',
         'description' => '定期审查用户和权限，并记录结果。',
         'start_title' => '开始审查',
