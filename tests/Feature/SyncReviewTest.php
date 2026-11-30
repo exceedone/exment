@@ -61,7 +61,7 @@ class FakeReviewConnector implements SyncConnector, SyncWriter
 
     public function objects(SyncConnection $connection): array
     {
-        return ['contacts' => 'Contacts'];
+        return [new xceedonexmentServicesSyncRemoteObject('contacts', 'Contacts')];
     }
 
     public function fields(SyncConnection $connection, string $object): array
