@@ -183,6 +183,33 @@ class GuestPolicyTest extends FeatureTestBase
         $this->assertSame(0, Dashboard::query()->where('dashboard_type', DashboardType::SYSTEM)->count());
     }
 
+    public function testAGuestIsAPersonALoginMadeLaterBySsoTooAndItIsRefused(): void
+    {
+        $guest = $this->guest(Carbon::now()->addDays(30));
+        // the person signs in by SSO for the first time: a new login of the same person
+        $sso = new LoginUser();
+        $sso->base_user_id = $guest->base_user_id;
+        $sso->login_provider = 'test_saml';
+        $sso->login_type = 'saml';
+        $sso->password = 'x-' . uniqid();
+        $sso->save();
+        $sso = $this->user($sso->id);
+        System::clearRequestSession();
+        // a guest (taken from the person), with the profile of the person: its end date holds
+        $this->assertSame(GuestPolicy::GUEST, $sso->user_type);
+        $this->assertTrue(GuestPolicy::is($sso));
+        $this->assertNotNull(GuestPolicy::profileOf($sso));
+        GuestProfile::query()->where('base_user_id', $guest->base_user_id)->update(['expires_at' => Carbon::now()->subDay()]);
+        System::clearRequestSession();
+        $this->assertFalse(GuestPolicy::mayEnter($sso));
+
+        // a login row without the mark (made before): a guest by the person all the same
+        \DB::table('login_users')->where('id', $sso->id)->update(['user_type' => GuestPolicy::USER]);
+        System::clearRequestSession();
+        $this->assertTrue(GuestPolicy::is($this->user($sso->id)));
+        $this->assertFalse(GuestPolicy::mayEnter($this->user($sso->id)));
+    }
+
     public function testAGuestCannotSignInWhileOffOrAfterItsEnd(): void
     {
         $guest = $this->guest();
