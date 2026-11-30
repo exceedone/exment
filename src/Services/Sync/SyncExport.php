@@ -61,7 +61,7 @@ class SyncExport
      */
     public static function run(SyncMapping $mapping, CustomValue $record, bool $dry, ?int $userId = null): SyncExportResult
     {
-        if (intval($record->custom_table_id ?? $record->getCustomTable()->id) !== intval($mapping->custom_table_id)) {
+        if (intval(optional($record->custom_table)->id) !== intval($mapping->custom_table_id)) {
             throw new SyncException(strval(exmtrans('sync.export.not_possible')));
         }
         [$exporter, $why] = static::exporter($mapping);
