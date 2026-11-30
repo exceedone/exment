@@ -4,8 +4,8 @@
     $texts = [
         'no_token' => exmtrans('backup.run.screen.restoring_no_token'),
         'signin_again' => exmtrans('backup.run.screen.signin_again'),
-        'key_warning' => exmtrans('backup.run.screen.key_warning'),
-        'key_warning_more' => exmtrans('backup.run.screen.key_warning_more'),
+        // joined here: a JSON string (a line break inside a quoted string of the script would stop it)
+        'key_warning' => exmtrans('backup.run.screen.key_warning') . "\n" . exmtrans('backup.run.screen.key_warning_more'),
         'statuses' => collect(\Exceedone\Exment\Model\BackupRun::STATUSES)->mapWithKeys(fn ($status) => [$status => exmtrans("backup.run.statuses.{$status}")])->all(),
         'reasons' => [
             'warning' => exmtrans('backup.run.screen.reasons.warning'),
@@ -78,8 +78,7 @@
             // finished with a warning: what it is, plainly (some values may not be read)
             var warning = document.getElementById('warning');
             if (run && run.key_warning) {
-                warning.textContent = texts.key_warning + '
-' + texts.key_warning_more;
+                warning.textContent = texts.key_warning;
                 warning.hidden = false;
             }
             login.hidden = false;

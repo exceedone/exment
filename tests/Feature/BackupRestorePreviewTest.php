@@ -144,14 +144,62 @@ class BackupRestorePreviewTest extends FeatureTestBase
         $this->assertStringContainsString(strval(exmtrans('backup.run.screen.key_warning')), strval($run->message));
         $this->assertStringContainsString(strval(exmtrans('backup.message.restore_app_key_differs')), strval($run->message));
         // the end of the state (read without a session): yes or no only, never the names
-        $state = BackupRuns::endedStateFields(['status' => $run->status, 'message' => $run->message, 'progress' => 100]);
+        $file = BackupRuns::readStatusFile($run->uuid);
+        $this->assertNotNull($file);
+        $state = BackupRuns::endedStateFields($file);
         $this->assertTrue($state['key_warning']);
         $this->assertSame(['status', 'progress', 'key_warning'], array_keys($state));
-        $this->assertFalse(BackupRuns::endedStateFields(['status' => BackupRun::STATUS_WARNING, 'message' => 'a folder not copied'])['key_warning']);
-        // the end screen shows it
-        $this->assertStringContainsString('id="warning"', view('exment::backup.restoring_run', [
+        // another warning (a folder not copied): not this one, in any language
+        $this->assertFalse(BackupRuns::endedStateFields(['status' => BackupRun::STATUS_WARNING, 'message' => strval(exmtrans('backup.run.screen.key_warning'))])['key_warning']);
+        // the end screen shows it, and its script is valid JavaScript
+        $html = view('exment::backup.restoring_run', [
             'progress' => 100, 'stageLabel' => '', 'loginUrl' => '#', 'uuid' => $run->uuid, 'stateUrl' => '#',
-        ])->render());
+        ])->render();
+        $this->assertStringContainsString('id="warning"', $html);
+        $this->assertScriptsAreValid($html);
+    }
+
+    /**
+     * Every inline script of a page: "node --check" when node is there; else at least no line break
+     * inside a quoted string (the error that stops a whole script).
+     */
+    protected function assertScriptsAreValid(string $html): void
+    {
+        preg_match_all('#<script>(.*?)</script>#s', $html, $m);
+        $this->assertNotEmpty($m[1]);
+        foreach ($m[1] as $script) {
+            $node = trim(strval(@shell_exec('command -v node 2>/dev/null')));
+            if ($node !== '') {
+                $file = tempnam(sys_get_temp_dir(), 'exm-js') . '.js';
+                file_put_contents($file, $script);
+                exec(escapeshellarg($node) . ' --check ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+                @unlink($file);
+                $this->assertSame(0, $code, implode("\n", $out));
+                continue;
+            }
+            $quote = null;
+            $len = strlen($script);
+            for ($i = 0; $i < $len; $i++) {
+                $c = $script[$i];
+                if ($quote === null) {
+                    if ($c === '/' && ($script[$i + 1] ?? '') === '/') {
+                        $i = strpos($script, "\n", $i) ?: $len;
+                    } elseif ($c === '/' && ($script[$i + 1] ?? '') === '*') {
+                        $i = (strpos($script, '*/', $i + 2) ?: $len) + 1;
+                    } elseif ($c === "'" || $c === '"') {
+                        $quote = $c;
+                    }
+                    continue;
+                }
+                if ($c === '\\') {
+                    $i++;
+                } elseif ($c === $quote) {
+                    $quote = null;
+                } elseif ($c === "\n") {
+                    $this->fail('a line break inside a string of the script: ' . substr($script, max(0, $i - 60), 80));
+                }
+            }
+        }
     }
 
     public function testAStageNotRunIsSkippedOnceTheRunEnded(): void

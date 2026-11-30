@@ -1646,6 +1646,8 @@ return [
                 'restore_command_note' => 'En este servidor, la restauración se ejecuta dentro de la solicitud de esta pantalla. En un sitio grande tarda mucho y la pantalla puede dejar de esperar (la restauración continúa). Para sitios grandes se recomienda el comando php artisan exment:restore en el servidor.',
                 'restoring_title' => 'Restauración en curso',
                 'restoring_text' => 'Hay una restauración en curso. Espere un momento. Esta página se recargará sola cuando termine.',
+                'key_warning' => 'Atención: la restauración ha terminado, pero es posible que algunos valores no se puedan leer (doble factor, contraseñas en la configuración, claves de conexiones...). Compruebe lo siguiente.',
+                'key_warning_more' => 'Después de iniciar sesión, abra esta restauración en el historial de "Copia de seguridad" para ver qué falta.',
                 'scope' => 'Qué incluir',
                 'scopes' => [
                     'all' => 'Según la configuración (todos los objetivos)',
