@@ -76,7 +76,7 @@ class SalesAmountsApiTest extends ApiTestBase
      */
     protected function freshControllers(): void
     {
-        foreach (app('router')->getRoutes() as $route) {
+        foreach (app('router')->getRoutes()->getRoutes() as $route) {
             $route->flushController();
         }
     }

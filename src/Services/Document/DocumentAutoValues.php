@@ -172,9 +172,6 @@ class DocumentAutoValues
             ->where('parent_id', $document->id)->where('parent_type', $table->table_name)
             ->orderBy('id')->get();
         foreach ($rows as $row) {
-            if (!$row instanceof CustomValue) {
-                continue;
-            }
             $amount = $row->getValue('amount');
             $rate = $row->getValue('tax_rate');
             if (static::isEmpty($amount)) {
