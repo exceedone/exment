@@ -16,6 +16,19 @@
                 <label class="checkbox-inline"><input type="checkbox" name="exclude_api" value="1" @if($settings['exclude_api']) checked @endif> {{ exmtrans('account_inactivity.exclude_api') }}</label>
                 <p class="help-block">{{ exmtrans('account_inactivity.last_admin_help') }}</p>
             </div></div>
+            <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('account_inactivity.leave_column') }}</label>
+                <div class="col-sm-3"><select class="form-control" name="leave_column">
+                    <option value="">{{ exmtrans('account_inactivity.leave_column_none') }}</option>
+                    @foreach($dateColumns as $columnName => $columnLabel)
+                    <option value="{{ $columnName }}" @if($settings['leave_column'] === $columnName) selected @endif>{{ $columnLabel }}</option>
+                    @endforeach
+                </select></div>
+                <div class="col-sm-3"><select class="form-control" name="leave_action">
+                    @foreach(\Exceedone\Exment\Services\AccountInactivity::LEAVE_ACTIONS as $action)
+                    <option value="{{ $action }}" @if($settings['leave_action'] === $action) selected @endif>{{ exmtrans('account_inactivity.leave_actions.' . $action) }}</option>
+                    @endforeach
+                </select></div>
+                <div class="col-sm-offset-3 col-sm-8"><p class="help-block">{{ exmtrans('account_inactivity.leave_help') }}</p></div></div>
             <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('account_inactivity.excluded_users') }}</label>
                 <div class="col-sm-6"><textarea class="form-control" name="excluded" rows="3" maxlength="4000" placeholder="{{ exmtrans('account_inactivity.user_placeholder') }}">{{ collect($settings['excluded_users'])->map(fn ($id) => isset($users[$id]) ? $users[$id]->getValue('user_code') : '')->filter()->implode("\n") }}</textarea></div></div>
         </div>
@@ -37,6 +50,26 @@
         <div class="box-footer"><button type="submit" class="btn btn-warning pull-right">{{ exmtrans('account_inactivity.suspend') }}</button></div>
     </form>
 </div>
+
+@if(count($leavers) > 0 || count($withoutOrganization) > 0)
+<div class="box box-warning" id="account-inactivity-attention">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('account_inactivity.attention') }}</h3></div>
+    <div class="box-body table-responsive">
+        <table class="table table-condensed">
+            <thead><tr><th>{{ exmtrans('account_inactivity.user') }}</th><th>{{ exmtrans('account_inactivity.why') }}</th></tr></thead>
+            <tbody>
+            @foreach($leavers as $userId => $date)
+                <tr data-account-leaver="{{ $userId }}"><td>{{ $name($userId) }}</td><td>{{ exmtrans('account_inactivity.left_on', ['date' => $date]) }}</td></tr>
+            @endforeach
+            @foreach($withoutOrganization as $userId)
+                <tr data-account-no-org="{{ $userId }}"><td>{{ $name($userId) }}</td><td>{{ exmtrans('account_inactivity.no_organization') }}</td></tr>
+            @endforeach
+            </tbody>
+        </table>
+        <p class="help-block">{{ exmtrans('account_inactivity.attention_help') }}</p>
+    </div>
+</div>
+@endif
 
 <div class="box box-default" id="account-inactivity-list">
     <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('account_inactivity.list') }}</h3></div>

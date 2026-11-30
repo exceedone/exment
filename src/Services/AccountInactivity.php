@@ -36,12 +36,18 @@ class AccountInactivity
         'exclude_admins' => true,
         'exclude_api' => true,
         'excluded_users' => [],
+        // the leaving date (ISS00151, stage 3): a date column of the users; what to do when it has
+        // passed: none, list (shown on the page), stop
+        'leave_column' => null,
+        'leave_action' => 'list',
     ];
+
+    public const LEAVE_ACTIONS = ['none', 'list', 'stop'];
 
     /**
      * The settings (System "account_inactivity").
      *
-     * @return array{warn_days: int, stop_days: int, exclude_admins: bool, exclude_api: bool, excluded_users: array<int, int>}
+     * @return array{warn_days: int, stop_days: int, exclude_admins: bool, exclude_api: bool, excluded_users: array<int, int>, leave_column: string|null, leave_action: string}
      */
     public static function settings(): array
     {
@@ -54,7 +60,113 @@ class AccountInactivity
             'exclude_admins' => boolval($value['exclude_admins'] ?? static::DEFAULTS['exclude_admins']),
             'exclude_api' => boolval($value['exclude_api'] ?? static::DEFAULTS['exclude_api']),
             'excluded_users' => array_values(array_unique(array_map('intval', array_filter((array)($value['excluded_users'] ?? []), 'is_numeric')))),
+            'leave_column' => static::leaveColumnOf($value['leave_column'] ?? null),
+            'leave_action' => in_array($value['leave_action'] ?? null, static::LEAVE_ACTIONS, true) ? strval($value['leave_action']) : static::DEFAULTS['leave_action'],
         ];
+    }
+
+    /**
+     * The date columns of the users (the leaving date is one of them): column name => its name.
+     *
+     * @return array<string, string>
+     */
+    public static function dateColumns(): array
+    {
+        $table = CustomTable::getEloquent(SystemTableName::USER);
+        if (!isset($table)) {
+            return [];
+        }
+        $out = [];
+        foreach ($table->custom_columns as $column) {
+            if (in_array(strval($column->column_type), [\Exceedone\Exment\Enums\ColumnType::DATE, \Exceedone\Exment\Enums\ColumnType::DATETIME], true)) {
+                $out[strval($column->column_name)] = strval($column->column_view_name);
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * A column name of the setting, when it is a date column of the users.
+     *
+     * @param mixed $name
+     */
+    protected static function leaveColumnOf($name): ?string
+    {
+        return is_string($name) && $name !== '' && array_key_exists($name, static::dateColumns()) ? $name : null;
+    }
+
+    /**
+     * The people whose leaving date has passed and who may still sign in: base user id => the date.
+     *
+     * @return array<int, string>
+     */
+    public static function leavers(?Carbon $now = null): array
+    {
+        $column = static::settings()['leave_column'];
+        if (!isset($column) || !AccountSuspensions::columnsExist()) {
+            return [];
+        }
+        $today = ($now ?? Carbon::now())->toDateString();
+        $stopped = LoginUser::query()->whereNotNull('suspended_at')->pluck('base_user_id')->map(fn ($id) => intval($id))->all();
+        $out = [];
+        $users = getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->whereNotNull("value->{$column}")->get();
+        foreach ($users as $user) {
+            $date = $user->getValue($column);
+            $date = $date instanceof \DateTimeInterface ? Carbon::instance($date)->toDateString() : substr(strval($date), 0, 10);
+            if ($date === '' || $date > $today || in_array(intval($user->id), $stopped, true)) {
+                continue;
+            }
+            if (!LoginUser::query()->where('base_user_id', $user->id)->exists()) {
+                continue;
+            }
+            $out[intval($user->id)] = $date;
+        }
+        return $out;
+    }
+
+    /**
+     * The users in no organization (while the organizations are used): to look at (a person who
+     * left may have been taken out of the organizations only).
+     *
+     * @return array<int, int> base user ids
+     */
+    public static function withoutOrganization(): array
+    {
+        if (!boolval(System::organization_available())) {
+            return [];
+        }
+        $pivot = strval(\Exceedone\Exment\Model\CustomRelation::getRelationNameByTables(SystemTableName::ORGANIZATION, SystemTableName::USER));
+        $inOrgs = \DB::table($pivot)->distinct()->pluck('child_id')->map(fn ($id) => intval($id))->all();
+        $guests = GuestPolicy::guestUserIds();
+        return LoginUser::query()->whereNull('suspended_at')->pluck('base_user_id')->map(fn ($id) => intval($id))->unique()
+            ->reject(fn ($id) => in_array($id, $inOrgs, true) || in_array($id, $guests, true))->values()->all();
+    }
+
+    /**
+     * The leaving dates passed (the nightly care): stopped when the setting says so (the last
+     * system administrator never).
+     */
+    public static function runLeaving(?Carbon $now = null): int
+    {
+        $settings = static::settings();
+        if ($settings['leave_action'] !== 'stop') {
+            return 0;
+        }
+        $count = 0;
+        foreach (static::leavers($now) as $userId => $date) {
+            /** @var LoginUser|null $login */
+            $login = LoginUser::query()->where('base_user_id', $userId)->orderBy('id')->first();
+            if (!isset($login)) {
+                continue;
+            }
+            try {
+                AccountSuspensions::suspend($login, strval(exmtrans('account_inactivity.reason_left', ['date' => $date])), null);
+                $count++;
+            } catch (\InvalidArgumentException $e) {
+                \Log::warning('[AccountInactivity] not stopped at the leaving date (user ' . $userId . '): ' . $e->getMessage());
+            }
+        }
+        return $count;
     }
 
     /**
@@ -63,7 +175,11 @@ class AccountInactivity
     public static function save(array $values): void
     {
         $now = static::settings();
+        $leaveColumn = array_key_exists('leave_column', $values) ? static::leaveColumnOf($values['leave_column']) : $now['leave_column'];
+        $leaveAction = in_array($values['leave_action'] ?? null, static::LEAVE_ACTIONS, true) ? strval($values['leave_action']) : $now['leave_action'];
         System::account_inactivity([
+            'leave_column' => $leaveColumn,
+            'leave_action' => $leaveAction,
             'warn_days' => max(1, min(3650, intval($values['warn_days'] ?? $now['warn_days']))),
             'stop_days' => max(0, min(3650, intval($values['stop_days'] ?? $now['stop_days']))),
             'exclude_admins' => boolval($values['exclude_admins'] ?? $now['exclude_admins']),
@@ -80,11 +196,11 @@ class AccountInactivity
     /**
      * The nightly care.
      *
-     * @return array{warned: int, suspended: int, back: int}
+     * @return array{warned: int, suspended: int, back: int, left: int}
      */
     public static function run(?Carbon $now = null): array
     {
-        $result = ['warned' => 0, 'suspended' => 0, 'back' => 0];
+        $result = ['warned' => 0, 'suspended' => 0, 'back' => 0, 'left' => 0];
         if (!static::enabled()) {
             return $result;
         }
@@ -135,6 +251,8 @@ class AccountInactivity
         if (count($warnedNow) > 0) {
             static::tellAdministrators($warnedNow, $settings);
         }
+        // the leaving dates passed (stage 3)
+        $result['left'] = static::runLeaving($now);
         return $result;
     }
 

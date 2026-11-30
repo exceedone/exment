@@ -32,7 +32,7 @@ class AccountInactivityCommand extends Command
     public function handle(): int
     {
         $result = AccountInactivity::run();
-        $this->info("warned: {$result['warned']}, suspended: {$result['suspended']}, back: {$result['back']}");
+        $this->info("warned: {$result['warned']}, suspended: {$result['suspended']}, back: {$result['back']}, left: {$result['left']}");
         return 0;
     }
 }
