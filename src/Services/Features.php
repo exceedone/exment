@@ -271,6 +271,14 @@ class Features
             'manual' => 'log_management',
             'who' => false,
         ]);
+        // the upkeep of the database (ISS02989): its sizes, the statistics, compacting a table, on
+        // the tuning page; off until it is turned on; the system administrators only
+        $core[\Exceedone\Exment\Services\DbMaintenance\DbMaintenance::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.db_maintenance',
+            'description' => 'exment::exment.feature.features.db_maintenance_help',
+            'manual' => 'tuning',
+            'who' => false,
+        ]);
         // guests (ISS02980): people from outside who see only what is given to them by name; off
         // until it is turned on (a guest cannot sign in while it is off)
         $core[\Exceedone\Exment\Services\Guest\GuestPolicy::FEATURE] = static::definition([

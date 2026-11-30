@@ -210,8 +210,9 @@ class Permission
         if (in_array($endpoint, ['role', 'role_group']) && !System::permission_available()) {
             return false;
         }
-        // if api setting, check config
-        if (in_array($endpoint, ['api_setting']) && !System::api_available()) {
+        // if api setting, check config. Not in the menu; the page itself says that the API is off
+        // (ApiSettingController::callAction), so the permission of the page is checked as usual
+        if (in_array($endpoint, ['api_setting']) && !System::api_available() && $isMenu) {
             return false;
         }
 
