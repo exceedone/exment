@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Carbon\Carbon;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\SyncConnection;
 use Exceedone\Exment\Model\SyncLink;
@@ -9,6 +10,7 @@ use Exceedone\Exment\Model\SyncMapping;
 use Exceedone\Exment\Model\SyncRun;
 use Exceedone\Exment\Services\Sync\SyncConnectors;
 use Exceedone\Exment\Services\Sync\SyncEngine;
+use Exceedone\Exment\Services\Sync\SyncOAuth;
 use Exceedone\Exment\Services\Sync\SyncSecrets;
 use Exceedone\Exment\Services\Sync\RemoteField;
 use ExmentAdminCore\Admin\Layout\Content;
@@ -76,7 +78,8 @@ class SyncController extends AdminControllerBase
             return back()->withInput($request->except(array_map(fn ($field) => 'sync_' . $field . '_secret', array_keys($connector->secretFields()))));
         }
         $connection->name = $name;
-        $settings = [];
+        // what the OAuth flow wrote (oauth_connected_at, oauth_scopes) is not a field of the form: kept
+        $settings = array_filter((array) $connection->settings, fn ($key) => str_starts_with(strval($key), 'oauth_'), ARRAY_FILTER_USE_KEY);
         foreach (array_keys($connector->settingFields()) as $field) {
             $settings[$field] = trim(strval($request->get('settings_' . $field)));
         }
@@ -96,6 +99,104 @@ class SyncController extends AdminControllerBase
         $connection->save();
         admin_toastr(trans('admin.save_succeeded'));
         return redirect(admin_url('sync'));
+    }
+
+    /** The key of the OAuth state in the session. */
+    public const OAUTH_SESSION = 'exment_sync_oauth';
+
+    /** How long a state is good for (seconds). */
+    public const OAUTH_STATE_SECONDS = 600;
+
+    /**
+     * The address a service comes back to after the person allowed the app, for a connector:
+     * {site}/sync/oauth/callback/{key} (with the admin prefix of the site). The person registers
+     * it in the app of the service; the screen of the connection shows it.
+     */
+    public static function oauthCallbackUrl(string $connectorKey): string
+    {
+        return admin_urls('sync', 'oauth', 'callback', $connectorKey);
+    }
+
+    /**
+     * To the service, to allow the app: a random state kept in the session (with the connection,
+     * the connector and the time), checked when the service comes back.
+     */
+    public function oauthStart(Request $request, string $id): \Illuminate\Http\RedirectResponse
+    {
+        static::guard();
+        /** @var SyncConnection $connection */
+        $connection = SyncConnection::query()->findOrFail($id);
+        $connector = $connection->connectorInstance();
+        if (!$connector instanceof SyncOAuth) {
+            abort(404);
+        }
+        $offered = $connector->oauthScopes($connection);
+        $chosen = array_values(array_filter((array) $request->get('scopes', []), fn ($s) => is_string($s) && array_key_exists($s, $offered)));
+        if ($offered !== [] && $chosen === []) {
+            $chosen = [strval(array_key_first($offered))];
+        }
+        $state = bin2hex(random_bytes(20));
+        $request->session()->put(static::OAUTH_SESSION, [
+            'state' => $state,
+            'connection' => intval($connection->id),
+            'connector' => $connector->key(),
+            'scopes' => $chosen,
+            'at' => time(),
+        ]);
+        return redirect()->away($connector->oauthAuthorizeUrl($connection, static::oauthCallbackUrl($connector->key()), $state, $chosen));
+    }
+
+    /**
+     * Back from the service: the state checked (the same, for this connector, not older than
+     * OAUTH_STATE_SECONDS, used once), the code exchanged for the tokens, kept encrypted.
+     */
+    public function oauthCallback(Request $request, string $connector): \Illuminate\Http\RedirectResponse
+    {
+        static::guard();
+        $kept = $request->session()->pull(static::OAUTH_SESSION);
+        $state = strval($request->query('state', ''));
+        $valid = is_array($kept) && is_string($kept['state'] ?? null) && $state !== '' && hash_equals($kept['state'], $state)
+            && ($kept['connector'] ?? null) === $connector && time() - intval($kept['at'] ?? 0) <= static::OAUTH_STATE_SECONDS;
+        if (!$valid) {
+            admin_toastr(exmtrans('sync.oauth.bad_state'), 'error');
+            return redirect(admin_url('sync'));
+        }
+        /** @var SyncConnection|null $connection */
+        $connection = SyncConnection::query()->find(intval($kept['connection']));
+        $instance = isset($connection) ? $connection->connectorInstance() : null;
+        if (!isset($connection) || !$instance instanceof SyncOAuth || $instance->key() !== $connector) {
+            admin_toastr(exmtrans('sync.oauth.bad_state'), 'error');
+            return redirect(admin_url('sync'));
+        }
+        $back = admin_urls('sync', 'connections', $connection->id, 'edit');
+        if ($request->query('error') !== null) {
+            admin_toastr(exmtrans('sync.oauth.denied', ['error' => mb_substr(strval($request->query('error')), 0, 100)]), 'error');
+            return redirect($back);
+        }
+        $code = strval($request->query('code', ''));
+        if ($code === '') {
+            admin_toastr(exmtrans('sync.oauth.bad_state'), 'error');
+            return redirect($back);
+        }
+        try {
+            $error = $instance->oauthExchange($connection, $code, static::oauthCallbackUrl($connector));
+        } catch (\Throwable $e) {
+            // the message of a connector has no secret; anything else: its class only
+            \Log::warning('[Exment] the data sync could not connect ' . $connector . ': ' . get_class($e));
+            $error = strval(exmtrans('sync.oauth.failed_unknown'));
+        }
+        if (isset($error)) {
+            admin_toastr(exmtrans('sync.oauth.failed', ['message' => $error]), 'error');
+            return redirect($back);
+        }
+        $settings = (array) $connection->settings;
+        $settings['oauth_connected_at'] = Carbon::now()->toDateTimeString();
+        $settings['oauth_scopes'] = implode(' ', (array) ($kept['scopes'] ?? []));
+        $connection->settings = $settings;
+        $connection->updated_user_id = static::userId();
+        $connection->save();
+        admin_toastr(exmtrans('sync.oauth.connected'));
+        return redirect($back);
     }
 
     public function testConnection(string $id): \Illuminate\Http\RedirectResponse
