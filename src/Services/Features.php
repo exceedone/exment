@@ -322,6 +322,14 @@ class Features
             'manual' => 'lookup',
             'who' => false,
         ]);
+        // forms without templates (Document\DocumentLayouts): the layouts of the documents (quote,
+        // invoice, delivery note, receipt) made to PDF with no template file. Off until it is turned
+        // on: nothing saves a layout or an issuer while it is off
+        $core[Document\DocumentLayouts::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.document_layout',
+            'description' => 'exment::exment.feature.features.document_layout_help',
+            'who' => false,
+        ]);
         // the advice is about the server (php.ini, .env): a SaaS keeps it from the tenants
         // with EXMENT_FEATURES_LOCKED=tuning (ISS00428)
         $core[static::TUNING] = static::definition([
