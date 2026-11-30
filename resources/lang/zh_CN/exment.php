@@ -7060,6 +7060,7 @@ IP 地址: :ip
         'render' => [
             'feature_off' => '未使用“单据版式”。',
             'denied' => '没有查看此数据的权限。',
+            'denied_issue' => '您没有修改此数据的权限，因此无法开具（可以预览）。',
             'not_active' => '此版式是草稿。请先启用。',
             'wrong_table' => '此版式不属于此数据的表。',
             'seal_denied' => '没有使用开具方“:issuer”印章的权限。',
@@ -7151,6 +7152,13 @@ IP 地址: :ip
             'delivery' => '送货单',
             'invoice' => '发票',
             'receipt' => '收据',
+        ],
+        'issue' => [
+            'button' => '单据',
+            'preview' => '预览',
+            'issue' => '开具并保存为附件',
+            'confirm' => '要开具“:name”并保存为此数据的附件吗？',
+            'done' => '已开具“:name”并保存为附件。',
         ],
     ],
 ];

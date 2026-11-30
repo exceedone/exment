@@ -7060,6 +7060,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'render' => [
             'feature_off' => 'Bố cục chứng từ không được sử dụng.',
             'denied' => 'Bạn không có quyền xem dữ liệu này.',
+            'denied_issue' => 'Bạn không có quyền sửa dữ liệu này nên không thể phát hành (vẫn xem trước được).',
             'not_active' => 'Bố cục này là bản nháp. Hãy kích hoạt trước.',
             'wrong_table' => 'Bố cục này không thuộc bảng của dữ liệu này.',
             'seal_denied' => 'Bạn không có quyền dùng con dấu của đơn vị phát hành ":issuer".',
@@ -7151,6 +7152,13 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'delivery' => 'Phiếu giao hàng',
             'invoice' => 'Hóa đơn',
             'receipt' => 'Biên lai',
+        ],
+        'issue' => [
+            'button' => 'Chứng từ',
+            'preview' => 'Xem trước',
+            'issue' => 'Phát hành và lưu làm tệp đính kèm',
+            'confirm' => 'Phát hành ":name" và lưu làm tệp đính kèm của dữ liệu này?',
+            'done' => 'Đã phát hành ":name" và lưu làm tệp đính kèm.',
         ],
     ],
 ];
