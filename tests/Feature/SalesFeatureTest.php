@@ -909,6 +909,33 @@ class SalesFeatureTest extends FeatureTestBase
      * version): nothing adds the missing columns by itself, the feature management and the page of
      * the document layouts say that turning it on adds them.
      */
+    public function testANewLayoutOfATableOfThePackHasItsColumnsChosen(): void
+    {
+        FeaturePacks::turnOn(Features::SALES);
+        Features::save([\Exceedone\Exment\Services\Document\DocumentLayouts::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        System::clearCache();
+        Features::reset();
+        $this->be(\Exceedone\Exment\Model\LoginUser::findOrFail(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $html = strval($this->get(admin_urls('document_layout', 'create') . '?table=sales_quote')->assertOk()->getContent());
+        $this->flushHeaders();
+        $selected = function (string $id) use ($html): ?string {
+            if (preg_match('#<select name="[^"]*" id="' . preg_quote($id, '#') . '"[^>]*>(.*?)</select>#s', $html, $m) !== 1) {
+                return null;
+            }
+            return preg_match('#<option value="([^"]*)" selected>#', $m[1], $o) === 1 ? $o[1] : '';
+        };
+        // the kind of the table, and the columns of the same names
+        $this->assertSame('quote', $selected('preset-kind'));
+        $this->assertSame('quote_no', $selected('preset-number'));
+        $this->assertSame('quote_date', $selected('preset-date'));
+        $this->assertSame('sales_quote_detail', $selected('preset-lines'));
+        $this->assertSame('sales_quote_detail:item_name', $selected('preset-line_name'));
+        $this->assertSame('sales_quote_detail:tax_rate', $selected('preset-line_rate'));
+        // a part the quote has not: empty
+        $this->assertSame('', $selected('preset-due_date'));
+    }
+
     public function testAnOlderPackIsTold(): void
     {
         FeaturePacks::turnOn(Features::SALES);
