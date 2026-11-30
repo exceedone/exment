@@ -77,6 +77,15 @@
         header.setAttribute('data-exm-folded', '1');
         var items = right.children;
         for (var i = 0; i < items.length; i++) {
+            // only the buttons seen: not a script, a template, a hidden input, a dialog, or the menu
+            // of a cell (hidden until it opens, fixed on the screen) that lives here
+            if (/^(SCRIPT|STYLE|TEMPLATE|LINK|INPUT)$/.test(items[i].tagName) || items[i].classList.contains('modal')) {
+                continue;
+            }
+            var style = window.getComputedStyle(items[i]);
+            if (style.display === 'none' || style.position === 'fixed') {
+                continue;
+            }
             if (items[i].querySelector && (items[i].matches('a[href*="/create"]') || items[i].querySelector('a[href$="/create"], a[href*="/create?"]:not([href*="copy_id"])'))) {
                 continue;
             }
