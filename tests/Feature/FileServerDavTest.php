@@ -504,4 +504,37 @@ class FileServerDavTest extends FeatureTestBase
             System::clearCache();
         }
     }
+
+    public function testOnlyWhoHoldsALockReleasesIt(): void
+    {
+        [$ws] = $this->tree();
+        FilePermission::create(['workspace_id' => $ws->id, 'node_id' => null, 'target_type' => FilePermission::TARGET_USER,
+            'target_id' => intval($this->login(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user_id), 'level' => Level::EDIT]);
+        $me = $this->password(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $user1 = $this->password(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $top = rawurlencode('Dav Team');
+        $token = strval($this->lock($top . '/readme.txt', $user1)->assertStatus(200)->headers->get('Lock-Token'));
+        $raw = trim($token, '<>');
+
+        // another user does not see its key
+        $admin2 = $this->password(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $props = '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:lockdiscovery/></d:prop></d:propfind>';
+        FilePermission::create(['workspace_id' => $ws->id, 'node_id' => null, 'target_type' => FilePermission::TARGET_USER,
+            'target_id' => intval($this->login(TestDefine::TESTDATA_USER_LOGINID_USER2)->base_user_id), 'level' => Level::EDIT]);
+        $seen = (string) $this->dav('PROPFIND', $top . '/readme.txt', $admin2, ['Depth' => '0', 'Content-Type' => 'application/xml'], $props)->assertStatus(207)->getContent();
+        $this->assertStringNotContainsString($raw, $seen);
+        $this->assertStringContainsString('opaquelocktoken:', $seen);
+        // its owner sees it
+        $own = (string) $this->dav('PROPFIND', $top . '/readme.txt', $user1, ['Depth' => '0', 'Content-Type' => 'application/xml'], $props)->getContent();
+        $this->assertStringContainsString($raw, $own);
+
+        // another user who has the key: neither releases it nor makes it longer
+        $this->assertContains($this->dav('UNLOCK', $top . '/readme.txt', $admin2, ['Lock-Token' => $token])->getStatusCode(), [403, 409]);
+        $this->assertSame(1, \DB::table('file_dav_locks')->count());
+        $this->assertContains($this->dav('LOCK', $top . '/readme.txt', $admin2, ['If' => '(' . $token . ')', 'Timeout' => 'Second-600'])->getStatusCode(), [403, 412, 423]);
+        // its owner does; a system administrator may too
+        $this->dav('LOCK', $top . '/readme.txt', $user1, ['If' => '(' . $token . ')', 'Timeout' => 'Second-600'])->assertStatus(200);
+        $this->dav('UNLOCK', $top . '/readme.txt', $me, ['Lock-Token' => $token])->assertStatus(204);
+        $this->assertSame(0, \DB::table('file_dav_locks')->count());
+    }
 }

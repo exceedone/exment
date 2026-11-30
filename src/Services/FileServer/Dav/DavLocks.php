@@ -73,6 +73,19 @@ class DavLocks extends AbstractBackend
         DB::table(static::TABLE)->where('id', $lockId)->update(['version_id' => $versionId]);
     }
 
+    /** whether the user of the request holds a lock (or is a system administrator) */
+    protected function holds(\stdClass $row): bool
+    {
+        return intval($row->user_id) === intval($this->context->userId()) || $this->context->library->access()->isSystemAdmin();
+    }
+
+    /** a key shown in the place of the key of a lock of another user: not the key, the same each time */
+    public static function maskedToken(string $token): string
+    {
+        $hash = hash('sha256', 'exment-dav-lock:' . $token);
+        return 'opaquelocktoken:' . substr($hash, 0, 8) . '-' . substr($hash, 8, 4) . '-' . substr($hash, 12, 4) . '-' . substr($hash, 16, 4) . '-' . substr($hash, 20, 12);
+    }
+
     /**
      * A row removed, and the check out it made released (when the file is still checked out by
      * the user of the lock: a manager may have released it already).
@@ -104,8 +117,16 @@ class DavLocks extends AbstractBackend
             $current = $current === '' ? $part : $current . '/' . $part;
             $parents[] = $current;
         }
-        // few rows (the locks not ended): compared here, the same on every database
-        $rows = DB::table(static::TABLE)->get()->filter(function ($row) use ($uri, $parents, $returnChildLocks) {
+        // the rows of this path, of the folders above it and (asked) of what is under it, in the
+        // database: what is under "a/b" is from "a/b/" up to "a/b0" ("/" comes just before "0")
+        $rows = DB::table(static::TABLE)->where(function ($query) use ($uri, $parents, $returnChildLocks) {
+            $query->whereIn('uri', array_merge([$uri], $parents));
+            if ($returnChildLocks) {
+                $query->orWhere(function ($query) use ($uri) {
+                    $query->where('uri', '>=', $uri . '/')->where('uri', '<', $uri . '0');
+                });
+            }
+        })->get()->filter(function ($row) use ($uri, $parents, $returnChildLocks) {
             $at = strval($row->uri);
             return $at === $uri
                 || (intval($row->depth) !== 0 && in_array($at, $parents, true))
@@ -116,7 +137,9 @@ class DavLocks extends AbstractBackend
         foreach ($rows as $row) {
             $lock = new LockInfo();
             $lock->owner = strval($row->owner ?? '');
-            $lock->token = strval($row->token);
+            // the key of a lock of another user is not shown (lockdiscovery): it would let them
+            // release it; their requests still meet the lock (they have not its key)
+            $lock->token = $this->holds($row) ? strval($row->token) : static::maskedToken(strval($row->token));
             $lock->timeout = intval($row->timeout);
             $lock->created = intval($row->created);
             $lock->scope = intval($row->scope);
@@ -146,7 +169,13 @@ class DavLocks extends AbstractBackend
             'depth' => intval($lockInfo->depth),
             'uri' => $uri,
         ];
-        if (DB::table(static::TABLE)->where('token', $lockInfo->token)->update($values) > 0) {
+        // made longer: only by who holds it (or a system administrator)
+        $held = DB::table(static::TABLE)->where('token', $lockInfo->token)->first();
+        if ($held instanceof \stdClass) {
+            if (!$this->holds($held)) {
+                throw new \Sabre\DAV\Exception\Forbidden();
+            }
+            DB::table(static::TABLE)->where('token', $lockInfo->token)->update($values);
             return true;
         }
         [$node, $checkedOut] = $this->checkOut($uri);
@@ -206,6 +235,10 @@ class DavLocks extends AbstractBackend
         $row = DB::table(static::TABLE)->where('token', $lockInfo->token)->first();
         if (!($row instanceof \stdClass) || strval($row->uri) !== $uri) {
             return false;
+        }
+        // only who holds it (or a system administrator) releases it, and the check out it made
+        if (!$this->holds($row)) {
+            throw new \Sabre\DAV\Exception\Forbidden();
         }
         static::release($row);
         if (boolval($row->checked_out) && isset($row->node_id)) {
