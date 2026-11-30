@@ -70,9 +70,11 @@ class AppKeyCommand extends Command
             $this->line('With more than one web server (or a queue worker on another server), make .env the same on every server.');
             if ($action === 'rotate') {
                 $this->line('Next: php artisan exment:app-key migrate (the values move to the new key; the old one is read meanwhile).');
-                $this->line('Restart the queue workers (php artisan queue:restart) and PHP-FPM if the config is cached.');
             } elseif ($action === 'rollback') {
                 $this->line('APP_KEY is the one before again; what was written with the new one is still read (it is in APP_PREVIOUS_KEYS).');
+            }
+            if ($action !== 'forget-previous') {
+                $this->line('Restart the queue workers (php artisan queue:restart) and PHP-FPM if the config is cached.');
             }
             return 0;
         }
