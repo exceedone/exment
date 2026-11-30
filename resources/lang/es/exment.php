@@ -7287,7 +7287,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'header' => 'Alertas de registros',
         'description' => 'Detecta actividad sospechosa en los registros y avisa a los administradores del sistema.',
         'settings' => 'Condiciones de alerta',
-        'settings_help' => 'Cada hora se revisan los registros de la hora anterior. Las condiciones con valor 0 no se usan. La misma alerta sobre la misma persona (o dirección) se avisa solo una vez dentro del tiempo indicado.',
+        'settings_help' => 'Cada hora se leen los registros de la hora anterior. Una condición en 0 no se usa. La misma alerta de la misma persona (o dirección) se avisa una vez dentro de las horas elegidas (se avisa de nuevo si el número llega a 5 veces el último; los cambios de permisos y los bloqueos se avisan siempre). Las alertas no avisadas siguen en la lista de abajo. Las horas en que la tarea no se ejecutó se leen después, hasta las últimas 24 horas: tras tener la función desactivada mucho tiempo, la primera ejecución puede traer las alertas de 24 horas a la vez.',
         'fields' => [
             'export_times' => 'Exportaciones por hora (por persona)',
             'read_rows' => 'Datos abiertos por hora (por persona)',

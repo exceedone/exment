@@ -7316,7 +7316,7 @@ If it was not you, change your password and tell the administrators.",
         'header' => 'Alerts of the logs',
         'description' => 'Find what looks wrong in the logs and tell the system administrators.',
         'settings' => 'Conditions',
-        'settings_help' => 'Every hour, the logs of the hour before are read. A condition set to 0 is not used. The same alert about the same person (or address) is told once within the hours chosen.',
+        'settings_help' => 'Every hour, the logs of the hour before are read. A condition set to 0 is not used. The same alert of the same person (or address) is told once within the hours chosen (told again when the count is 5 times the last one; a change of the permissions and a lock are always told). The alerts not told are still in the list below. Hours the job did not run are read later, up to the last 24 hours: after the feature was off for a long time, the first run may bring the alerts of 24 hours at once.',
         'fields' => [
             'export_times' => 'Exports in an hour (per person)',
             'read_rows' => 'Records opened in an hour (per person)',

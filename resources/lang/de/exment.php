@@ -7287,7 +7287,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'header' => 'Protokollwarnungen',
         'description' => 'Findet auffällige Aktivitäten in den Protokollen und benachrichtigt die Systemadministratoren.',
         'settings' => 'Warnbedingungen',
-        'settings_help' => 'Stündlich werden die Protokolle der vorherigen Stunde geprüft. Bedingungen mit dem Wert 0 werden nicht verwendet. Dieselbe Warnung zur selben Person (oder Adresse) wird innerhalb der festgelegten Zeit nur einmal gemeldet.',
+        'settings_help' => 'Jede Stunde werden die Protokolle der vorigen Stunde gelesen. Eine Bedingung mit 0 wird nicht verwendet. Dieselbe Warnung derselben Person (oder Adresse) wird innerhalb der gewählten Stunden einmal gemeldet (erneut, wenn die Anzahl das 5-Fache der letzten erreicht; Änderungen der Berechtigungen und Sperren werden immer gemeldet). Nicht gemeldete Warnungen stehen weiterhin in der Liste unten. Stunden, in denen der Job nicht lief, werden später gelesen, bis zu den letzten 24 Stunden: Nach einer langen Pause der Funktion kann der erste Lauf die Warnungen von 24 Stunden auf einmal bringen.',
         'fields' => [
             'export_times' => 'Exporte pro Stunde (pro Person)',
             'read_rows' => 'Geöffnete Datensätze pro Stunde (pro Person)',

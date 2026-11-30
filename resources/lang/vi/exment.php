@@ -7287,7 +7287,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'header' => 'Cảnh báo nhật ký',
         'description' => 'Tìm hoạt động đáng chú ý trong nhật ký và báo cho quản trị viên hệ thống.',
         'settings' => 'Điều kiện cảnh báo',
-        'settings_help' => 'Mỗi giờ, hệ thống xem nhật ký của 1 giờ trước. Điều kiện đặt là 0 sẽ không được dùng. Cùng một cảnh báo về cùng một người (cùng một địa chỉ) chỉ được báo 1 lần trong khoảng thời gian đã đặt.',
+        'settings_help' => 'Mỗi giờ, nhật ký của giờ trước được đọc. Điều kiện đặt là 0 sẽ không được dùng. Cùng một cảnh báo của cùng một người (hoặc địa chỉ) chỉ được thông báo một lần trong số giờ đã chọn (thông báo lại khi số lần gấp 5 lần lần trước; thay đổi quyền và khóa tài khoản luôn được thông báo). Các cảnh báo không được thông báo vẫn có trong danh sách bên dưới. Những giờ tác vụ không chạy sẽ được đọc sau, tối đa 24 giờ gần nhất: sau khi tắt chức năng lâu, lần chạy đầu có thể gửi cảnh báo của 24 giờ cùng lúc.',
         'fields' => [
             'export_times' => 'Số lần xuất trong 1 giờ (mỗi người)',
             'read_rows' => 'Số lần mở dữ liệu trong 1 giờ (mỗi người)',
