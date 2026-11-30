@@ -30,6 +30,21 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
     public const CREATE_LABEL_TABLE = 'table';
     public const CREATE_LABEL_LABEL = 'label';
 
+    /**
+     * The label of the button in the language of the user, when one is given for it
+     * (label_locale_<locale> in the options: the templates give them, TemplateNames); the stored
+     * label otherwise, and always on the pages that edit or export it (NameLocales). Null when
+     * there is no label.
+     */
+    public function label(): ?string
+    {
+        $options = $this->options;
+        $options = is_array($options) ? $options : null;
+        $stored = array_get($options ?? [], 'label');
+        $label = \Exceedone\Exment\Services\NameLocales::pickField($options, 'label', $stored);
+        return is_string($label) ? $label : null;
+    }
+
 
     // @phpstan-ignore-next-line
     public static $templateItems = [
@@ -288,7 +303,7 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
                     $same++;
                 }
             }
-            $button = $copy->getOption('label');
+            $button = $copy->label();
             if ($same > 1 && is_string($button) && trim($button) !== '' && trim($button) !== exmtrans('common.copy')) {
                 return strval(exmtrans('custom_copy.copy_from.button_table', trim($button)));
             }

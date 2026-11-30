@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\File;
  * - the description of its tables and of their columns: description_locale_<locale>
  * - the texts of the choices of its columns (select_valtext, the same values):
  *   select_item_valtext_locale_<locale>
+ * - the labels of the buttons of its copies: label_locale_<locale>
  *
  * A template imported from now on gets them on its import (TemplateImporter::addNameLocales).
  * This gives them to what a site imported before (a sales pack of 7.3.0 rc, the logs of the
@@ -48,7 +49,40 @@ class TemplateNames
      */
     public static function apply(string $dir): int
     {
-        return static::applyViews($dir) + static::applyTables($dir);
+        return static::applyViews($dir) + static::applyTables($dir) + static::applyCopies($dir);
+    }
+
+    /**
+     * The labels of the buttons of the copies of one template folder (the same copy: its suuid),
+     * when the label is still as the template has it.
+     *
+     * @return int how many copies got labels
+     */
+    public static function applyCopies(string $dir): int
+    {
+        $versions = static::versions($dir);
+        if (count($versions) < 2) {
+            return 0;
+        }
+        $config = reset($versions);
+        $count = 0;
+        NameLocales::raw(function () use ($versions, $config, &$count) {
+            foreach ((array) array_get($config, 'custom_copies', []) as $i => $copy) {
+                $suuid = is_array($copy) ? array_get($copy, 'suuid') : null;
+                if (!is_string($suuid) || $suuid === '') {
+                    continue;
+                }
+                $model = \Exceedone\Exment\Model\CustomCopy::query()->where('suuid', $suuid)->first();
+                if (!isset($model)) {
+                    continue;
+                }
+                $options = $model->options;
+                $count += static::give($model, [
+                    'label' => static::byLocale($versions, fn ($v) => array_get($v, "custom_copies.$i.suuid") === $suuid ? array_get($v, "custom_copies.$i.options.label") : null),
+                ], ['label' => is_array($options) ? array_get($options, 'label') : null]);
+            }
+        });
+        return $count;
     }
 
     /**
@@ -159,7 +193,7 @@ class TemplateNames
     /**
      * Give a model the other languages of its fields that are still as the template has them.
      *
-     * @param mixed $model a CustomTable or a CustomColumn
+     * @param mixed $model a CustomTable, a CustomColumn or a CustomCopy
      * @param array<string, array<string, string>> $fields field => locale => value
      * @param array<string, mixed> $stored field => the stored value
      */

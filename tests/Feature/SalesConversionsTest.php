@@ -14,7 +14,10 @@ use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\FeaturePacks;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Form\Tools\CopyMenuButton;
+use Exceedone\Exment\Services\NameLocales;
 use Exceedone\Exment\Services\Sales\SalesConversions;
+use Exceedone\Exment\Services\TemplateImportExport\TemplateNames;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -184,6 +187,8 @@ class SalesConversionsTest extends FeatureTestBase
         $this->assertSame(count(SalesConversions::SUUIDS), CustomCopy::query()->whereIn('suuid', SalesConversions::SUUIDS)->count());
         $this->assertContains('7.3.1', FeaturePacks::addedVersions(Features::SALES));
         $this->assertNotNull($this->copy('sales_order', 'sales_invoice')->childCopy());
+        // with the labels of the other languages
+        $this->assertSame('Make an invoice', $this->copy('sales_order', 'sales_invoice')->getOption('label_locale_en'));
         // once
         FeaturePacks::addNewTables(Features::SALES);
         $this->assertSame(count(SalesConversions::SUUIDS), CustomCopy::query()->whereIn('suuid', SalesConversions::SUUIDS)->count());
@@ -200,6 +205,49 @@ class SalesConversionsTest extends FeatureTestBase
         $exported = $toOrder->getTemplateExportItems();
         $this->assertSame($child->suuid, array_get($exported, 'options.child_copy_suuid'));
         $this->assertNull(array_get($exported, 'options.child_copy'));
+    }
+
+    public function testTheLabelsOfTheCopiesInTheLanguageOfTheUser(): void
+    {
+        $toReceipt = $this->copy('sales_invoice', 'sales_receipt');
+        // the pack gives them on its import
+        $this->assertSame('Make a receipt', $toReceipt->getOption('label_locale_en'));
+        $this->assertSame('Tạo biên nhận', $toReceipt->getOption('label_locale_vi'));
+        $stored = strval($toReceipt->getOption('label'));
+        try {
+            \App::setLocale('vi');
+            NameLocales::reset();
+            $this->assertSame('Tạo biên nhận', $toReceipt->label());
+            $button = (new CopyMenuButton($toReceipt, $toReceipt->from_custom_table, 1))->render();
+            $this->assertStringContainsString('Tạo biên nhận', strval($button));
+            // stored as it is, and as stored where it is edited
+            $this->assertSame($stored, $toReceipt->getOption('label'));
+            NameLocales::raw(fn () => $this->assertSame($stored, $toReceipt->label()));
+        } finally {
+            \App::setLocale('ja');
+            NameLocales::reset();
+        }
+    }
+
+    public function testASiteImportedBeforeGetsTheLabels(): void
+    {
+        $toReceipt = $this->copy('sales_invoice', 'sales_receipt');
+        $toInvoice = $this->copy('sales_order', 'sales_invoice');
+        foreach ([$toReceipt, $toInvoice] as $copy) {
+            $options = (array) $copy->options;
+            $copy->options = array_filter($options, fn ($key) => !str_starts_with(strval($key), 'label_locale_'), ARRAY_FILTER_USE_KEY);
+            $copy->save();
+        }
+        // a label the site changed is left as it is
+        $toInvoice->setOption('label', '請求へ');
+        $toInvoice->save();
+
+        $path = strval(FeaturePacks::path(Features::SALES));
+        TemplateNames::applyCopies($path);
+        $this->assertSame('Make a receipt', $toReceipt->refresh()->getOption('label_locale_en'));
+        $this->assertNull($toInvoice->refresh()->getOption('label_locale_en'));
+        // again: nothing more
+        $this->assertSame(0, TemplateNames::applyCopies($path));
     }
 
     /**
