@@ -573,7 +573,8 @@ class FeaturePacks
                 static::addNotice('formula:' . $name);
                 continue;
             }
-            $column->forgetOption('calc_formula');
+            // null, not forgotten: the saving of a column puts back an option that is not there (prepareJson)
+            $column->setOption('calc_formula', null);
             $column->save();
             $removed[] = $name;
         }
