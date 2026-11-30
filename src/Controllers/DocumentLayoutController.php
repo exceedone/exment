@@ -55,7 +55,11 @@ class DocumentLayoutController extends AdminControllerBase
                 . '<td>' . esc_html(strval($layout->updated_at)) . '</td>'
                 . '<td class="text-right">' . static::stateButton($layout) . '</td></tr>';
         }
-        $html = '<p>' . esc_html(exmtrans('document_layout.manage.help')) . '</p>'
+        // the sales pack of an older form (its feature off): turned on, the missing tables and columns come
+        $outdated = \Exceedone\Exment\Services\FeaturePacks::outdated(\Exceedone\Exment\Services\Features::SALES)
+            ? '<div class="alert alert-warning" id="document-layout-pack-outdated">' . esc_html(exmtrans('feature.pack_outdated_sales')) . '</div>'
+            : '';
+        $html = $outdated . '<p>' . esc_html(exmtrans('document_layout.manage.help')) . '</p>'
             . '<p><a class="btn btn-sm btn-primary" href="' . esc_html(admin_urls(static::URI, 'create')) . '"><i class="fa fa-plus"></i> '
             . esc_html(exmtrans('document_layout.manage.new')) . '</a>'
             . (DocumentPresets::salesPackWithoutDrafts()

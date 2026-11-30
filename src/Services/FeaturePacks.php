@@ -750,6 +750,33 @@ class FeaturePacks
      * A site that installed the pack before the mark existed has all its tables and dashboards:
      * the mark is written then, so they too do not come back once removed.
      */
+    /**
+     * The site has some tables of the pack but lacks tables or columns of the version of now (a
+     * pack put in by a template, or by an older version, while the feature is off): turning the
+     * feature on adds them (the install), nothing adds them by itself. For the notices of the
+     * feature management and of the page of the document layouts.
+     */
+    public static function outdated(string $key): bool
+    {
+        // only while the feature is off: turned on, the install adds what is missing
+        if (!static::exists($key) || Features::setting($key)['enabled']) {
+            return false;
+        }
+        try {
+            $json = static::config($key);
+            $tables = array_values(array_filter(array_map(fn ($t) => is_array($t) ? strval(array_get($t, 'table_name')) : '', (array) array_get($json, 'custom_tables', []))));
+            $there = CustomTable::query()->whereIn('table_name', $tables)->count();
+            if ($there === 0) {
+                // the pack was never put in: nothing old
+                return false;
+            }
+            return $there < count($tables) || count(static::missingColumns($json, true)) > 0;
+        } catch (\Throwable $e) {
+            \Log::warning('[Exment] the pack of ' . $key . ': ' . $e->getMessage());
+            return false;
+        }
+    }
+
     public static function incomplete(string $key): bool
     {
         if (static::installedAt($key) !== null) {

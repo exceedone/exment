@@ -140,6 +140,24 @@ class SalesFeatureTest extends FeatureTestBase
             // again: nothing more
             $this->assertSame(0, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
 
+            // the names of a table and of its columns, for a pack imported before: given, unless changed
+            $quote = CustomTable::query()->where('table_name', 'sales_quote')->firstOrFail();
+            $qcols = CustomColumn::query()->where('custom_table_id', $quote->id)->get();
+            foreach ($qcols->push($quote) as $item) {
+                \DB::table($item->getTable())->where('id', $item->id)->update(['options' => json_encode(array_filter((array) $item->options, fn ($k) => strpos(strval($k), 'name_locale_') !== 0, ARRAY_FILTER_USE_KEY))]);
+            }
+            $changed = $qcols->first(fn ($c) => $c->column_name !== 'subject') ?? $qcols->first();
+            \DB::table($changed->getTable())->where('id', $changed->id)->update(['column_view_name' => '私たちの列']);
+            $this->assertGreaterThanOrEqual(1, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
+            $quote = CustomTable::query()->whereKey($quote->id)->firstOrFail();
+            $this->assertNotEmpty($quote->options['name_locale_en'] ?? null, 'the name of the table in English');
+            $subject = CustomColumn::query()->where('custom_table_id', $quote->id)->where('column_name', 'subject')->first();
+            if (isset($subject) && $subject->id !== $changed->id) {
+                $this->assertNotEmpty($subject->options['name_locale_en'] ?? null, 'the name of a column in English');
+            }
+            $this->assertArrayNotHasKey('name_locale_en', (array) CustomColumn::query()->whereKey($changed->id)->firstOrFail()->options, 'a name the site changed');
+            $this->assertSame(0, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
+
             // the description of a table and the choices of a column, the same way
             $deal = fn () => CustomTable::query()->where('table_name', 'sales_deal')->firstOrFail();
             $stage = fn () => CustomColumn::query()->where('custom_table_id', $deal()->id)->where('column_name', 'stage')->firstOrFail();
@@ -886,6 +904,32 @@ class SalesFeatureTest extends FeatureTestBase
      * missing columns and puts them in the forms; a column the site has under the same name and
      * what the site changed stay; once more makes nothing.
      */
+    /**
+     * A sales pack of an older form while the feature is off (put in by a template, or by an older
+     * version): nothing adds the missing columns by itself, the feature management and the page of
+     * the document layouts say that turning it on adds them.
+     */
+    public function testAnOlderPackIsTold(): void
+    {
+        FeaturePacks::turnOn(Features::SALES);
+        $this->assertFalse(FeaturePacks::outdated(Features::SALES), 'on: the install adds what is missing');
+        $this->removeColumn('sales_quote_detail', 'tax_rate');
+        FeaturePacks::turnOff(Features::SALES);
+        System::clearCache();
+        Features::reset();
+        $this->assertTrue(FeaturePacks::outdated(Features::SALES));
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->get(admin_url('feature'))->assertOk()->assertSee(strval(exmtrans('feature.pack_outdated')), false);
+        Features::save([\Exceedone\Exment\Services\Document\DocumentLayouts::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        Features::reset();
+        $this->get(admin_url('document_layout'))->assertOk()->assertSee('document-layout-pack-outdated', false);
+        $this->flushHeaders();
+        // nothing added by itself
+        $this->assertNull(CustomColumn::getEloquent('tax_rate', CustomTable::getEloquent('sales_quote_detail')));
+        // a site without the pack: nothing to say
+        Features::save([\Exceedone\Exment\Services\Document\DocumentLayouts::FEATURE => ['enabled' => false, 'role_groups' => null]]);
+    }
+
     public function testTheUpdateAddsOnlyTheMissingColumns(): void
     {
         FeaturePacks::turnOn(Features::SALES);
@@ -926,6 +970,10 @@ class SalesFeatureTest extends FeatureTestBase
         $this->assertSame(strval(CustomTable::getEloquent('sales_customer_contact')->id), strval(CustomColumn::getEloquent('contact', CustomTable::getEloquent('sales_activity'))->getOption('select_target_table')));
         $this->assertTrue($this->inForm('sales_customer', 'sales_customer', 'source'));
         $this->assertTrue($this->inForm('sales_quote', 'sales_quote_detail', 'tax_rate'));
+        // an added column has its names in the other languages of the pack, as an install gives them
+        $rate = CustomColumn::getEloquent('tax_rate', CustomTable::getEloquent('sales_quote_detail'));
+        $this->assertSame('Tax rate', $rate->getOption(\Exceedone\Exment\Services\NameLocales::key('en')), 'en');
+        $this->assertSame('Thuế suất', $rate->getOption(\Exceedone\Exment\Services\NameLocales::key('vi')), 'vi');
 
         // only the columns are new: the tables, the views, the dashboard and the rest are as they were
         $after = $this->counts();

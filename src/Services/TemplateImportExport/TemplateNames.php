@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\File;
  * What a template names in the other languages of the template, in the options of what it made:
  * - the names of the columns of its views (the headers of a list, the axes of a chart:
  *   view_column_name of custom_view_columns and custom_view_summaries): name_locale_<locale>
+ * - the names of its tables and of their columns: name_locale_<locale>
  * - the description of its tables and of their columns: description_locale_<locale>
  * - the texts of the choices of its columns (select_valtext, the same values):
  *   select_item_valtext_locale_<locale>
@@ -127,8 +128,13 @@ class TemplateNames
                 }
                 $sameTable = fn ($v) => array_get($v, "custom_tables.$t.table_name") === $name;
                 $count += static::give($model, [
+                    // the name of the table (a site that imported it before the names of the languages)
+                    'name' => static::byLocale($versions, fn ($v) => $sameTable($v) ? array_get($v, "custom_tables.$t.table_view_name") : null),
                     'description' => static::byLocale($versions, fn ($v) => $sameTable($v) ? array_get($v, "custom_tables.$t.description") : null),
-                ], ['description' => $model->getAttributes()['description'] ?? null]);
+                ], [
+                    'name' => $model->getAttributes()['table_view_name'] ?? null,
+                    'description' => $model->getAttributes()['description'] ?? null,
+                ]);
 
                 foreach ((array) array_get($table, 'custom_columns', []) as $c => $column) {
                     $columnName = is_array($column) ? array_get($column, 'column_name') : null;
@@ -142,11 +148,13 @@ class TemplateNames
                     $same = fn ($v) => $sameTable($v) && array_get($v, "custom_tables.$t.custom_columns.$c.column_name") === $columnName;
                     $options = $columnModel->options;
                     $count += static::give($columnModel, [
+                        'name' => static::byLocale($versions, fn ($v) => $same($v) ? array_get($v, "custom_tables.$t.custom_columns.$c.column_view_name") : null),
                         'description' => static::byLocale($versions, fn ($v) => $same($v) ? array_get($v, "custom_tables.$t.custom_columns.$c.description") : null),
                         'select_item_valtext' => strval($columnModel->column_type) === 'select_valtext'
                             ? static::byLocale($versions, fn ($v) => $same($v) ? array_get($v, "custom_tables.$t.custom_columns.$c.options.select_item_valtext") : null)
                             : [],
                     ], [
+                        'name' => $columnModel->getAttributes()['column_view_name'] ?? null,
                         'description' => $columnModel->getAttributes()['description'] ?? null,
                         'select_item_valtext' => is_array($options) ? ($options['select_item_valtext'] ?? null) : null,
                     ]);
@@ -174,7 +182,8 @@ class TemplateNames
                 continue;
             }
             foreach ($byLocale as $locale => $value) {
-                $key = NameLocales::fieldKey($field, $locale);
+                // the name: name_locale_<locale> (as an import puts it); the other fields: <field>_locale_<locale>
+                $key = $field === 'name' ? NameLocales::key($locale) : NameLocales::fieldKey($field, $locale);
                 if (static::flat($value) === static::flat($mine) || isset($options[$key])) {
                     continue;
                 }

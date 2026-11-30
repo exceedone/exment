@@ -236,7 +236,7 @@
             "custom_columns": [
                 {
                     "column_name": "item_name",
-                    "column_view_name": "품목"
+                    "column_view_name": "품명"
                 },
                 {
                     "column_name": "quantity",
@@ -807,7 +807,13 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
-            "form_view_name": "폼"
+            "form_view_name": "폼",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_quote_detail",
+                    "form_block_view_name": "견적 명세"
+                }
+            ]
         },
         {
             "suuid": "f0ae00967e983f28887f",

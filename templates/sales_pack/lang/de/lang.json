@@ -236,7 +236,7 @@
             "custom_columns": [
                 {
                     "column_name": "item_name",
-                    "column_view_name": "Artikel"
+                    "column_view_name": "Bezeichnung"
                 },
                 {
                     "column_name": "quantity",
@@ -807,7 +807,13 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
-            "form_view_name": "Formular"
+            "form_view_name": "Formular",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_quote_detail",
+                    "form_block_view_name": "Angebotspositionen"
+                }
+            ]
         },
         {
             "suuid": "f0ae00967e983f28887f",
