@@ -62,6 +62,7 @@ class ExmentServiceProvider extends ServiceProvider
         ExmentProviders\PasswordResetServiceProvider::class,
         ExmentProviders\RoutePublicFormServiceProvider::class,
         ExmentProviders\RouteFileShareServiceProvider::class,
+        ExmentProviders\RouteDocumentReceiveServiceProvider::class,
         ExmentProviders\PluginServiceProvider::class,
     ];
 

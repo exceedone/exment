@@ -2037,6 +2037,9 @@ return [
     'file_server_share_max_days' => env('EXMENT_FILE_SERVER_SHARE_MAX_DAYS', 90),
     'file_server_share_default_days' => env('EXMENT_FILE_SERVER_SHARE_DEFAULT_DAYS', 30),
     'file_server_share_path' => env('EXMENT_FILE_SERVER_SHARE_PATH', 'share'),
+
+    // the first part of the address of the documents sent by mail (ISS02990, S5): /receive/{key}
+    'document_receive_path' => env('EXMENT_DOCUMENT_RECEIVE_PATH', 'receive'),
     // the limits of each request link (0: none), and the types it does not take (ISS00410)
     'file_server_request_max_files' => env('EXMENT_FILE_SERVER_REQUEST_MAX_FILES', 100),
     'file_server_request_max_bytes' => env('EXMENT_FILE_SERVER_REQUEST_MAX_BYTES', 1073741824),

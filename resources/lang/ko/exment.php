@@ -5590,6 +5590,8 @@ IP 주소: :ip
             'api_members_help' => 'API로 조직에 속한 사용자와 역할 그룹의 사용자·조직을 읽고 쓸 수 있습니다. 시스템 관리자와 역할 그룹 관리 권한이 있는 사람만 사용할 수 있습니다. 시스템 권한이 있는 역할 그룹은 시스템 관리자만 바꿀 수 있습니다.',
             'document_layout' => '문서 레이아웃',
             'document_layout_help' => '견적서·청구서·납품서·영수증 등을 Excel이나 PDF 템플릿, 외부 서비스 없이 화면에서 정한 레이아웃으로 PDF로 만듭니다. 레이아웃은 정해진 블록과 열의 지정만으로 된 데이터이며 코드는 실행되지 않습니다. 사용하지 않으면 레이아웃과 발행처를 저장하거나 변경할 수 없습니다(저장된 것은 남습니다).',
+            'document_delivery' => '장표를 메일로 보내기',
+            'document_delivery_help' => '발행한 장표(장표 레이아웃)를 수령 링크와 함께 메일로 보냅니다. 상대는 로그인 없이 장표를 보고 PDF를 다운로드하며, 연 시각과 다운로드한 시각이 남습니다. "장표 레이아웃"도 사용으로 설정하세요.',
             'api_rate_raise' => 'API 한도 임시 상향',
             'api_rate_raise_help' => '사용자나 API 클라이언트가 기한까지 1분에 더 많은 API 요청을 할 수 있게 합니다. 데이터 가져오기나 이전 때 사용합니다. 기한이 지나면 원래 한도로 돌아갑니다. 시스템 관리자만 사용할 수 있습니다.',
             'encrypted_columns' => '열 암호화',
@@ -7058,9 +7060,64 @@ IP 주소: :ip
         ],
     ],
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
+    // sending the issued documents by mail (Services\Document\DocumentDeliveries, ISS02990)
+    'document_delivery' => [
+        'header' => '장표를 메일로 보내기',
+        'description' => '발행한 장표를 수령 링크와 함께 메일로 보냅니다.',
+        'menu' => '메일로 보내기',
+        'help' => '상대에게는 PDF가 아니라 수령 링크를 보냅니다. 상대는 링크를 열어 장표를 보고 PDF를 다운로드합니다(로그인 불필요). 링크는 :days일 동안 사용할 수 있고, 연 시각과 다운로드한 시각이 남습니다.',
+        'no_issue' => '아직 발행한 장표가 없습니다. 먼저 "장표" 버튼에서 발행하세요.',
+        'to_email' => '받는 사람 메일 주소',
+        'to_name' => '받는 사람 이름',
+        'to_name_placeholder' => '비우면 장표의 수신인',
+        'cc_placeholder' => '메일 주소(여러 개 가능, 쉼표로 구분)',
+        'subject' => '제목',
+        'subject_placeholder' => '비우면 "<회사명>에서 청구서가 도착했습니다." 형식',
+        'days' => '링크 사용 일수',
+        'send' => '보내기',
+        'sent' => ':email(으)로 보냈습니다.',
+        'sent_at' => '보낸 시각',
+        'state' => '상태',
+        'opened' => '열람',
+        'downloaded' => '다운로드',
+        'revoke' => '링크 중지',
+        'revoke_confirm' => '이 링크를 중지하시겠습니까? 상대는 열 수 없게 됩니다.',
+        'revoked' => '링크를 중지했습니다.',
+        'bad_email' => '메일 주소 ":email"이(가) 올바르지 않습니다.',
+        'to' => '받는 곳',
+        'from' => '보내는 곳',
+        'open' => ':title 열기',
+        'download' => ':title 다운로드',
+        'received' => ':issuer에서 :title이(가) 도착했습니다',
+        'until' => '이 링크는 :date까지 사용할 수 있습니다.',
+        'gone_title' => '이 링크는 사용할 수 없습니다',
+        'gone' => '기한이 지났거나 중지된 링크입니다. 보낸 분에게 문의하세요.',
+        'mail_view_name' => '장표 송부',
+        'mail_subject' => '${document_from}에서 ${document_title}이(가) 도착했습니다.',
+        'mail_subject_default' => ':issuer에서 :title이(가) 도착했습니다.',
+        'mail_body' => '${document_to} 님
+
+${document_from}에서 ${document_title}이(가) 도착했습니다.
+
+${document_button}
+
+${document_title} 개요
+${document_summary}
+
+이 링크는 ${document_expires}까지 사용할 수 있습니다. 짐작 가는 바가 없으면 이 메일을 삭제하세요.',
+        'states' => [
+            'sent' => '보냄',
+            'opened' => '열람함',
+            'downloaded' => '다운로드함',
+            'expired' => '기한 지남',
+            'revoked' => '중지함',
+        ],
+    ],
     'document_layout' => [
         'feature_off' => '「문서 레이아웃」을 사용하지 않습니다. 기능 관리에서 사용으로 하십시오.',
         'render' => [
+            'delivery_off' => '"장표를 메일로 보내기"를 사용하지 않습니다.',
+            'not_found' => '발행한 장표의 파일이 없습니다.',
             'feature_off' => '「문서 레이아웃」을 사용하지 않습니다.',
             'denied' => '이 데이터를 볼 권한이 없습니다.',
             'denied_issue' => '이 데이터를 수정할 권한이 없어 발행할 수 없습니다(미리보기는 가능합니다).',

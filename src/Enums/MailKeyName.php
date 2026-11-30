@@ -21,4 +21,6 @@ class MailKeyName extends EnumBase
     public const PUBLICFORM_ERROR = 'publicform_error';
     public const SENDMAIL_ERROR = 'sendmail_error';
     public const SAFETY_CHECK_MAIL = 'safety_check_mail';
+    // an issued document sent by mail (ISS02990, S5)
+    public const DOCUMENT_DELIVERY = 'document_delivery';
 }

@@ -5590,6 +5590,8 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'api_members_help' => 'Leer y cambiar con la API los usuarios de una organización y los usuarios y organizaciones de un grupo de roles. Solo administradores del sistema y usuarios con permiso para gestionar grupos de roles. Un grupo de roles con el permiso de sistema solo lo cambian los administradores del sistema.',
             'document_layout' => 'Diseños de documentos',
             'document_layout_help' => 'Presupuestos, facturas, albaranes, recibos y otros documentos en PDF a partir de un diseño definido en la pantalla, sin plantilla de Excel o PDF y sin servicio externo. Un diseño son solo datos (bloques fijos y las columnas que muestran): no se ejecuta código. Si está desactivado, no se pueden guardar ni cambiar diseños ni emisores (lo guardado se conserva).',
+            'document_delivery' => 'Enviar documentos por correo',
+            'document_delivery_help' => 'Envía los documentos emitidos (diseños de documentos) por correo con un enlace para recibirlos. El destinatario ve el documento y descarga el PDF sin iniciar sesión; se registra cuándo se abre y se descarga. Active también "Diseños de documentos".',
             'api_rate_raise' => 'Aumento temporal del límite de la API',
             'api_rate_raise_help' => 'Permite a un usuario o a un cliente de la API hacer más solicitudes por minuto hasta una fecha, para una importación o una migración de datos. Después vuelve el límite normal. Solo para administradores del sistema.',
             'encrypted_columns' => 'Columnas cifradas',
@@ -7058,9 +7060,64 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         ],
     ],
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
+    // sending the issued documents by mail (Services\Document\DocumentDeliveries, ISS02990)
+    'document_delivery' => [
+        'header' => 'Enviar documentos por correo',
+        'description' => 'Envía los documentos emitidos por correo, con un enlace para recibirlos.',
+        'menu' => 'Enviar por correo',
+        'help' => 'El destinatario recibe un enlace, no el PDF. Abre el enlace, ve el documento y descarga el PDF (sin iniciar sesión). El enlace se puede usar :days días; se registra cuándo se abre y se descarga.',
+        'no_issue' => 'Aún no se ha emitido ningún documento. Emita uno primero desde el botón "Documentos".',
+        'to_email' => 'Correo del destinatario',
+        'to_name' => 'Nombre del destinatario',
+        'to_name_placeholder' => 'Vacío: el destinatario del documento',
+        'cc_placeholder' => 'Correos (los que quiera, separados por comas)',
+        'subject' => 'Asunto',
+        'subject_placeholder' => 'Vacío: "Ha recibido una factura de <empresa>."',
+        'days' => 'Días que se puede usar el enlace',
+        'send' => 'Enviar',
+        'sent' => 'Enviado a :email.',
+        'sent_at' => 'Enviado el',
+        'state' => 'Estado',
+        'opened' => 'Abierto',
+        'downloaded' => 'Descargado',
+        'revoke' => 'Detener el enlace',
+        'revoke_confirm' => '¿Detener este enlace? El destinatario ya no podrá abrirlo.',
+        'revoked' => 'Se detuvo el enlace.',
+        'bad_email' => 'El correo ":email" no es válido.',
+        'to' => 'Para',
+        'from' => 'De',
+        'open' => 'Abrir :title',
+        'download' => 'Descargar :title',
+        'received' => 'Ha recibido :title de :issuer',
+        'until' => 'Este enlace se puede usar hasta el :date.',
+        'gone_title' => 'No se puede usar este enlace',
+        'gone' => 'El enlace caducó o fue detenido. Consulte al remitente.',
+        'mail_view_name' => 'Envío de un documento',
+        'mail_subject' => 'Ha recibido ${document_title} de ${document_from}.',
+        'mail_subject_default' => 'Ha recibido :title de :issuer.',
+        'mail_body' => 'Estimado/a ${document_to}:
+
+Ha recibido ${document_title} de ${document_from}.
+
+${document_button}
+
+Resumen: ${document_title}
+${document_summary}
+
+Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué recibió este correo, elimínelo.',
+        'states' => [
+            'sent' => 'Enviado',
+            'opened' => 'Abierto',
+            'downloaded' => 'Descargado',
+            'expired' => 'Caducado',
+            'revoked' => 'Detenido',
+        ],
+    ],
     'document_layout' => [
         'feature_off' => 'Los diseños de documentos no se usan. Actívelos en la gestión de funciones.',
         'render' => [
+            'delivery_off' => 'No se usa "Enviar documentos por correo".',
+            'not_found' => 'No está el archivo del documento emitido.',
             'feature_off' => 'Los diseños de documentos no se usan.',
             'denied' => 'No tiene permiso para ver estos datos.',
             'denied_issue' => 'No puede cambiar este registro, así que no puede emitirlo (la vista previa sí está disponible).',

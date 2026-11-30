@@ -5590,6 +5590,8 @@ IP 地址: :ip
             'api_members_help' => '通过 API 读写组织所属的用户，以及角色组的用户和组织。仅限系统管理员和有角色组管理权限的人。拥有系统权限的角色组只有系统管理员可以更改。',
             'document_layout' => '单据版式',
             'document_layout_help' => '无需 Excel 或 PDF 模板，也无需外部服务，根据在画面上设定的版式，将报价单、发票、送货单、收据等单据生成 PDF。版式只是数据（固定的区块及其显示的列），不会运行任何代码。关闭时，无法保存或更改版式和开具方（已保存的内容会保留）。',
+            'document_delivery' => '通过邮件发送单据',
+            'document_delivery_help' => '将已开具的单据（单据布局）通过邮件发送，附带领取链接。对方无需登录即可查看单据并下载 PDF，打开和下载的时间会被记录。请同时启用"单据布局"。',
             'api_rate_raise' => '临时提高 API 限制',
             'api_rate_raise_help' => '在期限之前，允许某个用户或 API 客户端每分钟发出更多 API 请求，用于导入或迁移数据。到期后恢复原来的限制。仅限系统管理员。',
             'encrypted_columns' => '列加密',
@@ -7058,9 +7060,64 @@ IP 地址: :ip
         ],
     ],
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
+    // sending the issued documents by mail (Services\Document\DocumentDeliveries, ISS02990)
+    'document_delivery' => [
+        'header' => '通过邮件发送单据',
+        'description' => '将已开具的单据通过邮件发送，附带领取链接。',
+        'menu' => '通过邮件发送',
+        'help' => '对方收到的是领取链接，而不是 PDF。对方打开链接查看单据并下载 PDF（无需登录）。链接可使用 :days 天，打开和下载的时间会被记录。',
+        'no_issue' => '尚未开具单据。请先通过"单据"按钮开具。',
+        'to_email' => '收件人邮箱',
+        'to_name' => '收件人名称',
+        'to_name_placeholder' => '留空：单据上的收件人',
+        'cc_placeholder' => '邮箱地址（可多个，用逗号分隔）',
+        'subject' => '主题',
+        'subject_placeholder' => '留空："您收到了来自<公司>的请款单。"',
+        'days' => '链接可用天数',
+        'send' => '发送',
+        'sent' => '已发送至 :email。',
+        'sent_at' => '发送时间',
+        'state' => '状态',
+        'opened' => '已打开',
+        'downloaded' => '已下载',
+        'revoke' => '停用链接',
+        'revoke_confirm' => '要停用此链接吗？对方将无法打开。',
+        'revoked' => '已停用链接。',
+        'bad_email' => '邮箱地址":email"无效。',
+        'to' => '收件方',
+        'from' => '发件方',
+        'open' => '打开:title',
+        'download' => '下载:title',
+        'received' => '您收到了来自 :issuer 的:title',
+        'until' => '此链接可使用至 :date。',
+        'gone_title' => '此链接无法使用',
+        'gone' => '链接已过期或已停用。请联系发件人。',
+        'mail_view_name' => '发送单据',
+        'mail_subject' => '您收到了来自 ${document_from} 的${document_title}。',
+        'mail_subject_default' => '您收到了来自 :issuer 的:title。',
+        'mail_body' => '${document_to} 您好：
+
+您收到了来自 ${document_from} 的${document_title}。
+
+${document_button}
+
+${document_title}概要
+${document_summary}
+
+此链接可使用至 ${document_expires}。如果您不知道为何收到此邮件，请将其删除。',
+        'states' => [
+            'sent' => '已发送',
+            'opened' => '已打开',
+            'downloaded' => '已下载',
+            'expired' => '已过期',
+            'revoked' => '已停用',
+        ],
+    ],
     'document_layout' => [
         'feature_off' => '未使用“单据版式”。请在功能管理中开启。',
         'render' => [
+            'delivery_off' => '未使用"通过邮件发送单据"。',
+            'not_found' => '已开具单据的文件不存在。',
             'feature_off' => '未使用“单据版式”。',
             'denied' => '没有查看此数据的权限。',
             'denied_issue' => '您没有修改此数据的权限，因此无法开具（可以预览）。',

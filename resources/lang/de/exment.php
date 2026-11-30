@@ -5590,6 +5590,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'api_members_help' => 'Mit der API die Benutzer einer Organisation und die Benutzer und Organisationen einer Rollengruppe lesen und ändern. Nur Systemadministratoren und Benutzer mit der Berechtigung, Rollengruppen zu verwalten. Eine Rollengruppe mit Systemberechtigung können nur Systemadministratoren ändern.',
             'document_layout' => 'Dokumentlayouts',
             'document_layout_help' => 'Angebote, Rechnungen, Lieferscheine, Quittungen und andere Dokumente als PDF aus einem Layout, das auf dem Bildschirm festgelegt wird, ohne Excel- oder PDF-Vorlage und ohne externen Dienst. Ein Layout besteht nur aus Daten (feste Blöcke und die Spalten, die sie zeigen): Es wird kein Code ausgeführt. Ist es aus, können keine Layouts oder Aussteller gespeichert oder geändert werden (Gespeichertes bleibt erhalten).',
+            'document_delivery' => 'Dokumente per E-Mail senden',
+            'document_delivery_help' => 'Sendet ausgestellte Dokumente (Dokumentlayouts) per E-Mail mit einem Empfangslink. Der Empfänger sieht das Dokument und lädt das PDF ohne Anmeldung herunter; Öffnen und Herunterladen werden aufgezeichnet. Aktivieren Sie auch „Dokumentlayouts“.',
             'api_rate_raise' => 'Vorübergehende Erhöhung des API-Limits',
             'api_rate_raise_help' => 'Erlaubt einem Benutzer oder einem API-Client bis zu einem Zeitpunkt mehr API-Anfragen pro Minute, z. B. für einen Import oder eine Datenübernahme. Danach gilt wieder das normale Limit. Nur für Systemadministratoren.',
             'encrypted_columns' => 'Verschlüsselte Spalten',
@@ -7058,9 +7060,64 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
     ],
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
+    // sending the issued documents by mail (Services\Document\DocumentDeliveries, ISS02990)
+    'document_delivery' => [
+        'header' => 'Dokumente per E-Mail senden',
+        'description' => 'Ausgestellte Dokumente per E-Mail mit einem Empfangslink senden.',
+        'menu' => 'Per E-Mail senden',
+        'help' => 'Der Empfänger erhält einen Link, nicht das PDF. Er öffnet den Link, sieht das Dokument und lädt das PDF herunter (ohne Anmeldung). Der Link gilt :days Tage; Öffnen und Herunterladen werden aufgezeichnet.',
+        'no_issue' => 'Es wurde noch kein Dokument ausgestellt. Stellen Sie zuerst eines über die Schaltfläche „Dokumente“ aus.',
+        'to_email' => 'E-Mail-Adresse des Empfängers',
+        'to_name' => 'Name des Empfängers',
+        'to_name_placeholder' => 'Leer: der Adressat des Dokuments',
+        'cc_placeholder' => 'E-Mail-Adressen (beliebig viele, durch Kommas getrennt)',
+        'subject' => 'Betreff',
+        'subject_placeholder' => 'Leer: „Sie haben eine Rechnung von <Firma> erhalten.“',
+        'days' => 'Gültigkeit des Links in Tagen',
+        'send' => 'Senden',
+        'sent' => 'An :email gesendet.',
+        'sent_at' => 'Gesendet am',
+        'state' => 'Status',
+        'opened' => 'Geöffnet',
+        'downloaded' => 'Heruntergeladen',
+        'revoke' => 'Link stoppen',
+        'revoke_confirm' => 'Diesen Link stoppen? Der Empfänger kann ihn nicht mehr öffnen.',
+        'revoked' => 'Der Link wurde gestoppt.',
+        'bad_email' => 'Die E-Mail-Adresse „:email“ ist ungültig.',
+        'to' => 'An',
+        'from' => 'Von',
+        'open' => ':title öffnen',
+        'download' => ':title herunterladen',
+        'received' => 'Sie haben :title von :issuer erhalten',
+        'until' => 'Dieser Link ist bis :date gültig.',
+        'gone_title' => 'Dieser Link kann nicht verwendet werden',
+        'gone' => 'Der Link ist abgelaufen oder wurde gestoppt. Bitte wenden Sie sich an den Absender.',
+        'mail_view_name' => 'Dokument senden',
+        'mail_subject' => 'Sie haben ${document_title} von ${document_from} erhalten.',
+        'mail_subject_default' => 'Sie haben :title von :issuer erhalten.',
+        'mail_body' => 'Sehr geehrte(r) ${document_to},
+
+Sie haben ${document_title} von ${document_from} erhalten.
+
+${document_button}
+
+Übersicht: ${document_title}
+${document_summary}
+
+Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Sie diese E-Mail erhalten haben, löschen Sie sie bitte.',
+        'states' => [
+            'sent' => 'Gesendet',
+            'opened' => 'Geöffnet',
+            'downloaded' => 'Heruntergeladen',
+            'expired' => 'Abgelaufen',
+            'revoked' => 'Gestoppt',
+        ],
+    ],
     'document_layout' => [
         'feature_off' => 'Die Dokumentlayouts werden nicht verwendet. Schalten Sie sie in der Funktionsverwaltung ein.',
         'render' => [
+            'delivery_off' => '„Dokumente per E-Mail senden“ wird nicht verwendet.',
+            'not_found' => 'Die Datei des ausgestellten Dokuments ist nicht vorhanden.',
             'feature_off' => 'Die Dokumentlayouts werden nicht verwendet.',
             'denied' => 'Sie haben keine Berechtigung, diese Daten zu sehen.',
             'denied_issue' => 'Sie dürfen diesen Datensatz nicht ändern und ihn daher nicht ausstellen (die Vorschau steht Ihnen offen).',
