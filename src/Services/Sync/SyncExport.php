@@ -50,7 +50,7 @@ class SyncExport
     }
 
     /**
-     * The mappings a record can be sent with: of its table, enabled, whose connector can send it;
+     * The mappings a record can be sent with: of its table, whose connector can send it;
      * none for a person who is not a system administrator, or while the data sync is off.
      *
      * @return \Illuminate\Support\Collection<int, SyncMapping>
@@ -66,7 +66,8 @@ class SyncExport
             if (!isset($table)) {
                 return collect();
             }
-            return SyncMapping::query()->where('custom_table_id', $table->id)->where('enabled', true)->orderBy('id')->get()
+            // any mapping of the table ("enabled" is its schedule of imports, not the export)
+            return SyncMapping::query()->where('custom_table_id', $table->id)->orderBy('id')->get()
                 ->filter(fn (SyncMapping $mapping) => isset(static::exporter($mapping)[0]))->values();
         } catch (\Throwable $e) {
             // the page of the record never fails for the button

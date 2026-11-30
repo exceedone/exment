@@ -275,13 +275,14 @@ class SyncExportTest extends FeatureTestBase
         $this->assertStringContainsString(e($this->url($mapping, $record)), $page);
         $this->assertSame([], FakeExportConnector::$did, 'the page of the record sends nothing');
 
-        // a mapping that cannot send (blocked) or is not enabled: no button
+        // a mapping that cannot send (blocked): no button
         FakeExportConnector::$blocked = 'read only';
         $this->assertStringNotContainsString('id="sync-export-button"', (string) $this->get($show)->getContent());
         FakeExportConnector::$blocked = null;
+        // its schedule of imports off: the button still (the schedule is not the export)
         $mapping->enabled = false;
         $mapping->save();
-        $this->assertStringNotContainsString('id="sync-export-button"', (string) $this->get($show)->getContent());
+        $this->assertStringContainsString('id="sync-export-button"', (string) $this->get($show)->getContent());
         $mapping->enabled = true;
         $mapping->save();
 
