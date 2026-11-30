@@ -118,6 +118,26 @@ class LogChainTest extends FeatureTestBase
         $this->get(admin_url('log_integrity'))->assertOk()->assertSee('data-clean="0"', false)->assertSee('data-key-state="yes"', false);
     }
 
+    public function testAnOperationLogDeletedBySqlIsFound(): void
+    {
+        // a plugin (an operation log delete batch) or SQL deleting rows: no cut, so "deleted"
+        $model = \Exceedone\Exment\Model\OperationLog::class;
+        $ids = [];
+        for ($i = 0; $i < 3; $i++) {
+            $row = (new $model())->forceFill(['user_id' => 1, 'path' => 'admin/test', 'method' => 'GET', 'ip' => '192.0.2.80', 'input' => '{}',
+                'created_at' => Carbon::now()->subHour()->format('Y-m-d H:i:s'), 'updated_at' => Carbon::now()->subHour()->format('Y-m-d H:i:s')]);
+            $row->save();
+            $ids[] = intval($row->id);
+        }
+        LogChain::seal();
+        $instance = new $model();
+        $instance->getConnection()->table($instance->getTable())->where('id', $ids[1])->delete();
+        LogChain::resetPass();
+        $r = LogChain::verify()['operation_log'];
+        $this->assertContains($ids[1], $r['deleted']);
+        $this->assertFalse(LogChain::clean(['operation_log' => $r]));
+    }
+
     public function testTheLastRowsCutOffAreFound(): void
     {
         $ids = $this->logins(3);
