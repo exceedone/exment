@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Console;
 
 use Exceedone\Exment\Services\Encryption\AppKeyMigration;
+use Exceedone\Exment\Services\Encryption\AppKeyRotation;
 use Illuminate\Console\Command;
 
 /**
@@ -11,6 +12,11 @@ use Illuminate\Console\Command;
  *   php artisan exment:app-key migrate --dry-run      the values to move counted, nothing changed
  *   php artisan exment:app-key migrate [--seconds=N]  moved (a backup of the last 7 days needed);
  *                                                     stopped, it goes on from there the next time
+ *   php artisan exment:app-key rotate                 a new APP_KEY, the one before in APP_PREVIOUS_KEYS
+ *                                                     (a backup of the last 7 days needed; .env kept)
+ *   php artisan exment:app-key forget-previous        APP_PREVIOUS_KEYS taken away, only when nothing
+ *                                                     needs them and every plugin is checked
+ *   php artisan exment:app-key rollback               APP_KEY back to the one before (.env kept)
  */
 class AppKeyCommand extends Command
 {
@@ -19,7 +25,7 @@ class AppKeyCommand extends Command
     /**
      * @var string
      */
-    protected $signature = 'exment:app-key {action=status : status or migrate} {--dry-run : count only} {--seconds=0 : stop after this many seconds (0: no limit)}';
+    protected $signature = 'exment:app-key {action=status : status, migrate, rotate, forget-previous or rollback} {--dry-run : count only} {--seconds=0 : stop after this many seconds (0: no limit)}';
 
     /**
      * @var string
@@ -42,10 +48,31 @@ class AppKeyCommand extends Command
             }
             $this->table(['kind', 'the way of now', 'to move', 'not read'], $rows);
             $this->line('plugins, log_archives: written again with the APP_KEY of now in the form they had (a plugin of another goes on decrypt()ing its options).');
+            $this->line('plugin_tables: the plugins\' own tables, as they tell them (AppKeyMigratable).');
+            $unchecked = AppKeyMigration::uncheckedPlugins();
+            if (count($unchecked) > 0) {
+                $this->warn('Plugins not checked (their own secrets are not known; APP_PREVIOUS_KEYS cannot be forgotten): ' . implode(', ', $unchecked));
+            }
+            return 0;
+        }
+        if (in_array($action, ['rotate', 'forget-previous', 'rollback'], true)) {
+            try {
+                $result = $action === 'rotate' ? AppKeyRotation::rotate() : ($action === 'forget-previous' ? AppKeyRotation::forgetPrevious() : AppKeyRotation::rollback());
+            } catch (\RuntimeException $e) {
+                $this->error($e->getMessage());
+                return 1;
+            }
+            $this->info('.env changed; the one before is kept: ' . $result['kept']);
+            if ($action === 'rotate') {
+                $this->line('Next: php artisan exment:app-key migrate (the values move to the new key; the old one is read meanwhile).');
+                $this->line('Restart the queue workers (php artisan queue:restart) and PHP-FPM if the config is cached.');
+            } elseif ($action === 'rollback') {
+                $this->line('APP_KEY is the one before again; what was written with the new one is still read (it is in APP_PREVIOUS_KEYS).');
+            }
             return 0;
         }
         if ($action !== 'migrate') {
-            $this->error('status or migrate');
+            $this->error('status, migrate, rotate, forget-previous or rollback');
             return 1;
         }
         $dryRun = boolval($this->option('dry-run'));
