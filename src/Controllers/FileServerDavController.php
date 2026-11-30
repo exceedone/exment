@@ -10,7 +10,9 @@ use Exceedone\Exment\Services\FileServer\Access;
 use Exceedone\Exment\Services\FileServer\Audit;
 use Exceedone\Exment\Services\FileServer\Dav\DavCaptureSapi;
 use Exceedone\Exment\Services\FileServer\Dav\DavContext;
+use Exceedone\Exment\Services\FileServer\Dav\DavLocks;
 use Exceedone\Exment\Services\FileServer\Dav\DavRoot;
+use Exceedone\Exment\Services\FileServer\Dav\DavWin32Properties;
 use Exceedone\Exment\Services\FileServer\Library;
 use Exceedone\Exment\Services\IpAddress;
 use Exceedone\Exment\Services\UserApiKeys;
@@ -26,7 +28,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The file server in WebDAV (ISS02981): {admin}/dav/<workspace>/<folders>/<file>. Part 1 reads; part 2
- * writes (PUT, MKCOL, MOVE, COPY, DELETE), each through Library as the screens do.
+ * writes (PUT, MKCOL, MOVE, COPY, DELETE), each through Library as the screens do; part 3 locks
+ * (LOCK, UNLOCK: DavLocks) so that the clients that edit can write.
  *
  * - Only while the features "file server" and "file server in WebDAV" are on (404 otherwise).
  * - Signed in by Basic authentication with an app password: a personal key of the user made for
@@ -77,6 +80,10 @@ class FileServerDavController extends Controller
         $server = new Server(new DavRoot($context));
         $server->setBaseUri(static::baseUri());
         $server->debugExceptions = false;
+        // LOCK and UNLOCK (part 3): the clients that edit (Office, the Windows Explorer, the Finder of
+        // a Mac) write only on a server that locks
+        $server->addPlugin(new \Sabre\DAV\Locks\Plugin(new DavLocks($access->userId())));
+        $server->addPlugin(new DavWin32Properties());
         $server->sapi = new DavCaptureSapi();
         $server->httpRequest = new DavRequest(
             $request->getMethod(),

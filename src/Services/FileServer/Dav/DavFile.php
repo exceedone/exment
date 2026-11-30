@@ -93,7 +93,8 @@ class DavFile extends File
 
     /**
      * PUT over the file (ISS02981): a new version (Library::addVersion: the level to edit, a check
-     * out of another user, the rule of the approval, the space of the workspace).
+     * out of another user, the rule of the approval, the space of the workspace); the bytes of a
+     * file the user has just made empty are its first version (Library::fillNewEmptyFile).
      *
      * @param resource|string|null $data
      */
@@ -101,7 +102,10 @@ class DavFile extends File
     {
         $path = DavUpload::toTemp($data);
         try {
-            $this->node = $this->context->library->addVersion($this->workspace, $this->node, $path);
+            $library = $this->context->library;
+            // a file this user has just made empty (Windows, a LOCK of a new name): its first version
+            $this->node = $library->fillNewEmptyFile($this->workspace, $this->node, $path)
+                ?? $library->addVersion($this->workspace, $this->node, $path);
         } catch (FileServerException $e) {
             throw DavFailure::from($e);
         } finally {

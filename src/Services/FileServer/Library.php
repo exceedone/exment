@@ -681,6 +681,35 @@ class Library
     }
 
     /**
+     * The bytes of a file the same user has just made empty (ISS02981): a WebDAV client makes the
+     * file first and sends its bytes after (the Windows Explorer, a LOCK of a new name). They
+     * become its first version, not a second one; the level to add is enough, as for a new file.
+     * Null when the file is not such a file (it then takes a new version as any other).
+     */
+    public function fillNewEmptyFile(FileWorkspace $workspace, FileNode $node, string $localPath, int $minutes = 10): ?FileNode
+    {
+        $this->assertFile($node);
+        $versions = FileNodeVersion::query()->where('node_id', $node->id)->get();
+        $first = $versions->first();
+        if ($versions->count() !== 1 || !isset($first) || intval($first->size) !== 0
+            || intval($node->created_user_id) !== $this->access->userId()
+            || !isset($node->created_at) || $node->created_at->lt(now()->subMinutes($minutes))) {
+            return null;
+        }
+        $this->access->authorize($workspace, $node, Level::UPLOAD);
+        $this->assertNotCheckedOutByOther($node);
+        $this->assertQuota($workspace, intval(filesize($localPath)));
+        DB::transaction(function () use ($workspace, $node, $localPath, $first) {
+            $first->delete();
+            $this->writeVersion($workspace, $node, $localPath, null);
+        });
+        $this->deleteVersionObjects($first);
+        $node->refresh();
+        Audit::log(Audit::UPLOAD, $workspace, $node, $this->access->userId(), ['size' => intval($node->size)]);
+        return $node;
+    }
+
+    /**
      * A file approved (or not asked) in a folder that needs an approval: a new
      * version of a user who does not manage it would be seen without an
      * approval, so only those who manage it add one (its maker may still send

@@ -26,7 +26,8 @@ use Illuminate\Support\Facades\Storage;
  * features, Basic authentication with a key of WebDAV only (not the API keys, not on the API), the
  * levels of Access (a workspace not given is not there), the files the user may only view are not
  * given, Depth: infinity as one level, the audit log, too many failures. Part 2 writes (PUT, MKCOL,
- * MOVE, COPY, DELETE) through Library: the levels, the trash, the space, the audit log.
+ * MOVE, COPY, DELETE) through Library: the levels, the trash, the space, the audit log. Part 3 locks
+ * (LOCK, UNLOCK): the others cannot write a file locked; a new name locked, then written, is one version.
  */
 class FileServerDavTest extends FeatureTestBase
 {
@@ -293,6 +294,64 @@ class FileServerDavTest extends FeatureTestBase
         config(['exment.file_server_max_file_size' => 4]);
         $this->dav('PUT', $top . '/big.txt', $me, [], 'more than four')->assertStatus(413);
         $this->assertNull(FileNode::query()->where('workspace_id', $ws->id)->where('name', 'big.txt')->first());
+    }
+
+    /**
+     * @param array{0: string, 1: string} $credentials
+     * @return \Illuminate\Testing\TestResponse<\Symfony\Component\HttpFoundation\Response>
+     */
+    protected function lock(string $path, array $credentials)
+    {
+        return $this->dav('LOCK', $path, $credentials, ['Content-Type' => 'application/xml', 'Timeout' => 'Second-600', 'Depth' => '0'],
+            '<?xml version="1.0" encoding="utf-8"?><d:lockinfo xmlns:d="DAV:"><d:lockscope><d:exclusive/></d:lockscope><d:locktype><d:write/></d:locktype><d:owner>the test</d:owner></d:lockinfo>');
+    }
+
+    public function testLocksForTheClientsThatEdit(): void
+    {
+        [$ws] = $this->tree();
+        FilePermission::create(['workspace_id' => $ws->id, 'node_id' => null, 'target_type' => FilePermission::TARGET_USER,
+            'target_id' => intval($this->login(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user_id), 'level' => Level::EDIT]);
+        $me = $this->password(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $user1 = $this->password(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $top = rawurlencode('Dav Team');
+
+        // the server says it locks (class 2)
+        $options = $this->dav('OPTIONS', $top . '/', $me)->assertStatus(200);
+        $this->assertStringContainsString('2', strval($options->headers->get('DAV')));
+
+        // locked by one: the others cannot write it; its owner writes with the token
+        $locked = $this->lock($top . '/readme.txt', $me)->assertStatus(200);
+        $token = strval($locked->headers->get('Lock-Token'));
+        $this->assertStringStartsWith('<opaquelocktoken:', $token);
+        $this->dav('PUT', $top . '/readme.txt', $user1, [], 'by user1')->assertStatus(423);
+        $this->dav('DELETE', $top . '/readme.txt', $user1)->assertStatus(423);
+        $this->dav('PUT', $top . '/readme.txt', $me, ['If' => '(' . $token . ')'], 'by the owner')->assertStatus(204);
+        $this->assertSame('by the owner', $this->fetched($top . '/readme.txt', $me));
+        $this->dav('UNLOCK', $top . '/readme.txt', $me, ['Lock-Token' => $token])->assertStatus(204);
+        $this->dav('PUT', $top . '/readme.txt', $user1, [], 'by user1')->assertStatus(204);
+        $this->assertSame(0, \DB::table('file_dav_locks')->count());
+
+        // a lock of a new name (the Windows Explorer, Office): an empty file, and its bytes are its first version
+        $new = $this->lock($top . '/' . rawurlencode('新規.docx'), $me)->assertStatus(201);
+        $newToken = strval($new->headers->get('Lock-Token'));
+        $this->dav('PUT', $top . '/' . rawurlencode('新規.docx'), $me, ['If' => '(' . $newToken . ')'], 'the document')->assertStatus(204);
+        /** @var FileNode $made */
+        $made = FileNode::query()->where('workspace_id', $ws->id)->where('name', '新規.docx')->firstOrFail();
+        $this->assertSame(1, $made->versions()->count());
+        $this->assertSame(1, intval(optional($made->current_version)->version_no));
+        $this->assertSame('the document', $this->fetched($top . '/' . rawurlencode('新規.docx'), $me));
+        // a second write is a new version, as always
+        $this->dav('PUT', $top . '/' . rawurlencode('新規.docx'), $me, ['If' => '(' . $newToken . ')'], 'the document, 2')->assertStatus(204);
+        $this->assertSame(2, $made->versions()->count());
+
+        // the properties the Windows Explorer sets after a copy: taken
+        $patch = $this->dav('PROPPATCH', $top . '/readme.txt', $me, ['Content-Type' => 'application/xml'],
+            '<?xml version="1.0" encoding="utf-8"?><d:propertyupdate xmlns:d="DAV:" xmlns:z="urn:schemas-microsoft-com:"><d:set><d:prop>'
+            . '<z:Win32LastModifiedTime>Mon, 30 Nov 2026 10:00:00 GMT</z:Win32LastModifiedTime><z:Win32FileAttributes>00000020</z:Win32FileAttributes>'
+            . '</d:prop></d:set></d:propertyupdate>');
+        $patch->assertStatus(207);
+        $this->assertStringContainsString('200 OK', (string) $patch->getContent());
+        $this->assertStringNotContainsString('403', (string) $patch->getContent());
     }
 
     public function testTheLevelsOfTheFileServer(): void
