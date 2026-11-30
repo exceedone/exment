@@ -148,6 +148,21 @@ class ServerSecretsTest extends UnitTestBase
         $this->assertSame('mail-env', config('mail.mailers.smtp.password'));
     }
 
+    public function testTheCommandOfACommandLine(): void
+    {
+        $this->assertSame('config:show', ServerSecrets::commandOf(['artisan', 'config:show', 'database']));
+        // the options before the command are skipped
+        $this->assertSame('config:show', ServerSecrets::commandOf(['artisan', '-v', 'config:show', 'database']));
+        $this->assertSame('config:cache', ServerSecrets::commandOf(['artisan', '--env=production', '-q', 'config:cache']));
+        $this->assertSame('config:cache', ServerSecrets::commandOf(['artisan', '--env', 'production', 'config:cache']));
+        $this->assertSame('optimize', ServerSecrets::commandOf(['artisan', '--no-ansi', 'optimize']));
+        $this->assertSame('', ServerSecrets::commandOf(['artisan', '-v']));
+        $this->assertSame('', ServerSecrets::commandOf([]));
+        foreach ([['artisan', '-v', 'config:show', 'database'], ['artisan', '--env', 'x', 'config:cache']] as $argv) {
+            $this->assertContains(ServerSecrets::commandOf($argv), ServerSecrets::SUSPENDING_COMMANDS);
+        }
+    }
+
     public function testVaultOnlyOverTlsAndWithoutRedirects(): void
     {
         $history = [];

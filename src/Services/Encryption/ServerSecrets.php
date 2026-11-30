@@ -58,6 +58,29 @@ class ServerSecrets
         static::$suspended = true;
     }
 
+    /**
+     * The command of a command line (php artisan -v --env=x config:show db): the first argument
+     * that is not an option (the value of "--env x" skipped).
+     *
+     * @param array<int, mixed> $argv
+     */
+    public static function commandOf(array $argv): string
+    {
+        $args = array_map('strval', array_slice(array_values($argv), 1));
+        for ($i = 0; $i < count($args); $i++) {
+            $arg = $args[$i];
+            if ($arg === '--env') {
+                $i++;
+                continue;
+            }
+            if ($arg === '' || $arg[0] === '-') {
+                continue;
+            }
+            return $arg;
+        }
+        return '';
+    }
+
     /** For the events of the console: a command starting that must not see the secrets. */
     public static function onCommand(?string $command): void
     {
@@ -107,7 +130,7 @@ class ServerSecrets
             return [];
         }
         // the command line of this process (php artisan config:cache: Exment starts before the command)
-        if (app()->runningInConsole() && in_array(strval($_SERVER['argv'][1] ?? ''), static::SUSPENDING_COMMANDS, true)) {
+        if (app()->runningInConsole() && in_array(static::commandOf((array)($_SERVER['argv'] ?? [])), static::SUSPENDING_COMMANDS, true)) {
             static::suspend();
             return [];
         }
