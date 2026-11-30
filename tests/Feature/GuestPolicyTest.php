@@ -195,11 +195,13 @@ class GuestPolicyTest extends FeatureTestBase
         $sso->save();
         $sso = $this->user($sso->id);
         System::clearRequestSession();
-        // a guest (taken from the person), and refused: a guest signs in only with a password of Exment
+        // a guest (taken from the person), with the profile of the person: its end date holds
         $this->assertSame(GuestPolicy::GUEST, $sso->user_type);
         $this->assertTrue(GuestPolicy::is($sso));
-        $this->assertFalse(GuestPolicy::mayEnter($sso));
         $this->assertNotNull(GuestPolicy::profileOf($sso));
+        GuestProfile::query()->where('base_user_id', $guest->base_user_id)->update(['expires_at' => Carbon::now()->subDay()]);
+        System::clearRequestSession();
+        $this->assertFalse(GuestPolicy::mayEnter($sso));
 
         // a login row without the mark (made before): a guest by the person all the same
         \DB::table('login_users')->where('id', $sso->id)->update(['user_type' => GuestPolicy::USER]);
