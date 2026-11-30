@@ -27,7 +27,8 @@ use Illuminate\Support\Facades\Storage;
  * levels of Access (a workspace not given is not there), the files the user may only view are not
  * given, Depth: infinity as one level, the audit log, too many failures. Part 2 writes (PUT, MKCOL,
  * MOVE, COPY, DELETE) through Library: the levels, the trash, the space, the audit log. Part 3 locks
- * (LOCK, UNLOCK): the others cannot write a file locked; a new name locked, then written, is one version.
+ * (LOCK, UNLOCK) on the check out: the others cannot write a file locked, here or on the screens; the
+ * saves of one lock are one version; a new name locked, then written, is one version.
  */
 class FileServerDavTest extends FeatureTestBase
 {
@@ -319,17 +320,51 @@ class FileServerDavTest extends FeatureTestBase
         $options = $this->dav('OPTIONS', $top . '/', $me)->assertStatus(200);
         $this->assertStringContainsString('2', strval($options->headers->get('DAV')));
 
-        // locked by one: the others cannot write it; its owner writes with the token
+        /** @var FileNode $readme */
+        $readme = FileNode::query()->where('workspace_id', $ws->id)->where('name', 'readme.txt')->firstOrFail();
+        $adminId = intval($this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->base_user_id);
+
+        // locked by one: checked out (the screens see who edits it), the others cannot write it
         $locked = $this->lock($top . '/readme.txt', $me)->assertStatus(200);
         $token = strval($locked->headers->get('Lock-Token'));
         $this->assertStringStartsWith('<opaquelocktoken:', $token);
+        $this->assertSame($adminId, intval($readme->refresh()->checked_out_user_id));
         $this->dav('PUT', $top . '/readme.txt', $user1, [], 'by user1')->assertStatus(423);
         $this->dav('DELETE', $top . '/readme.txt', $user1)->assertStatus(423);
+        // nor on the screens
+        try {
+            $this->library(TestDefine::TESTDATA_USER_LOGINID_USER1, false)->checkout($ws, $readme->refresh());
+            $this->fail('a file locked in WebDAV was checked out by another user');
+        } catch (\Exceedone\Exment\Services\FileServer\FileServerException $e) {
+            $this->assertSame(423, $e->status());
+        }
+
+        // its owner saves with the token: the saves of one lock are one version
         $this->dav('PUT', $top . '/readme.txt', $me, ['If' => '(' . $token . ')'], 'by the owner')->assertStatus(204);
-        $this->assertSame('by the owner', $this->fetched($top . '/readme.txt', $me));
+        $this->dav('PUT', $top . '/readme.txt', $me, ['If' => '(' . $token . ')'], 'by the owner, saved again')->assertStatus(204);
+        $this->dav('PUT', $top . '/readme.txt', $me, ['If' => '(' . $token . ')'], 'by the owner, the last')->assertStatus(204);
+        $this->assertSame(2, $readme->versions()->count());
+        $this->assertSame(2, intval(optional($readme->refresh()->current_version)->version_no));
+        $this->assertSame('by the owner, the last', $this->fetched($top . '/readme.txt', $me));
+
+        // UNLOCK: the check out released; the others write again
         $this->dav('UNLOCK', $top . '/readme.txt', $me, ['Lock-Token' => $token])->assertStatus(204);
-        $this->dav('PUT', $top . '/readme.txt', $user1, [], 'by user1')->assertStatus(204);
+        $this->assertNull($readme->refresh()->checked_out_user_id);
         $this->assertSame(0, \DB::table('file_dav_locks')->count());
+        $this->dav('PUT', $top . '/readme.txt', $user1, [], 'by user1')->assertStatus(204);
+        $this->assertSame(3, $readme->versions()->count());
+
+        // a file checked out on the screens by another user: not locked
+        $this->library(TestDefine::TESTDATA_USER_LOGINID_USER1, false)->checkout($ws, $readme->refresh());
+        $this->lock($top . '/readme.txt', $me)->assertStatus(423);
+        $this->library(TestDefine::TESTDATA_USER_LOGINID_USER1, false)->checkin($ws, $readme->refresh());
+
+        // a lock that ended (its timeout): removed, with the check out it made
+        $this->lock($top . '/readme.txt', $me)->assertStatus(200);
+        $this->assertSame($adminId, intval($readme->refresh()->checked_out_user_id));
+        \DB::table('file_dav_locks')->update(['created' => time() - 7200]);
+        $this->assertSame(1, \Exceedone\Exment\Services\FileServer\Dav\DavLocks::removeExpired());
+        $this->assertNull($readme->refresh()->checked_out_user_id);
 
         // a lock of a new name (the Windows Explorer, Office): an empty file, and its bytes are its first version
         $new = $this->lock($top . '/' . rawurlencode('新規.docx'), $me)->assertStatus(201);
@@ -340,8 +375,11 @@ class FileServerDavTest extends FeatureTestBase
         $this->assertSame(1, $made->versions()->count());
         $this->assertSame(1, intval(optional($made->current_version)->version_no));
         $this->assertSame('the document', $this->fetched($top . '/' . rawurlencode('新規.docx'), $me));
-        // a second write is a new version, as always
-        $this->dav('PUT', $top . '/' . rawurlencode('新規.docx'), $me, ['If' => '(' . $newToken . ')'], 'the document, 2')->assertStatus(204);
+        // saved again in the same lock: still one version; after the lock, a new one
+        $this->dav('PUT', $top . '/' . rawurlencode('新規.docx'), $me, ['If' => '(' . $newToken . ')'], 'the document, saved again')->assertStatus(204);
+        $this->assertSame(1, $made->versions()->count());
+        $this->dav('UNLOCK', $top . '/' . rawurlencode('新規.docx'), $me, ['Lock-Token' => $newToken])->assertStatus(204);
+        $this->dav('PUT', $top . '/' . rawurlencode('新規.docx'), $me, [], 'the document, 2')->assertStatus(204);
         $this->assertSame(2, $made->versions()->count());
 
         // the properties the Windows Explorer sets after a copy: taken

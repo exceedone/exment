@@ -82,7 +82,9 @@ class FileServerDavController extends Controller
         $server->debugExceptions = false;
         // LOCK and UNLOCK (part 3): the clients that edit (Office, the Windows Explorer, the Finder of
         // a Mac) write only on a server that locks
-        $server->addPlugin(new \Sabre\DAV\Locks\Plugin(new DavLocks($access->userId())));
+        $locks = new DavLocks($context);
+        $locks->setTree($server->tree);
+        $server->addPlugin(new \Sabre\DAV\Locks\Plugin($locks));
         $server->addPlugin(new DavWin32Properties());
         $server->sapi = new DavCaptureSapi();
         $server->httpRequest = new DavRequest(
