@@ -103,13 +103,14 @@ jobs:
         working-directory: docker-exment
         run: make mysql-init
 
-      # the packages exment requires that the lock of exment-boilerplate does not have yet (a new
-      # one, such as sabre/dav for WebDAV, ISS02981): composer adds them; the packages already
-      # locked stay as they are
+      # a package exment requires that the lock of exment-boilerplate does not have yet: sabre/dav
+      # for WebDAV (ISS02981). For this draft only: in 7.3.1 it comes from the lock of the
+      # boilerplate, and this step goes. (composer require, as phpstan.yml adds its packages: an
+      # update of exceedone/exment cannot pick the path repositories here)
       - name: Add the packages exment requires that the lock does not have yet
         working-directory: docker-exment
         run: |
-          docker compose -f docker-compose.yml exec -T php composer update exceedone/exment --no-interaction
+          docker compose -f docker-compose.yml exec -T php composer require --no-interaction "sabre/dav:^4.6"
 
       # the database accepts the user of the app a little after the container is up (see unittest.yml)
       - name: Wait for the database
