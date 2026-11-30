@@ -135,6 +135,65 @@ class GuestPolicy
     }
 
     /**
+     * The organizations a guest may see: those the guest belongs to (none, as a rule). For a user
+     * (not a guest): null, no limit. Without it a guest could list every organization, and the
+     * structure of the company with them.
+     *
+     * @param LoginUser|null $user
+     * @return array<int, int>|null
+     */
+    public static function visibleOrganizationIds($user = null): ?array
+    {
+        $user = $user ?? \Exment::user();
+        if (!static::is($user)) {
+            return null;
+        }
+        /** @var LoginUser $user */
+        $pivot = \Exceedone\Exment\Model\CustomRelation::getRelationNameByTables(\Exceedone\Exment\Enums\SystemTableName::ORGANIZATION, \Exceedone\Exment\Enums\SystemTableName::USER);
+        if (!is_string($pivot) || !Schema::hasTable($pivot)) {
+            return [];
+        }
+        return \DB::table($pivot)->where('child_id', $user->base_user_id)->pluck('parent_id')->map(fn ($id) => intval($id))->all();
+    }
+
+    /**
+     * Whether the API (an OAuth access token, an API key, a plugin's API, the web API of the
+     * pages) refuses the user now: a guest who may not enter (the guests off, the end date passed,
+     * a login of SSO or LDAP). A token got while the guest could enter stops working.
+     *
+     * @param mixed $user
+     */
+    public static function refusesApi($user = null): bool
+    {
+        $user = $user ?? \Exment::user();
+        return $user instanceof LoginUser && !static::mayEnter($user);
+    }
+
+    /**
+     * Revoke the OAuth tokens (access and refresh) of the logins of a person: a guest who ends, a
+     * user who becomes a guest. Returns how many access tokens were revoked.
+     */
+    public static function revokeOAuthTokens(int $baseUserId): int
+    {
+        if (!Schema::hasTable('oauth_access_tokens')) {
+            return 0;
+        }
+        $logins = LoginUser::query()->where('base_user_id', $baseUserId)->pluck('id')->map(fn ($id) => strval($id))->all();
+        if (count($logins) === 0) {
+            return 0;
+        }
+        $tokens = \DB::table('oauth_access_tokens')->whereIn('user_id', $logins)->where('revoked', false)->pluck('id')->all();
+        if (count($tokens) === 0) {
+            return 0;
+        }
+        \DB::table('oauth_access_tokens')->whereIn('id', $tokens)->update(['revoked' => true]);
+        if (Schema::hasTable('oauth_refresh_tokens')) {
+            \DB::table('oauth_refresh_tokens')->whereIn('access_token_id', $tokens)->update(['revoked' => true]);
+        }
+        return count($tokens);
+    }
+
+    /**
      * An application (a plugin) adds the users a guest sees in its places: the members of the
      * guest's projects, rooms, workspaces...
      *
