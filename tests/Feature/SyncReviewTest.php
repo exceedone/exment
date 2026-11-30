@@ -86,7 +86,7 @@ class FakeReviewConnector implements SyncConnector, SyncWriter
 
     public function capabilities(string $object): array
     {
-        return [];
+        return ['import' => true];
     }
 
     public function callsPerMinute(): int
