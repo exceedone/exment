@@ -5588,7 +5588,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'data_sync_help' => 'Importiert die Daten anderer Dienste (kintone, Backlog, ...) laufend in Exment-Tabellen, auch für einen Umzug zu Exment. Der Teil jedes Dienstes kommt als Plugin (Konnektor). Nur Systemadministratoren.',
             'api_members' => 'API für die Mitglieder von Organisationen und Rollengruppen',
             'api_members_help' => 'Mit der API die Benutzer einer Organisation und die Benutzer und Organisationen einer Rollengruppe lesen und ändern. Nur Systemadministratoren und Benutzer mit der Berechtigung, Rollengruppen zu verwalten. Eine Rollengruppe mit Systemberechtigung können nur Systemadministratoren ändern.',
-            'document_layout' => 'Dokumentlayouts (ohne Vorlage)',
+            'document_layout' => 'Dokumentlayouts',
             'document_layout_help' => 'Angebote, Rechnungen, Lieferscheine, Quittungen und andere Dokumente als PDF aus einem Layout, das auf dem Bildschirm festgelegt wird, ohne Excel- oder PDF-Vorlage und ohne externen Dienst. Ein Layout besteht nur aus Daten (feste Blöcke und die Spalten, die sie zeigen): Es wird kein Code ausgeführt. Ist es aus, können keine Layouts oder Aussteller gespeichert oder geändert werden (Gespeichertes bleibt erhalten).',
             'api_rate_raise' => 'Vorübergehende Erhöhung des API-Limits',
             'api_rate_raise_help' => 'Erlaubt einem Benutzer oder einem API-Client bis zu einem Zeitpunkt mehr API-Anfragen pro Minute, z. B. für einen Import oder eine Datenübernahme. Danach gilt wieder das normale Limit. Nur für Systemadministratoren.',
