@@ -19,6 +19,11 @@ use Illuminate\Support\Facades\DB;
  * - the number, the amounts and the totals: as an invoice saved on the screen (DocumentAutoValues)
  * - the invoice is a draft: it is sent only when someone presses Send. Who made the schedule is
  *   told (the bell)
+ * - the schedules in the trash are not read; the invoices are made as the user who made the
+ *   schedule, only while that user may make invoices (else nothing is made and they are told),
+ *   and are "made by" them
+ * - the job did not run for a while: only the latest period whose day has come is made, the ones
+ *   before it passed over (said in the notice), never many invoices at once
  * - a schedule stopped (active off), or after its end date, makes nothing; the next date moves on
  *   once an invoice is made, in the same transaction; each period is written once in
  *   sales_invoice_schedule_runs (unique): a run that comes late (the server was stopped that night)
@@ -57,30 +62,99 @@ class InvoiceSchedules
         }
         $made = 0;
         $failed = 0;
-        $table = CustomTable::getEloquent(static::TABLE);
-        foreach ($table->getValueQuery()->withoutGlobalScopes()->get() as $schedule) {
+        // the schedules not in the trash (no scope of the person: there is none in the job)
+        foreach (static::query()->get() as $schedule) {
             /** @var CustomValue $schedule */
-            for ($i = 0; $i < static::MAX_CATCH_UP; $i++) {
+            $login = static::maker($schedule);
+            $result = static::asUser($login, function () use ($schedule, $today, $login) {
+                // the maker of the schedule may still make invoices (and see the schedule): else nothing, and told
+                if (!isset($login) || CustomTable::getEloquent('sales_invoice')->enableCreate(true) !== true || $schedule->enableAccess() !== true) {
+                    return 'denied';
+                }
                 try {
-                    $invoice = static::makeOne($schedule, $today);
+                    return static::makeOne($schedule, $today);
                 } catch (\Throwable $e) {
                     \Log::warning('[Sales] the invoice schedule ' . $schedule->id . ' did not make its invoice: ' . $e->getMessage());
-                    $failed++;
-                    break;
+                    return 'failed';
                 }
-                if ($invoice === false) {
-                    // the period was made by another run: its date moved on, look at the next one
-                    continue;
+            });
+            if ($result === 'failed') {
+                $failed++;
+            } elseif ($result === 'denied') {
+                if (static::due($schedule, $today)) {
+                    static::tellDenied($schedule);
                 }
-                if (!isset($invoice)) {
-                    break;
-                }
+            } elseif ($result instanceof CustomValue) {
                 $made++;
-                static::tell($schedule, $invoice);
+                static::tell($schedule, $result, static::$skipped);
             }
         }
         return ['made' => $made, 'failed' => $failed];
     }
+
+    /**
+     * The schedules not in the trash.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<CustomValue>
+     */
+    protected static function query()
+    {
+        return CustomTable::getEloquent(static::TABLE)->getValueQuery()->withoutGlobalScopes()->whereNull('deleted_at');
+    }
+
+    /** the login of who made the schedule (the invoices are made as them) */
+    protected static function maker(CustomValue $schedule): ?\Exceedone\Exment\Model\LoginUser
+    {
+        $userId = $schedule->created_user_id;
+        if (!is_numeric($userId)) {
+            return null;
+        }
+        /** @var \Exceedone\Exment\Model\LoginUser|null $login */
+        $login = \Exceedone\Exment\Model\LoginUser::query()->where('base_user_id', intval($userId))->orderBy('id')->first();
+        return $login;
+    }
+
+    /**
+     * Run as a user (the permissions read as theirs; the invoice made "made by" them), then back.
+     *
+     * @return mixed
+     */
+    protected static function asUser(?\Exceedone\Exment\Model\LoginUser $login, \Closure $callback)
+    {
+        $guard = \Exceedone\Exment\Model\Define::AUTHENTICATE_KEY_WEB;
+        $before = \Exment::getGuard();
+        $beforeUser = \Auth::guard($guard)->user();
+        if (isset($login)) {
+            \Exment::setGuard($guard);
+            \Auth::guard($guard)->setUser($login);
+        }
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        try {
+            return $callback();
+        } finally {
+            if (isset($beforeUser)) {
+                \Auth::guard($guard)->setUser($beforeUser);
+            } elseif (method_exists(\Auth::guard($guard), 'forgetUser')) {
+                \Auth::guard($guard)->forgetUser();
+            }
+            if (isset($before)) {
+                \Exment::setGuard($before);
+            }
+            \Exceedone\Exment\Model\System::clearRequestSession();
+        }
+    }
+
+    /** whether the day of the next invoice of a schedule has come (active, before its end) */
+    protected static function due(CustomValue $schedule, Carbon $today): bool
+    {
+        $next = static::nextDate($schedule);
+        $end = static::date($schedule->getValue('end_date'));
+        return boolval($schedule->getValue('active')) && isset($next) && (!isset($end) || $next->lte($end))
+            && $today->gte($next->copy()->subDays(max(0, intval($schedule->getValue('create_days_before')))));
+    }
+
+    /** the periods passed over in the last makeOne (the job did not run on their day) */
+    protected static int $skipped = 0;
 
     /**
      * The next invoice date of a schedule: the one kept, or the first day on or after its start.
@@ -123,7 +197,7 @@ class InvoiceSchedules
             // read again, locked: two runs at once make one invoice
             $table = CustomTable::getEloquent(static::TABLE);
             /** @var CustomValue|null $fresh */
-            $fresh = $table->getValueQuery()->withoutGlobalScopes()->whereKey($schedule->id)->lockForUpdate()->first();
+            $fresh = static::query()->whereKey($schedule->id)->lockForUpdate()->first();
             if (!isset($fresh) || !boolval($fresh->getValue('active'))) {
                 return null;
             }
@@ -139,8 +213,19 @@ class InvoiceSchedules
             if ($today->lt($next->copy()->subDays($before))) {
                 return null;
             }
-
+            // the job did not run for a while (or the start is in the past): only the latest period
+            // whose day has come is made, the ones before it are passed over (and told), never many at once
             $interval = max(1, min(12, intval($fresh->getValue('interval_months') ?: 1)));
+            static::$skipped = 0;
+            for ($k = 0; $k < 600; $k++) {
+                $after = static::onDay($next->copy()->startOfMonth()->addMonthsNoOverflow($interval), strval($fresh->getValue('invoice_day') ?? 'end'));
+                if ($today->lt($after->copy()->subDays($before)) || (isset($end) && $after->gt($end))) {
+                    break;
+                }
+                $next = $after;
+                static::$skipped++;
+            }
+
             $following = static::onDay($next->copy()->startOfMonth()->addMonthsNoOverflow($interval), strval($fresh->getValue('invoice_day') ?? 'end'))->toDateString();
             // the period taken first (unique in the database): a run late or at the same time makes
             // no second invoice for it, and only moves the date on
@@ -178,7 +263,7 @@ class InvoiceSchedules
             $invoice->save();
 
             $lines = CustomTable::getEloquent(static::LINES);
-            foreach ($lines->getValueQuery()->withoutGlobalScopes()->where('parent_id', $fresh->id)->where('parent_type', static::TABLE)->get() as $line) {
+            foreach ($lines->getValueQuery()->withoutGlobalScopes()->whereNull('deleted_at')->where('parent_id', $fresh->id)->where('parent_type', static::TABLE)->get() as $line) {
                 /** @var CustomValue $line */
                 $copy = CustomTable::getEloquent('sales_invoice_detail')->getValueModel();
                 $copy->parent_id = $invoice->id;
@@ -206,7 +291,7 @@ class InvoiceSchedules
     }
 
     /** who made the schedule is told that the invoice was made (the bell) */
-    protected static function tell(CustomValue $schedule, CustomValue $invoice): void
+    protected static function tell(CustomValue $schedule, CustomValue $invoice, int $skipped = 0): void
     {
         $userId = $schedule->created_user_id;
         if (!is_numeric($userId)) {
@@ -224,12 +309,47 @@ class InvoiceSchedules
                     'name' => strval($schedule->getValue('schedule_name')),
                     'date' => strval($invoice->getValue('invoice_date')),
                     'url' => $invoice->getUrl(),
-                ])), 0, 2000),
+                ])) . ($skipped > 0 ? "\n" . strval(exmtrans('sales_schedule.skipped', ['count' => $skipped])) : ''), 0, 2000),
                 'trigger_user_id' => null,
             ]);
             $navbar->save();
         } catch (\Throwable $e) {
             \Log::warning('[Sales] the notice of an invoice made was not written: ' . get_class($e));
+        }
+    }
+
+    /**
+     * The maker may not make invoices (or see the schedule) any more: nothing is made, they are
+     * told (once a day of the schedule: not again while it is unread).
+     */
+    protected static function tellDenied(CustomValue $schedule): void
+    {
+        $userId = $schedule->created_user_id;
+        if (!is_numeric($userId)) {
+            \Log::warning('[Sales] the invoice schedule ' . $schedule->id . ' has no maker: nothing made');
+            return;
+        }
+        $subject = mb_substr(strval(exmtrans('sales_schedule.denied_subject', ['name' => strval($schedule->getValue('schedule_name'))])), 0, 200);
+        // (the notices of every user: the job has no user of its own)
+        $told = NotifyNavbar::query()->withoutGlobalScopes()->where('target_user_id', intval($userId))->where('parent_type', static::TABLE)
+            ->where('parent_id', $schedule->id)->where('notify_subject', $subject)->where('read_flg', 0)->exists();
+        if ($told) {
+            return;
+        }
+        try {
+            $navbar = new NotifyNavbar();
+            $navbar->fill([
+                'notify_id' => 0,
+                'parent_id' => $schedule->id,
+                'parent_type' => static::TABLE,
+                'target_user_id' => intval($userId),
+                'notify_subject' => $subject,
+                'notify_body' => mb_substr(strval(exmtrans('sales_schedule.denied_body', ['name' => strval($schedule->getValue('schedule_name'))])), 0, 2000),
+                'trigger_user_id' => null,
+            ]);
+            $navbar->save();
+        } catch (\Throwable $e) {
+            \Log::warning('[Sales] the notice of an invoice not made was not written: ' . get_class($e));
         }
     }
 

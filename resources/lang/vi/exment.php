@@ -7065,6 +7065,9 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
     'sales_schedule' => [
         'made_subject' => 'Đã tạo hóa đơn tự động: :name',
         'made_body' => "Lịch \":name\" đã tạo hóa đơn ngày :date dưới dạng bản nháp. Hãy kiểm tra rồi gửi.\n:url",
+        'skipped' => '(:count kỳ trước đã qua ngày không được tạo; hãy tạo bằng tay nếu cần)',
+        'denied_subject' => 'Không tạo được hóa đơn: :name',
+        'denied_body' => 'Lịch ":name" không tạo hóa đơn: người tạo lịch không có quyền tạo hóa đơn (hoặc không xem được lịch). Hãy sửa quyền hoặc tạo lại lịch.',
     ],
     'document_layout' => [
         'feature_off' => 'Bố cục chứng từ không được sử dụng. Hãy bật trong Quản lý chức năng.',

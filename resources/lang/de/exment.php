@@ -7065,6 +7065,9 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
     'sales_schedule' => [
         'made_subject' => 'Eine Rechnung wurde erstellt: :name',
         'made_body' => "Der Plan „:name“ hat die Rechnung vom :date als Entwurf erstellt. Prüfen und dann senden.\n:url",
+        'skipped' => '(:count frühere Zeiträume, deren Tag vorbei war, wurden nicht erstellt; erstellen Sie sie bei Bedarf von Hand)',
+        'denied_subject' => 'Eine Rechnung wurde nicht erstellt: :name',
+        'denied_body' => 'Der Plan „:name“ hat keine Rechnung erstellt: Der Ersteller des Plans darf keine Rechnungen erstellen (oder den Plan nicht sehen). Korrigieren Sie die Rechte oder erstellen Sie den Plan neu.',
     ],
     'document_layout' => [
         'feature_off' => 'Die Dokumentlayouts werden nicht verwendet. Schalten Sie sie in der Funktionsverwaltung ein.',

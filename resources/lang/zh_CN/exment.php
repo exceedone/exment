@@ -7065,6 +7065,9 @@ IP 地址: :ip
     'sales_schedule' => [
         'made_subject' => '已自动生成请款单：:name',
         'made_body' => "计划“:name”已生成请款日为 :date 的请款单草稿。请确认后发送。\n:url",
+        'skipped' => '（已过请款日的 :count 期未生成，如需要请手动生成）',
+        'denied_subject' => '未能生成请款单：:name',
+        'denied_body' => '计划“:name”未生成请款单：创建计划的人没有生成请款单的权限（或无法查看该计划）。请修改权限或重新创建计划。',
     ],
     'document_layout' => [
         'feature_off' => '未使用“单据版式”。请在功能管理中开启。',
