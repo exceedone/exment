@@ -764,8 +764,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('auth/change', 'ChangePasswordController@showChangeForm');
             $router->post('auth/change', 'ChangePasswordController@change');
             // the link of an invitation of a guest (ISS02980)
-            $router->get('auth/guest/{token}', 'GuestInviteController@show');
-            $router->post('auth/guest/{token}', 'GuestInviteController@accept');
+            $router->get('auth/guest/{token}', 'GuestInviteController@show')->middleware('throttle:30,1');
+            $router->post('auth/guest/{token}', 'GuestInviteController@accept')->middleware('throttle:10,1');
 
             // get config about login provider
             if (canConnection() && hasTable(SystemTableName::LOGIN_SETTINGS)) {
