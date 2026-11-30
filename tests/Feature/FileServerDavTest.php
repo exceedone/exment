@@ -392,6 +392,31 @@ class FileServerDavTest extends FeatureTestBase
         $this->assertStringNotContainsString('403', (string) $patch->getContent());
     }
 
+    public function testAPartOfAFile(): void
+    {
+        $this->tree();
+        $me = $this->password(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $file = rawurlencode('Dav Team') . '/Docs/' . rawurlencode('報告書.txt');
+
+        // Range: only those bytes (a video, a large file resumed), not the rest of the file
+        $part = $this->dav('GET', $file, $me, ['Range' => 'bytes=4-9']);
+        $part->assertStatus(206);
+        $this->assertSame('report', $part->streamedContent());
+        $this->assertSame('bytes 4-9/10', strval($part->headers->get('Content-Range')));
+        $this->assertSame('6', strval($part->headers->get('Content-Length')));
+        // from an offset to the end, and the end only
+        $this->assertSame('report', $this->dav('GET', $file, $me, ['Range' => 'bytes=4-'])->streamedContent());
+        $this->assertSame('ort', $this->dav('GET', $file, $me, ['Range' => 'bytes=-3'])->streamedContent());
+        // past the end: 416
+        $this->dav('GET', $file, $me, ['Range' => 'bytes=20-30'])->assertStatus(416);
+        // the whole file
+        $whole = $this->dav('GET', $file, $me);
+        $whole->assertStatus(200);
+        $this->assertSame('the report', $whole->streamedContent());
+        // OPTIONS says the server takes parts
+        $this->assertSame('bytes', strval($this->dav('OPTIONS', $file, $me)->assertStatus(200)->headers->get('Accept-Ranges')));
+    }
+
     public function testTheLevelsOfTheFileServer(): void
     {
         [$ws] = $this->tree();
