@@ -65,6 +65,15 @@ class DefaultForm extends FormBase
 
         // for lock data
         $form->hidden('updated_at');
+        // the version this page opened (ISS02991): a save stops when another one came since
+        if (isset($this->id) && isset($this->custom_value) && $this->custom_value->exists && \Exceedone\Exment\Services\EditConflict::enabled()) {
+            $form->hidden(\Exceedone\Exment\Services\EditConflict::FIELD)->default(\Exceedone\Exment\Services\EditConflict::versionOf($this->custom_value));
+            // a save that was stopped: who changed what, and "overwrite anyway"
+            $told = \Exceedone\Exment\Services\EditConflict::toldFor($this->custom_table->table_name, $this->id);
+            if (isset($told)) {
+                $form->html(\Exceedone\Exment\Services\EditConflict::boxHtml($told, admin_urls('data', $this->custom_table->table_name, $this->id)));
+            }
+        }
 
         // an application adds its own to the form (ScreenExtensions data_form.form)
         \Exceedone\Exment\Services\ScreenExtensions::call('data_form.form', $form, $this->custom_table, $this->id);
@@ -646,6 +655,8 @@ EOT;
         // form prepare callback event
         $form->prepareCallback(function ($input) {
             array_forget($input, 'updated_at');
+            array_forget($input, \Exceedone\Exment\Services\EditConflict::FIELD);
+            array_forget($input, \Exceedone\Exment\Services\EditConflict::OVERWRITE);
             return $input;
         });
     }

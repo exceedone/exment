@@ -1,0 +1,205 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\ApiScope;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\EditConflict;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Two people saving the same record (ISS02991), on the lock Exment has had (validatorLock): the
+ * edit page sends the version it opened (the values too, not only the second of updated_at, and
+ * the child rows of the form); a stopped save keeps what was typed, tells who changed what, and
+ * may overwrite anyway; the API checks If-Match when it is sent; the system setting turns it off.
+ */
+class EditConflictTest extends ApiTestBase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        System::data_optimistic_lock(true);
+        System::clearCache();
+    }
+
+    protected function tearDown(): void
+    {
+        System::clearCache();
+        parent::tearDown();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function ajax(): array
+    {
+        return ['X-Requested-With' => 'XMLHttpRequest'];
+    }
+
+    protected function loginAdmin(): void
+    {
+        System::clearRequestSession();
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+    }
+
+    /**
+     * The version the edit page of the record gives (its hidden field).
+     */
+    protected function openedVersion(CustomTable $table, int $id): string
+    {
+        $this->loginAdmin();
+        $html = strval($this->get(admin_url('data/' . $table->table_name . '/' . $id . '/edit'), $this->ajax())->assertOk()->getContent());
+        $this->assertSame(1, preg_match('#name="' . EditConflict::FIELD . '" value="([0-9a-f]{40})"#', $html, $match), 'the edit page has the version');
+        return strval($match[1] ?? '');
+    }
+
+    /**
+     * Another person saves the record (as the screen saves).
+     */
+    protected function saveByAnother(CustomTable $table, int $id, string $text): void
+    {
+        System::clearRequestSession();
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
+        $row = $table->getValueModel($id);
+        $row->setValue('text', $text);
+        $row->save();
+        System::clearRequestSession();
+    }
+
+    /**
+     * The text of the record as the database has it now (not the model cached in the request).
+     */
+    protected function textOf(CustomTable $table, int $id): string
+    {
+        System::clearRequestSession();
+        $value = json_decode(strval(DB::table(getDBTableName($table))->where('id', $id)->value('value')), true);
+        return strval($value['text'] ?? '');
+    }
+
+    /**
+     * Another save, written in the database (the API test keeps its own login).
+     */
+    protected function saveInTheDatabase(CustomTable $table, int $id, string $text): void
+    {
+        $value = json_decode(strval(DB::table(getDBTableName($table))->where('id', $id)->value('value')), true);
+        $value['text'] = $text;
+        DB::table(getDBTableName($table))->where('id', $id)->update(['value' => json_encode($value), 'updated_at' => now()->addMinute()]);
+        System::clearRequestSession();
+    }
+
+    protected function table(): CustomTable
+    {
+        return CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL);
+    }
+
+    public function testASaveOverANewerOneIsStoppedAndMayOverwrite(): void
+    {
+        $table = $this->table();
+        $id = intval($table->getValueModel()->query()->orderBy('id')->value('id'));
+        $version = $this->openedVersion($table, $id);
+        $this->saveByAnother($table, $id, 'saved by user1');
+
+        // the admin saves what was opened before: stopped, nothing written
+        $this->loginAdmin();
+        $url = admin_url('data/' . $table->table_name . '/' . $id);
+        $this->put($url, [EditConflict::FIELD => $version, 'value' => ['text' => 'typed by admin']], $this->ajax());
+        $this->assertSame('saved by user1', $this->textOf($table, $id));
+        // the page is told: who and what changed
+        $told = EditConflict::toldFor($table->table_name, $id);
+        $this->assertNotNull($told);
+        $this->assertNotEmpty($told['conflict']['user']);
+        $this->assertContains('text', array_column($told['conflict']['columns'], 'column'));
+        $box = EditConflict::boxHtml($told, $url);
+        $this->assertStringContainsString('saved by user1', $box);
+        $this->assertStringContainsString('name="' . EditConflict::OVERWRITE . '"', $box);
+
+        // the edit page drawn again: the box with who and what, and "overwrite anyway"
+        $this->get(admin_url('data/' . $table->table_name . '/' . $id . '/edit'), $this->ajax())->assertOk()
+            ->assertSee('id="exment-edit-conflict"', false)
+            ->assertSee('name="' . EditConflict::OVERWRITE . '"', false);
+
+        // "overwrite anyway": saved
+        $this->put($url, [EditConflict::FIELD => $version, EditConflict::OVERWRITE => '1', 'value' => ['text' => 'typed by admin']], $this->ajax());
+        $this->assertSame('typed by admin', $this->textOf($table, $id));
+    }
+
+    public function testTwoSavesInTheSameSecondAreToldApart(): void
+    {
+        $table = $this->table();
+        $id = intval($table->getValueModel()->query()->orderBy('id')->value('id'));
+        $version = $this->openedVersion($table, $id);
+        // another save in the same second: updated_at is the same, the values are not
+        $row = $table->getValueModel($id);
+        $value = (array)$row->getAttribute('value');
+        $value['text'] = 'same second';
+        DB::table(getDBTableName($table))->where('id', $id)->update(['value' => json_encode($value)]);
+        System::clearRequestSession();
+
+        $this->loginAdmin();
+        $this->put(admin_url('data/' . $table->table_name . '/' . $id), [EditConflict::FIELD => $version, 'updated_at' => strval($row->updated_at), 'value' => ['text' => 'typed by admin']], $this->ajax());
+        $this->assertSame('same second', $this->textOf($table, $id));
+    }
+
+    public function testAChildRowOfTheFormChangesTheVersion(): void
+    {
+        $parent = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $child = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
+        $parentId = intval(DB::table(getDBTableName($child))->where('parent_type', $parent->table_name)->value('parent_id'));
+        $this->assertGreaterThan(0, $parentId);
+        $before = EditConflict::versionOf($parent->getValueModel($parentId));
+        // a child row of the parent changed (another person, on the child's own page)
+        $childId = DB::table(getDBTableName($child))->where('parent_type', $parent->table_name)->where('parent_id', $parentId)->value('id');
+        DB::table(getDBTableName($child))->where('id', $childId)->update(['updated_at' => now()->addMinute()]);
+        System::clearRequestSession();
+        $this->assertNotSame($before, EditConflict::versionOf($parent->getValueModel($parentId)));
+        // without the child rows (the API), the parent alone
+        $this->assertSame(EditConflict::versionOf($parent->getValueModel($parentId), false), EditConflict::versionOf($parent->getValueModel($parentId), false));
+    }
+
+    public function testTheSettingTurnsItOff(): void
+    {
+        $table = $this->table();
+        $id = intval($table->getValueModel()->query()->orderBy('id')->value('id'));
+        $version = $this->openedVersion($table, $id);
+        $this->saveByAnother($table, $id, 'saved by user1');
+        System::data_optimistic_lock(false);
+        System::clearCache();
+        $this->assertFalse(EditConflict::enabled());
+
+        $this->loginAdmin();
+        $this->put(admin_url('data/' . $table->table_name . '/' . $id), [EditConflict::FIELD => $version, 'value' => ['text' => 'typed by admin']], $this->ajax());
+        $this->assertSame('typed by admin', $this->textOf($table, $id));
+    }
+
+    public function testTheApiChecksIfMatchOnlyWhenItIsSent(): void
+    {
+        $table = $this->table();
+        $id = intval($table->getValueModel()->query()->orderBy('id')->value('id'));
+        $token = $this->getAdminAccessToken([ApiScope::VALUE_READ, ApiScope::VALUE_WRITE]);
+        $url = admin_urls('api', 'data', $table->table_name, $id);
+
+        $etag = strval($this->withHeaders(['Authorization' => "Bearer $token"])->get($url)->assertOk()->headers->get('ETag'));
+        $this->assertStringStartsWith('W/"', $etag);
+        $this->saveInTheDatabase($table, $id, 'saved by user1');
+
+        // the old ETag: 412, nothing written
+        $this->withHeaders(['Authorization' => "Bearer $token", 'If-Match' => $etag])->putJson($url, ['value' => ['text' => 'by the api']])->assertStatus(412);
+        $this->assertSame('saved by user1', $this->textOf($table, $id));
+        // the ETag now: saved
+        $this->flushHeaders();
+        $now = strval($this->withHeaders(['Authorization' => "Bearer $token"])->get($url)->headers->get('ETag'));
+        $this->withHeaders(['Authorization' => "Bearer $token", 'If-Match' => $now])->putJson($url, ['value' => ['text' => 'by the api']])->assertOk();
+        $this->assertSame('by the api', $this->textOf($table, $id));
+        // without If-Match: as before (the headers of the calls before are not sent again)
+        $this->flushHeaders();
+        $this->withHeaders(['Authorization' => "Bearer $token"])->putJson($url, ['value' => ['text' => 'again']])->assertOk();
+        $this->assertSame('again', $this->textOf($table, $id));
+    }
+}
