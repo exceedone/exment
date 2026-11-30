@@ -159,24 +159,24 @@ class SyncController extends AdminControllerBase
             && ($kept['connector'] ?? null) === $connector && time() - intval($kept['at'] ?? 0) <= static::OAUTH_STATE_SECONDS;
         if (!$valid) {
             admin_toastr(exmtrans('sync.oauth.bad_state'), 'error');
-            return redirect(admin_url('sync'));
+            return redirect()->to(admin_url('sync'));
         }
         /** @var SyncConnection|null $connection */
         $connection = SyncConnection::query()->find(intval($kept['connection']));
         $instance = isset($connection) ? $connection->connectorInstance() : null;
         if (!isset($connection) || !$instance instanceof SyncOAuth || $instance->key() !== $connector) {
             admin_toastr(exmtrans('sync.oauth.bad_state'), 'error');
-            return redirect(admin_url('sync'));
+            return redirect()->to(admin_url('sync'));
         }
         $back = admin_urls('sync', 'connections', $connection->id, 'edit');
         if ($request->query('error') !== null) {
             admin_toastr(exmtrans('sync.oauth.denied', ['error' => mb_substr(strval($request->query('error')), 0, 100)]), 'error');
-            return redirect($back);
+            return redirect()->to($back);
         }
         $code = strval($request->query('code', ''));
         if ($code === '') {
             admin_toastr(exmtrans('sync.oauth.bad_state'), 'error');
-            return redirect($back);
+            return redirect()->to($back);
         }
         try {
             $error = $instance->oauthExchange($connection, $code, static::oauthCallbackUrl($connector));
@@ -187,7 +187,7 @@ class SyncController extends AdminControllerBase
         }
         if (isset($error)) {
             admin_toastr(exmtrans('sync.oauth.failed', ['message' => $error]), 'error');
-            return redirect($back);
+            return redirect()->to($back);
         }
         $settings = (array) $connection->settings;
         $settings['oauth_connected_at'] = Carbon::now()->toDateTimeString();
@@ -196,7 +196,7 @@ class SyncController extends AdminControllerBase
         $connection->updated_user_id = static::userId();
         $connection->save();
         admin_toastr(exmtrans('sync.oauth.connected'));
-        return redirect($back);
+        return redirect()->to($back);
     }
 
     public function testConnection(string $id): \Illuminate\Http\RedirectResponse

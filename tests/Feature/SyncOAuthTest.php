@@ -151,6 +151,7 @@ class SyncOAuthTest extends FeatureTestBase
     }
 
     /**
+     * @param array<int, string> $scopes
      * @return array<string, string> the query of the address the start sent the person to
      */
     protected function start(SyncConnection $connection, array $scopes = []): array
@@ -160,7 +161,11 @@ class SyncOAuthTest extends FeatureTestBase
         $to = strval($res->headers->get('Location'));
         $this->assertStringStartsWith('https://oauth.invalid/authorize?', $to);
         parse_str(strval(parse_url($to, PHP_URL_QUERY)), $query);
-        return array_map('strval', $query);
+        $out = [];
+        foreach ($query as $key => $value) {
+            $out[strval($key)] = is_string($value) ? $value : '';
+        }
+        return $out;
     }
 
     public function testTheWholeWay(): void
