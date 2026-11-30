@@ -432,7 +432,8 @@ class AppKeyMigration
                 } else {
                     $plugin->requirePlugin();
                     $candidate = $plugin->getNameSpace('AppKeySecrets');
-                    if (class_exists($candidate) && is_subclass_of($candidate, AppKeyMigratable::class)) {
+                    // the interface, or the method alone (a plugin that also runs on an Exment without the interface)
+                    if (class_exists($candidate) && (is_subclass_of($candidate, AppKeyMigratable::class) || method_exists($candidate, 'appKeySecrets'))) {
                         $state = 'hook';
                         $class = $candidate;
                     }

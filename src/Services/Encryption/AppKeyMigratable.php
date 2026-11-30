@@ -7,7 +7,9 @@ namespace Exceedone\Exment\Services\Encryption;
  * cannot see them, so the plugin tells them, for exment:app-key status / migrate and before the
  * keys APP_KEY had before are forgotten.
  *
- * The plugin has a class App\Plugins\<PluginName>\AppKeySecrets implementing this. It walks its
+ * The plugin has a class App\Plugins\<PluginName>\AppKeySecrets implementing this (or with the
+ * same static method only: a plugin that also runs on an Exment before 7.3.1, which has no such
+ * interface). It walks its
  * own values and gives each to $convert, which says what it is ("current", "move", "unreadable")
  * and, for "move", the value to keep instead (the same form: "app:" stays read by
  * Secrets::decrypt, the payload of encrypt() stays read by decrypt()). When not $dryRun, the
