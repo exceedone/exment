@@ -93,8 +93,8 @@ class CountryFilterHtaccessTest extends FeatureTestBase
         $this->assertStringEndsWith(static::OTHER, $text);
         // the same again: nothing written
         $this->assertSame('same', Htaccess::write($this->settings(), false)['message']);
-        // the file before is kept out of public
-        $this->assertSame(static::OTHER, file_get_contents(CountryData::dir() . '/htaccess.backup'));
+        // the file before is kept out of public, in the site's storage
+        $this->assertSame(static::OTHER, file_get_contents(Htaccess::backupFile()));
         // the section changed by hand: put back as the settings say
         file_put_contents($this->file, str_replace('203.0.113.0/24', '0.0.0.0/0', $text));
         $this->assertSame('written', Htaccess::write($this->settings(), false)['message']);
@@ -150,6 +150,37 @@ class CountryFilterHtaccessTest extends FeatureTestBase
         System::clearCache();
         $this->assertNull(Htaccess::current());
         $this->assertSame(static::OTHER, file_get_contents($this->file));
+    }
+
+    public function testTheSwitchOfTheServerTakesTheLinesAway(): void
+    {
+        CountryFilter::save($this->settings());
+        Htaccess::write(CountryFilter::settings(), false);
+        $this->assertNotNull(Htaccess::current());
+        config(['exment.country_filter.disabled' => true]);
+        // the daily run: taken away, not written again
+        config(['exment.country_filter.auto_update' => false]);
+        CountryFilter::daily();
+        $this->assertNull(Htaccess::current());
+        $this->assertSame(static::OTHER, file_get_contents($this->file));
+        CountryFilter::daily();
+        $this->assertNull(Htaccess::current());
+        // and on the first request PHP gets
+        config(['exment.country_filter.disabled' => false]);
+        Htaccess::write(CountryFilter::settings(), false);
+        config(['exment.country_filter.disabled' => true]);
+        $this->get(admin_url('auth/login'))->assertOk();
+        $this->assertNull(Htaccess::current());
+        config(['exment.country_filter.disabled' => false]);
+    }
+
+    public function testTheCheckAsksAppUrlAndTheBackupIsTheSites(): void
+    {
+        config(['app.url' => 'https://exment.example.invalid/sub']);
+        $this->assertStringStartsWith('https://exment.example.invalid/sub/', Htaccess::checkUrl());
+        $this->assertStringEndsWith('auth/login', Htaccess::checkUrl());
+        $this->assertStringStartsWith(storage_path(), Htaccess::backupFile());
+        $this->assertStringNotContainsString(CountryData::dir(), Htaccess::backupFile());
     }
 
     public function testOnlyUnderApache(): void

@@ -7361,7 +7361,7 @@ IPアドレス: :ip
                 'laravel' => 'Exment（Laravel）で止める',
                 'htaccess' => 'Apache の .htaccess にも書く',
             ],
-            'target_help' => '.htaccess に書くと、Apache が PHP の前で止めるので、サーバーに負担がかかりません（Exment も重ねて確かめます）。public/.htaccess の「# BEGIN Exment Country Filter」〜「# END Exment Country Filter」の間だけを書きかえます。書く前のファイルは storage に控え、書いたあとにサイトが答えないときは元に戻します。ロードバランサーの後ろでは、Apache に mod_remoteip の設定が要ります。',
+            'target_help' => '.htaccess に書くと、Apache が PHP の前で止めるので、サーバーに負担がかかりません（Exment も重ねて確かめます）。public/.htaccess の「# BEGIN Exment Country Filter」〜「# END Exment Country Filter」の間だけを書きかえます。書く前のファイルは storage に控え、書いたあとにサイトが答えないときは元に戻します。ロードバランサーの後ろでは、Apache に mod_remoteip の設定が要ります。.env の EXMENT_COUNTRY_FILTER_DISABLED=true でも、PHP に届く次の要求か毎日の処理でこの行は消えます。すぐ消すときは php artisan exment:country-filter --disable を実行してください。',
             'not_apache' => 'このサーバーは Apache ではないので、.htaccess には書けません（Exment で止めます）。',
             'cannot_say' => '.htaccess に書けるのは「止める場所」が「すべて」で「国がわからない IP も通す」がオフのときだけです。今の設定では Exment だけで止めます。',
             'last' => '最後に書いたとき：:at（:lines 行）',

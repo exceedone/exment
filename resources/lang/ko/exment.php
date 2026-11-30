@@ -7333,7 +7333,7 @@ IP 주소: :ip
                 'laravel' => 'Exment(Laravel)에서 차단',
                 'htaccess' => 'Apache의 .htaccess에도 작성',
             ],
-            'target_help' => '.htaccess에 작성하면 PHP보다 먼저 Apache가 차단하므로 서버에 부담이 가지 않습니다(Exment도 한 번 더 확인합니다). public/.htaccess의 \'# BEGIN Exment Country Filter\'와 \'# END Exment Country Filter\' 사이만 다시 작성합니다. 작성 전 파일은 storage에 보관하며, 작성 후 사이트가 응답하지 않으면 원래대로 되돌립니다. 로드 밸런서 뒤에서는 Apache에 mod_remoteip 설정이 필요합니다.',
+            'target_help' => '.htaccess에 작성하면 PHP보다 먼저 Apache가 차단하므로 서버에 부담이 가지 않습니다(Exment도 한 번 더 확인합니다). public/.htaccess의 \'# BEGIN Exment Country Filter\'와 \'# END Exment Country Filter\' 사이만 다시 작성합니다. 작성 전 파일은 storage에 보관하며, 작성 후 사이트가 응답하지 않으면 원래대로 되돌립니다. 로드 밸런서 뒤에서는 Apache에 mod_remoteip 설정이 필요합니다. .env의 EXMENT_COUNTRY_FILTER_DISABLED=true로도 PHP에 닿는 다음 요청이나 매일의 처리에서 이 줄이 지워집니다. 바로 지우려면 php artisan exment:country-filter --disable 을 실행하세요.',
             'not_apache' => '이 서버는 Apache가 아니므로 .htaccess에 작성할 수 없습니다(Exment에서 차단합니다).',
             'cannot_say' => '.htaccess에 작성할 수 있는 것은 \'차단 범위\'가 \'화면·로그인·API 모두\'이고 \'국가를 알 수 없는 IP 주소도 허용\'이 꺼져 있을 때뿐입니다. 현재 설정에서는 Exment에서만 차단합니다.',
             'last' => '마지막 작성: :at (:lines 줄)',

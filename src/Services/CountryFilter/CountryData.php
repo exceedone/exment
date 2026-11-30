@@ -67,125 +67,206 @@ class CountryData
     }
 
     /**
-     * Take the tables again and make the file (only when all were taken and look whole).
+     * Take the tables again and make the file (only when all were taken, match the sums the
+     * registries publish, and look whole). Each table goes to a file of its own and is read from
+     * there line by line: the tables (about 40 MB together) are never in memory at once.
      *
      * @return bool false: the data was not changed
      */
     public static function update(): bool
     {
-        $texts = [];
-        foreach (static::SOURCES as $name => $url) {
-            try {
-                $response = Http::timeout(120)->withHeaders(['User-Agent' => 'Exment'])->get($url);
-                if (!$response->successful()) {
+        $files = [];
+        try {
+            foreach (static::SOURCES as $name => $url) {
+                $file = static::tempFile('rir-' . $name);
+                $files[] = $file;
+                try {
+                    $response = Http::timeout(300)->withHeaders(['User-Agent' => 'Exment'])->withOptions(['sink' => $file])->get($url);
+                    if (!$response->successful()) {
+                        return false;
+                    }
+                    // a client that did not write the body to the file (a fake one): written here
+                    clearstatcache(true, $file);
+                    if (!is_file($file) || filesize($file) === 0) {
+                        file_put_contents($file, $response->body());
+                    }
+                    // the sum the registry publishes beside its table: a table cut or changed on the way is not used
+                    $sum = Http::timeout(30)->withHeaders(['User-Agent' => 'Exment'])->get($url . '.md5');
+                    if (!$sum->successful() || preg_match('/\b([0-9a-f]{32})\b/i', $sum->body(), $m) !== 1
+                        || !hash_equals(strtolower($m[1]), strval(md5_file($file)))) {
+                        \Log::warning('[CountryData] ' . $name . ': the md5 does not match');
+                        return false;
+                    }
+                } catch (\Throwable $e) {
+                    \Log::warning('[CountryData] ' . $name . ': ' . get_class($e));
                     return false;
                 }
-                // the sum the registry publishes beside its table: a table cut or changed on the way is not used
-                $sum = Http::timeout(30)->withHeaders(['User-Agent' => 'Exment'])->get($url . '.md5');
-                if (!$sum->successful() || preg_match('/\b([0-9a-f]{32})\b/i', $sum->body(), $m) !== 1
-                    || !hash_equals(strtolower($m[1]), md5($response->body()))) {
-                    \Log::warning('[CountryData] ' . $name . ': the md5 does not match');
-                    return false;
-                }
-                $texts[] = $response->body();
-            } catch (\Throwable $e) {
-                \Log::warning('[CountryData] ' . $name . ': ' . get_class($e));
-                return false;
+            }
+            return static::buildFromLines(static::linesOfFiles($files));
+        } finally {
+            foreach ($files as $file) {
+                @unlink($file);
             }
         }
-        return static::build($texts);
+    }
+
+    protected static function tempFile(string $name): string
+    {
+        $file = @tempnam(sys_get_temp_dir(), 'exment-' . $name . '-');
+        return is_string($file) ? $file : path_join(sys_get_temp_dir(), 'exment-' . $name . '-' . bin2hex(random_bytes(6)));
     }
 
     /**
-     * Make the file from the texts of the tables.
+     * @param array<int, string> $files
+     * @return \Generator<int, string>
+     */
+    protected static function linesOfFiles(array $files): \Generator
+    {
+        foreach ($files as $file) {
+            $handle = @fopen($file, 'rb');
+            if ($handle === false) {
+                continue;
+            }
+            try {
+                while (($line = fgets($handle)) !== false) {
+                    yield rtrim($line, "\r\n");
+                }
+            } finally {
+                fclose($handle);
+            }
+        }
+    }
+
+    /**
+     * Make the file from the texts of the tables (the tests).
      *
      * @param iterable<string> $texts
      */
     public static function build(iterable $texts): bool
     {
+        $lines = function () use ($texts): \Generator {
+            foreach ($texts as $text) {
+                foreach (preg_split('/\r?\n/', $text) ?: [] as $line) {
+                    yield $line;
+                }
+            }
+        };
+        return static::buildFromLines($lines());
+    }
+
+    /**
+     * Make the file from the lines of the tables. Each range is kept as a short string (the first
+     * and the last address packed, then the country): sorted as strings, they are in the order of
+     * the addresses. About 25 MB for all the registries (an array of arrays took 250 MB).
+     *
+     * @param iterable<string> $lines
+     */
+    public static function buildFromLines(iterable $lines): bool
+    {
         $v4 = [];
         $v6 = [];
-        foreach ($texts as $text) {
-            foreach (preg_split('/\r?\n/', $text) ?: [] as $line) {
-                // registry|cc|type|start|value|date|status[|...]
-                if ($line === '' || $line[0] === '#') {
+        foreach ($lines as $line) {
+            // registry|cc|type|start|value|date|status[|...]
+            if ($line === '' || $line[0] === '#') {
+                continue;
+            }
+            $f = explode('|', $line, 8);
+            if (count($f) < 7 || ($f[6] !== 'allocated' && $f[6] !== 'assigned') || strlen($f[1]) !== 2 || preg_match('/^[A-Z]{2}$/', $f[1]) !== 1) {
+                continue;
+            }
+            if ($f[2] === 'ipv4') {
+                $start = ip2long($f[3]);
+                $count = intval($f[4]);
+                if ($start === false || $count <= 0 || $start + $count - 1 > 0xFFFFFFFF) {
                     continue;
                 }
-                $f = explode('|', $line);
-                if (count($f) < 7 || !in_array($f[6], ['allocated', 'assigned'], true) || preg_match('/^[A-Z]{2}$/', $f[1]) !== 1) {
+                $v4[] = pack('NN', $start, $start + $count - 1) . $f[1];
+            } elseif ($f[2] === 'ipv6') {
+                $packed = @inet_pton($f[3]);
+                $prefix = intval($f[4]);
+                if ($packed === false || strlen($packed) !== 16 || $prefix < 1 || $prefix > 128) {
                     continue;
                 }
-                if ($f[2] === 'ipv4') {
-                    $start = ip2long($f[3]);
-                    $count = intval($f[4]);
-                    if ($start === false || $count <= 0) {
-                        continue;
-                    }
-                    $v4[] = [$start, $start + $count - 1, $f[1]];
-                } elseif ($f[2] === 'ipv6') {
-                    $packed = @inet_pton($f[3]);
-                    $prefix = intval($f[4]);
-                    if ($packed === false || strlen($packed) !== 16 || $prefix < 1 || $prefix > 128) {
-                        continue;
-                    }
-                    [$first, $last] = static::v6Range($packed, $prefix);
-                    $v6[] = [$first, $last, $f[1]];
-                }
+                [$first, $last] = static::v6Range($packed, $prefix);
+                $v6[] = $first . $last . $f[1];
             }
         }
         if (count($v4) < static::MIN_V4_RANGES && !app()->runningUnitTests()) {
             return false;
         }
-        $v4 = static::join($v4, fn ($a, $b) => $a <=> $b, fn ($a, $b) => $b === $a + 1);
-        $v6 = static::join($v6, fn ($a, $b) => strcmp($a, $b), fn ($a, $b) => static::v6Next($a) === $b);
+        sort($v4, SORT_STRING);
+        sort($v6, SORT_STRING);
 
-        $body = static::MAGIC . pack('NN', count($v4), count($v6));
-        foreach ($v4 as [$from, $to, $cc]) {
-            $body .= pack('NN', $from, $to) . $cc;
-        }
-        foreach ($v6 as [$from, $to, $cc]) {
-            $body .= $from . $to . $cc;
-        }
         $dir = static::dir();
         if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
             return false;
         }
         // written beside, then put in place: a reader never sees half a file
         $tmp = static::file() . '.' . getmypid() . '.tmp';
-        if (@file_put_contents($tmp, $body) === false || !@rename($tmp, static::file())) {
+        $handle = @fopen($tmp, 'wb');
+        if ($handle === false) {
+            return false;
+        }
+        $countries = [];
+        try {
+            fwrite($handle, static::MAGIC . pack('NN', 0, 0));
+            $n4 = static::writeJoined($handle, $v4, 4, $countries);
+            $v4 = [];
+            $n6 = static::writeJoined($handle, $v6, 16, $countries);
+            $v6 = [];
+            fseek($handle, strlen(static::MAGIC));
+            fwrite($handle, pack('NN', $n4, $n6));
+        } finally {
+            fclose($handle);
+        }
+        if (!@rename($tmp, static::file())) {
             @unlink($tmp);
             return false;
         }
-        $countries = array_values(array_unique(array_merge(array_column($v4, 2), array_column($v6, 2))));
+        $countries = array_keys($countries);
         sort($countries);
         @file_put_contents($dir . DIRECTORY_SEPARATOR . 'countries.json', json_encode([
-            'made_at' => Carbon::now()->format('Y-m-d H:i:s'), 'v4' => count($v4), 'v6' => count($v6), 'countries' => $countries,
+            'made_at' => Carbon::now()->format('Y-m-d H:i:s'), 'v4' => $n4, 'v6' => $n6, 'countries' => $countries,
         ]));
         return true;
     }
 
     /**
-     * The ranges in order, those next to each other of one country joined.
+     * Write the ranges in order, those next to each other (or over each other) of one country joined.
      *
-     * @param array<int, array{0: mixed, 1: mixed, 2: string}> $ranges
-     * @param \Closure $compare of two addresses (<0, 0, >0): ints for IPv4, bytes for IPv6
-     * @return array<int, array{0: mixed, 1: mixed, 2: string}>
+     * @param resource $handle
+     * @param array<int, string> $ranges first . last . country, sorted
+     * @param array<string, bool> $countries the countries met
+     * @return int the records written
      */
-    protected static function join(array $ranges, \Closure $compare, \Closure $follows): array
+    protected static function writeJoined($handle, array $ranges, int $width, array &$countries): int
     {
-        usort($ranges, fn ($a, $b) => $compare($a[0], $b[0]));
-        $out = [];
+        $written = 0;
+        $from = null;
+        $to = '';
+        $cc = '';
         foreach ($ranges as $range) {
-            $last = count($out) - 1;
-            if ($last >= 0 && $out[$last][2] === $range[2] && ($follows($out[$last][1], $range[0]) || $compare($range[0], $out[$last][1]) <= 0)) {
-                if ($compare($range[1], $out[$last][1]) > 0) {
-                    $out[$last][1] = $range[1];
+            $f = substr($range, 0, $width);
+            $t = substr($range, $width, $width);
+            $c = substr($range, $width * 2, 2);
+            if (isset($from) && $c === $cc && (strcmp($f, $to) <= 0 || static::next($to) === $f)) {
+                if (strcmp($t, $to) > 0) {
+                    $to = $t;
                 }
                 continue;
             }
-            $out[] = $range;
+            if (isset($from)) {
+                fwrite($handle, $from . $to . $cc);
+                $written++;
+            }
+            [$from, $to, $cc] = [$f, $t, $c];
+            $countries[$c] = true;
         }
-        return $out;
+        if (isset($from)) {
+            fwrite($handle, $from . $to . $cc);
+            $written++;
+        }
+        return $written;
     }
 
     /**
@@ -205,18 +286,17 @@ class CountryData
         return [$first, $last];
     }
 
-    /** The address after one (16 bytes). */
-    protected static function v6Next(string $packed): string
+    /** The address after one (packed, any width). */
+    protected static function next(string $packed): string
     {
-        $bytes = array_values(unpack('C*', $packed) ?: []);
-        for ($i = 15; $i >= 0; $i--) {
-            if ($bytes[$i] < 255) {
-                $bytes[$i]++;
-                break;
+        for ($i = strlen($packed) - 1; $i >= 0; $i--) {
+            if (ord($packed[$i]) < 255) {
+                $packed[$i] = chr(ord($packed[$i]) + 1);
+                return $packed;
             }
-            $bytes[$i] = 0;
+            $packed[$i] = "\0";
         }
-        return pack('C*', ...$bytes);
+        return $packed;
     }
 
     /**

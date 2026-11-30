@@ -217,7 +217,9 @@ class Htaccess
     public static function write(array $settings, bool $check = true): array
     {
         try {
-            $section = ($settings['target'] ?? 'laravel') === 'htaccess' ? static::section($settings) : null;
+            // turned off on the server (EXMENT_COUNTRY_FILTER_DISABLED): the section goes
+            $section = ($settings['target'] ?? 'laravel') === 'htaccess' && !boolval(config('exment.country_filter.disabled', false))
+                ? static::section($settings) : null;
         } catch (\LengthException $e) {
             // too many blocks: the section taken away, Laravel stops alone
             $result = static::write(['target' => 'laravel'] + $settings, false);
@@ -233,9 +235,10 @@ class Htaccess
         if ((is_file($path) && !is_writable($path)) || (!is_file($path) && !is_writable(dirname($path)))) {
             return static::keep(['ok' => false, 'lines' => 0, 'message' => 'not_writable']);
         }
-        // the file kept before it is changed (out of public)
-        $backup = CountryData::dir() . DIRECTORY_SEPARATOR . 'htaccess.backup';
-        if (is_dir(CountryData::dir()) || @mkdir(CountryData::dir(), 0755, true)) {
+        // the file kept before it is changed: in the site's own storage (not public, and not the
+        // folder of the data, which the sites of a SaaS share)
+        $backup = static::backupFile();
+        if (is_dir(dirname($backup)) || @mkdir(dirname($backup), 0755, true)) {
             @file_put_contents($backup, $text);
         }
         $tmp = $path . '.' . getmypid() . '.tmp';
@@ -251,11 +254,45 @@ class Htaccess
         return static::keep(['ok' => true, 'lines' => $lines, 'message' => isset($section) ? 'written' : 'removed']);
     }
 
+    /** The file of .htaccess as it was before the last change. */
+    public static function backupFile(): string
+    {
+        return storage_path('app/exment/country_filter/htaccess.backup');
+    }
+
+    /**
+     * Take the section away when the server turned the filter off (EXMENT_COUNTRY_FILTER_DISABLED):
+     * looked at once a process, on the requests PHP gets.
+     */
+    public static function removeWhenDisabled(): void
+    {
+        static $done = false;
+        if ($done || !boolval(config('exment.country_filter.disabled', false))) {
+            return;
+        }
+        $done = true;
+        if (!is_null(static::current())) {
+            static::write(CountryFilter::settings(), false);
+        }
+    }
+
+    /** The address of the login page from APP_URL (not the Host of the request, which anyone writes). */
+    public static function checkUrl(): string
+    {
+        $path = strval(parse_url(admin_url('auth/login'), PHP_URL_PATH));
+        $base = rtrim(strval(config('app.url')), '/');
+        $basePath = strval(parse_url($base, PHP_URL_PATH));
+        if ($basePath !== '' && str_starts_with($path, $basePath)) {
+            $path = substr($path, strlen($basePath));
+        }
+        return $base . '/' . ltrim($path, '/');
+    }
+
     /** Whether the site still answers (anything but an error of the server). */
     protected static function answers(): bool
     {
         try {
-            $response = Http::timeout(10)->withoutRedirecting()->withOptions(['verify' => false])->get(admin_url('auth/login'));
+            $response = Http::timeout(10)->withoutRedirecting()->withOptions(['verify' => false])->get(static::checkUrl());
             return $response->status() < 500;
         } catch (\Throwable $e) {
             return false;

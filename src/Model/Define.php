@@ -293,6 +293,7 @@ class Define
         'country_filter' => ['type' => 'json', 'default' => []],
         'country_filter_failures' => ['type' => 'int', 'default' => 0],
         'country_filter_htaccess' => ['type' => 'json', 'default' => []],
+        'country_filter_told' => ['type' => 'boolean', 'default' => false],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'mail_log_no_body' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         // the log of the browsers (ISS02904): the pages opened too, the days kept

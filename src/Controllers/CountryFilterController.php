@@ -33,6 +33,7 @@ class CountryFilterController extends AdminControllerBase
     public function index(Request $request, Content $content): Content
     {
         static::guard();
+        Htaccess::removeWhenDisabled();
         $settings = CountryFilter::settings();
         $meta = CountryData::meta();
         $mine = CountryFilter::country($request->ip());

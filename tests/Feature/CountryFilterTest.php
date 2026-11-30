@@ -180,6 +180,53 @@ class CountryFilterTest extends FeatureTestBase
         $this->assertSame('VN', CountryData::country('203.0.113.7'));
     }
 
+    public function testTheDataIsMadeWithLittleMemory(): void
+    {
+        // about as many lines as the registries give (the real data: 143,737 IPv4 and 69,505 IPv6 ranges)
+        $lines = function (): \Generator {
+            yield '2|apnic|20310101|3|19830613|20310101|+1000';
+            for ($i = 0; $i < 250000; $i++) {
+                $cc = ['JP', 'US', 'VN', 'DE'][$i % 4];
+                yield 'apnic|' . $cc . '|ipv4|' . long2ip(16777216 + $i * 256) . '|256|20100101|allocated|X';
+            }
+            for ($i = 0; $i < 100000; $i++) {
+                yield 'ripencc|' . ['JP', 'US'][$i % 2] . '|ipv6|2001:' . dechex(intdiv($i, 65536) + 1) . ':' . dechex($i % 65536) . '::|48|20100101|allocated|Y';
+            }
+        };
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $base = memory_get_usage();
+        $this->assertTrue(CountryData::buildFromLines($lines()));
+        $used = memory_get_peak_usage() - $base;
+        // well under the 128 MB of a usual PHP (it took 257 MB)
+        $this->assertLessThan(64 * 1024 * 1024, $used, 'peak ' . round($used / 1048576) . ' MB');
+        $this->assertSame('VN', CountryData::country(long2ip(16777216 + 2 * 256 + 9)));
+        $this->assertSame(250000, CountryData::meta()['v4']);
+    }
+
+    public function testAFailureIsCountedBeforeItIsTried(): void
+    {
+        // while the tables are taken, the failure is counted already: a run stopped by PHP itself
+        // (the memory, the time) is a failure too
+        $during = null;
+        Http::fake(function () use (&$during) {
+            $during ??= intval(System::country_filter_failures());
+            return Http::response('', 500);
+        });
+        System::country_filter_failures(1);
+        $this->assertFalse(CountryFilter::update());
+        $this->assertSame(2, $during);
+        // three runs that could not say it (stopped): the next run tells the administrators first
+        System::country_filter_failures(CountryFilter::FAILURES_TOLD);
+        System::country_filter_told(false);
+        $this->assertFalse(CountryFilter::update());
+        $admin = intval(((array)System::system_admin_users())[0]);
+        $bells = NotifyNavbar::withoutGlobalScopes()->where('target_user_id', $admin)->get()
+            ->filter(fn ($bell) => strval($bell->notify_subject) === strval(exmtrans('country_filter.failed_subject')));
+        $this->assertCount(1, $bells);
+        $this->assertTrue((bool)System::country_filter_told());
+    }
+
     public function testNothingIsStoppedWithoutDataOrWhenTurnedOff(): void
     {
         $this->on();
