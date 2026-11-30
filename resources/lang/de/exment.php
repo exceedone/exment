@@ -5498,6 +5498,9 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
     ],
     'feature' => [
+        'pack_formula_kept_subject' => 'Die Formel einer Summe wurde behalten',
+        'pack_formula_kept' => 'Die Formel der Spalte ":column" der Tabelle ":table" wurde auf dieser Seite geändert und daher behalten. Ab 7.3.2 berechnet der Server die Summe beim Speichern aus den Positionen, mit Steuer. Die Zahl beim Bearbeiten kann von der gespeicherten Summe abweichen. Wenn Sie die Formel nicht brauchen, entfernen Sie sie in den Einstellungen der Spalte.',
+        'pack_formula_open' => 'Einstellungen der Spalte öffnen',
         'header' => 'Funktionsverwaltung',
         'description' => 'Legen Sie fest, welche Funktionen und Plugins verwendet werden, wer sie nutzen darf und ob ihre Menüs angezeigt werden.',
         'help' => 'Eine neue Funktion ist anfangs deaktiviert. Eine deaktivierte Funktion erscheint nicht im Menü, und ihre Seiten lassen sich auch nicht über die URL öffnen. Ihre Daten bleiben erhalten; wird sie wieder aktiviert, ist alles wie vorher. Systemadministratoren können aktivierte Funktionen jederzeit nutzen.',

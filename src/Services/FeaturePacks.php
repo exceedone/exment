@@ -570,6 +570,7 @@ class FeaturePacks
             if ($current !== $formula) {
                 \Log::warning('[Exment] the formula of ' . $name . ' was changed by the site and stays: ' . json_encode($current)
                     . '. The server writes the total with the tax when a document is saved.');
+                static::addNotice('formula:' . $name);
                 continue;
             }
             $options = (array) $column->options;
@@ -580,6 +581,42 @@ class FeaturePacks
         }
         System::clearCache();
         return $removed;
+    }
+
+    /** The notices of the packs to the system administrators (the dashboard): ["formula:sales_quote.total"], under "_pack_notices". */
+    public const NOTICES = '_pack_notices';
+
+    /**
+     * The notices of the packs not closed yet.
+     *
+     * @return string[]
+     */
+    public static function notices(): array
+    {
+        $notices = array_get(Features::settings(), static::NOTICES);
+        return is_array($notices) ? array_values(array_map('strval', $notices)) : [];
+    }
+
+    public static function addNotice(string $notice): void
+    {
+        $settings = Features::settings();
+        $settings[static::NOTICES] = array_values(array_unique(array_merge(static::notices(), [$notice])));
+        System::features($settings);
+        System::clearCache();
+    }
+
+    /**
+     * The administrator closed the notices.
+     */
+    public static function clearNotices(): void
+    {
+        if (static::notices() === []) {
+            return;
+        }
+        $settings = Features::settings();
+        unset($settings[static::NOTICES]);
+        System::features($settings);
+        System::clearCache();
     }
 
     /**

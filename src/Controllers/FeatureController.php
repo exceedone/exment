@@ -179,6 +179,7 @@ class FeatureController extends AdminControllerBase
     public function noticesKnown(Request $request)
     {
         AdminNotices::markKnown(AdminNotices::newFeatureKeys());
+        \Exceedone\Exment\Services\FeaturePacks::clearNotices();
         return response()->json(['result' => true]);
     }
 

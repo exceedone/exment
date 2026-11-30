@@ -445,8 +445,10 @@ class SalesFeatureTest extends FeatureTestBase
         $column->save();
         System::clearCache();
         $this->assertSame(['sales_quote.total'], FeaturePacks::removeOldFormulas());
+        System::clearRequestSession();
         $this->assertNull($total()->getOption('calc_formula'));
         $this->assertSame([], FeaturePacks::removeOldFormulas());
+        $this->assertSame([], FeaturePacks::notices());
 
         // a formula the site changed stays
         $column = $total();
@@ -454,7 +456,12 @@ class SalesFeatureTest extends FeatureTestBase
         $column->save();
         System::clearCache();
         $this->assertSame([], FeaturePacks::removeOldFormulas());
+        System::clearRequestSession();
         $this->assertSame('${sum:sales_quote_detail.amount} * 2', $total()->getOption('calc_formula'));
+        // and the system administrators are told (the dashboard), until they close it
+        $this->assertSame(['formula:sales_quote.total'], FeaturePacks::notices());
+        $this->post(admin_url('feature/notices_known'), [], ['X-Requested-With' => 'XMLHttpRequest'])->assertStatus(200);
+        $this->assertSame([], FeaturePacks::notices());
     }
 
     public function testASiteWithoutThePackGetsNoTable(): void
