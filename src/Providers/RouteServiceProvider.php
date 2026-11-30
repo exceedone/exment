@@ -341,7 +341,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('sync/connections/{id}', 'SyncController@saveConnection');
             $router->post('sync/connections/{id}/test', 'SyncController@testConnection');
             // OAuth 2.0 for the connectors that use it (SyncOAuth): one way for all of them
-            $router->get('sync/connections/{id}/oauth', 'SyncController@oauthStart');
+            $router->post('sync/connections/{id}/oauth', 'SyncController@oauthStart');
             $router->get('sync/oauth/callback/{connector}', 'SyncController@oauthCallback');
             $router->get('sync/mappings/create', 'SyncController@mapping');
             $router->post('sync/mappings', 'SyncController@saveMapping');

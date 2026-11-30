@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\SyncRun;
 use Exceedone\Exment\Services\Sync\SyncConnectors;
 use Exceedone\Exment\Services\Sync\SyncEngine;
 use Exceedone\Exment\Services\Sync\SyncOAuth;
+use Exceedone\Exment\Services\Sync\SyncOAuthPkce;
 use Exceedone\Exment\Services\Sync\SyncSecrets;
 use Exceedone\Exment\Services\Sync\RemoteField;
 use ExmentAdminCore\Admin\Layout\Content;
@@ -78,8 +79,8 @@ class SyncController extends AdminControllerBase
             return back()->withInput($request->except(array_map(fn ($field) => 'sync_' . $field . '_secret', array_keys($connector->secretFields()))));
         }
         $connection->name = $name;
-        // what the OAuth flow wrote (oauth_connected_at, oauth_scopes) is not a field of the form: kept
-        $settings = array_filter((array) $connection->settings, fn ($key) => str_starts_with(strval($key), 'oauth_'), ARRAY_FILTER_USE_KEY);
+        // what the OAuth flow wrote (oauth_connected_at, oauth_scopes) is not a field of the form: kept (those only)
+        $settings = array_intersect_key((array) $connection->settings, array_flip(static::OAUTH_SETTINGS));
         foreach (array_keys($connector->settingFields()) as $field) {
             $settings[$field] = trim(strval($request->get('settings_' . $field)));
         }
@@ -103,6 +104,39 @@ class SyncController extends AdminControllerBase
 
     /** The key of the OAuth state in the session. */
     public const OAUTH_SESSION = 'exment_sync_oauth';
+
+    /** what the OAuth flow keeps in the settings of a connection (shown); the tokens are secrets */
+    public const OAUTH_SETTINGS = ['oauth_connected_at', 'oauth_scopes'];
+
+    /**
+     * The settings without what must not be there: an "oauth_" key the flow did not write, a key that
+     * is a token or a secret (a connector that put one there by mistake: it is not kept in clear).
+     *
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    public static function cleanSettings(array $settings): array
+    {
+        return array_filter($settings, function ($key) {
+            $key = strtolower(strval($key));
+            if (str_starts_with($key, 'oauth_') && !in_array($key, static::OAUTH_SETTINGS, true)) {
+                return false;
+            }
+            return !in_array($key, ['access_token', 'refresh_token', 'id_token', 'token', 'client_secret', 'code_verifier'], true);
+        }, ARRAY_FILTER_USE_KEY);
+    }
+
+    /** a code_verifier of PKCE (43 to 128 characters of [A-Za-z0-9-._~]) */
+    public static function pkceVerifier(): string
+    {
+        return rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
+    }
+
+    /** the code_challenge (S256) of a verifier */
+    public static function pkceChallenge(string $verifier): string
+    {
+        return rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+    }
 
     /** How long a state is good for (seconds). */
     public const OAUTH_STATE_SECONDS = 600;
@@ -136,14 +170,21 @@ class SyncController extends AdminControllerBase
             $chosen = [strval(array_key_first($offered))];
         }
         $state = bin2hex(random_bytes(20));
+        // PKCE, for a connector that takes it: the verifier in the session, its challenge in the address
+        $verifier = $connector instanceof SyncOAuthPkce ? static::pkceVerifier() : null;
         $request->session()->put(static::OAUTH_SESSION, [
             'state' => $state,
             'connection' => intval($connection->id),
             'connector' => $connector->key(),
             'scopes' => $chosen,
             'at' => time(),
+            'verifier' => $verifier,
         ]);
-        return redirect()->away($connector->oauthAuthorizeUrl($connection, static::oauthCallbackUrl($connector->key()), $state, $chosen));
+        $url = $connector->oauthAuthorizeUrl($connection, static::oauthCallbackUrl($connector->key()), $state, $chosen);
+        if (isset($verifier)) {
+            $url .= (str_contains($url, '?') ? '&' : '?') . http_build_query(['code_challenge' => static::pkceChallenge($verifier), 'code_challenge_method' => 'S256']);
+        }
+        return redirect()->away($url);
     }
 
     /**
@@ -179,7 +220,10 @@ class SyncController extends AdminControllerBase
             return redirect()->to($back);
         }
         try {
-            $error = $instance->oauthExchange($connection, $code, static::oauthCallbackUrl($connector));
+            $verifier = $kept['verifier'] ?? null;
+            $error = $instance instanceof SyncOAuthPkce && is_string($verifier)
+                ? $instance->oauthExchangePkce($connection, $code, static::oauthCallbackUrl($connector), $verifier)
+                : $instance->oauthExchange($connection, $code, static::oauthCallbackUrl($connector));
         } catch (\Throwable $e) {
             // the message of a connector has no secret; anything else: its class only
             \Log::warning('[Exment] the data sync could not connect ' . $connector . ': ' . get_class($e));
@@ -189,7 +233,8 @@ class SyncController extends AdminControllerBase
             admin_toastr(exmtrans('sync.oauth.failed', ['message' => $error]), 'error');
             return redirect()->to($back);
         }
-        $settings = (array) $connection->settings;
+        // never a token in the settings (in clear): only what the flow keeps there
+        $settings = static::cleanSettings((array) $connection->settings);
         $settings['oauth_connected_at'] = Carbon::now()->toDateTimeString();
         $settings['oauth_scopes'] = implode(' ', (array) ($kept['scopes'] ?? []));
         $connection->settings = $settings;
