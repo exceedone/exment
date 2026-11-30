@@ -255,6 +255,79 @@ class GuestFixesTest extends FeatureTestBase
         $this->assertSame($before, GuestPolicy::profileOf($login->refresh())->expires_at->toDateTimeString());
     }
 
+    public function testARecordSharedWithAGuest(): void
+    {
+        $table = \Exceedone\Exment\Model\CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT);
+        $guest = $this->guest('shared@partner.invalid');
+        $guestUserId = intval($guest->base_user_id);
+        $records = $table->getValueModel()->query()->orderBy('id')->limit(2)->get();
+        $this->assertCount(2, $records);
+        [$shared, $other] = [$records[0], $records[1]];
+
+        // without a role group on the table, a share gives nothing (as for a user): not a candidate
+        [$before] = \Exceedone\Exment\Model\CustomValueAuthoritable::getUserOrgSelectOptions($table, null, false, null, true);
+        $this->assertArrayNotHasKey('user_' . $guestUserId, $before);
+
+        // a role group for the guest: only the data given to them (view), on this table
+        $group = new \Exceedone\Exment\Model\RoleGroup();
+        $group->role_group_name = 'partners_' . uniqid();
+        $group->role_group_view_name = 'Partners';
+        $group->save();
+        $permission = new \Exceedone\Exment\Model\RoleGroupPermission();
+        $permission->role_group_id = $group->id;
+        $permission->role_group_permission_type = \Exceedone\Exment\Enums\RoleType::TABLE;
+        $permission->role_group_target_id = $table->id;
+        $permission->permissions = [\Exceedone\Exment\Enums\Permission::CUSTOM_VALUE_VIEW];
+        $permission->save();
+        $member = new \Exceedone\Exment\Model\RoleGroupUserOrganization();
+        $member->role_group_id = $group->id;
+        $member->role_group_user_org_type = \Exceedone\Exment\Enums\SystemTableName::USER;
+        $member->role_group_target_id = $guestUserId;
+        $member->save();
+        System::clearCache();
+        System::clearRequestSession();
+
+        // the guest is a candidate of the share (as the administrator)
+        [$options] = \Exceedone\Exment\Model\CustomValueAuthoritable::getUserOrgSelectOptions($table, null, false, null, true);
+        $this->assertArrayHasKey('user_' . $guestUserId, $options);
+
+        $share = function (string $type) use ($shared, $table, $guestUserId) {
+            \DB::table('custom_value_authoritables')->where('parent_type', $table->table_name)->where('parent_id', $shared->id)
+                ->where('authoritable_target_id', $guestUserId)->delete();
+            \DB::table('custom_value_authoritables')->insert([
+                'parent_type' => $table->table_name, 'parent_id' => $shared->id, 'authoritable_type' => $type,
+                'authoritable_user_org_type' => 'user', 'authoritable_target_id' => $guestUserId,
+                'created_at' => Carbon::now(), 'updated_at' => Carbon::now(),
+            ]);
+            System::clearCache();
+            System::clearRequestSession();
+        };
+        $share('custom_value_view');
+        // the codes of the two factors are tested elsewhere (GuestRulesTest)
+        System::guest_policy(['require_2factor' => false]);
+        System::clearCache();
+        $this->be($guest->refresh());
+        $t = \Exceedone\Exment\Model\CustomTable::getEloquent($table->table_name);
+        // only the record given, to view
+        $this->assertTrue($t->hasPermissionData($shared->id));
+        $this->assertFalse($t->hasPermissionEditData($shared->id));
+        $this->assertFalse($t->hasPermissionData($other->id));
+        $this->get(admin_urls('data', $table->table_name, $shared->id))->assertOk();
+        // (as ajax: the page of an error ends the process)
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->get(admin_urls('data', $table->table_name, $other->id))->assertForbidden();
+        $this->flushHeaders();
+
+        // given to edit: may edit that record, still not the other
+        GuestPolicy::forgetVisibleUsers();
+        $this->be($this->admin());
+        $share('custom_value_edit');
+        GuestPolicy::forgetVisibleUsers();
+        $this->be(LoginUser::query()->findOrFail($guest->id));
+        $t = \Exceedone\Exment\Model\CustomTable::getEloquent($table->table_name);
+        $this->assertTrue($t->hasPermissionEditData($shared->id));
+        $this->assertFalse($t->hasPermissionData($other->id));
+    }
+
     public function testAPersonOfSsoOnlyWithoutAMailIsNotSwitched(): void
     {
         $login = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
