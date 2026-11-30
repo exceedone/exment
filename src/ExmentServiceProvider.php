@@ -717,9 +717,9 @@ class ExmentServiceProvider extends ServiceProvider
         // file server: empty the trash past the days of each workspace (ISS00293)
         $schedule->command('exment:file-server-purge')->dailyAt('03:30')->withoutOverlapping(60);
         // the guests: tell before a guest ends, end the guests who do not sign in (ISS02980)
-        $schedule->command('exment:guest-daily')->dailyAt('04:10')->withoutOverlapping(30);
+        $schedule->command('exment:guest-daily')->dailyAt('04:25')->withoutOverlapping(30);
         $schedule->command('exment:account-inactivity')->dailyAt('04:20')->withoutOverlapping(30);
-        $schedule->command('exment:access-review')->dailyAt('04:30')->withoutOverlapping(30);
+        $schedule->command('exment:access-review')->dailyAt('04:40')->withoutOverlapping(30);
 
         // Daily index repair (fix drift accumulated from missed/failed sync
         // jobs). Uses exment:meili-reconcile (only re-indexes missing docs + removes
