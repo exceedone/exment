@@ -1,0 +1,87 @@
+<?php
+
+namespace Exceedone\Exment\Services\Document;
+
+use Exceedone\Exment\Enums\Permission;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\DocumentLayout;
+
+/**
+ * Makes the document of a record from a layout, for the login user (forms without templates,
+ * phase F3). The checks, before anything is drawn:
+ *
+ * 1. the feature document_layout is on;
+ * 2. the layout is active (a draft: only a preview, by a person who may change the table);
+ * 3. the record is of the table of the layout, and the user may see it;
+ * 4. the definition is still right (a column may have been deleted since it was saved).
+ *
+ * Then the renderer reads the data as the user may see it (ExmentDocumentRecord), and refuses
+ * the seal of an issuer to a user who may not use it (ExmentDocumentContext::maySeal).
+ *
+ * The font: "embedded" embeds a subset of the TrueType font of the setting
+ * exment.document_layout.font_file (an OFL Japanese font, as Noto Sans JP or IPAex Gothic);
+ * without it, the PDF uses the CID font (no font in the PDF), as "cid0jp" does.
+ */
+class DocumentPrinter
+{
+    /**
+     * @param bool $preview a draft may be drawn, by a person who may change the table
+     * @param array<string, mixed> $options for DocumentRenderer::pdf (font_file, font_dir, compress)
+     * @throws DocumentRenderException
+     */
+    public static function pdf(DocumentLayout $layout, CustomValue $value, bool $preview = false, array $options = []): DocumentPdf
+    {
+        [$definition, $context] = static::prepare($layout, $value, $preview);
+        $options += [
+            'font_file' => config('exment.document_layout.font_file'),
+            'font_dir' => storage_path('app/document_fonts'),
+        ];
+        return DocumentRenderer::pdf($definition, $context, $options);
+    }
+
+    /**
+     * The HTML the PDF is made of (the same checks).
+     *
+     * @throws DocumentRenderException
+     */
+    public static function html(DocumentLayout $layout, CustomValue $value, bool $preview = false): string
+    {
+        [$definition, $context] = static::prepare($layout, $value, $preview);
+        return DocumentRenderer::html($definition, $context);
+    }
+
+    /**
+     * @return array{0: array<mixed>, 1: DocumentContext}
+     * @throws DocumentRenderException
+     */
+    protected static function prepare(DocumentLayout $layout, CustomValue $value, bool $preview): array
+    {
+        if (!DocumentLayouts::enabled()) {
+            throw new DocumentRenderException('feature_off');
+        }
+        $user = \Exment::user();
+        if (!is_object($user)) {
+            throw new DocumentRenderException('denied');
+        }
+
+        $table = $layout->customTable();
+        if (!$table instanceof CustomTable || (int)$value->custom_table->id !== (int)$table->id) {
+            throw new DocumentRenderException('wrong_table');
+        }
+        if (!$layout->isActive() && !($preview && $table->hasPermission(Permission::CUSTOM_TABLE))) {
+            throw new DocumentRenderException('not_active');
+        }
+        // the record: only for a user who may see it
+        if ($value->enableAccess() !== true) {
+            throw new DocumentRenderException('denied');
+        }
+
+        $result = DocumentLayoutSchema::validateJson($layout->definition, new ExmentLayoutColumns());
+        $definition = $result->definition();
+        if (!$result->ok() || $definition === null) {
+            throw new DocumentRenderException('invalid_layout', ['message' => implode(' / ', $result->messages())]);
+        }
+        return [$definition, new ExmentDocumentContext($value, $user)];
+    }
+}

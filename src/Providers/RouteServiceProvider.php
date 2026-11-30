@@ -268,6 +268,20 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('lookup_setting', 'LookupSettingController@index');
             $router->post('lookup_setting', 'LookupSettingController@post');
             $router->post('lookup_setting/import', 'LookupSettingController@import');
+            // the issuer printed on the documents (forms without templates)
+            $router->get('document_issuer', 'DocumentIssuerController@index');
+            $router->post('document_issuer', 'DocumentIssuerController@post');
+            // the layouts of the documents: the list, from a preset, the JSON, active or a draft
+            $router->get('document_layout', 'DocumentLayoutController@index');
+            $router->get('document_layout/create', 'DocumentLayoutController@create');
+            $router->post('document_layout/create', 'DocumentLayoutController@store');
+            $router->post('document_layout/sales_pack', 'DocumentLayoutController@salesPack');
+            $router->get('document_layout/{id}/edit', 'DocumentLayoutController@edit')->where('id', '[0-9]+');
+            $router->get('document_layout/{id}/preview', 'DocumentLayoutController@preview')->where('id', '[0-9]+');
+            $router->post('document_layout/{id}', 'DocumentLayoutController@update')->where('id', '[0-9]+');
+            $router->post('document_layout/{id}/activate', 'DocumentLayoutController@activate')->where('id', '[0-9]+');
+            $router->post('document_layout/{id}/deactivate', 'DocumentLayoutController@deactivate')->where('id', '[0-9]+');
+            $router->post('document_layout/{id}/delete', 'DocumentLayoutController@destroy')->where('id', '[0-9]+');
 
             // Tuning: what would make the site faster (ISS00414)
             $router->get('tuning', 'TuningController@index');
@@ -575,6 +589,10 @@ class RouteServiceProvider extends ServiceProvider
             $router->post("data/{tableKey}/{id}/pluginClick", 'CustomValueController@pluginClick');
             // the plain value of an encrypted column, shown on purpose and logged (ISS00148)
             $router->post("data/{tableKey}/{id}/reveal/{column}", 'EncryptedValueController@reveal');
+            // the documents of a layout: the preview, and the PDF kept as an attachment (forms without templates)
+            $router->post("data/{tableKey}/document_preview/{layoutUuid}", 'DocumentLayoutDataController@unsaved');
+            $router->get("data/{tableKey}/{id}/document/{layoutUuid}", 'DocumentLayoutDataController@preview');
+            $router->post("data/{tableKey}/{id}/document/{layoutUuid}/issue", 'DocumentLayoutDataController@issue');
             $router->post("data/{tableKey}/{id}/operationClick", 'CustomValueController@operationClick');
             $router->get("data/{tableKey}/{id}/actionModal", 'CustomValueController@actionModal');
             $router->post("data/{tableKey}/{id}/actionClick", 'CustomValueController@actionClick');

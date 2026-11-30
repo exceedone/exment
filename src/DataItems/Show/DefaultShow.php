@@ -249,6 +249,9 @@ class DefaultShow extends ShowBase
                             ));
                         }
 
+                        // the documents of the active layouts of the table (forms without templates)
+                        $tools->append(new Tools\DocumentLayoutButton($this->custom_value, \Exceedone\Exment\Services\Document\DocumentIssues::buttonsOf($this->custom_value)));
+
                         foreach ($copyButtons as $copyButton) {
                             $b = new Tools\CopyMenuButton($copyButton, $this->custom_table, $this->custom_value->id);
 

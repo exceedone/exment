@@ -8,12 +8,18 @@ use Exceedone\Exment\Model\CustomColumnMulti;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\Dashboard;
+use Exceedone\Exment\Model\DocumentIssuer;
+use Exceedone\Exment\Model\DocumentLayout;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\Menu;
 use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\RoleGroup;
 use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Document\DocumentAutoValues;
+use Exceedone\Exment\Services\Document\DocumentLayouts;
+use Exceedone\Exment\Services\Document\DocumentPresets;
+use Exceedone\Exment\Services\Document\DocumentPrinter;
 use Exceedone\Exment\Services\FeaturePacks;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Installer\InitializeForm;
@@ -30,7 +36,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class SalesFeatureTest extends FeatureTestBase
 {
-    protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity'];
+    protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity', 'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'];
     protected const KANBAN = '5a1e5c0a7b3d4e2f9a01';
     protected const DASHBOARD = 'exment_sales_dashboard';
     protected const MONTHLY = '5a1e5c0a7b3d4e2f9a02';
@@ -198,19 +204,19 @@ class SalesFeatureTest extends FeatureTestBase
 
         // the menu, the notice, the role group
         $parent = Menu::query()->where('menu_name', 'sales')->where('menu_type', 'parent_node')->firstOrFail();
-        $this->assertSame(6, Menu::query()->where('parent_id', $parent->id)->count());
+        $this->assertSame(11, Menu::query()->where('parent_id', $parent->id)->count());
         $this->assertTheDashboardIsTheFirstItemOfTheMenu();
         $notify = Notify::query()->where('suuid', static::NOTIFY)->firstOrFail();
         $this->assertSame(strval(CustomTable::getEloquent('sales_contract')->id), strval($notify->target_id));
         $group = RoleGroup::query()->where('role_group_name', 'sales_member_group')->firstOrFail();
-        $this->assertSame(7, RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
+        $this->assertSame(15, RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
     }
 
     public function testInstallingAgainMakesNothingTwiceAndKeepsTheChanges(): void
     {
         $this->postUse(true);
         $first = $this->counts();
-        $this->assertSame(7, $first['tables']);
+        $this->assertSame(15, $first['tables']);
 
         // what the site changes after the install
         $customer = CustomTable::getEloquent('sales_customer');
@@ -236,7 +242,7 @@ class SalesFeatureTest extends FeatureTestBase
 
         // off and on again (installs again), and once more directly
         $this->postUse(false);
-        $this->assertSame(7, $this->counts()['tables'], 'turning it off removes nothing');
+        $this->assertSame(15, $this->counts()['tables'], 'turning it off removes nothing');
         $this->postUse(true);
         FeaturePacks::install(Features::SALES);
         System::clearCache();
@@ -250,6 +256,220 @@ class SalesFeatureTest extends FeatureTestBase
         $this->assertSame('営業部のメニュー', Menu::query()->whereKey($menu->id)->value('title'));
     }
 
+    public function testASiteThatHadThePackGetsTheTablesOfTheDocumentsOnce(): void
+    {
+        $documents = FeaturePacks::ADDED_TABLES[Features::SALES]['7.3.0'];
+        FeaturePacks::turnOn(Features::SALES);
+        // installed now: the tables of the documents came with it
+        $this->assertContains('7.3.0', FeaturePacks::addedVersions(Features::SALES));
+        $this->assertSame([], FeaturePacks::addNewTables(Features::SALES));
+
+        // a site that installed the pack of 7.3.0 rc3: no table of the documents, no column that selects one
+        foreach (array_reverse($documents) as $name) {
+            CustomTable::getEloquent($name)?->delete();
+        }
+        CustomColumn::query()->where('custom_table_id', CustomTable::getEloquent('sales_quote_detail')->id)->whereIn('column_name', ['item', 'item_code', 'sort_no', 'line_type'])->get()->each->delete();
+        $settings = Features::settings();
+        $settings[FeaturePacks::ADDED] = [];
+        System::features($settings);
+        System::clearCache();
+        $group = RoleGroup::query()->where('role_group_name', 'sales_member_group')->firstOrFail();
+        $before = RoleGroupPermission::query()->where('role_group_id', $group->id)->count();
+
+        // the columns first (as the migration of the columns does): the one that selects the items waits for its table
+        $made = FeaturePacks::addMissingColumns(Features::SALES);
+        $this->assertNotContains('sales_quote_detail.item', $made);
+        $this->assertContains('sales_quote_detail.item_code', $made);
+
+        // the migration of the documents: the tables, then the columns that select them
+        $this->assertEqualsCanonicalizing($documents, FeaturePacks::addNewTables(Features::SALES));
+        $this->assertSame(['sales_quote_detail.item'], FeaturePacks::addMissingColumns(Features::SALES));
+        System::clearCache();
+        $items = CustomTable::getEloquent('sales_item');
+        $this->assertNotNull($items);
+        $this->assertSame(strval($items->id), strval(CustomColumn::getEloquent('item', CustomTable::getEloquent('sales_quote_detail'))->getOption('select_target_table')));
+        $invoice = CustomTable::getEloquent('sales_invoice');
+        $this->assertNotNull($invoice);
+        $this->assertSame(13, CustomColumn::query()->where('custom_table_id', $invoice->id)->count());
+        $this->assertTrue($this->inForm('sales_invoice', 'sales_invoice_detail', 'unit_price'));
+        $parent = Menu::query()->where('menu_name', 'sales')->where('menu_type', 'parent_node')->firstOrFail();
+        $this->assertSame(strval($parent->id), strval(Menu::query()->where('menu_type', 'table')->where('menu_name', 'sales_invoice')->value('parent_id')));
+        $this->assertSame($before + count($documents), RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
+
+        // once: nothing again, and a table the site removes later does not come back
+        $this->assertSame([], FeaturePacks::addNewTables(Features::SALES));
+        CustomTable::getEloquent('sales_receipt')->delete();
+        System::clearCache();
+        $this->assertSame([], FeaturePacks::addNewTablesOfInstalled());
+        $this->assertNull(CustomTable::getEloquent('sales_receipt'));
+    }
+
+    public function testTheNumberAndTheDueDateOfADocumentSavedEmpty(): void
+    {
+        FeaturePacks::turnOn(Features::SALES);
+        Features::save([DocumentLayouts::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        System::clearCache();
+        Features::reset();
+        try {
+            $customer = CustomTable::getEloquent('sales_customer')->getValueModel();
+            $customer->setValue(['customer_name' => '株式会社お客様', 'customer_type' => 'customer']);
+            $customer->save();
+            $invoice = function (array $values) use ($customer) {
+                $model = CustomTable::getEloquent('sales_invoice')->getValueModel();
+                $model->setValue($values + ['customer' => $customer->id, 'subject' => '保守']);
+                $model->save();
+                return CustomTable::getEloquent('sales_invoice')->getValueModel($model->id);
+            };
+
+            // the number of the month of the invoice date; the due date at the end of the next month
+            $first = $invoice(['invoice_date' => '2026-12-05']);
+            $this->assertSame('INV-202612-0001', $first->getValue('invoice_no'));
+            $this->assertSame('2027-01-31', substr(strval($first->getValue('due_date')), 0, 10));
+            $this->assertSame('INV-202612-0002', $invoice(['invoice_date' => '2026-12-20'])->getValue('invoice_no'));
+            $this->assertSame('INV-202701-0001', $invoice(['invoice_date' => '2027-01-10'])->getValue('invoice_no'));
+
+            // the closing day and the payment term of the customer: 20日締め翌々月末
+            $customer->setValue(['closing_day' => '20', 'payment_term' => 'next_next_month_end']);
+            $customer->save();
+            // (a person changes the customer in a request before: not the one kept in this one)
+            System::clearRequestSession();
+            $this->assertSame('2027-03-31', substr(strval($invoice(['invoice_date' => '2026-12-25'])->getValue('due_date')), 0, 10));
+            $customer->setValue(['closing_day' => null, 'payment_term' => null]);
+            $customer->save();
+            System::clearRequestSession();
+
+            // what a person wrote stays; saved again, the number stays
+            $own = $invoice(['invoice_date' => '2026-12-05', 'invoice_no' => 'MY-1', 'due_date' => '2026-12-15']);
+            $this->assertSame('MY-1', $own->getValue('invoice_no'));
+            $this->assertSame('2026-12-15', substr(strval($own->getValue('due_date')), 0, 10));
+            $first->setValue('subject', '保守（直した）');
+            $first->save();
+            $this->assertSame('INV-202612-0001', CustomTable::getEloquent('sales_invoice')->getValueModel($first->id)->getValue('invoice_no'));
+
+            // the payment term of the issuer
+            DocumentLayouts::saveIssuer(['name' => '株式会社サンプル', 'payment_term' => 'month_end']);
+            $this->assertSame('2026-12-31', substr(strval($invoice(['invoice_date' => '2026-12-05'])->getValue('due_date')), 0, 10));
+
+            // a quote: its own numbers
+            $quote = CustomTable::getEloquent('sales_quote')->getValueModel();
+            $quote->setValue(['quote_title' => '見積', 'customer' => $customer->id, 'quote_date' => '2026-12-01']);
+            $quote->save();
+            $this->assertSame('Q-202612-0001', CustomTable::getEloquent('sales_quote')->getValueModel($quote->id)->getValue('quote_no'));
+
+            // while the documents are not used: nothing is filled
+            Features::save([DocumentLayouts::FEATURE => ['enabled' => false, 'role_groups' => null]]);
+            System::clearCache();
+            Features::reset();
+            $off = $invoice(['invoice_date' => '2026-12-05']);
+            $this->assertNull($off->getValue('invoice_no'));
+            $this->assertNull($off->getValue('due_date'));
+        } finally {
+            \DB::table('document_number_sequences')->whereIn('sequence_key', ['invoice', 'quote'])->delete();
+            DocumentIssuer::query()->delete();
+        }
+    }
+
+    public function testTheDocumentsOfThePack(): void
+    {
+        FeaturePacks::turnOn(Features::SALES);
+        Features::save([DocumentLayouts::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        System::clearCache();
+        Features::reset();
+        try {
+            $this->assertTrue(DocumentPresets::salesPackWithoutDrafts());
+            // the button of the page of the layouts
+            $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+            $this->assertStringContainsString('id="document-layout-sales-pack"', strval($this->get(admin_url('document_layout'))->getContent()));
+            $this->post(admin_urls('document_layout', 'sales_pack'))->assertRedirect(admin_url('document_layout'));
+            $layouts = DocumentLayout::query()->get();
+            $this->assertCount(5, $layouts);
+            $this->assertTrue($layouts->every(fn ($layout) => $layout->status === DocumentLayout::STATUS_DRAFT));
+            $this->assertFalse(DocumentPresets::salesPackWithoutDrafts());
+            $this->assertSame([], DocumentPresets::createSalesPackDrafts());
+
+            // an invoice of the pack: the lines with the quantity, the unit and the unit price
+            DocumentLayouts::saveIssuer(['name' => '株式会社サンプル', 'address' => '東京都', 'registration_number' => 'T1234567890123', 'bank_account' => 'テスト銀行']);
+            $customer = CustomTable::getEloquent('sales_customer')->getValueModel();
+            $customer->setValue(['customer_name' => '株式会社お客様', 'customer_type' => 'customer', 'address' => '大阪府']);
+            $customer->save();
+            $invoice = CustomTable::getEloquent('sales_invoice')->getValueModel();
+            $invoice->setValue(['customer' => $customer->id, 'invoice_date' => '2026-12-05', 'subject' => '保守', 'note' => 'よろしくお願いします']);
+            $invoice->save();
+            foreach ([['保守', 1, '式', 50000, 10], ['お弁当', 3, '個', 1080, 8]] as $i => [$name, $quantity, $unit, $price, $rate]) {
+                $line = CustomTable::getEloquent('sales_invoice_detail')->getValueModel();
+                $line->parent_id = $invoice->id;
+                $line->parent_type = 'sales_invoice';
+                $line->setValue(['sort_no' => $i + 1, 'item_name' => $name, 'quantity' => $quantity, 'unit' => $unit, 'unit_price' => $price, 'amount' => $quantity * $price, 'tax_rate' => $rate]);
+                $line->save();
+            }
+            $layout = DocumentLayout::query()->where('custom_table_id', CustomTable::getEloquent('sales_invoice')->id)->firstOrFail();
+            $layout = DocumentLayouts::activate($layout, \Exment::user());
+            $record = CustomTable::getEloquent('sales_invoice')->getValueModel($invoice->id);
+            $html = DocumentPrinter::html($layout, $record);
+            foreach ([exmtrans('document_layout.presets.line.quantity'), exmtrans('document_layout.presets.line.unit'), exmtrans('document_layout.presets.line.unit_price'),
+                '株式会社お客様', '大阪府', 'INV-202612-0001', '2027年1月31日', '¥50,000', '¥3,240', '¥5,259', '¥58,499', 'よろしくお願いします', 'テスト銀行'] as $text) {
+                $this->assertStringContainsString($text, $html);
+            }
+            $this->assertStringStartsWith('%PDF-', DocumentPrinter::pdf($layout, $record)->content);
+        } finally {
+            DocumentLayout::query()->delete();
+            DocumentIssuer::query()->delete();
+            \DB::table('document_number_sequences')->where('sequence_key', 'invoice')->delete();
+        }
+    }
+
+    public function testTheDueDates(): void
+    {
+        $date = fn (string $day) => \Carbon\Carbon::parse($day);
+        $this->assertSame('2027-02-28', DocumentAutoValues::dueDate($date('2027-01-31'), 'next_month_end')->format('Y-m-d'));
+        $this->assertSame('2027-03-31', DocumentAutoValues::dueDate($date('2027-01-31'), 'next_next_month_end')->format('Y-m-d'));
+        $this->assertSame('2027-01-31', DocumentAutoValues::dueDate($date('2027-01-05'), 'month_end')->format('Y-m-d'));
+        $this->assertSame('2027-03-02', DocumentAutoValues::dueDate($date('2027-01-31'), 'days_30')->format('Y-m-d'));
+        $this->assertSame('2027-02-28', DocumentAutoValues::dueDate($date('2027-01-31'), 'unknown')->format('Y-m-d'));
+        // the closing day of the customer: 20日締め翌月末払い
+        $this->assertSame('2027-01-31', DocumentAutoValues::dueDate($date('2026-12-20'), 'next_month_end', '20')->format('Y-m-d'));
+        $this->assertSame('2027-02-28', DocumentAutoValues::dueDate($date('2026-12-21'), 'next_month_end', '20')->format('Y-m-d'));
+        $this->assertSame('2027-01-20', DocumentAutoValues::closingDate($date('2026-12-21'), '20')->format('Y-m-d'));
+        $this->assertSame('2026-12-31', DocumentAutoValues::closingDate($date('2026-12-21'), 'end')->format('Y-m-d'));
+        $this->assertSame(499, DocumentAutoValues::multiply('1.50', '333'));
+        $this->assertSame(-1000, DocumentAutoValues::multiply(1, -1000));
+    }
+
+    public function testTheOldFormulaOfTheTotalIsRemovedUnlessTheSiteChangedIt(): void
+    {
+        FeaturePacks::turnOn(Features::SALES);
+        $total = fn () => CustomColumn::query()->where('custom_table_id', CustomTable::getEloquent('sales_quote')->id)->where('column_name', 'total')->firstOrFail();
+        // a site of the 7.3.0 rc3 pack: the formula of the pack
+        $column = $total();
+        $column->setOption('calc_formula', FeaturePacks::OLD_FORMULAS['sales_quote.total']);
+        $column->save();
+        System::clearCache();
+        $this->assertSame(['sales_quote.total'], FeaturePacks::removeOldFormulas());
+        System::clearRequestSession();
+        $this->assertNull($total()->getOption('calc_formula'));
+        $this->assertSame([], FeaturePacks::removeOldFormulas());
+        $this->assertSame([], FeaturePacks::notices());
+
+        // a formula the site changed stays
+        $column = $total();
+        $column->setOption('calc_formula', '${sum:sales_quote_detail.amount} * 2');
+        $column->save();
+        System::clearCache();
+        $this->assertSame([], FeaturePacks::removeOldFormulas());
+        System::clearRequestSession();
+        $this->assertSame('${sum:sales_quote_detail.amount} * 2', $total()->getOption('calc_formula'));
+        // and the system administrators are told (the dashboard), until they close it
+        $this->assertSame(['formula:sales_quote.total'], FeaturePacks::notices());
+        $this->post(admin_url('feature/notices_known'), [], ['X-Requested-With' => 'XMLHttpRequest'])->assertStatus(200);
+        $this->assertSame([], FeaturePacks::notices());
+    }
+
+    public function testASiteWithoutThePackGetsNoTable(): void
+    {
+        $this->assertSame([], FeaturePacks::addNewTablesOfInstalled());
+        $this->assertNull(CustomTable::getEloquent('sales_invoice'));
+    }
+
     public function testAMissingTableIsMadeAgainAndTheRoleGroupThereGetsItsPermission(): void
     {
         FeaturePacks::turnOn(Features::SALES);
@@ -257,7 +477,7 @@ class SalesFeatureTest extends FeatureTestBase
         CustomTable::getEloquent('sales_activity')->delete();
         RoleGroupPermission::query()->where('role_group_id', $group->id)->whereNotIn('role_group_target_id', CustomTable::query()->pluck('id'))->delete();
         System::clearCache();
-        $this->assertSame(6, RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
+        $this->assertSame(14, RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
 
         FeaturePacks::install(Features::SALES);
         System::clearCache();
@@ -293,7 +513,7 @@ class SalesFeatureTest extends FeatureTestBase
         System::clearCache();
         Features::reset();
         $this->assertTrue(Features::enabled(Features::SALES));
-        $this->assertSame(7, $this->counts()['tables']);
+        $this->assertSame(15, $this->counts()['tables']);
         $this->assertSame(1, $this->counts()['dashboards']);
     }
 
@@ -428,7 +648,7 @@ class SalesFeatureTest extends FeatureTestBase
 
         $this->postUse(true);
         $this->assertFalse(FeaturePacks::incomplete(Features::SALES));
-        $this->assertSame(7, $this->counts()['tables']);
+        $this->assertSame(15, $this->counts()['tables']);
         $this->assertSame(1, $this->counts()['dashboards']);
         $html = (string) $this->get(admin_url('feature'))->assertOk()->getContent();
         $this->assertStringNotContainsString(e(exmtrans('feature.pack_incomplete')), $html);

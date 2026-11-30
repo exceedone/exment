@@ -33,4 +33,10 @@ class FileType extends EnumBase
      * Public form logo etc.
      */
     public const PUBLIC_FORM = '6';
+
+    /**
+     * The logo and the seal of the issuer of the documents (document_issuer): only the system
+     * administrators open them by their URL (the seal is not a public image)
+     */
+    public const DOCUMENT_ISSUER = '7';
 }
