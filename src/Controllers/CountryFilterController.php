@@ -89,7 +89,7 @@ class CountryFilterController extends AdminControllerBase
         // not to shut oneself out: the address of the one who saves must pass (where the pages are
         // stopped), unless it was said in so many words
         if ($values['on'] && CountryData::exists() && CountryFilter::covers('web', $values['scope'])
-            && !CountryFilter::passes($request->ip(), $values) && !boolval($request->get('confirm_self', false))) {
+            && !CountryFilter::passes($request->ip(), $values, strval($request->server->get('REMOTE_ADDR', ''))) && !boolval($request->get('confirm_self', false))) {
             $mine = CountryFilter::country($request->ip());
             return back()->withInput()->withErrors(['countries' => exmtrans('country_filter.self_blocked', [
                 'ip' => strval($request->ip()), 'country' => isset($mine) ? CountryFilter::name($mine) . ' (' . $mine . ')' : exmtrans('country_filter.unknown_country'),

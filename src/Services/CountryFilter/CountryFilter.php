@@ -100,15 +100,20 @@ class CountryFilter
     /**
      * Whether an address passes the settings given (the data is there).
      *
+     * $remote is the address of the connection itself (REMOTE_ADDR). Where every proxy is trusted,
+     * anyone can write any address in X-Forwarded-For: the addresses that always pass (the inside
+     * networks at first) are then matched against the connection, not against what it says.
+     *
      * @param array{on: bool, countries: array<int, string>, unknown: bool, ips: string, scope: string} $settings
      */
-    public static function passes(?string $ip, array $settings): bool
+    public static function passes(?string $ip, array $settings, ?string $remote = null): bool
     {
         if (is_null($ip) || $ip === '') {
             return $settings['unknown'];
         }
         $rules = IpAddress::splitRules($settings['ips']);
-        if (count($rules) > 0 && IpAddress::matches($ip, $rules)) {
+        $listed = static::trustsEveryProxy() && !is_null($remote) ? $remote : $ip;
+        if (count($rules) > 0 && IpAddress::matches($listed, $rules)) {
             return true;
         }
         $country = static::country($ip);

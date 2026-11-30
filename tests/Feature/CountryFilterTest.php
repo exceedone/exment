@@ -136,6 +136,14 @@ class CountryFilterTest extends FeatureTestBase
             // an inside address written in X-Forwarded-For: not let through
             $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->withHeaders(['X-Forwarded-For' => '10.0.0.1'])
                 ->get(admin_url('auth/login'))->assertStatus(403);
+            // also with the inside networks in the addresses that always pass (as at first): the list is
+            // matched against the connection itself
+            $this->on(['ips' => CountryFilter::DEFAULT_IPS]);
+            $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->withHeaders(['X-Forwarded-For' => '10.0.0.1'])
+                ->get(admin_url('auth/login'))->assertStatus(403);
+            // a proxy of the inside that connects: its own address is listed, the country is the one it says
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.2'])->withHeaders(['X-Forwarded-For' => '198.51.100.9'])
+                ->get(admin_url('auth/login'))->assertOk();
             // the page says the filter cannot be relied on
             $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
             System::clearRequestSession();

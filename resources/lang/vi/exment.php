@@ -7296,7 +7296,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'failures' => 'Không tải lại được :days lần liên tiếp (đang dùng dữ liệu trước đó)',
         'blocked_today' => 'Số lượt chặn hôm nay',
         'data_help' => 'Dữ liệu quốc gia được tải lại mỗi ngày. Nếu không tải lại được, hệ thống tiếp tục dùng dữ liệu trước đó. Khi chưa có dữ liệu, không chặn gì cả. Quốc gia là nơi được cấp địa chỉ IP (IP của dịch vụ đám mây tính theo quốc gia đã đăng ký).',
-        'trusts_every_proxy' => 'Máy chủ đang tin mọi proxy (ADMIN_TRUST_PROXY_IPS là "*"). Ai cũng có thể ghi X-Forwarded-For, nên không thể tin vào giới hạn truy cập theo quốc gia. Chỉ ghi IP của bộ cân bằng tải hoặc proxy phía trước.',
+        'trusts_every_proxy' => 'Máy chủ đang tin mọi proxy (ADMIN_TRUST_PROXY_IPS là "*"). Ai cũng có thể ghi X-Forwarded-For, nên không thể tin vào giới hạn truy cập theo quốc gia. Chỉ ghi IP của bộ cân bằng tải hoặc proxy phía trước. Với cài đặt này, ai cũng có thể giả làm IP nội bộ có trong danh sách luôn cho qua, nên Exment đối chiếu danh sách đó với chính IP của kết nối. Hãy tin proxy theo IP của nó, hoặc xóa các dải nội bộ khỏi danh sách.',
         'inside_ip' => 'Địa chỉ IP của bạn (:ip) thuộc mạng nội bộ. Nếu trang ở sau proxy hoặc bộ cân bằng tải mà chưa ghi ADMIN_TRUST_PROXY_IPS, mọi người đều hiện là địa chỉ này và không có gì bị chặn theo quốc gia (nếu địa chỉ này nằm trong danh sách luôn cho qua thì mọi người đều qua).',
         'error_help' => 'Khi có lỗi trong lúc kiểm tra quốc gia, yêu cầu vẫn được cho qua (giới hạn IP và đăng nhập vẫn hoạt động).',
         'update_now' => 'Tải lại ngay',

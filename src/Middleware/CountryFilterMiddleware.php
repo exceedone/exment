@@ -24,7 +24,7 @@ class CountryFilterMiddleware
             if (!CountryFilter::active() || !CountryFilter::covers($where)) {
                 return $next($request);
             }
-            if (CountryFilter::passes($request->ip(), CountryFilter::settings())) {
+            if (CountryFilter::passes($request->ip(), CountryFilter::settings(), strval($request->server->get('REMOTE_ADDR', '')))) {
                 return $next($request);
             }
         } catch (\Throwable $e) {
