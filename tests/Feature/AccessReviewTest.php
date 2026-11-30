@@ -188,6 +188,20 @@ class AccessReviewTest extends FeatureTestBase
         $this->assertGreaterThan($mine, AccessReviews::progress($second, $admin)['total']);
     }
 
+    public function testAReviewerSeesTheMenuOthersDoNot(): void
+    {
+        [$review, $reviewer] = $this->started();
+        $link = 'href="' . admin_url('access_reviews') . '"';
+        // a reviewer who is not a system administrator: the menu row of the reviews
+        $this->be($reviewer);
+        System::clearRequestSession();
+        $this->get(admin_url(''))->assertOk()->assertSee($link, false);
+        // a user who reviews nothing: no row
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2));
+        System::clearRequestSession();
+        $this->get(admin_url(''))->assertOk()->assertDontSee($link, false);
+    }
+
     public function testAGuestIsNotLetIn(): void
     {
         $guest = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
