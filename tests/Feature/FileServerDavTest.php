@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Exceedone\Exment\Controllers\FileServerDavController;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\FileAuditLog;
+use Exceedone\Exment\Model\FileNode;
 use Exceedone\Exment\Model\FilePermission;
 use Exceedone\Exment\Model\FileWorkspace;
 use Exceedone\Exment\Model\LoginUser;
@@ -21,10 +22,11 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * The file server in WebDAV, part 1 (ISS02981): read only (PROPFIND, GET) with an app password.
- * The features, Basic authentication with a key of WebDAV only (not the API keys, not on the API),
- * the levels of Access (a workspace not given is not there), the files the user may only view are
- * not given, Depth: infinity as one level, every change refused, the audit log, too many failures.
+ * The file server in WebDAV (ISS02981) with an app password. Part 1 reads (PROPFIND, GET): the
+ * features, Basic authentication with a key of WebDAV only (not the API keys, not on the API), the
+ * levels of Access (a workspace not given is not there), the files the user may only view are not
+ * given, Depth: infinity as one level, the audit log, too many failures. Part 2 writes (PUT, MKCOL,
+ * MOVE, COPY, DELETE) through Library: the levels, the trash, the space, the audit log.
  */
 class FileServerDavTest extends FeatureTestBase
 {
@@ -138,6 +140,17 @@ class FileServerDavTest extends FeatureTestBase
             '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:displayname/><d:getcontentlength/><d:resourcetype/></d:prop></d:propfind>');
     }
 
+    /**
+     * The bytes of a file now (read again each time).
+     *
+     * @phpstan-impure
+     * @param array{0: string, 1: string} $credentials
+     */
+    protected function fetched(string $path, array $credentials): string
+    {
+        return strval($this->dav('GET', $path, $credentials)->streamedContent());
+    }
+
     public function testListAndOpenWithAnAppPassword(): void
     {
         [$ws, $file] = $this->tree();
@@ -174,17 +187,112 @@ class FileServerDavTest extends FeatureTestBase
         $this->assertStringNotContainsStringIgnoringCase(rawurlencode('報告書.txt'), $deep);
     }
 
-    public function testEveryChangeIsRefusedInThisPart(): void
+    public function testWriteThroughTheLibrary(): void
     {
-        $this->tree();
+        [$ws, $report] = $this->tree();
         $me = $this->password(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
-        $ws = rawurlencode('Dav Team');
-        $this->dav('PUT', $ws . '/new.txt', $me, [], 'new')->assertStatus(403);
-        $this->dav('PUT', $ws . '/readme.txt', $me, [], 'changed')->assertStatus(403);
-        $this->dav('MKCOL', $ws . '/New folder', $me)->assertStatus(403);
-        $this->dav('DELETE', $ws . '/readme.txt', $me)->assertStatus(403);
-        $this->dav('MOVE', $ws . '/readme.txt', $me, ['Destination' => FileServerDavController::baseUri() . $ws . '/moved.txt'])->assertStatus(403);
-        $this->assertSame('read me', $this->dav('GET', $ws . '/readme.txt', $me)->streamedContent());
+        $top = rawurlencode('Dav Team');
+        $find = fn (string $name) => FileNode::query()->where('workspace_id', $ws->id)->where('name', $name)->whereNull('trashed_at')->first();
+
+        // a new file: kept as on the screens, written in the audit log with the WebDAV way
+        $this->dav('PUT', $top . '/Docs/' . rawurlencode('見積.txt'), $me, [], 'an estimate')->assertStatus(201);
+        $new = $find('見積.txt');
+        $this->assertNotNull($new);
+        $this->assertSame('an estimate', $this->dav('GET', $top . '/Docs/' . rawurlencode('見積.txt'), $me)->streamedContent());
+        /** @var FileAuditLog|null $audit */
+        $audit = FileAuditLog::query()->where('node_id', $new->id)->where('action', 'upload')->first();
+        $this->assertNotNull($audit);
+        $this->assertSame(['size' => 11, 'via' => 'dav', 'device' => 'PC of the test'], json_decode(strval($audit->detail), true));
+
+        // over a file: a new version
+        $this->dav('PUT', $top . '/Docs/' . rawurlencode('報告書.txt'), $me, [], 'the report, 2')->assertStatus(204);
+        $report->refresh();
+        $this->assertSame(2, intval(optional($report->current_version)->version_no));
+        $this->assertSame('the report, 2', $this->dav('GET', $top . '/Docs/' . rawurlencode('報告書.txt'), $me)->streamedContent());
+
+        // a folder; the same name again is refused
+        $this->dav('MKCOL', $top . '/' . rawurlencode('New folder'), $me)->assertStatus(201);
+        $folder = $find('New folder');
+        $this->assertNotNull($folder);
+        $this->assertTrue($folder->isFolder());
+        $this->dav('MKCOL', $top . '/' . rawurlencode('New folder'), $me)->assertStatus(405);
+
+        // rename in its folder, and move with a new name into another folder
+        $readme = $find('readme.txt');
+        $this->dav('MOVE', $top . '/readme.txt', $me, ['Destination' => FileServerDavController::baseUri() . $top . '/README.md'])->assertStatus(201);
+        $this->assertSame('README.md', $readme->refresh()->name);
+        $this->dav('MOVE', $top . '/README.md', $me, ['Destination' => FileServerDavController::baseUri() . $top . '/' . rawurlencode('New folder') . '/notes.md'])->assertStatus(201);
+        $readme->refresh();
+        $this->assertSame('notes.md', $readme->name);
+        $this->assertSame($folder->id, $readme->parent_id);
+        $this->assertSame(1, FileAuditLog::query()->where('node_id', $readme->id)->where('action', 'move')->count());
+
+        // a copy: a new file with its own name
+        $this->dav('COPY', $top . '/' . rawurlencode('New folder') . '/notes.md', $me, ['Destination' => FileServerDavController::baseUri() . $top . '/copy.md'])->assertStatus(201);
+        $copy = $find('copy.md');
+        $this->assertNotNull($copy);
+        $this->assertNull($copy->parent_id);
+        $this->assertSame('read me', $this->dav('GET', $top . '/copy.md', $me)->streamedContent());
+
+        // remove: into the trash (not removed for good)
+        $this->dav('DELETE', $top . '/copy.md', $me)->assertStatus(204);
+        $this->assertNotNull(FileNode::query()->whereKey($copy->id)->value('trashed_at'));
+        $this->dav('DELETE', $top . '/' . rawurlencode('New folder'), $me)->assertStatus(204);
+        $this->assertNotNull(FileNode::query()->whereKey($readme->id)->value('trashed_at'));
+
+        // the files a computer writes for itself: taken and not kept
+        $this->dav('PUT', $top . '/._report.txt', $me, [], 'mac')->assertStatus(201);
+        $this->dav('PUT', $top . '/.DS_Store', $me, [], 'mac')->assertStatus(201);
+        $this->assertNull($find('._report.txt'));
+        $this->assertNull($find('.DS_Store'));
+
+        // a workspace is neither removed nor renamed
+        $this->dav('DELETE', $top, $me)->assertStatus(403);
+        $this->dav('MOVE', $top, $me, ['Destination' => FileServerDavController::baseUri() . 'Renamed'])->assertStatus(403);
+        $this->assertNotNull(FileWorkspace::query()->find($ws->id));
+    }
+
+    public function testWritesFollowTheLevels(): void
+    {
+        [$ws] = $this->tree();
+        $this->tree('Other');
+        $user1Id = intval($this->login(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user_id);
+        $permission = FilePermission::create(['workspace_id' => $ws->id, 'node_id' => null, 'target_type' => FilePermission::TARGET_USER,
+            'target_id' => $user1Id, 'level' => Level::VIEW]);
+        $user1 = $this->password(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $me = $this->password(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $top = rawurlencode('Dav Team');
+
+        // to view: nothing changes
+        $this->dav('PUT', $top . '/new.txt', $user1, [], 'new')->assertStatus(403);
+        $this->dav('PUT', $top . '/readme.txt', $user1, [], 'changed')->assertStatus(403);
+        $this->dav('MKCOL', $top . '/Mine', $user1)->assertStatus(403);
+        $this->dav('DELETE', $top . '/readme.txt', $user1)->assertStatus(403);
+        $this->dav('MOVE', $top . '/readme.txt', $user1, ['Destination' => FileServerDavController::baseUri() . $top . '/moved.txt'])->assertStatus(403);
+        $this->assertSame('read me', $this->fetched($top . '/readme.txt', $me));
+
+        // to add: new files and folders, not a change of the files of others
+        $permission->level = Level::UPLOAD;
+        $permission->save();
+        $this->dav('PUT', $top . '/new.txt', $user1, [], 'new')->assertStatus(201);
+        $this->dav('MKCOL', $top . '/Mine', $user1)->assertStatus(201);
+        $this->dav('PUT', $top . '/readme.txt', $user1, [], 'changed')->assertStatus(403);
+        $this->dav('DELETE', $top . '/readme.txt', $user1)->assertStatus(403);
+        $this->assertSame('read me', $this->fetched($top . '/readme.txt', $me));
+
+        // between two workspaces: refused (as on the screens)
+        $this->dav('MOVE', $top . '/readme.txt', $me, ['Destination' => FileServerDavController::baseUri() . 'Other/readme2.txt'])->assertStatus(403);
+        $this->dav('COPY', $top . '/readme.txt', $me, ['Destination' => FileServerDavController::baseUri() . 'Other/readme2.txt'])->assertStatus(403);
+
+        // the space of the workspace (507) and the size of one file (413)
+        $ws->quota_bytes = intval($ws->usedBytes()) + 5;
+        $ws->save();
+        $this->dav('PUT', $top . '/big.txt', $me, [], 'more than five')->assertStatus(507);
+        $ws->quota_bytes = null;
+        $ws->save();
+        config(['exment.file_server_max_file_size' => 4]);
+        $this->dav('PUT', $top . '/big.txt', $me, [], 'more than four')->assertStatus(413);
+        $this->assertNull(FileNode::query()->where('workspace_id', $ws->id)->where('name', 'big.txt')->first());
     }
 
     public function testTheLevelsOfTheFileServer(): void

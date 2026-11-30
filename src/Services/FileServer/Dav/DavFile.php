@@ -16,7 +16,8 @@ use Sabre\DAV\File;
 /**
  * A file of the file server in WebDAV (ISS02981): its current version, read from the disk of the
  * file server as a stream (never all in memory). Opening it is written in the audit log as a
- * download, with the WebDAV way and the name of the app password. Read only in this part.
+ * download, with the WebDAV way and the name of the app password. Writing over it, renaming and
+ * removing it go through Library as on the screens (part 2).
  */
 class DavFile extends File
 {
@@ -80,27 +81,57 @@ class DavFile extends File
         return isset($this->node->updated_at) ? $this->node->updated_at->getTimestamp() : null;
     }
 
+    public function workspace(): FileWorkspace
+    {
+        return $this->workspace;
+    }
+
+    public function node(): FileNode
+    {
+        return $this->node;
+    }
+
     /**
-     * @return never
+     * PUT over the file (ISS02981): a new version (Library::addVersion: the level to edit, a check
+     * out of another user, the rule of the approval, the space of the workspace).
+     *
+     * @param resource|string|null $data
      */
     public function put($data)
     {
-        throw new Forbidden();
+        $path = DavUpload::toTemp($data);
+        try {
+            $this->node = $this->context->library->addVersion($this->workspace, $this->node, $path);
+        } catch (FileServerException $e) {
+            throw DavFailure::from($e);
+        } finally {
+            @unlink($path);
+        }
+        $this->version = null;
+        return $this->getETag();
     }
 
     /**
-     * @return never
+     * DELETE (ISS02981): into the trash (Library::trash), never removed for good.
+     *
+     * @return void
      */
     public function delete()
     {
-        throw new Forbidden();
+        try {
+            $this->context->library->trash($this->workspace, $this->node);
+        } catch (FileServerException $e) {
+            throw DavFailure::from($e);
+        }
     }
 
     /**
-     * @return never
+     * MOVE in the same folder (ISS02981): Library::rename.
+     *
+     * @return void
      */
     public function setName($name)
     {
-        throw new Forbidden();
+        DavMoves::rename($this->context, $this->workspace, $this->node, $name);
     }
 }
