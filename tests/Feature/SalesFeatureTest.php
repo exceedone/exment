@@ -147,10 +147,10 @@ class SalesFeatureTest extends FeatureTestBase
             app()->setLocale('en');
             \Exceedone\Exment\Services\NameLocales::reset();
             $this->assertSame('Follow each deal by stage and expected amount.', $deal()->description);
-            $this->assertSame('Lead', $stage()->createSelectOptions()['lead'] ?? null);
+            $this->assertSame('Lead', array_get($stage()->createSelectOptions(), 'lead'));
             app()->setLocale('ja');
             \Exceedone\Exment\Services\NameLocales::reset();
-            $this->assertSame('問い合わせ', $stage()->createSelectOptions()['lead'] ?? null);
+            $this->assertSame('問い合わせ', array_get($stage()->createSelectOptions(), 'lead'));
             // a site that imported the pack before: the description and the choices get them too;
             // choices the site changed do not
             $strip = function ($model) {

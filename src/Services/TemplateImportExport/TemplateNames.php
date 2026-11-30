@@ -282,7 +282,8 @@ class TemplateNames
             if (!is_string($suuid) || $suuid === '') {
                 continue;
             }
-            foreach (array_keys(static::KINDS) as $kind) {
+            foreach (static::KINDS as $kind => $relation) {
+                $kind = strval($kind);
                 foreach ((array) array_get($view, $kind, []) as $item) {
                     if (!is_array($item) || !is_string(array_get($item, 'view_column_name'))) {
                         continue;
