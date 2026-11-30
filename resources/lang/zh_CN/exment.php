@@ -1645,6 +1645,8 @@ return [
                 'restore_in_request' => '从此页面还原',
                 'restore_command_note' => '在此服务器上，还原在此页面的请求中执行。大型网站耗时较长，页面可能会等待超时（还原仍会继续）。大型网站建议在服务器上使用 php artisan exment:restore 命令。',
                 'restoring_title' => '正在还原',
+                'restoring_done' => '恢复已完成',
+                'restoring_done_warning' => '恢复已完成（有注意事项）',
                 'restoring_text' => '正在还原。请稍候。结束后此页面会自动刷新。',
                 'key_warning' => '注意：恢复已完成，但部分值可能无法读取（双因素认证、设置中的密码、连接的密钥等）。请检查以下内容。',
                 'key_warning_more' => '登录后，在“备份”的历史中打开此恢复，即可查看缺少的内容。',

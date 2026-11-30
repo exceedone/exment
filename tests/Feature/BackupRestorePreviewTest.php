@@ -156,6 +156,7 @@ class BackupRestorePreviewTest extends FeatureTestBase
             'progress' => 100, 'stageLabel' => '', 'loginUrl' => '#', 'uuid' => $run->uuid, 'stateUrl' => '#',
         ])->render();
         $this->assertStringContainsString('id="warning"', $html);
+        $this->assertStringContainsString('id="title"', $html);
         $this->assertScriptsAreValid($html);
     }
 

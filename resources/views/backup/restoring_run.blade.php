@@ -5,6 +5,8 @@
         'no_token' => exmtrans('backup.run.screen.restoring_no_token'),
         'signin_again' => exmtrans('backup.run.screen.signin_again'),
         // joined here: a JSON string (a line break inside a quoted string of the script would stop it)
+        'done' => exmtrans('backup.run.screen.restoring_done'),
+        'done_warning' => exmtrans('backup.run.screen.restoring_done_warning'),
         'key_warning' => exmtrans('backup.run.screen.key_warning') . "\n" . exmtrans('backup.run.screen.key_warning_more'),
         'statuses' => collect(\Exceedone\Exment\Model\BackupRun::STATUSES)->mapWithKeys(fn ($status) => [$status => exmtrans("backup.run.statuses.{$status}")])->all(),
         'reasons' => [
@@ -37,7 +39,7 @@
 </head>
 <body>
     <main role="status" aria-live="polite">
-        <h1>{{ exmtrans('backup.run.screen.restoring_title') }}</h1>
+        <h1 id="title">{{ exmtrans('backup.run.screen.restoring_title') }}</h1>
         <div class="bar" id="bar"><span id="bar-value" style="width: {{ $progress }}%;">{{ $progress }}%</span></div>
         <p id="stage">{{ $stageLabel }}</p>
         <p id="message">{{ exmtrans('backup.run.screen.restoring_text') }}</p>
@@ -69,6 +71,12 @@
         function end(run) {
             try { window.sessionStorage.removeItem(key); } catch (e) {}
             var ok = !run || run.status === 'succeeded' || run.status === 'warning';
+            // over: the heading says so (with a warning: that there is one)
+            if (run && (run.status === 'succeeded' || run.status === 'warning')) {
+                var title = run.status === 'warning' ? texts.done_warning : texts.done;
+                document.getElementById('title').textContent = title;
+                document.title = title;
+            }
             var percent = run ? Math.max(0, Math.min(100, parseInt(run.progress, 10) || 0)) : 100;
             value.style.width = percent + '%';
             value.textContent = percent + '%';

@@ -1645,6 +1645,8 @@ return [
                 'restore_in_request' => '이 화면에서 복원',
                 'restore_command_note' => '이 서버에서는 복원이 이 화면의 요청 안에서 실행됩니다. 큰 사이트에서는 시간이 오래 걸려 화면이 기다리다 끊길 수 있습니다(복원은 계속됩니다). 큰 사이트에서는 서버에서 php artisan exment:restore 명령을 사용하는 것을 권장합니다.',
                 'restoring_title' => '복원 중입니다',
+                'restoring_done' => '복원이 끝났습니다',
+                'restoring_done_warning' => '복원이 끝났습니다(주의가 있습니다)',
                 'restoring_text' => '복원 중입니다. 잠시 기다려 주세요. 끝나면 이 화면이 자동으로 바뀝니다.',
                 'key_warning' => '주의: 복원은 끝났지만 일부 값을 읽지 못할 수 있습니다(2단계 인증, 설정의 비밀번호, 연결의 키 등). 다음을 확인하십시오.',
                 'key_warning_more' => '로그인한 후 "백업" 이력에서 이 복원을 열면 무엇이 부족한지 볼 수 있습니다.',

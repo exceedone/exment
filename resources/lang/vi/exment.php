@@ -1645,6 +1645,8 @@ return [
                 'restore_in_request' => 'Khôi phục từ màn hình này',
                 'restore_command_note' => 'Trên máy chủ này, việc khôi phục chạy trong yêu cầu của màn hình này. Với trang web lớn, việc này mất nhiều thời gian và màn hình có thể ngừng chờ (việc khôi phục vẫn tiếp tục). Với trang web lớn, nên dùng lệnh php artisan exment:restore trên máy chủ.',
                 'restoring_title' => 'Đang khôi phục',
+                'restoring_done' => 'Khôi phục đã xong',
+                'restoring_done_warning' => 'Khôi phục đã xong (có cảnh báo)',
                 'restoring_text' => 'Đang khôi phục. Vui lòng chờ trong giây lát. Trang này sẽ tự tải lại khi xong.',
                 'key_warning' => 'Cảnh báo: khôi phục đã xong nhưng có thể một số giá trị không đọc được (xác thực hai bước, mật khẩu trong cài đặt, khóa kết nối...). Hãy kiểm tra các mục sau.',
                 'key_warning_more' => 'Sau khi đăng nhập, mở lần khôi phục này trong lịch sử "Sao lưu" để xem còn thiếu gì.',
