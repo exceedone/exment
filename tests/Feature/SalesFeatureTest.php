@@ -171,6 +171,8 @@ class SalesFeatureTest extends FeatureTestBase
             $totalOptions = (array) CustomColumn::query()->whereKey($total->id)->firstOrFail()->options;
             $this->assertNotEmpty($totalOptions['name_locale_vi'] ?? null, 'the total, named by an older pack');
             $this->assertArrayNotHasKey('name_locale_former_0', $totalOptions);
+            // the language of the site keeps the name the site has ("合計", not the name of now)
+            $this->assertArrayNotHasKey('name_locale_' . \Exceedone\Exment\Model\Menu::siteLocale(), $totalOptions);
             $this->assertSame(0, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
 
             // the description of a table and the choices of a column, the same way

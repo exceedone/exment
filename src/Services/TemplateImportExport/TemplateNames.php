@@ -253,8 +253,15 @@ class TemplateNames
             if (!is_string($mine) || trim($mine) === '' || !in_array(static::flat($mine), array_map([static::class, 'flat'], $byLocale), true)) {
                 continue;
             }
+            // matched only by a former name of the template (as "合計"): the site's language keeps the
+            // name the site has, the other languages get the names of now
+            $byFormer = !in_array(static::flat($mine), array_map([static::class, 'flat'], array_filter($byLocale, fn ($l) => !str_starts_with(strval($l), 'former_'), ARRAY_FILTER_USE_KEY)), true);
+            $siteLocale = \Exceedone\Exment\Model\Menu::siteLocale();
             foreach ($byLocale as $locale => $value) {
                 if (str_starts_with(strval($locale), 'former_')) {
+                    continue;
+                }
+                if ($byFormer && strval($locale) === $siteLocale) {
                     continue;
                 }
                 // the name: name_locale_<locale> (as an import puts it); the other fields: <field>_locale_<locale>
