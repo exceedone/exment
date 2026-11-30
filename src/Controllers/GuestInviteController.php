@@ -1,0 +1,51 @@
+<?php
+
+namespace Exceedone\Exment\Controllers;
+
+use Exceedone\Exment\Services\Guest\GuestInvitations;
+use Exceedone\Exment\Services\Guest\GuestPolicy;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+
+/**
+ * The link of an invitation (ISS02980, part 2), without signing in: the person chooses a name and a
+ * password and accepts the terms; then they sign in as a guest. Nothing while the feature is off; a
+ * used, expired or revoked link only says so.
+ */
+class GuestInviteController extends Controller
+{
+    use AuthTrait;
+
+    public function show(string $token)
+    {
+        $invitation = GuestPolicy::enabled() ? GuestInvitations::find($token) : null;
+        if (!isset($invitation)) {
+            return view('exment::auth.guest_invite', $this->getLoginPageData(['token' => null, 'email' => null, 'company' => null]));
+        }
+        return view('exment::auth.guest_invite', $this->getLoginPageData([
+            'token' => $token,
+            'email' => $invitation->email,
+            'company' => $invitation->company,
+        ]));
+    }
+
+    public function accept(Request $request, string $token)
+    {
+        $invitation = GuestPolicy::enabled() ? GuestInvitations::find($token) : null;
+        if (!isset($invitation)) {
+            return redirect()->to(GuestInvitations::url($token));
+        }
+        $request->validate([
+            'user_name' => 'required|string|max:256',
+            'password' => get_password_rule(true, null),
+            'terms' => 'accepted',
+        ]);
+        try {
+            GuestInvitations::accept($invitation, strval($request->get('user_name')), strval($request->get('password')));
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->to(GuestInvitations::url($token))->withErrors(['user_name' => $e->getMessage()]);
+        }
+        admin_toastr(exmtrans('guest.invite.accepted'));
+        return redirect()->to(admin_url('auth/login'));
+    }
+}

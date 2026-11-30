@@ -334,6 +334,10 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('api_rate_raises', 'ApiRateRaiseController@store');
             $router->post('api_rate_raises/{id}/delete', 'ApiRateRaiseController@delete');
             // the data sync (ISS00113)
+            $router->get('guests', 'GuestController@index');
+            $router->post('guests/invite', 'GuestController@invite');
+            $router->post('guests/invitations/{id}/revoke', 'GuestController@revoke');
+            $router->post('guests/{id}/end', 'GuestController@end');
             $router->get('sync', 'SyncController@index');
             $router->get('sync/connections/create', 'SyncController@connection');
             $router->post('sync/connections', 'SyncController@saveConnection');
@@ -755,6 +759,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('auth/reset/{token}', 'ResetPasswordController@reset')->name('password.request');
             $router->get('auth/change', 'ChangePasswordController@showChangeForm');
             $router->post('auth/change', 'ChangePasswordController@change');
+            // the link of an invitation of a guest (ISS02980)
+            $router->get('auth/guest/{token}', 'GuestInviteController@show');
+            $router->post('auth/guest/{token}', 'GuestInviteController@accept');
 
             // get config about login provider
             if (canConnection() && hasTable(SystemTableName::LOGIN_SETTINGS)) {
