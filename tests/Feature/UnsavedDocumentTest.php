@@ -109,7 +109,8 @@ class UnsavedDocumentTest extends FeatureTestBase
 
     protected function rowsOf(string $table): int
     {
-        return CustomTable::getEloquent($table)?->getValueQuery()->withTrashed()->count() ?? -1;
+        // all the rows, those in the trash too
+        return CustomTable::getEloquent($table)?->getValueModel()->newQuery()->withoutGlobalScopes()->count() ?? -1;
     }
 
     public function testTheValuesOfTheScreenAreDrawnAndNothingIsSaved(): void
