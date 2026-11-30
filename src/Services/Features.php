@@ -247,6 +247,12 @@ class Features
             'menu' => 'trash',
             'who' => false,
         ]);
+        // phones and tablets with the modern design (Services\MobileLayout, ISS00357): off until it is turned on
+        $core[MobileLayout::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.mobile_layout',
+            'description' => 'exment::exment.feature.features.mobile_layout_help',
+            'manual' => 'user',
+        ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is
         // turned on; the role groups whose users' browsers send it
         $core[\Exceedone\Exment\Services\LogManagement\BrowserLogs::FEATURE] = static::definition([

@@ -5596,6 +5596,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'encrypted_columns_help' => 'Erlaubt, eine Spalte einer Tabelle verschlüsselt in der Datenbank zu speichern (ein- und mehrzeiliger Text, E-Mail, URL). Der Schlüssel ist DATA_ENCRYPTION_KEYS in .env, nicht in der Datenbank und nicht in einer Sicherung. Eine verschlüsselte Spalte kann nicht für Teilsuche, Sortierung oder Summen verwendet werden.',
             'trash' => 'Papierkorb',
             'trash_help' => 'Zeigt die gelöschten Daten aller Tabellen auf einer Seite, um sie wiederherzustellen oder endgültig zu löschen. Für Benutzer, die die gelöschten Daten einer Tabelle sehen dürfen.',
+            'mobile_layout' => 'Smartphones und Tablets',
+            'mobile_layout_help' => 'Mit dem modernen Design werden Bildschirme schmaler als 768px (Smartphones, hochkant gehaltene Tablets) leichter bedienbar: Die Tabellen der Datenlisten und des Dashboards werden zu Karten, Schaltflächen und Felder sind groß genug für einen Finger (44px), und das linke Menü öffnet sich über der Seite. Breitere Bildschirme bleiben unverändert.',
             'teams_notify' => 'Teams-Benachrichtigungen (persönlicher Chat)',
             'teams_notify_help' => 'Benachrichtigungen an den Teams-Chat einer Person über einen Teams-Workflow (Power Automate). Legen Sie die Adresse des Workflows in den Systemeinstellungen fest.',
             'webhook_notify' => 'Webhook-Benachrichtigungen (JSON)',

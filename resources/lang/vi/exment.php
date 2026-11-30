@@ -5596,6 +5596,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'encrypted_columns_help' => 'Cho phép lưu một cột của bảng ở dạng mã hóa trong cơ sở dữ liệu (văn bản một dòng, nhiều dòng, email, URL). Khóa là DATA_ENCRYPTION_KEYS trong .env, không nằm trong cơ sở dữ liệu và bản sao lưu. Cột đã mã hóa không dùng được cho tìm kiếm một phần, sắp xếp hay tổng hợp.',
             'trash' => 'Thùng rác',
             'trash_help' => 'Hiển thị dữ liệu đã xóa của tất cả các bảng trên một trang, để khôi phục hoặc xóa vĩnh viễn. Dành cho người dùng được xem dữ liệu đã xóa của một bảng.',
+            'mobile_layout' => 'Màn hình điện thoại và máy tính bảng',
+            'mobile_layout_help' => 'Với thiết kế hiện đại, màn hình hẹp hơn 768px (điện thoại, máy tính bảng dựng đứng) dễ dùng hơn: bảng của danh sách dữ liệu và bảng điều khiển hiển thị dạng thẻ, nút và ô nhập đủ lớn để chạm bằng ngón tay (44px), menu bên trái mở đè lên trang. Màn hình rộng hơn không thay đổi.',
             'teams_notify' => 'Thông báo Teams (chat cá nhân)',
             'teams_notify_help' => 'Gửi thông báo vào chat Teams của từng người qua quy trình Teams (Power Automate). Thiết lập địa chỉ quy trình trong cài đặt hệ thống.',
             'webhook_notify' => 'Thông báo webhook (JSON)',

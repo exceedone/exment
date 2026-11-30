@@ -5596,6 +5596,8 @@ IP 地址: :ip
             'encrypted_columns_help' => '允许将表的列在数据库中加密保存（单行和多行文本、邮件、URL）。密钥是 .env 的 DATA_ENCRYPTION_KEYS，不在数据库和备份中。加密的列不能用于部分匹配搜索、排序或汇总。',
             'trash' => '回收站',
             'trash_help' => '在一个页面上显示所有表的已删除数据，可以恢复或彻底删除。可以查看某个表已删除数据的用户可以使用。',
+            'mobile_layout' => '手机和平板的画面',
+            'mobile_layout_help' => '在现代设计下，让宽度小于 768px 的屏幕（手机、竖放的平板）更易用：数据列表和仪表板的表格以卡片形式显示，按钮和输入框加大到便于手指点按（44px），左侧菜单覆盖在页面上方打开。较宽的屏幕不变。',
             'teams_notify' => 'Teams 通知（个人聊天）',
             'teams_notify_help' => '通过 Teams 工作流（Power Automate）将通知发送到个人的 Teams 聊天。请在系统设置中设置工作流的地址。',
             'webhook_notify' => 'Webhook 通知（JSON）',
