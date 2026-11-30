@@ -903,6 +903,12 @@ return [
                 'warning' => '密钥服务可以使用，但还没有密钥（php artisan exment:data-key generate）。',
                 'ng' => '无法从密钥服务（:provider）读取密钥。加密列现在无法读取，也无法保存。原因：:reason',
             ],
+            'server_secrets' => [
+                'label' => '服务器机密的存放位置',
+                'explain' => '当数据库、邮件和 Redis 的密码等不放在 .env 中，而是放在机密服务（AWS Secrets Manager、Vault）中时，检查当前能否从中读取。放在 .env 中时（默认）无需检查。',
+                'warning' => '可以读取机密服务，但其中没有 Exment 使用的任何名称（如 DB_PASSWORD）。',
+                'ng' => '无法从机密服务（:provider）读取服务器机密。当前使用 .env 中的值运行（如为空，则无法使用数据库或邮件）。原因：:reason',
+            ],
             'queue_worker' => [
                 'label' => '队列的 Worker',
                 'explain' => '当 QUEUE_CONNECTION 不是 sync 时（通知、Webhook、搜索索引等通过队列运行），检查队列的 Worker（php artisan queue:work）是否在运行：每 5 分钟向队列放入一个小任务，并读取 Worker 处理它的时间。为 sync（默认）时无需检查。',

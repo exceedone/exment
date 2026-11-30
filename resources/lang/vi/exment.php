@@ -903,6 +903,12 @@ return [
                 'warning' => 'Có thể dùng dịch vụ khóa nhưng chưa có khóa nào (php artisan exment:data-key generate).',
                 'ng' => 'Không đọc được khóa từ dịch vụ khóa (:provider). Hiện không thể đọc hay lưu các cột được mã hóa. Lý do: :reason',
             ],
+            'server_secrets' => [
+                'label' => 'Nơi lưu bí mật của máy chủ',
+                'explain' => 'Khi mật khẩu của cơ sở dữ liệu, thư và Redis được lưu trong dịch vụ bí mật (AWS Secrets Manager, Vault) thay vì .env, kiểm tra xem hiện có đọc được từ đó không. Nếu lưu trong .env (mặc định) thì không cần kiểm tra.',
+                'warning' => 'Đọc được dịch vụ bí mật, nhưng không có tên nào mà Exment dùng (DB_PASSWORD, v.v.).',
+                'ng' => 'Không đọc được bí mật của máy chủ từ dịch vụ bí mật (:provider). Đang chạy với giá trị trong .env (nếu trống thì không dùng được cơ sở dữ liệu hoặc thư). Lý do: :reason',
+            ],
             'queue_worker' => [
                 'label' => 'Worker của hàng đợi',
                 'explain' => 'Khi QUEUE_CONNECTION khác sync (thông báo, Webhook, chỉ mục tìm kiếm... chạy qua hàng đợi), kiểm tra xem worker của hàng đợi (php artisan queue:work) có chạy không: cứ 5 phút một công việc nhỏ được đưa vào hàng đợi và đọc thời điểm worker xử lý. Với sync (mặc định), không có gì để kiểm tra.',

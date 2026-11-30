@@ -923,6 +923,12 @@ return [
                 'warning' => '鍵のサービスは使えますが、鍵がまだありません（php artisan exment:data-key generate）。',
                 'ng' => '鍵のサービス（:provider）から鍵を読めません。暗号化した列は「今は読めません」になり、保存もできません。理由：:reason',
             ],
+            'server_secrets' => [
+                'label' => 'サーバーの秘密の置き場所',
+                'explain' => 'DB・メール・Redis のパスワードなどを .env でなく秘密のサービス（AWS Secrets Manager・Vault）に置いているとき、そこから今読めるかを確かめます。.env に置いているとき（初期値）は確かめることはありません。',
+                'warning' => '秘密のサービスは読めますが、Exment が使う名前（DB_PASSWORD など）が 1 つもありません。',
+                'ng' => '秘密のサービス（:provider）からサーバーの秘密を読めません。.env の値のまま動いています（空なら DB やメールが使えません）。理由：:reason',
+            ],
             'queue_worker' => [
                 'label' => 'キューのワーカー',
                 'explain' => 'QUEUE_CONNECTION を sync 以外にしているとき（通知・Webhook・検索の索引などをキューで動かすとき）、キューのワーカー（php artisan queue:work）が動いているかを確かめます。5 分ごとに小さな仕事をキューに入れ、ワーカーが片づけた時刻を見ます。sync（初期値）のときは確かめることはありません。',

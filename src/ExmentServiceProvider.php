@@ -495,6 +495,13 @@ class ExmentServiceProvider extends ServiceProvider
             'meilisearch'
         );
 
+        // the secrets of the server from a service, not .env (ISS00152): before anything connects
+        try {
+            Services\Encryption\ServerSecrets::apply();
+        } catch (\Throwable $e) {
+            // as .env says (the security check tells why)
+        }
+
         // maintenance mode: the queue workers wait (a listener of Looping that answers false)
         $this->app->make('events')->listen(\Illuminate\Queue\Events\Looping::class, function () {
             return \Exceedone\Exment\Services\MaintenanceMode::stopsQueue() ? false : null;

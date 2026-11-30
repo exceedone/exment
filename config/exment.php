@@ -1796,6 +1796,32 @@ return [
     'data_key_vault_secret_id' => env('DATA_KEY_VAULT_SECRET_ID', ''),
     'data_key_cache_seconds' => env('EXMENT_DATA_KEY_CACHE_SECONDS', 300),
 
+    /*
+    |--------------------------------------------------------------------------
+    | The secrets of the server from a service (ISS00152)
+    |--------------------------------------------------------------------------
+    |
+    | provider: env (the default: .env), aws_secrets_manager (one secret, a JSON object
+    | {"DB_PASSWORD": "...", "MAIL_PASSWORD": "..."}; the role of the server), vault (a KV version 2
+    | secret). Read when Exment starts; each name found sets its settings (Encryption\ServerSecrets
+    | ::map: DB_PASSWORD, MAIL_PASSWORD, REDIS_PASSWORD, DATA_ENCRYPTION_KEYS, EXMENT_LOG_INTEGRITY_KEYS,
+    | AWS_SECRET_ACCESS_KEY; more with map: ['NAME' => ['config.key']]). Not reached: as .env says.
+    | The token of Vault is SECRETS_VAULT_TOKEN (not EXMENT_: a backup does not keep it).
+    |
+    */
+    'secrets' => [
+        'provider' => env('EXMENT_SECRETS_PROVIDER', 'env'),
+        'secret_id' => env('EXMENT_SECRETS_ID', ''),
+        'aws_region' => env('EXMENT_SECRETS_AWS_REGION', env('AWS_DEFAULT_REGION', '')),
+        'vault_addr' => env('EXMENT_SECRETS_VAULT_ADDR', ''),
+        'vault_mount' => env('EXMENT_SECRETS_VAULT_MOUNT', 'secret'),
+        'vault_path' => env('EXMENT_SECRETS_VAULT_PATH', ''),
+        'vault_namespace' => env('EXMENT_SECRETS_VAULT_NAMESPACE', ''),
+        'vault_token' => env('SECRETS_VAULT_TOKEN', ''),
+        'cache_seconds' => env('EXMENT_SECRETS_CACHE_SECONDS', 300),
+        'map' => [],
+    ],
+
     // the seconds a value shown with the "show" button stays shown before it is masked again
     'encrypted_reveal_seconds' => env('EXMENT_ENCRYPTED_REVEAL_SECONDS', 30),
 

@@ -923,6 +923,12 @@ return [
                 'warning' => 'The key service can be used, but there is no key yet (php artisan exment:data-key generate).',
                 'ng' => 'The keys cannot be read from the key service (:provider). The encrypted columns cannot be read now, nor saved. Reason: :reason',
             ],
+            'server_secrets' => [
+                'label' => 'Where the secrets of the server are',
+                'explain' => 'When the passwords of the database, the mail and Redis are kept in a service of secrets (AWS Secrets Manager, Vault) instead of .env, checks that they can be read from it now. Kept in .env (the default): nothing to check.',
+                'warning' => 'The service of secrets can be read, but it has none of the names Exment uses (DB_PASSWORD and the like).',
+                'ng' => 'The secrets of the server cannot be read from the service (:provider). The values of .env are used (empty: the database or the mail cannot be used). Reason: :reason',
+            ],
             'queue_worker' => [
                 'label' => 'The queue worker',
                 'explain' => 'With QUEUE_CONNECTION other than sync (the notices, webhooks, search index and such run by the queue), whether a queue worker (php artisan queue:work) runs: a small job is queued every five minutes, and the time a worker ran it is read. With sync (the default), there is nothing to check.',

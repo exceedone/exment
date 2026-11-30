@@ -903,6 +903,12 @@ return [
                 'warning' => '키 서비스는 사용할 수 있지만 아직 키가 없습니다(php artisan exment:data-key generate).',
                 'ng' => '키 서비스(:provider)에서 키를 읽을 수 없습니다. 암호화된 열은 지금 읽을 수도 저장할 수도 없습니다. 이유: :reason',
             ],
+            'server_secrets' => [
+                'label' => '서버 비밀 정보의 저장 위치',
+                'explain' => '데이터베이스, 메일, Redis의 비밀번호 등을 .env가 아닌 비밀 정보 서비스(AWS Secrets Manager, Vault)에 두고 있을 때, 지금 그곳에서 읽을 수 있는지 확인합니다. .env에 두고 있을 때(기본값)는 확인할 것이 없습니다.',
+                'warning' => '비밀 정보 서비스는 읽을 수 있지만, Exment가 사용하는 이름(DB_PASSWORD 등)이 하나도 없습니다.',
+                'ng' => '비밀 정보 서비스(:provider)에서 서버의 비밀 정보를 읽을 수 없습니다. .env의 값으로 동작하고 있습니다(비어 있으면 데이터베이스나 메일을 사용할 수 없습니다). 이유: :reason',
+            ],
             'queue_worker' => [
                 'label' => '큐 워커',
                 'explain' => 'QUEUE_CONNECTION이 sync가 아닐 때(알림, Webhook, 검색 색인 등을 큐로 실행할 때), 큐 워커(php artisan queue:work)가 동작하는지 확인합니다. 5분마다 작은 작업을 큐에 넣고, 워커가 처리한 시각을 봅니다. sync(기본값)일 때는 확인할 것이 없습니다.',
