@@ -5499,7 +5499,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
     ],
     'feature' => [
         'pack_formula_kept_subject' => 'Đã giữ công thức của tổng',
-        'pack_formula_kept' => 'Công thức của cột ":column" trong bảng ":table" đã được thay đổi trên trang này nên được giữ nguyên. Từ 7.3.2, máy chủ tính tổng từ các dòng, gồm thuế, khi lưu. Số hiển thị khi đang sửa có thể khác tổng đã lưu. Nếu không cần công thức, hãy xóa nó trong cài đặt của cột.',
+        'pack_formula_kept' => 'Công thức của cột ":column" trong bảng ":table" đã được thay đổi trên trang này nên được giữ nguyên. Từ 7.3.0, máy chủ tính tổng từ các dòng, gồm thuế, khi lưu. Số hiển thị khi đang sửa có thể khác tổng đã lưu. Nếu không cần công thức, hãy xóa nó trong cài đặt của cột.',
         'pack_formula_open' => 'Mở cài đặt của cột',
         'header' => 'Quản lý tính năng',
         'description' => 'Quyết định tính năng và plugin nào được sử dụng, ai được sử dụng và có hiển thị menu hay không.',

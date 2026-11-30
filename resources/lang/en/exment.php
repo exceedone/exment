@@ -5524,7 +5524,7 @@ If it was not you, change your password and tell the administrators.",
     ],
     'feature' => [
         'pack_formula_kept_subject' => 'The formula of a total was kept',
-        'pack_formula_kept' => 'The formula of the column ":column" of the table ":table" had been changed on this site, so it was kept. From 7.3.2 the server computes the total from the lines, with the tax, when it is saved. The number shown while editing may differ from the total saved. If you do not need the formula, remove it in the settings of the column.',
+        'pack_formula_kept' => 'The formula of the column ":column" of the table ":table" had been changed on this site, so it was kept. From 7.3.0 the server computes the total from the lines, with the tax, when it is saved. The number shown while editing may differ from the total saved. If you do not need the formula, remove it in the settings of the column.',
         'pack_formula_open' => 'Open the settings of the column',
         'header' => 'Feature Management',
         'description' => 'Decide which features and plugins are used, who may use them, and whether their menus are shown.',

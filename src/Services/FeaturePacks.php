@@ -443,18 +443,18 @@ class FeaturePacks
 
     /**
      * The tables a version of a pack added (a site that installed the pack before gets them once,
-     * addNewTables): the sales documents of 7.3.2 (ISS02990).
+     * addNewTables): the sales documents of 7.3.0 (ISS02990).
      *
      * @var array<string, array<string, string[]>> feature => version => table names
      */
     public const ADDED_TABLES = [
         Features::SALES => [
-            '7.3.2' => ['sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt',
+            '7.3.0' => ['sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt',
                 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'],
         ],
     ];
 
-    /** The setting of the versions whose tables a site has got: {"<feature>": ["7.3.2"]}, under "_pack_added". */
+    /** The setting of the versions whose tables a site has got: {"<feature>": ["7.3.0"]}, under "_pack_added". */
     public const ADDED = '_pack_added';
 
     /**
@@ -537,7 +537,7 @@ class FeaturePacks
     }
 
     /**
-     * The formulas of the totals the sales pack had before 7.3.2 (the sum of the amounts of the
+     * The formulas of the totals the sales pack had until 7.3.0 rc3 (the sum of the amounts of the
      * lines, without the tax). The server computes the totals with the tax now (DocumentAutoValues).
      *
      * @var array<string, string> "table.column" => the formula of the pack

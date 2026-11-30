@@ -258,13 +258,13 @@ class SalesFeatureTest extends FeatureTestBase
 
     public function testASiteThatHadThePackGetsTheTablesOfTheDocumentsOnce(): void
     {
-        $documents = FeaturePacks::ADDED_TABLES[Features::SALES]['7.3.2'];
+        $documents = FeaturePacks::ADDED_TABLES[Features::SALES]['7.3.0'];
         FeaturePacks::turnOn(Features::SALES);
         // installed now: the tables of the documents came with it
-        $this->assertContains('7.3.2', FeaturePacks::addedVersions(Features::SALES));
+        $this->assertContains('7.3.0', FeaturePacks::addedVersions(Features::SALES));
         $this->assertSame([], FeaturePacks::addNewTables(Features::SALES));
 
-        // a site that installed the pack of 7.3.1: no table of the documents, no column that selects one
+        // a site that installed the pack of 7.3.0 rc3: no table of the documents, no column that selects one
         foreach (array_reverse($documents) as $name) {
             CustomTable::getEloquent($name)?->delete();
         }
@@ -276,12 +276,12 @@ class SalesFeatureTest extends FeatureTestBase
         $group = RoleGroup::query()->where('role_group_name', 'sales_member_group')->firstOrFail();
         $before = RoleGroupPermission::query()->where('role_group_id', $group->id)->count();
 
-        // the columns first (as the migration of 7.3.1 does): the one that selects the items waits for its table
+        // the columns first (as the migration of the columns does): the one that selects the items waits for its table
         $made = FeaturePacks::addMissingColumns(Features::SALES);
         $this->assertNotContains('sales_quote_detail.item', $made);
         $this->assertContains('sales_quote_detail.item_code', $made);
 
-        // the migration of 7.3.2: the tables, then the columns that select them
+        // the migration of the documents: the tables, then the columns that select them
         $this->assertEqualsCanonicalizing($documents, FeaturePacks::addNewTables(Features::SALES));
         $this->assertSame(['sales_quote_detail.item'], FeaturePacks::addMissingColumns(Features::SALES));
         System::clearCache();
@@ -439,7 +439,7 @@ class SalesFeatureTest extends FeatureTestBase
     {
         FeaturePacks::turnOn(Features::SALES);
         $total = fn () => CustomColumn::query()->where('custom_table_id', CustomTable::getEloquent('sales_quote')->id)->where('column_name', 'total')->firstOrFail();
-        // a site of the 7.3.1 pack: the formula of the pack
+        // a site of the 7.3.0 rc3 pack: the formula of the pack
         $column = $total();
         $column->setOption('calc_formula', FeaturePacks::OLD_FORMULAS['sales_quote.total']);
         $column->save();

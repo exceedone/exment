@@ -5499,7 +5499,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
     ],
     'feature' => [
         'pack_formula_kept_subject' => 'Se conservó la fórmula de un total',
-        'pack_formula_kept' => 'La fórmula de la columna ":column" de la tabla ":table" se había cambiado en este sitio, así que se conservó. Desde la 7.3.2 el servidor calcula el total a partir de las líneas, con impuestos, al guardar. El número que se ve al editar puede diferir del total guardado. Si no necesita la fórmula, quítela en la configuración de la columna.',
+        'pack_formula_kept' => 'La fórmula de la columna ":column" de la tabla ":table" se había cambiado en este sitio, así que se conservó. Desde la 7.3.0 el servidor calcula el total a partir de las líneas, con impuestos, al guardar. El número que se ve al editar puede diferir del total guardado. Si no necesita la fórmula, quítela en la configuración de la columna.',
         'pack_formula_open' => 'Abrir la configuración de la columna',
         'header' => 'Gestión de funciones',
         'description' => 'Decida qué funciones y plugins se usan, quién puede usarlos y si se muestran sus menús.',
