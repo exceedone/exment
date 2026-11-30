@@ -1805,7 +1805,8 @@ return [
     | {"DB_PASSWORD": "...", "MAIL_PASSWORD": "..."}; the role of the server), vault (a KV version 2
     | secret). Read when Exment starts; each name found sets its settings (Encryption\ServerSecrets
     | ::map: DB_PASSWORD, MAIL_PASSWORD, REDIS_PASSWORD, DATA_ENCRYPTION_KEYS, EXMENT_LOG_INTEGRITY_KEYS,
-    | AWS_SECRET_ACCESS_KEY; more with map: ['NAME' => ['config.key']]). Not reached: as .env says.
+    | AWS_SECRET_ACCESS_KEY; more with EXMENT_SECRETS_MAP="NAME:config.key,..." in .env, or map:
+    | ['NAME' => ['config.key']]). Not reached: as .env says.
     | The token of Vault is SECRETS_VAULT_TOKEN (not EXMENT_: a backup does not keep it).
     |
     */
@@ -1820,6 +1821,9 @@ return [
         'vault_token' => env('SECRETS_VAULT_TOKEN', ''),
         'cache_seconds' => env('EXMENT_SECRETS_CACHE_SECONDS', 300),
         'map' => [],
+        // more names in .env, without changing this file: "NAME:config.key,NAME2:config.key2"
+        // (a name twice for two settings)
+        'map_env' => env('EXMENT_SECRETS_MAP', ''),
     ],
 
     // the seconds a value shown with the "show" button stays shown before it is masked again

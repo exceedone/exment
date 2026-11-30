@@ -64,6 +64,21 @@ class ServerSecretsTest extends UnitTestBase
         };
     }
 
+    public function testMoreNamesFromTheEnv(): void
+    {
+        config(['exment.secrets.map_env' => ' SMS_TOKEN:services.sms.token, SMS_TOKEN:services.sms.backup ,bad name:x.y,API_X:noDot,LOOP:exment.secrets.provider',
+            'exment.secrets.map' => ['OTHER' => ['services.other.key']]]);
+        $map = ServerSecrets::map();
+        $this->assertSame(['services.sms.token', 'services.sms.backup'], $map['SMS_TOKEN']);
+        $this->assertSame(['services.other.key'], $map['OTHER']);
+        // not a name, not a setting key, the settings of the secrets themselves: left out
+        $this->assertArrayNotHasKey('bad name', $map);
+        $this->assertArrayNotHasKey('API_X', $map);
+        $this->assertArrayNotHasKey('LOOP', $map);
+        $this->assertArrayHasKey('DB_PASSWORD', $map);
+        config(['exment.secrets.map_env' => '', 'exment.secrets.map' => []]);
+    }
+
     public function testEnvChangesNothing(): void
     {
         config(['exment.secrets.provider' => 'env', 'database.connections.mysql.password' => 'from-env']);

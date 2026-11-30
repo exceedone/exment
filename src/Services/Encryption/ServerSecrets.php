@@ -96,7 +96,8 @@ class ServerSecrets
     }
 
     /**
-     * The names and the settings they are for. Extended by config exment.secrets.map.
+     * The names and the settings they are for. Extended by EXMENT_SECRETS_MAP ("NAME:config.key,...")
+     * and config exment.secrets.map.
      *
      * @return array<string, array<int, string>>
      */
@@ -111,9 +112,28 @@ class ServerSecrets
             'EXMENT_LOG_INTEGRITY_KEYS' => ['exment.log_integrity_keys'],
             'AWS_SECRET_ACCESS_KEY' => ['filesystems.disks.s3.secret'],
         ];
+        $added = [];
+        foreach (explode(',', strval(config('exment.secrets.map_env', ''))) as $pair) {
+            $parts = explode(':', trim($pair), 2);
+            if (count($parts) === 2) {
+                $added[trim($parts[0])][] = trim($parts[1]);
+            }
+        }
         foreach ((array)config('exment.secrets.map', []) as $name => $keys) {
-            if (is_string($name) && preg_match('/^[A-Z][A-Z0-9_]*$/', $name) === 1) {
-                $map[$name] = array_values(array_filter(array_map('strval', (array)$keys)));
+            if (is_string($name)) {
+                $added[$name] = array_merge($added[$name] ?? [], (array)$keys);
+            }
+        }
+        foreach ($added as $name => $keys) {
+            if (preg_match('/^[A-Z][A-Z0-9_]*$/', strval($name)) !== 1) {
+                continue;
+            }
+            // a setting key (letters, digits, "_", "-", "."); never the settings of the secrets themselves
+            $keys = array_values(array_unique(array_filter(array_map('strval', $keys), function ($key) {
+                return preg_match('/^[A-Za-z0-9_\-]+(\.[A-Za-z0-9_\-]+)+$/', $key) === 1 && !str_starts_with($key, 'exment.secrets.');
+            })));
+            if (count($keys) > 0) {
+                $map[strval($name)] = $keys;
             }
         }
         return $map;
