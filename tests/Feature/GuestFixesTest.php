@@ -126,8 +126,8 @@ class GuestFixesTest extends FeatureTestBase
             ->assertRedirect();
         $this->assertSame(Carbon::now()->addDays(40)->toDateString(), GuestPolicy::profileOf($login->refresh())->expires_at->toDateString());
         // a reason is needed
-        $this->post(admin_urls('guests', $login->id, 'extend'), ['guest_until' => Carbon::now()->addDays(50)->toDateString(), 'reason' => ''])
-            ->assertSessionHasErrors('reason');
+        $this->post(admin_urls('guests', $login->id, 'extend'), ['guest_until' => Carbon::now()->addDays(50)->toDateString(), 'reason' => '']);
+        $this->assertSame(Carbon::now()->addDays(40)->toDateString(), GuestPolicy::profileOf($login->refresh())->expires_at->toDateString());
 
         $guests = $this->get(admin_url('guests'))->assertOk()->getContent();
         $this->assertStringContainsString('data-guest-extend="' . $login->id . '"', strval($guests));
