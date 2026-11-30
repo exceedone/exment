@@ -7065,6 +7065,9 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
     'sales_schedule' => [
         'made_subject' => 'Se creó una factura: :name',
         'made_body' => "El programa \":name\" creó la factura del :date como borrador. Revísela y luego envíela.\n:url",
+        'skipped' => '(no se crearon :count periodos anteriores cuyo día ya había pasado; créelos a mano si hacen falta)',
+        'denied_subject' => 'No se creó una factura: :name',
+        'denied_body' => 'El programa ":name" no creó ninguna factura: quien lo creó no puede crear facturas (o no puede ver el programa). Corrija los permisos o vuelva a crear el programa.',
     ],
     'document_layout' => [
         'feature_off' => 'Los diseños de documentos no se usan. Actívelos en la gestión de funciones.',

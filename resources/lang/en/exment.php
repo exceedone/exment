@@ -7094,6 +7094,9 @@ If it was not you, change your password and tell the administrators.",
     'sales_schedule' => [
         'made_subject' => 'An invoice was made: :name',
         'made_body' => "The schedule \":name\" made the invoice of :date as a draft. Check it, then send it.\n:url",
+        'skipped' => '(:count earlier periods whose day had passed were not made; make them by hand if they are needed)',
+        'denied_subject' => 'An invoice was not made: :name',
+        'denied_body' => 'The schedule ":name" made no invoice: the user who made it may not make invoices (or see the schedule). Fix the permissions, or make the schedule again.',
     ],
     'document_layout' => [
         'feature_off' => 'The document layouts are not used. Turn them on in Feature management.',
