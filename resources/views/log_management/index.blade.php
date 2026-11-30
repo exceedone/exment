@@ -84,6 +84,11 @@
                 <div class="col-sm-6 help-block">{{ exmtrans('log_management.setting.days_help', ['default' => $defaults['data_access_daily']]) }}</div>
             </div>
             <div class="form-group">
+                <label class="col-sm-3 control-label" for="log_retention_log_alerts">{{ exmtrans('log_management.setting.log_alerts_days') }}</label>
+                <div class="col-sm-3"><input type="number" min="0" class="form-control" id="log_retention_log_alerts" name="log_retention_log_alerts" value="{{ old('log_retention_log_alerts', $settings['log_retention_log_alerts']) }}" placeholder="{{ $defaults['log_alerts'] }}"></div>
+                <div class="col-sm-6 help-block">{{ exmtrans('log_management.setting.days_help', ['default' => $defaults['log_alerts']]) }}</div>
+            </div>
+            <div class="form-group">
                 <label class="col-sm-3 control-label" for="log_retention_app_log">{{ exmtrans('log_management.setting.app_log_days') }}</label>
                 <div class="col-sm-3"><input type="number" min="0" class="form-control" id="log_retention_app_log" name="log_retention_app_log" value="{{ old('log_retention_app_log', $settings['log_retention_app_log']) }}" placeholder="{{ $defaults['app_log'] }}"></div>
                 <div class="col-sm-6 help-block">{{ exmtrans('log_management.setting.days_help', ['default' => $defaults['app_log']]) }}</div>

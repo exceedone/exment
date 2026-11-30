@@ -156,6 +156,26 @@ class LogAlertsTest extends FeatureTestBase
         $this->assertTrue(LogAlerts::isNight(Carbon::parse('2031-01-11 14:00:00'), LogAlerts::settings()));
     }
 
+    public function testTheAlertsAreKeptAYearAtFirst(): void
+    {
+        $this->assertSame(LogAlerts::DEFAULT_DAYS, \Exceedone\Exment\Services\LogManagement\LogCatalog::types()['log_alerts']['retention_days']);
+        $make = function (Carbon $at) {
+            return LogAlert::query()->create(['kind' => 'night_login', 'detail' => [], 'from_at' => $at, 'until_at' => $at, 'created_at' => $at, 'notified' => true]);
+        };
+        $old = $make(Carbon::now()->subDays(LogAlerts::DEFAULT_DAYS + 2));
+        $new = $make(Carbon::now()->subDays(10));
+        $deleted = \Exceedone\Exment\Services\LogManagement\LogCatalog::prune();
+        $this->assertGreaterThanOrEqual(1, $deleted['log_alerts'] ?? 0);
+        $this->assertNull(LogAlert::query()->find($old->id));
+        $this->assertNotNull(LogAlert::query()->find($new->id));
+        // kept as long as set
+        System::log_retention_log_alerts(5);
+        System::clearCache();
+        \Exceedone\Exment\Services\LogManagement\LogCatalog::prune();
+        $this->assertNull(LogAlert::query()->find($new->id));
+        System::log_retention_log_alerts(null);
+    }
+
     public function testThePageAndOff(): void
     {
         $this->login(LoginLog::RESULT_FAILURE, 5, '2031-01-08 09:10:00', $this->user1());

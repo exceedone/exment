@@ -33,6 +33,9 @@ class LogAlerts
 {
     public const FEATURE = 'log_alerts';
 
+    /** The alerts kept (the log retention, kind "log_alerts"): a year at first. */
+    public const DEFAULT_DAYS = 365;
+
     public const DEFAULTS = [
         'export_times' => 10,
         'read_rows' => 500,

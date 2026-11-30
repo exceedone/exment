@@ -313,6 +313,24 @@ class LogCatalog
                     return DataAccessLog::tableExists() ? DataAccessDaily::query()->count() : 0;
                 },
             ],
+            // the alerts of the logs (LogAlerts), kept a year at first. The cuts of the tamper
+            // detection (log_chain_cuts) are not a log kind: never deleted
+            'log_alerts' => [
+                'label' => 'exment::exment.log_management.types.log_alerts',
+                'location' => 'database',
+                'size' => function () {
+                    return LogSize::logTable('log_alerts');
+                },
+                'retention' => function () {
+                    return static::days(System::log_retention_log_alerts(), LogAlerts::DEFAULT_DAYS);
+                },
+                'prune' => function (Carbon $before) {
+                    return LogConnection::schema()->hasTable('log_alerts') ? \Exceedone\Exment\Model\LogAlert::query()->where('created_at', '<', $before)->delete() : 0;
+                },
+                'count' => function () {
+                    return LogConnection::schema()->hasTable('log_alerts') ? \Exceedone\Exment\Model\LogAlert::query()->count() : 0;
+                },
+            ],
             // the files of the application log, one a day (laravel-YYYY-MM-DD.log of Laravel's
             // daily channel). A single laravel.log is not deleted: it is the one being written
             'app_log' => [
