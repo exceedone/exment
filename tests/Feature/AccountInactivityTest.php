@@ -42,6 +42,7 @@ class AccountInactivityTest extends FeatureTestBase
     {
         System::account_inactivity([]);
         System::account_inactivity_since(null);
+        System::account_inactivity_ran(null);
         $this->turn(false);
         parent::tearDown();
     }
@@ -241,7 +242,7 @@ class AccountInactivityTest extends FeatureTestBase
         (new LoginLog())->forceFill(['login_user_id' => $user2->id, 'base_user_id' => $user2->base_user_id, 'login_name' => 'u2', 'provider' => 'pure',
             'result' => LoginLog::RESULT_SUCCESS, 'ip' => '192.0.2.1', 'created_at' => $later->copy()->subDay()])->save();
 
-        $first = AccountInactivity::run($later);
+        $first = $this->night($later);
         $this->assertGreaterThanOrEqual(1, $first['warned']);
         $this->assertSame(0, $first['suspended']);
         $this->assertNotNull($user1->refresh()->inactivity_warned_at);
@@ -251,10 +252,10 @@ class AccountInactivityTest extends FeatureTestBase
         $this->assertFalse(AccountSuspensions::isSuspended($user1));
 
         // before the days after telling: not stopped
-        $this->assertSame(0, AccountInactivity::run($later->copy()->addDays(5))['suspended']);
+        $this->assertSame(0, $this->night($later->copy()->addDays(5))['suspended']);
         $this->assertFalse(AccountSuspensions::isSuspended($user1->refresh()));
         // after: stopped, by nobody (the night)
-        AccountInactivity::run($later->copy()->addDays(11));
+        $this->night($later->copy()->addDays(11));
         $this->assertTrue(AccountSuspensions::isSuspended($user1->refresh()));
         $this->assertNull($user1->suspended_by);
         $this->assertFalse(AccountSuspensions::isSuspended($admin->refresh()));
@@ -265,15 +266,43 @@ class AccountInactivityTest extends FeatureTestBase
         // a site updated from 7.2: no sign-in logged before 7.3.0; the first night counts from itself
         System::account_inactivity(['warn_days' => 30, 'stop_days' => 10]);
         System::account_inactivity_since(null);
+        System::account_inactivity_ran(null);
         System::clearCache();
         $user1 = $this->user1();
         $later = Carbon::now()->addDays(400);
-        $this->assertSame(0, AccountInactivity::run($later)['warned']);
+        $this->assertSame(0, $this->night($later)['warned']);
         $this->assertNull($user1->refresh()->inactivity_warned_at);
-        $this->assertSame(0, AccountInactivity::run($later->copy()->addDays(29))['warned']);
+        $this->assertSame(0, $this->night($later->copy()->addDays(29))['warned']);
         // warn_days after the first night: told
-        $this->assertGreaterThanOrEqual(1, AccountInactivity::run($later->copy()->addDays(31))['warned']);
+        $this->assertGreaterThanOrEqual(1, $this->night($later->copy()->addDays(31))['warned']);
         $this->assertNotNull($user1->refresh()->inactivity_warned_at);
+    }
+
+    /**
+     * A night of the care, as if it had run every night before (no gap: the counting goes on).
+     *
+     * @return array{warned: int, suspended: int, back: int}
+     */
+    protected function night(Carbon $at): array
+    {
+        System::account_inactivity_ran($at->copy()->subDay()->format('Y-m-d H:i:s'));
+        return AccountInactivity::run($at);
+    }
+
+    public function testTurnedOffAndOnAgainCountsFromThatNight(): void
+    {
+        System::account_inactivity(['warn_days' => 30, 'stop_days' => 10]);
+        System::account_inactivity_since(null);
+        System::clearCache();
+        $user1 = $this->user1();
+        $later = Carbon::now()->addDays(400);
+        $this->night($later);
+        // off for 100 days (no night ran), then on again: counted from that night, nobody told at once
+        $again = $later->copy()->addDays(100);
+        $this->assertSame(0, AccountInactivity::run($again)['warned']);
+        $this->assertNull($user1->refresh()->inactivity_warned_at);
+        // the days after that night: told
+        $this->assertGreaterThanOrEqual(1, $this->night($again->copy()->addDays(31))['warned']);
     }
 
     public function testASignInCountsAgain(): void
@@ -282,11 +311,11 @@ class AccountInactivityTest extends FeatureTestBase
         System::clearCache();
         $user1 = $this->user1();
         $later = Carbon::now()->addDays(400);
-        AccountInactivity::run($later);
+        $this->night($later);
         $this->assertNotNull($user1->refresh()->inactivity_warned_at);
         (new LoginLog())->forceFill(['login_user_id' => $user1->id, 'base_user_id' => $user1->base_user_id, 'login_name' => 'u1', 'provider' => 'pure',
             'result' => LoginLog::RESULT_SUCCESS, 'ip' => '192.0.2.1', 'created_at' => $later->copy()->addDays(2)])->save();
-        $result = AccountInactivity::run($later->copy()->addDays(11));
+        $result = $this->night($later->copy()->addDays(11));
         $this->assertGreaterThanOrEqual(1, $result['back']);
         $this->assertNull($user1->refresh()->inactivity_warned_at);
         $this->assertFalse(AccountSuspensions::isSuspended($user1));

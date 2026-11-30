@@ -6,6 +6,7 @@
         <input type="hidden" name="_token" value="{{ csrf_token() }}">
         <div class="box-body">
             <p class="help-block">{{ exmtrans('account_inactivity.settings_help') }}</p>
+            <p class="help-block" data-counting-help>{{ exmtrans('account_inactivity.counting_help') }}</p>
             <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('account_inactivity.warn_days') }}</label>
                 <div class="col-sm-2"><input type="number" class="form-control" name="warn_days" min="1" max="3650" required value="{{ $settings['warn_days'] }}"></div></div>
             <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('account_inactivity.stop_days') }}</label>

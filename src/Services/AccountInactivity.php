@@ -301,11 +301,27 @@ class AccountInactivity
         return $result;
     }
 
+    /** The days without a run after which the counting starts again (the feature off, or no cron). */
+    public const RESTART_AFTER_DAYS = 7;
+
     /**
-     * The first night the care ran (kept the first time).
+     * The first night the care ran (kept the first time), or the first after it did not run for
+     * RESTART_AFTER_DAYS (turned off and on again: nobody is told for the time it was off).
      */
     public static function since(Carbon $now): Carbon
     {
+        $ran = System::account_inactivity_ran();
+        System::account_inactivity_ran($now->format('Y-m-d H:i:s'));
+        if (is_string($ran) && $ran !== '') {
+            try {
+                if (Carbon::parse($ran)->lessThan($now->copy()->subDays(static::RESTART_AFTER_DAYS))) {
+                    System::account_inactivity_since($now->format('Y-m-d H:i:s'));
+                    return $now->copy();
+                }
+            } catch (\Throwable $e) {
+                // read as not known
+            }
+        }
         $kept = System::account_inactivity_since();
         if (is_string($kept) && $kept !== '') {
             try {

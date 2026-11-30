@@ -120,6 +120,8 @@ class Define
         'account_inactivity' => ['type' => 'json', 'default' => []],
         // the night the care of the accounts not used first ran: nobody counted from before it
         'account_inactivity_since' => ['type' => 'string', 'default' => null],
+        // the last night it ran: a gap (the feature off, or no cron) starts the counting again
+        'account_inactivity_ran' => ['type' => 'string', 'default' => null],
         // the periodic review of the permissions (ISS00151): Services\AccessReviews::settings
         'access_review' => ['type' => 'json', 'default' => []],
         // the menu before "Arrange in the standard order" (Services\MenuArranger), for undoing it
