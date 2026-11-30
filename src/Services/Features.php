@@ -295,6 +295,7 @@ class Features
             'label' => 'exment::exment.feature.features.account_inactivity',
             'description' => 'exment::exment.feature.features.account_inactivity_help',
             'endpoints' => ['account_inactivity'],
+            'menu' => 'account_inactivity',
             'manual' => 'account_inactivity',
             'who' => false,
         ]);

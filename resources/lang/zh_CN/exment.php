@@ -4585,6 +4585,7 @@ IP 地址: :ip
             'scheduled_jobs' => '计划任务',
             'sync' => '数据同步',
             'guests' => '访客',
+            'account_inactivity' => '未使用的账户',
             'log_management' => '日志管理',
             'mail_queue' => '发送失败的邮件和队列',
             'insights' => '洞察',

@@ -4608,6 +4608,7 @@ IPアドレス: :ip
             'scheduled_jobs' => '決まった時間の処理',
             'sync' => 'データ同期',
             'guests' => 'ゲスト',
+            'account_inactivity' => '使っていないアカウント',
             'log_management' => 'ログの管理',
             'mail_queue' => 'メールの再送とキュー',
             'insights' => 'インサイト',

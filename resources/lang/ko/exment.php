@@ -4585,6 +4585,7 @@ IP 주소: :ip
             'scheduled_jobs' => '예약 작업',
             'sync' => '데이터 동기화',
             'guests' => '게스트',
+            'account_inactivity' => '사용하지 않는 계정',
             'log_management' => '로그 관리',
             'mail_queue' => '실패한 메일과 큐',
             'insights' => '인사이트',

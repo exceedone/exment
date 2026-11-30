@@ -4585,6 +4585,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'scheduled_jobs' => 'Geplante Aufgaben',
             'sync' => 'Datensynchronisierung',
             'guests' => 'Gäste',
+            'account_inactivity' => 'Nicht genutzte Konten',
             'log_management' => 'Protokollverwaltung',
             'mail_queue' => 'Fehlgeschlagene Mails und Warteschlange',
             'insights' => 'Einblicke',

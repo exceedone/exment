@@ -509,6 +509,11 @@ class Define
             'uri' => 'guests',
             'icon' => 'fa-user-secret',
         ],
+        // the accounts not used and stopped (ISS00151)
+        'account_inactivity' => [
+            'uri' => 'account_inactivity',
+            'icon' => 'fa-user-times',
+        ],
         'maintenance' => [
             'uri' => 'maintenance',
             'icon' => 'fa-wrench',
