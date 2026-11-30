@@ -2102,7 +2102,7 @@ return [
     | font_files: a font of a language instead of font_file (the letters of the language may not be in
     | it: Vietnamese needs a font with its accented letters, as Noto Sans), by
     | EXMENT_DOCUMENT_FONT_FILE_<LANGUAGE> (EXMENT_DOCUMENT_FONT_FILE_VI, ..._ZH_CN); the language is
-    | the one the document is made in. A letter the font has not is logged (DocumentRenderer).
+    | the document's (its layout's, else APP_LOCALE), not the viewer's. A letter the font has not is logged (DocumentRenderer).
     | number_formats: the formats of the numbers of each kind of document, as
     | ['invoice' => 'INV-{YYYY}{MM}-{SEQ:4}'] (Services\Document\DocumentNumbers;
     | the kinds not here keep DocumentNumbers::DEFAULT_FORMATS).

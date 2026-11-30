@@ -35,10 +35,23 @@ class DocumentPrinter
     {
         [$definition, $context] = static::prepare($layout, $value, $preview);
         $options += [
-            'font_file' => static::fontFile(strval(app()->getLocale())),
+            'font_file' => static::fontFile(static::documentLocale($definition)),
             'font_dir' => storage_path('app/document_fonts'),
         ];
         return DocumentRenderer::pdf($definition, $context, $options);
+    }
+
+    /**
+     * The language of the document (not of the person who looks at it: a Japanese quote previewed
+     * by a Vietnamese user is still Japanese): the language of the layout when it has one, else the
+     * language of the site (APP_LOCALE).
+     *
+     * @param array<mixed> $definition
+     */
+    public static function documentLocale(array $definition): string
+    {
+        $locale = $definition['locale'] ?? null;
+        return is_string($locale) && $locale !== '' ? $locale : \Exceedone\Exment\Model\Menu::siteLocale();
     }
 
     /**

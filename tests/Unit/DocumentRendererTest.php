@@ -408,6 +408,23 @@ class DocumentRendererTest extends UnitTestBase
         }
     }
 
+    public function testTheLanguageOfTheDocumentNotOfTheViewer(): void
+    {
+        $before = [config('exment.locale'), app()->getLocale()];
+        try {
+            config(['exment.locale' => 'ja']);
+            // a Vietnamese user previews a Japanese document: the language of the site
+            app()->setLocale('vi');
+            $this->assertSame('ja', \Exceedone\Exment\Services\Document\DocumentPrinter::documentLocale([]));
+            // a layout with its own language
+            $this->assertSame('vi', \Exceedone\Exment\Services\Document\DocumentPrinter::documentLocale(['locale' => 'vi']));
+            $this->assertSame('ja', \Exceedone\Exment\Services\Document\DocumentPrinter::documentLocale(['locale' => '']));
+        } finally {
+            config(['exment.locale' => $before[0]]);
+            app()->setLocale($before[1]);
+        }
+    }
+
     public function testTheLettersAFontHasNotAreLogged(): void
     {
         // a Japanese font and a Vietnamese text: the accented letters are not in it
