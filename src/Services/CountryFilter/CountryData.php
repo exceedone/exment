@@ -80,6 +80,13 @@ class CountryData
                 if (!$response->successful()) {
                     return false;
                 }
+                // the sum the registry publishes beside its table: a table cut or changed on the way is not used
+                $sum = Http::timeout(30)->withHeaders(['User-Agent' => 'Exment'])->get($url . '.md5');
+                if (!$sum->successful() || preg_match('/\b([0-9a-f]{32})\b/i', $sum->body(), $m) !== 1
+                    || !hash_equals(strtolower($m[1]), md5($response->body()))) {
+                    \Log::warning('[CountryData] ' . $name . ': the md5 does not match');
+                    return false;
+                }
                 $texts[] = $response->body();
             } catch (\Throwable $e) {
                 \Log::warning('[CountryData] ' . $name . ': ' . get_class($e));

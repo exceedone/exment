@@ -15,10 +15,12 @@ use Illuminate\Support\Facades\Cache;
  * the countries (System "country_filter").
  *
  * An address passes when: the filter is off, or EXMENT_COUNTRY_FILTER_DISABLED, or there is no
- * data of the countries (nobody is shut out by a missing file); it is a private or a loopback
- * address; it is in the addresses that always pass; its country is chosen; its country is not
- * known and the unknown ones pass (the default). The address is the request's (Laravel's
- * TrustProxies: X-Forwarded-For only through the proxies trusted, the ALB of the SaaS).
+ * data of the countries (nobody is shut out by a missing file); it is in the addresses that always
+ * pass (at first the networks of the inside, which the administrators may take away: they are not
+ * let through on their own, since where every proxy is trusted anyone can write them in
+ * X-Forwarded-For); its country is chosen; its country is not known and the unknown ones pass (the
+ * default). The address is the request's (Laravel's TrustProxies: X-Forwarded-For only through the
+ * proxies trusted, the ALB of the SaaS).
  *
  * Where: "all" (the pages, the login and the API), "web" (the pages and the login), "login" (the
  * login only), "api" (the API only).
@@ -28,6 +30,9 @@ class CountryFilter
     public const FEATURE = 'country_filter';
 
     public const SCOPES = ['all', 'web', 'login', 'api'];
+
+    /** The addresses that always pass at first: the networks of the inside (they may be taken away). */
+    public const DEFAULT_IPS = "10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16\n127.0.0.0/8\n::1\nfc00::/7";
 
     /** The days of failing to take the data before the administrators are told. */
     public const FAILURES_TOLD = 3;
@@ -47,7 +52,7 @@ class CountryFilter
             'on' => boolval($value['on'] ?? false),
             'countries' => array_values(array_unique($countries)),
             'unknown' => array_key_exists('unknown', $value) ? boolval($value['unknown']) : true,
-            'ips' => strval($value['ips'] ?? ''),
+            'ips' => array_key_exists('ips', $value) ? strval($value['ips']) : static::DEFAULT_IPS,
             'scope' => in_array($value['scope'] ?? null, static::SCOPES, true) ? strval($value['scope']) : 'all',
         ];
     }
@@ -102,10 +107,6 @@ class CountryFilter
         if (is_null($ip) || $ip === '') {
             return $settings['unknown'];
         }
-        // the addresses of the inside (a proxy, the server itself)
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false && filter_var($ip, FILTER_VALIDATE_IP) !== false) {
-            return true;
-        }
         $rules = IpAddress::splitRules($settings['ips']);
         if (count($rules) > 0 && IpAddress::matches($ip, $rules)) {
             return true;
@@ -127,6 +128,26 @@ class CountryFilter
         $key = 'exment_country_' . md5($ip . '|' . $made);
         $value = Cache::remember($key, 86400, fn () => CountryData::country($ip) ?? '-');
         return $value === '-' ? null : strval($value);
+    }
+
+    /**
+     * Whether every proxy is trusted (ADMIN_TRUST_PROXY_IPS=*): anyone can then write the address
+     * in X-Forwarded-For, and the access by country cannot be relied on.
+     */
+    public static function trustsEveryProxy(): bool
+    {
+        $ips = config('exment.trust_proxy_ips');
+        return is_string($ips) && in_array(trim($ips), ['*', '**'], true);
+    }
+
+    /**
+     * Whether an address is of the inside (private, loopback): seen for everyone when the site is
+     * behind a proxy it does not trust, and then nothing is stopped by country.
+     */
+    public static function isInside(?string $ip): bool
+    {
+        return is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false
+            && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
     }
 
     /** A request stopped: counted a day (the addresses are not kept). */

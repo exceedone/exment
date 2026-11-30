@@ -2,6 +2,12 @@
 @if($disabledByServer)
     <div class="alert alert-warning" data-disabled-by-server="1">{{ exmtrans('country_filter.disabled_by_server') }}</div>
 @endif
+@if($trustsEveryProxy)
+    <div class="alert alert-danger" data-trusts-every-proxy="1">{{ exmtrans('country_filter.trusts_every_proxy') }}</div>
+@endif
+@if($inside)
+    <div class="alert alert-warning" data-inside="1">{{ exmtrans('country_filter.inside_ip', ['ip' => $ip]) }}</div>
+@endif
 @if(!$hasData)
     <div class="alert alert-warning" data-no-data="1">{{ exmtrans('country_filter.no_data') }}</div>
 @endif
@@ -20,6 +26,7 @@
             <tr><th>{{ exmtrans('country_filter.blocked_today') }}</th><td data-blocked="{{ $blockedToday }}">{{ number_format($blockedToday) }}</td></tr>
         </table>
         <p class="help-block">{{ exmtrans('country_filter.data_help') }}</p>
+        <p class="help-block">{{ exmtrans('country_filter.error_help') }}</p>
         <form method="post" action="{{ admin_url('country_filter/update') }}">
             <input type="hidden" name="_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-default btn-sm">{{ exmtrans('country_filter.update_now') }}</button>

@@ -57,6 +57,8 @@ class CountryFilterController extends AdminControllerBase
             'disabledByServer' => boolval(config('exment.country_filter.disabled', false)),
             'blockedToday' => CountryFilter::countToday(),
             'failures' => intval(\Exceedone\Exment\Model\System::country_filter_failures()),
+            'trustsEveryProxy' => CountryFilter::trustsEveryProxy(),
+            'inside' => CountryFilter::isInside($request->ip()),
         ]));
         return $content;
     }

@@ -88,10 +88,16 @@ class CountryFilterTest extends FeatureTestBase
         $settings = ['on' => true, 'countries' => ['JP'], 'unknown' => false, 'ips' => "198.51.100.200\n", 'scope' => 'all'];
         $this->assertTrue(CountryFilter::passes('203.0.113.7', $settings));
         $this->assertFalse(CountryFilter::passes('198.51.100.9', $settings));
-        // always: listed, the inside
+        // always: listed
         $this->assertTrue(CountryFilter::passes('198.51.100.200', $settings));
-        $this->assertTrue(CountryFilter::passes('10.1.2.3', $settings));
-        $this->assertTrue(CountryFilter::passes('127.0.0.1', $settings));
+        // the inside is not let through on its own (anyone could write it where every proxy is trusted)
+        $this->assertFalse(CountryFilter::passes('10.1.2.3', $settings));
+        $this->assertFalse(CountryFilter::passes('127.0.0.1', $settings));
+        // it is only in the addresses that always pass at first, and may be taken away
+        $first = CountryFilter::settings();
+        $this->assertSame(CountryFilter::DEFAULT_IPS, $first['ips']);
+        $this->assertTrue(CountryFilter::passes('10.1.2.3', ['countries' => ['JP'], 'unknown' => false] + $first));
+        $this->assertTrue(CountryFilter::passes('::1', ['countries' => ['JP'], 'unknown' => false] + $first));
         // not known
         $this->assertFalse(CountryFilter::passes('192.0.2.1', $settings));
         $this->assertTrue(CountryFilter::passes('192.0.2.1', ['unknown' => true] + $settings));
@@ -120,6 +126,50 @@ class CountryFilterTest extends FeatureTestBase
         $this->on(['scope' => 'login']);
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->getJson(admin_urls('api', 'data', 'information'))->assertStatus(401);
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->get(admin_url('auth/login'))->assertStatus(403);
+    }
+
+    public function testEveryProxyTrustedIsNotAWayThrough(): void
+    {
+        config(['exment.trust_proxy_ips' => '*']);
+        try {
+            $this->on();
+            // an inside address written in X-Forwarded-For: not let through
+            $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->withHeaders(['X-Forwarded-For' => '10.0.0.1'])
+                ->get(admin_url('auth/login'))->assertStatus(403);
+            // the page says the filter cannot be relied on
+            $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+            System::clearRequestSession();
+            $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'X-Forwarded-For' => '203.0.113.7'])
+                ->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])
+                ->get(admin_url('country_filter'))->assertOk()->assertSee('data-trusts-every-proxy="1"', false);
+        } finally {
+            config(['exment.trust_proxy_ips' => null]);
+        }
+        // seen as an inside address (behind a proxy not trusted): told
+        $this->on(['ips' => '10.0.0.0/8']);
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->withServerVariables(['REMOTE_ADDR' => '10.0.0.5'])
+            ->get(admin_url('country_filter'))->assertOk()->assertSee('data-inside="1"', false)->assertDontSee('data-trusts-every-proxy', false);
+    }
+
+    public function testTheTablesAreCheckedByTheirSums(): void
+    {
+        $table = "apnic|VN|ipv4|203.0.113.0|256|20100101|allocated
+";
+        $right = false;
+        Http::fake(function ($request) use ($table, &$right) {
+            if (!str_ends_with($request->url(), '.md5')) {
+                return Http::response($table, 200);
+            }
+            // as the registries write it: "MD5 (file) = sum" or "sum  file"
+            return Http::response($right ? md5($table) . '  delegated-latest' : 'MD5 (x) = ' . str_repeat('0', 32), 200);
+        });
+        // a sum that does not match: the last data stays
+        $this->assertFalse(CountryData::update());
+        $this->assertSame('JP', CountryData::country('203.0.113.7'));
+        // the sums of the registries: taken
+        $right = true;
+        $this->assertTrue(CountryData::update());
+        $this->assertSame('VN', CountryData::country('203.0.113.7'));
     }
 
     public function testNothingIsStoppedWithoutDataOrWhenTurnedOff(): void
