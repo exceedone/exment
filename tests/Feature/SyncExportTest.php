@@ -246,7 +246,7 @@ class SyncExportTest extends FeatureTestBase
         $this->post($this->url($mapping, $record))->assertRedirect($back);
         $this->assertSame(['create x1', 'update x1'], FakeExportConnector::$did);
         $this->assertCount(1, FakeExportConnector::$remote);
-        $this->assertSame('ExportNote one, changed', FakeExportConnector::$remote['x1']['title']);
+        $this->assertSame(['x1' => 'ExportNote one, changed'], array_map(fn ($values) => $values['title'] ?? null, FakeExportConnector::$remote));
         $this->assertSame(1, SyncLink::query()->where('sync_mapping_id', $mapping->id)->count());
 
         // the import of the same item: no new record, the record linked
