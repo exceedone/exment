@@ -51,7 +51,10 @@ class TableDeleteButtonScriptTest extends UnitTestBase
         $guide = sprintf(exmtrans('custom_table.help.delete_confirm_message'), Define::DELETE_CONFIRM_KEYWORD);
         $this->assertSame(1, preg_match('/text: ("(?:[^"\\\\]|\\\\.)*"),/', $script, $match), $script);
         $this->assertSame($guide, json_decode($match[1] ?? ''), 'the guide reads as it was translated');
-        $this->assertStringNotContainsString('"' . $guide . '"', $script, 'the translation is not put between quotes as it is');
+        if (str_contains($guide, '"')) {
+            // vi, es, ko: the double quote of the translation is escaped, not left to end the string
+            $this->assertStringNotContainsString('"' . $guide . '"', $script, 'the translation is not put between quotes as it is');
+        }
 
         // every string literal of the script closes where it should: no word is left outside a string
         $outside = preg_replace('/"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'/', '""', $script);
