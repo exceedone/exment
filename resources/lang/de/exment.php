@@ -5565,7 +5565,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'file_server' => 'Dateifreigabe',
             'file_server_help' => 'Arbeitsbereiche, Ordner, Versionen und Freigabelinks. Beim Deaktivieren werden die Dateien nicht entfernt. Erstellen Sie nach dem Aktivieren auf der Seite „Dateifreigabe“ einen Arbeitsbereich und fügen Sie Mitglieder hinzu (Arbeitsbereiche erstellen Systemadministratoren).',
             'file_server_dav' => 'Dateiserver über WebDAV',
-            'file_server_dav_help' => 'Öffnet den Dateiserver als Netzlaufwerk aus Explorer, Finder und Office (vorerst nur Anzeigen und Herunterladen). Benutzer melden sich mit einem „WebDAV-App-Passwort“ an, das sie auf der Seite ihrer API-Schlüssel erstellen (nicht mit dem Passwort der Oberfläche).',
+            'file_server_dav_help' => 'Öffnet den Dateiserver als Netzlaufwerk aus Explorer, Finder und Office (mit denselben Berechtigungen wie in den Bildschirmen). Benutzer melden sich mit einem „WebDAV-App-Passwort“ an, das sie auf der Seite ihrer API-Schlüssel erstellen (nicht mit dem Passwort der Oberfläche).',
             'studio' => 'Studio',
             'studio_help' => 'Bildschirmliste, Erstellen von Bildschirmen und die Smartphone-App (/app).',
             'api_keys' => 'API-Schlüssel der Benutzer',
