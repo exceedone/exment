@@ -5596,6 +5596,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'encrypted_columns_help' => 'Cho phép lưu một cột của bảng ở dạng mã hóa trong cơ sở dữ liệu (văn bản một dòng, nhiều dòng, email, URL). Khóa là DATA_ENCRYPTION_KEYS trong .env, không nằm trong cơ sở dữ liệu và bản sao lưu. Cột đã mã hóa không dùng được cho tìm kiếm một phần, sắp xếp hay tổng hợp.',
             'trash' => 'Thùng rác',
             'trash_help' => 'Hiển thị dữ liệu đã xóa của tất cả các bảng trên một trang, để khôi phục hoặc xóa vĩnh viễn. Dành cho người dùng được xem dữ liệu đã xóa của một bảng.',
+            'menu_favorites' => 'Mục yêu thích của menu',
+            'menu_favorites_help' => 'Gắn ☆ cho các mục của menu bên trái để hiện chúng ở đầu, trong "Yêu thích" (theo từng người dùng, tối đa 10). Có thêm ô tìm menu theo tên, và các nhóm đã mở được ghi nhớ.',
             'teams_notify' => 'Thông báo Teams (chat cá nhân)',
             'teams_notify_help' => 'Gửi thông báo vào chat Teams của từng người qua quy trình Teams (Power Automate). Thiết lập địa chỉ quy trình trong cài đặt hệ thống.',
             'webhook_notify' => 'Thông báo webhook (JSON)',
@@ -7279,5 +7281,14 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
                 'line_rate' => 'Chi tiết: thuế suất',
             ],
         ],
+    ],
+    'menu_favorites' => [
+        'title' => 'Yêu thích',
+        'search' => 'Tìm menu',
+        'add' => 'Thêm vào yêu thích',
+        'remove' => 'Bỏ khỏi yêu thích',
+        'none' => 'Nhấn ☆ để hiện mục ở đây.',
+        'not_found' => 'Không tìm thấy mục menu này, hoặc bạn không được dùng.',
+        'too_many' => 'Tối đa :max mục yêu thích.',
     ],
 ];

@@ -110,6 +110,8 @@ class Bootstrap
         static::setCssJsList([
             'vendor/exment/css/grid_tools.css',
             'vendor/exment/css/menu-flyout.css',
+            // the favorites and the search of the menu (ISS00357): only with #exm-menu-favorites
+            'vendor/exment/css/menu-favorites.css',
         ], true, true);
 
         // The "modern" screen design (system setting "Screen design", or
@@ -142,6 +144,7 @@ class Bootstrap
             'vendor/exment/jstree/jstree.min.js',
             'vendor/exment/js/common_all.js',
             'vendor/exment/js/menu-flyout.js',
+            'vendor/exment/js/menu-favorites.js',
             'vendor/exment/js/common.js',
             'vendor/exment/js/confirm_submit.js',
             'vendor/exment/js/grid_tools.js',

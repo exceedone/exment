@@ -699,6 +699,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('webapi/menu/menutargetview', 'MenuController@menutargetview');
 
             $router->get('webapi/mention/users', 'MentionController@users');
+            // the star of an item of the left menu (ISS00357)
+            $router->post('webapi/menu_favorites/toggle', 'MenuFavoriteController@toggle')->middleware('throttle:60,1');
             // the log of the browsers (ISS02904): at most a sending a second a user
             $router->post('webapi/browser_log', 'BrowserLogController@store')->middleware('throttle:60,1');
             // the postal code and the company search of the forms (Services\Lookup): a few a minute a user

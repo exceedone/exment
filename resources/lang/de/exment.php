@@ -5596,6 +5596,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'encrypted_columns_help' => 'Erlaubt, eine Spalte einer Tabelle verschlüsselt in der Datenbank zu speichern (ein- und mehrzeiliger Text, E-Mail, URL). Der Schlüssel ist DATA_ENCRYPTION_KEYS in .env, nicht in der Datenbank und nicht in einer Sicherung. Eine verschlüsselte Spalte kann nicht für Teilsuche, Sortierung oder Summen verwendet werden.',
             'trash' => 'Papierkorb',
             'trash_help' => 'Zeigt die gelöschten Daten aller Tabellen auf einer Seite, um sie wiederherzustellen oder endgültig zu löschen. Für Benutzer, die die gelöschten Daten einer Tabelle sehen dürfen.',
+            'menu_favorites' => 'Menü-Favoriten',
+            'menu_favorites_help' => 'Markieren Sie Einträge des linken Menüs mit einem Stern, um sie oben unter „Favoriten“ zu zeigen (je Benutzer, bis zu 10). Dazu ein Feld zum Suchen im Menü und die geöffneten Gruppen werden gemerkt.',
             'teams_notify' => 'Teams-Benachrichtigungen (persönlicher Chat)',
             'teams_notify_help' => 'Benachrichtigungen an den Teams-Chat einer Person über einen Teams-Workflow (Power Automate). Legen Sie die Adresse des Workflows in den Systemeinstellungen fest.',
             'webhook_notify' => 'Webhook-Benachrichtigungen (JSON)',
@@ -7279,5 +7281,14 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
                 'line_rate' => 'Position: Steuersatz',
             ],
         ],
+    ],
+    'menu_favorites' => [
+        'title' => 'Favoriten',
+        'search' => 'Menü durchsuchen',
+        'add' => 'Zu Favoriten hinzufügen',
+        'remove' => 'Aus Favoriten entfernen',
+        'none' => 'Drücken Sie ☆, um einen Eintrag hier zu zeigen.',
+        'not_found' => 'Dieser Menüeintrag ist nicht vorhanden oder nicht für Sie freigegeben.',
+        'too_many' => 'Höchstens :max Favoriten.',
     ],
 ];

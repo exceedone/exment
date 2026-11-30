@@ -247,6 +247,14 @@ class Features
             'menu' => 'trash',
             'who' => false,
         ]);
+        // the favorites and the search of the left menu (Services\MenuFavorites, ISS00357): off
+        // until it is turned on; for every user, or the role groups chosen
+        $core[MenuFavorites::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.menu_favorites',
+            'description' => 'exment::exment.feature.features.menu_favorites_help',
+            'endpoints' => ['menu_favorites'],
+            'manual' => 'menu',
+        ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is
         // turned on; the role groups whose users' browsers send it
         $core[\Exceedone\Exment\Services\LogManagement\BrowserLogs::FEATURE] = static::definition([

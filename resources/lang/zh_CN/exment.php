@@ -5596,6 +5596,8 @@ IP 地址: :ip
             'encrypted_columns_help' => '允许将表的列在数据库中加密保存（单行和多行文本、邮件、URL）。密钥是 .env 的 DATA_ENCRYPTION_KEYS，不在数据库和备份中。加密的列不能用于部分匹配搜索、排序或汇总。',
             'trash' => '回收站',
             'trash_help' => '在一个页面上显示所有表的已删除数据，可以恢复或彻底删除。可以查看某个表已删除数据的用户可以使用。',
+            'menu_favorites' => '菜单收藏',
+            'menu_favorites_help' => '为左侧菜单的项目加上 ☆，显示在最上方的"收藏"中（每个用户，最多 10 个）。另有按名称搜索菜单的输入框，并记住已展开的分类。',
             'teams_notify' => 'Teams 通知（个人聊天）',
             'teams_notify_help' => '通过 Teams 工作流（Power Automate）将通知发送到个人的 Teams 聊天。请在系统设置中设置工作流的地址。',
             'webhook_notify' => 'Webhook 通知（JSON）',
@@ -7279,5 +7281,14 @@ IP 地址: :ip
                 'line_rate' => '明细：税率',
             ],
         ],
+    ],
+    'menu_favorites' => [
+        'title' => '收藏',
+        'search' => '搜索菜单',
+        'add' => '加入收藏',
+        'remove' => '从收藏中移除',
+        'none' => '点击 ☆ 后会显示在这里。',
+        'not_found' => '找不到此菜单项，或您无法使用。',
+        'too_many' => '收藏最多 :max 个。',
     ],
 ];
