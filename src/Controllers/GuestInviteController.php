@@ -14,21 +14,36 @@ use Illuminate\Routing\Controller;
  */
 class GuestInviteController extends Controller
 {
-    use AuthTrait;
+    /**
+     * The data of the pages of the login (the name, the logo, the background of the site).
+     *
+     * @param array<string, mixed> $array
+     * @return array<string, mixed>
+     */
+    protected static function loginPageData(array $array): array
+    {
+        return app(AuthController::class)->getLoginPageData($array);
+    }
 
+    /**
+     * @return \Illuminate\Contracts\View\View
+     */
     public function show(string $token)
     {
         $invitation = GuestPolicy::enabled() ? GuestInvitations::find($token) : null;
         if (!isset($invitation)) {
-            return view('exment::auth.guest_invite', $this->getLoginPageData(['token' => null, 'email' => null, 'company' => null]));
+            return view('exment::auth.guest_invite', static::loginPageData(['token' => null, 'email' => null, 'company' => null]));
         }
-        return view('exment::auth.guest_invite', $this->getLoginPageData([
+        return view('exment::auth.guest_invite', static::loginPageData([
             'token' => $token,
             'email' => $invitation->email,
             'company' => $invitation->company,
         ]));
     }
 
+    /**
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function accept(Request $request, string $token)
     {
         $invitation = GuestPolicy::enabled() ? GuestInvitations::find($token) : null;
