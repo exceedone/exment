@@ -669,6 +669,9 @@ class AppKeyMigration
         $result['moved']['plugin_tables'] = $tables['move'];
         $result['unreadable']['plugin_tables'] = $tables['unreadable'];
         $result['failed']['plugin_tables'] = $tables['failed'];
+        if (!$dryRun) {
+            static::claimSearchIndex();
+        }
         $written = $written || (!$dryRun && $tables['move'] > 0);
         if (!$dryRun) {
             // all through: the next run starts from the first again
@@ -681,6 +684,23 @@ class AppKeyMigration
         }
         $result['done'] = true;
         return $result;
+    }
+
+    /**
+     * The owner mark of the Meilisearch index made with the APP_KEY of now (it was made with the key
+     * before: the index would be taken for another installation's once the keys before are
+     * forgotten). Only when the index was built here; nothing when Meilisearch is not reached.
+     */
+    protected static function claimSearchIndex(): void
+    {
+        try {
+            if (!class_exists(\Meilisearch\Client::class) || !\Exceedone\Exment\Services\Meili\ExmentIndexer::indexIsBuilt()) {
+                return;
+            }
+            \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim(\Exceedone\Exment\Services\Meili\MeiliClientFactory::make(), strval(config('meilisearch.index')));
+        } catch (\Throwable $e) {
+            \Log::warning('[AppKeyMigration] the owner of the search index: ' . get_class($e));
+        }
     }
 
     /** @return array<string, string|bool> */

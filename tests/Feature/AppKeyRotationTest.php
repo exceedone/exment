@@ -223,6 +223,39 @@ class AppKeyRotationTest extends FeatureTestBase
         $this->assertSame([], glob($this->env . '.kept/env.*') ?: []);
     }
 
+    public function testTheSearchIndexStaysOurs(): void
+    {
+        $old = 'base64:' . base64_encode(str_repeat('o', 32));
+        $new = 'base64:' . base64_encode(str_repeat('n', 32));
+        $client = new FakeMeiliClient();
+        $this->key($old);
+        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::forget();
+        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim($client, 'exment_test');
+        $marked = $client->docs['exment_test__owner']['fingerprint'];
+
+        // rotated: the mark of the key before is ours, marked again with the key of now
+        $this->key($new, [$old]);
+        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::forget();
+        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim($client, 'exment_test');
+        $this->assertNotSame($marked, $client->docs['exment_test__owner']['fingerprint']);
+        $this->assertSame(\Exceedone\Exment\Services\Meili\MeiliIndexOwnership::fingerprint(), $client->docs['exment_test__owner']['fingerprint']);
+
+        // the keys before forgotten: still ours
+        $this->key($new);
+        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::forget();
+        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim($client, 'exment_test');
+
+        // another installation's mark is never taken
+        $client->docs['exment_test__owner']['fingerprint'] = str_repeat('a', 32);
+        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::forget();
+        $this->expectException(\Exceedone\Exment\Exceptions\MeiliForeignIndexException::class);
+        try {
+            \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim($client, 'exment_test');
+        } finally {
+            \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::forget();
+        }
+    }
+
     public function testTheCommand(): void
     {
         $this->artisan('exment:app-key', ['action' => 'rotate'])->assertExitCode(1);
@@ -264,5 +297,47 @@ class ThrowingPluginSecrets implements AppKeyMigratable
     public static function appKeySecrets(\Closure $convert, bool $dryRun): array
     {
         throw new \RuntimeException('broken');
+    }
+}
+
+/** A Meilisearch with the owner marks only (in memory). */
+class FakeMeiliClient
+{
+    /** @var array<string, array<string, mixed>> marker index => its document */
+    public $docs = [];
+
+    public function createIndex(string $name, array $options = []): array
+    {
+        return ['taskUid' => 1];
+    }
+
+    public function waitForTask($uid, $timeout = 0): array
+    {
+        return [];
+    }
+
+    public function index(string $name): object
+    {
+        $client = $this;
+        return new class ($client, $name) {
+            public function __construct(private FakeMeiliClient $client, private string $name)
+            {
+            }
+
+            public function getDocument($id): array
+            {
+                if (!isset($this->client->docs[$this->name])) {
+                    $response = new \GuzzleHttp\Psr7\Response(404);
+                    throw new \Meilisearch\Exceptions\ApiException($response, ['message' => 'not found', 'code' => 'document_not_found']);
+                }
+                return $this->client->docs[$this->name];
+            }
+
+            public function addDocuments(array $docs, $key = null): array
+            {
+                $this->client->docs[$this->name] = $docs[0];
+                return ['taskUid' => 1];
+            }
+        };
     }
 }
