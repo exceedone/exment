@@ -486,6 +486,10 @@ class Define
             'uri' => 'log_management',
             'icon' => 'fa-archive',
         ],
+        'log_alerts' => [
+            'uri' => 'log_alerts',
+            'icon' => 'fa-bell',
+        ],
         'mail_queue' => [
             'uri' => 'mail_queue',
             'icon' => 'fa-envelope',

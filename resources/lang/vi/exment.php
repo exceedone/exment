@@ -4585,6 +4585,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'scheduled_jobs' => 'Tác vụ theo lịch',
             'sync' => 'Đồng bộ dữ liệu',
             'log_management' => 'Quản lý log',
+            'log_alerts' => 'Cảnh báo nhật ký',
             'mail_queue' => 'Email thất bại và hàng đợi',
             'insights' => 'Thông tin chi tiết',
             'role_group' => 'Nhóm vai trò',

@@ -252,7 +252,8 @@ class Features
             'label' => 'exment::exment.feature.features.log_alerts',
             'description' => 'exment::exment.feature.features.log_alerts_help',
             'endpoints' => ['log_alerts'],
-            'manual' => 'log_management',
+            'menu' => 'log_alerts',
+            'manual' => 'log_watch',
             'who' => false,
         ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is
