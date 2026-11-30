@@ -6675,6 +6675,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'saved' => 'Đã quyết định :count mục. Lần chạy tiếp theo sẽ ghi chúng.',
         ],
         'export' => [
+            'button' => 'Gửi',
+            'button_to' => 'Gửi đến ":name"',
             'title' => 'Gửi đến ":name"',
             'not_possible' => 'Ánh xạ này không thể gửi.',
             'same' => 'Giống lần gửi trước: không gửi.',

@@ -6675,6 +6675,8 @@ IP 地址: :ip
             'saved' => '已决定 :count 项。下次运行时写入。',
         ],
         'export' => [
+            'button' => '发送',
+            'button_to' => '发送到“:name”',
             'title' => '发送到“:name”',
             'not_possible' => '此映射无法发送。',
             'same' => '与上次发送的相同：不发送。',

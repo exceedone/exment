@@ -49,6 +49,31 @@ class SyncExport
         return isset($blocked) ? [null, $blocked] : [$connector, null];
     }
 
+    /**
+     * The mappings a record can be sent with: of its table, enabled, whose connector can send it;
+     * none for a person who is not a system administrator, or while the data sync is off.
+     *
+     * @return \Illuminate\Support\Collection<int, SyncMapping>
+     */
+    public static function mappingsFor(CustomValue $record): \Illuminate\Support\Collection
+    {
+        try {
+            $user = \Exment::user();
+            if (!isset($user) || !$user->isAdministrator() || !SyncEngine::enabled()) {
+                return collect();
+            }
+            $table = $record->custom_table;
+            if (!isset($table)) {
+                return collect();
+            }
+            return SyncMapping::query()->where('custom_table_id', $table->id)->where('enabled', true)->orderBy('id')->get()
+                ->filter(fn (SyncMapping $mapping) => isset(static::exporter($mapping)[0]))->values();
+        } catch (\Throwable $e) {
+            // the page of the record never fails for the button
+            return collect();
+        }
+    }
+
     /** The hash of the values sent. */
     public static function hash(array $values): string
     {

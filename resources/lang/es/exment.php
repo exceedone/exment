@@ -6675,6 +6675,8 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'saved' => ':count decididos. La próxima ejecución los escribe.',
         ],
         'export' => [
+            'button' => 'Enviar',
+            'button_to' => 'Enviar a ":name"',
             'title' => 'Enviar a ":name"',
             'not_possible' => 'Esta asignación no puede enviar.',
             'same' => 'Igual que lo enviado antes: no se envía.',

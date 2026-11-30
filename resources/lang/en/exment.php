@@ -6703,6 +6703,8 @@ If it was not you, change your password and tell the administrators.",
             'saved' => ':count decided. The next run writes them.',
         ],
         'export' => [
+            'button' => 'Send',
+            'button_to' => 'Send to ":name"',
             'title' => 'Send to ":name"',
             'not_possible' => 'This mapping cannot send.',
             'same' => 'The same as sent before: not sent.',

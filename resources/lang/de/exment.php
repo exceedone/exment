@@ -6675,6 +6675,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'saved' => ':count entschieden. Der nächste Lauf schreibt sie.',
         ],
         'export' => [
+            'button' => 'Senden',
+            'button_to' => 'An „:name“ senden',
             'title' => 'An „:name“ senden',
             'not_possible' => 'Diese Zuordnung kann nicht senden.',
             'same' => 'Gleich wie zuletzt gesendet: nicht gesendet.',

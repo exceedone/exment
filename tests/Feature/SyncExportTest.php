@@ -262,6 +262,46 @@ class SyncExportTest extends FeatureTestBase
         $this->assertSame(1, SyncLink::query()->where('sync_mapping_id', $mapping->id)->count());
     }
 
+    public function testTheButtonOnThePageOfTheRecord(): void
+    {
+        $mapping = $this->mapping();
+        $record = $this->record('ExportNote button');
+        $show = admin_urls('data', $this->table()->table_name, $record->id);
+
+        // the administrator: "Send to ..." opens the page that tries it
+        $page = (string) $this->get($show)->assertOk()->getContent();
+        $this->assertStringContainsString('id="sync-export-button"', $page);
+        $this->assertStringContainsString('data-sync-export="' . $mapping->id . '"', $page);
+        $this->assertStringContainsString(e($this->url($mapping, $record)), $page);
+        $this->assertSame([], FakeExportConnector::$did, 'the page of the record sends nothing');
+
+        // a mapping that cannot send (blocked) or is not enabled: no button
+        FakeExportConnector::$blocked = 'read only';
+        $this->assertStringNotContainsString('id="sync-export-button"', (string) $this->get($show)->getContent());
+        FakeExportConnector::$blocked = null;
+        $mapping->enabled = false;
+        $mapping->save();
+        $this->assertStringNotContainsString('id="sync-export-button"', (string) $this->get($show)->getContent());
+        $mapping->enabled = true;
+        $mapping->save();
+
+        // the data sync off: no button
+        Features::save([SyncEngine::FEATURE => ['enabled' => false, 'role_groups' => null]]);
+        System::clearCache();
+        Features::reset();
+        $this->assertStringNotContainsString('id="sync-export-button"', (string) $this->get($show)->getContent());
+        Features::save([SyncEngine::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        System::clearCache();
+        Features::reset();
+
+        // a user who may see the record but is not a system administrator: no button
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
+        $res = $this->get($show);
+        if ($res->getStatusCode() === 200) {
+            $this->assertStringNotContainsString('id="sync-export-button"', (string) $res->getContent());
+        }
+    }
+
     public function testBlockedAndOnlyTheSystemAdministrators(): void
     {
         $mapping = $this->mapping();
