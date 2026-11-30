@@ -23,6 +23,15 @@ use Illuminate\Support\Facades\File;
  */
 class TemplateNames
 {
+    /**
+     * The names an older version of a template gave (the site did not choose them): "table.column"
+     * => the names. A column still with one of them gets the names of now in the other languages.
+     */
+    public const FORMER_NAMES = [
+        // the total of the quotes of the sales pack, before "合計（税込）" (7.3.0 rc)
+        'sales_quote.total' => ['合計'],
+    ];
+
     const KINDS = [
         'custom_view_columns' => 'custom_view_columns',
         'custom_view_summaries' => 'custom_view_summaries',
@@ -49,7 +58,7 @@ class TemplateNames
      */
     public static function apply(string $dir): int
     {
-        return static::applyViews($dir) + static::applyTables($dir);
+        return static::applyViews($dir) + static::applyTables($dir) + static::applyForms($dir);
     }
 
     /**
@@ -103,6 +112,53 @@ class TemplateNames
     }
 
     /**
+     * The names of the blocks of the forms of one template folder (the box of the lines of a form:
+     * "見積明細"), for the forms a site imported before: found by the suuid of the form and the table
+     * of the block.
+     *
+     * @return int how many blocks got names
+     */
+    public static function applyForms(string $dir): int
+    {
+        $versions = static::versions($dir);
+        if (count($versions) < 2) {
+            return 0;
+        }
+        $config = reset($versions);
+        $count = 0;
+        DB::transaction(function () use ($versions, $config, &$count) {
+            foreach ((array) array_get($config, 'custom_forms', []) as $f => $form) {
+                $suuid = is_array($form) ? array_get($form, 'suuid') : null;
+                if (!is_string($suuid) || $suuid === '') {
+                    continue;
+                }
+                $formModel = \Exceedone\Exment\Model\CustomForm::query()->where('suuid', $suuid)->first();
+                if (!isset($formModel)) {
+                    continue;
+                }
+                foreach ((array) array_get($form, 'custom_form_blocks', []) as $b => $block) {
+                    $target = is_array($block) ? array_get($block, 'form_block_target_table_name') : null;
+                    $table = is_string($target) ? \Exceedone\Exment\Model\CustomTable::query()->where('table_name', $target)->first() : null;
+                    if (!isset($table)) {
+                        continue;
+                    }
+                    $blockModel = \Exceedone\Exment\Model\CustomFormBlock::query()->where('custom_form_id', $formModel->id)
+                        ->where('form_block_target_table_id', $table->id)->first();
+                    if (!isset($blockModel)) {
+                        continue;
+                    }
+                    $same = fn ($v) => array_get($v, "custom_forms.$f.suuid") === $suuid
+                        && array_get($v, "custom_forms.$f.custom_form_blocks.$b.form_block_target_table_name") === $target;
+                    $count += static::give($blockModel, [
+                        'name' => static::byLocale($versions, fn ($v) => $same($v) ? array_get($v, "custom_forms.$f.custom_form_blocks.$b.form_block_view_name") : null),
+                    ], ['name' => $blockModel->getAttributes()['form_block_view_name'] ?? null]);
+                }
+            }
+        });
+        return $count;
+    }
+
+    /**
      * The description of the tables and of their columns, and the choices of the columns, of one
      * template folder.
      *
@@ -148,7 +204,8 @@ class TemplateNames
                     $same = fn ($v) => $sameTable($v) && array_get($v, "custom_tables.$t.custom_columns.$c.column_name") === $columnName;
                     $options = $columnModel->options;
                     $count += static::give($columnModel, [
-                        'name' => static::byLocale($versions, fn ($v) => $same($v) ? array_get($v, "custom_tables.$t.custom_columns.$c.column_view_name") : null),
+                        'name' => static::byLocale($versions, fn ($v) => $same($v) ? array_get($v, "custom_tables.$t.custom_columns.$c.column_view_name") : null)
+                            + static::formerNames("$name.$columnName"),
                         'description' => static::byLocale($versions, fn ($v) => $same($v) ? array_get($v, "custom_tables.$t.custom_columns.$c.description") : null),
                         'select_item_valtext' => strval($columnModel->column_type) === 'select_valtext'
                             ? static::byLocale($versions, fn ($v) => $same($v) ? array_get($v, "custom_tables.$t.custom_columns.$c.options.select_item_valtext") : null)
@@ -162,6 +219,21 @@ class TemplateNames
             }
         });
         return $count;
+    }
+
+    /**
+     * The former names of a column as "former_<n>" => name: give() takes a stored name equal to one
+     * of them as the template's, and never writes them (their keys are not languages).
+     *
+     * @return array<string, string>
+     */
+    protected static function formerNames(string $key): array
+    {
+        $out = [];
+        foreach (self::FORMER_NAMES[$key] ?? [] as $i => $name) {
+            $out['former_' . $i] = $name;
+        }
+        return $out;
     }
 
     /**
@@ -182,6 +254,9 @@ class TemplateNames
                 continue;
             }
             foreach ($byLocale as $locale => $value) {
+                if (str_starts_with(strval($locale), 'former_')) {
+                    continue;
+                }
                 // the name: name_locale_<locale> (as an import puts it); the other fields: <field>_locale_<locale>
                 $key = $field === 'name' ? NameLocales::key($locale) : NameLocales::fieldKey($field, $locale);
                 if (static::flat($value) === static::flat($mine) || isset($options[$key])) {

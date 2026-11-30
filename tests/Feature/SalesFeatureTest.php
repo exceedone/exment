@@ -158,6 +158,21 @@ class SalesFeatureTest extends FeatureTestBase
             $this->assertArrayNotHasKey('name_locale_en', (array) CustomColumn::query()->whereKey($changed->id)->firstOrFail()->options, 'a name the site changed');
             $this->assertSame(0, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
 
+            // the box of the lines of the quote form, and a name an older pack gave ("合計" for the total)
+            $form = \Exceedone\Exment\Model\CustomForm::query()->where('custom_table_id', $quote->id)->firstOrFail();
+            $detail = CustomTable::query()->where('table_name', 'sales_quote_detail')->firstOrFail();
+            $block = \Exceedone\Exment\Model\CustomFormBlock::query()->where('custom_form_id', $form->id)->where('form_block_target_table_id', $detail->id)->firstOrFail();
+            \DB::table($block->getTable())->where('id', $block->id)->update(['form_block_view_name' => '見積明細', 'options' => json_encode([])]);
+            $total = CustomColumn::query()->where('custom_table_id', $quote->id)->where('column_name', 'total')->firstOrFail();
+            \DB::table($total->getTable())->where('id', $total->id)->update(['column_view_name' => '合計', 'options' => json_encode(array_filter((array) $total->options, fn ($k) => strpos(strval($k), 'name_locale_') !== 0, ARRAY_FILTER_USE_KEY))]);
+            $this->assertGreaterThanOrEqual(2, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
+            $blockOptions = (array) \Exceedone\Exment\Model\CustomFormBlock::query()->whereKey($block->id)->firstOrFail()->options;
+            $this->assertSame('Chi tiết báo giá', $blockOptions['name_locale_vi'] ?? null);
+            $totalOptions = (array) CustomColumn::query()->whereKey($total->id)->firstOrFail()->options;
+            $this->assertNotEmpty($totalOptions['name_locale_vi'] ?? null, 'the total, named by an older pack');
+            $this->assertArrayNotHasKey('name_locale_former_0', $totalOptions);
+            $this->assertSame(0, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
+
             // the description of a table and the choices of a column, the same way
             $deal = fn () => CustomTable::query()->where('table_name', 'sales_deal')->firstOrFail();
             $stage = fn () => CustomColumn::query()->where('custom_table_id', $deal()->id)->where('column_name', 'stage')->firstOrFail();
