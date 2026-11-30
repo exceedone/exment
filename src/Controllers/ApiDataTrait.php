@@ -316,8 +316,9 @@ trait ApiDataTrait
         }
 
         // the encrypted columns are given masked (ISS00148): the plain value only by .../reveal/{column}
-        if ($custom_value instanceof CustomValue && count(EncryptedColumns::namesOf($this->custom_table)) > 0) {
-            $custom_value->setValueDirectly(EncryptedColumns::maskValues($custom_value->value, $this->custom_table));
+        // the table of the value itself: a child or a parent (children=1, parents=1) is of another table
+        if ($custom_value instanceof CustomValue && count(EncryptedColumns::namesOf($custom_value->custom_table)) > 0) {
+            $custom_value->setValueDirectly(EncryptedColumns::maskValues($custom_value->value, $custom_value->custom_table));
         }
 
         /** @phpstan-ignore-next-line */

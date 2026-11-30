@@ -224,6 +224,12 @@ class SystemController extends AdminControllerBase
         $form->switchbool('data_optimistic_lock', exmtrans("system.data_optimistic_lock"))
             ->default(1)
             ->help(exmtrans("system.help.data_optimistic_lock"));
+        // the order of a list nobody sorted (ISS02977): newest first by default
+        $form->select('grid_default_order', exmtrans("system.grid_default_order"))
+            ->options(\Exceedone\Exment\Services\ListOrder::options())
+            ->disableClear()
+            ->default(\Exceedone\Exment\Services\ListOrder::NEWEST)
+            ->help(exmtrans("system.help.grid_default_order"));
 
         // the default of how the left menu opens (ISS02958); a user's own choice wins
         $form->select('menu_open', exmtrans("system.menu_open"))

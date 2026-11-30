@@ -305,6 +305,8 @@ class Permission
             case "meili_setting":
             case "mail_oauth_setting":
             case "lookup_setting":
+            case "document_issuer":
+            case "document_layout":
             case "backup":
             case "login_setting":
             case "database":

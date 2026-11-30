@@ -662,6 +662,18 @@ class FileController extends AdminControllerBase
             return true;
         }
 
+        // the logo and the seal of the issuer of the documents: the system administrators only
+        if ((string) $data->file_type === FileType::DOCUMENT_ISSUER) {
+            $user = \Exment::user();
+            if (!isset($user) || !$user->hasPermission(\Exceedone\Exment\Enums\Permission::SYSTEM)) {
+                if ($options['asApi']) {
+                    return abortJson(403, ErrorCode::PERMISSION_DENY());
+                }
+                return response('', 403);
+            }
+            return true;
+        }
+
         $publicFileTypes = [
             FileType::SYSTEM,
             FileType::PUBLIC_FORM,

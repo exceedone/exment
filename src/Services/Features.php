@@ -271,6 +271,14 @@ class Features
             'manual' => 'log_management',
             'who' => false,
         ]);
+        // the upkeep of the database (ISS02989): its sizes, the statistics, compacting a table, on
+        // the tuning page; off until it is turned on; the system administrators only
+        $core[\Exceedone\Exment\Services\DbMaintenance\DbMaintenance::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.db_maintenance',
+            'description' => 'exment::exment.feature.features.db_maintenance_help',
+            'manual' => 'tuning',
+            'who' => false,
+        ]);
         // mail with OAuth 2.0 (ISS02913): Microsoft 365, Google; off until a system administrator
         // turns it on and sets the application
         $core[static::MAIL_OAUTH] = static::definition([
@@ -312,6 +320,14 @@ class Features
             'label' => 'exment::exment.lookup.features.invoice',
             'description' => 'exment::exment.lookup.features.invoice_help',
             'manual' => 'lookup',
+            'who' => false,
+        ]);
+        // forms without templates (Document\DocumentLayouts): the layouts of the documents (quote,
+        // invoice, delivery note, receipt) made to PDF with no template file. Off until it is turned
+        // on: nothing saves a layout or an issuer while it is off
+        $core[Document\DocumentLayouts::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.document_layout',
+            'description' => 'exment::exment.feature.features.document_layout_help',
             'who' => false,
         ]);
         // the advice is about the server (php.ini, .env): a SaaS keeps it from the tenants

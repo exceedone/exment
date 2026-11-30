@@ -57,6 +57,19 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         $options = $this->getAttributeValue('options');
         return \Exceedone\Exment\Services\NameLocales::pick(is_array($options) ? $options : null, $value);
     }
+
+    /**
+     * The description in the language of the user, when a template gave it (TemplateNames): the
+     * stored one otherwise, and always on the pages and in the code that edit or export it.
+     *
+     * @param mixed $value the stored description
+     * @return mixed
+     */
+    public function getDescriptionAttribute($value)
+    {
+        $options = $this->getAttributeValue('options');
+        return \Exceedone\Exment\Services\NameLocales::pickField(is_array($options) ? $options : null, 'description', $value);
+    }
     protected $guarded = ['id', 'suuid'];
     // protected $with = ['custom_table'];
 
@@ -732,6 +745,14 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         $array_get_key = $column_type == 'select' ? 'select_item' : 'select_item_valtext';
         $select_item = array_get($column_options, $array_get_key);
         $isValueText = ($column_type == 'select_valtext');
+        // the texts of the choices in the language of the page (a template gave them), when they
+        // have the same values as the stored ones
+        if ($isValueText && is_string($select_item) && is_array($column_options)) {
+            $local = \Exceedone\Exment\Services\NameLocales::pickField($column_options, 'select_item_valtext', null);
+            if (is_string($local) && static::valtextKeys($local) === static::valtextKeys($select_item)) {
+                $select_item = $local;
+            }
+        }
 
         // the choices are read for every row of a list or a board: made once per
         // column object, again only when its choices or its type change
@@ -743,6 +764,22 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         $this->selectOptionsKey = $memoKey;
         $this->selectOptionsMemo = $this->makeSelectOptions($select_item, $isValueText);
         return $this->selectOptionsMemo;
+    }
+
+    /**
+     * The values of the choices "value,text" per line, in their order.
+     *
+     * @return array<int, string>
+     */
+    public static function valtextKeys(string $raw): array
+    {
+        $keys = [];
+        foreach (preg_split('/\r\n|\r|\n/', $raw) ?: [] as $line) {
+            if (trim($line) !== '') {
+                $keys[] = trim(explode(',', $line, 2)[0]);
+            }
+        }
+        return $keys;
     }
 
     /** @var string|null the choices createSelectOptions() last made its list from */
