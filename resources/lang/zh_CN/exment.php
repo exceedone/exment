@@ -7327,5 +7327,24 @@ IP 地址: :ip
         'no_data' => '没有国家/地区数据。在获得数据之前，按国家/地区限制访问不会拦截任何访问。请点击“立即重新获取”（服务器需要能够访问外部网络）。',
         'failed_subject' => '未能重新获取国家/地区数据',
         'failed_body' => '“按国家/地区限制访问”的数据已连续 :days 天未能重新获取，正在使用之前的数据。请检查服务器能否访问外部网络。',
+        'htaccess' => [
+            'target' => '应用位置',
+            'targets' => [
+                'laravel' => '由 Exment（Laravel）拦截',
+                'htaccess' => '同时写入 Apache 的 .htaccess',
+            ],
+            'target_help' => '写入 .htaccess 后，Apache 会在 PHP 运行前拦截，不会增加服务器负担（Exment 也会再次检查）。只改写 public/.htaccess 中“# BEGIN Exment Country Filter”与“# END Exment Country Filter”之间的内容。写入前的文件会备份到 storage，写入后如果网站没有响应，会恢复原文件。在负载均衡器后面时，Apache 需要设置 mod_remoteip。',
+            'not_apache' => '此服务器不是 Apache，无法写入 .htaccess（由 Exment 拦截）。',
+            'cannot_say' => '仅当“拦截范围”为“页面、登录和 API 全部”且“也允许国家/地区未知的 IP 地址”关闭时，才能写入 .htaccess。按当前设置，仅由 Exment 拦截。',
+            'last' => '上次写入：:at（:lines 行）',
+            'messages' => [
+                'written' => '已写入',
+                'removed' => '已移除',
+                'same' => '没有变化',
+                'not_writable' => '无法写入 .htaccess（由 Exment 拦截）',
+                'not_taken' => '服务器不接受 .htaccess 中的 Require，已恢复原文件（请检查 AllowOverride；由 Exment 拦截）',
+                'too_many' => '允许的国家/地区的 IP 范围过多（:blocks 个，上限 :max 个）。每次请求都会读取 .htaccess，因此不写入，由 Exment 拦截。',
+            ],
+        ],
     ],
 ];

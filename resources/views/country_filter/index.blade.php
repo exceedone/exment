@@ -66,6 +66,17 @@
                         <option value="{{ $scope }}" @if(old('scope', $settings['scope']) === $scope) selected @endif>{{ exmtrans('country_filter.scopes.' . $scope) }}</option>
                     @endforeach
                 </select></div></div>
+            <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('country_filter.htaccess.target') }}</label>
+                <div class="col-sm-9"><select name="target" class="form-control" style="max-width:360px" data-target="1">
+                    @foreach(\Exceedone\Exment\Services\CountryFilter\CountryFilter::TARGETS as $target)
+                        <option value="{{ $target }}" @if(old('target', $settings['target']) === $target) selected @endif @if($target === 'htaccess' && !$apache) disabled @endif>{{ exmtrans('country_filter.htaccess.targets.' . $target) }}</option>
+                    @endforeach
+                </select>
+                <p class="help-block">{{ exmtrans('country_filter.htaccess.target_help') }}</p>
+                @if(!$apache)<p class="help-block" data-not-apache="1">{{ exmtrans('country_filter.htaccess.not_apache') }}</p>@endif
+                @if($settings['target'] === 'htaccess' && !$htaccessCanSay)<p class="help-block text-warning" data-cannot-say="1">{{ exmtrans('country_filter.htaccess.cannot_say') }}</p>@endif
+                @if(!empty($htaccess['at']))<p class="help-block" data-htaccess="{{ $htaccess['message'] ?? '' }}">{{ exmtrans('country_filter.htaccess.last', ['at' => $htaccess['at'], 'lines' => number_format(intval($htaccess['lines'] ?? 0))]) }} — {{ exmtrans('country_filter.htaccess.messages.' . ($htaccess['message'] ?? 'same'), ['blocks' => number_format(intval($htaccess['blocks'] ?? 0)), 'max' => number_format(\Exceedone\Exment\Services\CountryFilter\Htaccess::maxBlocks())]) }}</p>@endif
+                </div></div>
             @if(session('country_filter_confirm'))
             <div class="form-group row"><div class="col-sm-offset-3 col-sm-9">
                 <label class="checkbox-inline text-danger"><input type="checkbox" name="confirm_self" value="1" data-confirm-self="1"> {{ exmtrans('country_filter.fields.confirm_self') }}</label>

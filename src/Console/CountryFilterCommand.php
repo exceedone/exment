@@ -35,7 +35,9 @@ class CountryFilterCommand extends Command
     {
         if ($this->option('disable')) {
             CountryFilter::save(['on' => false]);
-            $this->info('the access by country is off');
+            // the section of .htaccess taken away too (not asked: the site may not answer now)
+            $result = \Exceedone\Exment\Services\CountryFilter\Htaccess::write(CountryFilter::settings(), false);
+            $this->info('the access by country is off' . ($result['message'] === 'removed' ? ', and its lines of .htaccess are taken away' : ''));
             return 0;
         }
         if ($this->option('update')) {

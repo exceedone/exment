@@ -7327,5 +7327,24 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'no_data' => 'Es gibt keine Länderdaten. Solange keine Daten vorhanden sind, blockiert die Zugriffsbeschränkung nach Land nichts. Klicken Sie auf „Jetzt neu laden“ (der Server muss Verbindungen nach außen aufbauen können).',
         'failed_subject' => 'Die Länderdaten konnten nicht neu geladen werden',
         'failed_body' => 'Die Daten für „Zugriffsbeschränkung nach Land“ konnten :days Tage in Folge nicht neu geladen werden. Die vorherigen Daten werden weiter verwendet. Prüfen Sie, ob der Server Verbindungen nach außen aufbauen kann.',
+        'htaccess' => [
+            'target' => 'Wirkt in',
+            'targets' => [
+                'laravel' => 'In Exment (Laravel) blockieren',
+                'htaccess' => 'Auch in die .htaccess von Apache schreiben',
+            ],
+            'target_help' => 'In der .htaccess blockiert Apache die Anfragen, bevor PHP läuft, und entlastet so den Server (Exment prüft zusätzlich). Nur die Zeilen zwischen „# BEGIN Exment Country Filter“ und „# END Exment Country Filter“ in public/.htaccess werden geschrieben. Die vorherige Datei wird in storage gesichert; antwortet die Website nach dem Schreiben nicht, wird sie wiederhergestellt. Hinter einem Load Balancer braucht Apache mod_remoteip.',
+            'not_apache' => 'Dieser Server ist kein Apache, daher kann nichts in die .htaccess geschrieben werden (Exment blockiert die Anfragen).',
+            'cannot_say' => 'In die .htaccess kann nur geschrieben werden, wenn „Wo blockiert wird“ auf „Seiten, Anmeldung und API“ steht und „Auch IP-Adressen mit unbekanntem Land zulassen“ aus ist. Mit diesen Einstellungen blockiert nur Exment die Anfragen.',
+            'last' => 'Zuletzt geschrieben: :at (:lines Zeilen)',
+            'messages' => [
+                'written' => 'geschrieben',
+                'removed' => 'entfernt',
+                'same' => 'keine Änderung',
+                'not_writable' => 'die .htaccess kann nicht geschrieben werden (Exment blockiert die Anfragen)',
+                'not_taken' => 'der Server hat Require in der .htaccess nicht angenommen, daher wurde sie wiederhergestellt (AllowOverride prüfen; Exment blockiert die Anfragen)',
+                'too_many' => 'Die IP-Bereiche der zugelassenen Länder sind zu viele (:blocks, höchstens :max). .htaccess wird bei jeder Anfrage gelesen, daher wird nichts geschrieben; Exment blockiert.',
+            ],
+        ],
     ],
 ];

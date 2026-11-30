@@ -724,6 +724,10 @@ return [
         'disabled' => env('EXMENT_COUNTRY_FILTER_DISABLED', false),
         'data_path' => env('EXMENT_GEOIP_DATA_PATH'),
         'auto_update' => env('EXMENT_GEOIP_AUTO_UPDATE', true),
+        // the .htaccess the lines are written in (stage 2): public/.htaccess when empty
+        'htaccess_path' => env('EXMENT_COUNTRY_FILTER_HTACCESS_PATH'),
+        // the blocks written in .htaccess at most (Apache reads it at every request); more: Laravel alone
+        'htaccess_max' => env('EXMENT_COUNTRY_FILTER_HTACCESS_MAX', 5000),
     ],
 
     /*
