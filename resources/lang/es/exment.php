@@ -5616,6 +5616,8 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'db_maintenance_help' => 'En la página de ajuste: el tamaño y el espacio libre de las tablas, la fecha de sus estadísticas y los índices de búsqueda sin uso; actualizar estadísticas y compactar una tabla (devolver al disco el espacio de las filas eliminadas). La compactación solo se ejecuta cuando un administrador del sistema la pulsa o a la hora que fije. Solo para administradores del sistema.',
             'sales' => 'Ventas (CRM / SFA)',
             'sales_help' => 'Tablas de clientes, contactos de clientes, oportunidades, presupuestos (con líneas), contratos y actividades; un kanban de las oportunidades por etapa con la suma de los importes previstos; un panel de ventas; el menú «Ventas y clientes»; un aviso 30 días antes del fin de un contrato; y el grupo de roles «Ventas».',
+            'invoice_schedule' => 'Programas de facturas',
+            'invoice_schedule_help' => 'Crea las facturas mensuales como borradores a partir de los programas de facturas del paquete de ventas en el proceso nocturno y avisa a quien creó el programa. Solo se envían cuando alguien pulsa Enviar. Active también el paquete de ventas.',
         ],
         'message_not_used_user' => 'Si lo necesita, póngase en contacto con su administrador.',
         'open_feature' => 'Abrir Gestión de funciones',
@@ -6792,6 +6794,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'schedule' => 'Tareas periódicas (notificaciones, copia de seguridad automática, limpieza de registros, ...)',
             'safetywatch' => 'Confirmación de seguridad: vigilar la información de terremotos',
             'file_server_purge' => 'Archivos compartidos: vaciar la papelera',
+            'invoice_schedule' => 'Ventas: programas de facturas',
             'meili_reconcile' => 'Búsqueda de texto completo: reparar el índice',
             'maintenance_tick' => 'Modo de mantenimiento: inicio y fin previstos',
             'log_maintenance' => 'Registros: eliminar los antiguos',
@@ -7058,6 +7061,11 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         ],
     ],
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
+    // the invoices made every month of the sales pack (Services\Sales\InvoiceSchedules, ISS02990)
+    'sales_schedule' => [
+        'made_subject' => 'Se creó una factura: :name',
+        'made_body' => "El programa \":name\" creó la factura del :date como borrador. Revísela y luego envíela.\n:url",
+    ],
     'document_layout' => [
         'feature_off' => 'Los diseños de documentos no se usan. Actívelos en la gestión de funciones.',
         'render' => [

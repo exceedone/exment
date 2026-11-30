@@ -5616,6 +5616,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'db_maintenance_help' => 'Auf der Tuning-Seite: Größe und freier Platz der Tabellen, Datum ihrer Statistiken und ungenutzte Suchindizes; Statistiken aktualisieren und eine Tabelle komprimieren (den Platz gelöschter Zeilen an die Festplatte zurückgeben). Das Komprimieren läuft nur, wenn ein Systemadministrator klickt, oder zur festgelegten Stunde. Nur für Systemadministratoren.',
             'sales' => 'Vertrieb (CRM / SFA)',
             'sales_help' => 'Tabellen für Kunden, Ansprechpartner, Verkaufschancen, Angebote (mit Positionen), Verträge und Aktivitäten; ein Kanban der Verkaufschancen nach Phase mit den Summen der erwarteten Beträge; ein Vertriebs-Dashboard; das Menü „Vertrieb & Kunden“; ein Hinweis 30 Tage vor dem Ende eines Vertrags; und die Rollengruppe „Vertrieb“.',
+            'invoice_schedule' => 'Rechnungspläne',
+            'invoice_schedule_help' => 'Erstellt die monatlichen Rechnungen als Entwürfe aus den Rechnungsplänen des Vertriebspakets im nächtlichen Job und benachrichtigt den Ersteller des Plans. Gesendet wird nur, wenn jemand auf Senden drückt. Aktivieren Sie auch das Vertriebspaket.',
         ],
         'message_not_used_user' => 'Wenn Sie diese Funktion benötigen, wenden Sie sich bitte an Ihren Administrator.',
         'open_feature' => 'Funktionsverwaltung öffnen',
@@ -6792,6 +6794,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'schedule' => 'Regelmäßige Aufgaben (Benachrichtigungen, automatische Sicherung, Bereinigung der Logs, ...)',
             'safetywatch' => 'Sicherheitsabfrage: Erdbebeninformationen beobachten',
             'file_server_purge' => 'Dateifreigabe: Papierkorb leeren',
+            'invoice_schedule' => 'Vertrieb: Rechnungspläne',
             'meili_reconcile' => 'Volltextsuche: Index reparieren',
             'maintenance_tick' => 'Wartungsmodus: geplanter Beginn und geplantes Ende',
             'log_maintenance' => 'Protokolle: alte löschen',
@@ -7058,6 +7061,11 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
     ],
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
+    // the invoices made every month of the sales pack (Services\Sales\InvoiceSchedules, ISS02990)
+    'sales_schedule' => [
+        'made_subject' => 'Eine Rechnung wurde erstellt: :name',
+        'made_body' => "Der Plan „:name“ hat die Rechnung vom :date als Entwurf erstellt. Prüfen und dann senden.\n:url",
+    ],
     'document_layout' => [
         'feature_off' => 'Die Dokumentlayouts werden nicht verwendet. Schalten Sie sie in der Funktionsverwaltung ein.',
         'render' => [

@@ -5641,6 +5641,8 @@ If it was not you, change your password and tell the administrators.",
             'trash_help' => 'Shows the deleted data of all the tables on one page, to restore it or delete it for good. For the users who may see the deleted data of a table.',
             'sales' => 'Sales (CRM / SFA)',
             'sales_help' => 'Tables of customers, customer contacts, deals, quotes (with lines), contracts and activities; a kanban of the deals by stage with the sums of the expected amounts; a sales dashboard; the menu "Sales & customers"; a notice 30 days before a contract ends; and the role group "Sales".',
+            'invoice_schedule' => 'Invoice schedules',
+            'invoice_schedule_help' => 'Makes the monthly invoices as drafts from the invoice schedules of the sales pack in the nightly job, and tells who made the schedule. They are sent only when someone presses Send. Turn on the sales pack too.',
         ],
         'message_not_used_user' => 'If you need it, please contact your administrator.',
         'open_feature' => 'Open Feature Management',
@@ -6820,6 +6822,7 @@ If it was not you, change your password and tell the administrators.",
             'schedule' => 'Regular jobs (notifications, automatic backup, cleaning the logs, ...)',
             'safetywatch' => 'Safety check: watch the earthquake information',
             'file_server_purge' => 'File sharing: empty the trash',
+            'invoice_schedule' => 'Sales: invoice schedules',
             'meili_reconcile' => 'Full-text search: repair the index',
             'maintenance_tick' => 'Maintenance mode: the planned start and end',
             'log_maintenance' => 'Logs: delete the old ones',
@@ -7087,6 +7090,11 @@ If it was not you, change your password and tell the administrators.",
         ],
     ],
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
+    // the invoices made every month of the sales pack (Services\Sales\InvoiceSchedules, ISS02990)
+    'sales_schedule' => [
+        'made_subject' => 'An invoice was made: :name',
+        'made_body' => "The schedule \":name\" made the invoice of :date as a draft. Check it, then send it.\n:url",
+    ],
     'document_layout' => [
         'feature_off' => 'The document layouts are not used. Turn them on in Feature management.',
         'render' => [

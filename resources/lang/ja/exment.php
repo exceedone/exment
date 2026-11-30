@@ -5640,6 +5640,8 @@ IPアドレス: :ip
             'trash_help' => '削除したデータを、すべてのテーブルについて 1 つの画面に出します。元に戻すことも、完全に削除することもできます。各テーブルの削除済みデータを見られるユーザーが使えます。',
             'sales' => '営業（CRM・SFA）',
             'sales_help' => '顧客・顧客の担当者・案件・見積（明細）・契約・活動の記録のテーブルと、段階ごとの案件のかんばん（見込み金額の合計つき）、営業のダッシュボード、「営業・顧客」のメニュー、契約の終了日の 30 日前のお知らせ、役割グループ「営業」です。',
+            'invoice_schedule' => '請求書の自動作成',
+            'invoice_schedule_help' => '営業パックの「請求書の自動作成」の予約から、毎月の請求書を毎晩の処理で下書きとして作り、予約を作った人に知らせます。送るのは人が押したときだけです。営業パックも使う設定にしてください。',
         ],
         'message_not_used_user' => '使いたいときは、管理者にお問い合わせください。',
         'open_feature' => '機能の管理を開く',
@@ -6819,6 +6821,7 @@ IPアドレス: :ip
             'schedule' => '定期の処理（通知・自動バックアップ・ログの整理など）',
             'safetywatch' => '安否確認：地震の情報を見る',
             'file_server_purge' => 'ファイル共有：ごみ箱を空にする',
+            'invoice_schedule' => '売上：請求書の自動作成',
             'meili_reconcile' => '全文検索：索引を直す',
             'maintenance_tick' => 'メンテナンスモード：予定の開始と終了',
             'log_maintenance' => 'ログ：古いものを消す',
@@ -7086,6 +7089,11 @@ IPアドレス: :ip
         ],
     ],
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
+    // the invoices made every month of the sales pack (Services\Sales\InvoiceSchedules, ISS02990)
+    'sales_schedule' => [
+        'made_subject' => '請求書を自動で作りました：:name',
+        'made_body' => "予約「:name」から、請求日 :date の請求書を下書きで作りました。確かめてから送ってください。\n:url",
+    ],
     'document_layout' => [
         'feature_off' => '「帳票のレイアウト」を使っていません。機能の管理で使うにしてください。',
         'render' => [

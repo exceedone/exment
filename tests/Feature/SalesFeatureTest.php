@@ -36,7 +36,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class SalesFeatureTest extends FeatureTestBase
 {
-    protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity', 'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'];
+    protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity', 'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail', 'sales_invoice_schedule', 'sales_invoice_schedule_detail'];
     protected const KANBAN = '5a1e5c0a7b3d4e2f9a01';
     protected const DASHBOARD = 'exment_sales_dashboard';
     protected const MONTHLY = '5a1e5c0a7b3d4e2f9a02';
@@ -288,14 +288,14 @@ class SalesFeatureTest extends FeatureTestBase
         $notify = Notify::query()->where('suuid', static::NOTIFY)->firstOrFail();
         $this->assertSame(strval(CustomTable::getEloquent('sales_contract')->id), strval($notify->target_id));
         $group = RoleGroup::query()->where('role_group_name', 'sales_member_group')->firstOrFail();
-        $this->assertSame(15, RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
+        $this->assertSame(17, RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
     }
 
     public function testInstallingAgainMakesNothingTwiceAndKeepsTheChanges(): void
     {
         $this->postUse(true);
         $first = $this->counts();
-        $this->assertSame(15, $first['tables']);
+        $this->assertSame(17, $first['tables']);
 
         // what the site changes after the install
         $customer = CustomTable::getEloquent('sales_customer');
@@ -321,7 +321,7 @@ class SalesFeatureTest extends FeatureTestBase
 
         // off and on again (installs again), and once more directly
         $this->postUse(false);
-        $this->assertSame(15, $this->counts()['tables'], 'turning it off removes nothing');
+        $this->assertSame(17, $this->counts()['tables'], 'turning it off removes nothing');
         $this->postUse(true);
         FeaturePacks::install(Features::SALES);
         System::clearCache();
@@ -556,7 +556,7 @@ class SalesFeatureTest extends FeatureTestBase
         CustomTable::getEloquent('sales_activity')->delete();
         RoleGroupPermission::query()->where('role_group_id', $group->id)->whereNotIn('role_group_target_id', CustomTable::query()->pluck('id'))->delete();
         System::clearCache();
-        $this->assertSame(14, RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
+        $this->assertSame(16, RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
 
         FeaturePacks::install(Features::SALES);
         System::clearCache();
@@ -592,7 +592,7 @@ class SalesFeatureTest extends FeatureTestBase
         System::clearCache();
         Features::reset();
         $this->assertTrue(Features::enabled(Features::SALES));
-        $this->assertSame(15, $this->counts()['tables']);
+        $this->assertSame(17, $this->counts()['tables']);
         $this->assertSame(1, $this->counts()['dashboards']);
     }
 
@@ -727,7 +727,7 @@ class SalesFeatureTest extends FeatureTestBase
 
         $this->postUse(true);
         $this->assertFalse(FeaturePacks::incomplete(Features::SALES));
-        $this->assertSame(15, $this->counts()['tables']);
+        $this->assertSame(17, $this->counts()['tables']);
         $this->assertSame(1, $this->counts()['dashboards']);
         $html = (string) $this->get(admin_url('feature'))->assertOk()->getContent();
         $this->assertStringNotContainsString(e(exmtrans('feature.pack_incomplete')), $html);
