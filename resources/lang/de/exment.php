@@ -4591,6 +4591,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'menu' => 'Menü',
             'template' => 'Vorlage',
             'cell_style_preset' => 'Darstellungsvorlagen',
+            'document_layout' => 'Dokumentlayouts',
+            'document_issuer' => 'Aussteller der Belege',
             'trash' => 'Papierkorb',
             'backup' => 'Sicherung',
             'loginuser' => 'Login-Benutzer',
@@ -7149,7 +7151,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'seal_role_groups' => 'Rollengruppen, die den Stempel verwenden dürfen',
             'help_seal_role_groups' => 'Die Rollengruppen, die Belege mit Stempel erstellen können. Keine: nur Systemadministratoren.',
             'payment_term' => 'Zahlungsbedingung',
-            'help_payment_term' => 'Das Fälligkeitsdatum einer ohne Fälligkeit gespeicherten Rechnung, ab dem Rechnungsdatum (die Bedingungen je Kunde folgen später).',
+            'help_payment_term' => 'Das Fälligkeitsdatum einer ohne Fälligkeit gespeicherten Rechnung, ab dem Rechnungsdatum. Hat der Kunde eigene Zahlungsbedingungen und einen Abschlusstag, gelten diese zuerst.',
             'payment_terms' => [
                 'next_month_end' => 'Ende des Folgemonats',
                 'next_next_month_end' => 'Ende des übernächsten Monats',

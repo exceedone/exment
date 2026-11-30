@@ -328,6 +328,9 @@ class Features
         $core[Document\DocumentLayouts::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.document_layout',
             'description' => 'exment::exment.feature.features.document_layout_help',
+            // two rows under the system settings: the layouts and the issuer
+            'menu' => ['document_layout', 'document_issuer'],
+            'manual' => 'document_layout',
             'who' => false,
         ]);
         // the advice is about the server (php.ini, .env): a SaaS keeps it from the tenants
@@ -1155,11 +1158,23 @@ class Features
             return false;
         }
         foreach (static::definitions() as $key => $definition) {
-            if ($definition['menu'] === $menuName) {
+            if (in_array($menuName, static::menusOf($definition), true)) {
                 return !static::allowed($key) || !static::setting($key)['menu'];
             }
         }
         return false;
+    }
+
+    /**
+     * The system menus of a feature (admin_menu.menu_name): one, a list (a feature with more than
+     * one page), or none.
+     *
+     * @param array<string, mixed> $definition
+     * @return array<int, string>
+     */
+    public static function menusOf(array $definition): array
+    {
+        return array_values(array_filter(array_map('strval', (array)($definition['menu'] ?? [])), fn ($menu) => $menu !== ''));
     }
 
     /**
@@ -1168,7 +1183,7 @@ class Features
     public static function forSystemMenu(?string $menuName): ?string
     {
         foreach (static::definitions() as $key => $definition) {
-            if (isset($menuName) && $definition['menu'] === $menuName) {
+            if (isset($menuName) && in_array($menuName, static::menusOf($definition), true)) {
                 return strval($key);
             }
         }

@@ -524,6 +524,15 @@ class Define
             'uri' => 'cell_style_preset',
             'icon' => 'fa-paint-brush',
         ],
+        // the layouts of the documents and their issuer (Document\DocumentLayouts)
+        'document_layout' => [
+            'uri' => 'document_layout',
+            'icon' => 'fa-file-pdf-o',
+        ],
+        'document_issuer' => [
+            'uri' => 'document_issuer',
+            'icon' => 'fa-building',
+        ],
         // the deleted rows of all the tables (ISS00334)
         'trash' => [
             'uri' => 'trash',

@@ -4591,6 +4591,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'menu' => 'Menu',
             'template' => 'Mẫu',
             'cell_style_preset' => 'Mẫu hiển thị thiết lập sẵn',
+            'document_layout' => 'Bố cục chứng từ',
+            'document_issuer' => 'Bên phát hành chứng từ',
             'trash' => 'Thùng rác',
             'backup' => 'Sao lưu',
             'loginuser' => 'Người dùng đăng nhập',
@@ -7149,7 +7151,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'seal_role_groups' => 'Nhóm vai trò được dùng con dấu',
             'help_seal_role_groups' => 'Các nhóm vai trò được tạo chứng từ có con dấu. Không chọn: chỉ quản trị viên hệ thống.',
             'payment_term' => 'Điều kiện thanh toán',
-            'help_payment_term' => 'Hạn thanh toán gán cho hóa đơn được lưu mà chưa có hạn, tính từ ngày hóa đơn (điều kiện theo từng khách hàng sẽ có ở bước sau).',
+            'help_payment_term' => 'Hạn thanh toán gán cho hóa đơn được lưu mà chưa có hạn, tính từ ngày hóa đơn. Khi khách hàng có điều kiện thanh toán và ngày chốt riêng, các điều kiện đó được dùng trước.',
             'payment_terms' => [
                 'next_month_end' => 'Cuối tháng sau',
                 'next_next_month_end' => 'Cuối tháng sau nữa',
