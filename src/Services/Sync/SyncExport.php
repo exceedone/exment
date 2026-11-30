@@ -74,7 +74,11 @@ class SyncExport
         }
     }
 
-    /** The hash of the values sent. */
+    /**
+     * The hash of the values sent.
+     *
+     * @param array<string, mixed> $values
+     */
     public static function hash(array $values): string
     {
         ksort($values);

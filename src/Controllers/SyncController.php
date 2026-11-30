@@ -239,7 +239,7 @@ class SyncController extends AdminControllerBase
      * The export of a record (SyncExport): GET tries it (nothing is sent) and shows what would be
      * sent; POST sends it.
      */
-    public function export(Request $request, Content $content, string $id, string $record)
+    public function export(Request $request, Content $content, string $id, string $record): Content|\Illuminate\Http\RedirectResponse
     {
         static::guard();
         /** @var SyncMapping $mapping */
