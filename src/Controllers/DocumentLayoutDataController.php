@@ -108,7 +108,7 @@ class DocumentLayoutDataController extends Controller
         $id = $request->input('id');
         $values = is_array($values) ? $values : [];
         $children = is_array($children) ? $children : [];
-        $id = is_scalar($id) ? $id : null;
+        $id = is_int($id) || is_string($id) ? $id : null;
         try {
             if ($request->input('format') === 'pdf') {
                 $pdf = UnsavedDocument::pdf($layout, $values, $children, $id);

@@ -99,7 +99,7 @@ class UnsavedDocument
         $model->setValue(static::columnsOf($table, $values));
         $rows = [];
         foreach ($children as $childName => $lines) {
-            $child = is_string($childName) ? CustomTable::getEloquent($childName) : null;
+            $child = CustomTable::getEloquent($childName);
             if (!$child instanceof CustomTable || !is_array($lines) || $child->enableAccess() !== true
                 || CustomRelation::getRelationByParentChild($table, $child, RelationType::ONE_TO_MANY) === null) {
                 continue;
