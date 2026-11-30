@@ -103,6 +103,14 @@ jobs:
         working-directory: docker-exment
         run: make mysql-init
 
+      # the packages exment requires that the lock of exment-boilerplate does not have yet (a new
+      # one, such as sabre/dav for WebDAV, ISS02981): composer adds them; the packages already
+      # locked stay as they are
+      - name: Add the packages exment requires that the lock does not have yet
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php composer update exceedone/exment --no-interaction
+
       # the database accepts the user of the app a little after the container is up (see unittest.yml)
       - name: Wait for the database
         working-directory: docker-exment
