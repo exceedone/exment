@@ -49,6 +49,19 @@ class DocumentRenderer
     /** @var array<string, array<int, DocumentRecord>> the rows of each child table */
     protected array $rows = [];
 
+    /** true while the PDF is made: a seal with "overlap" is drawn over the text, not in the HTML */
+    protected bool $forPdf = false;
+
+    /** the column the blocks are in now: full (the width of the page), left or right (two_columns) */
+    protected string $column = 'full';
+
+    /**
+     * The seals to draw over the text of the row just written (overlap).
+     *
+     * @var array<int, array{content: string, width: int, x: int, y: int, opacity: int, column: string}>
+     */
+    protected array $overlays = [];
+
     protected ?TaxSummary $tax = null;
 
     /**
@@ -86,8 +99,18 @@ class DocumentRenderer
     public static function pdf(array $definition, DocumentContext $context, array $options = []): DocumentPdf
     {
         $renderer = new self($definition, $context);
+        $renderer->forPdf = true;
         $renderer->prepareTax();
-        $html = $renderer->blocks((array)($definition['blocks'] ?? []), true);
+        // the HTML of each top block, and the seals to draw over it
+        $segments = [];
+        foreach ((array)($definition['blocks'] ?? []) as $block) {
+            if (!is_array($block) || ($block['visible'] ?? true) === false) {
+                continue;
+            }
+            $html = $renderer->block($block) . '<div style="font-size:5pt;">&nbsp;</div>';
+            $segments[] = [$html, $renderer->takeOverlays()];
+        }
+        $hasOverlays = array_filter($segments, fn ($segment) => $segment[1] !== []) !== [];
         $fileName = $renderer->fileName();
 
         [$font, $fontFile, $fallback] = static::font(strval($definition['font'] ?? 'embedded'), $options);
@@ -111,7 +134,17 @@ class DocumentRenderer
         }
         $pdf->SetFont($font, '', static::FONT_SIZES['normal'], $fontFile ?? '');
         $pdf->AddPage();
-        $pdf->writeHTML($html, true, false, true, false, '');
+        if (!$hasOverlays) {
+            // as before: the whole document in one piece
+            $pdf->writeHTML(implode('', array_column($segments, 0)), true, false, true, false, '');
+        } else {
+            foreach ($segments as [$html, $overlays]) {
+                $page = $pdf->getPage();
+                $top = $pdf->GetY();
+                $pdf->writeHTML($html, false, false, true, false, '');
+                static::drawOverlays($pdf, $overlays, $page, $top, $margin);
+            }
+        }
         $pdf->lastPage();
 
         $pages = $pdf->getNumPages();
@@ -119,6 +152,47 @@ class DocumentRenderer
             throw new DocumentRenderException('too_many_pages', ['max' => (string)self::MAX_PAGES]);
         }
         return new DocumentPdf(strval($pdf->Output('', 'S')), $pages, $fileName, $font, $fallback);
+    }
+
+    /**
+     * The seals of the blocks drawn since the last call (to draw over their row), and none after.
+     *
+     * @return array<int, array{content: string, width: int, x: int, y: int, opacity: int, column: string}>
+     */
+    protected function takeOverlays(): array
+    {
+        $overlays = $this->overlays;
+        $this->overlays = [];
+        return $overlays;
+    }
+
+    /**
+     * Draw the seals of a row over its text: after the text, a little transparent, on the page
+     * where the row began, from the right edge of their column and the top of the row.
+     *
+     * @param array<int, array{content: string, width: int, x: int, y: int, opacity: int, column: string}> $overlays
+     */
+    protected static function drawOverlays(\TCPDF $pdf, array $overlays, int $page, float $top, int $margin): void
+    {
+        if ($overlays === []) {
+            return;
+        }
+        $lastPage = $pdf->getPage();
+        $x0 = $pdf->GetX();
+        $y0 = $pdf->GetY();
+        $pageWidth = $pdf->getPageWidth();
+        $inner = $pageWidth - 2 * $margin;
+        $pdf->setPage($page);
+        foreach ($overlays as $overlay) {
+            $right = $overlay['column'] === 'left' ? $margin + $inner / 2 : $pageWidth - $margin;
+            $x = $right - $overlay['x'] - $overlay['width'];
+            $y = $top + $overlay['y'];
+            $pdf->setAlpha($overlay['opacity'] / 100);
+            $pdf->Image('@' . $overlay['content'], $x, $y, $overlay['width'], 0, '', '', '', false, 300);
+            $pdf->setAlpha(1);
+        }
+        $pdf->setPage($lastPage);
+        $pdf->SetXY($x0, $y0);
     }
 
     /**
@@ -204,11 +278,15 @@ class DocumentRenderer
                 return $html;
 
             case 'fields':
-                $html = '<table cellpadding="2">';
+                $border = ($block['border'] ?? false) === true;
+                $html = $border ? '<table border="0.5" cellpadding="3">' : '<table cellpadding="2">';
                 foreach ((array)($block['items'] ?? []) as $item) {
                     $value = $this->format($this->resolve(strval($item['value'] ?? '')), $item['format'] ?? null);
-                    $html .= '<tr><td width="35%" style="color:#555555;">' . static::text(strval($item['label'] ?? ''))
-                        . '</td><td width="65%">' . static::text($value) . '</td></tr>';
+                    $html .= $border
+                        ? '<tr><td width="45%" style="background-color:#eeeeee;">' . static::text(strval($item['label'] ?? ''))
+                            . '</td><td width="55%" align="right">' . static::text($value) . '</td></tr>'
+                        : '<tr><td width="35%" style="color:#555555;">' . static::text(strval($item['label'] ?? ''))
+                            . '</td><td width="65%">' . static::text($value) . '</td></tr>';
                 }
                 return $html . '</table>';
 
@@ -229,6 +307,10 @@ class DocumentRenderer
                 $text = isset($block['value'])
                     ? $this->format($this->resolve(strval($block['value'])), null)
                     : strval($block['text'] ?? '');
+                // a note of a value that is empty: nothing, not even its label
+                if (isset($block['value']) && trim($text) === '') {
+                    return '';
+                }
                 $label = strval($block['label'] ?? '');
                 return '<div>' . ($label !== '' ? '<b>' . static::text($label) . '</b><br />' : '') . static::text($text) . '</div>';
 
@@ -237,9 +319,14 @@ class DocumentRenderer
                 return '<div style="font-size:' . $points . 'pt;line-height:1;">&nbsp;</div>';
 
             case 'two_columns':
+                $this->column = 'left';
+                $left = $this->blocks((array)($block['left'] ?? []));
+                $this->column = 'right';
+                $right = $this->blocks((array)($block['right'] ?? []));
+                $this->column = 'full';
                 return '<table cellpadding="0"><tr>'
-                    . '<td width="50%">' . $this->blocks((array)($block['left'] ?? [])) . '</td>'
-                    . '<td width="50%">' . $this->blocks((array)($block['right'] ?? [])) . '</td>'
+                    . '<td width="50%">' . $left . '</td>'
+                    . '<td width="50%">' . $right . '</td>'
                     . '</tr></table>';
         }
         // the schema knows no other block
@@ -292,6 +379,21 @@ class DocumentRenderer
             throw new DocumentRenderException('seal_denied', ['issuer' => $issuer->name]);
         }
         $width = max(5, min(50, intval($block['width_mm'] ?? 20)));
+        if ($this->forPdf && ($block['overlap'] ?? false) === true) {
+            // over the text of the row: drawn after it (pdf()), not in the HTML
+            $content = $this->imageContent($issuer->seal_file_uuid);
+            if ($content !== null) {
+                $this->overlays[] = [
+                    'content' => $content,
+                    'width' => $width,
+                    'x' => max(0, min(100, intval($block['offset_x_mm'] ?? 0))),
+                    'y' => max(0, min(100, intval($block['offset_y_mm'] ?? 0))),
+                    'opacity' => max(20, min(100, intval($block['opacity'] ?? 85))),
+                    'column' => $this->column,
+                ];
+            }
+            return '';
+        }
         $image = $this->image($issuer->seal_file_uuid, $width);
         if ($image === '') {
             return '';
@@ -487,15 +589,24 @@ class DocumentRenderer
      */
     protected function image(?string $uuid, int $widthMm): string
     {
+        $content = $this->imageContent($uuid);
+        return $content === null ? '' : '<img src="@' . base64_encode($content) . '" width="' . $widthMm . 'mm" />';
+    }
+
+    /**
+     * The content of an image of a file of Exment: PNG or JPEG only, MAX_IMAGE_BYTES at most.
+     */
+    protected function imageContent(?string $uuid): ?string
+    {
         $content = $this->context->image($uuid);
         if ($content === null || $content === '' || strlen($content) > self::MAX_IMAGE_BYTES) {
-            return '';
+            return null;
         }
         $info = @getimagesizefromstring($content);
         if ($info === false || !in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG], true)) {
-            return '';
+            return null;
         }
-        return '<img src="@' . base64_encode($content) . '" width="' . $widthMm . 'mm" />';
+        return $content;
     }
 
     protected function loopTable(string $reference): string

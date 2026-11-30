@@ -134,6 +134,29 @@ class DocumentLayoutSchemaTest extends UnitTestBase
         $this->assertTrue(DocumentLayoutSchema::validate(['schema' => 1, 'table' => 'sales_quote', 'blocks' => [['type' => 'title', 'text' => '見積書']]], $this->columns())->ok());
     }
 
+    public function testTheSealOverTheText(): void
+    {
+        $seal = fn (array $keys) => ['schema' => 1, 'table' => 'sales_quote', 'blocks' => [['type' => 'seal'] + $keys]];
+        // not used unless asked
+        $this->assertTrue(DocumentLayoutSchema::validate($seal([]), $this->columns())->ok());
+        $this->assertTrue(DocumentLayoutSchema::validate($seal(['overlap' => true, 'offset_x_mm' => 2, 'offset_y_mm' => 0, 'opacity' => 85, 'width_mm' => 18]), $this->columns())->ok());
+        $this->assertSame([
+            'blocks[0].overlap' => ['type'],
+            'blocks[0].offset_x_mm' => ['range'],
+            'blocks[0].offset_y_mm' => ['type'],
+            'blocks[0].opacity' => ['range'],
+        ], $this->codes($seal(['overlap' => 'yes', 'offset_x_mm' => 101, 'offset_y_mm' => 1.5, 'opacity' => 10])));
+        // only on a seal
+        $this->assertSame(['blocks[0].overlap' => ['unknown_key']], $this->codes(['schema' => 1, 'table' => 'sales_quote', 'blocks' => [['type' => 'title', 'text' => 'X', 'overlap' => true]]]));
+    }
+
+    public function testTheFieldsWithLines(): void
+    {
+        $fields = fn ($border) => ['schema' => 1, 'table' => 'sales_quote', 'blocks' => [['type' => 'fields', 'border' => $border, 'items' => [['label' => 'A', 'value' => '@value.quote_title']]]]];
+        $this->assertTrue(DocumentLayoutSchema::validate($fields(true), $this->columns())->ok());
+        $this->assertSame(['blocks[0].border' => ['type']], $this->codes($fields('yes')));
+    }
+
     public function testEveryBlockTypeIsInTheQuote(): void
     {
         $types = [];
