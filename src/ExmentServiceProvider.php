@@ -758,9 +758,9 @@ class ExmentServiceProvider extends ServiceProvider
 
         // the logs older than they are kept (ISS02839)
         $schedule->command('exment:log-maintenance')->dailyAt('03:40')->withoutOverlapping(60);
-        // the chain of the logs (ISS00150, stage 2): the new rows every 5 minutes, the check at night
+        // the chain of the logs (ISS00150, stage 2): the new rows every 5 minutes, the check at night (after the retention at 03:40 deletes, outside 04:00-05:00)
         $schedule->command('exment:log-seal')->everyFiveMinutes()->withoutOverlapping(30);
-        $schedule->command('exment:log-verify')->dailyAt('04:20')->withoutOverlapping(120);
+        $schedule->command('exment:log-verify')->dailyAt('05:10')->withoutOverlapping(120);
 
         // the deleted data past the days of its table: archived, then deleted for good (ISS00147)
         $schedule->command('exment:trash-purge')->dailyAt('03:50')->withoutOverlapping(120);
