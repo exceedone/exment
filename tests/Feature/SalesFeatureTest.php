@@ -490,6 +490,16 @@ class SalesFeatureTest extends FeatureTestBase
                 $this->assertStringContainsString($text, $html);
             }
             $this->assertStringStartsWith('%PDF-', DocumentPrinter::pdf($layout, $record)->content);
+
+            // the summary of the mail and of the page where it is received: the amounts of the PDF
+            $summary = DocumentPrinter::summary($layout, $record);
+            $values = array_column($summary['rows'], 'value');
+            fwrite(STDERR, 'SUMMARY ' . json_encode($summary, JSON_UNESCAPED_UNICODE) . "
+");
+            foreach (['¥58,499', '¥53,240', '¥5,259'] as $amount) {
+                $this->assertContains($amount, $values, $amount);
+                $this->assertStringContainsString($amount, $html);
+            }
         } finally {
             DocumentLayout::query()->delete();
             DocumentIssuer::query()->delete();
