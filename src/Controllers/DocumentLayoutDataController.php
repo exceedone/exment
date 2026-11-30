@@ -6,8 +6,11 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\DocumentLayout;
 use Exceedone\Exment\Services\Document\DocumentIssues;
+use Exceedone\Exment\Services\Document\DocumentLayouts;
 use Exceedone\Exment\Services\Document\DocumentPrinter;
 use Exceedone\Exment\Services\Document\DocumentRenderException;
+use Exceedone\Exment\Services\Document\UnsavedDocument;
+use Exceedone\Exment\Services\Features;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Symfony\Component\HttpFoundation\Response;
@@ -81,6 +84,49 @@ class DocumentLayoutDataController extends Controller
     }
 
     /**
+     * The preview of a record not saved yet (the screen where a document is written): POST
+     * data/{table}/document_preview/{layout} with values (the columns of the record), children
+     * ([child table => [lines]]), id (the record, when it is saved already) and format (html: the
+     * HTML as JSON, for a sandboxed frame; pdf: the PDF). Nothing is saved (UnsavedDocument).
+     *
+     * @param string $tableKey
+     * @param string $layoutUuid
+     */
+    public function unsaved(Request $request, $tableKey, $layoutUuid): Response
+    {
+        if (!DocumentLayouts::enabled()) {
+            return Features::deny(DocumentLayouts::FEATURE);
+        }
+        $table = CustomTable::getEloquent($tableKey);
+        $layout = $table instanceof CustomTable && is_uuid($layoutUuid)
+            ? DocumentLayout::query()->where('uuid', $layoutUuid)->where('custom_table_id', $table->id)->first() : null;
+        if (!$layout instanceof DocumentLayout) {
+            return response()->json(['result' => false, 'message' => exmtrans('common.message.notfound')], 404);
+        }
+        $values = $request->input('values');
+        $children = $request->input('children');
+        $id = $request->input('id');
+        $values = is_array($values) ? $values : [];
+        $children = is_array($children) ? $children : [];
+        $id = is_int($id) || is_string($id) ? $id : null;
+        try {
+            if ($request->input('format') === 'pdf') {
+                $pdf = UnsavedDocument::pdf($layout, $values, $children, $id);
+                return response($pdf->content, 200, [
+                    'Content-Type' => 'application/pdf',
+                    'Content-Disposition' => static::disposition('inline', $pdf->fileName),
+                    'Cache-Control' => 'no-store',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]);
+            }
+            $html = UnsavedDocument::html($layout, $values, $children, $id);
+        } catch (DocumentRenderException $e) {
+            return response()->json(['result' => false, 'message' => $e->getMessage()], $e->isDenied() ? 403 : 422);
+        }
+        return response()->json(['result' => true, 'html' => $html], 200, ['Cache-Control' => 'no-store']);
+    }
+
+    /**
      * The layout and the record, or the response of "not found".
      *
      * @param mixed $id
@@ -88,8 +134,8 @@ class DocumentLayoutDataController extends Controller
      */
     protected static function find(string $tableKey, $id, string $layoutUuid)
     {
-        if (!\Exceedone\Exment\Services\Document\DocumentLayouts::enabled()) {
-            return \Exceedone\Exment\Services\Features::deny(\Exceedone\Exment\Services\Document\DocumentLayouts::FEATURE);
+        if (!DocumentLayouts::enabled()) {
+            return Features::deny(DocumentLayouts::FEATURE);
         }
         $notFound = response(strval(exmtrans('common.message.notfound')), 404, ['Content-Type' => 'text/plain; charset=UTF-8']);
         $table = CustomTable::getEloquent($tableKey);
