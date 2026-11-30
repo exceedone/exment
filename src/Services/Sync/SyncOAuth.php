@@ -32,6 +32,11 @@ interface SyncOAuth
      * The code the service sent back, exchanged for the tokens, kept as secrets of the connection
      * ($connection->setSecret; the caller saves the connection). Null when it worked, else what to
      * tell the person (never a secret).
+     *
+     * The rule: the tokens (access, refresh, an id token...) are kept only with setSecret
+     * (encrypted, SyncSecrets), never in $connection->settings. The settings hold what may be shown;
+     * the data sync keeps there only SyncController::OAUTH_SETTINGS (when it connected, the scopes)
+     * and drops any other "oauth_" key, and any key that names a token or a secret.
      */
     public function oauthExchange(SyncConnection $connection, string $code, string $redirectUri): ?string;
 }
