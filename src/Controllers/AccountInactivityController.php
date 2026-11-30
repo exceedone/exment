@@ -25,7 +25,8 @@ class AccountInactivityController extends AdminControllerBase
     protected static function guard(): void
     {
         $user = \Exment::user();
-        if (!isset($user) || !$user->isAdministrator() || !AccountInactivity::enabled()) {
+        // the system administrators: the setting, and the role groups with "system" (who count for the last one)
+        if (!($user instanceof LoginUser) || !AccountSuspensions::isAdministratorLogin($user) || !AccountInactivity::enabled()) {
             abort(403);
         }
     }

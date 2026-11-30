@@ -3,13 +3,12 @@
 namespace Exceedone\Exment\Services;
 
 use Carbon\Carbon;
+use Exceedone\Exment\Enums\JoinedOrgFilterType;
 use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Enums\RoleType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\AccountStatusLog;
-use Exceedone\Exment\Model\CustomRelation;
-use Exceedone\Exment\Model\RoleGroupPermission;
-use Exceedone\Exment\Model\RoleGroupUserOrganization;
+use Exceedone\Exment\Model\RoleGroup;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Guest\GuestPolicy;
@@ -76,6 +75,28 @@ class AccountSuspensions
     }
 
     /**
+     * Whether a login is a system administrator for the pages: in the setting of the system
+     * administrators, or given the permission "system" by a role group (the pages of the
+     * settings open to both: Auth\Permission). Both may bring a stopped account back, so both
+     * count for the last one (administratorIds).
+     */
+    public static function isAdministratorLogin(LoginUser $login): bool
+    {
+        if ($login->isAdministrator()) {
+            return true;
+        }
+        if (GuestPolicy::is($login)) {
+            return false;
+        }
+        foreach ($login->allPermissions() as $permission) {
+            if (strval($permission->getRoleType()) === RoleType::SYSTEM && array_key_exists(Permission::SYSTEM, (array)$permission->getPermissionDetails())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * The people with the permission of the system administrators: the setting of the system
      * administrators, and the members of the role groups with the permission "system" (the users,
      * and the users of the organizations in them).
@@ -85,22 +106,29 @@ class AccountSuspensions
     public static function administratorIds(): array
     {
         $ids = array_map('intval', (array)(System::system_admin_users() ?? []));
-        $groups = RoleGroupPermission::query()->where('role_group_permission_type', RoleType::SYSTEM)->get()
-            ->filter(function ($permission) {
-                $keys = $permission->permissions;
-                $keys = is_array($keys) ? $keys : [];
-                return in_array(Permission::SYSTEM, $keys, true) || array_key_exists(Permission::SYSTEM, $keys);
-            })->pluck('role_group_id')->unique()->values()->all();
-        if (count($groups) > 0) {
-            $members = RoleGroupUserOrganization::query()->whereIn('role_group_id', $groups)->get();
-            foreach ($members->where('role_group_user_org_type', SystemTableName::USER) as $member) {
-                $ids[] = intval($member->role_group_target_id);
+        // the same rule as the permissions of a request (and the IT audit report): the role groups
+        // of the user and of the organizations around the user's (the site's setting of how the
+        // organizations join, so a group given to an upper organization reaches the ones under it)
+        $permissionOn = boolval(System::permission_available());
+        $enum = JoinedOrgFilterType::getEnum(System::org_joined_type_role_group(), JoinedOrgFilterType::ALL);
+        $people = LoginUser::query()->distinct()->pluck('base_user_id')->map(fn ($id) => intval($id))->filter()->all();
+        foreach ($people as $userId) {
+            if (in_array($userId, $ids, true)) {
+                continue;
             }
-            $orgs = $members->where('role_group_user_org_type', SystemTableName::ORGANIZATION)->pluck('role_group_target_id')->map(fn ($id) => intval($id))->all();
-            if (count($orgs) > 0) {
-                $pivot = CustomRelation::getRelationNameByTables(SystemTableName::ORGANIZATION, SystemTableName::USER);
-                foreach (DB::table($pivot)->whereIn('parent_id', $orgs)->pluck('child_id') as $id) {
-                    $ids[] = intval($id);
+            if (!$permissionOn) {
+                // without the permissions, every user may do everything
+                $ids[] = $userId;
+                continue;
+            }
+            $orgIds = AuthUserOrgHelper::getOrganizationIdsForQuery($enum, $userId);
+            foreach (RoleGroup::getHasPermissionRoleGroup($userId, $orgIds) as $group) {
+                foreach ($group->role_group_permissions as $permission) {
+                    if (strval($permission->role_group_permission_type) === RoleType::SYSTEM
+                        && in_array(Permission::SYSTEM, (array)($permission->permissions ?? []), true)) {
+                        $ids[] = $userId;
+                        continue 3;
+                    }
                 }
             }
         }

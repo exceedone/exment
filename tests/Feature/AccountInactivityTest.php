@@ -175,6 +175,57 @@ class AccountInactivityTest extends FeatureTestBase
         }
     }
 
+    public function testAGroupGivenToAnUpperOrganizationMakesAnAdministratorBelow(): void
+    {
+        $adminId = intval($this->admin()->base_user_id);
+        $user = $this->user1();
+        System::system_admin_users([$adminId]);
+        System::org_joined_type_role_group(\Exceedone\Exment\Enums\JoinedOrgFilterType::ALL);
+        System::clearCache();
+        // an upper organization and one under it; user1 is in the lower one only
+        $orgModel = getModelName(\Exceedone\Exment\Enums\SystemTableName::ORGANIZATION);
+        $ids = [];
+        foreach (['upper', 'lower'] as $name) {
+            $org = new $orgModel();
+            $org->setValue(['organization_code' => 'iss00151_' . $name . uniqid(), 'organization_name' => 'iss00151 ' . $name]);
+            $org->save();
+            $ids[$name] = intval($org->id);
+        }
+        \DB::table(getDBTableName(\Exceedone\Exment\Enums\SystemTableName::ORGANIZATION))->where('id', $ids['lower'])
+            ->update(['value->parent_organization' => strval($ids['upper'])]);
+        $pivot = \Exceedone\Exment\Model\CustomRelation::getRelationNameByTables(\Exceedone\Exment\Enums\SystemTableName::ORGANIZATION, \Exceedone\Exment\Enums\SystemTableName::USER);
+        \DB::table($pivot)->where('child_id', $user->base_user_id)->delete();
+        \DB::table($pivot)->insert(['parent_id' => $ids['lower'], 'child_id' => $user->base_user_id]);
+        // the permission of the system given to the upper organization
+        $group = new \Exceedone\Exment\Model\RoleGroup();
+        $group->role_group_name = 'upper_admins_' . uniqid();
+        $group->role_group_view_name = 'Upper administrators';
+        $group->save();
+        $permission = new \Exceedone\Exment\Model\RoleGroupPermission();
+        $permission->role_group_id = $group->id;
+        $permission->role_group_permission_type = \Exceedone\Exment\Enums\RoleType::SYSTEM;
+        $permission->role_group_target_id = null;
+        $permission->permissions = [\Exceedone\Exment\Enums\Permission::SYSTEM];
+        $permission->save();
+        $member = new \Exceedone\Exment\Model\RoleGroupUserOrganization();
+        $member->role_group_id = $group->id;
+        $member->role_group_user_org_type = \Exceedone\Exment\Enums\SystemTableName::ORGANIZATION;
+        $member->role_group_target_id = $ids['upper'];
+        $member->save();
+        System::clearCache();
+        System::clearRequestSession();
+
+        // user1 is an administrator through the upper organization: the setting's one is not the last
+        $this->assertContains(intval($user->base_user_id), AccountSuspensions::administratorIds());
+        $this->assertFalse(AccountSuspensions::isLastAdministrator($adminId));
+        // the same rule as the pages of the settings: and so user1 may bring a stopped account back
+        $this->be($user->refresh());
+        System::clearRequestSession();
+        $this->assertTrue(AccountSuspensions::isAdministratorLogin(LoginUser::findOrFail($user->id)));
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->get(admin_url('account_inactivity'))->assertOk();
+        $this->flushHeaders();
+    }
+
     public function testTheNightTellsFirstThenStops(): void
     {
         System::account_inactivity(['warn_days' => 30, 'stop_days' => 10, 'exclude_admins' => true, 'exclude_api' => true]);
