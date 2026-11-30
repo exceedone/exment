@@ -6113,6 +6113,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'already_guest' => 'Este usuario ya es invitado.',
             'not_guest' => 'Este usuario no es invitado.',
             'not_yourself' => 'No puede convertirse a sí mismo en invitado.',
+            'admin_first' => 'Un administrador del sistema no puede convertirse en invitado. Quítelo primero de los administradores del sistema en la configuración del sistema.',
             'reason_required' => 'Introduzca el motivo.',
             'kinds' => [
                 'role_groups' => 'Grupos de roles',

@@ -6141,6 +6141,7 @@ If it was not you, change your password and tell the administrators.",
             'already_guest' => 'This user is already a guest.',
             'not_guest' => 'This user is not a guest.',
             'not_yourself' => 'You cannot make yourself a guest.',
+            'admin_first' => 'A system administrator cannot be made a guest. Take them out of the system administrators in the system settings first.',
             'reason_required' => 'Enter the reason.',
             'kinds' => [
                 'role_groups' => 'Role groups',

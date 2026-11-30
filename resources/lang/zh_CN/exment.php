@@ -6113,6 +6113,7 @@ IP 地址: :ip
             'already_guest' => '此用户已经是访客。',
             'not_guest' => '此用户不是访客。',
             'not_yourself' => '不能将自己设为访客。',
+            'admin_first' => '不能将系统管理员设为访客。请先在系统设置中将其从系统管理员中移除。',
             'reason_required' => '请输入理由。',
             'kinds' => [
                 'role_groups' => '角色组',

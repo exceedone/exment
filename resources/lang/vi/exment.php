@@ -6113,6 +6113,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'already_guest' => 'Người dùng này đã là khách.',
             'not_guest' => 'Người dùng này không phải là khách.',
             'not_yourself' => 'Không thể tự chuyển mình thành khách.',
+            'admin_first' => 'Không thể chuyển quản trị viên hệ thống thành khách. Hãy gỡ họ khỏi quản trị viên hệ thống trong cài đặt hệ thống trước.',
             'reason_required' => 'Hãy nhập lý do.',
             'kinds' => [
                 'role_groups' => 'Nhóm vai trò',
