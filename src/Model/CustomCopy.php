@@ -446,5 +446,37 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
         static::deleting(function ($model) {
             $model->deletingChildren();
         });
+        static::saving(function ($model) {
+            $model->forgetOldLabels();
+        });
+    }
+
+    /**
+     * When the label is changed (the settings of the copy), its labels in the other languages
+     * were for the old one: they are removed, so every language shows the new label (as a name
+     * changed on a settings page, NameLocales: the stored one is shown when there is none).
+     */
+    protected function forgetOldLabels(): void
+    {
+        if (!$this->exists) {
+            return;
+        }
+        $old = $this->getOriginal('options');
+        $old = is_string($old) ? json_decode($old, true) : $old;
+        $new = $this->options;
+        if (!is_array($new)) {
+            return;
+        }
+        $before = is_array($old) ? array_get($old, 'label') : null;
+        if (strval($before) === strval(array_get($new, 'label'))) {
+            return;
+        }
+        // those given with the new label (a template imported again) are kept
+        $prefix = 'label_locale_';
+        $old = is_array($old) ? $old : [];
+        $kept = array_filter($new, fn ($value, $key) => !str_starts_with(strval($key), $prefix) || ($old[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH);
+        if (count($kept) !== count($new)) {
+            $this->options = $kept;
+        }
     }
 }

@@ -229,6 +229,36 @@ class SalesConversionsTest extends FeatureTestBase
         }
     }
 
+    public function testALabelChangedOnTheSettingsIsShownInEveryLanguage(): void
+    {
+        $toReceipt = $this->copy('sales_invoice', 'sales_receipt');
+        $this->assertNotNull($toReceipt->getOption('label_locale_vi'));
+        // the administrator changes the label: the old labels of the other languages go
+        $toReceipt->setOption('label', '領収証を発行');
+        $toReceipt->save();
+        $toReceipt->refresh();
+        $this->assertNull($toReceipt->getOption('label_locale_vi'));
+        $this->assertNull($toReceipt->getOption('label_locale_en'));
+        try {
+            \App::setLocale('vi');
+            NameLocales::reset();
+            $this->assertSame('領収証を発行', $toReceipt->label());
+        } finally {
+            \App::setLocale('ja');
+            NameLocales::reset();
+        }
+
+        // a new label given with its languages (a template imported again) keeps them
+        $toReceipt->setOption('label', 'Receipt');
+        $toReceipt->setOption('label_locale_vi', 'Biên nhận');
+        $toReceipt->save();
+        $this->assertSame('Biên nhận', $toReceipt->refresh()->getOption('label_locale_vi'));
+        // saving something else keeps them
+        $toReceipt->setOption('showing_type', $toReceipt->getOption('showing_type'));
+        $toReceipt->save();
+        $this->assertSame('Biên nhận', $toReceipt->refresh()->getOption('label_locale_vi'));
+    }
+
     public function testASiteImportedBeforeGetsTheLabels(): void
     {
         $toReceipt = $this->copy('sales_invoice', 'sales_receipt');
