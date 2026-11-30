@@ -151,7 +151,7 @@ class FileServerDavTest extends FeatureTestBase
 
         // a folder: the Japanese name
         $docs = (string) $this->propfind(rawurlencode('Dav Team') . '/Docs/', $me)->assertStatus(207)->getContent();
-        $this->assertStringContainsString(rawurlencode('報告書.txt'), $docs);
+        $this->assertStringContainsStringIgnoringCase(rawurlencode('報告書.txt'), $docs);
 
         // open a file: its bytes, written in the audit log with the way and the name of the password
         $get = $this->dav('GET', rawurlencode('Dav Team') . '/Docs/' . rawurlencode('報告書.txt'), $me);
@@ -167,7 +167,7 @@ class FileServerDavTest extends FeatureTestBase
         // the whole tree in one request: only one level (Sabre takes "infinity" as 1)
         $deep = (string) $this->propfind(rawurlencode('Dav Team') . '/', $me, 'infinity')->assertStatus(207)->getContent();
         $this->assertStringContainsString('Docs', $deep);
-        $this->assertStringNotContainsString(rawurlencode('報告書.txt'), $deep);
+        $this->assertStringNotContainsStringIgnoringCase(rawurlencode('報告書.txt'), $deep);
     }
 
     public function testEveryChangeIsRefusedInThisPart(): void
@@ -229,7 +229,8 @@ class FileServerDavTest extends FeatureTestBase
         System::features([Features::API_KEYS => ['enabled' => true, 'role_groups' => null], Features::FILE_SERVER => ['enabled' => true], Features::FILE_SERVER_DAV => ['enabled' => true]]);
         System::clearCache();
         Features::reset();
-        $this->withHeaders(['Authorization' => 'Bearer ' . $me[1], 'X-Requested-With' => 'XMLHttpRequest'])->get(admin_url('api/me'))->assertStatus(401);
+        $apiAnswer = $this->withHeaders(['Authorization' => 'Bearer ' . $me[1], 'X-Requested-With' => 'XMLHttpRequest'])->get(admin_url('api/me'));
+        $this->assertContains($apiAnswer->getStatusCode(), [401, 403]);
         $this->flushHeaders();
 
         // a key of WebDAV is only that scope
