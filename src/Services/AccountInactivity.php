@@ -377,7 +377,9 @@ class AccountInactivity
         $model = getModelName(SystemTableName::USER);
         $names = $model::query()->withoutGlobalScopes()->whereIn('id', $userIds)->get()
             ->map(fn ($user) => '- ' . strval($user->getValue('user_name')) . ' (' . strval($user->getValue('user_code')) . ')')->implode("\n");
-        $admins = $model::query()->withoutGlobalScopes()->whereIn('id', array_map('intval', (array)(System::system_admin_users() ?? [])))->get();
+        // the same people as the other mails to the administrators: the setting of the system
+        // administrators and the role groups with the permission "system"
+        $admins = $model::query()->withoutGlobalScopes()->whereIn('id', AccountSuspensions::administratorIds())->get();
         try {
             static::ensureMailTemplates();
             foreach ($admins as $admin) {
