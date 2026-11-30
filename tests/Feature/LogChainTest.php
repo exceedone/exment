@@ -200,6 +200,22 @@ class LogChainTest extends FeatureTestBase
         $this->assertFalse(LogChain::clean(['login_logs' => $r]));
     }
 
+    public function testRowsNotSealedYetAreNotCounted(): void
+    {
+        // turned on over old rows: the job seals SEAL_LIMIT rows a run; a check before it catches up
+        // counts nothing for the rows after the end of the chain
+        $ids = $this->logins(3, '192.0.2.70', Carbon::now()->subHours(5));
+        $r = $this->loginChain();
+        $this->assertSame(0, $r['n_unchained']);
+        $this->assertTrue(LogChain::clean(['login_logs' => $r]));
+        LogChain::seal();
+        LogChain::resetPass();
+        // sealed: the entry of a row below the end taken out is found (the end kept with the head)
+        LogConnection::db()->table('log_chain')->where('table_name', 'login_logs')->where('row_id', end($ids))->delete();
+        $r = $this->loginChain();
+        $this->assertContains(end($ids), $r['unchained']);
+    }
+
     public function testTheCheckGoesOnFromWhereItStopped(): void
     {
         $this->logins(5);

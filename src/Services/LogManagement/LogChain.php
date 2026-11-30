@@ -264,7 +264,10 @@ class LogChain
             $out[$table] = count($insert);
             if (count($insert) > 0) {
                 $heads = static::heads();
-                $heads[$table] = ['chain_hash' => $chain];
+                // and the greatest row sealed (kept apart from the chain: entries taken out of its end
+                // do not make rows below it look "not sealed yet")
+                $sealed = max(intval($heads[$table]['row_id'] ?? 0), max(array_column($insert, 'row_id')));
+                $heads[$table] = ['chain_hash' => $chain, 'row_id' => $sealed];
                 System::log_chain_heads($heads);
             }
         }
@@ -392,8 +395,11 @@ class LogChain
             }
         }
         $before = Carbon::now()->subSeconds(static::LATE_SECONDS);
+        // only the rows below the end of the chain: the ones after it are not sealed yet (the job
+        // seals SEAL_LIMIT rows a run; turned on over a large log, it catches up over some runs)
+        $end = max(intval(static::heads()[$table]['row_id'] ?? 0), intval(LogConnection::db()->table('log_chain')->where('table_name', $table)->max('row_id') ?? 0));
         while ($pass['entries_done'] && !$pass['rows_done'] && $read < $limit) {
-            $ids = $model::query()->where('id', '>', max($pruned, intval($pass['row_after'])))->where('created_at', '<=', $before)
+            $ids = $model::query()->where('id', '>', max($pruned, intval($pass['row_after'])))->where('id', '<=', $end)->where('created_at', '<=', $before)
                 ->orderBy('id')->limit(min(1000, $limit - $read))->pluck('id')->map(fn ($id) => intval($id))->all();
             if (count($ids) === 0) {
                 $pass['rows_done'] = true;
