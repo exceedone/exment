@@ -19,9 +19,10 @@ use Exceedone\Exment\Model\DocumentLayout;
  * Then the renderer reads the data as the user may see it (ExmentDocumentRecord), and refuses
  * the seal of an issuer to a user who may not use it (ExmentDocumentContext::maySeal).
  *
- * The font: "embedded" embeds a subset of the TrueType font of the setting
- * exment.document_layout.font_file (an OFL Japanese font, as Noto Sans JP or IPAex Gothic);
- * without it, the PDF uses the CID font (no font in the PDF), as "cid0jp" does.
+ * The font: a layout embeds a subset of the TrueType font of the setting
+ * exment.document_layout.font_file (as Noto Sans JP or IPAex Gothic) unless its definition says
+ * "font": "cid0jp" (no "font" is "embedded": the presets and the sales pack); without the setting,
+ * the PDF uses the CID font (no font in the PDF), as "cid0jp" does.
  */
 class DocumentPrinter
 {
