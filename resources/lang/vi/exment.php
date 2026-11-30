@@ -4591,6 +4591,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'menu' => 'Menu',
             'template' => 'Mẫu',
             'cell_style_preset' => 'Mẫu hiển thị thiết lập sẵn',
+            'country_filter' => 'Giới hạn truy cập theo quốc gia',
             'trash' => 'Thùng rác',
             'backup' => 'Sao lưu',
             'loginuser' => 'Người dùng đăng nhập',

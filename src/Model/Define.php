@@ -529,6 +529,11 @@ class Define
             'uri' => 'cell_style_preset',
             'icon' => 'fa-paint-brush',
         ],
+        // the access by country (ISS00103): the system administrators only
+        'country_filter' => [
+            'uri' => 'country_filter',
+            'icon' => 'fa-globe',
+        ],
         // the deleted rows of all the tables (ISS00334)
         'trash' => [
             'uri' => 'trash',
