@@ -11,6 +11,16 @@ use Illuminate\Console\Command;
  */
 class GuestDailyCommand extends Command
 {
+    use CommandTrait;
+
+    public function __construct()
+    {
+        parent::__construct();
+        // as the other commands of Exment: the morph map and the rest (the child rows of the
+        // documents are read through it)
+        $this->initExmentCommand();
+    }
+
     /**
      * @var string
      */
