@@ -247,6 +247,15 @@ class Features
             'menu' => 'trash',
             'who' => false,
         ]);
+        // the chain of the logs (Services\LogManagement\LogChain, ISS00150): off until it is turned on;
+        // the key and the place of the copies are set on the server
+        $core[LogManagement\LogChain::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.log_integrity',
+            'description' => 'exment::exment.feature.features.log_integrity_help',
+            'endpoints' => ['log_integrity'],
+            'manual' => 'log_management',
+            'who' => false,
+        ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is
         // turned on; the role groups whose users' browsers send it
         $core[\Exceedone\Exment\Services\LogManagement\BrowserLogs::FEATURE] = static::definition([

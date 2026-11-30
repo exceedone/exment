@@ -298,6 +298,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('insights/export.csv', 'InsightsController@csv');
             // the log management (ISS02839)
             $router->get('log_management', 'LogManagementController@index');
+            // the chain of the logs (ISS00150, stage 2)
+            $router->get('log_integrity', 'LogIntegrityController@index');
+            $router->post('log_integrity/verify', 'LogIntegrityController@verify');
             $router->post('log_management/setting', 'LogManagementController@postSetting');
             $router->get('log_management/logins.csv', 'LogManagementController@loginsCsv');
             $router->get('log_management/browser', 'BrowserLogController@index');
