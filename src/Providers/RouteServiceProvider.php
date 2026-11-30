@@ -126,7 +126,7 @@ class RouteServiceProvider extends ServiceProvider
             'namespace' => $this->namespace,
             'middleware' => ['admin.api-ipfilter', 'exment.maintenance:api'],
         ], function (Router $router) {
-            $methods = ['GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'PROPPATCH', 'PUT', 'DELETE', 'MKCOL', 'COPY', 'MOVE', 'LOCK', 'UNLOCK', 'POST'];
+            $methods = ['GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'PROPPATCH', 'PUT', 'DELETE', 'MKCOL', 'COPY', 'MOVE', 'LOCK', 'UNLOCK'];
             $router->match($methods, 'dav/{path?}', 'FileServerDavController@handle')->where('path', '.*')->name('exment.file_server_dav');
         });
     }

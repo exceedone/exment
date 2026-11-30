@@ -258,4 +258,45 @@ class FileServerDavTest extends FeatureTestBase
         }
         $this->propfind('', $me)->assertStatus(429);
     }
+
+    public function testAFileIsNeverAPageOfTheSite(): void
+    {
+        [$ws] = $this->tree();
+        $admin = $this->library(TestDefine::TESTDATA_USER_LOGINID_ADMIN, true);
+        $admin->storeNewFile($ws, null, 'page.html', $this->local('<html><script>alert(1)</script></html>'), null, false);
+        $admin->storeNewFile($ws, null, 'logo.svg', $this->local('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), null, false);
+        $me = $this->password(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $top = rawurlencode('Dav Team');
+
+        foreach (['page.html', 'logo.svg'] as $name) {
+            $get = $this->dav('GET', $top . '/' . $name, $me);
+            $get->assertStatus(200);
+            $this->assertSame('attachment', $get->headers->get('Content-Disposition'), $name);
+            $this->assertSame('nosniff', $get->headers->get('X-Content-Type-Options'), $name);
+            $this->assertStringContainsString('sandbox', strval($get->headers->get('Content-Security-Policy')), $name);
+        }
+        // a text file: as it is (inline), still without script
+        $text = $this->dav('GET', $top . '/readme.txt', $me);
+        $this->assertNull($text->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('sandbox', strval($text->headers->get('Content-Security-Policy')));
+        // POST is not a method of WebDAV here
+        $this->assertContains($this->dav('POST', $top . '/readme.txt', $me)->getStatusCode(), [404, 405]);
+    }
+
+    public function testTheUsersOfTheApiLimitTheAppPasswords(): void
+    {
+        $this->tree();
+        $user1 = $this->password(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->propfind('', $user1)->assertStatus(207);
+        // the site lets only the administrator use the API
+        $before = System::api_allowed_users();
+        System::api_allowed_users([intval($this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->base_user_id)]);
+        System::clearCache();
+        try {
+            $this->propfind('', $user1)->assertStatus(403);
+        } finally {
+            System::api_allowed_users($before);
+            System::clearCache();
+        }
+    }
 }
