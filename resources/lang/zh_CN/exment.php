@@ -7302,6 +7302,8 @@ IP 地址: :ip
         'what' => '内容',
         'none' => '暂无。',
         'bell_subject' => '日志警报',
+        'more' => '另有 :count 条（可在日志警告页面查看）',
+        'quiet' => '已合并，未通知',
         'kinds' => [
             'export' => ':time，:user 导出了 :count 次',
             'read' => ':time，:user 打开数据 :count 次',

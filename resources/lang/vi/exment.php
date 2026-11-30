@@ -7302,6 +7302,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'what' => 'Nội dung',
         'none' => 'Chưa có.',
         'bell_subject' => 'Cảnh báo nhật ký',
+        'more' => 'và :count mục khác (xem trên trang cảnh báo)',
+        'quiet' => 'đã gộp, không thông báo',
         'kinds' => [
             'export' => ':time: :user đã xuất :count lần',
             'read' => ':time: :user đã mở dữ liệu :count lần',

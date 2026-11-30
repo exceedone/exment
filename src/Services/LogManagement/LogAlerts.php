@@ -89,39 +89,56 @@ class LogAlerts
         System::log_alerts($out);
     }
 
+    /** The hours read at most when the job was stopped (the hours before are not read). */
+    public const CATCH_UP_HOURS = 24;
+
+    /** An alert within the quiet hours is told all the same when its count is this many times the last one told. */
+    public const SURGE = 5;
+
+    /** The alerts in one bell or mail at most; the others: "and N more". */
+    public const TELL_MAX = 10;
+
     /**
-     * The alerts of the hour before $now.
+     * The alerts of the hours not read yet (from the last hour read, CATCH_UP_HOURS at most), up
+     * to the hour of $now.
      *
-     * @return array<int, LogAlert> the alerts made (told)
+     * @return array<int, LogAlert> the alerts told
      */
     public static function run(?Carbon $now = null): array
     {
         if (!static::enabled()) {
             return [];
         }
-        $until = ($now ?? Carbon::now())->copy()->startOfHour();
-        $from = $until->copy()->subHour();
+        $end = ($now ?? Carbon::now())->copy()->startOfHour();
+        $last = System::log_alerts_until();
+        $start = !empty($last) ? Carbon::parse(strval($last))->startOfHour() : $end->copy()->subHour();
+        $start = $start->max($end->copy()->subHours(static::CATCH_UP_HOURS));
         $settings = static::settings();
-        $found = array_merge(
-            static::many($from, $until, $settings),
-            static::night($from, $until, $settings),
-            static::permissions($from, $until),
-            static::failures($from, $until, $settings)
-        );
-        $made = [];
-        foreach ($found as $alert) {
-            if (static::quiet($alert, $until, $settings['quiet_hours'])) {
-                continue;
+        $told = [];
+        for ($from = $start->copy(); $from->lessThan($end); $from->addHour()) {
+            $until = $from->copy()->addHour();
+            $found = array_merge(
+                static::many($from, $until, $settings),
+                static::night($from, $until, $settings),
+                static::permissions($from, $until),
+                static::failures($from, $until, $settings)
+            );
+            foreach ($found as $alert) {
+                $alert['ip'] = static::maskIp($alert['ip'] ?? null);
+                $notify = !static::quiet($alert, $until, $settings['quiet_hours']);
+                // kept also when quiet: the page shows every alert
+                /** @var LogAlert $row */
+                $row = LogAlert::query()->create($alert + ['from_at' => $from->copy(), 'until_at' => $until, 'created_at' => $until, 'notified' => $notify]);
+                if ($notify) {
+                    $told[] = $row;
+                }
             }
-            /** @var LogAlert $row */
-            // made at the end of the hour read (the quiet hours count from it)
-            $row = LogAlert::query()->create($alert + ['from_at' => $from, 'until_at' => $until, 'created_at' => $until]);
-            $made[] = $row;
         }
-        if (count($made) > 0) {
-            static::tell($made);
+        System::log_alerts_until($end->format('Y-m-d H:i:s'));
+        if (count($told) > 0) {
+            static::tell($told);
         }
-        return $made;
+        return $told;
     }
 
     /**
@@ -182,17 +199,18 @@ class LogAlerts
         if (!static::isNight($from, $settings)) {
             return [];
         }
+        // counted by the database (not read row by row)
         $people = [];
         if (LoginLog::tableExists()) {
             foreach (LoginLog::query()->where('result', LoginLog::RESULT_SUCCESS)->where('created_at', '>=', $from)->where('created_at', '<', $until)
-                ->whereNotNull('base_user_id')->pluck('base_user_id') as $id) {
-                $people[intval($id)] = ($people[intval($id)] ?? 0) + 1;
+                ->whereNotNull('base_user_id')->groupBy('base_user_id')->selectRaw('base_user_id, count(*) as c')->pluck('c', 'base_user_id') as $id => $count) {
+                $people[intval($id)] = ($people[intval($id)] ?? 0) + intval($count);
             }
         }
         if (DataAccessLog::tableExists()) {
             foreach (DataAccessLog::query()->where('kind', DataAccessLog::KIND_EXPORT)->where('created_at', '>=', $from)->where('created_at', '<', $until)
-                ->whereNotNull('base_user_id')->pluck('base_user_id') as $id) {
-                $people[intval($id)] = ($people[intval($id)] ?? 0) + 1;
+                ->whereNotNull('base_user_id')->groupBy('base_user_id')->selectRaw('base_user_id, count(*) as c')->pluck('c', 'base_user_id') as $id => $count) {
+                $people[intval($id)] = ($people[intval($id)] ?? 0) + intval($count);
             }
         }
         $out = [];
@@ -271,17 +289,39 @@ class LogAlerts
     }
 
     /**
-     * Whether the same alert was told within the quiet hours.
+     * Whether the same alert was told within the quiet hours: never for a change of the
+     * permissions or a lock; and told all the same when its count is SURGE times the last one told.
      *
      * @param array<string, mixed> $alert
      */
     protected static function quiet(array $alert, Carbon $until, int $hours): bool
     {
-        return LogAlert::query()->where('kind', $alert['kind'])
+        if (in_array($alert['kind'], LogAlert::ALWAYS, true)) {
+            return false;
+        }
+        /** @var LogAlert|null $last */
+        $last = LogAlert::query()->where('kind', $alert['kind'])
             ->where('base_user_id', $alert['base_user_id'] ?? null)
             ->where('ip', $alert['ip'] ?? null)
+            ->where('notified', true)
             ->where('created_at', '>=', $until->copy()->subHours($hours))
-            ->exists();
+            ->orderByDesc('id')->first();
+        if (!isset($last)) {
+            return false;
+        }
+        return intval($alert['count'] ?? 0) < max(1, intval($last->count)) * static::SURGE;
+    }
+
+    /**
+     * An address as the log management keeps them (log_ip_mode), also when the log kept it whole
+     * (written before the mode was chosen); one already masked stays as it is.
+     */
+    public static function maskIp(?string $ip): ?string
+    {
+        if (is_null($ip) || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return $ip;
+        }
+        return LogPrivacy::ip($ip);
     }
 
     /**
@@ -294,7 +334,8 @@ class LogAlerts
         $who = isset($user) ? strval($user->getValue('user_name')) . ' (' . strval($user->getValue('user_code')) . ')' : (isset($alert->base_user_id) ? '#' . $alert->base_user_id : '');
         return strval(exmtrans('log_alerts.kinds.' . $alert->kind, [
             'user' => $who,
-            'ip' => strval($alert->ip ?? ''),
+            // as the log management keeps the addresses (log_ip_mode), also when it was kept whole
+            'ip' => strval(static::maskIp($alert->ip) ?? ''),
             'count' => $alert->count,
             'time' => $alert->from_at->format('Y-m-d H:i') . '〜' . $alert->until_at->format('H:i'),
         ]));
@@ -310,7 +351,10 @@ class LogAlerts
         $model = getModelName(SystemTableName::USER);
         $userIds = array_values(array_unique(array_filter(array_map(fn ($a) => $a->base_user_id, $alerts))));
         $users = $model::query()->withoutGlobalScopes()->whereIn('id', $userIds)->get()->keyBy('id');
-        $lines = array_map(fn (LogAlert $a) => static::text($a, isset($a->base_user_id) ? ($users[$a->base_user_id] ?? null) : null), $alerts);
+        $lines = array_map(fn (LogAlert $a) => static::text($a, isset($a->base_user_id) ? ($users[$a->base_user_id] ?? null) : null), array_slice($alerts, 0, static::TELL_MAX));
+        if (count($alerts) > static::TELL_MAX) {
+            $lines[] = strval(exmtrans('log_alerts.more', ['count' => count($alerts) - static::TELL_MAX]));
+        }
         $admins = $model::query()->withoutGlobalScopes()->whereIn('id', array_map('intval', (array)(System::system_admin_users() ?? [])))->get();
         foreach ($admins as $admin) {
             foreach ($lines as $line) {

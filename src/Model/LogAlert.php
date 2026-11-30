@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property \Carbon\Carbon $from_at
  * @property \Carbon\Carbon $until_at
  * @property array<string, mixed>|null $detail
+ * @property bool $notified false: within the quiet hours, kept, not told
  * @property \Carbon\Carbon|null $created_at
  */
 class LogAlert extends Model
@@ -42,5 +43,9 @@ class LogAlert extends Model
         'until_at' => 'datetime',
         'created_at' => 'datetime',
         'detail' => 'array',
+        'notified' => 'boolean',
     ];
+
+    /** The kinds always told, never quiet. */
+    public const ALWAYS = [self::PERMISSION, self::LOCKOUT];
 }

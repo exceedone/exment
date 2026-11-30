@@ -291,6 +291,8 @@ class Define
         'log_ip_mode' => ['default' => 'keep', 'group' => 'log_management'],
         // the alerts of the logs (ISS00150): Services\LogManagement\LogAlerts::settings
         'log_alerts' => ['type' => 'json', 'default' => []],
+        // the end of the last hour the alerts read
+        'log_alerts_until' => ['type' => 'datetime'],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'mail_log_no_body' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         // the log of the browsers (ISS02904): the pages opened too, the days kept

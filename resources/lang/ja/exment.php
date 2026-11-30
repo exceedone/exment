@@ -7330,6 +7330,8 @@ IPアドレス: :ip
         'what' => '内容',
         'none' => 'まだありません。',
         'bell_subject' => 'ログの警告',
+        'more' => 'ほか :count 件（ログの警告の画面で見られます）',
+        'quiet' => 'まとめた（知らせていません）',
         'kinds' => [
             'export' => ':time に :user が :count 回エクスポートしました',
             'read' => ':time に :user が :count 回データを開きました',

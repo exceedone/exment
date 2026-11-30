@@ -7302,6 +7302,8 @@ IP 주소: :ip
         'what' => '내용',
         'none' => '아직 없습니다.',
         'bell_subject' => '로그 경고',
+        'more' => '외 :count건(경고 화면에서 볼 수 있습니다)',
+        'quiet' => '묶음(알리지 않음)',
         'kinds' => [
             'export' => ':time에 :user 님이 :count회 내보냈습니다',
             'read' => ':time에 :user 님이 데이터를 :count회 열었습니다',

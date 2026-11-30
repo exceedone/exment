@@ -7302,6 +7302,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'what' => 'Inhalt',
         'none' => 'Noch keine.',
         'bell_subject' => 'Protokollwarnung',
+        'more' => 'und :count weitere (auf der Seite der Warnungen)',
+        'quiet' => 'zusammengefasst, nicht gemeldet',
         'kinds' => [
             'export' => ':time: :user hat :count Mal exportiert',
             'read' => ':time: :user hat :count Mal Datensätze geöffnet',

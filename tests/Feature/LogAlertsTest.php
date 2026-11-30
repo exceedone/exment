@@ -37,6 +37,7 @@ class LogAlertsTest extends FeatureTestBase
         config(['exment.features_locked' => '']);
         Features::save([LogAlerts::FEATURE => ['enabled' => true, 'role_groups' => null]]);
         System::log_alerts([]);
+        System::log_alerts_until(null);
         System::clearCache();
         Features::reset();
         Notification::fake();
@@ -48,6 +49,7 @@ class LogAlertsTest extends FeatureTestBase
     {
         Features::save([LogAlerts::FEATURE => ['enabled' => false, 'role_groups' => null]]);
         System::log_alerts([]);
+        System::log_alerts_until(null);
         parent::tearDown();
     }
 
@@ -97,15 +99,43 @@ class LogAlertsTest extends FeatureTestBase
             ->filter(fn ($bell) => strval($bell->notify_subject) === strval(exmtrans('log_alerts.bell_subject')));
         $this->assertGreaterThan(0, $bells->count());
 
-        // the next hour: the same alerts are quiet
+        // the next hour: the same alerts are quiet, but kept for the page; a lock is told again
         $this->access(DataAccessLog::KIND_EXPORT, 10, '2031-01-08 10:30:00');
-        $this->assertSame([], array_filter(LogAlerts::run($this->now->copy()->addHour()), fn ($a) => $a->kind === LogAlert::EXPORT));
+        $this->login(LoginLog::RESULT_LOCKOUT, 1, '2031-01-08 10:31:00', $this->user1());
+        $kinds = array_map(fn ($a) => $a->kind, LogAlerts::run($this->now->copy()->addHour()));
+        $this->assertSame([LogAlert::LOCKOUT], $kinds);
+        $quiet = LogAlert::query()->where('kind', LogAlert::EXPORT)->where('notified', false)->get();
+        $this->assertCount(1, $quiet);
+        // many more (5 times the one told) within the quiet hours: told
+        $this->access(DataAccessLog::KIND_EXPORT, 50, '2031-01-08 11:30:00');
+        $made = array_filter(LogAlerts::run($this->now->copy()->addHours(2)), fn ($a) => $a->kind === LogAlert::EXPORT);
+        $this->assertCount(1, $made);
+        $this->assertSame(50, array_values($made)[0]->count);
+
+        // the job stopped for some hours: the hours missed are read
+        $this->access(DataAccessLog::KIND_EXPORT, 300, '2031-01-08 14:30:00');
+        $made = array_filter(LogAlerts::run(Carbon::parse('2031-01-08 17:00:00')), fn ($a) => $a->kind === LogAlert::EXPORT);
+        $this->assertCount(1, $made);
+        $this->assertSame('2031-01-08 14:00', array_values($made)[0]->from_at->format('Y-m-d H:i'));
 
         // a condition 0 is off
         LogAlerts::save(['export_times' => 0]);
         System::clearCache();
         $this->access(DataAccessLog::KIND_EXPORT, 50, '2031-01-08 20:30:00');
         $this->assertSame([], array_filter(LogAlerts::run(Carbon::parse('2031-01-08 21:00:00')), fn ($a) => $a->kind === LogAlert::EXPORT));
+    }
+
+    public function testManyAddressesAreToldInOneLineAtMost(): void
+    {
+        for ($i = 1; $i <= 15; $i++) {
+            $this->login(LoginLog::RESULT_FAILURE, 20, '2031-01-08 09:20:00', null, '198.51.100.' . $i);
+        }
+        $this->assertCount(15, LogAlerts::run($this->now));
+        $admin = intval(((array)System::system_admin_users())[0]);
+        $bells = NotifyNavbar::withoutGlobalScopes()->where('target_user_id', $admin)->get()
+            ->filter(fn ($bell) => strval($bell->notify_subject) === strval(exmtrans('log_alerts.bell_subject')));
+        $this->assertCount(LogAlerts::TELL_MAX + 1, $bells);
+        $this->assertTrue($bells->contains(fn ($bell) => strval($bell->notify_body) === strval(exmtrans('log_alerts.more', ['count' => 5]))));
     }
 
     public function testNightAndPermissions(): void

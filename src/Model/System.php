@@ -111,6 +111,7 @@ use Cache;
  * @method static bool|void log_store_input($arg = null)
  * @method static string|null|void log_ip_mode($arg = null)
  * @method static mixed log_alerts($arg = null)
+ * @method static mixed log_alerts_until($arg = null)
  * @method static bool|void log_archive_encrypt($arg = null)
  * @method static bool|void mail_log_no_body($arg = null)
  * @method static bool|void browser_log_pages($arg = null)

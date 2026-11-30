@@ -7331,6 +7331,8 @@ If it was not you, change your password and tell the administrators.",
         'what' => 'What',
         'none' => 'None yet.',
         'bell_subject' => 'Alert of the logs',
+        'more' => 'and :count more (on the page of the alerts)',
+        'quiet' => 'kept, not told (quiet hours)',
         'kinds' => [
             'export' => ':time: :user exported :count times',
             'read' => ':time: :user opened records :count times',

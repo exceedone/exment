@@ -32,7 +32,8 @@
             @foreach($alerts as $alert)
                 <tr data-log-alert="{{ $alert->id }}" data-kind="{{ $alert->kind }}">
                     <td style="white-space:nowrap">{{ optional($alert->created_at)->format('Y-m-d H:i') }}</td>
-                    <td>{{ \Exceedone\Exment\Services\LogManagement\LogAlerts::text($alert, isset($alert->base_user_id) ? ($users[$alert->base_user_id] ?? null) : null) }}</td>
+                    <td>{{ \Exceedone\Exment\Services\LogManagement\LogAlerts::text($alert, isset($alert->base_user_id) ? ($users[$alert->base_user_id] ?? null) : null) }}
+                        @if(!$alert->notified)<span class="text-muted" data-quiet="1">（{{ exmtrans('log_alerts.quiet') }}）</span>@endif</td>
                 </tr>
             @endforeach
             @if($alerts->isEmpty())

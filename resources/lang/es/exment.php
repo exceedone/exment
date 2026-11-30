@@ -7302,6 +7302,8 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'what' => 'Contenido',
         'none' => 'Todavía no hay ninguna.',
         'bell_subject' => 'Alerta de registros',
+        'more' => 'y :count más (en la página de alertas)',
+        'quiet' => 'agrupada, no notificada',
         'kinds' => [
             'export' => ':time: :user exportó :count veces',
             'read' => ':time: :user abrió datos :count veces',
