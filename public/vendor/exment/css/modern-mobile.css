@@ -137,6 +137,7 @@
   body.exm-mobile .form-horizontal .row > [class*="col-"] { padding-left: 4px; padding-right: 4px; }
   body.exm-mobile .box-header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   body.exm-mobile .box-header > .box-tools { position: static; margin-left: auto; }
+  body.exm-mobile .box-header > .box-title { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
   body.exm-mobile .box-dashboard { margin-bottom: 16px; }
 
   /* ---- the left menu over the page, with a shade ---------------------------------------- */
@@ -154,4 +155,46 @@
   }
   body.exm-mobile .sidebar-menu > li > a,
   body.exm-mobile .sidebar-menu .treeview-menu > li > a { min-height: 44px; display: flex; align-items: center; }
+
+  /* ---- the tools of a list: one "…" button, the quick search kept ------------------------ */
+  body.exm-mobile .box-header .exm-more-item { display: none !important; }
+  body.exm-mobile .box-header.exm-more-open .exm-more-item { display: inline-flex !important; }
+  body.exm-mobile .box-header .exm-more-toggle { font-size: 20px; letter-spacing: 1px; }
+  body.exm-mobile .box-header > .pull-left,
+  body.exm-mobile .box-header > .pull-right { float: none !important; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
+  body.exm-mobile .box-header > .pull-right { justify-content: flex-end; }
+  body.exm-mobile .box-header > .pull-left > form { flex: 1 1 140px; min-width: 0; }
+  body.exm-mobile .box-header > .pull-left > form .input-group.d-none { display: flex !important; }
+  body.exm-mobile .box-header > .pull-left > form .input-group .form-control { width: auto !important; flex: 1 1 auto; min-width: 0; }
+
+  /* ---- the pen of the editing in place: as big as a finger ------------------------------ */
+  body.exm-mobile table.exm-cards td.exm-editable { min-height: 48px; align-items: center !important; }
+  body.exm-mobile table.exm-cards td.exm-editable .exm-edit-pen {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 44px;
+    width: 44px !important;
+    height: 44px !important;
+    margin-left: auto;
+    opacity: 1 !important;
+    position: static !important;
+    transform: none !important;
+  }
+
+  /* ---- the boxes of the dashboard: as tall as what is in them ------------------------- */
+  body.exm-mobile .box-dashboard .box-body-inner-body,
+  body.exm-mobile .box-dashboard .box-body-inneritem { max-height: none !important; height: auto !important; overflow: visible !important; }
+
+  /* ---- the header in one line (about 56px): the logo is in the menu --------------------- */
+  body.exm-mobile .main-header > .logo,
+  body.exm-mobile .main-header .logo { display: none !important; }
+  body.exm-mobile .main-header .navbar { min-height: 56px; margin-left: 0 !important; display: flex; align-items: center; flex-wrap: nowrap; }
+  body.exm-mobile .main-header .search-form { flex: 1 1 auto; min-width: 0; margin: 0 4px; }
+  body.exm-mobile .main-header .search-form input[type="text"] { height: 40px; min-height: 40px; }
+  body.exm-mobile .content-wrapper { padding-top: 0; }
+
+  /* ---- the fields of a form in one line, each as wide as the others ------------------ */
+  body.exm-mobile .fields-group .row { margin-left: 0 !important; margin-right: 0 !important; }
+  body.exm-mobile .fields-group [class*="col-"] { padding-left: 0 !important; padding-right: 0 !important; }
 }

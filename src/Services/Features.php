@@ -188,6 +188,12 @@ class Features
         ]);
         // data maintenance of a table (#1829): delete the attachments of a table at once.
         // It deletes files for good, so it is off until an administrator turns it on; who may
+        // phones and tablets with the modern design (Services\MobileLayout, ISS00357): off until it is turned on
+        $core[MobileLayout::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.mobile_layout',
+            'description' => 'exment::exment.feature.features.mobile_layout_help',
+            'manual' => 'user',
+        ]);
         // use it is the permission to change the table (Permission::CUSTOM_TABLE).
         $core[static::DATA_MAINTENANCE] = static::definition([
             'label' => 'exment::exment.feature.features.data_maintenance',
@@ -246,12 +252,6 @@ class Features
             'endpoints' => ['trash'],
             'menu' => 'trash',
             'who' => false,
-        ]);
-        // phones and tablets with the modern design (Services\MobileLayout, ISS00357): off until it is turned on
-        $core[MobileLayout::FEATURE] = static::definition([
-            'label' => 'exment::exment.feature.features.mobile_layout',
-            'description' => 'exment::exment.feature.features.mobile_layout_help',
-            'manual' => 'user',
         ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is
         // turned on; the role groups whose users' browsers send it

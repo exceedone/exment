@@ -65,10 +65,44 @@
         }
     }
 
+    // the tools of a list: all behind one "…" button, but the "new" button
+    function fold(header) {
+        if (header.getAttribute('data-exm-folded')) {
+            return;
+        }
+        var right = header.querySelector(':scope > .pull-right .exm-grid-tool') ? header.querySelector(':scope > .pull-right .exm-grid-tool').closest('.pull-right') : null;
+        if (!right) {
+            return;
+        }
+        header.setAttribute('data-exm-folded', '1');
+        var items = right.children;
+        for (var i = 0; i < items.length; i++) {
+            if (items[i].querySelector && (items[i].matches('a[href*="/create"]') || items[i].querySelector('a[href$="/create"], a[href*="/create?"]:not([href*="copy_id"])'))) {
+                continue;
+            }
+            items[i].classList.add('exm-more-item');
+        }
+        var toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'btn btn-sm btn-default exm-more-toggle';
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-label', document.documentElement.lang === 'ja' ? 'ほかの操作' : 'More');
+        toggle.textContent = '…';
+        toggle.addEventListener('click', function () {
+            var open = header.classList.toggle('exm-more-open');
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        right.insertBefore(toggle, right.firstChild);
+    }
+
     function scan(root) {
         var tables = (root || document).querySelectorAll ? (root || document).querySelectorAll(SELECTOR) : [];
         for (var i = 0; i < tables.length; i++) {
             label(tables[i]);
+        }
+        var headers = document.querySelectorAll('.box-header');
+        for (var h = 0; h < headers.length; h++) {
+            fold(headers[h]);
         }
     }
 
