@@ -30,7 +30,7 @@ class GuestController extends AdminControllerBase
         }
     }
 
-    public function index(Content $content): Content
+    public function index(Request $request, Content $content): Content
     {
         static::guard();
         $this->AdminContent($content);
