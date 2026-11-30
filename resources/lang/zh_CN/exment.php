@@ -5565,7 +5565,7 @@ IP 地址: :ip
             'file_server' => '文件共享',
             'file_server_help' => '工作区、文件夹、版本和共享链接。设为不使用也不会删除文件。设为使用后，请在文件共享页面创建工作区并添加成员（工作区由系统管理员创建）。',
             'file_server_dav' => '通过 WebDAV 打开文件服务器',
-            'file_server_dav_help' => '从资源管理器、Finder 和 Office 以网络驱动器方式打开文件服务器（目前仅查看和下载）。用户使用在 API 密钥页面创建的“WebDAV 应用密码”登录（不使用页面密码）。',
+            'file_server_dav_help' => '从资源管理器、Finder 和 Office 以网络驱动器方式打开文件服务器（权限与页面相同）。用户使用在 API 密钥页面创建的“WebDAV 应用密码”登录（不使用页面密码）。',
             'studio' => 'Studio',
             'studio_help' => '页面列表、页面创建，以及手机应用（/app）。',
             'api_keys' => '用户的 API 密钥',
