@@ -40,6 +40,23 @@ class DashboardBoxCacheKeyTest extends FeatureTestBase
         $this->assertStringContainsString("out.push('_v=' + encodeURIComponent(window.exmentBoxCacheKey))", $js);
     }
 
+    /**
+     * An admin page opens with every value the pages give their scripts (window.backButton, the
+     * cancel button of the confirm dialogs, the key of the boxes): the values are written in one
+     * place of Middleware\Bootstrap; a value written into the script itself broke every page once.
+     */
+    public function testAnAdminPageGivesEveryValue(): void
+    {
+        $this->initAllTest();
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $html = strval($this->get(admin_url('auth/setting'))->assertOk()->getContent());
+        foreach (['backButton', 'exmentCancelLabel', 'exmentBoxCacheKey'] as $name) {
+            $this->assertMatchesRegularExpression('/window\.' . $name . ' = "[^"
+]+";/', $html, $name);
+        }
+        $this->assertStringNotContainsString('$window_values', $html);
+    }
+
     public function testTheKeyChangesWithTheLanguage(): void
     {
         $this->initAllTest();

@@ -222,16 +222,23 @@ class Bootstrap
         $delete_confirm = trans('admin.delete_confirm');
         $confirm = trans('admin.confirm');
         $cancel = trans('admin.cancel');
-        // the label of the QR scanner's way back (zxing.js). It used to be set
-        // by the footer, which is gone; every admin page carries this script.
-        $back_button = json_encode(exmtrans('common.back_button'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-        // the key of the bodies of the dashboard boxes the browser keeps (dashboard.js): a hash of
-        // the user and the language, so that none of them is given back to another
-        $box_cache_key = json_encode(substr(hash('sha256', strval(\Exment::user()?->base_user_id) . '|' . app()->getLocale() . '|' . strval(config('app.key'))), 0, 16));
+        // the values every admin page gives its scripts, in one place (window.<name>; JSON, so a
+        // quote or a line break in a text cannot break the script)
+        $globals = [
+            // the label of the QR scanner's way back (zxing.js)
+            'backButton' => exmtrans('common.back_button'),
+            // the cancel button of the confirm dialogs (confirm_submit.js) in the language of the user
+            'exmentCancelLabel' => strval($cancel),
+            // the key of the bodies of the dashboard boxes the browser keeps (dashboard.js): a hash
+            // of the user and the language, so that none of them is given back to another
+            'exmentBoxCacheKey' => substr(hash('sha256', strval(\Exment::user()?->base_user_id) . '|' . app()->getLocale() . '|' . strval(config('app.key'))), 0, 16),
+        ];
+        $window_values = implode("\n", array_map(function ($name, $value) {
+            return '    window.' . $name . ' = ' . json_encode($value, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';';
+        }, array_keys($globals), array_values($globals)));
 
         $script = <<<EOT
-    window.backButton = $back_button;
-    window.exmentBoxCacheKey = $box_cache_key;
+$window_values
 
     ///// delete click event
     $(document).off('click', '[data-exment-delete]').on('click', '[data-exment-delete]', {}, function(ev){
