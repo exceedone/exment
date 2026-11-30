@@ -58,6 +58,8 @@ class GuestDaily
             }
             $profile->expires_at = $now;
             $profile->save();
+            // its OAuth tokens too: a token got before stops
+            GuestPolicy::revokeOAuthTokens(intval($profile->base_user_id));
             \Log::info('[Guest] ended: no sign-in for ' . $days . ' days (user ' . $profile->base_user_id . ')');
             $count++;
         }
