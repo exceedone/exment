@@ -192,6 +192,19 @@ class SyncReviewTest extends FeatureTestBase
         return $mapping;
     }
 
+    /**
+     * A whole run here: the job of a part waits for the commit, which a test inside a transaction
+     * never makes, so the parts are stepped one after another.
+     */
+    protected function run(SyncMapping $mapping, bool $dry, string $trigger): \Exceedone\Exment\Model\SyncRun
+    {
+        $run = SyncEngine::start($mapping, $dry, $trigger);
+        for ($i = 0; $i < 20 && $run->refresh()->status === \Exceedone\Exment\Model\SyncRun::STATUS_RUNNING; $i++) {
+            SyncEngine::step($run);
+        }
+        return $run->refresh();
+    }
+
     protected function record(string $text): CustomValue
     {
         $record = $this->table()->getValueModel();
@@ -212,13 +225,13 @@ class SyncReviewTest extends FeatureTestBase
         $mapping = $this->mapping();
 
         // a dry run keeps no review
-        $dry = SyncEngine::start($mapping, true, 'manual');
+        $dry = $this->run($mapping, true, 'manual');
         $dry->refresh();
         $this->assertSame(2, $dry->count('review'), json_encode([$dry->status, $dry->counts, \Exceedone\Exment\Model\SyncRunError::query()->where('sync_run_id', $dry->id)->pluck('message')]));
         $this->assertSame(0, SyncReview::query()->where('sync_mapping_id', $mapping->id)->count());
 
         // the run: both wait, nothing written, no link
-        $run = SyncEngine::start($mapping->refresh(), false, 'manual');
+        $run = $this->run($mapping->refresh(), false, 'manual');
         $this->assertSame(2, $run->refresh()->count('review'));
         $this->assertSame(0, $run->count('errors'));
         $this->assertSame($count, $this->table()->getValueModel()->query()->count());
@@ -232,7 +245,7 @@ class SyncReviewTest extends FeatureTestBase
         $mapping->refresh();
         $mapping->cursor = null;
         $mapping->save();
-        SyncEngine::start($mapping, false, 'manual');
+        $this->run($mapping, false, 'manual');
         $this->assertSame(2, SyncReview::query()->where('sync_mapping_id', $mapping->id)->count());
 
         // the screen of the mapping shows them
@@ -259,7 +272,7 @@ class SyncReviewTest extends FeatureTestBase
 
         // the next run writes them as decided, and the reviews are done
         FakeReviewConnector::$did = [];
-        $last = SyncEngine::start($mapping->refresh(), false, 'manual');
+        $last = $this->run($mapping->refresh(), false, 'manual');
         $last->refresh();
         $this->assertSame(1, $last->count('updated'));
         $this->assertSame(1, $last->count('created'));
@@ -276,7 +289,7 @@ class SyncReviewTest extends FeatureTestBase
         $acme = $this->record('ReviewOnly');
         FakeReviewConnector::$items = [new RemoteItem('u1', ['title' => 'ReviewOnly Ltd.'])];
         $mapping = $this->mapping();
-        SyncEngine::start($mapping, false, 'manual');
+        $this->run($mapping, false, 'manual');
         /** @var SyncReview $review */
         $review = SyncReview::waiting(intval($mapping->id))->first();
         $this->assertNotNull($review);
