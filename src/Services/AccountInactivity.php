@@ -91,6 +91,10 @@ class AccountInactivity
         $now = $now ?? Carbon::now();
         $settings = static::settings();
         $limit = $now->copy()->subDays($settings['warn_days']);
+        // counted from the first night the care ran (the sign-ins are logged from 7.3.0 only: a site
+        // updated from 7.2 would tell everybody on the first night): nobody is told before
+        // warn_days after it
+        $since = static::since($now);
         $admins = AccountSuspensions::administratorIds();
         $guests = GuestPolicy::guestUserIds();
         $warnedNow = [];
@@ -105,8 +109,9 @@ class AccountInactivity
                 continue;
             }
             $last = static::lastUsed($userId, $settings['exclude_api']);
+            $last = (!is_null($last) && $last->greaterThan($since)) ? $last : $since;
             $warnedAt = $personLogins->pluck('inactivity_warned_at')->filter()->map(fn ($at) => Carbon::parse(strval($at)))->sort()->first();
-            if (isset($last) && $last->greaterThanOrEqualTo($limit)) {
+            if ($last->greaterThanOrEqualTo($limit)) {
                 // used: counted again
                 if (isset($warnedAt)) {
                     LoginUser::query()->where('base_user_id', $userId)->update(['inactivity_warned_at' => null]);
@@ -136,6 +141,23 @@ class AccountInactivity
             static::tellAdministrators($warnedNow, $settings);
         }
         return $result;
+    }
+
+    /**
+     * The first night the care ran (kept the first time).
+     */
+    public static function since(Carbon $now): Carbon
+    {
+        $kept = System::account_inactivity_since();
+        if (is_string($kept) && $kept !== '') {
+            try {
+                return Carbon::parse($kept);
+            } catch (\Throwable $e) {
+                // kept again below
+            }
+        }
+        System::account_inactivity_since($now->format('Y-m-d H:i:s'));
+        return $now->copy();
     }
 
     /**
