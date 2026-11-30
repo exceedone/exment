@@ -42,6 +42,7 @@ return [
         'deleted_at' => 'Fecha de eliminación',
         'published_at' => 'Fecha y hora de publicación',
         'published_date' => 'Fecha de publicación',
+        'news_title' => 'Título',
         'all_user' => 'Todos los usuarios',
         'created_user' => 'Usuario creador',
         'updated_user' => 'Usuario que actualizó',

@@ -42,6 +42,7 @@ return [
         'deleted_at' => 'Gelöscht am',
         'published_at' => 'Veröffentlicht am',
         'published_date' => 'Veröffentlichungsdatum',
+        'news_title' => 'Titel',
         'all_user' => 'Alle Benutzer',
         'created_user' => 'Erstellt von',
         'updated_user' => 'Aktualisiert von',
