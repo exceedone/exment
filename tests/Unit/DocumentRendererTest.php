@@ -390,6 +390,49 @@ class DocumentRendererTest extends UnitTestBase
         $this->assertSame($pdf->pages, substr_count($pdf->content, $label));
     }
 
+    public function testAFontOfEachLanguage(): void
+    {
+        $before = config('exment.document_layout');
+        try {
+            config(['exment.document_layout.font_file' => '/fonts/all.ttf', 'exment.document_layout.font_files' => ['vi' => '/fonts/vi.ttf', 'zh' => '/fonts/zh.ttf', 'en' => '']]);
+            $this->assertSame('/fonts/vi.ttf', \Exceedone\Exment\Services\Document\DocumentPrinter::fontFile('vi'));
+            // the language without its region
+            $this->assertSame('/fonts/zh.ttf', \Exceedone\Exment\Services\Document\DocumentPrinter::fontFile('zh_CN'));
+            // none of its own (or empty): the font of all
+            $this->assertSame('/fonts/all.ttf', \Exceedone\Exment\Services\Document\DocumentPrinter::fontFile('en'));
+            $this->assertSame('/fonts/all.ttf', \Exceedone\Exment\Services\Document\DocumentPrinter::fontFile('ja'));
+            config(['exment.document_layout.font_file' => null, 'exment.document_layout.font_files' => []]);
+            $this->assertNull(\Exceedone\Exment\Services\Document\DocumentPrinter::fontFile('ja'));
+        } finally {
+            config(['exment.document_layout' => $before]);
+        }
+    }
+
+    public function testTheLettersAFontHasNotAreLogged(): void
+    {
+        // a Japanese font and a Vietnamese text: the accented letters are not in it
+        $dir = sys_get_temp_dir() . '/exment_document_fonts_letters_' . getmypid() . '/';
+        @mkdir($dir, 0755, true);
+        try {
+            $name = \TCPDF_FONTS::addTTFfont(dirname(__DIR__, 2) . '/public/font/MS_Gothic.ttf', 'TrueTypeUnicode', '', 32, $dir);
+            $this->assertIsString($name);
+            \Illuminate\Support\Facades\Log::spy();
+            $missing = DocumentRenderer::warnMissingLetters('<p>Thuế suất 税率 10%</p>', $dir . $name . '.php', 'quote.pdf');
+            $this->assertContains('ế', $missing);
+            $this->assertContains('ấ', $missing);
+            $this->assertNotContains('税', $missing);
+            $this->assertNotContains('T', $missing);
+            \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->once();
+            // all there: nothing logged
+            $this->assertSame([], DocumentRenderer::warnMissingLetters('<p>税率 10%</p>', $dir . $name . '.php'));
+        } finally {
+            foreach (glob($dir . '*') ?: [] as $file) {
+                @unlink($file);
+            }
+            @rmdir($dir);
+        }
+    }
+
     public function testTheEmbeddedFont(): void
     {
         // no font file: the CID font, and it is said

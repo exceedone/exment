@@ -114,6 +114,9 @@ class DocumentRenderer
         $fileName = $renderer->fileName();
 
         [$font, $fontFile, $fallback] = static::font(strval($definition['font'] ?? 'embedded'), $options);
+        if (isset($fontFile)) {
+            static::warnMissingLetters(implode('', array_column($segments, 0)), $fontFile, $fileName);
+        }
 
         $paper = (array)($definition['paper'] ?? []);
         $margin = intval($paper['margin_mm'] ?? 15);
@@ -152,6 +155,60 @@ class DocumentRenderer
             throw new DocumentRenderException('too_many_pages', ['max' => (string)self::MAX_PAGES]);
         }
         return new DocumentPdf(strval($pdf->Output('', 'S')), $pages, $fileName, $font, $fallback);
+    }
+
+    /**
+     * The letters of the document the embedded font has not (they would print as boxes): logged, a
+     * few of them, with the font (as Vietnamese in a Japanese font: a font of the language is set
+     * with EXMENT_DOCUMENT_FONT_FILE_<LANGUAGE>).
+     *
+     * @return array<int, string> the letters missing (for the tests)
+     */
+    public static function warnMissingLetters(string $html, string $fontFile, string $fileName = ''): array
+    {
+        $widths = static::fontWidths($fontFile);
+        if ($widths === []) {
+            return [];
+        }
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $missing = [];
+        foreach (array_unique(preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: []) as $letter) {
+            $code = mb_ord($letter, 'UTF-8');
+            // the controls and the spaces are not drawn from the font
+            if ($code < 0x21 || ($code >= 0x7F && $code <= 0xA0)) {
+                continue;
+            }
+            if (!array_key_exists($code, $widths)) {
+                $missing[] = $letter;
+            }
+        }
+        if ($missing !== []) {
+            \Log::warning('[DocumentLayout] the font ' . basename($fontFile) . ' has not ' . count($missing) . ' letter(s) of the document'
+                . ($fileName !== '' ? ' ' . $fileName : '') . ': ' . implode('', array_slice($missing, 0, 20))
+                . ' (a font of the language: EXMENT_DOCUMENT_FONT_FILE_<LANGUAGE>)');
+        }
+        return $missing;
+    }
+
+    /**
+     * The widths of the letters of a font made by TCPDF (its .php file sets $cw: code => width).
+     *
+     * @return array<int, int>
+     */
+    protected static function fontWidths(string $fontFile): array
+    {
+        static $cache = [];
+        if (!isset($cache[$fontFile])) {
+            $cache[$fontFile] = (static function (string $file): array {
+                /** @var mixed $cw set by the file */
+                $cw = null;
+                if (is_file($file)) {
+                    include $file;
+                }
+                return is_array($cw) ? $cw : [];
+            })($fontFile);
+        }
+        return $cache[$fontFile];
     }
 
     /**

@@ -2099,12 +2099,25 @@ return [
     | the web server; delete its files after replacing the font under the same
     | name). Without it (or if it cannot be read), the PDF uses the CID font
     | cid0jp (no font in the PDF: smaller, the letters as the viewer has them).
+    | font_files: a font of a language instead of font_file (the letters of the language may not be in
+    | it: Vietnamese needs a font with its accented letters, as Noto Sans), by
+    | EXMENT_DOCUMENT_FONT_FILE_<LANGUAGE> (EXMENT_DOCUMENT_FONT_FILE_VI, ..._ZH_CN); the language is
+    | the one the document is made in. A letter the font has not is logged (DocumentRenderer).
     | number_formats: the formats of the numbers of each kind of document, as
     | ['invoice' => 'INV-{YYYY}{MM}-{SEQ:4}'] (Services\Document\DocumentNumbers;
     | the kinds not here keep DocumentNumbers::DEFAULT_FORMATS).
     */
     'document_layout' => [
         'font_file' => env('EXMENT_DOCUMENT_FONT_FILE'),
+        'font_files' => [
+            'ja' => env('EXMENT_DOCUMENT_FONT_FILE_JA'),
+            'en' => env('EXMENT_DOCUMENT_FONT_FILE_EN'),
+            'vi' => env('EXMENT_DOCUMENT_FONT_FILE_VI'),
+            'de' => env('EXMENT_DOCUMENT_FONT_FILE_DE'),
+            'es' => env('EXMENT_DOCUMENT_FONT_FILE_ES'),
+            'ko' => env('EXMENT_DOCUMENT_FONT_FILE_KO'),
+            'zh_CN' => env('EXMENT_DOCUMENT_FONT_FILE_ZH_CN'),
+        ],
         'number_formats' => [],
     ],
 ];

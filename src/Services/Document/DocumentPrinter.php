@@ -35,10 +35,28 @@ class DocumentPrinter
     {
         [$definition, $context] = static::prepare($layout, $value, $preview);
         $options += [
-            'font_file' => config('exment.document_layout.font_file'),
+            'font_file' => static::fontFile(strval(app()->getLocale())),
             'font_dir' => storage_path('app/document_fonts'),
         ];
         return DocumentRenderer::pdf($definition, $context, $options);
+    }
+
+    /**
+     * The font of the language the document is made in: its own (font_files, as
+     * EXMENT_DOCUMENT_FONT_FILE_VI), else the one of the language without its region (zh of zh_CN),
+     * else the font of all (font_file).
+     */
+    public static function fontFile(string $locale): ?string
+    {
+        $files = (array) config('exment.document_layout.font_files', []);
+        foreach ([$locale, strtok($locale, '_-')] as $key) {
+            $file = $files[$key] ?? null;
+            if (is_string($file) && trim($file) !== '') {
+                return trim($file);
+            }
+        }
+        $file = config('exment.document_layout.font_file');
+        return is_string($file) && trim($file) !== '' ? trim($file) : null;
     }
 
     /**
