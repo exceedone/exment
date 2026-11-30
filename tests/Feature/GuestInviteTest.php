@@ -166,7 +166,8 @@ class GuestInviteTest extends FeatureTestBase
 
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         $this->turn(false);
-        $this->get(admin_url('guests'))->assertStatus(403);
+        // the feature off: the page is not there (Features, as the other features)
+        $this->get(admin_url('guests'))->assertStatus(404);
     }
 
     public function testTheMailOfAUserInAnotherCase(): void

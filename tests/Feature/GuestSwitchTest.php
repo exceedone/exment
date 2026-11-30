@@ -191,7 +191,7 @@ class GuestSwitchTest extends FeatureTestBase
         // the feature off; a user who is not an administrator
         $this->turn(false);
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
-            ->get(admin_url('guests/switch/to-guest') . '?user=' . rawurlencode($email))->assertForbidden();
+            ->get(admin_url('guests/switch/to-guest') . '?user=' . rawurlencode($email))->assertNotFound();
         $this->flushHeaders();
         $this->turn(true);
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2));
