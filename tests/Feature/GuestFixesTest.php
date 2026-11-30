@@ -341,6 +341,24 @@ class GuestFixesTest extends FeatureTestBase
         GuestSwitches::toGuest($login->refresh(), 'Now a contractor', null, [], null, intval($this->admin()->base_user_id));
     }
 
+    public function testAGuestWhoSignsInBySsoTheFirstTimeIsRefused(): void
+    {
+        $guest = $this->guest('sso@partner.invalid');
+        $this->assertTrue(GuestPolicy::mayEnter($guest));
+        // the first sign-in of the person by SSO: a new login, a guest too, refused (a password of Exment only)
+        $sso = new LoginUser();
+        $sso->base_user_id = $guest->base_user_id;
+        $sso->login_provider = 'test_saml';
+        $sso->login_type = 'saml';
+        $sso->password = 'x-' . uniqid();
+        $sso->save();
+        System::clearRequestSession();
+        $sso = LoginUser::findOrFail($sso->id);
+        $this->assertTrue(GuestPolicy::is($sso));
+        $this->assertFalse(GuestPolicy::mayEnter($sso));
+        $this->assertTrue(GuestPolicy::refusesApi($sso));
+    }
+
     public function testAGuestGetsACodeByMailWhateverTheSiteUses(): void
     {
         System::login_2factor_provider('google');
