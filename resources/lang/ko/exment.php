@@ -7084,6 +7084,7 @@ IP 주소: :ip
         'revoke_confirm' => '이 링크를 중지하시겠습니까? 상대는 열 수 없게 됩니다.',
         'revoked' => '링크를 중지했습니다.',
         'bad_email' => '메일 주소 ":email"이(가) 올바르지 않습니다.',
+        'too_many_cc' => 'CC는 :max건까지입니다.',
         'to' => '받는 곳',
         'from' => '보내는 곳',
         'open' => ':title 열기',
@@ -7116,6 +7117,7 @@ ${document_summary}
     'document_layout' => [
         'feature_off' => '「문서 레이아웃」을 사용하지 않습니다. 기능 관리에서 사용으로 하십시오.',
         'render' => [
+            'issue_again' => '이 장표는 송부 기능 이전에 발행되었습니다. 다시 발행한 후 보내세요.',
             'delivery_off' => '"장표를 메일로 보내기"를 사용하지 않습니다.',
             'not_found' => '발행한 장표의 파일이 없습니다.',
             'feature_off' => '「문서 레이아웃」을 사용하지 않습니다.',

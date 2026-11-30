@@ -30,6 +30,7 @@ class RouteDocumentReceiveServiceProvider extends ServiceProvider
         ], function (Router $router) {
             $router->get('/', 'DocumentReceiveController@show');
             $router->get('pdf', 'DocumentReceiveController@pdf');
+            $router->post('opened', 'DocumentReceiveController@opened');
             $router->get('download', 'DocumentReceiveController@download');
         });
     }

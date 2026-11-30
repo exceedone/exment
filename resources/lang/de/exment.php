@@ -7084,6 +7084,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'revoke_confirm' => 'Diesen Link stoppen? Der Empfänger kann ihn nicht mehr öffnen.',
         'revoked' => 'Der Link wurde gestoppt.',
         'bad_email' => 'Die E-Mail-Adresse „:email“ ist ungültig.',
+        'too_many_cc' => 'Höchstens :max Adressen in CC.',
         'to' => 'An',
         'from' => 'Von',
         'open' => ':title öffnen',
@@ -7116,6 +7117,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
     'document_layout' => [
         'feature_off' => 'Die Dokumentlayouts werden nicht verwendet. Schalten Sie sie in der Funktionsverwaltung ein.',
         'render' => [
+            'issue_again' => 'Dieses Dokument wurde ausgestellt, bevor Dokumente gesendet werden konnten. Stellen Sie es erneut aus und senden Sie es dann.',
             'delivery_off' => '„Dokumente per E-Mail senden“ wird nicht verwendet.',
             'not_found' => 'Die Datei des ausgestellten Dokuments ist nicht vorhanden.',
             'feature_off' => 'Die Dokumentlayouts werden nicht verwendet.',

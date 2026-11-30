@@ -7113,6 +7113,7 @@ If it was not you, change your password and tell the administrators.",
         'revoke_confirm' => 'Stop this link? The receiver can no longer open it.',
         'revoked' => 'The link was stopped.',
         'bad_email' => 'The mail address ":email" is not valid.',
+        'too_many_cc' => 'At most :max addresses in CC.',
         'to' => 'To',
         'from' => 'From',
         'open' => 'Open the :title',
@@ -7145,6 +7146,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
     'document_layout' => [
         'feature_off' => 'The document layouts are not used. Turn them on in Feature management.',
         'render' => [
+            'issue_again' => 'This document was issued before documents could be sent. Issue it again, then send it.',
             'delivery_off' => '"Send documents by mail" is not used.',
             'not_found' => 'The file of the issued document is not there.',
             'feature_off' => 'The document layouts are not used.',

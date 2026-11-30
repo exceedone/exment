@@ -7084,6 +7084,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'revoke_confirm' => 'Dừng liên kết này? Người nhận sẽ không mở được nữa.',
         'revoked' => 'Đã dừng liên kết.',
         'bad_email' => 'Địa chỉ email ":email" không hợp lệ.',
+        'too_many_cc' => 'CC tối đa :max địa chỉ.',
         'to' => 'Gửi đến',
         'from' => 'Gửi từ',
         'open' => 'Mở :title',
@@ -7116,6 +7117,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
     'document_layout' => [
         'feature_off' => 'Bố cục chứng từ không được sử dụng. Hãy bật trong Quản lý chức năng.',
         'render' => [
+            'issue_again' => 'Chứng từ này được phát hành trước khi có chức năng gửi. Hãy phát hành lại rồi gửi.',
             'delivery_off' => 'Chưa dùng "Gửi chứng từ qua email".',
             'not_found' => 'Không có tệp của chứng từ đã phát hành.',
             'feature_off' => 'Bố cục chứng từ không được sử dụng.',

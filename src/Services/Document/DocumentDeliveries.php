@@ -23,7 +23,11 @@ use Illuminate\Support\Facades\Storage;
  *   (to, from, the fields and the total of the document); no PDF in it
  * - the link opens a page with the document (A4) and its download; no sign-in, so the key of the
  *   link cannot be guessed (40 hex characters, kept as its SHA-256 only), it ends (30 days by
- *   default) and can be revoked; each opening and download is written down
+ *   default) and can be revoked; an opening is written when the page is shown in a browser (the
+ *   page tells it: a scanner of mails that fetches the link is not counted), a download when it
+ *   is pressed
+ * - the summary is the one kept when the document was issued (DocumentIssue::summary): the mail,
+ *   the page and the PDF agree; at most MAX_CC addresses in CC
  * - the PDF given is the one issued (document_issues, its SHA-256 checked), never made again
  * The feature document_delivery (off by default; with document_layout). Only a user who may change
  * the record sends it (as one who issues it).
@@ -38,6 +42,9 @@ class DocumentDeliveries
     public const DAYS = 30;
 
     public const MAX_DAYS = 365;
+
+    /** the CC of one sending at most: not a way to mail many */
+    public const MAX_CC = 10;
 
     public static function enabled(): bool
     {
@@ -79,6 +86,9 @@ class DocumentDeliveries
         }
         $toEmail = trim($toEmail);
         $cc = array_values(array_unique(array_filter(array_map('trim', $cc), fn ($address) => $address !== '')));
+        if (count($cc) > static::MAX_CC) {
+            throw new \InvalidArgumentException(strval(exmtrans('document_delivery.too_many_cc', ['max' => static::MAX_CC])));
+        }
         foreach (array_merge([$toEmail], $cc) as $address) {
             if (filter_var($address, FILTER_VALIDATE_EMAIL) === false) {
                 throw new \InvalidArgumentException(strval(exmtrans('document_delivery.bad_email', ['email' => $address])));
@@ -87,15 +97,17 @@ class DocumentDeliveries
         if (static::issuedFile($issue) === null) {
             throw new DocumentRenderException('not_found');
         }
-        // the summary as the document shows it, kept as it was sent
-        $summary = DocumentPrinter::summary($layout, $value);
-        if (isset($toName) && trim($toName) !== '') {
-            $summary['addressee'] = mb_substr(trim($toName), 0, 256);
+        // the summary kept when the document was issued: the mail and the page show what the PDF
+        // shows, even when the record was changed after (a document issued before it was kept: issue it again)
+        $summary = is_array($issue->summary) ? $issue->summary : null;
+        if (!isset($summary)) {
+            throw new DocumentRenderException('issue_again');
         }
-        $title = $summary['title'] !== '' ? $summary['title'] : strval($issue->file_name);
+        $toName = isset($toName) && trim($toName) !== '' ? mb_substr(trim($toName), 0, 256) : strval($summary['addressee'] ?? '');
+        $title = strval($summary['title'] ?? '') !== '' ? strval($summary['title']) : strval($issue->file_name);
         $subject = isset($subject) && trim($subject) !== ''
             ? trim($subject)
-            : strval(exmtrans('document_delivery.mail_subject_default', ['issuer' => $summary['issuer'], 'title' => $title]));
+            : strval(exmtrans('document_delivery.mail_subject_default', ['issuer' => strval($summary['issuer'] ?? ''), 'title' => $title]));
 
         $token = bin2hex(random_bytes(20));
         $userId = \Exment::getUserId();
@@ -104,7 +116,7 @@ class DocumentDeliveries
             'document_issue_id' => $issue->id,
             'token_hash' => static::hash($token),
             'to_email' => mb_substr($toEmail, 0, 256),
-            'to_name' => $summary['addressee'] !== '' ? mb_substr($summary['addressee'], 0, 256) : null,
+            'to_name' => $toName !== '' ? $toName : null,
             'cc' => $cc,
             'subject' => mb_substr($subject, 0, 512),
             'summary' => $summary,
@@ -124,31 +136,44 @@ class DocumentDeliveries
     public static function mail(DocumentDelivery $delivery, string $token, ?CustomValue $value = null): void
     {
         static::ensureMailTemplate();
-        $summary = (array)($delivery->summary ?? []);
-        $title = strval($summary['title'] ?? '');
-        $issuer = strval($summary['issuer'] ?? '');
         $html = !isMatchString(System::system_mail_body_type(), \Exceedone\Exment\Enums\MailBodyType::PLAIN);
-        $url = static::url($token);
-        $open = strval(exmtrans('document_delivery.open', ['title' => $title]));
         $sender = MailSender::make(MailKeyName::DOCUMENT_DELIVERY, $delivery->to_email)
             ->subject($delivery->subject)
-            ->prms([
-                'document_to' => strval($delivery->to_name ?? ''),
-                'document_from' => $issuer,
-                'document_title' => $title,
-                'document_url' => $url,
-                'document_button' => $html
-                    ? '<a href="' . esc_html($url) . '" style="display:inline-block;padding:10px 24px;background:#3c8dbc;color:#ffffff;text-decoration:none;border-radius:4px;">' . esc_html($open) . '</a>'
-                    : $open . "\n" . $url,
-                'document_summary' => static::summaryText($delivery, $html),
-                'document_expires' => $delivery->expires_at->format('Y-m-d'),
-            ])
+            ->prms(static::mailParameters($delivery, $token, $html))
             // the link is a key: not kept in the history of the mails
             ->disableHistoryBody();
         if (count((array)$delivery->cc) > 0) {
             $sender->cc((array)$delivery->cc);
         }
         $sender->send();
+    }
+
+    /**
+     * The words put into the mail. In an HTML mail every value is escaped (a record may hold "<"
+     * or "&"); the name of the sender (a header, not HTML) is given as it is.
+     *
+     * @return array<string, string>
+     */
+    public static function mailParameters(DocumentDelivery $delivery, string $token, bool $html): array
+    {
+        $summary = (array)($delivery->summary ?? []);
+        $title = strval($summary['title'] ?? '');
+        $issuer = strval($summary['issuer'] ?? '');
+        $url = static::url($token);
+        $open = strval(exmtrans('document_delivery.open', ['title' => $title]));
+        $text = fn (string $value) => $html ? esc_html($value) : $value;
+        return [
+            'document_to' => $text(strval($delivery->to_name ?? '')),
+            'document_from' => $text($issuer),
+            'document_from_name' => $issuer,
+            'document_title' => $text($title),
+            'document_url' => $text($url),
+            'document_button' => $html
+                ? '<a href="' . esc_html($url) . '" style="display:inline-block;padding:10px 24px;background:#3c8dbc;color:#ffffff;text-decoration:none;border-radius:4px;">' . esc_html($open) . '</a>'
+                : $open . "\n" . $url,
+            'document_summary' => static::summaryText($delivery, $html),
+            'document_expires' => $text($delivery->expires_at->format('Y-m-d')),
+        ];
     }
 
     /**
@@ -203,7 +228,7 @@ class DocumentDeliveries
             'mail_template_type' => 'body',
             'mail_subject' => exmtrans('document_delivery.mail_subject'),
             'mail_body' => exmtrans('document_delivery.mail_body'),
-            'mail_from_view_name' => '${document_from}',
+            'mail_from_view_name' => '${document_from_name}',
         ])->save();
     }
 

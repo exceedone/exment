@@ -62,6 +62,10 @@ class DocumentDeliveryController extends AdminControllerBase
     public function list(Request $request, Content $content, string $tableKey, $id): Content
     {
         $value = static::record($tableKey, $id);
+        // the addresses of the receivers and when they opened: for who may send, not every viewer
+        if (!DocumentIssues::mayIssue($value)) {
+            abort(403);
+        }
         $this->AdminContent($content);
         $content->row(view('exment::document_delivery.index', [
             'value' => $value,

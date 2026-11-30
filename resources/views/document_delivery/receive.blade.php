@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <title>{{ !$gone && $title !== '' ? $title . ' - ' : '' }}{{ $site_name }}</title>
 <style>
 :root { --bg: #f4f5f7; --card: #fff; --line: #dde1e6; --text: #222; --muted: #5f6b7a; --accent: #3c8dbc; }
@@ -44,6 +45,13 @@ th { color: var(--muted); font-weight: normal; width: 35%; }
     <div class="card">
         <iframe class="paper" src="{{ $pdf_url }}" title="{{ $title }}"></iframe>
     </div>
+    <script>
+    // the page was shown in a browser: the opening is written (a fetch of the link alone is not)
+    (function () {
+        var token = document.querySelector('meta[name="csrf-token"]');
+        fetch(@json($opened_url), {method: 'POST', credentials: 'same-origin', headers: {'X-CSRF-TOKEN': token ? token.content : ''}}).catch(function () {});
+    })();
+    </script>
 @endif
 </main>
 </body>

@@ -7084,6 +7084,7 @@ IP 地址: :ip
         'revoke_confirm' => '要停用此链接吗？对方将无法打开。',
         'revoked' => '已停用链接。',
         'bad_email' => '邮箱地址":email"无效。',
+        'too_many_cc' => '抄送最多 :max 个地址。',
         'to' => '收件方',
         'from' => '发件方',
         'open' => '打开:title',
@@ -7116,6 +7117,7 @@ ${document_summary}
     'document_layout' => [
         'feature_off' => '未使用“单据版式”。请在功能管理中开启。',
         'render' => [
+            'issue_again' => '此单据是在发送功能之前开具的。请重新开具后再发送。',
             'delivery_off' => '未使用"通过邮件发送单据"。',
             'not_found' => '已开具单据的文件不存在。',
             'feature_off' => '未使用“单据版式”。',

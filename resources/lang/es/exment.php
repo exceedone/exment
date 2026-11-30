@@ -7084,6 +7084,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'revoke_confirm' => '¿Detener este enlace? El destinatario ya no podrá abrirlo.',
         'revoked' => 'Se detuvo el enlace.',
         'bad_email' => 'El correo ":email" no es válido.',
+        'too_many_cc' => 'Como máximo :max direcciones en CC.',
         'to' => 'Para',
         'from' => 'De',
         'open' => 'Abrir :title',
@@ -7116,6 +7117,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
     'document_layout' => [
         'feature_off' => 'Los diseños de documentos no se usan. Actívelos en la gestión de funciones.',
         'render' => [
+            'issue_again' => 'Este documento se emitió antes de que se pudieran enviar documentos. Emítalo de nuevo y luego envíelo.',
             'delivery_off' => 'No se usa "Enviar documentos por correo".',
             'not_found' => 'No está el archivo del documento emitido.',
             'feature_off' => 'Los diseños de documentos no se usan.',

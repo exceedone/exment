@@ -176,6 +176,9 @@ class DocumentDeliveryTest extends FeatureTestBase
         $html = (string) $receive->getContent();
         $this->assertStringContainsString('id="document-receive"', $html);
         $this->assertStringContainsString('¥4,340', $html);
+        // a fetch of the link (a scanner of mails) is not an opening; the page tells it
+        $this->assertSame(0, intval($again->refresh()->open_count));
+        $this->post($url . '/opened')->assertStatus(204);
         $pdf = $this->get($url . '/pdf')->assertOk();
         $this->assertStringStartsWith('inline;', strval($pdf->headers->get('Content-Disposition')));
         $this->assertSame($issue->sha256, hash('sha256', strval($pdf->getContent())));
@@ -197,6 +200,58 @@ class DocumentDeliveryTest extends FeatureTestBase
         DocumentDeliveries::revoke($again);
         $this->get($url . '/download')->assertNotFound();
         $this->assertSame('revoked', $again->refresh()->state());
+    }
+
+    public function testTheMailAndThePageShowWhatWasIssued(): void
+    {
+        $record = $this->record();
+        // a value with the marks of HTML ("<" and tags are taken out by Exment when it is saved)
+        $record->setValue('text', 'A&B "Co" お客様');
+        $record->save();
+        $issue = DocumentIssues::issue($this->layout(), $record);
+        $this->assertSame('A&B "Co" お客様 御中', $issue->summary['addressee'] ?? null);
+
+        // the record changed after it was issued: the mail and the page show what the PDF shows
+        $record = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE)->getValueModel($record->id);
+        $record->setValue('text', '別の会社');
+        $record->save();
+        [$delivery, $token] = DocumentDeliveries::send($issue, 'billing@customer.invalid', null, [], null, 30, false);
+        $this->assertSame('A&B "Co" お客様 御中', $delivery->to_name);
+        $this->assertContains(['label' => '送付先', 'value' => 'A&B "Co" お客様 御中'], DocumentDeliveries::summaryRows($delivery));
+
+        // an HTML mail: every value as text (escaped)
+        $prms = DocumentDeliveries::mailParameters($delivery, $token, true);
+        $this->assertSame('A&amp;B &quot;Co&quot; お客様 御中', $prms['document_to']);
+        $this->assertStringContainsString('A&amp;B &quot;Co&quot;', $prms['document_summary']);
+        $this->assertStringNotContainsString('A&B', $prms['document_summary']);
+        $this->assertSame('株式会社サンプル', $prms['document_from_name']);
+        // a text mail: as it is
+        $this->assertSame('A&B "Co" お客様 御中', DocumentDeliveries::mailParameters($delivery, $token, false)['document_to']);
+        // the page: as text, and what was issued (not the record now)
+        auth()->guard('admin')->logout();
+        $page = (string) $this->get(DocumentDeliveries::url($token))->assertOk()->getContent();
+        $this->assertStringContainsString('A&amp;B &quot;Co&quot;', $page);
+        $this->assertStringNotContainsString('別の会社', $page);
+    }
+
+    public function testADocumentIssuedBeforeIsIssuedAgainAndTheCcHasALimit(): void
+    {
+        [, $issue] = $this->issued();
+        try {
+            DocumentDeliveries::send($issue, 'billing@customer.invalid', null, array_map(fn ($i) => "cc{$i}@customer.invalid", range(1, 11)), null, 30, false);
+            $this->fail('11 addresses in CC');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('10', $e->getMessage());
+        }
+        // a document issued before its summary was kept: issued again first
+        $issue->summary = null;
+        $issue->save();
+        try {
+            DocumentDeliveries::send($issue->refresh(), 'billing@customer.invalid', null, [], null, 30, false);
+            $this->fail('sent without the summary of its issue');
+        } catch (DocumentRenderException $e) {
+            $this->assertSame('issue_again', $e->reason());
+        }
     }
 
     public function testAChangedFileIsNotGiven(): void
@@ -229,6 +284,10 @@ class DocumentDeliveryTest extends FeatureTestBase
         } catch (DocumentRenderException $e) {
             $this->assertNotSame('', $e->reason());
         }
+        // the list of the sendings (addresses, openings): not for who may not send
+        $listed = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->get($this->base($record));
+        $this->assertContains($listed->getStatusCode(), [403, 404]);
+        $this->flushHeaders();
         // the feature off: no sending, no page, no link
         System::clearRequestSession();
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));

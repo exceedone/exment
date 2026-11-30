@@ -22,7 +22,8 @@ class DocumentReceiveController extends \App\Http\Controllers\Controller
         if (!isset($delivery)) {
             return $this->gone();
         }
-        DocumentDeliveries::record($delivery, 'open');
+        // the opening is written when the page tells it (opened), not on this fetch: a scanner of
+        // mails that fetches the link ahead does not open it
         $summary = (array)($delivery->summary ?? []);
         $html = view('exment::document_delivery.receive', [
             'gone' => false,
@@ -33,9 +34,23 @@ class DocumentReceiveController extends \App\Http\Controllers\Controller
             'rows' => DocumentDeliveries::summaryRows($delivery),
             'pdf_url' => DocumentDeliveries::url($token) . '/pdf',
             'download_url' => DocumentDeliveries::url($token) . '/download',
+            'opened_url' => DocumentDeliveries::url($token) . '/opened',
             'expires_at' => $delivery->expires_at,
         ])->render();
         return response($html)->withHeaders($this->pageHeaders());
+    }
+
+    /**
+     * The page tells that it was shown in a browser: the opening is written (once a page load).
+     */
+    public function opened(Request $request, string $token): Response
+    {
+        $delivery = DocumentDeliveries::resolve($token);
+        if (!isset($delivery)) {
+            return response('', 404)->withHeaders($this->pageHeaders());
+        }
+        DocumentDeliveries::record($delivery, 'open');
+        return response('', 204)->withHeaders($this->pageHeaders());
     }
 
     public function pdf(Request $request, string $token): Response
