@@ -253,7 +253,8 @@ class Features
             'label' => 'exment::exment.feature.features.country_filter',
             'description' => 'exment::exment.feature.features.country_filter_help',
             'endpoints' => ['country_filter'],
-            'manual' => 'system_setting',
+            'menu' => 'country_filter',
+            'manual' => 'country_filter',
             'who' => false,
         ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is

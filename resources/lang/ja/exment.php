@@ -4614,6 +4614,7 @@ IPアドレス: :ip
             'menu' => 'メニュー',
             'template' => 'テンプレート',
             'cell_style_preset' => '表示プリセット',
+            'country_filter' => '国別のアクセス制限',
             'trash' => 'ゴミ箱',
             'backup' => 'バックアップ',
             'loginuser' => 'ログインユーザー',
