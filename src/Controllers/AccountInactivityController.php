@@ -79,6 +79,18 @@ class AccountInactivityController extends AdminControllerBase
                 $excluded[] = intval($login->base_user_id);
             }
         }
+        // stopping at the leaving dates, newly or with another column: the people stopped the next
+        // night are counted and shown first; saved when the count is confirmed
+        $before = AccountInactivity::settings();
+        $column = strval($request->get('leave_column', ''));
+        if ($request->get('leave_action') === 'stop' && $column !== ''
+            && ($before['leave_action'] !== 'stop' || $before['leave_column'] !== $column)) {
+            $count = count(AccountInactivity::leavers(null, $column));
+            if (strval($request->get('confirm_stop', '')) !== strval($count)) {
+                admin_toastr(exmtrans('account_inactivity.confirm_stop', ['count' => $count, 'max' => AccountInactivity::leaveLimit()]), 'warning');
+                return redirect()->to(admin_url('account_inactivity'))->withInput()->with('account_inactivity_confirm', $count);
+            }
+        }
         AccountInactivity::save([
             'warn_days' => $request->get('warn_days'),
             'stop_days' => $request->get('stop_days'),

@@ -100,9 +100,9 @@ class AccountInactivity
      *
      * @return array<int, string>
      */
-    public static function leavers(?Carbon $now = null): array
+    public static function leavers(?Carbon $now = null, ?string $column = null): array
     {
-        $column = static::settings()['leave_column'];
+        $column = $column ?? static::settings()['leave_column'];
         if (!isset($column) || !AccountSuspensions::columnsExist()) {
             return [];
         }
@@ -111,9 +111,10 @@ class AccountInactivity
         $out = [];
         $users = getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->whereNotNull("value->{$column}")->get();
         foreach ($users as $user) {
-            $date = $user->getValue($column);
-            $date = $date instanceof \DateTimeInterface ? Carbon::instance($date)->toDateString() : substr(strval($date), 0, 10);
-            if ($date === '' || $date > $today || in_array(intval($user->id), $stopped, true)) {
+            // a date, whatever its form (2026-11-30, 2026/11/30...); the leaving day itself is not
+            // past (the last day of work: not stopped in its morning)
+            $date = static::dateOf($user->getValue($column));
+            if (!isset($date) || $date >= $today || in_array(intval($user->id), $stopped, true)) {
                 continue;
             }
             if (!LoginUser::query()->where('base_user_id', $user->id)->exists()) {
@@ -122,6 +123,38 @@ class AccountInactivity
             $out[intval($user->id)] = $date;
         }
         return $out;
+    }
+
+    /**
+     * A value of a date column as Y-m-d, or null when it is not a date.
+     *
+     * @param mixed $value
+     */
+    protected static function dateOf($value): ?string
+    {
+        if ($value instanceof \DateTimeInterface) {
+            return Carbon::instance($value)->toDateString();
+        }
+        $text = trim(strval($value ?? ''));
+        if ($text === '' || preg_match('/^\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}/', $text, $m) !== 1) {
+            return null;
+        }
+        try {
+            return Carbon::parse(str_replace(['/', '.'], '-', $m[0]))->toDateString();
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * How many people the night stops at most for the leaving dates: 5, or 5% of the people who
+     * may sign in, the smaller (one at least). More than that, nobody is stopped and the system
+     * administrators are told (a wrong column must not stop everyone).
+     */
+    public static function leaveLimit(): int
+    {
+        $people = LoginUser::query()->whereNull('suspended_at')->distinct()->count('base_user_id');
+        return max(1, min(5, intval(floor($people * 0.05))));
     }
 
     /**
@@ -153,7 +186,14 @@ class AccountInactivity
             return 0;
         }
         $count = 0;
-        foreach (static::leavers($now) as $userId => $date) {
+        $leavers = static::leavers($now);
+        $limit = static::leaveLimit();
+        if (count($leavers) > $limit) {
+            // too many at once: a wrong column? nobody is stopped, the administrators are told
+            static::tellHeld(count($leavers), $limit);
+            return 0;
+        }
+        foreach ($leavers as $userId => $date) {
             /** @var LoginUser|null $login */
             $login = LoginUser::query()->where('base_user_id', $userId)->orderBy('id')->first();
             if (!isset($login)) {
@@ -337,10 +377,31 @@ class AccountInactivity
         }
     }
 
+    /** The administrators are told that the night stopped nobody for the leaving dates (too many). */
+    protected static function tellHeld(int $count, int $limit): void
+    {
+        \Log::warning("[AccountInactivity] {$count} people past their leaving date, more than {$limit}: nobody stopped");
+        $model = getModelName(SystemTableName::USER);
+        try {
+            static::ensureMailTemplates();
+            foreach ($model::query()->withoutGlobalScopes()->whereIn('id', AccountSuspensions::administratorIds())->get() as $admin) {
+                $email = strval($admin->getValue('email'));
+                if ($email === '') {
+                    continue;
+                }
+                MailSender::make(MailKeyName::ACCOUNT_LEAVE_HELD, $email)
+                    ->prms(['leave_count' => strval($count), 'leave_limit' => strval($limit), 'page_url' => admin_url('account_inactivity')])
+                    ->send();
+            }
+        } catch (\Throwable $e) {
+            \Log::error($e);
+        }
+    }
+
     public static function ensureMailTemplates(): void
     {
         $model = getModelName(SystemTableName::MAIL_TEMPLATE);
-        foreach ([MailKeyName::ACCOUNT_INACTIVE => 'mail', MailKeyName::ACCOUNT_INACTIVE_ADMIN => 'mail_admin'] as $key => $words) {
+        foreach ([MailKeyName::ACCOUNT_INACTIVE => 'mail', MailKeyName::ACCOUNT_INACTIVE_ADMIN => 'mail_admin', MailKeyName::ACCOUNT_LEAVE_HELD => 'mail_held'] as $key => $words) {
             if ($model::withoutGlobalScopes()->where('value->mail_key_name', $key)->exists()) {
                 continue;
             }

@@ -28,7 +28,13 @@
                     <option value="{{ $action }}" @if($settings['leave_action'] === $action) selected @endif>{{ exmtrans('account_inactivity.leave_actions.' . $action) }}</option>
                     @endforeach
                 </select></div>
-                <div class="col-sm-offset-3 col-sm-8"><p class="help-block">{{ exmtrans('account_inactivity.leave_help') }}</p></div></div>
+                <div class="col-sm-offset-3 col-sm-8"><p class="help-block">{{ exmtrans('account_inactivity.leave_help', ['max' => \Exceedone\Exment\Services\AccountInactivity::leaveLimit()]) }}</p>
+                    @if(session()->has('account_inactivity_confirm'))
+                    <div class="alert alert-warning" id="account-inactivity-confirm">
+                        <label><input type="checkbox" name="confirm_stop" value="{{ session('account_inactivity_confirm') }}"> {{ exmtrans('account_inactivity.confirm_check', ['count' => session('account_inactivity_confirm')]) }}</label>
+                    </div>
+                    @endif
+                </div></div>
             <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('account_inactivity.excluded_users') }}</label>
                 <div class="col-sm-6"><textarea class="form-control" name="excluded" rows="3" maxlength="4000" placeholder="{{ exmtrans('account_inactivity.user_placeholder') }}">{{ collect($settings['excluded_users'])->map(fn ($id) => isset($users[$id]) ? $users[$id]->getValue('user_code') : '')->filter()->implode("\n") }}</textarea></div></div>
         </div>
