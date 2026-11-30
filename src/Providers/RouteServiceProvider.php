@@ -67,6 +67,7 @@ class RouteServiceProvider extends ServiceProvider
         $this->mapExmentBackupRunStateRoute();
         $this->mapExmentWebRotes();
         $this->mapExmentAnonymousWebRotes();
+        $this->mapExmentFileServerDavRoute();
         $this->mapExmentLineWebhookRoute();
         $this->mapExmentLineLinkRoute();
         $this->mapExmentSafetyCheckRoute();
@@ -106,6 +107,28 @@ class RouteServiceProvider extends ServiceProvider
         Route::get(url_join(config('admin.route.prefix'), 'backup/runs/{uuid}/state'), [\Exceedone\Exment\Controllers\BackupRunStateController::class, 'show'])
             ->where('uuid', '[0-9a-f\-]{36}')
             ->name('exment.backup_run_state');
+    }
+
+    /**
+     * @return void
+     */
+    /**
+     * The file server in WebDAV (ISS02981): every method of WebDAV to one action, which signs in
+     * by Basic authentication (an app password) and gives the request to Sabre. No session, no CSRF
+     * token (a WebDAV client has none); the filter of the addresses of the API and the maintenance.
+     *
+     * @return void
+     */
+    protected function mapExmentFileServerDavRoute()
+    {
+        Route::group([
+            'prefix' => config('admin.route.prefix'),
+            'namespace' => $this->namespace,
+            'middleware' => ['admin.api-ipfilter', 'exment.maintenance:api'],
+        ], function (Router $router) {
+            $methods = ['GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'PROPPATCH', 'PUT', 'DELETE', 'MKCOL', 'COPY', 'MOVE', 'LOCK', 'UNLOCK', 'POST'];
+            $router->match($methods, 'dav/{path?}', 'FileServerDavController@handle')->where('path', '.*')->name('exment.file_server_dav');
+        });
     }
 
     /**

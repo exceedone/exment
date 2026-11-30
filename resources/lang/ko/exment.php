@@ -5383,6 +5383,8 @@ IP 주소: :ip
             'api_help' => '다른 시스템이 데이터를 읽거나 등록·수정합니다.',
             'read_only' => '읽기 전용(직접 사용)',
             'read_only_help' => '자신의 스크립트나 스프레드시트에서 데이터를 읽기만 합니다.',
+            'dav' => 'WebDAV(파일 서버)',
+            'dav_help' => '탐색기·Finder에서 파일 서버를 드라이브로 열기 위한 비밀번호입니다(파일 서버만).',
         ],
         'name_placeholder' => '예: Claude Desktop(노트북)',
         'scope_groups' => [
@@ -5562,6 +5564,8 @@ IP 주소: :ip
         'features' => [
             'file_server' => '파일 공유',
             'file_server_help' => '작업 공간, 폴더, 버전 관리, 공유 링크 등. 사용 안 함으로 설정해도 파일은 삭제되지 않습니다. 사용으로 설정한 후 파일 공유 화면에서 작업 공간을 만들고 멤버를 추가해 주십시오(작업 공간은 시스템 관리자가 만듭니다).',
+            'file_server_dav' => 'WebDAV로 파일 서버 열기',
+            'file_server_dav_help' => '탐색기·Finder·Office에서 파일 서버를 네트워크 드라이브처럼 엽니다(현재는 보기·다운로드만). 사용자는 API 키 화면에서 만든 "WebDAV 앱 비밀번호"로 로그인합니다(화면 비밀번호는 사용하지 않음).',
             'studio' => '스튜디오',
             'studio_help' => '화면 목록, 화면 작성, 스마트폰 앱(/app).',
             'api_keys' => '사용자의 API 키',
