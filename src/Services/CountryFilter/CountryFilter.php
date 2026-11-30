@@ -192,22 +192,38 @@ class CountryFilter
         if (!boolval(config('exment.country_filter.auto_update', true)) || !boolval(System::outside_api())) {
             return false;
         }
+        // counted before it is tried: a run stopped by PHP itself (the memory, the time) is a failure too
+        $before = intval(System::country_filter_failures());
+        if ($before >= static::FAILURES_TOLD && !boolval(System::country_filter_told())) {
+            // the failures of the runs that could not say it
+            static::tell($before);
+        }
+        System::country_filter_failures($before + 1);
         $ok = CountryData::update();
-        $failures = $ok ? 0 : intval(System::country_filter_failures()) + 1;
+        $failures = $ok ? 0 : $before + 1;
         System::country_filter_failures($failures);
-        if ($failures === static::FAILURES_TOLD) {
-            foreach (array_map('intval', (array)(System::system_admin_users() ?? [])) as $adminId) {
-                $navbar = new NotifyNavbar();
-                $navbar->fill([
-                    'notify_id' => 0,
-                    'target_user_id' => $adminId,
-                    'notify_subject' => mb_substr(strval(exmtrans('country_filter.failed_subject')), 0, 200),
-                    'notify_body' => strval(exmtrans('country_filter.failed_body', ['days' => $failures])),
-                    'trigger_user_id' => null,
-                ]);
-                $navbar->save();
-            }
+        if ($ok) {
+            System::country_filter_told(false);
+        } elseif ($failures >= static::FAILURES_TOLD && !boolval(System::country_filter_told())) {
+            static::tell($failures);
         }
         return $ok;
+    }
+
+    /** The system administrators told that the data could not be taken. */
+    protected static function tell(int $failures): void
+    {
+        System::country_filter_told(true);
+        foreach (array_map('intval', (array)(System::system_admin_users() ?? [])) as $adminId) {
+            $navbar = new NotifyNavbar();
+            $navbar->fill([
+                'notify_id' => 0,
+                'target_user_id' => $adminId,
+                'notify_subject' => mb_substr(strval(exmtrans('country_filter.failed_subject')), 0, 200),
+                'notify_body' => strval(exmtrans('country_filter.failed_body', ['days' => $failures])),
+                'trigger_user_id' => null,
+            ]);
+            $navbar->save();
+        }
     }
 }
