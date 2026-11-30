@@ -40,14 +40,27 @@ class GuestSwitches
 {
     public const TAKE_OFF = 'take_off';
     public const KEEP = 'keep';
+    public const TRANSFER = 'transfer';
 
-    /** the kinds of what a user has that may be kept or taken off */
-    public const CHOICES = ['role_groups', 'organizations', 'share_links'];
+    /**
+     * What a user has that is taken off, kept or given to another user, with the ways each may
+     * take (the first one is the default: the safer side).
+     * - workflows: the steps of the workflows waiting for the user (taken off: nobody of them; given:
+     *   the user chosen does them)
+     * - own_items: their own dashboards and views (kept, or given to the user chosen)
+     */
+    public const CHOICES = [
+        'role_groups' => [self::TAKE_OFF, self::KEEP],
+        'organizations' => [self::TAKE_OFF, self::KEEP],
+        'share_links' => [self::TAKE_OFF, self::KEEP],
+        'workflows' => [self::TAKE_OFF, self::KEEP, self::TRANSFER],
+        'own_items' => [self::KEEP, self::TRANSFER],
+    ];
 
     /**
      * What a user has, to look at before they become a guest.
      *
-     * @return array{role_groups: array<int, string>, organizations: array<int, string>, api_keys: array<int, string>, share_links: int, dashboards: int}
+     * @return array{role_groups: array<int, string>, organizations: array<int, string>, api_keys: array<int, string>, share_links: int, workflows: int, own_items: int}
      */
     public static function inventory(LoginUser $login): array
     {
@@ -73,16 +86,18 @@ class GuestSwitches
             'organizations' => $organizations,
             'api_keys' => $keys,
             'share_links' => static::shareLinksQuery($userId)->count(),
-            'dashboards' => static::dashboardCount($userId),
+            'workflows' => static::workflowsQuery($userId)->count(),
+            'own_items' => static::ownDashboardsQuery($userId)->count() + static::ownViewsQuery($userId)->count(),
         ];
     }
 
     /**
      * Make a user a guest.
      *
-     * @param array<string, string> $choices kind (CHOICES) => TAKE_OFF or KEEP (TAKE_OFF when not given)
+     * @param array<string, string> $choices kind (CHOICES) => one of its ways (the first when not given or not one of them)
+     * @param int|null $transferTo the user (a row of the users) given what is TRANSFER
      */
-    public static function toGuest(LoginUser $login, string $reason, ?Carbon $until, array $choices, ?string $company = null, ?int $byUserId = null): GuestSwitch
+    public static function toGuest(LoginUser $login, string $reason, ?Carbon $until, array $choices, ?string $company = null, ?int $byUserId = null, ?int $transferTo = null): GuestSwitch
     {
         static::assertReason($reason);
         if (GuestPolicy::is($login)) {
@@ -92,12 +107,41 @@ class GuestSwitches
             throw new \InvalidArgumentException(strval(exmtrans('guest.switch.not_yourself')));
         }
         $userId = intval($login->base_user_id);
-        $choice = fn (string $kind) => ($choices[$kind] ?? self::TAKE_OFF) === self::KEEP ? self::KEEP : self::TAKE_OFF;
+        // the rules of the guests: the domain, how many (ISS02980, part 4)
+        $email = strval(optional($login->base_user)->getValue('email'));
+        $refusal = GuestRules::domainRefusal($email) ?? GuestRules::limitRefusal();
+        if (isset($refusal)) {
+            throw new \InvalidArgumentException($refusal);
+        }
+        $choice = function (string $kind) use ($choices) {
+            $ways = static::CHOICES[$kind];
+            return in_array($choices[$kind] ?? null, $ways, true) ? strval($choices[$kind]) : $ways[0];
+        };
+        $transfer = count(array_filter(array_keys(static::CHOICES), fn ($kind) => $choice(strval($kind)) === self::TRANSFER)) > 0;
+        if ($transfer) {
+            static::assertTransferTo($transferTo, $userId);
+        }
+        // the end date decided by default: 90 days
+        $until = $until ?? Carbon::now()->addDays(GuestInvitations::GUEST_DAYS)->endOfDay();
 
-        return DB::transaction(function () use ($login, $reason, $until, $company, $byUserId, $userId, $choice) {
-            $changes = ['choices' => []];
-            foreach (static::CHOICES as $kind) {
-                $changes['choices'][$kind] = $choice($kind);
+        return DB::transaction(function () use ($login, $reason, $until, $company, $byUserId, $userId, $choice, $transferTo) {
+            $changes = ['choices' => [], 'transfer_to' => $transferTo];
+            foreach (array_keys(static::CHOICES) as $kind) {
+                $changes['choices'][$kind] = $choice(strval($kind));
+            }
+
+            // the steps of the workflows waiting for the user
+            $changes['workflows'] = static::workflowsQuery($userId)->count();
+            if ($changes['workflows'] > 0 && $choice('workflows') === self::TAKE_OFF) {
+                static::workflowsQuery($userId)->delete();
+            } elseif ($changes['workflows'] > 0 && $choice('workflows') === self::TRANSFER) {
+                static::workflowsQuery($userId)->update(['related_id' => strval($transferTo)]);
+            }
+            // their own dashboards and views
+            $changes['own_items'] = static::ownDashboardsQuery($userId)->count() + static::ownViewsQuery($userId)->count();
+            if ($changes['own_items'] > 0 && $choice('own_items') === self::TRANSFER) {
+                static::ownDashboardsQuery($userId)->update(['created_user_id' => $transferTo]);
+                static::ownViewsQuery($userId)->update(['created_user_id' => $transferTo]);
             }
 
             $groupIds = static::roleGroupIds($userId);
@@ -292,13 +336,47 @@ class GuestSwitches
             });
     }
 
-    protected static function dashboardCount(int $userId): int
+    /**
+     * The steps of the workflows waiting for the user by name (the latest state of each record).
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<\Exceedone\Exment\Model\WorkflowValueAuthority>
+     */
+    protected static function workflowsQuery(int $userId)
     {
-        try {
-            return \Exceedone\Exment\Model\Dashboard::query()->where('dashboard_type', \Exceedone\Exment\Enums\DashboardType::USER)
-                ->where('created_user_id', $userId)->count();
-        } catch (\Throwable $e) {
-            return 0;
+        return \Exceedone\Exment\Model\WorkflowValueAuthority::query()->where('related_type', SystemTableName::USER)
+            ->where('related_id', strval($userId))
+            ->whereIn('workflow_value_id', \Exceedone\Exment\Model\WorkflowValue::query()->where('latest_flg', 1)->select('id'));
+    }
+
+    /**
+     * @return \Illuminate\Database\Eloquent\Builder<\Exceedone\Exment\Model\Dashboard>
+     */
+    protected static function ownDashboardsQuery(int $userId)
+    {
+        return \Exceedone\Exment\Model\Dashboard::query()->where('dashboard_type', \Exceedone\Exment\Enums\DashboardType::USER)
+            ->where('created_user_id', $userId);
+    }
+
+    /**
+     * @return \Illuminate\Database\Eloquent\Builder<\Exceedone\Exment\Model\CustomView>
+     */
+    protected static function ownViewsQuery(int $userId)
+    {
+        return \Exceedone\Exment\Model\CustomView::query()->withoutGlobalScopes()->where('view_type', \Exceedone\Exment\Enums\ViewType::USER)
+            ->where('created_user_id', $userId);
+    }
+
+    /**
+     * The user given what is transferred: a user (not a guest, not the one switched).
+     */
+    protected static function assertTransferTo(?int $transferTo, int $userId): void
+    {
+        $model = getModelName(SystemTableName::USER);
+        $ok = isset($transferTo) && $transferTo !== $userId
+            && $model::query()->withoutGlobalScopes()->whereKey($transferTo)->exists()
+            && !in_array($transferTo, GuestPolicy::guestUserIds(), true);
+        if (!$ok) {
+            throw new \InvalidArgumentException(strval(exmtrans('guest.switch.transfer_to_required')));
         }
     }
 

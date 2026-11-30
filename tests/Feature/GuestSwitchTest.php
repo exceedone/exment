@@ -129,7 +129,7 @@ class GuestSwitchTest extends FeatureTestBase
         $switch = GuestSwitch::query()->where('login_user_id', $login->id)->where('direction', GuestSwitch::TO_GUEST)->firstOrFail();
         $this->assertSame('left; works on contract', $switch->reason);
         $this->assertSame($groups, collect((array) ($switch->changes['role_groups'] ?? []))->sort()->values()->all());
-        $this->assertSame(['role_groups' => 'take_off', 'organizations' => 'keep', 'share_links' => 'take_off'], $switch->changes['choices'] ?? null);
+        $this->assertSame(['role_groups' => 'take_off', 'organizations' => 'keep', 'share_links' => 'take_off', 'workflows' => 'take_off', 'own_items' => 'keep'], $switch->changes['choices'] ?? null);
         // the guests page offers the way back
         $list = (string) $this->get(admin_url('guests'))->assertOk()->getContent();
         $this->assertStringContainsString(admin_urls('guests', $login->id, 'switch', 'to-user'), $list);

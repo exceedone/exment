@@ -33,6 +33,9 @@ class GuestPolicyTest extends FeatureTestBase
         $this->initAllTest();
         GuestPolicy::forgetVisibleUsers();
         $this->turn(true);
+        // the two factors of the guests are tested in GuestRulesTest
+        System::guest_policy(['require_2factor' => false]);
+        System::clearCache();
     }
 
     protected function tearDown(): void

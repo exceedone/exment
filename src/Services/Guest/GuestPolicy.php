@@ -76,6 +76,10 @@ class GuestPolicy
         if (!static::enabled()) {
             return false;
         }
+        // a password of Exment only, not SSO nor LDAP (ISS02980, part 4)
+        if (!GuestRules::loginAllowed($user)) {
+            return false;
+        }
         $profile = static::profileOf($user);
         return !isset($profile) || !$profile->isExpired();
     }

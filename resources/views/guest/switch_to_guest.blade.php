@@ -8,7 +8,7 @@
             <table class="table table-condensed">
                 <thead><tr><th>{{ exmtrans('guest.switch.what') }}</th><th>{{ exmtrans('guest.switch.now') }}</th><th>{{ exmtrans('guest.switch.then') }}</th></tr></thead>
                 <tbody>
-                @foreach($choices as $kind)
+                @foreach($choices as $kind => $ways)
                     <tr data-guest-switch-kind="{{ $kind }}">
                         <td>{{ exmtrans('guest.switch.kinds.' . $kind) }}</td>
                         <td>
@@ -19,8 +19,9 @@
                             @endif
                         </td>
                         <td>
-                            <label class="radio-inline"><input type="radio" name="choice_{{ $kind }}" value="take_off" checked> {{ exmtrans('guest.switch.take_off') }}</label>
-                            <label class="radio-inline"><input type="radio" name="choice_{{ $kind }}" value="keep"> {{ exmtrans('guest.switch.keep') }}</label>
+                            @foreach($ways as $i => $way)
+                            <label class="radio-inline"><input type="radio" name="choice_{{ $kind }}" value="{{ $way }}" @if($i === 0) checked @endif> {{ exmtrans('guest.switch.' . $way) }}</label>
+                            @endforeach
                         </td>
                     </tr>
                 @endforeach
@@ -29,13 +30,11 @@
                     <td>{{ count($inventory['api_keys']) === 0 ? exmtrans('guest.switch.none') : implode('、', $inventory['api_keys']) }}</td>
                     <td>{{ exmtrans('guest.switch.always_revoked') }}</td>
                 </tr>
-                <tr>
-                    <td>{{ exmtrans('guest.switch.kinds.dashboards') }}</td>
-                    <td>{{ $inventory['dashboards'] }}</td>
-                    <td>{{ exmtrans('guest.switch.look_yourself') }}</td>
-                </tr>
                 </tbody>
             </table>
+            <div class="form-group row"><label class="col-sm-2 control-label">{{ exmtrans('guest.switch.transfer_to') }}</label>
+                <div class="col-sm-6"><input type="text" class="form-control" name="transfer_to" maxlength="256" placeholder="{{ exmtrans('guest.switch.who_placeholder') }}">
+                    <p class="help-block">{{ exmtrans('guest.switch.transfer_to_help') }}</p></div></div>
             <div class="form-group row"><label class="col-sm-2 control-label">{{ exmtrans('guest.switch.reason') }}</label>
                 <div class="col-sm-8"><textarea class="form-control" name="reason" rows="2" maxlength="2000" required></textarea></div></div>
             <div class="form-group row"><label class="col-sm-2 control-label">{{ exmtrans('guest.invite.company') }}</label>
