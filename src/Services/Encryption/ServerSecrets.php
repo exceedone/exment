@@ -39,6 +39,33 @@ class ServerSecrets
     /** @var string|null why the service could not be read (no secret in it) */
     protected static $unavailable;
 
+    /** @var bool not applied in this process: a command that writes or shows the settings runs */
+    protected static $suspended = false;
+
+    /** The commands that write the settings to a file or show them: the secrets are not put in. */
+    public const SUSPENDING_COMMANDS = ['config:cache', 'optimize', 'config:show'];
+
+    /** The seconds a service not reached is not asked again (each request would wait for it). */
+    public const UNREACHED_SECONDS = 60;
+
+    /**
+     * Not applied any more in this process (config:cache makes a fresh application in this same
+     * process and writes its settings, with var_export, to bootstrap/cache/config.php: the
+     * secrets must not be there). With a cache of the settings, each start sets them in memory.
+     */
+    public static function suspend(): void
+    {
+        static::$suspended = true;
+    }
+
+    /** For the events of the console: a command starting that must not see the secrets. */
+    public static function onCommand(?string $command): void
+    {
+        if (is_string($command) && in_array($command, static::SUSPENDING_COMMANDS, true)) {
+            static::suspend();
+        }
+    }
+
     public static function provider(): string
     {
         $name = strtolower(trim(strval(config('exment.secrets.provider', static::ENV))));
@@ -76,13 +103,19 @@ class ServerSecrets
      */
     public static function apply(): array
     {
-        if (static::provider() === static::ENV) {
+        if (static::provider() === static::ENV || static::$suspended) {
+            return [];
+        }
+        // the command line of this process (php artisan config:cache: Exment starts before the command)
+        if (app()->runningInConsole() && in_array(strval($_SERVER['argv'][1] ?? ''), static::SUSPENDING_COMMANDS, true)) {
+            static::suspend();
             return [];
         }
         $values = static::values();
         $set = [];
         foreach (static::map() as $name => $keys) {
-            if (!array_key_exists($name, $values)) {
+            // an empty value of the service does not empty what .env says
+            if (!array_key_exists($name, $values) || $values[$name] === '') {
                 continue;
             }
             foreach ($keys as $key) {
@@ -107,6 +140,12 @@ class ServerSecrets
         if (isset($cached)) {
             return static::$values = $cached;
         }
+        // not reached a moment ago: not asked again (each request would wait for it)
+        $unreached = static::unreachedRecently();
+        if (isset($unreached)) {
+            static::$unavailable = $unreached;
+            return static::$values = [];
+        }
         try {
             $values = static::read();
             static::$unavailable = null;
@@ -115,6 +154,7 @@ class ServerSecrets
         } catch (\Throwable $e) {
             // the reason, never a secret: the message of the provider says what is missing or unreached
             static::$unavailable = $e instanceof KeyProviderException ? $e->getMessage() : get_class($e);
+            static::rememberUnreached(static::$unavailable);
             \Log::warning('[ServerSecrets] the secrets of the server were not read: ' . static::$unavailable);
             return static::$values = [];
         }
@@ -163,6 +203,12 @@ class ServerSecrets
         if ($addr === '' || $path === '' || $token === '') {
             throw new KeyProviderException('Set EXMENT_SECRETS_VAULT_ADDR, EXMENT_SECRETS_VAULT_PATH and SECRETS_VAULT_TOKEN first.');
         }
+        // the token goes only over TLS (http only to this machine)
+        $scheme = strtolower(strval(parse_url($addr, PHP_URL_SCHEME)));
+        $host = strtolower(trim(strval(parse_url($addr, PHP_URL_HOST)), '[]'));
+        if ($scheme !== 'https' && !($scheme === 'http' && in_array($host, ['localhost', '127.0.0.1', '::1'], true))) {
+            throw new KeyProviderException('EXMENT_SECRETS_VAULT_ADDR must be https (http only for this machine).');
+        }
         $mount = trim(strval(config('exment.secrets.vault_mount', 'secret')), '/');
         $headers = ['X-Vault-Token' => $token];
         $namespace = strval(config('exment.secrets.vault_namespace', ''));
@@ -171,7 +217,8 @@ class ServerSecrets
         }
         $http = KeyProviders::$http ?? new \GuzzleHttp\Client();
         try {
-            $response = $http->request('GET', $addr . '/v1/' . $mount . '/data/' . $path, ['headers' => $headers, 'timeout' => 10, 'http_errors' => false]);
+            // no redirect: the token would go to another host with it
+            $response = $http->request('GET', $addr . '/v1/' . $mount . '/data/' . $path, ['headers' => $headers, 'timeout' => 10, 'connect_timeout' => 5, 'http_errors' => false, 'allow_redirects' => false]);
         } catch (\Throwable $e) {
             throw new KeyProviderException('Vault was not reached (' . get_class($e) . ').');
         }
@@ -229,8 +276,26 @@ class ServerSecrets
     {
         return static::CACHE_PREFIX . hash('sha256', implode('|', [
             strval(config('app.url')), base_path(),
-            static::provider(), strval(config('exment.secrets.secret_id', '')), strval(config('exment.secrets.vault_path', '')),
+            static::provider(), strval(config('exment.secrets.secret_id', '')), strval(config('exment.secrets.aws_region', '')),
+            strval(config('exment.secrets.vault_addr', '')), strval(config('exment.secrets.vault_mount', '')),
+            strval(config('exment.secrets.vault_namespace', '')), strval(config('exment.secrets.vault_path', '')),
         ]));
+    }
+
+    protected static function rememberUnreached(string $reason): void
+    {
+        if (function_exists('apcu_store')) {
+            apcu_store(static::cacheKey() . ':unreached', $reason, static::UNREACHED_SECONDS);
+        }
+    }
+
+    protected static function unreachedRecently(): ?string
+    {
+        if (!function_exists('apcu_fetch')) {
+            return null;
+        }
+        $reason = apcu_fetch(static::cacheKey() . ':unreached', $ok);
+        return $ok && is_string($reason) ? $reason : null;
     }
 
     /** @return array<string, string>|null */
@@ -265,8 +330,10 @@ class ServerSecrets
     {
         static::$values = null;
         static::$unavailable = null;
+        static::$suspended = false;
         if (function_exists('apcu_delete')) {
             apcu_delete(static::cacheKey());
+            apcu_delete(static::cacheKey() . ':unreached');
         }
     }
 }

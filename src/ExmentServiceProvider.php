@@ -495,7 +495,12 @@ class ExmentServiceProvider extends ServiceProvider
             'meilisearch'
         );
 
-        // the secrets of the server from a service, not .env (ISS00152): before anything connects
+        // the secrets of the server from a service, not .env (ISS00152): before anything connects.
+        // Not for a command that writes or shows the settings (config:cache, also from Artisan::call,
+        // makes a fresh application in this process: it must not write them)
+        $this->app->make('events')->listen(\Illuminate\Console\Events\CommandStarting::class, function ($event) {
+            Services\Encryption\ServerSecrets::onCommand($event->command);
+        });
         try {
             Services\Encryption\ServerSecrets::apply();
         } catch (\Throwable $e) {

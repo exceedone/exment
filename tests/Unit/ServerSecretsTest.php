@@ -126,6 +126,56 @@ class ServerSecretsTest extends UnitTestBase
         $this->assertStringContainsString('EXMENT_SECRETS_ID', strval(ServerSecrets::unavailable()));
     }
 
+    public function testNotWrittenByConfigCache(): void
+    {
+        $this->fakeSecrets(['exment/server' => json_encode(['DB_PASSWORD' => 'db-secret', 'MAIL_PASSWORD' => ''])]);
+        config(['exment.secrets.provider' => 'aws_secrets_manager', 'exment.secrets.secret_id' => 'exment/server',
+            'database.connections.mysql.password' => 'from-env', 'mail.mailers.smtp.password' => 'mail-env']);
+        // config:cache starting (the event of the console, also for Artisan::call): the fresh
+        // application it makes in this process does not get the secrets
+        event(new \Illuminate\Console\Events\CommandStarting('config:cache', new \Symfony\Component\Console\Input\ArrayInput([]), new \Symfony\Component\Console\Output\NullOutput()));
+        $this->assertSame([], ServerSecrets::apply());
+        $this->assertSame('from-env', config('database.connections.mysql.password'));
+        $exported = var_export(config()->all(), true);
+        $this->assertStringNotContainsString('db-secret', $exported);
+
+        // another command: applied
+        ServerSecrets::reset();
+        ServerSecrets::onCommand('exment:backup');
+        $this->assertSame(['DB_PASSWORD'], ServerSecrets::apply());
+        $this->assertSame('db-secret', config('database.connections.mysql.password'));
+        // an empty value of the service does not empty .env's
+        $this->assertSame('mail-env', config('mail.mailers.smtp.password'));
+    }
+
+    public function testVaultOnlyOverTlsAndWithoutRedirects(): void
+    {
+        $history = [];
+        $stack = HandlerStack::create(new MockHandler([
+            new Response(307, ['Location' => 'https://elsewhere.example.test/steal'], ''),
+        ]));
+        $stack->push(Middleware::history($history));
+        KeyProviders::$http = new Client(['handler' => $stack]);
+        $base = ['exment.secrets.provider' => 'vault', 'exment.secrets.vault_path' => 'exment/prod', 'exment.secrets.vault_token' => 's.token'];
+        // http to another machine: refused before anything is sent
+        config($base + ['exment.secrets.vault_addr' => 'http://vault.example.test:8200']);
+        $this->assertStringContainsString('https', strval(ServerSecrets::unavailable()));
+        $this->assertCount(0, $history);
+        // a redirect is not followed (the token would go with it)
+        config($base + ['exment.secrets.vault_addr' => 'https://vault.example.test:8200']);
+        ServerSecrets::reset();
+        $this->assertStringContainsString('307', strval(ServerSecrets::unavailable()));
+        $this->assertCount(1, $history);
+        $this->assertFalse($history[0]['options']['allow_redirects']);
+        // http to this machine: allowed
+        config($base + ['exment.secrets.vault_addr' => 'http://127.0.0.1:8200']);
+        ServerSecrets::reset();
+        KeyProviders::$http = new Client(['handler' => HandlerStack::create(new MockHandler([
+            new Response(200, [], (string) json_encode(['data' => ['data' => ['DB_PASSWORD' => 'local']]])),
+        ]))]);
+        $this->assertNull(ServerSecrets::unavailable());
+    }
+
     public function testTheCacheIsTheSites(): void
     {
         config(['exment.secrets.provider' => 'aws_secrets_manager', 'exment.secrets.secret_id' => 'exment/server', 'app.url' => 'https://a.example.invalid']);
@@ -139,6 +189,9 @@ class ServerSecretsTest extends UnitTestBase
         $this->assertStringNotContainsString('example', $a);
         config(['app.url' => 'https://a.example.invalid']);
         $this->assertSame($a, ServerSecrets::cacheKey());
+        // and of the place of the secret (another Vault, mount, namespace)
+        config(['exment.secrets.vault_addr' => 'https://v2.example.invalid']);
+        $this->assertNotSame($a, ServerSecrets::cacheKey());
     }
 
     public function testVaultKv(): void
