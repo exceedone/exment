@@ -27,7 +27,8 @@ class EncPassword extends Password
             return $this->original;
         }
 
-        return encrypt($value);
+        // with the keys of the columns when the site has them (ISS00152); read with trydecrypt()
+        return \Exceedone\Exment\Services\Encryption\Secrets::encrypt(strval($value));
     }
 
     /**

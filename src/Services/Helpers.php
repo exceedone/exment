@@ -306,6 +306,11 @@ if (!function_exists('trydecrypt')) {
     // @phpstan-ignore-next-line
     function trydecrypt($value)
     {
+        // the forms of the secrets of now (the keys of the columns, "app:", ISS00152)
+        if (is_string($value) && (\Exceedone\Exment\Services\Encryption\EncryptedValue::isEncrypted($value)
+            || str_starts_with($value, \Exceedone\Exment\Services\Encryption\Secrets::APP_PREFIX))) {
+            return \Exceedone\Exment\Services\Encryption\Secrets::decrypt($value);
+        }
         try {
             return isset($value) ? decrypt($value) : null;
         } catch (\Exception $ex) {

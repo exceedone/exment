@@ -123,7 +123,8 @@ class Auth2factorGoogleRouteTest extends FeatureTestBase
 
         $stored = $this->admin->fresh()->auth2fa_key;
         $this->assertNotNull($stored);
-        $this->assertNotSame('', decrypt($stored));
+        // written with the keys of the columns, or "app:" (ISS00152): read with Secrets
+        $this->assertNotSame('', strval(\Exceedone\Exment\Services\Encryption\Secrets::decrypt($stored)));
     }
 
     public function testGoogleVerifyWithAWrongOtpFails(): void

@@ -495,6 +495,11 @@ class ExmentServiceProvider extends ServiceProvider
             'meilisearch'
         );
 
+        // the keys APP_KEY had before, read too (ISS00152): before the encrypter is made
+        if (empty(config('app.previous_keys')) && strval(config('exment.app_previous_keys', '')) !== '') {
+            config(['app.previous_keys' => array_values(array_filter(array_map('trim', explode(',', strval(config('exment.app_previous_keys'))))))]);
+        }
+
         // maintenance mode: the queue workers wait (a listener of Looping that answers false)
         $this->app->make('events')->listen(\Illuminate\Queue\Events\Looping::class, function () {
             return \Exceedone\Exment\Services\MaintenanceMode::stopsQueue() ? false : null;

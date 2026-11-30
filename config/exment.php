@@ -1796,6 +1796,13 @@ return [
     'data_key_vault_secret_id' => env('DATA_KEY_VAULT_SECRET_ID', ''),
     'data_key_cache_seconds' => env('EXMENT_DATA_KEY_CACHE_SECONDS', 300),
 
+    /*
+    | The keys APP_KEY had before (ISS00152): still read while the values move to the new one
+    | (exment:app-key). "base64:...,base64:..." Set in app.previous_keys when the config of the
+    | application has none (the config/app.php of an Exment site before Laravel 11 has no such line).
+    */
+    'app_previous_keys' => env('APP_PREVIOUS_KEYS', ''),
+
     // the seconds a value shown with the "show" button stays shown before it is masked again
     'encrypted_reveal_seconds' => env('EXMENT_ENCRYPTED_REVEAL_SECONDS', 30),
 

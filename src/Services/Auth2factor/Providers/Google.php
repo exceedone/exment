@@ -106,10 +106,11 @@ class Google
             // Create SecretKey
             $key = $g2fa->generateSecretKey();
 
-            $loginuser->auth2fa_key = encrypt($key);
+            // with the keys of the columns when the site has them (ISS00152)
+            $loginuser->auth2fa_key = \Exceedone\Exment\Services\Encryption\Secrets::encrypt(strval($key));
             $loginuser->save();
         } else {
-            $key = decrypt($loginuser->auth2fa_key);
+            $key = strval(\Exceedone\Exment\Services\Encryption\Secrets::decrypt($loginuser->auth2fa_key));
         }
 
         $qrUrl = $g2fa->getQRCodeUrl(
@@ -159,7 +160,7 @@ class Google
         $verify_code = $request->get('verify_code');
         $g2fa = $this->getG2fa();
         $loginuser = \Admin::user();
-        $key = decrypt($loginuser->auth2fa_key);
+        $key = strval(\Exceedone\Exment\Services\Encryption\Secrets::decrypt($loginuser->auth2fa_key));
 
         // validation google 2fa
         if (!$g2fa->verifyKey($key, $verify_code, 5)) {

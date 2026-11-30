@@ -76,7 +76,8 @@ class FailedMails
         } elseif ($mailMessage->getUsePassword() && count($mailMessage->getAttachments()) > 0) {
             $reason = static::REASON_PASSWORD;
         } else {
-            $content = \Crypt::encryptString(strval(json_encode(static::payload($mailMessage))));
+            // with the keys of the columns when the site has them (ISS00152)
+            $content = \Exceedone\Exment\Services\Encryption\Secrets::encrypt(strval(json_encode(static::payload($mailMessage))));
         }
 
         MailFailedContent::query()->create([
