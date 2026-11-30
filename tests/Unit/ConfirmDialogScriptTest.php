@@ -28,10 +28,16 @@ class ConfirmDialogScriptTest extends UnitTestBase
 
     public function testEscJsString(): void
     {
-        $this->assertSame('"nhập "x""', esc_js_string('nhập "x"'));
-        $this->assertSame('"</script> 'a' &"', esc_js_string("</script> 'a' &"));
-        $this->assertSame('""', esc_js_string(null));
-        $this->assertSame('o"k', json_decode(esc_js_string('o"k')));
+        // a string literal that reads back as the text, with no quote, "<", ">" or "&" inside it
+        foreach (['nhập "x"', "</script> 'a' &", 'o"k', ''] as $text) {
+            $literal = esc_js_string($text);
+            $this->assertSame($text, json_decode($literal));
+            $inside = substr($literal, 1, -1);
+            foreach (['"', "'", '<', '>', '&'] as $char) {
+                $this->assertStringNotContainsString($char, $inside, $text);
+            }
+        }
+        $this->assertSame(2, strlen(esc_js_string(null)));
     }
 
     public function testTheDeleteButtonWithAQuoteInItsWords(): void
