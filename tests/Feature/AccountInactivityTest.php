@@ -1,0 +1,172 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Carbon\Carbon;
+use Exceedone\Exment\Model\AccountStatusLog;
+use Exceedone\Exment\Model\LoginLog;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\AccountGate;
+use Exceedone\Exment\Services\AccountInactivity;
+use Exceedone\Exment\Services\AccountSuspensions;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Support\Facades\Notification;
+
+/**
+ * The accounts not used and stopped (ISS00151, stage 1): a stopped account may not come in by any
+ * door (AccountGate) and comes back; the last system administrator is never stopped; the nightly
+ * care tells first, stops after, counts again after a sign-in, and does not count the
+ * administrators; off at first.
+ */
+class AccountInactivityTest extends FeatureTestBase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        config(['exment.features_locked' => '']);
+        AccountSuspensions::reset();
+        $this->turn(true);
+        Notification::fake();
+        $this->be($this->admin());
+    }
+
+    protected function tearDown(): void
+    {
+        System::account_inactivity([]);
+        $this->turn(false);
+        parent::tearDown();
+    }
+
+    protected function turn(bool $on): void
+    {
+        Features::save([AccountInactivity::FEATURE => ['enabled' => $on, 'role_groups' => null]]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+    }
+
+    protected function admin(): LoginUser
+    {
+        return LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+    }
+
+    protected function user1(): LoginUser
+    {
+        return LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+    }
+
+    public function testAStoppedAccountComesInByNoDoorAndComesBack(): void
+    {
+        $user = $this->user1();
+        $this->assertTrue(AccountGate::mayEnter($user));
+        AccountSuspensions::suspend($user, 'Left the company', intval($this->admin()->base_user_id));
+        $user->refresh();
+        $this->assertTrue(AccountSuspensions::isSuspended($user));
+        $this->assertFalse(AccountGate::mayEnter($user));
+        $this->assertTrue(AccountGate::refusesApi($user));
+        $this->assertSame(strval(exmtrans('account_inactivity.suspended_message')), AccountGate::refusal($user));
+        $this->assertSame(1, AccountStatusLog::query()->where('base_user_id', $user->base_user_id)->where('action', AccountStatusLog::SUSPENDED)->count());
+
+        // the pages: signed out, told why
+        $this->be($user);
+        $this->get(admin_url())->assertRedirect(admin_url('auth/login'));
+
+        $this->be($this->admin());
+        AccountSuspensions::restore($user, 'Came back', intval($this->admin()->base_user_id));
+        $this->assertTrue(AccountGate::mayEnter($user->refresh()));
+        $this->assertSame(1, AccountStatusLog::query()->where('base_user_id', $user->base_user_id)->where('action', AccountStatusLog::RESTORED)->count());
+    }
+
+    public function testTheLastAdministratorAndOneselfAreNeverStopped(): void
+    {
+        $admin = $this->admin();
+        $adminId = intval($admin->base_user_id);
+        System::system_admin_users([$adminId]);
+        System::clearCache();
+        foreach ([[$adminId, null], [$adminId, $adminId]] as [$target, $by]) {
+            try {
+                AccountSuspensions::suspend($admin, 'test', $by);
+                $this->fail('refused');
+            } catch (\InvalidArgumentException $e) {
+                $this->assertNotSame('', $e->getMessage());
+            }
+        }
+        $this->assertFalse(AccountSuspensions::isSuspended($admin->refresh()));
+        // with another administrator who may come in: may be stopped by hand
+        $other = intval($this->user1()->base_user_id);
+        System::system_admin_users([$adminId, $other]);
+        System::clearCache();
+        $this->assertFalse(AccountSuspensions::isLastAdministrator($adminId));
+        AccountSuspensions::suspend($this->user1(), 'test', $adminId);
+        // the other one stopped: the first is the last again
+        $this->assertTrue(AccountSuspensions::isLastAdministrator($adminId));
+    }
+
+    public function testTheNightTellsFirstThenStops(): void
+    {
+        System::account_inactivity(['warn_days' => 30, 'stop_days' => 10, 'exclude_admins' => true, 'exclude_api' => true]);
+        System::clearCache();
+        $admin = $this->admin();
+        $user1 = $this->user1();
+        $user2 = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $later = Carbon::now()->addDays(400);
+        // user2 signs in a day before: used
+        (new LoginLog())->forceFill(['login_user_id' => $user2->id, 'base_user_id' => $user2->base_user_id, 'login_name' => 'u2', 'provider' => 'pure',
+            'result' => LoginLog::RESULT_SUCCESS, 'ip' => '192.0.2.1', 'created_at' => $later->copy()->subDay()])->save();
+
+        $first = AccountInactivity::run($later);
+        $this->assertGreaterThanOrEqual(1, $first['warned']);
+        $this->assertSame(0, $first['suspended']);
+        $this->assertNotNull($user1->refresh()->inactivity_warned_at);
+        $this->assertNull($user2->refresh()->inactivity_warned_at);
+        // the administrators are not counted
+        $this->assertNull($admin->refresh()->inactivity_warned_at);
+        $this->assertFalse(AccountSuspensions::isSuspended($user1));
+
+        // before the days after telling: not stopped
+        $this->assertSame(0, AccountInactivity::run($later->copy()->addDays(5))['suspended']);
+        $this->assertFalse(AccountSuspensions::isSuspended($user1->refresh()));
+        // after: stopped, by nobody (the night)
+        AccountInactivity::run($later->copy()->addDays(11));
+        $this->assertTrue(AccountSuspensions::isSuspended($user1->refresh()));
+        $this->assertNull($user1->suspended_by);
+        $this->assertFalse(AccountSuspensions::isSuspended($admin->refresh()));
+    }
+
+    public function testASignInCountsAgain(): void
+    {
+        System::account_inactivity(['warn_days' => 30, 'stop_days' => 10]);
+        System::clearCache();
+        $user1 = $this->user1();
+        $later = Carbon::now()->addDays(400);
+        AccountInactivity::run($later);
+        $this->assertNotNull($user1->refresh()->inactivity_warned_at);
+        (new LoginLog())->forceFill(['login_user_id' => $user1->id, 'base_user_id' => $user1->base_user_id, 'login_name' => 'u1', 'provider' => 'pure',
+            'result' => LoginLog::RESULT_SUCCESS, 'ip' => '192.0.2.1', 'created_at' => $later->copy()->addDays(2)])->save();
+        $result = AccountInactivity::run($later->copy()->addDays(11));
+        $this->assertGreaterThanOrEqual(1, $result['back']);
+        $this->assertNull($user1->refresh()->inactivity_warned_at);
+        $this->assertFalse(AccountSuspensions::isSuspended($user1));
+    }
+
+    public function testThePageAndOffAtFirst(): void
+    {
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->get(admin_url('account_inactivity'))->assertOk()->assertSee('account-inactivity-settings', false);
+        $this->post(admin_url('account_inactivity/suspend'), ['user' => strval($this->user1()->base_user->getValue('email')), 'reason' => 'Moved'])->assertRedirect();
+        $this->assertTrue(AccountSuspensions::isSuspended($this->user1()));
+        $this->get(admin_url('account_inactivity'))->assertSee('data-account-restore="', false);
+
+        $this->turn(false);
+        $this->get(admin_url('account_inactivity'))->assertNotFound();
+        $this->assertSame(['warned' => 0, 'suspended' => 0, 'back' => 0], AccountInactivity::run(Carbon::now()->addDays(400)));
+        // the gate still holds a stopped account while the feature is off
+        $this->assertFalse(AccountGate::mayEnter($this->user1()));
+    }
+}

@@ -116,6 +116,8 @@ class Define
         'features' => ['type' => 'json', 'default' => []],
         // the rules of the guests (Services\Guest\GuestRules: domains, how many, two factors)
         'guest_policy' => ['type' => 'json', 'default' => []],
+        // the accounts not used (ISS00151): Services\AccountInactivity::settings
+        'account_inactivity' => ['type' => 'json', 'default' => []],
         // the menu before "Arrange in the standard order" (Services\MenuArranger), for undoing it
         'menu_arrange_backup' => ['type' => 'json', 'default' => []],
         // maintenance mode of the site (Services\MaintenanceMode)
@@ -778,6 +780,7 @@ class Define
         ['uri'=> 'scheduled_jobs', 'help_uri'=> 'scheduled_jobs'],
         ['uri'=> 'sync', 'help_uri'=> 'sync'],
         ['uri'=> 'guests', 'help_uri'=> 'guest'],
+        ['uri'=> 'account_inactivity', 'help_uri'=> 'account_inactivity'],
         ['uri'=> 'log_management', 'help_uri'=> 'log_management'],
         ['uri'=> 'feature', 'help_uri'=> 'feature'],
         ['uri'=> 'maintenance', 'help_uri'=> 'maintenance'],

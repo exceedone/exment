@@ -167,6 +167,7 @@ use Cache;
  * @method static bool|void publicform_available($arg = null)
  * @method static mixed features($arg = null)
  * @method static mixed guest_policy($arg = null)
+ * @method static mixed account_inactivity($arg = null)
  * @method static mixed data_archive_policies($arg = null)
  * @method static string|null|void data_archive_driver($arg = null)
  * @method static mixed menu_arrange_backup($arg = null)

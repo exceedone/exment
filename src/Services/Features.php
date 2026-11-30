@@ -289,6 +289,15 @@ class Features
             'manual' => 'guest',
             'who' => false,
         ]);
+        // the accounts not used (Services\AccountInactivity, ISS00151): told, then stopped; off until it
+        // is turned on (the system administrators only)
+        $core[AccountInactivity::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.account_inactivity',
+            'description' => 'exment::exment.feature.features.account_inactivity_help',
+            'endpoints' => ['account_inactivity'],
+            'manual' => 'account_inactivity',
+            'who' => false,
+        ]);
         // mail with OAuth 2.0 (ISS02913): Microsoft 365, Google; off until a system administrator
         // turns it on and sets the application
         $core[static::MAIL_OAUTH] = static::definition([

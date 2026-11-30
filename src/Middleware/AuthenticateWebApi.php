@@ -33,7 +33,7 @@ class AuthenticateWebApi extends \ExmentAdminCore\Admin\Middleware\Authenticate
             return abortJson(401, ErrorCode::ACCESS_DENIED());
         }
         // a guest who has ended (ISS02980)
-        if (\Exceedone\Exment\Services\Guest\GuestPolicy::refusesApi()) {
+        if (\Exceedone\Exment\Services\AccountGate::refusesApi()) {
             return abortJson(401, ErrorCode::ACCESS_DENIED());
         }
 
