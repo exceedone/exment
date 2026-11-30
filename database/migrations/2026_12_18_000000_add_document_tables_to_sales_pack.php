@@ -24,6 +24,8 @@ return new class extends Migration
         try {
             FeaturePacks::addNewTablesOfInstalled();
             FeaturePacks::addMissingColumnsOfInstalled();
+            // the total of the quotes: the server computes it with the tax now
+            FeaturePacks::removeOldFormulas();
         } catch (\Throwable $e) {
             \Log::warning('the tables of the sales documents were not added: ' . $e->getMessage());
         }

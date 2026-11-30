@@ -435,6 +435,28 @@ class SalesFeatureTest extends FeatureTestBase
         $this->assertSame(-1000, DocumentAutoValues::multiply(1, -1000));
     }
 
+    public function testTheOldFormulaOfTheTotalIsRemovedUnlessTheSiteChangedIt(): void
+    {
+        FeaturePacks::turnOn(Features::SALES);
+        $total = fn () => CustomColumn::getEloquent('total', CustomTable::getEloquent('sales_quote'));
+        // a site of the 7.3.1 pack: the formula of the pack
+        $column = $total();
+        $column->setOption('calc_formula', FeaturePacks::OLD_FORMULAS['sales_quote.total']);
+        $column->save();
+        System::clearCache();
+        $this->assertSame(['sales_quote.total'], FeaturePacks::removeOldFormulas());
+        $this->assertNull($total()->getOption('calc_formula'));
+        $this->assertSame([], FeaturePacks::removeOldFormulas());
+
+        // a formula the site changed stays
+        $column = $total();
+        $column->setOption('calc_formula', '${sum:sales_quote_detail.amount} * 2');
+        $column->save();
+        System::clearCache();
+        $this->assertSame([], FeaturePacks::removeOldFormulas());
+        $this->assertSame('${sum:sales_quote_detail.amount} * 2', $total()->getOption('calc_formula'));
+    }
+
     public function testASiteWithoutThePackGetsNoTable(): void
     {
         $this->assertSame([], FeaturePacks::addNewTablesOfInstalled());

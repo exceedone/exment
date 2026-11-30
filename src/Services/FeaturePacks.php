@@ -537,6 +537,52 @@ class FeaturePacks
     }
 
     /**
+     * The formulas of the totals the sales pack had before 7.3.2 (the sum of the amounts of the
+     * lines, without the tax). The server computes the totals with the tax now (DocumentAutoValues).
+     *
+     * @var array<string, string> "table.column" => the formula of the pack
+     */
+    public const OLD_FORMULAS = [
+        'sales_quote.total' => '${sum:sales_quote_detail.amount}',
+    ];
+
+    /**
+     * Remove the old formulas of the totals (OLD_FORMULAS) a site has as the pack made them: the
+     * screen then shows the total the server writes. A formula the site changed stays (and is
+     * written to the log: its total is still written by the server when it is saved).
+     *
+     * @return string[] the columns whose formula was removed ("table.column")
+     */
+    public static function removeOldFormulas(): array
+    {
+        $removed = [];
+        foreach (static::OLD_FORMULAS as $name => $formula) {
+            [$tableName, $columnName] = explode('.', $name, 2);
+            $table = CustomTable::getEloquent($tableName);
+            $column = isset($table) ? CustomColumn::getEloquent($columnName, $table) : null;
+            if (!$column instanceof CustomColumn) {
+                continue;
+            }
+            $current = $column->getOption('calc_formula');
+            if ($current === null || $current === '') {
+                continue;
+            }
+            if ($current !== $formula) {
+                \Log::warning('[Exment] the formula of ' . $name . ' was changed by the site and stays: ' . json_encode($current)
+                    . '. The server writes the total with the tax when a document is saved.');
+                continue;
+            }
+            $options = (array) $column->options;
+            unset($options['calc_formula']);
+            $column->options = $options;
+            $column->save();
+            $removed[] = $name;
+        }
+        System::clearCache();
+        return $removed;
+    }
+
+    /**
      * addNewTables() for every pack the site installed (or whose feature is on): the update of
      * Exment (a migration) calls it. A pack that fails is logged and does not stop the others.
      *
