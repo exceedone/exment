@@ -221,9 +221,16 @@ class ServerSecrets
         return max(0, intval(config('exment.secrets.cache_seconds', 300)));
     }
 
-    protected static function cacheKey(): string
+    /**
+     * The entry of APCu: of this site (APP_URL and its folder: the sites of one PHP-FPM, a SaaS,
+     * share APCu) and of its settings of the service.
+     */
+    public static function cacheKey(): string
     {
-        return static::CACHE_PREFIX . hash('sha256', static::provider() . '|' . strval(config('exment.secrets.secret_id', '')) . '|' . strval(config('exment.secrets.vault_path', '')));
+        return static::CACHE_PREFIX . hash('sha256', implode('|', [
+            strval(config('app.url')), base_path(),
+            static::provider(), strval(config('exment.secrets.secret_id', '')), strval(config('exment.secrets.vault_path', '')),
+        ]));
     }
 
     /** @return array<string, string>|null */

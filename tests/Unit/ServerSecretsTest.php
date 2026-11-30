@@ -126,6 +126,21 @@ class ServerSecretsTest extends UnitTestBase
         $this->assertStringContainsString('EXMENT_SECRETS_ID', strval(ServerSecrets::unavailable()));
     }
 
+    public function testTheCacheIsTheSites(): void
+    {
+        config(['exment.secrets.provider' => 'aws_secrets_manager', 'exment.secrets.secret_id' => 'exment/server', 'app.url' => 'https://a.example.invalid']);
+        $a = ServerSecrets::cacheKey();
+        config(['app.url' => 'https://b.example.invalid']);
+        $b = ServerSecrets::cacheKey();
+        // the sites of one PHP-FPM share APCu: each its own entry, the same secret or not
+        $this->assertNotSame($a, $b);
+        $this->assertStringStartsWith(ServerSecrets::CACHE_PREFIX, $a);
+        // and the key tells nothing of the site
+        $this->assertStringNotContainsString('example', $a);
+        config(['app.url' => 'https://a.example.invalid']);
+        $this->assertSame($a, ServerSecrets::cacheKey());
+    }
+
     public function testVaultKv(): void
     {
         $history = [];
