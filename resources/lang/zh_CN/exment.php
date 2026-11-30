@@ -1971,6 +1971,9 @@ IP 地址: :ip
             'google_email_sended' => '邮件已发送。请关闭此页面，并通过收到的邮件中的链接设置 Google 双重验证。',
             'input_number' => '请输入 6 位验证码',
             'verify_failed' => '验证失败。验证码错误或已过期。',
+            'key_unreadable' => '无法读取两步验证的密钥。请联系管理员重新设置两步验证。',
+            'key_unreadable_subject' => '有用户的两步验证密钥无法读取',
+            'key_unreadable_body' => '无法读取 :user 的两步验证密钥（APP_KEY 或加密密钥可能已更改）。请让其重新设置（注册页面会生成新密钥）。',
             'google' => [
                 'resend' => '重新发送 Google 双重验证注册邮件',
                 'message_available' => '需要注册 Google 双重验证的设置。系统将向您注册的电子邮箱发送 Google 双重验证链接，请完成注册。',

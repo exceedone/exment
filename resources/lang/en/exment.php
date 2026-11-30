@@ -2044,6 +2044,9 @@ If it was not you, change your password and tell the administrators.",
             'google_email_sended' => 'I sent an e-mail. Close this page and set up Google 2-step verification from the link of the received email.',
             'input_number' => 'Enter 6 digit authentication code',
             'verify_failed' => 'Certification failed. The authentication code is incorrect or has expired.',
+            'key_unreadable' => 'The key of the 2-step verification cannot be read. Ask the administrator to set up the 2-step verification again.',
+            'key_unreadable_subject' => 'A user\'s 2-step verification key cannot be read',
+            'key_unreadable_body' => 'The 2-step verification key of :user cannot be read (APP_KEY or the encryption keys may have changed). Have it set up again (the registration makes a new key).',
 
             'google' => [
                 'resend' => 'Resend Google 2-Step Verification System Registration Email.',
