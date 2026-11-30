@@ -7333,7 +7333,7 @@ IP 地址: :ip
                 'laravel' => '由 Exment（Laravel）拦截',
                 'htaccess' => '同时写入 Apache 的 .htaccess',
             ],
-            'target_help' => '写入 .htaccess 后，Apache 会在 PHP 运行前拦截，不会增加服务器负担（Exment 也会再次检查）。只改写 public/.htaccess 中“# BEGIN Exment Country Filter”与“# END Exment Country Filter”之间的内容。写入前的文件会备份到 storage，写入后如果网站没有响应，会恢复原文件。在负载均衡器后面时，Apache 需要设置 mod_remoteip。在 .env 中设置 EXMENT_COUNTRY_FILTER_DISABLED=true 也会在下一次到达 PHP 的请求或每日处理时删除这些行；如需立即删除，请运行 php artisan exment:country-filter --disable。',
+            'target_help' => '写入 .htaccess 后，Apache 会在 PHP 运行前拦截，不会增加服务器负担（Exment 也会再次检查）。只改写 public/.htaccess 中“# BEGIN Exment Country Filter”与“# END Exment Country Filter”之间的内容。写入前的文件会备份到 storage，写入后如果网站没有响应，会恢复原文件。在负载均衡器后面时，Apache 需要设置 mod_remoteip。在 .env 中设置 EXMENT_COUNTRY_FILTER_DISABLED=true 也会在下一次到达 PHP 的请求或每日处理时删除这些行；如需立即删除，请运行 php artisan exment:country-filter --disable，或在打开开关后运行 php artisan exment:country-filter。',
             'not_apache' => '此服务器不是 Apache，无法写入 .htaccess（由 Exment 拦截）。',
             'cannot_say' => '仅当“拦截范围”为“页面、登录和 API 全部”且“也允许国家/地区未知的 IP 地址”关闭时，才能写入 .htaccess。按当前设置，仅由 Exment 拦截。',
             'last' => '上次写入：:at（:lines 行）',

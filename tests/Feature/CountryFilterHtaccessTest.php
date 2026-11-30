@@ -165,6 +165,12 @@ class CountryFilterHtaccessTest extends FeatureTestBase
         $this->assertSame(static::OTHER, file_get_contents($this->file));
         CountryFilter::daily();
         $this->assertNull(Htaccess::current());
+        // and by the command without option (an administrator shut out by Apache never reaches PHP)
+        config(['exment.country_filter.disabled' => false]);
+        Htaccess::write(CountryFilter::settings(), false);
+        config(['exment.country_filter.disabled' => true]);
+        $this->artisan('exment:country-filter')->assertExitCode(0);
+        $this->assertNull(Htaccess::current());
         // and on the first request PHP gets
         config(['exment.country_filter.disabled' => false]);
         Htaccess::write(CountryFilter::settings(), false);
