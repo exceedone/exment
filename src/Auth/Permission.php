@@ -527,8 +527,8 @@ class Permission
         if (!isset($plugin)) {
             return false;
         }
-        // check if all user permitted
-        if (boolval($plugin->getOption('all_user_enabled'))) {
+        // check if all user permitted ("all users" is for the users, not the guests: ISS02980)
+        if (boolval($plugin->getOption('all_user_enabled')) && !\Exceedone\Exment\Services\Guest\GuestPolicy::is()) {
             return true;
         }
         if ($this->role_type == RoleType::SYSTEM) {

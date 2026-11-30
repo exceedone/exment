@@ -5540,6 +5540,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'mcp_log_help' => 'Ghi lại các lần gọi từ AI (MCP) và cho xem trong quản lý nhật ký: công cụ, người dùng, thời gian, thời lượng, kích thước câu trả lời và lý do từ chối (ẩn các bí mật). Quản trị hệ thống và các nhóm vai trò có "Kiểm toán" có thể xem.',
             'data_archive' => 'Lưu trữ dữ liệu',
             'data_archive_help' => 'Đưa các dòng cũ của những bảng hệ thống hay lớn (lịch sử sửa đổi, thông báo và thư đã gửi, nhật ký thao tác, API, truy cập dữ liệu, MCP, đăng nhập, trình duyệt, bản lưu của thùng rác) vào tệp nén, và chỉ xóa khỏi cơ sở dữ liệu sau khi đọc lại và kiểm tra tệp. Có thể khôi phục từ màn hình. Bản lưu trữ bị xóa sẽ vào thùng rác và bị xóa hẳn sau số ngày quy định (có báo trước; đánh dấu giữ lại theo pháp lý thì không xóa). Dành cho quản trị viên hệ thống; nhóm vai trò có “Kiểm toán” chỉ xem.',
+            'guest' => 'Khách (người bên ngoài)',
+            'guest_help' => 'Cho phép người bên ngoài như khách hàng, đối tác đăng nhập với tư cách "khách". Khách chỉ thấy những gì được chia sẻ đích danh. Thiết lập "mọi người dùng có thể xem / sửa", bảng điều khiển hệ thống và các trang hệ thống không đến được với khách. Khi chưa bật, khách không thể đăng nhập.',
             'sales' => 'Bán hàng (CRM / SFA)',
             'sales_help' => 'Các bảng khách hàng, người liên hệ của khách hàng, cơ hội bán hàng, báo giá (có chi tiết), hợp đồng và hoạt động; kanban cơ hội bán hàng theo giai đoạn kèm tổng số tiền dự kiến; bảng điều khiển bán hàng; menu "Bán hàng & khách hàng"; thông báo 30 ngày trước khi hợp đồng kết thúc; và nhóm vai trò "Bán hàng".',
         ],
@@ -5959,6 +5961,9 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'google_pending' => 'Google Authenticator (chưa đăng ký)',
             'provider' => 'Qua nhà cung cấp đăng nhập',
         ],
+    ],
+    'guest' => [
+        'cannot_enter' => 'Hiện không thể đăng nhập với tư cách khách, hoặc đã hết hạn. Hãy hỏi người đã mời bạn.',
     ],
     'data_archive' => [
         'header' => 'Lưu trữ dữ liệu',

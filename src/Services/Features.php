@@ -271,6 +271,14 @@ class Features
             'manual' => 'log_management',
             'who' => false,
         ]);
+        // guests (ISS02980): people from outside who see only what is given to them by name; off
+        // until it is turned on (a guest cannot sign in while it is off)
+        $core[\Exceedone\Exment\Services\Guest\GuestPolicy::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.guest',
+            'description' => 'exment::exment.feature.features.guest_help',
+            'manual' => 'system_setting',
+            'who' => false,
+        ]);
         // mail with OAuth 2.0 (ISS02913): Microsoft 365, Google; off until a system administrator
         // turns it on and sets the application
         $core[static::MAIL_OAUTH] = static::definition([
