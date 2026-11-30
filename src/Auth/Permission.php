@@ -321,6 +321,7 @@ class Permission
             case "mail_queue":
             case "api_rate_raises":
             case "sync":
+            case "country_filter":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_key_exists('system', $this->permission_details);
                 }

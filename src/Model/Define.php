@@ -289,6 +289,9 @@ class Define
         // what the logs keep of personal data (part 4)
         'log_store_input' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'log_ip_mode' => ['default' => 'keep', 'group' => 'log_management'],
+        // the access by country (ISS00103): Services\CountryFilter\CountryFilter::settings
+        'country_filter' => ['type' => 'json', 'default' => []],
+        'country_filter_failures' => ['type' => 'int', 'default' => 0],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'mail_log_no_body' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         // the log of the browsers (ISS02904): the pages opened too, the days kept

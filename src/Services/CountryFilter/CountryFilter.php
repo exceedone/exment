@@ -1,0 +1,187 @@
+<?php
+
+namespace Exceedone\Exment\Services\CountryFilter;
+
+use Carbon\Carbon;
+use Exceedone\Exment\Model\NotifyNavbar;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\IpAddress;
+use Illuminate\Support\Facades\Cache;
+
+/**
+ * The access by country (ISS00103, stage 1: in Laravel, wherever Exment runs). Off until it is
+ * turned on in Feature management, and then until the system administrators turn it on and choose
+ * the countries (System "country_filter").
+ *
+ * An address passes when: the filter is off, or EXMENT_COUNTRY_FILTER_DISABLED, or there is no
+ * data of the countries (nobody is shut out by a missing file); it is a private or a loopback
+ * address; it is in the addresses that always pass; its country is chosen; its country is not
+ * known and the unknown ones pass (the default). The address is the request's (Laravel's
+ * TrustProxies: X-Forwarded-For only through the proxies trusted, the ALB of the SaaS).
+ *
+ * Where: "all" (the pages, the login and the API), "web" (the pages and the login), "login" (the
+ * login only), "api" (the API only).
+ */
+class CountryFilter
+{
+    public const FEATURE = 'country_filter';
+
+    public const SCOPES = ['all', 'web', 'login', 'api'];
+
+    /** The days of failing to take the data before the administrators are told. */
+    public const FAILURES_TOLD = 3;
+
+    /**
+     * @return array{on: bool, countries: array<int, string>, unknown: bool, ips: string, scope: string}
+     */
+    public static function settings(): array
+    {
+        $value = System::country_filter();
+        if (is_string($value)) {
+            $value = json_decode($value, true);
+        }
+        $value = is_null($value) ? [] : (array)json_decode(strval(json_encode($value)), true);
+        $countries = array_values(array_filter(array_map(fn ($c) => strtoupper(trim(strval($c))), (array)($value['countries'] ?? [])), fn ($c) => preg_match('/^[A-Z]{2}$/', $c) === 1));
+        return [
+            'on' => boolval($value['on'] ?? false),
+            'countries' => array_values(array_unique($countries)),
+            'unknown' => array_key_exists('unknown', $value) ? boolval($value['unknown']) : true,
+            'ips' => strval($value['ips'] ?? ''),
+            'scope' => in_array($value['scope'] ?? null, static::SCOPES, true) ? strval($value['scope']) : 'all',
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     */
+    public static function save(array $values): void
+    {
+        System::country_filter(array_intersect_key($values + static::settings(), array_flip(['on', 'countries', 'unknown', 'ips', 'scope'])));
+        System::clearCache();
+    }
+
+    /** Whether it stops anything now. */
+    public static function active(): bool
+    {
+        if (boolval(config('exment.country_filter.disabled', false))) {
+            return false;
+        }
+        try {
+            if (!Features::enabled(static::FEATURE)) {
+                return false;
+            }
+        } catch (\Throwable $e) {
+            return false;
+        }
+        $settings = static::settings();
+        return $settings['on'] && count($settings['countries']) > 0 && CountryData::exists();
+    }
+
+    /** Whether the filter is for this place ("web", "login", "api"). */
+    public static function covers(string $where, ?string $scope = null): bool
+    {
+        $scope = $scope ?? static::settings()['scope'];
+        switch ($scope) {
+            case 'all':
+                return true;
+            case 'web':
+                return in_array($where, ['web', 'login'], true);
+            default:
+                return $where === $scope;
+        }
+    }
+
+    /**
+     * Whether an address passes the settings given (the data is there).
+     *
+     * @param array{on: bool, countries: array<int, string>, unknown: bool, ips: string, scope: string} $settings
+     */
+    public static function passes(?string $ip, array $settings): bool
+    {
+        if (is_null($ip) || $ip === '') {
+            return $settings['unknown'];
+        }
+        // the addresses of the inside (a proxy, the server itself)
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false && filter_var($ip, FILTER_VALIDATE_IP) !== false) {
+            return true;
+        }
+        $rules = IpAddress::splitRules($settings['ips']);
+        if (count($rules) > 0 && IpAddress::matches($ip, $rules)) {
+            return true;
+        }
+        $country = static::country($ip);
+        if (is_null($country)) {
+            return $settings['unknown'];
+        }
+        return in_array($country, $settings['countries'], true);
+    }
+
+    /** The country of an address, kept a day for each address. */
+    public static function country(?string $ip): ?string
+    {
+        if (is_null($ip) || $ip === '') {
+            return null;
+        }
+        $made = strval(CountryData::meta()['made_at'] ?? '');
+        $key = 'exment_country_' . md5($ip . '|' . $made);
+        $value = Cache::remember($key, 86400, fn () => CountryData::country($ip) ?? '-');
+        return $value === '-' ? null : strval($value);
+    }
+
+    /** A request stopped: counted a day (the addresses are not kept). */
+    public static function count(): void
+    {
+        $key = 'exment_country_filter_blocked_' . Carbon::now()->format('Ymd');
+        Cache::add($key, 0, 2 * 86400);
+        Cache::increment($key);
+    }
+
+    public static function countToday(): int
+    {
+        return intval(Cache::get('exment_country_filter_blocked_' . Carbon::now()->format('Ymd'), 0));
+    }
+
+    /**
+     * The name of a country in the language of the page (its code when PHP has no intl).
+     */
+    public static function name(string $code): string
+    {
+        if (class_exists(\Locale::class)) {
+            $name = \Locale::getDisplayRegion('-' . $code, str_replace('_', '-', \App::getLocale()));
+            if (is_string($name) && $name !== '' && $name !== $code) {
+                return $name;
+            }
+        }
+        return $code;
+    }
+
+    /**
+     * The daily job: the data taken again when the server lets Exment go out; the system
+     * administrators told after FAILURES_TOLD failures in a row.
+     */
+    public static function update(): bool
+    {
+        // not taken here (a SaaS takes it on the host), or the server may not go out (System "outside_api")
+        if (!boolval(config('exment.country_filter.auto_update', true)) || !boolval(System::outside_api())) {
+            return false;
+        }
+        $ok = CountryData::update();
+        $failures = $ok ? 0 : intval(System::country_filter_failures()) + 1;
+        System::country_filter_failures($failures);
+        if ($failures === static::FAILURES_TOLD) {
+            foreach (array_map('intval', (array)(System::system_admin_users() ?? [])) as $adminId) {
+                $navbar = new NotifyNavbar();
+                $navbar->fill([
+                    'notify_id' => 0,
+                    'target_user_id' => $adminId,
+                    'notify_subject' => mb_substr(strval(exmtrans('country_filter.failed_subject')), 0, 200),
+                    'notify_body' => strval(exmtrans('country_filter.failed_body', ['days' => $failures])),
+                    'trigger_user_id' => null,
+                ]);
+                $navbar->save();
+            }
+        }
+        return $ok;
+    }
+}

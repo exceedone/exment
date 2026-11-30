@@ -711,6 +711,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The access by country (ISS00103)
+    |--------------------------------------------------------------------------
+    |
+    | disabled: true turns the access by country off whatever the settings say (the way back when
+    | the administrators shut themselves out; or php artisan exment:country-filter --disable).
+    | data_path: where the data of the countries is kept (a SaaS: one place for all its sites).
+    | auto_update: false when the data is taken elsewhere (a SaaS: once, on the host).
+    |
+    */
+    'country_filter' => [
+        'disabled' => env('EXMENT_COUNTRY_FILTER_DISABLED', false),
+        'data_path' => env('EXMENT_GEOIP_DATA_PATH'),
+        'auto_update' => env('EXMENT_GEOIP_AUTO_UPDATE', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | maintenance mode: the operator's file
     |--------------------------------------------------------------------------
     |

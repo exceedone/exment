@@ -298,6 +298,10 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('insights/export.csv', 'InsightsController@csv');
             // the log management (ISS02839)
             $router->get('log_management', 'LogManagementController@index');
+            // the access by country (ISS00103)
+            $router->get('country_filter', 'CountryFilterController@index');
+            $router->post('country_filter', 'CountryFilterController@save');
+            $router->post('country_filter/update', 'CountryFilterController@update');
             $router->post('log_management/setting', 'LogManagementController@postSetting');
             $router->get('log_management/logins.csv', 'LogManagementController@loginsCsv');
             $router->get('log_management/browser', 'BrowserLogController@index');
