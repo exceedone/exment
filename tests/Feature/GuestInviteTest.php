@@ -168,4 +168,14 @@ class GuestInviteTest extends FeatureTestBase
         $this->turn(false);
         $this->get(admin_url('guests'))->assertStatus(403);
     }
+
+    public function testTheMailOfAUserInAnotherCase(): void
+    {
+        $email = strval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user->getValue('email'));
+        // the same mailbox in other letters: a user already
+        $this->assertSame(exmtrans('guest.invite.already_user'), GuestInvitations::refusal(strtoupper($email)));
+        // an invitation keeps the address in lower case
+        [$invitation] = GuestInvitations::invite('New.Guest@Example.INVALID', null, null, null, 1, false);
+        $this->assertSame('new.guest@example.invalid', $invitation->email);
+    }
 }
