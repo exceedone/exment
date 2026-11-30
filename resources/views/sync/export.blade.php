@@ -7,8 +7,9 @@
         @else
             <p class="help-block">{{ isset($link) ? exmtrans('sync.export.help_again') : exmtrans('sync.export.help_new') }}</p>
             <p><span class="label label-info">{{ exmtrans('sync.export.kind.' . $result->kind) }}</span>
-                @if(isset($link, $link->remote_url))
-                    <a href="{{ $link->remote_url }}" target="_blank" rel="noopener noreferrer">{{ $link->remote_id }}</a>
+                @php($remoteUrl = isset($link) ? \Exceedone\Exment\Services\Sync\SyncUrls::safe($link->remote_url) : null)
+                @if(isset($remoteUrl))
+                    <a href="{{ $remoteUrl }}" target="_blank" rel="noopener noreferrer">{{ $link->remote_id }}</a>
                 @endif
             </p>
             @if(count($result->summary) > 0)

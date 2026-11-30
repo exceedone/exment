@@ -166,7 +166,8 @@ class SyncExport
             $link = $same ?? new SyncLink(['sync_mapping_id' => $mapping->id, 'remote_id' => $remoteId, 'direction' => 'export']);
         }
         $link->custom_value_id = $record->id;
-        $link->remote_url = $result->url ?? $link->remote_url;
+        // http(s) only: a link of the service is shown as a link (SyncUrls)
+        $link->remote_url = SyncUrls::safe($result->url) ?? SyncUrls::safe($link->remote_url);
         $link->export_hash = $hash;
         $link->exported_at = Carbon::now();
         $link->local_updated_at = Carbon::now();

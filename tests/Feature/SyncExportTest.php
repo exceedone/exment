@@ -32,6 +32,9 @@ class FakeExportConnector implements SyncConnector, SyncExporter
     /** @var array<string, array<string, mixed>> the service: id => values */
     public static array $remote = [];
 
+    /** the beginning of the links the service gives (a test gives one that is not http) */
+    public static string $base = 'https://fake.invalid/';
+
     /**
      * The items of the "service" now (read again each time: an export changes them).
      *
@@ -138,7 +141,7 @@ class FakeExportConnector implements SyncConnector, SyncExporter
         $id = 'x' . (count(static::$remote) + 1);
         static::$remote[$id] = $values;
         static::$did[] = 'create ' . $id;
-        return new SyncExportResult(SyncExportResult::CREATED, $id, 'https://fake.invalid/' . $id, [], $summary);
+        return new SyncExportResult(SyncExportResult::CREATED, $id, static::$base . $id, [], $summary);
     }
 }
 
@@ -164,6 +167,7 @@ class SyncExportTest extends FeatureTestBase
         FakeExportConnector::$remote = [];
         FakeExportConnector::$did = [];
         FakeExportConnector::$blocked = null;
+        FakeExportConnector::$base = 'https://fake.invalid/';
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
     }
 
@@ -337,5 +341,21 @@ class SyncExportTest extends FeatureTestBase
         $this->get($this->url($mapping, $record))->assertStatus(403);
         $this->post($this->url($mapping, $record))->assertStatus(403);
         $this->assertSame([], FakeExportConnector::$did);
+    }
+
+    public function testALinkOfTheServiceThatIsNotHttpIsNotKept(): void
+    {
+        $mapping = $this->mapping();
+        $record = $this->record('ExportNote script');
+        FakeExportConnector::$base = 'javascript:alert(1)//';
+        $this->post($this->url($mapping, $record));
+        /** @var SyncLink $link */
+        $link = SyncLink::query()->where('sync_mapping_id', $mapping->id)->firstOrFail();
+        $this->assertSame('x1', $link->remote_id);
+        $this->assertNull($link->remote_url);
+        // nor shown as a link, even when a row has one from before
+        SyncLink::query()->whereKey($link->id)->update(['remote_url' => 'javascript:alert(1)']);
+        $page = (string) $this->get($this->url($mapping, $record))->assertOk()->getContent();
+        $this->assertStringNotContainsString('javascript:alert', $page);
     }
 }

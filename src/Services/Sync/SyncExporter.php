@@ -33,6 +33,10 @@ interface SyncExporter
      * connector updates the one in the service (or returns SKIPPED with a note when it cannot be
      * changed there), never makes another.
      *
+     * $dry (the trial, also shown by a GET): the connector writes NOTHING to the service; it may read
+     * (for example the item that is linked) to say what it would do. A connector that cannot tell
+     * without writing says so in the notes, and writes only when $dry is false.
+     *
      * @param array<string, mixed> $values what exportValues() gave
      */
     public function export(SyncMapping $mapping, CustomValue $record, array $values, ?SyncLink $link, bool $dry): SyncExportResult;
