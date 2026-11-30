@@ -18,6 +18,20 @@ use File;
 
 class Restore
 {
+    /**
+     * The warnings that some values may not be read after the restore (secrets not on this server,
+     * another APP_KEY): the run ends as "warning" and the end screen shows them.
+     *
+     * @var array<int, string>
+     */
+    protected $keyWarnings = [];
+
+    /** @return array<int, string> */
+    public function keyWarnings(): array
+    {
+        return $this->keyWarnings;
+    }
+
     use BackupRestoreTrait;
     use EnvTrait;
 
@@ -148,11 +162,13 @@ class Restore
             // the secrets the backup did not carry, and this server does not have (ISS00152)
             $missing = $this->missingSecrets();
             if (count($missing) > 0) {
-                $progress->warn(strval(exmtrans('backup.message.restore_secrets_missing', ['names' => implode(', ', $missing)])));
+                $this->keyWarnings[] = strval(exmtrans('backup.message.restore_secrets_missing', ['names' => implode(', ', $missing)]));
+                $progress->warn(end($this->keyWarnings));
             }
             // the values encrypted with APP_KEY in the data: unreadable with another one
             if ($this->appKeyDiffers()) {
-                $progress->warn(strval(exmtrans('backup.message.restore_app_key_differs')));
+                $this->keyWarnings[] = strval(exmtrans('backup.message.restore_app_key_differs'));
+                $progress->warn(end($this->keyWarnings));
             }
 
             $this->runRestoreRules('after');

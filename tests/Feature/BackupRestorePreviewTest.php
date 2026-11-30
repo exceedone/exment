@@ -30,6 +30,9 @@ class BackupRestorePreviewTest extends FeatureTestBase
 
     private string $key = '';
 
+    /** @var array<int, int> */
+    private array $runsBefore = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -39,6 +42,7 @@ class BackupRestorePreviewTest extends FeatureTestBase
         config(['exment.backup.save_interval' => 0]);
         $this->backupsBefore = Storage::disk(Define::DISKNAME_BACKUP_SYNC)->files('list');
         $this->key = 'claudepreview' . substr(md5(uniqid('', true)), 0, 8);
+        $this->runsBefore = BackupRun::query()->pluck('id')->all();
     }
 
     protected function tearDown(): void
@@ -58,6 +62,8 @@ class BackupRestorePreviewTest extends FeatureTestBase
                 }
             }
         }
+        // and the rows of the runs (not in a transaction: a later test counting the runs would see them)
+        BackupRun::query()->whereIn('id', $runs->pluck('id')->diff($this->runsBefore)->all())->delete();
         System::clearCache();
         parent::tearDown();
     }
@@ -118,6 +124,34 @@ class BackupRestorePreviewTest extends FeatureTestBase
         ));
         $this->assertCount(1, $safety);
         $this->assertStringContainsString('the backup before the restore', strval(BackupRuns::readLog($run)));
+    }
+
+    public function testARestoreWithValuesThatMayNotBeReadEndsAsAWarning(): void
+    {
+        // a restore whose data was encrypted with another APP_KEY (the restore itself stubbed)
+        $restore = new class () extends Restore {
+            public function execute($file = null, ?bool $tmp = null)
+            {
+                $this->keyWarnings[] = strval(exmtrans('backup.message.restore_app_key_differs'));
+                return 0;
+            }
+        };
+        $run = BackupRuns::start(BackupRun::KIND_RESTORE, BackupRun::TRIGGER_COMMAND, ['file_name' => $this->key]);
+        BackupRuns::runRestore($run, $restore, "{$this->key}.zip", true);
+        $run->refresh();
+        // never "succeeded": the end screen and the history say what it is
+        $this->assertSame(BackupRun::STATUS_WARNING, $run->status);
+        $this->assertStringContainsString(strval(exmtrans('backup.run.screen.key_warning')), strval($run->message));
+        $this->assertStringContainsString(strval(exmtrans('backup.message.restore_app_key_differs')), strval($run->message));
+        // the end of the state (read without a session): yes or no only, never the names
+        $state = BackupRuns::endedStateFields(['status' => $run->status, 'message' => $run->message, 'progress' => 100]);
+        $this->assertTrue($state['key_warning']);
+        $this->assertSame(['status', 'progress', 'key_warning'], array_keys($state));
+        $this->assertFalse(BackupRuns::endedStateFields(['status' => BackupRun::STATUS_WARNING, 'message' => 'a folder not copied'])['key_warning']);
+        // the end screen shows it
+        $this->assertStringContainsString('id="warning"', view('exment::backup.restoring_run', [
+            'progress' => 100, 'stageLabel' => '', 'loginUrl' => '#', 'uuid' => $run->uuid, 'stateUrl' => '#',
+        ])->render());
     }
 
     public function testAStageNotRunIsSkippedOnceTheRunEnded(): void

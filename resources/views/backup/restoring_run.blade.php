@@ -4,6 +4,8 @@
     $texts = [
         'no_token' => exmtrans('backup.run.screen.restoring_no_token'),
         'signin_again' => exmtrans('backup.run.screen.signin_again'),
+        'key_warning' => exmtrans('backup.run.screen.key_warning'),
+        'key_warning_more' => exmtrans('backup.run.screen.key_warning_more'),
         'statuses' => collect(\Exceedone\Exment\Model\BackupRun::STATUSES)->mapWithKeys(fn ($status) => [$status => exmtrans("backup.run.statuses.{$status}")])->all(),
         'reasons' => [
             'warning' => exmtrans('backup.run.screen.reasons.warning'),
@@ -28,6 +30,7 @@
         .bar.done span { background: #00a65a; }
         .bar.bad span { background: #dd4b39; }
         p { line-height: 1.7; margin: 12px 0 0; }
+        #warning { white-space: pre-line; padding: 12px 14px; border: 1px solid #f39c12; border-left-width: 4px; background: #fff8e6; color: #7a4d00; font-weight: 600; }
         a { color: #3c8dbc; }
         @media (max-width: 680px) { main { margin: 6vh 16px 0; } }
     </style>
@@ -38,6 +41,7 @@
         <div class="bar" id="bar"><span id="bar-value" style="width: {{ $progress }}%;">{{ $progress }}%</span></div>
         <p id="stage">{{ $stageLabel }}</p>
         <p id="message">{{ exmtrans('backup.run.screen.restoring_text') }}</p>
+        <p id="warning" role="alert" hidden></p>
         <p id="login" hidden><a href="{{ $loginUrl }}">{{ exmtrans('backup.run.screen.signin') }}</a></p>
     </main>
     <script>
@@ -71,6 +75,13 @@
             bar.className = 'bar ' + (ok ? 'done' : 'bad');
             stage.textContent = run && texts.statuses[run.status] ? texts.statuses[run.status] : '';
             message.textContent = (run && texts.reasons[run.status]) || texts.signin_again;
+            // finished with a warning: what it is, plainly (some values may not be read)
+            var warning = document.getElementById('warning');
+            if (run && run.key_warning) {
+                warning.textContent = texts.key_warning + '
+' + texts.key_warning_more;
+                warning.hidden = false;
+            }
             login.hidden = false;
         }
         if (!token) {

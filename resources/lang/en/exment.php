@@ -1693,6 +1693,8 @@ return [
                 'restore_command_note' => 'On this server, the restore runs inside the request of this page. On a large site it takes long, and the page may give up waiting (the restore goes on). For a large site, the command php artisan exment:restore on the server is recommended.',
                 'restoring_title' => 'Restore in progress',
                 'restoring_text' => 'A restore is in progress. Please wait a moment. This page reloads by itself when it ends.',
+                'key_warning' => 'Warning: the restore is over, but some values may not be read (two-factor, passwords in the settings, keys of connections...). Check the following.',
+                'key_warning_more' => 'After signing in, open this restore in the history of "Backup" to see what is missing.',
                 'scope' => 'What to include',
                 'scopes' => [
                     'all' => 'As in the settings (all the targets)',
