@@ -330,6 +330,12 @@ class LoginUser extends ModelBase implements \Illuminate\Contracts\Auth\Authenti
     {
         parent::boot();
 
+        // a login made for a person who has others (SSO, LDAP, OAuth): what the person is goes with
+        // it (a guest, ISS02980)
+        static::creating(function ($model) {
+            \Exceedone\Exment\Services\Guest\GuestPolicy::inheritPerson($model);
+        });
+
         static::saving(function ($model) {
             $model->setBcryptPassword();
 
