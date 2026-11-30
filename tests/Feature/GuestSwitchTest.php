@@ -199,4 +199,22 @@ class GuestSwitchTest extends FeatureTestBase
             ->post(admin_url('guests/switch/to-guest'), ['login_user_id' => $login->id, 'reason' => 'x'])->assertForbidden();
         $this->assertFalse(GuestPolicy::is($login->refresh()));
     }
+
+    public function testASystemAdministratorIsNotMadeAGuest(): void
+    {
+        $login = $this->user1();
+        $before = System::system_admin_users();
+        System::system_admin_users(array_merge(array_map('intval', (array) ($before ?? [])), [intval($login->base_user_id)]));
+        System::clearCache();
+        try {
+            GuestSwitches::toGuest($login, 'left', null, [], null, 1);
+            $this->fail('a system administrator was made a guest');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertSame(exmtrans('guest.switch.admin_first'), $e->getMessage());
+            $this->assertFalse(GuestPolicy::is($login->refresh()));
+        } finally {
+            System::system_admin_users($before);
+            System::clearCache();
+        }
+    }
 }

@@ -44,12 +44,37 @@ class GuestInvitations
         if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             return strval(exmtrans('guest.invite.bad_email'));
         }
-        $users = CustomTable::getEloquent(SystemTableName::USER);
-        if (isset($users) && $users->getValueModel()->query()->withoutGlobalScopes()->where('value->email', $email)->exists()) {
+        if (static::isUserMail($email)) {
             return strval(exmtrans('guest.invite.already_user'));
         }
         // the domains of the rules (ISS02980, part 4)
         return GuestRules::domainRefusal($email);
+    }
+
+    /**
+     * Whether a user (or a guest) has the mail address, without regard to the case
+     * ("Name@Example.com" is the mailbox of "name@example.com"). The values of JSON are compared
+     * with their case on MySQL and PostgreSQL: read here.
+     */
+    public static function isUserMail(string $email): bool
+    {
+        $users = CustomTable::getEloquent(SystemTableName::USER);
+        if (!isset($users)) {
+            return false;
+        }
+        $email = mb_strtolower(trim($email));
+        $found = false;
+        $users->getValueModel()->query()->withoutGlobalScopes()->select(['id', 'value'])->chunkById(500, function ($rows) use ($email, &$found) {
+            foreach ($rows as $row) {
+                $value = is_array($row->value) ? $row->value : (array) json_decode(strval($row->value), true);
+                if (mb_strtolower(trim(strval($value['email'] ?? ''))) === $email) {
+                    $found = true;
+                    return false;
+                }
+            }
+            return true;
+        });
+        return $found;
     }
 
     /**
@@ -64,19 +89,21 @@ class GuestInvitations
         if (isset($refusal)) {
             throw new \InvalidArgumentException($refusal);
         }
+        // the address in lower case (the same mailbox, one invitation and one user)
+        $email = mb_strtolower(trim($email));
         // how many guests at most (an invitation waiting for the same mail is replaced: not counted twice)
-        $replacing = GuestInvitation::query()->where('email', trim($email))->whereNull('accepted_at')->whereNull('revoked_at')
+        $replacing = GuestInvitation::query()->where('email', $email)->whereNull('accepted_at')->whereNull('revoked_at')
             ->where('expires_at', '>', Carbon::now())->exists();
         $limit = $replacing ? null : GuestRules::limitRefusal();
         if (isset($limit)) {
             throw new \InvalidArgumentException($limit);
         }
         // an invitation still waiting for the same mail is replaced (its link stops working)
-        GuestInvitation::query()->where('email', trim($email))->whereNull('accepted_at')->whereNull('revoked_at')
+        GuestInvitation::query()->where('email', $email)->whereNull('accepted_at')->whereNull('revoked_at')
             ->update(['revoked_at' => Carbon::now()]);
         $token = bin2hex(random_bytes(20));
         $invitation = GuestInvitation::query()->create([
-            'email' => trim($email),
+            'email' => $email,
             'token_hash' => static::hash($token),
             'expires_at' => Carbon::now()->addDays(static::DAYS),
             'guest_until' => isset($guestUntil) && $guestUntil !== '' ? Carbon::parse($guestUntil)->toDateString() : null,
@@ -207,5 +234,7 @@ class GuestInvitations
         }
         $profile->expires_at = Carbon::now();
         $profile->save();
+        // its OAuth tokens too: a token got before stops (ISS02980)
+        GuestPolicy::revokeOAuthTokens(intval($login->base_user_id));
     }
 }

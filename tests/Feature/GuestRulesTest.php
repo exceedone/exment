@@ -182,4 +182,18 @@ class GuestRulesTest extends FeatureTestBase
             $this->assertStringContainsString($domain, $e->getMessage());
         }
     }
+
+    public function testAKeyNotGivenKeepsWhatIsStored(): void
+    {
+        GuestRules::save(['denied_domains' => 'bad.invalid', 'require_2factor' => true]);
+        // a save without the two factors (an API, another form): they stay on
+        GuestRules::save(['max_guests' => 3]);
+        $rules = GuestRules::get();
+        $this->assertTrue($rules['require_2factor']);
+        $this->assertSame(['bad.invalid'], $rules['denied_domains']);
+        $this->assertSame(3, $rules['max_guests']);
+        // given as off: off
+        GuestRules::save(['require_2factor' => false]);
+        $this->assertFalse(GuestRules::get()['require_2factor']);
+    }
 }

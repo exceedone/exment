@@ -6127,6 +6127,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'already_guest' => 'Dieser Benutzer ist bereits ein Gast.',
             'not_guest' => 'Dieser Benutzer ist kein Gast.',
             'not_yourself' => 'Sie können sich nicht selbst zum Gast machen.',
+            'admin_first' => 'Ein Systemadministrator kann nicht zum Gast gemacht werden. Entfernen Sie ihn zuerst in den Systemeinstellungen aus den Systemadministratoren.',
             'reason_required' => 'Geben Sie den Grund ein.',
             'transfer' => 'An jemand anderen übergeben',
             'transfer_to' => 'Empfangender Benutzer',

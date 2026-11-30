@@ -43,12 +43,15 @@ class GuestRules
      */
     public static function save(array $values): void
     {
+        // a key not given keeps what is stored (a form or an API that does not send it changes nothing)
+        $current = static::get();
+        $values += $current;
         $max = $values['max_guests'] ?? null;
         System::guest_policy([
-            'allowed_domains' => static::domains($values['allowed_domains'] ?? []),
-            'denied_domains' => static::domains($values['denied_domains'] ?? []),
+            'allowed_domains' => static::domains($values['allowed_domains']),
+            'denied_domains' => static::domains($values['denied_domains']),
             'max_guests' => is_numeric($max) && intval($max) > 0 ? intval($max) : null,
-            'require_2factor' => boolval($values['require_2factor'] ?? false),
+            'require_2factor' => boolval($values['require_2factor']),
         ]);
         System::clearCache();
         System::clearRequestSession();

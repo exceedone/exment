@@ -106,6 +106,11 @@ class GuestSwitches
         if (isset($byUserId) && intval($login->base_user_id) === $byUserId) {
             throw new \InvalidArgumentException(strval(exmtrans('guest.switch.not_yourself')));
         }
+        // a system administrator is not made a guest: take them out of the system administrators
+        // first (some places read that setting, not the type of the login)
+        if (static::isSystemAdministrator(intval($login->base_user_id))) {
+            throw new \InvalidArgumentException(strval(exmtrans('guest.switch.admin_first')));
+        }
         $userId = intval($login->base_user_id);
         // the rules of the guests: the domain, how many (ISS02980, part 4)
         $email = strval(optional($login->base_user)->getValue('email'));
@@ -166,6 +171,8 @@ class GuestSwitches
 
             // always: the keys and app passwords stopped, the sessions ended
             $changes['api_keys'] = UserApiKeys::revokeAllOfUser($userId, $byUserId);
+            // the OAuth tokens (access, refresh) too: a token got as a user stops
+            $changes['oauth_tokens'] = GuestPolicy::revokeOAuthTokens($userId);
 
             // every login of the person (the password, SSO, LDAP): a guest, signed out
             $changes['logins'] = [];
@@ -267,6 +274,13 @@ class GuestSwitches
             \Exceedone\Exment\Model\System::clearCache();
             return static::write($login, GuestSwitch::TO_USER, $reason, $changes, $byUserId);
         });
+    }
+
+    /** whether the user is one of the system administrators (the setting system_admin_users) */
+    public static function isSystemAdministrator(int $userId): bool
+    {
+        $admins = \Exceedone\Exment\Model\System::system_admin_users();
+        return in_array($userId, array_map('intval', (array)($admins ?? [])), true);
     }
 
     /**

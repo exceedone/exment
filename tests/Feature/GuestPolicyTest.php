@@ -205,4 +205,60 @@ class GuestPolicyTest extends FeatureTestBase
         $this->assertFalse(GuestPolicy::mayEnter($guest));
         $this->get(admin_url(), $this->ajax())->assertRedirect(admin_url('auth/login'));
     }
+
+    public function testAnEndedGuestIsRefusedByTheApi(): void
+    {
+        $guest = $this->guest();
+        $this->assertFalse(GuestPolicy::refusesApi($guest));
+        $this->assertFalse(GuestPolicy::refusesApi($this->user(TestDefine::TESTDATA_USER_LOGINID_USER1)));
+        // the end date has come: the API (an access token got before) refuses it with 401
+        GuestProfile::query()->where('login_user_id', $guest->id)->update(['expires_at' => Carbon::now()->subMinute()]);
+        $this->assertTrue(GuestPolicy::refusesApi($guest->refresh()));
+        // the doors of the API: an access token (the guard of the API), a plugin's API, the web API of the pages
+        \Auth::guard(\Exceedone\Exment\Model\Define::AUTHENTICATE_KEY_API)->setUser($guest);
+        $next = fn () => response('passed');
+        $response = (new \Exceedone\Exment\Middleware\AuthenticateApi())->handle(\Illuminate\Http\Request::create('/admin/api/me'), $next);
+        $this->assertSame(401, $response->getStatusCode());
+        \Auth::guard(\Exceedone\Exment\Model\Define::AUTHENTICATE_KEY_WEB)->setUser($guest);
+        $response = (new \Exceedone\Exment\Middleware\AuthenticateWebApi())->handle(\Illuminate\Http\Request::create('/admin/webapi/x'), $next);
+        $this->assertSame(401, $response->getStatusCode());
+        // a user passes
+        $user = $this->user(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        \Auth::guard(\Exceedone\Exment\Model\Define::AUTHENTICATE_KEY_WEB)->setUser($user);
+        \Exment::setGuard(\Exceedone\Exment\Model\Define::AUTHENTICATE_KEY_WEB);
+        $this->assertFalse(GuestPolicy::refusesApi($user));
+    }
+
+    public function testTheOAuthTokensOfAPersonAreRevoked(): void
+    {
+        if (!\Schema::hasTable('oauth_access_tokens')) {
+            $this->markTestSkipped('no OAuth tables');
+        }
+        $guest = $this->guest();
+        \DB::table('oauth_access_tokens')->insert(['id' => 'guest-token-1', 'user_id' => strval($guest->id), 'client_id' => 1, 'scopes' => '[]', 'revoked' => false,
+            'created_at' => Carbon::now(), 'updated_at' => Carbon::now(), 'expires_at' => Carbon::now()->addDay()]);
+        if (\Schema::hasTable('oauth_refresh_tokens')) {
+            \DB::table('oauth_refresh_tokens')->insert(['id' => 'guest-refresh-1', 'access_token_id' => 'guest-token-1', 'revoked' => false, 'expires_at' => Carbon::now()->addMonth()]);
+        }
+        // (a login id used before may have tokens of its own left: at least this one)
+        $this->assertGreaterThanOrEqual(1, GuestPolicy::revokeOAuthTokens(intval($guest->base_user_id)));
+        $this->assertTrue(boolval(\DB::table('oauth_access_tokens')->where('id', 'guest-token-1')->value('revoked')));
+        if (\Schema::hasTable('oauth_refresh_tokens')) {
+            $this->assertTrue(boolval(\DB::table('oauth_refresh_tokens')->where('id', 'guest-refresh-1')->value('revoked')));
+        }
+        $this->assertSame(0, GuestPolicy::revokeOAuthTokens(intval($guest->base_user_id)));
+    }
+
+    public function testAGuestSeesOnlyItsOwnOrganizations(): void
+    {
+        $this->login($this->guest());
+        $this->assertSame([], GuestPolicy::visibleOrganizationIds());
+        // the organizations to choose (a column of organizations, the targets of a notification...)
+        $orgTable = CustomTable::getEloquent(SystemTableName::ORGANIZATION);
+        $query = getModelName(SystemTableName::ORGANIZATION)::query();
+        $orgTable->filterDisplayTable($query, CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT), ['all' => true]);
+        $this->assertSame(0, $query->count());
+        $this->login($this->user(TestDefine::TESTDATA_USER_LOGINID_USER1));
+        $this->assertNull(GuestPolicy::visibleOrganizationIds());
+    }
 }
