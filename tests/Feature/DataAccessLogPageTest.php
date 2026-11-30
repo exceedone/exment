@@ -97,6 +97,61 @@ class DataAccessLogPageTest extends FeatureTestBase
         $this->assertStringContainsString('192.0.2.7', $lines[1]);
     }
 
+    public function testTheAddressAsTheModeSaysNowAndTheCsvIsRecorded(): void
+    {
+        $this->log(DataAccessLog::KIND_UPDATE, null, '2031-02-05 09:00:00');
+        $mode = System::log_ip_mode();
+        try {
+            // kept whole when written; the mode made stricter afterwards
+            System::log_ip_mode('truncate');
+            System::clearCache();
+            $this->admin();
+            $html = strval($this->get(admin_urls_query('log_management', 'data_access', ['from' => '2031-02-05', 'to' => '2031-02-05']))->getContent());
+            $this->assertStringContainsString('192.0.2.0', $html);
+            $this->assertStringNotContainsString('192.0.2.7', $html);
+            $csv = $this->get(admin_urls_query('log_management', 'data_access.csv', ['from' => '2031-02-05', 'to' => '2031-02-05', 'kind' => 'update']))->streamedContent();
+            $this->assertStringContainsString('192.0.2.0', $csv);
+            $this->assertStringNotContainsString('192.0.2.7', $csv);
+        } finally {
+            System::log_ip_mode($mode);
+            System::clearCache();
+        }
+        // the CSV taken is in the operation log: who, the conditions (as the input is kept), the rows
+        \Exceedone\Exment\Services\LogManagement\LogWriter::flush();
+        $row = \Exceedone\Exment\Model\OperationLog::query()->where('path', 'log_management/data_access.csv')->orderByDesc('id')->first();
+        $this->assertNotNull($row);
+        $this->assertSame(intval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->id), intval($row->user_id));
+        $input = json_decode(strval($row->input), true);
+        $this->assertSame('data_access', $input['download']);
+        $this->assertSame(1, $input['rows']);
+        $this->assertContains('kind', array_merge(array_keys((array)$input['conditions']), array_values((array)$input['conditions'])));
+    }
+
+    public function testThePagesGoByTheIds(): void
+    {
+        $ids = [];
+        for ($i = 0; $i < \Exceedone\Exment\Controllers\DataAccessLogController::PAGE_ROWS + 2; $i++) {
+            $ids[] = intval($this->log(DataAccessLog::KIND_READ, null, '2031-02-06 09:00:00')->id);
+        }
+        $this->admin();
+        $html = strval($this->get(admin_urls_query('log_management', 'data_access', ['from' => '2031-02-06', 'to' => '2031-02-06']))->getContent());
+        // the newest first; the oldest two on the next page
+        $this->assertStringContainsString('data-data-access="' . end($ids) . '"', $html);
+        $this->assertStringNotContainsString('data-data-access="' . $ids[0] . '"', $html);
+        $this->assertMatchesRegularExpression('/before=' . $ids[2] . '\b/', $html);
+        $this->assertDoesNotMatchRegularExpression('/after=\d+/', $html);
+        $next = strval($this->get(admin_urls_query('log_management', 'data_access', ['from' => '2031-02-06', 'to' => '2031-02-06', 'before' => $ids[2]]))->getContent());
+        $this->assertStringContainsString('data-data-access="' . $ids[0] . '"', $next);
+        $this->assertStringContainsString('data-data-access="' . $ids[1] . '"', $next);
+        $this->assertStringNotContainsString('data-data-access="' . $ids[2] . '"', $next);
+        // and back
+        $this->assertMatchesRegularExpression('/after=' . $ids[1] . '\b/', $next);
+        $back = strval($this->get(admin_urls_query('log_management', 'data_access', ['from' => '2031-02-06', 'to' => '2031-02-06', 'after' => $ids[1]]))->getContent());
+        $this->assertStringContainsString('data-data-access="' . end($ids) . '"', $back);
+        $this->assertStringContainsString('data-data-access="' . $ids[2] . '"', $back);
+        $this->assertStringNotContainsString('data-data-access="' . $ids[1] . '"', $back);
+    }
+
     public function testOnlyTheAdministratorsAndAudit(): void
     {
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));

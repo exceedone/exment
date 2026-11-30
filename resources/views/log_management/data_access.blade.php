@@ -50,7 +50,7 @@
             @forelse($rows as $row)
                 <tr data-data-access="{{ $row->id }}" data-kind="{{ $row->kind }}">
                     <td style="white-space:nowrap">{{ optional($row->created_at)->format('Y/m/d H:i:s') }}</td>
-                    <td>{{ $sentence($row) }}@if($row->ip)<br><span class="text-muted small">{{ $row->ip }}</span>@endif</td>
+                    <td>{{ $sentence($row) }}@if($row->ip)<br><span class="text-muted small">{{ $ip($row->ip) }}</span>@endif</td>
                     <td class="small">{{ exmtrans('audit_report.via.' . $row->via) }}</td>
                     <td class="small" style="white-space:nowrap">
                         @if($link = $recordUrl($row))<a href="{{ $link }}">{{ exmtrans('data_access_log.open_record') }}</a>@endif

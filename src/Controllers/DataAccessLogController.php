@@ -8,6 +8,9 @@ use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\DataAccessLog;
+use Exceedone\Exment\Model\OperationLog;
+use Exceedone\Exment\Services\LogManagement\LogPrivacy;
+use Exceedone\Exment\Services\LogManagement\LogWriter;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 
@@ -39,13 +42,32 @@ class DataAccessLogController extends AdminControllerBase
         }
         $this->AdminContent($content);
         $filter = $this->filter($request);
-        $page = max(1, intval($request->get('page', 1)));
+        // the pages by the ids (not an offset: a page far back is as quick as the first)
+        $before = ctype_digit(strval($request->get('before'))) ? intval($request->get('before')) : null;
+        $after = is_null($before) && ctype_digit(strval($request->get('after'))) ? intval($request->get('after')) : null;
         $rows = collect();
-        $more = false;
+        $older = false;
+        $newer = false;
         if (DataAccessLog::tableExists()) {
-            $rows = $this->query($filter)->orderByDesc('id')->offset(($page - 1) * static::PAGE_ROWS)->limit(static::PAGE_ROWS + 1)->get();
-            $more = $rows->count() > static::PAGE_ROWS;
-            $rows = $rows->take(static::PAGE_ROWS);
+            if (isset($after)) {
+                // the page before (newer rows): read upward, shown newest first
+                $rows = $this->query($filter)->where('id', '>', $after)->orderBy('id')->limit(static::PAGE_ROWS + 1)->get();
+                $newer = $rows->count() > static::PAGE_ROWS;
+                $rows = $rows->take(static::PAGE_ROWS)->reverse()->values();
+                $older = true;
+            } else {
+                $query = $this->query($filter);
+                if (isset($before)) {
+                    $query->where('id', '<', $before);
+                    $newer = true;
+                }
+                $rows = $query->orderByDesc('id')->limit(static::PAGE_ROWS + 1)->get();
+                $older = $rows->count() > static::PAGE_ROWS;
+                $rows = $rows->take(static::PAGE_ROWS);
+            }
+            if ($rows->isEmpty()) {
+                $older = $newer = false;
+            }
         }
         $names = static::names($rows);
         $query = array_filter($filter, fn ($v) => $v !== null && $v !== '');
@@ -56,8 +78,9 @@ class DataAccessLogController extends AdminControllerBase
             'kinds' => DataAccessLog::KINDS,
             'vias' => DataAccessLog::VIAS,
             'tables' => CustomTable::allRecords()->sortBy('table_view_name')->mapWithKeys(fn ($t) => [$t->table_name => strval($t->table_view_name)])->all(),
-            'prevUrl' => $page > 1 ? admin_urls_query('log_management', 'data_access', $query + ['page' => $page - 1]) : null,
-            'nextUrl' => $more ? admin_urls_query('log_management', 'data_access', $query + ['page' => $page + 1]) : null,
+            'prevUrl' => $newer ? admin_urls_query('log_management', 'data_access', $query + ['after' => $rows->first()->id]) : null,
+            'nextUrl' => $older ? admin_urls_query('log_management', 'data_access', $query + ['before' => $rows->last()->id]) : null,
+            'ip' => fn ($ip) => static::ip($ip),
             'csvUrl' => admin_urls_query('log_management', 'data_access.csv', $query),
             'url' => admin_urls('log_management', 'data_access'),
             'logUrl' => admin_url('log_management'),
@@ -83,8 +106,12 @@ class DataAccessLogController extends AdminControllerBase
         if (!Permission::canAudit()) {
             abort(403);
         }
-        $query = DataAccessLog::tableExists() ? $this->query($this->filter($request))->orderByDesc('id')->limit(static::CSV_ROWS) : null;
-        return response()->streamDownload(function () use ($query) {
+        $filter = $this->filter($request);
+        $query = DataAccessLog::tableExists() ? $this->query($filter)->orderByDesc('id')->limit(static::CSV_ROWS) : null;
+        $downloader = \Exment::user();
+        $clientIp = $request->getClientIp();
+        return response()->streamDownload(function () use ($query, $filter, $downloader, $clientIp) {
+            $count = 0;
             $out = fopen('php://output', 'w');
             if ($out === false) {
                 return;
@@ -107,13 +134,55 @@ class DataAccessLogController extends AdminControllerBase
                             $names['records'][$row->custom_table_id][$row->record_id] ?? '',
                             isset($row->custom_column_id) ? ($names['columns'][$row->custom_column_id] ?? '#' . $row->custom_column_id) : '',
                             exmtrans('audit_report.via.' . $row->via),
-                            $row->ip,
+                            static::ip($row->ip),
                         ]));
+                        $count++;
                     }
                 }
             }
             fclose($out);
+            static::recordDownload($downloader, $clientIp, $filter, $count);
         }, 'data_access_' . Carbon::now()->format('YmdHis') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * An address as the log management keeps them now (log_ip_mode): a row written before a
+     * stricter mode is shown as the mode says. One already masked stays as it is.
+     */
+    public static function ip(?string $ip): ?string
+    {
+        if (is_null($ip) || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return $ip;
+        }
+        return LogPrivacy::ip($ip);
+    }
+
+    /**
+     * The CSV taken, kept in the operation log (who, when, the conditions, the rows): a list of
+     * who read what is itself something read. The conditions are kept as the operation log keeps
+     * the input (LogPrivacy: the names only, unless the values are kept).
+     *
+     * @param mixed $user
+     * @param array<string, string|null> $filter
+     */
+    protected static function recordDownload($user, ?string $ip, array $filter, int $count): void
+    {
+        try {
+            $conditions = array_filter($filter, fn ($v) => $v !== null && $v !== '');
+            LogWriter::insert(OperationLog::class, [
+                'user_id' => isset($user) ? $user->id : 0,
+                'path' => 'log_management/data_access.csv',
+                'method' => 'GET',
+                'ip' => LogPrivacy::ip($ip),
+                'input' => json_encode([
+                    'download' => 'data_access',
+                    'conditions' => LogPrivacy::storeInput() ? $conditions : array_keys($conditions),
+                    'rows' => $count,
+                ], JSON_UNESCAPED_UNICODE),
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('[DataAccessLog] the record of the CSV: ' . get_class($e));
+        }
     }
 
     /** A cell that a spreadsheet would read as a formula, as text. */
