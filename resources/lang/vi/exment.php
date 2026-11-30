@@ -7300,7 +7300,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
         'verified_at' => 'Lần kiểm tra cuối',
         'never' => 'Chưa kiểm tra',
-        'help' => 'Các dòng mới được nối mỗi 5 phút và được kiểm tra mỗi đêm. Khóa và nơi gửi được đặt trong cấu hình máy chủ và không hiển thị ở đây. Các dòng cũ bị xóa do hết thời hạn lưu sẽ để lại một điểm cắt, và việc kiểm tra tiếp tục từ đó.',
+        'help' => 'Các dòng mới được nối mỗi 5 phút và được kiểm tra mỗi đêm. Khóa và nơi gửi được đặt trong cấu hình máy chủ và không hiển thị ở đây. Các dòng cũ bị xóa do hết thời hạn lưu sẽ để lại một điểm cắt, và việc kiểm tra tiếp tục từ đó. Một dòng do người có quyền ghi vào cơ sở dữ liệu nhật ký thêm vào với thời gian hiện tại thì không phân biệt được với dòng thật (so với bản sao gửi ra ngoài sẽ thấy).',
         'verify_now' => 'Kiểm tra ngay',
         'result' => 'Kết quả lần kiểm tra cuối',
         'clean' => 'Không có vấn đề',

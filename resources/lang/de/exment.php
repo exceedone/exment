@@ -7300,7 +7300,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
         'verified_at' => 'Letzte Prüfung',
         'never' => 'Noch nicht geprüft',
-        'help' => 'Neue Zeilen werden alle 5 Minuten verkettet und jede Nacht geprüft. Schlüssel und Ziel werden in der Serverkonfiguration festgelegt und hier nicht angezeigt. Alte Zeilen, die wegen der Aufbewahrungsfrist gelöscht wurden, hinterlassen eine Trennmarke, ab der die Prüfung fortgesetzt wird.',
+        'help' => 'Neue Zeilen werden alle 5 Minuten verkettet und jede Nacht geprüft. Schlüssel und Ziel werden in der Serverkonfiguration festgelegt und hier nicht angezeigt. Alte Zeilen, die wegen der Aufbewahrungsfrist gelöscht wurden, hinterlassen eine Trennmarke, ab der die Prüfung fortgesetzt wird. Eine Zeile, die jemand mit Schreibzugriff auf die Protokolldatenbank mit der aktuellen Zeit hinzufügt, ist von einer echten nicht zu unterscheiden (die nach außen gesendeten Kopien zeigen es).',
         'verify_now' => 'Jetzt prüfen',
         'result' => 'Ergebnis der letzten Prüfung',
         'clean' => 'Kein Problem',
