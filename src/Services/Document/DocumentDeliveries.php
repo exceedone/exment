@@ -148,6 +148,30 @@ class DocumentDeliveries
         $sender->send();
     }
 
+    /** The honorifics a name may end with (the addressee of the document has one: 御中, 様). */
+    public const HONORIFICS = ['御中', '様', 'さま', '殿', '各位', '先生', '님', '귀하'];
+
+    /**
+     * The name the mail is addressed to, with one honorific: the one of the document (「株式会社
+     * サンプル 御中」 as the document shows it), else the one of the language of the mail (様 in
+     * Japanese, 님 in Korean; the other languages greet with "Dear ..." and add none).
+     */
+    public static function addressee(string $name, ?string $locale = null): string
+    {
+        $name = trim($name);
+        if ($name === '') {
+            return '';
+        }
+        foreach (static::HONORIFICS as $honorific) {
+            if (str_ends_with($name, $honorific)) {
+                return $name;
+            }
+        }
+        $locale = $locale ?? strval(app()->getLocale());
+        $honorific = ['ja' => ' 様', 'ko' => ' 님'][$locale] ?? '';
+        return $name . $honorific;
+    }
+
     /**
      * The words put into the mail. In an HTML mail every value is escaped (a record may hold "<"
      * or "&"); the name of the sender (a header, not HTML) is given as it is.
@@ -163,7 +187,7 @@ class DocumentDeliveries
         $open = strval(exmtrans('document_delivery.open', ['title' => $title]));
         $text = fn (string $value) => $html ? esc_html($value) : $value;
         return [
-            'document_to' => $text(strval($delivery->to_name ?? '')),
+            'document_to' => $text(static::addressee(strval($delivery->to_name ?? ''))),
             'document_from' => $text($issuer),
             'document_from_name' => $issuer,
             'document_title' => $text($title),

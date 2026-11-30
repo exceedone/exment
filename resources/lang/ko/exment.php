@@ -7096,7 +7096,7 @@ IP 주소: :ip
         'mail_view_name' => '장표 송부',
         'mail_subject' => '${document_from}에서 ${document_title}이(가) 도착했습니다.',
         'mail_subject_default' => ':issuer에서 :title이(가) 도착했습니다.',
-        'mail_body' => '${document_to} 님
+        'mail_body' => '${document_to}
 
 ${document_from}에서 ${document_title}이(가) 도착했습니다.
 

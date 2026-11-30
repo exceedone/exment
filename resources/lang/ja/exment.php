@@ -7124,7 +7124,7 @@ IPアドレス: :ip
         'mail_view_name' => '帳票の送付',
         'mail_subject' => '${document_from} より${document_title}が届いています。',
         'mail_subject_default' => ':issuer より:titleが届いています。',
-        'mail_body' => '${document_to} 様
+        'mail_body' => '${document_to}
 
 ${document_from} より ${document_title} が届いています。
 

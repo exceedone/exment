@@ -227,6 +227,14 @@ class DocumentDeliveryTest extends FeatureTestBase
         $this->assertSame('株式会社サンプル', $prms['document_from_name']);
         // a text mail: as it is
         $this->assertSame('A&B "Co" お客様 御中', DocumentDeliveries::mailParameters($delivery, $token, false)['document_to']);
+        // one honorific: the one of the document, else the one of the language of the mail
+        $this->assertSame('株式会社サンプル商事 御中', DocumentDeliveries::addressee('株式会社サンプル商事 御中', 'ja'));
+        $this->assertSame('山田 太郎 様', DocumentDeliveries::addressee('山田 太郎', 'ja'));
+        $this->assertSame('山田 太郎 様', DocumentDeliveries::addressee('山田 太郎 様', 'ja'));
+        $this->assertSame('김민수 님', DocumentDeliveries::addressee('김민수', 'ko'));
+        $this->assertSame('Jane Doe', DocumentDeliveries::addressee('Jane Doe', 'en'));
+        $this->assertSame('', DocumentDeliveries::addressee(' ', 'ja'));
+        $this->assertStringNotContainsString('御中 様', strval(exmtrans('document_delivery.mail_body')) . DocumentDeliveries::addressee('X 御中', 'ja'));
         // the page: as text, and what was issued (not the record now)
         auth()->guard('admin')->logout();
         $page = (string) $this->get(DocumentDeliveries::url($token))->assertOk()->getContent();
