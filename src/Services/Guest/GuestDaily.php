@@ -63,6 +63,7 @@ class GuestDaily
             }
             $profile->expires_at = $now;
             $profile->save();
+            GuestInvitations::revokeLinksOf(intval($profile->base_user_id));
             // in the records, done by nobody (automatic)
             $login = \Exceedone\Exment\Model\LoginUser::query()->find($profile->login_user_id);
             if (isset($login)) {

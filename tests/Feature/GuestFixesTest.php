@@ -187,6 +187,74 @@ class GuestFixesTest extends FeatureTestBase
         $this->assertNull(GuestInvitations::find($token));
     }
 
+    public function testTheLinkSentAgainAndStoppedWhenTheGuestEnds(): void
+    {
+        $login = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $userId = intval($login->base_user_id);
+        $adminId = intval($this->admin()->base_user_id);
+        LoginUser::query()->where('base_user_id', $userId)->update(['login_provider' => 'test_saml', 'login_type' => 'saml']);
+        GuestSwitches::toGuest($login->refresh(), 'Now a contractor', null, [], null, $adminId);
+        $first = GuestInvitation::query()->where('for_user_id', $userId)->firstOrFail();
+
+        // the page shows the button; sent again: a new link, the old one stopped, in the records
+        $page = $this->get(admin_url('guests'))->assertOk()->getContent();
+        $this->assertStringContainsString('data-guest-password-link="' . $login->id . '"', strval($page));
+        $this->post(admin_urls('guests', $login->id, 'password-link'))->assertRedirect();
+        $this->assertFalse($first->refresh()->usable());
+        $links = GuestInvitation::query()->where('for_user_id', $userId)->orderBy('id')->get();
+        $this->assertCount(2, $links);
+        $this->assertTrue($links->last()->usable());
+        $this->assertSame(1, GuestSwitch::query()->where('base_user_id', $userId)->where('direction', GuestSwitch::PASSWORD_LINK)->count());
+
+        // the guest ended: the link not used stops, and cannot be sent again
+        GuestInvitations::end($login->refresh(), $adminId);
+        $this->assertFalse($links->last()->refresh()->usable());
+        try {
+            GuestSwitches::resendPasswordLink($login->refresh(), $adminId);
+            $this->fail('refused');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertSame(strval(exmtrans('guest.password.not_needed')), $e->getMessage());
+        }
+
+        // brought back, sent again, then a user again: the link stops
+        GuestSwitches::extend($login->refresh(), Carbon::now()->addDays(10), 'Back', $adminId);
+        GuestSwitches::resendPasswordLink($login->refresh(), $adminId);
+        $last = GuestInvitation::query()->where('for_user_id', $userId)->orderByDesc('id')->firstOrFail();
+        $this->assertTrue($last->usable());
+        GuestSwitches::toUser($login->refresh(), 'Hired', [], [], false, $adminId);
+        $this->assertFalse($last->refresh()->usable());
+    }
+
+    public function testTheNightStopsTheLinks(): void
+    {
+        System::guest_policy(['idle_days' => 30]);
+        System::clearCache();
+        $login = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $userId = intval($login->base_user_id);
+        LoginUser::query()->where('base_user_id', $userId)->update(['login_provider' => 'test_saml', 'login_type' => 'saml']);
+        GuestSwitches::toGuest($login->refresh(), 'Now a contractor', null, [], null, intval($this->admin()->base_user_id));
+        \DB::table('guest_switches')->where('base_user_id', $userId)->update(['created_at' => Carbon::now()->subDays(60)]);
+        GuestProfile::query()->where('base_user_id', $userId)->update(['created_at' => Carbon::now()->subDays(60)]);
+        \Exceedone\Exment\Model\LoginLog::query()->where('base_user_id', $userId)->delete();
+        GuestDaily::stopIdle(Carbon::now());
+        $this->assertSame(0, GuestInvitation::query()->where('for_user_id', $userId)->whereNull('revoked_at')->count());
+    }
+
+    public function testAnExtendedGuestOfADomainNowRefused(): void
+    {
+        $login = $this->guest('someone@closed.invalid');
+        System::guest_policy(['denied_domains' => ['closed.invalid']]);
+        System::clearCache();
+        $before = GuestPolicy::profileOf($login)->expires_at->toDateTimeString();
+        try {
+            GuestSwitches::extend($login, Carbon::now()->addDays(200), 'More', intval($this->admin()->base_user_id));
+            $this->fail('refused');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('closed.invalid', $e->getMessage());
+        }
+        $this->assertSame($before, GuestPolicy::profileOf($login->refresh())->expires_at->toDateTimeString());
+    }
+
     public function testAPersonOfSsoOnlyWithoutAMailIsNotSwitched(): void
     {
         $login = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);

@@ -37,8 +37,12 @@ class GuestController extends AdminControllerBase
         $this->AdminContent($content);
         $tab = in_array($request->get('tab'), ['guests', 'invitations', 'records'], true) ? strval($request->get('tab')) : 'guests';
         $records = GuestSwitch::query()->orderByDesc('id')->limit(300)->get();
+        // the guests of SSO or LDAP only (no password of Exment yet): the link may be sent again
+        $withPassword = LoginUser::query()->whereNull('login_provider')->whereIn('base_user_id', GuestProfile::query()->select('base_user_id'))
+            ->pluck('base_user_id')->map(fn ($id) => intval($id))->all();
         $content->row(view('exment::guest.index', [
             'tab' => $tab,
+            'withPassword' => $withPassword,
             'records' => $records,
             'recordUsers' => getModelName(\Exceedone\Exment\Enums\SystemTableName::USER)::query()->withoutGlobalScopes()
                 ->whereIn('id', $records->pluck('base_user_id')->merge($records->pluck('switched_user_id'))->filter()->unique()->values())->get()->keyBy('id'),
@@ -121,6 +125,21 @@ class GuestController extends AdminControllerBase
             admin_toastr(exmtrans('guest.ended'));
         }
         return redirect()->to(admin_url('guests'));
+    }
+
+    /** The link to choose a password sent again (a person of SSO or LDAP only). */
+    public function passwordLink(string $id): \Illuminate\Http\RedirectResponse
+    {
+        static::guard();
+        /** @var LoginUser $login */
+        $login = LoginUser::query()->findOrFail($id);
+        try {
+            \Exceedone\Exment\Services\Guest\GuestSwitches::resendPasswordLink($login, static::me());
+            admin_toastr(exmtrans('guest.password.resent'));
+        } catch (\InvalidArgumentException $e) {
+            admin_toastr($e->getMessage(), 'error');
+        }
+        return redirect()->to(admin_url('guests') . '?tab=guests');
     }
 
     /** A later end date for a guest; one that has ended comes back (a reason, kept in the records). */

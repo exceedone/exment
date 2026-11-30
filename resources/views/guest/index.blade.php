@@ -131,6 +131,12 @@
                             <button type="submit" class="btn btn-xs btn-warning">{{ exmtrans('guest.end') }}</button>
                         </form>
                         @endif
+                        @if(!$profile->isExpired() && !in_array(intval($profile->base_user_id), $withPassword, true))
+                        <form method="post" action="{{ admin_urls('guests', $profile->login_user_id, 'password-link') }}" style="margin:0 0 2px" data-exment-confirm="{{ exmtrans('guest.password.resend_confirm') }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-xs btn-default" data-guest-password-link="{{ $profile->login_user_id }}">{{ exmtrans('guest.password.resend') }}</button>
+                        </form>
+                        @endif
                         <details data-guest-extend="{{ $profile->login_user_id }}">
                             <summary class="btn btn-xs btn-default">{{ exmtrans($profile->isExpired() ? 'guest.extend.back' : 'guest.extend.title') }}</summary>
                             <form method="post" action="{{ admin_urls('guests', $profile->login_user_id, 'extend') }}" style="margin:6px 0">

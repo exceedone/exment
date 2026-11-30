@@ -179,8 +179,8 @@ class GuestInvitations
             $userId = intval($fresh->for_user_id);
             /** @var GuestProfile|null $profile */
             $profile = GuestProfile::query()->where('base_user_id', $userId)->orderBy('id')->first();
-            if (!isset($profile)) {
-                // no longer a guest
+            if (!isset($profile) || $profile->isExpired()) {
+                // no longer a guest, or ended
                 throw new \InvalidArgumentException(strval(exmtrans('guest.invite.not_usable')));
             }
             /** @var LoginUser|null $login */
@@ -209,6 +209,13 @@ class GuestInvitations
             System::clearCache();
             return $login;
         });
+    }
+
+    /** The links to choose a password of a person not used yet stop (the guest ended, or is a user again). */
+    public static function revokeLinksOf(int $userId): int
+    {
+        return GuestInvitation::query()->where('for_user_id', $userId)->whereNull('accepted_at')->whereNull('revoked_at')
+            ->update(['revoked_at' => Carbon::now()]);
     }
 
     /** The address of the link of an invitation. */
@@ -328,6 +335,7 @@ class GuestInvitations
         }
         $before = $profile->expires_at;
         GuestProfile::query()->where('base_user_id', intval($login->base_user_id))->update(['expires_at' => Carbon::now()]);
+        static::revokeLinksOf(intval($login->base_user_id));
         GuestSwitches::recordEnd($login, $before, $byUserId);
         // its OAuth tokens too: a token got before stops (ISS02980)
         GuestPolicy::revokeOAuthTokens(intval($login->base_user_id));

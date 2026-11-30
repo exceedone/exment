@@ -305,6 +305,8 @@ class GuestSwitches
             GuestPolicy::forgetVisibleUsers();
             // the permissions kept for the requests (role groups, organizations) read again
             \Exceedone\Exment\Model\System::clearCache();
+            // the links to choose a password as a guest stop
+            GuestInvitations::revokeLinksOf($userId);
             return static::write($login, GuestSwitch::TO_USER, $reason, $changes, $byUserId);
         });
     }
@@ -504,12 +506,11 @@ class GuestSwitches
         $profile = GuestPolicy::profileOf($login);
         $before = isset($profile) ? $profile->expires_at : null;
         $back = isset($profile) && $profile->isExpired();
-        if ($back) {
-            $email = strval(optional($login->base_user)->getValue('email'));
-            $refusal = GuestRules::domainRefusal($email) ?? GuestRules::limitRefusal(false);
-            if (isset($refusal)) {
-                throw new \InvalidArgumentException($refusal);
-            }
+        // the rules of now: the domain always, how many when one comes back
+        $email = strval(optional($login->base_user)->getValue('email'));
+        $refusal = GuestRules::domainRefusal($email) ?? ($back ? GuestRules::limitRefusal(false) : null);
+        if (isset($refusal)) {
+            throw new \InvalidArgumentException($refusal);
         }
         return DB::transaction(function () use ($login, $until, $reason, $byUserId, $userId, $before, $back) {
             GuestProfile::query()->where('base_user_id', $userId)->update([
@@ -522,6 +523,30 @@ class GuestSwitches
                 'back' => $back,
             ], $byUserId);
         });
+    }
+
+    /**
+     * The link to choose a password sent again (a person of SSO or LDAP only: the mail failed, or
+     * the link ended): a new link, the old ones stopped. Kept in the records.
+     */
+    public static function resendPasswordLink(LoginUser $login, ?int $byUserId = null): GuestSwitch
+    {
+        $userId = intval($login->base_user_id);
+        $profile = GuestPolicy::profileOf($login);
+        if (!GuestPolicy::is($login) || !isset($profile) || $profile->isExpired() || !static::withoutPassword($userId)) {
+            throw new \InvalidArgumentException(strval(exmtrans('guest.password.not_needed')));
+        }
+        $email = strval(optional($login->base_user)->getValue('email'));
+        if (!str_contains($email, '@')) {
+            throw new \InvalidArgumentException(strval(exmtrans('guest.switch.no_mail_for_password')));
+        }
+        try {
+            GuestInvitations::invitePassword($userId, $email, $byUserId);
+        } catch (\Throwable $e) {
+            \Log::error($e);
+            throw new \InvalidArgumentException(strval(exmtrans('guest.password.mail_failed')));
+        }
+        return static::write($login, GuestSwitch::PASSWORD_LINK, '', [], $byUserId);
     }
 
     /** A guest ended now, kept in the records (GuestInvitations::end). */
