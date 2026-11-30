@@ -271,6 +271,16 @@ class RouteServiceProvider extends ServiceProvider
             // the issuer printed on the documents (forms without templates)
             $router->get('document_issuer', 'DocumentIssuerController@index');
             $router->post('document_issuer', 'DocumentIssuerController@post');
+            // the layouts of the documents: the list, from a preset, the JSON, active or a draft
+            $router->get('document_layout', 'DocumentLayoutController@index');
+            $router->get('document_layout/create', 'DocumentLayoutController@create');
+            $router->post('document_layout/create', 'DocumentLayoutController@store');
+            $router->get('document_layout/{id}/edit', 'DocumentLayoutController@edit')->where('id', '[0-9]+');
+            $router->get('document_layout/{id}/preview', 'DocumentLayoutController@preview')->where('id', '[0-9]+');
+            $router->post('document_layout/{id}', 'DocumentLayoutController@update')->where('id', '[0-9]+');
+            $router->post('document_layout/{id}/activate', 'DocumentLayoutController@activate')->where('id', '[0-9]+');
+            $router->post('document_layout/{id}/deactivate', 'DocumentLayoutController@deactivate')->where('id', '[0-9]+');
+            $router->post('document_layout/{id}/delete', 'DocumentLayoutController@destroy')->where('id', '[0-9]+');
 
             // Tuning: what would make the site faster (ISS00414)
             $router->get('tuning', 'TuningController@index');
