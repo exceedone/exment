@@ -118,6 +118,8 @@ class AccessReviewController extends AdminControllerBase
             'review' => $review,
             'items' => $items,
             'admin' => AccessReviews::isAdministrator($user),
+            // stopped only where it is brought back (the page of the accounts not used)
+            'canStop' => \Exceedone\Exment\Services\AccountInactivity::enabled(),
             'progress' => AccessReviews::progress($review, $user),
             'me' => $user,
             'users' => getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->whereIn('id', $ids)->get()->keyBy('id'),
@@ -179,6 +181,11 @@ class AccessReviewController extends AdminControllerBase
         $user = static::me();
         if (!AccessReviews::isAdministrator($user)) {
             abort(403);
+        }
+        if (!\Exceedone\Exment\Services\AccountInactivity::enabled()) {
+            // no page to bring the account back: not stopped here
+            admin_toastr(exmtrans('access_review.stop_needs_inactivity'), 'warning');
+            return back();
         }
         /** @var AccessReviewItem $row */
         $row = AccessReviewItem::query()->where('access_review_id', $id)->findOrFail($item);

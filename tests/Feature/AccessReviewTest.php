@@ -129,6 +129,20 @@ class AccessReviewTest extends FeatureTestBase
         $this->assertTrue($review->refresh()->isOpen());
         $this->flushHeaders();
 
+        // the accounts not used off: no page to bring one back, so no [stop] (and the route refuses)
+        $this->be($this->admin());
+        System::clearRequestSession();
+        Features::save([\Exceedone\Exment\Services\AccountInactivity::FEATURE => ['enabled' => false, 'role_groups' => null]]);
+        Features::reset();
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->get(admin_urls('access_reviews', $review->id))->assertOk()->assertSee('data-access-review-no-stop="' . $item->id . '"', false)
+            ->assertDontSee(admin_urls('access_reviews', $review->id, 'items', $item->id, 'suspend'), false);
+        $this->flushHeaders();
+        $this->post(admin_urls('access_reviews', $review->id, 'items', $item->id, 'suspend'))->assertRedirect();
+        $this->assertFalse(AccountSuspensions::isSuspended($person->refresh()));
+        Features::save([\Exceedone\Exment\Services\AccountInactivity::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        Features::reset();
+
         // the administrator stops the person to remove, and closes
         $this->be($this->admin());
         System::clearRequestSession();
