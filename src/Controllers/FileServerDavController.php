@@ -63,6 +63,11 @@ class FileServerDavController extends Controller
             return response('', 401, ['WWW-Authenticate' => 'Basic realm="' . static::REALM . '", charset="UTF-8"']);
         }
         [$login, $key] = $signed;
+        // the users the site lets use the API (ApiUsers): an app password is a way into the data as
+        // the API is (a key made before the limit stops with it)
+        if (!\Exceedone\Exment\Services\ApiUsers::allows($login)) {
+            return response('', 403);
+        }
 
         return $this->serve($request, $login, $key);
     }
@@ -117,11 +122,32 @@ class FileServerDavController extends Controller
         return $headers;
     }
 
+    /**
+     * The types a browser runs or draws as a page (HTML, SVG, XML...): sent as a file to keep.
+     */
+    public const ACTIVE_TYPES = ['text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml',
+        'text/javascript', 'application/javascript', 'application/ecmascript', 'text/ecmascript', 'application/x-shockwave-flash',
+        'text/xsl', 'application/xslt+xml', 'application/rdf+xml', 'application/mathml+xml', 'text/vtt', 'multipart/x-mixed-replace'];
+
     protected static function toResponse(ResponseInterface $answer): Response
     {
         $headers = [];
         foreach ($answer->getHeaders() as $name => $values) {
             $headers[$name] = implode(', ', $values);
+        }
+        // a file of the file server is never a page of this site, whatever its type (an HTML or
+        // an SVG put on it, then opened by its address in a browser that knows the app password):
+        // the type as it says, no script, no frame; the active types are sent to keep
+        $headers['X-Content-Type-Options'] = 'nosniff';
+        $headers['Content-Security-Policy'] = "sandbox; default-src 'none'";
+        $type = '';
+        foreach ($headers as $name => $value) {
+            if (strtolower(strval($name)) === 'content-type') {
+                $type = strtolower(trim(explode(';', strval($value))[0]));
+            }
+        }
+        if (in_array($type, static::ACTIVE_TYPES, true) || str_ends_with($type, '+xml')) {
+            $headers['Content-Disposition'] = 'attachment';
         }
         $status = intval($answer->getStatus());
         $body = $answer->getBody();
