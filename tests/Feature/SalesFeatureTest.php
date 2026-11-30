@@ -96,6 +96,56 @@ class SalesFeatureTest extends FeatureTestBase
     }
 
     /**
+     * The names of the columns of the summaries of the pack ("件数", "見込み金額": the headers and
+     * the axes of the dashboard) in the language of the reader: given on the import, and given to
+     * a site that imported the pack before (TemplateViewNames), not to a name the site changed.
+     */
+    public function testTheNamesOfTheSummariesInTheLanguageOfTheReader(): void
+    {
+        $before = app()->getLocale();
+        try {
+            app()->setLocale('ja');
+            FeaturePacks::install(Features::SALES);
+            System::clearCache();
+            $summaries = function () {
+                $view = CustomView::query()->withoutGlobalScopes()->where('suuid', '5a1e5c0a7b3d4e2f9a03')->firstOrFail();
+                return $view->custom_view_summaries()->orderBy('id')->get()->values();
+            };
+            $raw = fn ($item) => strval($item->getAttributes()['view_column_name'] ?? '');
+            [$count, $amount] = [$summaries()[0], $summaries()[1]];
+            $this->assertSame('件数', $raw($count));
+            $this->assertSame('Deals', $count->options['name_locale_en'] ?? null);
+            $this->assertNotEmpty($count->options['name_locale_vi'] ?? null);
+            $this->assertSame('Expected amount', $amount->options['name_locale_en'] ?? null);
+
+            // read in English, as stored on the pages that edit it
+            app()->setLocale('en');
+            \Exceedone\Exment\Services\NameLocales::reset();
+            $this->assertSame('Deals', $summaries()[0]->view_column_name);
+            $this->assertSame('件数', \Exceedone\Exment\Services\NameLocales::raw(fn () => $summaries()[0]->view_column_name));
+            app()->setLocale('ja');
+            \Exceedone\Exment\Services\NameLocales::reset();
+            $this->assertSame('件数', $summaries()[0]->view_column_name);
+
+            // a site that imported the pack before: no names of the languages; one name changed
+            foreach ($summaries() as $item) {
+                \DB::table($item->getTable())->where('id', $item->id)->update(['options' => json_encode(array_filter((array) $item->options, fn ($k) => strpos(strval($k), 'name_locale_') !== 0, ARRAY_FILTER_USE_KEY))]);
+            }
+            \DB::table($amount->getTable())->where('id', $amount->id)->update(['view_column_name' => '見込み（税抜）']);
+            $dir = exment_package_path('templates/sales_pack');
+            $this->assertGreaterThanOrEqual(1, \Exceedone\Exment\Services\TemplateImportExport\TemplateViewNames::apply($dir));
+            [$count, $amount] = [$summaries()[0], $summaries()[1]];
+            $this->assertSame('Deals', $count->options['name_locale_en'] ?? null);
+            $this->assertArrayNotHasKey('name_locale_en', (array) $amount->options);
+            // again: nothing more
+            $this->assertSame(0, \Exceedone\Exment\Services\TemplateImportExport\TemplateViewNames::apply($dir));
+        } finally {
+            app()->setLocale($before);
+            \Exceedone\Exment\Services\NameLocales::reset();
+        }
+    }
+
+    /**
      * "Use" on the page of Feature management.
      */
     protected function postUse(bool $enabled): void

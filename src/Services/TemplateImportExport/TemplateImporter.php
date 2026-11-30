@@ -1012,7 +1012,7 @@ class TemplateImporter
     }
 
     /**
-     * Give the tables, columns and views of a template their names in every language its
+     * Give the tables, columns, views (and the names of their columns) of a template their names in every language its
      * lang/<locale>/lang.json have (and English, the language of config.json, when the template
      * is translated), as name_locale_<locale> in their options. The names of the language of the
      * import are the names themselves. Not the menus: a menu of a table follows its table, and
@@ -1098,8 +1098,22 @@ class TemplateImporter
             }
             foreach ((array) array_get($json, 'custom_views', []) as $v => $view) {
                 $otherView = array_get($other, "custom_views.$v");
-                if (is_array($view) && is_array($otherView) && array_get($otherView, 'view_view_name') !== null) {
+                if (!is_array($view) || !is_array($otherView)) {
+                    continue;
+                }
+                if (array_get($otherView, 'view_view_name') !== null) {
                     $put($json['custom_views'][$v], array_get($otherView, 'view_view_name'), strval($loc));
+                }
+                // the names of its columns and of its summaries (the headers of a list, the axes
+                // of a chart): the same column in the same place
+                foreach (['custom_view_columns', 'custom_view_summaries'] as $kind) {
+                    foreach ((array) array_get($view, $kind, []) as $i => $item) {
+                        $otherItem = array_get($otherView, "$kind.$i");
+                        if (is_array($item) && is_array($otherItem)
+                            && array_get($otherItem, 'view_column_target_name') === array_get($item, 'view_column_target_name')) {
+                            $put($json['custom_views'][$v][$kind][$i], array_get($otherItem, 'view_column_name'), strval($loc));
+                        }
+                    }
                 }
             }
         }
