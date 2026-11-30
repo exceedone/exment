@@ -159,6 +159,9 @@ class DocumentLayoutSchema
         ],
     ];
 
+    /** the languages of a document (the languages of Exment) */
+    public const LOCALES = ['ja', 'en', 'vi', 'zh_CN', 'ko', 'de', 'es'];
+
     /**
      * The keys of the layout itself.
      *
@@ -173,6 +176,9 @@ class DocumentLayoutSchema
             'margin_mm' => ['type' => 'int', 'min' => 0, 'max' => 50],
         ]],
         'font' => ['type' => 'enum', 'values' => self::FONTS],
+        // the language of the fixed words of the document (the table of the tax, its note, the labels
+        // of the issuer): the same PDF whoever makes it (ISS02999)
+        'locale' => ['type' => 'enum', 'values' => self::LOCALES],
         'issuer' => ['type' => 'code'],
         'file_name' => ['type' => 'file_name', 'max' => 200],
         'blocks' => ['type' => 'blocks', 'required' => true, 'min' => 1, 'max' => 100],

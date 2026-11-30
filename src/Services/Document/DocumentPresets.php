@@ -243,6 +243,8 @@ class DocumentPresets
             'schema' => DocumentLayoutSchema::VERSION,
             'table' => $table,
             'paper' => ['size' => 'A4', 'orientation' => 'P', 'margin_mm' => 15],
+            // the language its words were written in: the fixed words follow it (ISS02999)
+            'locale' => in_array(app()->getLocale(), DocumentLayoutSchema::LOCALES, true) ? app()->getLocale() : 'ja',
             'file_name' => $title . '_{' . ($value('number') ?? '@value.id') . '}',
             'blocks' => $blocks,
         ];
