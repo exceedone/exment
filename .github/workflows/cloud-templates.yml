@@ -1,0 +1,134 @@
+name: cloud-templates
+
+# The templates for AWS (installer/aws) and Azure (installer/azure). Nothing is deployed and no
+# cloud credentials are used: the templates are linted and built, the outputs are checked for
+# secrets, and the scripts that run on the server are checked.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cloud-templates.yml'
+      - 'installer/aws/**'
+      - 'installer/azure/**'
+      - 'installer/tests/cloud_templates.py'
+  push:
+    branches: [master]
+    paths:
+      - 'installer/aws/**'
+      - 'installer/azure/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  cfn-lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: cfn-lint
+        run: |
+          pip install --quiet cfn-lint
+          cfn-lint --version
+          cfn-lint installer/aws/exment.yaml
+
+  bicep:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: build main.bicep
+        run: |
+          az bicep install
+          az bicep version
+          az bicep build --file installer/azure/main.bicep --outfile "$RUNNER_TEMP/azuredeploy.json" 2>&1 | tee "$RUNNER_TEMP/bicep.log"
+          if grep -Eq 'Error|Warning' "$RUNNER_TEMP/bicep.log"; then
+            echo '::error::main.bicep has errors or warnings (see above)'
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: azuredeploy
+          path: ${{ runner.temp }}/azuredeploy.json
+          if-no-files-found: ignore
+      - name: azuredeploy.json is up to date
+        run: |
+          # the version of the bicep CLI is in metadata._generator: left out of the comparison
+          strip='del(.metadata._generator)'
+          if ! diff <(jq -S "$strip" installer/azure/azuredeploy.json) <(jq -S "$strip" "$RUNNER_TEMP/azuredeploy.json"); then
+            echo '::error::installer/azure/azuredeploy.json is not built from main.bicep: run "az bicep build --file installer/azure/main.bicep --outfile installer/azure/azuredeploy.json" (or take the artifact "azuredeploy" of this run)'
+            exit 1
+          fi
+
+  outputs-and-scripts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: no secret in the outputs; the scripts written out
+        run: |
+          pip install --quiet pyyaml
+          python installer/tests/cloud_templates.py "$RUNNER_TEMP/scripts"
+      - name: no secret in the outputs (grep)
+        run: |
+          # a second, simple look: the Outputs part of each template
+          sed -n '/^Outputs:/,$p' installer/aws/exment.yaml > "$RUNNER_TEMP/aws-outputs.yaml"
+          jq '.outputs' installer/azure/azuredeploy.json > "$RUNNER_TEMP/azure-outputs.json"
+          if grep -Ein 'Value:.*(password|secret)|MasterUserSecret|SecretString|resolve:secretsmanager' "$RUNNER_TEMP/aws-outputs.yaml"; then
+            echo '::error::a secret in the Outputs of installer/aws/exment.yaml'
+            exit 1
+          fi
+          if jq -r '.[] | .value' "$RUNNER_TEMP/azure-outputs.json" | grep -Ein 'password|secret|listKeys|listSecrets|connectionString'; then
+            echo '::error::a secret in the outputs of installer/azure/azuredeploy.json'
+            exit 1
+          fi
+      - name: bash -n and shellcheck
+        run: |
+          for f in "$RUNNER_TEMP"/scripts/*.sh installer/azure/bootstrap.sh; do
+            bash -n "$f"
+          done
+          shellcheck --version
+          # SC2016: the single-quoted strings are written as they are on purpose (heredocs, awk)
+          shellcheck -s bash -e SC2016 "$RUNNER_TEMP"/scripts/*.sh installer/azure/bootstrap.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scripts
+          path: ${{ runner.temp }}/scripts
+
+  # the scripts stop, before changing anything, when install.sh does not match its sha256
+  sha256-mismatch:
+    runs-on: ubuntu-24.04
+    needs: outputs-and-scripts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: scripts
+          path: scripts
+      - name: a wrong sha256 stops the setup
+        run: |
+          # any https file stands for install.sh here; the sha256 given does not match it
+          url="https://raw.githubusercontent.com/exceedone/exment/master/README.md"
+          wrong=$(printf 'x' | sha256sum | awk '{ print $1 }')
+          # buildpack-deps:noble-curl: Ubuntu 24.04 with curl (no apt needed)
+          for s in aws-bootstrap.sh azure-customdata.sh; do
+            sed -i -e "s|^INSTALLER_URL=.*|INSTALLER_URL='$url'|" -e "s|^INSTALLER_SHA256=.*|INSTALLER_SHA256='$wrong'|" "scripts/$s"
+            set +e
+            docker run --rm -v "$PWD/scripts":/s:ro buildpack-deps:noble-curl bash -c \
+              'bash /s/'"$s"'; rc=$?; test ! -e /var/www/exment || { echo "/var/www/exment was made"; exit 9; }; exit $rc' \
+              > "out-$s.log" 2>&1
+            rc=$?
+            set -e
+            cat "out-$s.log"
+            if [ "$rc" = 0 ] || [ "$rc" = 9 ] || ! grep -q 'does not match its sha256' "out-$s.log"; then
+              echo "::error::$s did not stop on a wrong sha256 (exit $rc)"
+              exit 1
+            fi
+          done
