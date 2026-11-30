@@ -252,7 +252,7 @@ class Features
         $core[DarkMode::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.dark_mode',
             'description' => 'exment::exment.feature.features.dark_mode_help',
-            'manual' => 'user',
+            'manual' => 'dark_mode',
         ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is
         // turned on; the role groups whose users' browsers send it

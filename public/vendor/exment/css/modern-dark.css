@@ -126,6 +126,47 @@ body.exm-dark .bootstrap-switch .bootstrap-switch-handle-on.bootstrap-switch-def
   background: var(--exm-ui-bg-hover) !important; color: var(--exm-ui-text) !important;
 }
 
+/* the pages of a list */
+body.exm-dark .page-link { background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text-sub) !important; border-color: var(--exm-ui-line) !important; }
+body.exm-dark .page-item.active .page-link { background-color: var(--exm-ui-accent) !important; color: var(--exm-dark-plate) !important; border-color: var(--exm-ui-accent) !important; }
+body.exm-dark .page-item.disabled .page-link { color: var(--exm-ui-text-faint) !important; }
+body.exm-dark .select2-container { background-color: transparent !important; }
+
+/* the menu tree, the labels, the callouts, the tiles of the templates */
+body.exm-dark .dd-handle { background: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important; }
+body.exm-dark .dd-handle:hover { background: var(--exm-ui-bg-hover) !important; }
+body.exm-dark .label-default, body.exm-dark .badge.bg-secondary { background-color: var(--exm-ui-bg-hover) !important; color: var(--exm-ui-text) !important; }
+body.exm-dark .callout, body.exm-dark .content-wrapper .callout.callout-info, body.exm-dark .content-wrapper .callout.callout-warning,
+body.exm-dark .content-wrapper .callout.callout-danger, body.exm-dark .content-wrapper .callout.callout-success {
+  background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important;
+}
+body.exm-dark .tile { background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important; }
+
+/* the form builder (the columns to drag, the button to add) */
+body.exm-dark .custom_form_column_item, body.exm-dark .ui-state-default, body.exm-dark .addbutton_button {
+  background: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+}
+
+/* the lists to move between (the organizations, the role groups of a user) */
+body.exm-dark .btn-outline-secondary, body.exm-dark .bootstrap-duallistbox-container .btn {
+  background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+}
+body.exm-dark .bootstrap-duallistbox-container select, body.exm-dark select[multiple] { background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important; }
+
+/* the files to send (the logo of the site, the avatar...) */
+body.exm-dark input[type="file"], body.exm-dark .file-caption, body.exm-dark .file-preview, body.exm-dark .file-preview-frame {
+  background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+}
+
+/* the toolbar of the editor (TinyMCE); the text being written stays on white (its iframe) */
+body.exm-dark .tox .tox-editor-header, body.exm-dark .tox .tox-toolbar, body.exm-dark .tox .tox-toolbar__primary, body.exm-dark .tox .tox-toolbar-overlord,
+body.exm-dark .tox .tox-statusbar, body.exm-dark .tox .tox-menubar, body.exm-dark .tox .tox-tbtn, body.exm-dark .tox .tox-split-button {
+  background: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+}
+body.exm-dark .tox .tox-tbtn svg, body.exm-dark .tox .tox-split-button svg { fill: var(--exm-ui-text) !important; }
+body.exm-dark .tox .tox-tbtn:hover, body.exm-dark .tox .tox-tbtn--enabled { background: var(--exm-ui-bg-hover) !important; }
+body.exm-dark .tox.tox-tinymce { border-color: var(--exm-ui-line) !important; }
+
 /* the logo for a dark ground */
 body.exm-dark .exment-default-logo { content: url("../../../images/exment_logo_dark.svg"); }
 
@@ -251,6 +292,47 @@ body.exm-dark img:not(.exment-default-logo), body.exm-dark canvas, body.exm-dark
   body.exm-dark-auto .bootstrap-switch .bootstrap-switch-handle-on.bootstrap-switch-default {
     background: var(--exm-ui-bg-hover) !important; color: var(--exm-ui-text) !important;
   }
+
+  /* the pages of a list */
+  body.exm-dark-auto .page-link { background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text-sub) !important; border-color: var(--exm-ui-line) !important; }
+  body.exm-dark-auto .page-item.active .page-link { background-color: var(--exm-ui-accent) !important; color: var(--exm-dark-plate) !important; border-color: var(--exm-ui-accent) !important; }
+  body.exm-dark-auto .page-item.disabled .page-link { color: var(--exm-ui-text-faint) !important; }
+  body.exm-dark-auto .select2-container { background-color: transparent !important; }
+
+  /* the menu tree, the labels, the callouts, the tiles of the templates */
+  body.exm-dark-auto .dd-handle { background: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important; }
+  body.exm-dark-auto .dd-handle:hover { background: var(--exm-ui-bg-hover) !important; }
+  body.exm-dark-auto .label-default, body.exm-dark-auto .badge.bg-secondary { background-color: var(--exm-ui-bg-hover) !important; color: var(--exm-ui-text) !important; }
+  body.exm-dark-auto .callout, body.exm-dark-auto .content-wrapper .callout.callout-info, body.exm-dark-auto .content-wrapper .callout.callout-warning,
+  body.exm-dark-auto .content-wrapper .callout.callout-danger, body.exm-dark-auto .content-wrapper .callout.callout-success {
+    background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important;
+  }
+  body.exm-dark-auto .tile { background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important; }
+
+  /* the form builder (the columns to drag, the button to add) */
+  body.exm-dark-auto .custom_form_column_item, body.exm-dark-auto .ui-state-default, body.exm-dark-auto .addbutton_button {
+    background: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+  }
+
+  /* the lists to move between (the organizations, the role groups of a user) */
+  body.exm-dark-auto .btn-outline-secondary, body.exm-dark-auto .bootstrap-duallistbox-container .btn {
+    background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+  }
+  body.exm-dark-auto .bootstrap-duallistbox-container select, body.exm-dark-auto select[multiple] { background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important; }
+
+  /* the files to send (the logo of the site, the avatar...) */
+  body.exm-dark-auto input[type="file"], body.exm-dark-auto .file-caption, body.exm-dark-auto .file-preview, body.exm-dark-auto .file-preview-frame {
+    background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+  }
+
+  /* the toolbar of the editor (TinyMCE); the text being written stays on white (its iframe) */
+  body.exm-dark-auto .tox .tox-editor-header, body.exm-dark-auto .tox .tox-toolbar, body.exm-dark-auto .tox .tox-toolbar__primary, body.exm-dark-auto .tox .tox-toolbar-overlord,
+  body.exm-dark-auto .tox .tox-statusbar, body.exm-dark-auto .tox .tox-menubar, body.exm-dark-auto .tox .tox-tbtn, body.exm-dark-auto .tox .tox-split-button {
+    background: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+  }
+  body.exm-dark-auto .tox .tox-tbtn svg, body.exm-dark-auto .tox .tox-split-button svg { fill: var(--exm-ui-text) !important; }
+  body.exm-dark-auto .tox .tox-tbtn:hover, body.exm-dark-auto .tox .tox-tbtn--enabled { background: var(--exm-ui-bg-hover) !important; }
+  body.exm-dark-auto .tox.tox-tinymce { border-color: var(--exm-ui-line) !important; }
 
   /* the logo for a dark ground */
   body.exm-dark-auto .exment-default-logo { content: url("../../../images/exment_logo_dark.svg"); }
