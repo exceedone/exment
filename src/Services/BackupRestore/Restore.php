@@ -145,6 +145,11 @@ class Restore
             // copy env
             $progress->stage('finish', 2);
             $this->updateEnv();
+            // the secrets the backup did not carry, and this server does not have (ISS00152)
+            $missing = $this->missingSecrets();
+            if (count($missing) > 0) {
+                $progress->warn(strval(exmtrans('backup.message.restore_secrets_missing', ['names' => implode(', ', $missing)])));
+            }
 
             $this->runRestoreRules('after');
 
@@ -921,6 +926,43 @@ class Restore
     protected function getMajorVersion(string $version): ?int
     {
         return preg_match('/^v?(\d+)/', $version, $matches) ? intval($matches[1]) : null;
+    }
+
+    /**
+     * The names of the secrets of .env a backup left out (Backup::ENV_LEFT_OUT) that the .env of
+     * this server does not have: to be set again by hand (their values were never in the backup).
+     *
+     * @return array<int, string>
+     */
+    public function missingSecrets(): array
+    {
+        $file = path_join($this->diskService->tmpDiskItem()->dirFullPath(), Backup::ENV_LEFT_OUT);
+        if (!\File::exists($file)) {
+            return [];
+        }
+        $env = \File::exists(base_path('.env')) ? strval(\File::get(base_path('.env'))) : '';
+        return static::missingNames(strval(\File::get($file)), $env);
+    }
+
+    /**
+     * The names of a list (one a line) not set in a .env (a line "NAME=...") nor in the environment.
+     *
+     * @return array<int, string>
+     */
+    public static function missingNames(string $names, string $env): array
+    {
+        $missing = [];
+        foreach (preg_split('/\r?\n/', $names) ?: [] as $name) {
+            $name = trim($name);
+            if (preg_match('/^[A-Z][A-Z0-9_]*$/', $name) !== 1) {
+                continue;
+            }
+            if (preg_match('/^\s*(export\s+)?' . preg_quote($name, '/') . '[ \t]*=[ \t]*\S/m', $env) === 1 || getenv($name) !== false) {
+                continue;
+            }
+            $missing[] = $name;
+        }
+        return array_values(array_unique($missing));
     }
 
     /**

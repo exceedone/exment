@@ -1597,6 +1597,7 @@ return [
             'restore_file_error' => 'Khôi phục thất bại. Vui lòng kiểm tra tệp đã tải lên.',
             'restore_file_not_found' => 'Không tìm thấy tệp sao lưu: :name',
             'restore_config_skipped' => 'Các tệp cấu hình trong bản sao lưu không được khôi phục, vì phiên bản Laravel khi sao lưu khác với hiện tại (hoặc chưa ghi lại thông tin phiên bản). Nếu cần, vui lòng lấy chúng ra từ tệp zip sao lưu và áp dụng thủ công.',
+            'restore_secrets_missing' => 'Có bí mật không nằm trong bản sao lưu và cũng không có trong .env của máy chủ này: :names. Giá trị của chúng không có trong bản sao lưu; hãy đặt vào .env (các chức năng dùng chúng có thể không chạy).',
             'restore_definition_incomplete' => 'Bản sao lưu này không đầy đủ: định nghĩa bảng của nó không đến cuối. Các bảng không được định nghĩa đã được giữ lại, và dữ liệu của chúng được nạp vào nguyên trạng. Hãy kiểm tra dữ liệu.',
             'restore_definition_cut' => 'Bản sao lưu này không đầy đủ: định nghĩa bảng của nó không đến cuối, và dữ liệu của :table không khớp với bảng trong cơ sở dữ liệu (bảng không có, hoặc các cột khác nhau).',
             'edit_filename_confirm' => 'Sửa tên tệp',
@@ -1610,7 +1611,7 @@ return [
         'help' => [
             'file_name' => 'Vui lòng chọn tệp zip đã sao lưu.%s<br>*Từ màn hình chỉ có thể tải lên tệp có kích thước tối đa như ghi trên. Nếu muốn khôi phục tệp lớn hơn, vui lòng tham khảo <a href="%s" target="_blank">tại đây <i class="fa fa-external-link"></i></a>.',
             'import_error_message' => 'Nếu tệp nhập có lỗi, thông báo lỗi sẽ hiển thị ở mục này.',
-            'backup_target' => 'Đối tượng sao lưu. Trừ khi có lý do đặc biệt, khuyến nghị đánh dấu tất cả các mục.',
+            'backup_target' => 'Đối tượng sao lưu. Trừ khi có lý do đặc biệt, khuyến nghị đánh dấu tất cả các mục. "Tệp cấu hình" gồm các cài đặt EXMENT_ của .env…; các bí mật (khóa, mật khẩu, token) không được đưa vào zip (trang có khóa mã hóa cột thì cả APP_KEY). Khi khôi phục sang máy chủ khác, hãy đặt chúng vào .env của máy chủ đó: những mục còn thiếu sẽ được nêu tên khi khôi phục.',
             'enable_automatic' => 'Nếu đặt là YES, việc sao lưu sẽ được thực hiện tự động.',
             'automatic_term' => 'Cài đặt sao lưu tự động sau mỗi bao nhiêu ngày. Ví dụ: nếu nhập "3", sao lưu sẽ được thực hiện 3 ngày một lần.',
             'automatic_hour' => 'Giờ bắt đầu sao lưu tự động. Ví dụ: nếu nhập "3", sao lưu sẽ bắt đầu lúc 3:00.',

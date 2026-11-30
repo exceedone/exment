@@ -25,6 +25,20 @@ class SecretsOutOfReachTest extends UnitTestBase
         $this->assertFalse(Backup::envKept('APP_KEY', true));
     }
 
+    public function testTheRestoreNamesTheSecretsThisServerDoesNotHave(): void
+    {
+        $env = "APP_KEY=base64:x\nexport EXMENT_SMTP_PASSWORD=\"set\"\nEXMENT_EMPTY_TOKEN=\n# EXMENT_COMMENTED_KEY=x\n";
+        $names = "EXMENT_LOG_INTEGRITY_KEYS\nEXMENT_SMTP_PASSWORD\nEXMENT_EMPTY_TOKEN\nEXMENT_COMMENTED_KEY\nAPP_KEY\nnot a name\n";
+        $this->assertSame(['EXMENT_LOG_INTEGRITY_KEYS', 'EXMENT_EMPTY_TOKEN', 'EXMENT_COMMENTED_KEY'], \Exceedone\Exment\Services\BackupRestore\Restore::missingNames($names, $env));
+        // set in the environment of the process: not missing
+        putenv('EXMENT_LOG_INTEGRITY_KEYS=k1:x');
+        try {
+            $this->assertNotContains('EXMENT_LOG_INTEGRITY_KEYS', \Exceedone\Exment\Services\BackupRestore\Restore::missingNames($names, $env));
+        } finally {
+            putenv('EXMENT_LOG_INTEGRITY_KEYS');
+        }
+    }
+
     public function testThePasswordIsNotOnTheCommandLine(): void
     {
         if (PHP_OS_FAMILY === 'Windows') {

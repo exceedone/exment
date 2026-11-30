@@ -11,6 +11,12 @@ use Exceedone\Exment\Services\Installer\EnvTrait;
 
 class Backup
 {
+    /** The file of a backup with the names of the secrets of .env left out (ISS00152). */
+    public const ENV_LEFT_OUT = '.env.left-out';
+
+    /** @var array<int, string> the names of the secrets of .env left out of this backup */
+    protected $leftOut = [];
+
     use BackupRestoreTrait;
     use EnvTrait;
 
@@ -305,6 +311,9 @@ class Backup
             $to_env = $this->tmpDisk()->path(path_join($this->diskService->tmpDiskItem()->dirName(), '.env'));
 
             \File::put($to_env, $envLines);
+            // the names of the secrets left out (not their values): the restore tells which the
+            // server it is restored to does not have (ISS00152)
+            \File::put($this->tmpDisk()->path(path_join($this->diskService->tmpDiskItem()->dirName(), static::ENV_LEFT_OUT)), implode("\n", $this->leftOut));
         }
 
         return true;
@@ -546,7 +555,14 @@ class Backup
                 }
 
                 $results = array_merge(collect($lines)->filter(function ($line) use ($ignoreKeys) {
-                    return !in_array($line[0], $ignoreKeys) && static::envKept($line[0], \Exceedone\Exment\Services\Encryption\DataKeys::configured());
+                    if (in_array($line[0], $ignoreKeys)) {
+                        return false;
+                    }
+                    if (!static::envKept($line[0], \Exceedone\Exment\Services\Encryption\DataKeys::configured())) {
+                        $this->leftOut[] = $line[0];
+                        return false;
+                    }
+                    return true;
                 })->map(function ($line) {
                     return "{$line[0]}={$line[1]}";
                 })->toArray(), $results);

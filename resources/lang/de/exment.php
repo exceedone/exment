@@ -1597,6 +1597,7 @@ return [
             'restore_file_error' => 'Die Wiederherstellung ist fehlgeschlagen. Bitte prüfen Sie die hochgeladene Datei.',
             'restore_file_not_found' => 'Die Sicherungsdatei wurde nicht gefunden: :name',
             'restore_config_skipped' => 'Die Konfigurationsdateien der Sicherung wurden nicht wiederhergestellt, da die Sicherung mit einer anderen Laravel-Version erstellt wurde (oder bevor Versionsinformationen aufgezeichnet wurden). Entnehmen Sie sie bei Bedarf der Sicherungs-zip-Datei und übernehmen Sie sie manuell.',
+            'restore_secrets_missing' => 'Geheimnisse, die nicht in der Sicherung waren, fehlen in der .env dieses Servers: :names. Ihre Werte waren nie in der Sicherung: tragen Sie sie in .env ein (Funktionen, die sie nutzen, funktionieren sonst evtl. nicht).',
             'restore_definition_incomplete' => 'Diese Sicherung ist unvollständig: Ihre Tabellendefinition reicht nicht bis zum Ende. Die Tabellen, die sie nicht definiert, wurden behalten, und ihre Daten wurden unverändert in sie geladen. Prüfen Sie die Daten.',
             'restore_definition_cut' => 'Diese Sicherung ist unvollständig: Ihre Tabellendefinition reicht nicht bis zum Ende, und die Daten von :table passen nicht zur Tabelle der Datenbank (die Tabelle fehlt oder ihre Spalten sind anders).',
             'edit_filename_confirm' => 'Dateiname bearbeiten',
@@ -1610,7 +1611,7 @@ return [
         'help' => [
             'file_name' => 'Bitte wählen Sie die Sicherungs-zip-Datei aus.%s<br>*Über die Oberfläche können Dateien bis zur angegebenen Größe hochgeladen werden. Um größere Dateien wiederherzustellen, lesen Sie bitte <a href="%s" target="_blank">hier <i class="fa fa-external-link"></i></a>.',
             'import_error_message' => 'Ist die importierte Datei fehlerhaft, wird in diesem Feld eine Fehlermeldung angezeigt.',
-            'backup_target' => 'Der Umfang der Sicherung. Sofern es keinen besonderen Grund gibt, empfehlen wir, alle Punkte zu markieren.',
+            'backup_target' => 'Der Umfang der Sicherung. Sofern es keinen besonderen Grund gibt, empfehlen wir, alle Punkte zu markieren. „Konfigurationsdateien“ enthält die EXMENT_-Einstellungen der .env u. Ä.; Geheimnisse (Schlüssel, Passwörter, Token) kommen nicht ins ZIP (bei Seiten mit Schlüsseln der verschlüsselten Spalten auch APP_KEY nicht). Beim Wiederherstellen auf einem anderen Server tragen Sie sie in dessen .env ein: fehlende werden bei der Wiederherstellung mit Namen genannt.',
             'enable_automatic' => 'Bei JA wird die Sicherung automatisch ausgeführt.',
             'automatic_term' => 'Legt fest, in welchem Abstand (in Tagen) die automatische Sicherung durchgeführt wird. Beispiel: Bei Eingabe von „3“ wird alle 3 Tage gesichert.',
             'automatic_hour' => 'Die Startzeit der automatischen Sicherung. Beispiel: Bei Eingabe von „3“ startet die Sicherung um 3:00 Uhr.',
