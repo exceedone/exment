@@ -6092,8 +6092,17 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'max_guests_help' => 'Khách không tính vào số người dùng. Để trống: bằng số người dùng.',
             'require_2factor' => 'Bắt buộc xác thực hai yếu tố cho khách',
             'require_2factor_help' => 'Mỗi lần đăng nhập, khách nhập mã gửi qua email, kể cả khi trang không dùng xác thực hai yếu tố.',
+            'idle_days' => 'Số ngày không đăng nhập thì kết thúc khách',
+            'idle_days_help' => 'Khách không đăng nhập trong số ngày này sẽ bị kết thúc bởi tác vụ hằng đêm (0: không bao giờ).',
             'domain_refused' => 'Người thuộc tên miền ":domain" không thể làm khách theo quy tắc cho khách.',
             'limit_reached' => 'Số khách đã đạt giới hạn (:max). Hãy kết thúc khách không còn cần, hoặc đổi giới hạn.',
+        ],
+        'daily' => [
+            'mail_view_name' => 'Khách sắp hết hạn',
+            'mail_subject' => '[${system:site_name}] Khách ${guest_name} sắp hết hạn',
+            'mail_body' => 'Khách ${guest_name} (${guest_email}, ${guest_company}) sẽ không đăng nhập được sau ${guest_until}.
+
+Nếu muốn tiếp tục, hãy gia hạn trên màn hình "Khách".',
         ],
         'cannot_enter' => 'Hiện không thể đăng nhập với tư cách khách, hoặc đã hết hạn. Hãy hỏi người đã mời bạn.',
         'switch' => [
@@ -6132,6 +6141,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'transfer_to' => 'Người dùng nhận',
             'transfer_to_help' => 'Những mục chọn "Chuyển cho người khác" sẽ chuyển cho người dùng này.',
             'transfer_to_required' => 'Với "Chuyển cho người khác", hãy nhập người dùng nhận (một người khác, không phải khách).',
+            'too_many_records' => 'Quá nhiều dữ liệu phụ trách (tối đa :max). Hãy chuyển một phần bằng tay trước.',
             'kinds' => [
                 'role_groups' => 'Nhóm vai trò',
                 'organizations' => 'Tổ chức',
@@ -6140,6 +6150,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
                 'dashboards' => 'Bảng điều khiển của mình',
                 'workflows' => 'Quy trình đang chờ người này',
                 'own_items' => 'Bảng điều khiển và chế độ xem của mình',
+                'notify_targets' => 'Thông báo gửi đến người này',
+                'assigned_data' => 'Dữ liệu người này phụ trách (cột người dùng)',
             ],
         ],
     ],
@@ -6900,6 +6912,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'schedule' => 'Tác vụ định kỳ (thông báo, sao lưu tự động, dọn nhật ký, ...)',
             'safetywatch' => 'Xác nhận an toàn: theo dõi thông tin động đất',
             'file_server_purge' => 'Chia sẻ tệp: dọn thùng rác',
+            'guest_daily' => 'Khách: báo trước khi hết hạn, kết thúc khách không đăng nhập',
             'meili_reconcile' => 'Tìm kiếm toàn văn: sửa chỉ mục',
             'maintenance_tick' => 'Chế độ bảo trì: bắt đầu và kết thúc theo kế hoạch',
             'log_maintenance' => 'Log: xóa log cũ',

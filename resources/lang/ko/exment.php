@@ -6092,8 +6092,17 @@ IP 주소: :ip
             'max_guests_help' => '게스트는 사용자 수에 포함되지 않습니다. 비우면 사용자 수와 같습니다.',
             'require_2factor' => '게스트에게 2단계 인증 필수',
             'require_2factor_help' => '게스트는 로그인할 때마다 메일로 받은 코드를 입력합니다(사이트에서 2단계 인증을 사용하지 않아도).',
+            'idle_days' => '로그인이 없으면 종료하는 일수',
+            'idle_days_help' => '이 일수 동안 로그인하지 않은 게스트는 매일 밤 처리에서 종료합니다(0이면 종료하지 않음).',
             'domain_refused' => '도메인 ":domain"의 사람은 게스트 규칙에 따라 게스트가 될 수 없습니다.',
             'limit_reached' => '게스트가 상한(:max명)에 도달했습니다. 필요 없는 게스트를 종료하거나 상한을 변경하세요.',
+        ],
+        'daily' => [
+            'mail_view_name' => '게스트 기한 임박',
+            'mail_subject' => '[${system:site_name}] 게스트 ${guest_name} 님의 기한이 다가오고 있습니다',
+            'mail_body' => '게스트 ${guest_name} 님(${guest_email}・${guest_company})은 ${guest_until} 이후 로그인할 수 없게 됩니다.
+
+계속 사용하게 하려면 "게스트" 화면에서 기한을 연장하세요.',
         ],
         'cannot_enter' => '게스트 로그인은 지금 사용할 수 없거나 기한이 지났습니다. 초대한 사람에게 문의하세요.',
         'switch' => [
@@ -6132,6 +6141,7 @@ IP 주소: :ip
             'transfer_to' => '이전받을 사용자',
             'transfer_to_help' => '"다른 사람에게 이전"을 선택한 항목은 이 사용자에게 이전됩니다.',
             'transfer_to_required' => '"다른 사람에게 이전"에는 이전받을 사용자(게스트가 아닌 다른 사람)를 입력하세요.',
+            'too_many_records' => '담당 데이터가 너무 많습니다(최대 :max건). 먼저 일부를 수동으로 옮기세요.',
             'kinds' => [
                 'role_groups' => '역할 그룹',
                 'organizations' => '조직',
@@ -6140,6 +6150,8 @@ IP 주소: :ip
                 'dashboards' => '자신의 대시보드',
                 'workflows' => '이 사람을 기다리는 워크플로',
                 'own_items' => '자신의 대시보드・뷰',
+                'notify_targets' => '이 사람을 수신인으로 하는 알림',
+                'assigned_data' => '이 사람이 담당하는 데이터(사용자 열)',
             ],
         ],
     ],
@@ -6900,6 +6912,7 @@ IP 주소: :ip
             'schedule' => '정기 작업(알림, 자동 백업, 로그 정리 등)',
             'safetywatch' => '안부 확인: 지진 정보 확인',
             'file_server_purge' => '파일 공유: 휴지통 비우기',
+            'guest_daily' => '게스트: 기한 알림과 로그인 없는 게스트 종료',
             'meili_reconcile' => '전문 검색: 색인 복구',
             'maintenance_tick' => '유지보수 모드: 예정된 시작과 종료',
             'log_maintenance' => '로그: 오래된 것 삭제',

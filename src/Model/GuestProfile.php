@@ -16,6 +16,7 @@ use Carbon\Carbon;
  * @property string|null $company
  * @property string|null $purpose
  * @property Carbon|null $terms_accepted_at
+ * @property Carbon|null $expiry_warned_at when the user who invited the guest was told that the guest ends soon
  */
 class GuestProfile extends ModelBase
 {
@@ -26,6 +27,7 @@ class GuestProfile extends ModelBase
     protected $casts = [
         'expires_at' => 'datetime',
         'terms_accepted_at' => 'datetime',
+        'expiry_warned_at' => 'datetime',
     ];
 
     public function isExpired(?Carbon $now = null): bool

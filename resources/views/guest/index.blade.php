@@ -32,6 +32,9 @@
             <div class="form-group row"><label class="col-sm-2 control-label">{{ exmtrans('guest.rules.max_guests') }}</label>
                 <div class="col-sm-2"><input type="number" min="1" class="form-control" name="max_guests" value="{{ $rules['max_guests'] }}" placeholder="{{ $userCount }}"></div>
                 <div class="col-sm-6"><p class="help-block">{{ exmtrans('guest.rules.max_guests_help') }}</p></div></div>
+            <div class="form-group row"><label class="col-sm-2 control-label">{{ exmtrans('guest.rules.idle_days') }}</label>
+                <div class="col-sm-2"><input type="number" min="0" max="3650" class="form-control" name="idle_days" value="{{ $rules['idle_days'] }}"></div>
+                <div class="col-sm-6"><p class="help-block">{{ exmtrans('guest.rules.idle_days_help') }}</p></div></div>
             <div class="form-group row"><div class="col-sm-offset-2 col-sm-8">
                 <label class="checkbox-inline"><input type="checkbox" name="require_2factor" value="1" @if($rules['require_2factor']) checked @endif> {{ exmtrans('guest.rules.require_2factor') }}</label>
                 <p class="help-block">{{ exmtrans('guest.rules.require_2factor_help') }}</p>

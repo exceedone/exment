@@ -22,4 +22,6 @@ class MailKeyName extends EnumBase
     public const SENDMAIL_ERROR = 'sendmail_error';
     public const SAFETY_CHECK_MAIL = 'safety_check_mail';
     public const GUEST_INVITE = 'guest_invite';
+    // a guest ends soon: to the user who invited them (ISS02980)
+    public const GUEST_EXPIRING = 'guest_expiring';
 }

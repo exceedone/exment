@@ -6092,8 +6092,17 @@ IP 地址: :ip
             'max_guests_help' => '访客不计入用户数。留空：与用户数相同。',
             'require_2factor' => '访客必须使用两步验证',
             'require_2factor_help' => '访客每次登录时输入邮件收到的验证码（即使站点未使用两步验证）。',
+            'idle_days' => '未登录多少天后结束访客',
+            'idle_days_help' => '在此天数内未登录的访客将由每晚的处理结束（0：不结束）。',
             'domain_refused' => '根据访客规则，域名":domain"的人不能成为访客。',
             'limit_reached' => '访客已达上限（:max 人）。请结束不再需要的访客，或更改上限。',
+        ],
+        'daily' => [
+            'mail_view_name' => '访客即将到期',
+            'mail_subject' => '[${system:site_name}] 访客 ${guest_name} 即将到期',
+            'mail_body' => '访客 ${guest_name}（${guest_email}・${guest_company}）将在 ${guest_until} 之后无法登录。
+
+如需继续使用，请在“访客”页面延长期限。',
         ],
         'cannot_enter' => '访客登录目前不可用或已过期。请联系邀请您的人。',
         'switch' => [
@@ -6132,6 +6141,7 @@ IP 地址: :ip
             'transfer_to' => '接收的用户',
             'transfer_to_help' => '选择"转给他人"的项目将转给此用户。',
             'transfer_to_required' => '选择"转给他人"时，请输入接收的用户（非访客的其他人）。',
+            'too_many_records' => '负责的数据过多（最多 :max 条）。请先手动转移一部分。',
             'kinds' => [
                 'role_groups' => '角色组',
                 'organizations' => '组织',
@@ -6140,6 +6150,8 @@ IP 地址: :ip
                 'dashboards' => '自己的仪表板',
                 'workflows' => '等待此人的工作流',
                 'own_items' => '自己的仪表板和视图',
+                'notify_targets' => '以此人为收件人的通知',
+                'assigned_data' => '此人负责的数据（用户列）',
             ],
         ],
     ],
@@ -6900,6 +6912,7 @@ IP 地址: :ip
             'schedule' => '定期任务（通知、自动备份、清理日志等）',
             'safetywatch' => '安全确认：查看地震信息',
             'file_server_purge' => '文件共享：清空回收站',
+            'guest_daily' => '访客：到期前通知，结束未登录的访客',
             'meili_reconcile' => '全文搜索：修复索引',
             'maintenance_tick' => '维护模式：计划的开始和结束',
             'log_maintenance' => '日志：删除旧日志',

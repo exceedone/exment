@@ -55,12 +55,16 @@ class GuestSwitches
         'share_links' => [self::TAKE_OFF, self::KEEP],
         'workflows' => [self::TAKE_OFF, self::KEEP, self::TRANSFER],
         'own_items' => [self::KEEP, self::TRANSFER],
+        // the notifications that name the user as a target (taken off: not told any more)
+        'notify_targets' => [self::TAKE_OFF, self::KEEP, self::TRANSFER],
+        // the data in charge: the records whose user columns name the user (kept, or given)
+        'assigned_data' => [self::KEEP, self::TRANSFER],
     ];
 
     /**
      * What a user has, to look at before they become a guest.
      *
-     * @return array{role_groups: array<int, string>, organizations: array<int, string>, api_keys: array<int, string>, share_links: int, workflows: int, own_items: int}
+     * @return array{role_groups: array<int, string>, organizations: array<int, string>, api_keys: array<int, string>, share_links: int, workflows: int, own_items: int, notify_targets: int, assigned_data: int}
      */
     public static function inventory(LoginUser $login): array
     {
@@ -88,6 +92,8 @@ class GuestSwitches
             'share_links' => static::shareLinksQuery($userId)->count(),
             'workflows' => static::workflowsQuery($userId)->count(),
             'own_items' => static::ownDashboardsQuery($userId)->count() + static::ownViewsQuery($userId)->count(),
+            'notify_targets' => count(static::notifiesNaming($userId)),
+            'assigned_data' => GuestAssignments::count($userId),
         ];
     }
 
@@ -137,6 +143,18 @@ class GuestSwitches
             } elseif ($changes['workflows'] > 0 && $choice('workflows') === self::TRANSFER) {
                 static::workflowsQuery($userId)->update(['related_id' => strval($transferTo)]);
             }
+            // the notifications that name the user
+            $notifies = static::notifiesNaming($userId);
+            $changes['notify_targets'] = count($notifies);
+            if (count($notifies) > 0 && $choice('notify_targets') !== self::KEEP) {
+                foreach ($notifies as $notify) {
+                    static::replaceNotifyTarget($notify, $userId, $choice('notify_targets') === self::TRANSFER ? $transferTo : null);
+                }
+            }
+            // the data in charge
+            $changes['assigned_data'] = $choice('assigned_data') === self::TRANSFER && isset($transferTo)
+                ? GuestAssignments::transfer($userId, $transferTo)
+                : GuestAssignments::count($userId);
             // their own dashboards and views
             $changes['own_items'] = static::ownDashboardsQuery($userId)->count() + static::ownViewsQuery($userId)->count();
             if ($changes['own_items'] > 0 && $choice('own_items') === self::TRANSFER) {
@@ -364,6 +382,57 @@ class GuestSwitches
     {
         return \Exceedone\Exment\Model\CustomView::query()->withoutGlobalScopes()->where('view_type', \Exceedone\Exment\Enums\ViewType::USER)
             ->where('created_user_id', $userId);
+    }
+
+    /**
+     * The notifications that name the user among their fixed users (target_users of a setting).
+     *
+     * @return array<int, \Exceedone\Exment\Model\Notify>
+     */
+    protected static function notifiesNaming(int $userId): array
+    {
+        $found = [];
+        foreach (\Exceedone\Exment\Model\Notify::query()->get() as $notify) {
+            foreach (static::settingsOf($notify) as $setting) {
+                if (in_array(strval($userId), array_map('strval', (array)($setting['target_users'] ?? [])), true)) {
+                    $found[] = $notify;
+                    break;
+                }
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected static function settingsOf(\Exceedone\Exment\Model\Notify $notify): array
+    {
+        $settings = $notify->action_settings;
+        $settings = is_string($settings) ? json_decode($settings, true) : json_decode(strval(json_encode($settings)), true);
+        return is_array($settings) ? array_values(array_filter($settings, 'is_array')) : [];
+    }
+
+    /**
+     * The user taken off the fixed users of a notification, or replaced by another one.
+     */
+    protected static function replaceNotifyTarget(\Exceedone\Exment\Model\Notify $notify, int $userId, ?int $to): void
+    {
+        $settings = static::settingsOf($notify);
+        foreach ($settings as &$setting) {
+            $users = array_map('strval', (array)($setting['target_users'] ?? []));
+            if (!in_array(strval($userId), $users, true)) {
+                continue;
+            }
+            $users = array_values(array_filter($users, fn ($id) => $id !== strval($userId)));
+            if (isset($to) && !in_array(strval($to), $users, true)) {
+                $users[] = strval($to);
+            }
+            $setting['target_users'] = $users;
+        }
+        unset($setting);
+        $notify->action_settings = $settings;
+        $notify->save();
     }
 
     /**

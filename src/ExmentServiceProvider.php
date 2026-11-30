@@ -105,6 +105,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\CheckConnectionCommand::class,
         \Exceedone\Exment\Console\TotalUpdateCommand::class,
         \Exceedone\Exment\Console\FileServerPurgeCommand::class,
+        \Exceedone\Exment\Console\GuestDailyCommand::class,
         \Exceedone\Exment\Console\FileServerIndexCommand::class,
         \Exceedone\Exment\Console\FileColumnImportCommand::class,
         \Exceedone\Exment\Console\DocumentImportCommand::class,
@@ -713,6 +714,8 @@ class ExmentServiceProvider extends ServiceProvider
         });
         // file server: empty the trash past the days of each workspace (ISS00293)
         $schedule->command('exment:file-server-purge')->dailyAt('03:30')->withoutOverlapping(60);
+        // the guests: tell before a guest ends, end the guests who do not sign in (ISS02980)
+        $schedule->command('exment:guest-daily')->dailyAt('04:10')->withoutOverlapping(30);
 
         // Daily index repair (fix drift accumulated from missed/failed sync
         // jobs). Uses exment:meili-reconcile (only re-indexes missing docs + removes

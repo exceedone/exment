@@ -21,8 +21,11 @@ use Exceedone\Exment\Model\System;
  */
 class GuestRules
 {
+    /** the days without a sign-in after which a guest ends, by default (decided: 90) */
+    public const IDLE_DAYS = 90;
+
     /**
-     * @return array{allowed_domains: array<int, string>, denied_domains: array<int, string>, max_guests: int|null, require_2factor: bool}
+     * @return array{allowed_domains: array<int, string>, denied_domains: array<int, string>, max_guests: int|null, require_2factor: bool, idle_days: int}
      */
     public static function get(): array
     {
@@ -35,6 +38,8 @@ class GuestRules
             'denied_domains' => static::domains($value['denied_domains'] ?? []),
             'max_guests' => is_numeric($max) && intval($max) > 0 ? intval($max) : null,
             'require_2factor' => boolval($value['require_2factor'] ?? true),
+            // the days without a sign-in after which a guest ends (0: never)
+            'idle_days' => is_numeric($value['idle_days'] ?? null) ? max(0, intval($value['idle_days'])) : static::IDLE_DAYS,
         ];
     }
 
@@ -49,6 +54,7 @@ class GuestRules
             'denied_domains' => static::domains($values['denied_domains'] ?? []),
             'max_guests' => is_numeric($max) && intval($max) > 0 ? intval($max) : null,
             'require_2factor' => boolval($values['require_2factor'] ?? false),
+            'idle_days' => is_numeric($values['idle_days'] ?? null) ? max(0, intval($values['idle_days'])) : static::IDLE_DAYS,
         ]);
         System::clearCache();
         System::clearRequestSession();

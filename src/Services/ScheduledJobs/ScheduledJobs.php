@@ -33,6 +33,7 @@ class ScheduledJobs
         'exment:schedule' => 'schedule',
         'exment:safetywatch' => 'safetywatch',
         'exment:file-server-purge' => 'file_server_purge',
+        'exment:guest-daily' => 'guest_daily',
         'exment:meili-reconcile' => 'meili_reconcile',
         'exment:maintenance tick' => 'maintenance_tick',
         'exment:log-maintenance' => 'log_maintenance',
@@ -50,6 +51,7 @@ class ScheduledJobs
     /** The feature a job is for: when it is not used, the job does nothing. */
     public const JOB_FEATURES = [
         'exment:safetywatch' => Features::SAFETY_CHECK,
+        'exment:guest-daily' => \Exceedone\Exment\Services\Guest\GuestPolicy::FEATURE,
         'exment:sync' => \Exceedone\Exment\Services\Sync\SyncEngine::FEATURE,
         'exment:postal-import --scheduled' => \Exceedone\Exment\Services\Lookup\Lookup::POSTAL_FEATURE,
         'exment:data-archive schedule' => \Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE,
