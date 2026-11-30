@@ -3,7 +3,13 @@
 namespace Exceedone\Exment\Services;
 
 use Carbon\Carbon;
+use Exceedone\Exment\Enums\Permission;
+use Exceedone\Exment\Enums\RoleType;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\AccountStatusLog;
+use Exceedone\Exment\Model\CustomRelation;
+use Exceedone\Exment\Model\RoleGroupPermission;
+use Exceedone\Exment\Model\RoleGroupUserOrganization;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Guest\GuestPolicy;
@@ -36,9 +42,69 @@ class AccountSuspensions
         return static::$columns;
     }
 
+    /**
+     * Whether the person of a login is stopped: any of their logins (a login made later by SSO,
+     * LDAP or OAuth takes it too: inheritPerson).
+     */
     public static function isSuspended(LoginUser $login): bool
     {
-        return static::columnsExist() && isset($login->suspended_at);
+        if (!static::columnsExist()) {
+            return false;
+        }
+        if (isset($login->suspended_at)) {
+            return true;
+        }
+        return isset($login->base_user_id)
+            && LoginUser::query()->where('base_user_id', $login->base_user_id)->whereNotNull('suspended_at')->exists();
+    }
+
+    /**
+     * A login made for a person who is stopped: stopped too.
+     */
+    public static function inheritPerson(LoginUser $login): void
+    {
+        if (!static::columnsExist() || !isset($login->base_user_id)) {
+            return;
+        }
+        /** @var LoginUser|null $stopped */
+        $stopped = LoginUser::query()->where('base_user_id', $login->base_user_id)->whereNotNull('suspended_at')->orderBy('id')->first();
+        if (isset($stopped)) {
+            $login->suspended_at = $stopped->suspended_at;
+            $login->suspended_reason = $stopped->suspended_reason;
+            $login->suspended_by = $stopped->suspended_by;
+        }
+    }
+
+    /**
+     * The people with the permission of the system administrators: the setting of the system
+     * administrators, and the members of the role groups with the permission "system" (the users,
+     * and the users of the organizations in them).
+     *
+     * @return array<int, int> base user ids
+     */
+    public static function administratorIds(): array
+    {
+        $ids = array_map('intval', (array)(System::system_admin_users() ?? []));
+        $groups = RoleGroupPermission::query()->where('role_group_permission_type', RoleType::SYSTEM)->get()
+            ->filter(function ($permission) {
+                $keys = $permission->permissions;
+                $keys = is_array($keys) ? $keys : [];
+                return in_array(Permission::SYSTEM, $keys, true) || array_key_exists(Permission::SYSTEM, $keys);
+            })->pluck('role_group_id')->unique()->values()->all();
+        if (count($groups) > 0) {
+            $members = RoleGroupUserOrganization::query()->whereIn('role_group_id', $groups)->get();
+            foreach ($members->where('role_group_user_org_type', SystemTableName::USER) as $member) {
+                $ids[] = intval($member->role_group_target_id);
+            }
+            $orgs = $members->where('role_group_user_org_type', SystemTableName::ORGANIZATION)->pluck('role_group_target_id')->map(fn ($id) => intval($id))->all();
+            if (count($orgs) > 0) {
+                $pivot = CustomRelation::getRelationNameByTables(SystemTableName::ORGANIZATION, SystemTableName::USER);
+                foreach (DB::table($pivot)->whereIn('parent_id', $orgs)->pluck('child_id') as $id) {
+                    $ids[] = intval($id);
+                }
+            }
+        }
+        return array_values(array_unique(array_filter($ids)));
     }
 
     /**
@@ -74,9 +140,16 @@ class AccountSuspensions
         });
     }
 
-    /** Bring a person back: they may sign in again. */
+    /**
+     * Bring a person back: they may sign in again.
+     *
+     * @throws \InvalidArgumentException no reason
+     */
     public static function restore(LoginUser $login, string $reason, ?int $byUserId = null): void
     {
+        if (trim($reason) === '') {
+            throw new \InvalidArgumentException(strval(exmtrans('account_inactivity.reason_required')));
+        }
         $userId = intval($login->base_user_id);
         DB::transaction(function () use ($login, $reason, $byUserId, $userId) {
             LoginUser::query()->where('base_user_id', $userId)->update([
@@ -93,7 +166,8 @@ class AccountSuspensions
     /** Whether the person is a system administrator and no other one may come in. */
     public static function isLastAdministrator(int $userId): bool
     {
-        $admins = array_values(array_unique(array_map('intval', (array)(System::system_admin_users() ?? []))));
+        // by the permission of the system (the setting and the role groups), not the setting only
+        $admins = static::administratorIds();
         if (!in_array($userId, $admins, true)) {
             return false;
         }
@@ -101,7 +175,9 @@ class AccountSuspensions
         if (count($others) === 0) {
             return true;
         }
-        $active = LoginUser::query()->whereIn('base_user_id', $others)->whereNull('suspended_at')->exists();
+        // another one who may come in: not stopped (a person is stopped by any of their logins)
+        $stopped = LoginUser::query()->whereIn('base_user_id', $others)->whereNotNull('suspended_at')->pluck('base_user_id')->map(fn ($id) => intval($id))->all();
+        $active = LoginUser::query()->whereIn('base_user_id', array_values(array_diff($others, $stopped)))->exists();
         return !$active;
     }
 

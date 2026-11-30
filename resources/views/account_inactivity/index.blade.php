@@ -54,6 +54,7 @@
                         @if(isset($login->suspended_at))
                         <form method="post" action="{{ admin_urls('account_inactivity', $login->id, 'restore') }}" style="margin:0" data-exment-confirm="{{ exmtrans('account_inactivity.restore_confirm') }}">
                             <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                            <input type="text" class="form-control input-sm" name="reason" required maxlength="500" placeholder="{{ exmtrans('account_inactivity.reason') }}" style="display:inline-block;width:auto;max-width:180px">
                             <button type="submit" class="btn btn-xs btn-default" data-account-restore="{{ $login->id }}">{{ exmtrans('account_inactivity.restore') }}</button>
                         </form>
                         @endif

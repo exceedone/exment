@@ -108,6 +108,73 @@ class AccountInactivityTest extends FeatureTestBase
         $this->assertTrue(AccountSuspensions::isLastAdministrator($adminId));
     }
 
+    public function testAStoppedPersonIsStoppedByEveryLoginAMadeLaterOneToo(): void
+    {
+        $user = $this->user1();
+        AccountSuspensions::suspend($user, 'Left', intval($this->admin()->base_user_id));
+        // the first sign-in by SSO after: a new login of the person, stopped too
+        $sso = new LoginUser();
+        $sso->base_user_id = $user->base_user_id;
+        $sso->login_provider = 'test_saml';
+        $sso->login_type = 'saml';
+        $sso->password = 'x-' . uniqid();
+        $sso->save();
+        $sso = LoginUser::findOrFail($sso->id);
+        $this->assertNotNull($sso->suspended_at);
+        $this->assertFalse(AccountGate::mayEnter($sso));
+        $this->assertTrue(AccountGate::refusesApi($sso));
+        // a login without the mark: stopped by the person all the same
+        \DB::table('login_users')->where('id', $sso->id)->update(['suspended_at' => null]);
+        $this->assertFalse(AccountGate::mayEnter(LoginUser::findOrFail($sso->id)));
+
+        // bringing back needs a reason, and brings every login back
+        try {
+            AccountSuspensions::restore($user, ' ', intval($this->admin()->base_user_id));
+            $this->fail('refused');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertNotSame('', $e->getMessage());
+        }
+        AccountSuspensions::restore($user, 'Back', intval($this->admin()->base_user_id));
+        $this->assertTrue(AccountGate::mayEnter(LoginUser::findOrFail($sso->id)));
+    }
+
+    public function testAnAdministratorByARoleGroupCountsForTheLastOne(): void
+    {
+        $adminId = intval($this->admin()->base_user_id);
+        $user = $this->user1();
+        System::system_admin_users([$adminId]);
+        System::clearCache();
+        $this->assertTrue(AccountSuspensions::isLastAdministrator($adminId));
+        // user1 gets the permission of the system by a role group
+        $group = new \Exceedone\Exment\Model\RoleGroup();
+        $group->role_group_name = 'sysadmins_' . uniqid();
+        $group->role_group_view_name = 'System administrators';
+        $group->save();
+        $permission = new \Exceedone\Exment\Model\RoleGroupPermission();
+        $permission->role_group_id = $group->id;
+        $permission->role_group_permission_type = \Exceedone\Exment\Enums\RoleType::SYSTEM;
+        $permission->role_group_target_id = null;
+        $permission->permissions = [\Exceedone\Exment\Enums\Permission::SYSTEM];
+        $permission->save();
+        $member = new \Exceedone\Exment\Model\RoleGroupUserOrganization();
+        $member->role_group_id = $group->id;
+        $member->role_group_user_org_type = \Exceedone\Exment\Enums\SystemTableName::USER;
+        $member->role_group_target_id = $user->base_user_id;
+        $member->save();
+        System::clearCache();
+        $this->assertContains(intval($user->base_user_id), AccountSuspensions::administratorIds());
+        $this->assertFalse(AccountSuspensions::isLastAdministrator($adminId));
+        // and user1 is the last one when the setting's administrator is stopped
+        AccountSuspensions::suspend($this->admin(), 'test', intval($user->base_user_id));
+        $this->assertTrue(AccountSuspensions::isLastAdministrator(intval($user->base_user_id)));
+        try {
+            AccountSuspensions::suspend($user, 'test', null);
+            $this->fail('refused');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertSame(strval(exmtrans('account_inactivity.last_administrator')), $e->getMessage());
+        }
+    }
+
     public function testTheNightTellsFirstThenStops(): void
     {
         System::account_inactivity(['warn_days' => 30, 'stop_days' => 10, 'exclude_admins' => true, 'exclude_api' => true]);

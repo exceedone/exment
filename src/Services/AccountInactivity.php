@@ -91,7 +91,7 @@ class AccountInactivity
         $now = $now ?? Carbon::now();
         $settings = static::settings();
         $limit = $now->copy()->subDays($settings['warn_days']);
-        $admins = array_map('intval', (array)(System::system_admin_users() ?? []));
+        $admins = AccountSuspensions::administratorIds();
         $guests = GuestPolicy::guestUserIds();
         $warnedNow = [];
 

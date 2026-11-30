@@ -102,11 +102,15 @@ class AccountInactivityController extends AdminControllerBase
     public function restore(Request $request, string $id): \Illuminate\Http\RedirectResponse
     {
         static::guard();
-        $request->validate(['reason' => 'nullable|string|max:500']);
+        $request->validate(['reason' => 'required|string|max:500']);
         /** @var LoginUser $login */
         $login = LoginUser::query()->findOrFail($id);
-        AccountSuspensions::restore($login, strval($request->get('reason', '')), static::me());
-        admin_toastr(exmtrans('account_inactivity.restored'));
+        try {
+            AccountSuspensions::restore($login, strval($request->get('reason', '')), static::me());
+            admin_toastr(exmtrans('account_inactivity.restored'));
+        } catch (\InvalidArgumentException $e) {
+            admin_toastr($e->getMessage(), 'error');
+        }
         return redirect()->to(admin_url('account_inactivity'));
     }
 

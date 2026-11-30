@@ -334,6 +334,8 @@ class LoginUser extends ModelBase implements \Illuminate\Contracts\Auth\Authenti
         // it (a guest, ISS02980)
         static::creating(function ($model) {
             \Exceedone\Exment\Services\Guest\GuestPolicy::inheritPerson($model);
+            // a stopped person (ISS00151)
+            \Exceedone\Exment\Services\AccountSuspensions::inheritPerson($model);
         });
 
         static::saving(function ($model) {
