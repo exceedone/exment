@@ -134,6 +134,84 @@ class AppKeyMigrationTest extends FeatureTestBase
         $this->assertSame($other->decrypt(strval(DB::table($user1->getTable())->where('id', $user1->id)->value('auth2fa_key'))), 'lost');
     }
 
+    public function testABackupTheServerTookItself(): void
+    {
+        $this->assertFalse(AppKeyMigration::hasRecentBackup());
+        // the host confirmed a snapshot of the database (a SaaS)
+        config(['exment.app_key_external_backup_confirmed_at' => now()->subDays(2)->format('Y-m-d H:i')]);
+        $this->assertTrue(AppKeyMigration::hasRecentBackup());
+        // too old, in the future, not a time: not
+        foreach ([now()->subDays(8)->format('Y-m-d H:i'), now()->addDays(3)->format('Y-m-d H:i'), 'yes'] as $value) {
+            config(['exment.app_key_external_backup_confirmed_at' => $value]);
+            $this->assertFalse(AppKeyMigration::hasRecentBackup(), $value);
+        }
+        config(['exment.app_key_external_backup_confirmed_at' => '']);
+    }
+
+    public function testTheKeptSettingsAreReadAgain(): void
+    {
+        // a login setting with a secret of the old key, kept (request and cache) before it moves
+        $this->key($this->old);
+        $id = DB::table('login_settings')->insertGetId(['login_view_name' => 'saml test', 'login_type' => 'saml', 'active_flg' => 0,
+            'options' => json_encode(['saml_sp_privatekey' => encrypt('private-key')]), 'created_at' => now(), 'updated_at' => now()]);
+        $this->key($this->new, [$this->old]);
+        $kept = \Exceedone\Exment\Model\LoginSetting::allRecordsCache(fn ($s) => intval($s->id) === $id)->first();
+        $this->assertSame('private-key', trydecrypt($kept->getOption('saml_sp_privatekey')));
+
+        $this->backup();
+        // what the request keeps (the login settings, the settings) is dropped when values were written
+        System::setRequestSession('app_key_migration_test_marker', 'kept');
+        $this->assertTrue(AppKeyMigration::migrate()['done']);
+        $this->assertNull(System::requestSession('app_key_migration_test_marker'));
+        // the old key forgotten: what is read again is the value moved, not the one kept before
+        $this->key($this->new, []);
+        $read = \Exceedone\Exment\Model\LoginSetting::allRecordsCache(fn ($s) => intval($s->id) === $id)->first();
+        $this->assertSame('private-key', trydecrypt($read->getOption('saml_sp_privatekey')));
+    }
+
+    public function testPluginsAndArchivesKeepTheirFormWithTheNewKey(): void
+    {
+        // with the key of before: a password field of a plugin (encrypt()), a secret a plugin
+        // encrypted itself without serializing (encryptString), a value that is not encrypted
+        $this->key($this->old);
+        $pluginId = DB::table('plugins')->insertGetId(['uuid' => (string)\Illuminate\Support\Str::uuid(), 'plugin_name' => 'AppKeyTestPlugin' . uniqid(),
+            'plugin_view_name' => 'app key test', 'plugin_types' => '0', 'active_flg' => 0, 'created_at' => now(), 'updated_at' => now(),
+            'options' => json_encode(['crud_auth_password' => encrypt('crud-pass'), 'own_secret' => \Illuminate\Support\Facades\Crypt::encryptString('own'), 'plain' => 'not secret'])]);
+        // an archive of the logs, encrypted lines of the key of before, and a plain member
+        $path = \Exceedone\Exment\Services\LogManagement\LogArchiver::ROOT . '/test_kind/test_kind-2031-01.log.gz';
+        $full = storage_path('app/' . $path);
+        @mkdir(dirname($full), 0700, true);
+        file_put_contents($full, "PLAIN MEMBER\n" . \Exceedone\Exment\Services\LogManagement\LogArchiver::ENCRYPTED_LINE . encrypt('member one', false) . "\n"
+            . \Exceedone\Exment\Services\LogManagement\LogArchiver::ENCRYPTED_LINE . encrypt('member two', false) . "\n");
+        $driver = System::log_archive_driver();
+        System::log_archive_driver('local');
+        try {
+            $this->key($this->new, [$this->old]);
+            $status = AppKeyMigration::status();
+            $this->assertSame(2, $status['plugins']['move']);
+            $this->assertSame(2, $status['log_archives']['move']);
+            // still needed: the old key cannot be forgotten yet
+            $this->assertGreaterThanOrEqual(4, AppKeyMigration::previousKeyNeeded($status));
+
+            $this->backup();
+            $this->assertTrue(AppKeyMigration::migrate()['done']);
+            $this->assertSame(0, AppKeyMigration::previousKeyNeeded());
+
+            // the old key forgotten: the plugin decrypt()s its options as before, in their form
+            $this->key($this->new, []);
+            $options = json_decode(strval(DB::table('plugins')->where('id', $pluginId)->value('options')), true);
+            $this->assertSame('crud-pass', decrypt($options['crud_auth_password']));
+            $this->assertSame('own', \Illuminate\Support\Facades\Crypt::decryptString($options['own_secret']));
+            $this->assertSame('not secret', $options['plain']);
+            // the archive reads with the new key alone, the plain member as it was
+            $this->assertSame("PLAIN MEMBER\nmember onemember two", \Exceedone\Exment\Services\LogManagement\LogArchiver::decode(strval(file_get_contents($full))));
+        } finally {
+            System::log_archive_driver($driver);
+            @unlink($full);
+            @rmdir(dirname($full));
+        }
+    }
+
     public function testTheCommand(): void
     {
         $this->key($this->new);

@@ -28,8 +28,13 @@ use Illuminate\Support\Facades\DB;
  *   then saved. Where it is is kept (System "app_key_migrate"): stopped (the time, an error, the
  *   process killed), it goes on from there. A value not read is left as it is and counted.
  *
- * Not moved: the password fields of the plugins (EncPassword: the plugins of others may decrypt()
- * them themselves, ISS00152 3a), the archives of the logs (files; read with the previous keys).
+ * The options of the plugins (EncPassword, and the secrets plugins of others encrypt() themselves)
+ * and the archives of the logs (files) are written again with the APP_KEY of now in the form they
+ * had (SAME_FORM): a plugin that decrypt()s its options goes on reading them. A secret a plugin
+ * keeps in its own way is not known here.
+ *
+ * The keys APP_KEY had before can be forgotten (exment:app-key forget-previous) only when nothing
+ * is left to move (previousKeyNeeded()).
  */
 class AppKeyMigration
 {
@@ -37,7 +42,15 @@ class AppKeyMigration
 
     public const CHUNK = 200;
 
-    public const ITEMS = ['system', 'auth2fa', 'login_settings', 'notify', 'sync', 'share_links', 'failed_mails'];
+    public const ITEMS = ['system', 'auth2fa', 'login_settings', 'notify', 'sync', 'share_links', 'failed_mails', 'plugins', 'log_archives'];
+
+    /**
+     * The kinds written again with the APP_KEY of now in the form they had (the payload of
+     * encrypt() or of encryptString), not the way of now: the options of the plugins (the
+     * password fields and the secrets of plugins of others, which may decrypt() them themselves)
+     * and the archives of the logs. So the keys APP_KEY had before are not needed for them.
+     */
+    public const SAME_FORM = ['plugins', 'log_archives'];
 
     /** The secrets of the login settings (LoginSetting::setBcrypt). */
     public const LOGIN_SETTING_KEYS = ['saml_sp_x509', 'saml_sp_privatekey', 'saml_idp_x509'];
@@ -48,8 +61,17 @@ class AppKeyMigration
     /**
      * The state of a value kept: "current" (the way of now), "move", "unreadable".
      */
-    public static function state(string $stored): string
+    public static function state(string $stored, ?string $item = null): string
     {
+        if (in_array($item, static::SAME_FORM, true)) {
+            if (!static::isPayload($stored)) {
+                return 'current';
+            }
+            if (static::readableWithCurrentKey($stored)) {
+                return 'current';
+            }
+            return is_null(static::plainAndForm($stored)) ? 'unreadable' : 'move';
+        }
         if (is_null(Secrets::decrypt($stored))) {
             return 'unreadable';
         }
@@ -87,6 +109,39 @@ class AppKeyMigration
             }
         }
         return false;
+    }
+
+    /** Whether a value is the payload of Laravel's encrypt() / encryptString (base64 of a JSON with iv, value, mac). */
+    public static function isPayload(string $value): bool
+    {
+        if (strlen($value) < 40 || preg_match('/^[A-Za-z0-9+\/=]+$/', $value) !== 1) {
+            return false;
+        }
+        $json = json_decode(strval(base64_decode($value, true)), true);
+        return is_array($json) && isset($json['iv'], $json['value'], $json['mac']);
+    }
+
+    /**
+     * The plain value of a payload and whether it was serialized (encrypt()) or not (encryptString),
+     * read with the key of now or one APP_KEY had before; null when no key reads it.
+     *
+     * @return array{0: string, 1: bool}|null
+     */
+    public static function plainAndForm(string $payload): ?array
+    {
+        try {
+            $plain = decrypt($payload);
+            if (is_string($plain)) {
+                return [$plain, true];
+            }
+        } catch (\Throwable $e) {
+            // not serialized, or no key
+        }
+        try {
+            return [strval(decrypt($payload, false)), false];
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**
@@ -150,6 +205,26 @@ class AppKeyMigration
                     return array_filter($data, fn ($v) => is_string($v) && $v !== '');
                 });
                 return;
+            case 'plugins':
+                yield from static::json((new \Exceedone\Exment\Model\Plugin())->getTable(), 'options', $after, function (array $data) {
+                    $out = [];
+                    foreach ($data as $key => $value) {
+                        if (is_string($key) && is_string($value) && static::isPayload($value)) {
+                            $out[$key] = $value;
+                        }
+                    }
+                    return $out;
+                });
+                return;
+            case 'log_archives':
+                foreach (array_keys(\Exceedone\Exment\Services\LogManagement\LogArchiver::files()) as $path) {
+                    if (strcmp($path, $after) <= 0) {
+                        continue;
+                    }
+                    $raw = \Exceedone\Exment\Services\LogManagement\LogArchiver::raw($path);
+                    yield [$path, is_null($raw) || strpos($raw, \Exceedone\Exment\Services\LogManagement\LogArchiver::ENCRYPTED_LINE) === false ? [] : ['file' => $raw]];
+                }
+                return;
         }
     }
 
@@ -188,38 +263,65 @@ class AppKeyMigration
     }
 
     /**
-     * Save the values moved of a row.
+     * Save the values moved of a row: under a lock of the row, each only when it is still the one
+     * read (an edit made meanwhile is not overwritten; the value is moved on a next run).
      *
-     * @param array<string, string> $moved path => stored
+     * @param array<string, array{old: string, new: string}> $moved path => the value read, the value of now
+     * @return int the values saved
      */
-    protected static function save(string $item, string $id, array $moved): void
+    protected static function save(string $item, string $id, array $moved): int
     {
-        switch ($item) {
-            case 'system':
-                System::query()->where('system_name', $id)->update(['system_value' => $moved['system_value']]);
-                return;
-            case 'auth2fa':
-            case 'share_links':
-            case 'failed_mails':
-                $table = $item === 'auth2fa' ? (new LoginUser())->getTable() : ($item === 'share_links' ? (new FileShareLink())->getTable() : MailFailedContent::TABLE);
-                DB::table($table)->where('id', intval($id))->update($moved);
-                return;
-        }
-        $table = ['login_settings' => (new LoginSetting())->getTable(), 'notify' => (new Notify())->getTable(), 'sync' => (new SyncConnection())->getTable()][$item];
-        $column = ['login_settings' => 'options', 'notify' => 'action_settings', 'sync' => 'secrets'][$item];
-        $data = json_decode(strval(DB::table($table)->where('id', intval($id))->value($column)), true);
-        if (!is_array($data)) {
-            return;
-        }
-        foreach ($moved as $path => $stored) {
-            if ($item === 'notify') {
-                [$index, $key] = explode('.', $path, 2);
-                $data[$index][$key] = $key === 'webhook_secret' ? \Exceedone\Exment\Services\Notify\JsonWebhook::SECRET_PREFIX . $stored : $stored;
-            } else {
-                $data[$path] = $stored;
+        return intval(DB::transaction(function () use ($item, $id, $moved) {
+            $saved = 0;
+            if ($item === 'system') {
+                $now = System::query()->where('system_name', $id)->lockForUpdate()->value('system_value');
+                if (strval($now) === $moved['system_value']['old']) {
+                    System::query()->where('system_name', $id)->update(['system_value' => $moved['system_value']['new']]);
+                    $saved++;
+                }
+                return $saved;
             }
-        }
-        DB::table($table)->where('id', intval($id))->update([$column => json_encode($data)]);
+            $columns = [
+                'auth2fa' => [(new LoginUser())->getTable(), 'auth2fa_key', false],
+                'share_links' => [(new FileShareLink())->getTable(), 'token_encrypted', false],
+                'failed_mails' => [MailFailedContent::TABLE, 'content', false],
+                'login_settings' => [(new LoginSetting())->getTable(), 'options', true],
+                'notify' => [(new Notify())->getTable(), 'action_settings', true],
+                'sync' => [(new SyncConnection())->getTable(), 'secrets', true],
+                'plugins' => [(new \Exceedone\Exment\Model\Plugin())->getTable(), 'options', true],
+            ];
+            [$table, $column, $json] = $columns[$item];
+            $now = DB::table($table)->where('id', intval($id))->lockForUpdate()->value($column);
+            if (!$json) {
+                $value = $moved[$column] ?? null;
+                if (isset($value) && strval($now) === $value['old']) {
+                    DB::table($table)->where('id', intval($id))->update([$column => $value['new']]);
+                    $saved++;
+                }
+                return $saved;
+            }
+            $data = json_decode(strval($now), true);
+            if (!is_array($data)) {
+                return 0;
+            }
+            foreach ($moved as $path => $value) {
+                if ($item === 'notify') {
+                    [$index, $key] = explode('.', $path, 2);
+                    $prefix = $key === 'webhook_secret' ? \Exceedone\Exment\Services\Notify\JsonWebhook::SECRET_PREFIX : '';
+                    if (($data[$index][$key] ?? null) === $prefix . $value['old']) {
+                        $data[$index][$key] = $prefix . $value['new'];
+                        $saved++;
+                    }
+                } elseif (($data[$path] ?? null) === $value['old']) {
+                    $data[$path] = $value['new'];
+                    $saved++;
+                }
+            }
+            if ($saved > 0) {
+                DB::table($table)->where('id', intval($id))->update([$column => json_encode($data)]);
+            }
+            return $saved;
+        }));
     }
 
     /**
@@ -234,7 +336,14 @@ class AppKeyMigration
             $counts = ['current' => 0, 'move' => 0, 'unreadable' => 0];
             foreach (static::rows($item, '') as [$id, $values]) {
                 foreach ($values as $stored) {
-                    $counts[static::state($stored)]++;
+                    if ($item === 'log_archives') {
+                        $lines = \Exceedone\Exment\Services\LogManagement\LogArchiver::reencrypt($stored, fn ($p) => static::readableWithCurrentKey($p));
+                        $counts['move'] += $lines['old'];
+                        $counts['unreadable'] += $lines['unreadable'];
+                        $counts['current'] += max(0, substr_count($stored, \Exceedone\Exment\Services\LogManagement\LogArchiver::ENCRYPTED_LINE) - $lines['old'] - $lines['unreadable']);
+                        continue;
+                    }
+                    $counts[static::state($stored, $item)]++;
                 }
             }
             $out[$item] = $counts;
@@ -242,9 +351,62 @@ class AppKeyMigration
         return $out;
     }
 
-    /** Whether a backup was made (and succeeded) in the last BACKUP_DAYS days. */
+    /**
+     * The values that still need a key APP_KEY had before (to move, of every kind): while it is
+     * not 0, APP_PREVIOUS_KEYS must be kept (forget-previous refuses).
+     *
+     * @param array<string, array<string, int>>|null $status
+     */
+    public static function previousKeyNeeded(?array $status = null): int
+    {
+        $total = 0;
+        foreach ($status ?? static::status() as $counts) {
+            $total += intval($counts['move'] ?? 0);
+        }
+        return $total;
+    }
+
+    /** The backup that lets migrate go on (for the command): its time and where it is from, or null. */
+    public static function recentBackup(): ?string
+    {
+        $confirmed = trim(strval(config('exment.app_key_external_backup_confirmed_at', '')));
+        if ($confirmed !== '' && static::hasRecentBackup()) {
+            try {
+                $at = Carbon::parse($confirmed);
+                if ($at->greaterThanOrEqualTo(Carbon::now()->subDays(static::BACKUP_DAYS))) {
+                    return $at->format('Y-m-d H:i') . ' (the server: EXMENT_APPKEY_EXTERNAL_BACKUP_CONFIRMED_AT)';
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+        try {
+            $run = BackupRun::query()->where('kind', BackupRun::KIND_BACKUP)->where('status', BackupRun::STATUS_SUCCEEDED)
+                ->where('finished_at', '>=', Carbon::now()->subDays(static::BACKUP_DAYS))->orderByDesc('finished_at')->first();
+            return isset($run) ? optional($run->finished_at)->format('Y-m-d H:i') . ' (Exment, ' . strval($run->file_name) . ')' : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Whether a backup was made in the last BACKUP_DAYS days: one of Exment that succeeded, or one
+     * the server took itself (a snapshot of the database: a SaaS), which the host tells with
+     * EXMENT_APPKEY_EXTERNAL_BACKUP_CONFIRMED_AT (the time it confirmed it; a setting of the server
+     * the sites cannot change). No way around it.
+     */
     public static function hasRecentBackup(): bool
     {
+        $confirmed = trim(strval(config('exment.app_key_external_backup_confirmed_at', '')));
+        if ($confirmed !== '') {
+            try {
+                $at = Carbon::parse($confirmed);
+                if ($at->greaterThanOrEqualTo(Carbon::now()->subDays(static::BACKUP_DAYS)) && $at->lessThanOrEqualTo(Carbon::now()->addHour())) {
+                    return true;
+                }
+            } catch (\Throwable $e) {
+                // not a time: as not set
+            }
+        }
         try {
             return BackupRun::query()->where('kind', BackupRun::KIND_BACKUP)->where('status', BackupRun::STATUS_SUCCEEDED)
                 ->where('finished_at', '>=', Carbon::now()->subDays(static::BACKUP_DAYS))->exists();
@@ -266,6 +428,7 @@ class AppKeyMigration
             return $result;
         }
         $cursor = $dryRun ? [] : static::cursor();
+        $written = false;
         $deadline = $seconds > 0 ? microtime(true) + $seconds : null;
         $count = 0;
         foreach (static::ITEMS as $item) {
@@ -277,7 +440,20 @@ class AppKeyMigration
             foreach (static::rows($item, strval($cursor[$item] ?? '')) as [$id, $values]) {
                 $moved = [];
                 foreach ($values as $path => $stored) {
-                    $state = static::state($stored);
+                    if ($item === 'log_archives') {
+                        $lines = \Exceedone\Exment\Services\LogManagement\LogArchiver::reencrypt($stored, fn ($p) => static::readableWithCurrentKey($p));
+                        $result['unreadable'][$item] += $lines['unreadable'];
+                        if ($lines['old'] > 0) {
+                            if (!$dryRun) {
+                                \Exceedone\Exment\Services\LogManagement\LogArchiver::replace($id, $lines['content']);
+                                $written = true;
+                            }
+                            $result['moved'][$item] += $lines['old'];
+                            $count += $lines['old'];
+                        }
+                        continue;
+                    }
+                    $state = static::state($stored, $item);
                     if ($state === 'unreadable') {
                         $result['unreadable'][$item]++;
                         continue;
@@ -289,6 +465,17 @@ class AppKeyMigration
                         $result['moved'][$item]++;
                         continue;
                     }
+                    if (in_array($item, static::SAME_FORM, true)) {
+                        // the form it had, with the APP_KEY of now (a plugin of another decrypt()s it)
+                        [$plain, $serialized] = static::plainAndForm($stored) ?? ['', true];
+                        $new = encrypt($plain, $serialized);
+                        if (static::plainAndForm($new) !== [$plain, $serialized]) {
+                            $result['unreadable'][$item]++;
+                            continue;
+                        }
+                        $moved[$path] = ['old' => $stored, 'new' => $new];
+                        continue;
+                    }
                     $plain = strval(Secrets::decrypt($stored));
                     $new = Secrets::encrypt($plain, $item !== 'system');
                     // read again before it is saved: never a value no key reads
@@ -296,12 +483,13 @@ class AppKeyMigration
                         $result['unreadable'][$item]++;
                         continue;
                     }
-                    $moved[$path] = $new;
+                    $moved[$path] = ['old' => $stored, 'new' => $new];
                 }
                 if (count($moved) > 0) {
-                    static::save($item, $id, $moved);
-                    $result['moved'][$item] += count($moved);
-                    $count += count($moved);
+                    $saved = static::save($item, $id, $moved);
+                    $result['moved'][$item] += $saved;
+                    $count += $saved;
+                    $written = $written || $saved > 0;
                 }
                 if (!$dryRun) {
                     $cursor[$item] = $id;
@@ -309,6 +497,10 @@ class AppKeyMigration
                 }
                 if ((isset(static::$limit) && $count >= static::$limit) || (isset($deadline) && microtime(true) > $deadline)) {
                     $result['stopped'] = 'time';
+                    if ($written) {
+                        // written without the models: the kept settings read again
+                        System::clearCache();
+                    }
                     return $result;
                 }
             }
@@ -320,6 +512,10 @@ class AppKeyMigration
         if (!$dryRun) {
             // all through: the next run starts from the first again
             static::saveCursor([]);
+        }
+        if ($written) {
+            // written without the models (no event): the settings, the login settings, the
+            // notifications kept (request and cache) are read again
             System::clearCache();
         }
         $result['done'] = true;

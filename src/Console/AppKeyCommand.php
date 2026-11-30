@@ -41,6 +41,7 @@ class AppKeyCommand extends Command
                 $rows[] = [$item, $counts['current'], $counts['move'], $counts['unreadable']];
             }
             $this->table(['kind', 'the way of now', 'to move', 'not read'], $rows);
+            $this->line('plugins, log_archives: written again with the APP_KEY of now in the form they had (a plugin of another goes on decrypt()ing its options).');
             return 0;
         }
         if ($action !== 'migrate') {
@@ -48,6 +49,10 @@ class AppKeyCommand extends Command
             return 1;
         }
         $dryRun = boolval($this->option('dry-run'));
+        if (!$dryRun && AppKeyMigration::hasRecentBackup()) {
+            $this->line('The backup: ' . strval(AppKeyMigration::recentBackup()));
+            $this->line('While it runs, the maintenance mode is better (php artisan exment:maintenance on): an edit made meanwhile is not overwritten, it is moved on a next run.');
+        }
         $result = AppKeyMigration::migrate($dryRun, max(0, intval($this->option('seconds'))));
         if ($result['stopped'] === 'no_backup') {
             $this->error('No backup made in the last ' . AppKeyMigration::BACKUP_DAYS . ' days: make one first (php artisan exment:backup). Nothing was changed.');
@@ -64,6 +69,10 @@ class AppKeyCommand extends Command
             $this->warn('Stopped: run it again to go on from there.');
         } else {
             $this->info('Done.');
+        }
+        $left = AppKeyMigration::previousKeyNeeded();
+        if ($left > 0) {
+            $this->warn($left . ' value(s) still need a key APP_KEY had before: keep APP_PREVIOUS_KEYS until this is 0 (exment:app-key status).');
         }
         return 0;
     }
