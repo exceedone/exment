@@ -5596,6 +5596,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'encrypted_columns_help' => 'Cho phép lưu một cột của bảng ở dạng mã hóa trong cơ sở dữ liệu (văn bản một dòng, nhiều dòng, email, URL). Khóa là DATA_ENCRYPTION_KEYS trong .env, không nằm trong cơ sở dữ liệu và bản sao lưu. Cột đã mã hóa không dùng được cho tìm kiếm một phần, sắp xếp hay tổng hợp.',
             'trash' => 'Thùng rác',
             'trash_help' => 'Hiển thị dữ liệu đã xóa của tất cả các bảng trên một trang, để khôi phục hoặc xóa vĩnh viễn. Dành cho người dùng được xem dữ liệu đã xóa của một bảng.',
+            'dark_mode' => 'Chế độ tối',
+            'dark_mode_help' => 'Có thể làm tối các màn hình của giao diện modern. Mỗi người dùng chọn trong cài đặt cá nhân: theo hệ điều hành (mặc định), sáng hoặc tối. Hình ảnh, biểu đồ, bản xem trước chứng từ và PDF không bị làm tối.',
             'teams_notify' => 'Thông báo Teams (chat cá nhân)',
             'teams_notify_help' => 'Gửi thông báo vào chat Teams của từng người qua quy trình Teams (Power Automate). Thiết lập địa chỉ quy trình trong cài đặt hệ thống.',
             'webhook_notify' => 'Thông báo webhook (JSON)',
@@ -7278,6 +7280,15 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
                 'line_amount' => 'Chi tiết: thành tiền',
                 'line_rate' => 'Chi tiết: thuế suất',
             ],
+        ],
+    ],
+    'dark_mode' => [
+        'label' => 'Chế độ màu',
+        'help' => '"Theo hệ điều hành" sẽ tối khi máy tính hoặc điện thoại đặt chế độ tối.',
+        'options' => [
+            'auto' => 'Theo hệ điều hành',
+            'light' => 'Sáng',
+            'dark' => 'Tối',
         ],
     ],
 ];

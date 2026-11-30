@@ -5596,6 +5596,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'encrypted_columns_help' => 'Erlaubt, eine Spalte einer Tabelle verschlüsselt in der Datenbank zu speichern (ein- und mehrzeiliger Text, E-Mail, URL). Der Schlüssel ist DATA_ENCRYPTION_KEYS in .env, nicht in der Datenbank und nicht in einer Sicherung. Eine verschlüsselte Spalte kann nicht für Teilsuche, Sortierung oder Summen verwendet werden.',
             'trash' => 'Papierkorb',
             'trash_help' => 'Zeigt die gelöschten Daten aller Tabellen auf einer Seite, um sie wiederherzustellen oder endgültig zu löschen. Für Benutzer, die die gelöschten Daten einer Tabelle sehen dürfen.',
+            'dark_mode' => 'Dunkelmodus',
+            'dark_mode_help' => 'Die Seiten des modernen Designs können dunkel sein. Jeder Benutzer wählt in den persönlichen Einstellungen: wie das Betriebssystem (Standard), hell oder dunkel. Bilder, Diagramme, Dokumentvorschauen und PDFs werden nicht abgedunkelt.',
             'teams_notify' => 'Teams-Benachrichtigungen (persönlicher Chat)',
             'teams_notify_help' => 'Benachrichtigungen an den Teams-Chat einer Person über einen Teams-Workflow (Power Automate). Legen Sie die Adresse des Workflows in den Systemeinstellungen fest.',
             'webhook_notify' => 'Webhook-Benachrichtigungen (JSON)',
@@ -7278,6 +7280,15 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
                 'line_amount' => 'Position: Betrag',
                 'line_rate' => 'Position: Steuersatz',
             ],
+        ],
+    ],
+    'dark_mode' => [
+        'label' => 'Farbmodus',
+        'help' => '„Wie das Betriebssystem“ ist dunkel, wenn der Computer oder das Telefon auf dunkel eingestellt ist.',
+        'options' => [
+            'auto' => 'Wie das Betriebssystem',
+            'light' => 'Hell',
+            'dark' => 'Dunkel',
         ],
     ],
 ];

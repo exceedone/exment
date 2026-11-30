@@ -5596,6 +5596,8 @@ IP 地址: :ip
             'encrypted_columns_help' => '允许将表的列在数据库中加密保存（单行和多行文本、邮件、URL）。密钥是 .env 的 DATA_ENCRYPTION_KEYS，不在数据库和备份中。加密的列不能用于部分匹配搜索、排序或汇总。',
             'trash' => '回收站',
             'trash_help' => '在一个页面上显示所有表的已删除数据，可以恢复或彻底删除。可以查看某个表已删除数据的用户可以使用。',
+            'dark_mode' => '深色模式',
+            'dark_mode_help' => '可将现代设计的页面设为深色。每位用户在个人设置中选择：跟随系统（默认）、浅色或深色。图片、图表、单据预览和 PDF 不会变暗。',
             'teams_notify' => 'Teams 通知（个人聊天）',
             'teams_notify_help' => '通过 Teams 工作流（Power Automate）将通知发送到个人的 Teams 聊天。请在系统设置中设置工作流的地址。',
             'webhook_notify' => 'Webhook 通知（JSON）',
@@ -7278,6 +7280,15 @@ IP 地址: :ip
                 'line_amount' => '明细：金额',
                 'line_rate' => '明细：税率',
             ],
+        ],
+    ],
+    'dark_mode' => [
+        'label' => '颜色模式',
+        'help' => '“跟随系统”会在电脑或手机设为深色时变暗。',
+        'options' => [
+            'auto' => '跟随系统',
+            'light' => '浅色',
+            'dark' => '深色',
         ],
     ],
 ];

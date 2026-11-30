@@ -27,6 +27,8 @@ class Bootstrap
         $this->setBackButton($request);
         // how the left menu opens, a class of <body> (ISS02958)
         \Exceedone\Exment\Services\MenuOpen::applyLayout();
+        // the dark mode (ISS00357): the class of <body>
+        \Exceedone\Exment\Services\DarkMode::applyLayout();
 
         return $next($request);
     }
@@ -121,6 +123,12 @@ class Bootstrap
             static::setCssJsList([
                 'vendor/exment/css/modern.css',
             ], true, true);
+            // the dark mode (ISS00357): only the values of the variables, after modern.css
+            if (\Exceedone\Exment\Services\DarkMode::on()) {
+                static::setCssJsList([
+                    'vendor/exment/css/modern-dark.css',
+                ], true, true);
+            }
         }
 
         static::setCssJsList([
