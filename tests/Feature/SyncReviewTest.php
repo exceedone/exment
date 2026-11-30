@@ -213,7 +213,8 @@ class SyncReviewTest extends FeatureTestBase
 
         // a dry run keeps no review
         $dry = SyncEngine::start($mapping, true, 'manual');
-        $this->assertSame(2, $dry->refresh()->count('review'));
+        $dry->refresh();
+        $this->assertSame(2, $dry->count('review'), json_encode([$dry->status, $dry->counts, \Exceedone\Exment\Model\SyncRunError::query()->where('sync_run_id', $dry->id)->pluck('message')]));
         $this->assertSame(0, SyncReview::query()->where('sync_mapping_id', $mapping->id)->count());
 
         // the run: both wait, nothing written, no link
