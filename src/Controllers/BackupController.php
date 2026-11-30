@@ -14,6 +14,8 @@ use Exceedone\Exment\Enums;
 use Exceedone\Exment\Form\Widgets\ModalForm;
 use Exceedone\Exment\Services\BackupRestore;
 use Exceedone\Exment\Exceptions\BackupRestoreCheckException;
+use Exceedone\Exment\Exceptions\BackupFailedException;
+use Exceedone\Exment\Exceptions\RestoreFailedException;
 use Validator;
 use DB;
 
@@ -210,7 +212,17 @@ class BackupController extends AdminControllerBase
 
         $target = System::backup_target();
 
-        $result = $this->backup->execute($target);
+        try {
+            $result = $this->backup->execute($target);
+        } catch (BackupFailedException|BackupRestoreCheckException $ex) {
+            // the database dump failed, or no backup file was made: an error with its reason
+            // (without the password). The dialog shows the message as HTML: the reason is escaped
+            \Log::error($ex);
+            return response()->json([
+                'result'  => false,
+                'message' => esc_html(exmtrans("backup.message.backup_error") . ' ' . $ex->getMessage()),
+            ]);
+        }
 
         if (isset($result) && $result === 0) {
             return response()->json([
@@ -346,21 +358,26 @@ class BackupController extends AdminControllerBase
             ]);
         }
 
-        if ($request->has('restore_zipfile')) {
-            $filename = $request->get('restore_zipfile');
-            try {
+        try {
+            if ($request->has('restore_zipfile')) {
+                $filename = $request->get('restore_zipfile');
                 $result = $this->restore->execute($filename);
-            } finally {
-            }
-        } elseif ($request->has('upload_zipfile')) {
-            // get upload file
-            $file = $request->file('upload_zipfile');
-            // store uploaded file
-            $filename = $file->storeAs('', $file->getClientOriginalName(), Define::DISKNAME_ADMIN_TMP);
-            try {
+            } elseif ($request->has('upload_zipfile')) {
+                // get upload file
+                $file = $request->file('upload_zipfile');
+                // store uploaded file
+                $filename = $file->storeAs('', $file->getClientOriginalName(), Define::DISKNAME_ADMIN_TMP);
                 $result = $this->restore->execute($filename, true);
-            } finally {
             }
+        } catch (RestoreFailedException $e) {
+            // stopped: before the database was changed (nothing was restored), or midway.
+            // toastr shows the message as HTML: it is escaped
+            \Log::error($e);
+            return getAjaxResponse([
+                'result' => false,
+                'toastr' => esc_html($e->getMessage()),
+                'errors' => [],
+            ]);
         }
 
         if (isset($result) && $result === 0) {
@@ -377,13 +394,13 @@ class BackupController extends AdminControllerBase
                     // cleanup must never break a successful restore response
                 }
             }
-            admin_toastr(exmtrans('backup.message.restore_file_success'));
+            admin_toastr($this->restoredMessage());
             \Auth::guard('admin')->logout();
             $request->session()->invalidate();
 
             return response()->json([
                 'result'  => true,
-                'toastr' => exmtrans('backup.message.restore_file_success'),
+                'toastr' => $this->restoredMessage(),
                 'redirect' => admin_url(''),
             ]);
         } else {
@@ -416,18 +433,24 @@ class BackupController extends AdminControllerBase
         if ($validator->passes()) {
             try {
                 $result = $this->restore->execute($data['file']);
-            } finally {
+            } catch (RestoreFailedException $e) {
+                // stopped: before the database was changed (nothing was restored), or midway
+                \Log::error($e);
+                return response()->json([
+                    'result'  => false,
+                    'toastr' => esc_html($e->getMessage()),
+                ]);
             }
         }
 
         if (isset($result) && $result === 0) {
-            admin_toastr(exmtrans('backup.message.restore_file_success'));
+            admin_toastr($this->restoredMessage());
             \Auth::guard('admin')->logout();
             $request->session()->invalidate();
 
             return response()->json([
                 'result'  => true,
-                'message' => exmtrans('backup.message.restore_file_success'),
+                'message' => $this->restoredMessage(),
                 'redirect' => admin_url(''),
             ]);
         } else {
@@ -492,5 +515,20 @@ class BackupController extends AdminControllerBase
             'result'  => true,
             'message' => trans('admin.update_succeeded'),
         ]);
+    }
+
+    /**
+     * The message of a restore that succeeded: with the note of a backup cut short.
+     *
+     * @return string
+     */
+    protected function restoredMessage(): string
+    {
+        $message = strval(exmtrans('backup.message.restore_file_success'));
+        if ($this->restore->isDefinitionCutShort()) {
+            $message .= ' ' . strval(exmtrans('backup.message.restore_definition_incomplete'));
+        }
+
+        return $message;
     }
 }

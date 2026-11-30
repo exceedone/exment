@@ -3,6 +3,11 @@ name: phpunit
 on:
   pull_request:
     paths:
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpstan.neon.dist'
+      - 'phpstan-baseline.neon'
+      - 'phpunit.xml*'
       - '.github/workflows/**'
       - 'config/**'
       - 'database/**'
@@ -62,7 +67,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: exceedone/exment-admin-core
-          # Laravel 13: the admin-core branch of Laravel 13 (master is Laravel 12). Change it to the release branch when it is made.
+          # Laravel 13: the admin-core branch of Laravel 13 (upstream 1.x is Laravel 12). Change it to the release branch when it is made.
           ref: feature/laravel-13-upgrade
           path: ./docker-exment/exment-boilerplate/exment-admin-core
 

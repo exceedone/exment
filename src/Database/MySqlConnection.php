@@ -8,12 +8,15 @@ use Exceedone\Exment\Database\Schema\MySqlBuilder;
 use Exceedone\Exment\Database\Query\Processors\MySqlProcessor;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Exceptions\BackupRestoreCheckException;
+use Exceedone\Exment\Exceptions\BackupFailedException;
+use Exceedone\Exment\Exceptions\RestoreFailedException;
 use Illuminate\Database\Grammar;
 use Illuminate\Database\MySqlConnection as BaseConnection;
 
 class MySqlConnection extends BaseConnection implements ConnectionInterface
 {
     use ConnectionTrait;
+    use MySqlClientTrait;
 
     // @phpstan-ignore-next-line
     protected static $isContainsColumnStatistics = null;
@@ -103,16 +106,18 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         $column_statistics = static::isContainsColumnStatistics() ? '--column-statistics=0' : '';
 
         $mysqldump = static::getMysqlDumpPath();
-        $ls_output = shell_exec($mysqldump . ' --help');
-        // @phpstan-ignore-next-line
+        $ls_output = strval(shell_exec($mysqldump . ' --help'));
         if (strpos($ls_output, '--set-gtid-purged') !== false) {
             $set_gtid = ' --set-gtid-purged=OFF';
         } else {
             $set_gtid = '';
         }
         $command = sprintf(
-            '%s %s %s --no-tablespaces --default-character-set=%s -h %s -u %s --password=%s -P %s',
+            '%s %s %s %s --no-tablespaces --default-character-set=%s -h %s -u %s --password=%s -P %s',
             $mysqldump,
+            // the TLS options of PDO (e.g. MYSQL_ATTR_SSL_CA), then the extra options of .env
+            // (EXMENT_DB_DUMP_OPTIONS), e.g. for TLS
+            static::clientArguments('dump_options'),
             $column_statistics,
             $set_gtid,
             escapeshellarg($charset),
@@ -124,13 +129,54 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
 
         if ($table == null) {
             $file = path_join($tempDir, config('exment.backup_info.def_file', 'table_definition.sql'));
-            $command = sprintf('%s -d %s > %s', $command, escapeshellarg($database), escapeshellarg($file));
+            // the tables only: the views (view_workflow_*) are made again after a restore
+            // (Restore::rebuildViews()). Dumping a view needs the SHOW VIEW privilege, which the
+            // database user may not have
+            $arguments = array_map(function ($view) use ($database) {
+                return escapeshellarg('--ignore-table=' . $database . '.' . $view);
+            }, $this->getViewListing(strval($database)));
+            $arguments[] = escapeshellarg($database);
+            $command = sprintf('%s -d %s', $command, implode(' ', $arguments));
         } else {
             $file = sprintf('%s.sql', path_join($tempDir, $table));
-            $command = sprintf('%s -t %s %s > %s', $command, escapeshellarg($database), escapeshellarg($table), escapeshellarg($file));
+            $command = sprintf('%s -t %s %s', $command, escapeshellarg($database), escapeshellarg($table));
         }
 
-        exec($command);
+        // the errors of mysqldump (e.g. a TLS error of the connection) are kept to be told
+        $return_var = static::execClient($command, '> ' . escapeshellarg($file), $errors, strval($password));
+
+        if ($return_var !== 0) {
+            throw new BackupFailedException(static::withTlsHint(strval(exmtrans('backup.message.dump_failed', [
+                'code' => $return_var,
+                'detail' => $errors,
+            ])), strval($errors)));
+        }
+        clearstatcache(true, $file);
+        if (!is_file($file) || filesize($file) === 0) {
+            throw new BackupFailedException(exmtrans('backup.message.dump_empty', [
+                'file' => basename($file),
+            ]));
+        }
+    }
+
+    /**
+     * Get the views of the database.
+     *
+     * Read from information_schema.TABLES, which lists a view without the SHOW VIEW privilege.
+     *
+     * @param string $database
+     * @return array<string>
+     */
+    protected function getViewListing(string $database): array
+    {
+        $rows = $this->selectFromWriteConnection(
+            "select TABLE_NAME as view_name from information_schema.TABLES where TABLE_SCHEMA = ? and TABLE_TYPE = 'VIEW' order by TABLE_NAME",
+            [$database]
+        );
+
+        return array_map(function ($row) {
+            return strval(((array)$row)['view_name']);
+        }, $rows);
     }
 
     /**
@@ -266,46 +312,37 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
     /**
      * Restore database
      *
+     * Checked first (checkRestore()): an empty .sql file, or a mysql client that cannot connect,
+     * stops the restore before the database is changed. An import that fails afterwards stops it
+     * midway, and says so.
+     *
      * @param string $dirFullPath contains dir path
      * @return void
+     * @throws \Exceedone\Exment\Exceptions\RestoreFailedException
      */
     public function restoreDatabase($dirFullPath)
     {
+        // nothing is changed when the files or the client are not right
+        $this->checkRestore($dirFullPath);
+
         try {
             \DB::statement('SET FOREIGN_KEY_CHECKS=0;');
 
-            // get table connect info
-            $host = config('database.connections.mysql.host', '');
-            $username = config('database.connections.mysql.username', '');
-            $password = config('database.connections.mysql.password', '');
-            $database = config('database.connections.mysql.database', '');
-            $dbport = config('database.connections.mysql.port', '');
-            $charset = config('database.connections.mysql.charset', 'utf8mb4');
-
-            $mysqlcmd = sprintf(
-                '%s --default-character-set=%s -h %s -u %s --password=%s -P %s %s',
-                static::getMysqlPath(),
-                escapeshellarg($charset),
-                escapeshellarg($host),
-                escapeshellarg($username),
-                escapeshellarg($password),
-                escapeshellarg($dbport),
-                escapeshellarg($database)
-            );
+            // the mysql command, with the options of .env (EXMENT_DB_RESTORE_OPTIONS)
+            [$mysqlcmd, $password] = static::restoreClientCommand();
 
             // restore table definition
             $def = path_join($dirFullPath, config('exment.backup_info.def_file'));
             if (\File::exists($def)) {
                 $backupTables = $this->getDefinitionTables($def);
+                $complete = static::isDefinitionComplete($def);
+                $this->removeViewDefiners($def);
 
-                $command = sprintf('%s < %s', $mysqlcmd, escapeshellarg($def));
-                exec($command, $output, $return_var);
+                // a definition that did not load leaves the database half replaced: stopped here
+                static::importSqlFile($mysqlcmd, $def, $password);
                 \File::delete($def);
 
-                // a definition that did not load leaves the database half replaced: keep the rest as it is
-                if ($return_var == 0) {
-                    $this->dropTablesNotInBackup($backupTables);
-                }
+                $this->dropTablesNotInBackup($backupTables, $complete);
             }
 
             // get insert sql file for each tables
@@ -316,20 +353,234 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
             });
 
             foreach ($files as $file) {
-                $command = sprintf('%s < %s', $mysqlcmd, escapeshellarg($file->getRealPath()));
-
                 $table = $file->getBasename('.' . $file->getExtension());
                 if (\Schema::hasTable($table)) {
                     \DB::table($table)->truncate();
                 }
 
-                exec($command);
+                static::importSqlFile($mysqlcmd, strval($file->getRealPath()), $password);
             }
         } finally {
             \DB::statement('SET FOREIGN_KEY_CHECKS=1;');
         }
     }
 
+
+    /**
+     * Whether a backup table definition file was written to the end ("-- Dump completed").
+     *
+     * A backup before 7.2.9 kept the file of a mysqldump that stopped: e.g. at a view the user
+     * could not read without SHOW VIEW. The tables after that place (workflow_*) are not in the
+     * file, while their data is in the backup.
+     *
+     * @param string $def table definition file path
+     * @return bool
+     */
+    public static function isDefinitionComplete(string $def): bool
+    {
+        $size = is_file($def) ? filesize($def) : false;
+        $handle = $size === false ? false : fopen($def, 'rb');
+        if ($size === false || $handle === false) {
+            return false;
+        }
+        fseek($handle, max(0, $size - 4096));
+        $tail = strval(fread($handle, 4096));
+        fclose($handle);
+
+        return strpos($tail, '-- Dump completed') !== false;
+    }
+
+    /**
+     * A table definition cut short: the data of each table it does not have must go into the
+     * table the database has. Checked before anything is changed.
+     *
+     * The restore keeps those tables (and loads their data into them) instead of dropping them:
+     * dropping them would lose the tables, and their data could not be loaded. When a table is not
+     * there, or its columns are not the columns of the data, the restore is stopped here.
+     *
+     * @param string $dirFullPath the folder of the unzipped backup
+     * @param string $def table definition file path
+     * @return void
+     * @throws RestoreFailedException nothing was restored
+     */
+    protected function checkTablesNotInDefinition(string $dirFullPath, string $def): void
+    {
+        if (static::isDefinitionComplete($def)) {
+            return;
+        }
+
+        $defined = array_map('strtolower', $this->getDefinitionTables($def));
+        foreach (\File::files($dirFullPath) as $file) {
+            if (!preg_match('/^(.+)\.(sql|tsv)$/i', $file->getFilename(), $match)
+                || preg_match('/^view_/i', $file->getFilename())
+                || $file->getRealPath() === realpath($def)
+                || in_array(strtolower($match[1]), $defined, true)) {
+                continue;
+            }
+
+            if (!$this->isDataOfTable($match[1], strval($file->getRealPath()), strtolower($match[2]))) {
+                throw RestoreFailedException::nothingChanged(strval(exmtrans('backup.message.restore_definition_cut', ['table' => $match[1]])));
+            }
+        }
+    }
+
+    /**
+     * Whether the data file (.sql of mysqldump, or .tsv) goes into the table the database has.
+     *
+     * @param string $table
+     * @param string $path
+     * @param string $extension "sql" or "tsv"
+     * @return bool
+     */
+    protected function isDataOfTable(string $table, string $path, string $extension): bool
+    {
+        if (!\Schema::hasTable($table)) {
+            return false;
+        }
+
+        $columns = collect(\Schema::getColumnDefinitions($table));
+        $all = $columns->map(function ($column) {
+            return strtolower($column['column_name']);
+        })->values()->all();
+        $stored = $columns->filter(function ($column) {
+            return !boolval($column['virtual']);
+        })->map(function ($column) {
+            return strtolower($column['column_name']);
+        })->values()->all();
+
+        // the tsv: the header has the columns, loaded in this order
+        if ($extension === 'tsv') {
+            $file = new \SplFileObject($path, 'r');
+            $file->setCsvControl("\t");
+            $header = $file->fgetcsv();
+
+            return is_array($header) && array_map(function ($name) {
+                return strtolower(strval($name));
+            }, $header) === $stored;
+        }
+
+        $insert = static::getFirstInsert($path);
+        // no data: nothing to load
+        if ($insert === true) {
+            return true;
+        }
+        if ($insert === false) {
+            return false;
+        }
+        if (isset($insert['columns'])) {
+            return count(array_diff($insert['columns'], $all)) === 0;
+        }
+
+        return $insert['count'] === count($all) || $insert['count'] === count($stored);
+    }
+
+    /**
+     * The first INSERT of a data file of mysqldump: its columns (when it names them), and the
+     * number of the values of its first row. The rows may be on lines of their own (MariaDB).
+     *
+     * @param string $path
+     * @return array{columns: array<string>|null, count: int}|bool true: no INSERT, false: not read
+     */
+    protected static function getFirstInsert(string $path)
+    {
+        $handle = fopen($path, 'rb');
+        if ($handle === false) {
+            return false;
+        }
+
+        try {
+            // the INSERT: from its line to "VALUES ("
+            $text = null;
+            while (($read = fgets($handle)) !== false) {
+                if (is_null($text) && stripos($read, 'INSERT INTO ') !== 0) {
+                    continue;
+                }
+                $text = strval($text) . $read;
+                if (preg_match('/^INSERT INTO `(?:[^`]|``)+`\s*(?:\(([^)]*)\)\s*)?VALUES\s*\(/is', $text, $match)) {
+                    break;
+                }
+                // not an INSERT mysqldump writes
+                if (strlen($text) > 65536) {
+                    return false;
+                }
+            }
+            if (is_null($text)) {
+                return true;
+            }
+            if (!isset($match[0])) {
+                return false;
+            }
+
+            $columns = null;
+            if (isset($match[1]) && $match[1] !== '') {
+                preg_match_all('/`((?:[^`]|``)+)`/', $match[1], $names);
+                $columns = array_map(function ($name) {
+                    return strtolower(str_replace('``', '`', $name));
+                }, $names[1]);
+            }
+
+            // the values of the first row: the commas outside of the strings and of the brackets
+            $count = 1;
+            $depth = 1;
+            $quote = null;
+            $escaped = false;
+            $chunk = substr($text, strlen($match[0]));
+            do {
+                $length = strlen($chunk);
+                for ($i = 0; $i < $length; $i++) {
+                    $char = $chunk[$i];
+                    if ($escaped) {
+                        $escaped = false;
+                        continue;
+                    }
+                    if (!is_null($quote)) {
+                        if ($char === '\\') {
+                            $escaped = true;
+                        } elseif ($char === $quote) {
+                            $quote = null;
+                        }
+                        continue;
+                    }
+                    if ($char === "'" || $char === '"') {
+                        $quote = $char;
+                    } elseif ($char === '(') {
+                        $depth++;
+                    } elseif ($char === ')') {
+                        if (--$depth === 0) {
+                            return ['columns' => $columns, 'count' => $count];
+                        }
+                    } elseif ($char === ',' && $depth === 1) {
+                        $count++;
+                    }
+                }
+            } while (($chunk = fgets($handle)) !== false);
+
+            // the row does not end
+            return false;
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * Remove the DEFINER of the views in a backup table definition file.
+     *
+     * A backup of an older version has the views, with the user who made them as the DEFINER:
+     * a database user without SET_USER_ID (SUPER) cannot make a view of another user, and the
+     * restore stopped there. Without the DEFINER, the view is made by the user of the restore
+     * (and made again after the restore: Restore::rebuildViews()).
+     *
+     * @param string $def table definition file path
+     * @return void
+     */
+    protected function removeViewDefiners($def)
+    {
+        $contents = \File::get($def);
+        $removed = preg_replace('#^/\*!50013 DEFINER=.*\*/\h*\R#m', '', $contents);
+        if (is_string($removed) && $removed !== $contents) {
+            \File::put($def, $removed);
+        }
+    }
 
     /**
      * Get the table names a backup table definition file creates.
@@ -359,11 +610,21 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
      * remove the framework tables the backup predates (sessions, cache, jobs, ...): dropping
      * "sessions" takes the whole site down with HTTP 500, and exment:update cannot recover it.
      *
+     * A table definition cut short (a backup before 7.2.9, isDefinitionComplete()) does not have
+     * the tables after the place mysqldump stopped (workflow_*), while their data is in the
+     * backup: nothing is dropped, and their data goes into them (checkTablesNotInDefinition()).
+     *
      * @param array<string> $backupTables
+     * @param bool $complete whether the table definition was written to the end
      * @return void
      */
-    protected function dropTablesNotInBackup(array $backupTables)
+    protected function dropTablesNotInBackup(array $backupTables, bool $complete = true)
     {
+        // logged by Restore::execute(), after the log files of the backup are brought back
+        if (!$complete) {
+            return;
+        }
+
         foreach ($this->getTablesNotInBackup($backupTables, \Schema::getTableListing()) as $table) {
             \DB::statement('DROP TABLE IF EXISTS ' . $this->getQueryGrammar()->wrap($table));
         }
@@ -504,7 +765,8 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                     parent_id = nullif(parent_id, 0)
 __EOT__;
                 $query = sprintf($cmd, addslashes($file->getPathName()), $table, $charset);
-                $cnt = \DB::connection()->getpdo()->exec($query);
+                // a failure (e.g. local_infile is off) after the table was emptied: stopped midway
+                $cnt = $this->loadTsvFile($query, $file->getPathName());
 
                 //return $cnt;
             }
