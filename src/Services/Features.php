@@ -299,6 +299,15 @@ class Features
             'manual' => 'account_inactivity',
             'who' => false,
         ]);
+        // the periodic review of the permissions (Services\AccessReviews, ISS00151): off until it is
+        // turned on; the system administrators start it, the reviewers chosen decide
+        $core[AccessReviews::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.access_review',
+            'description' => 'exment::exment.feature.features.access_review_help',
+            'endpoints' => ['access_reviews'],
+            'manual' => 'access_review',
+            'who' => false,
+        ]);
         // mail with OAuth 2.0 (ISS02913): Microsoft 365, Google; off until a system administrator
         // turns it on and sets the application
         $core[static::MAIL_OAUTH] = static::definition([

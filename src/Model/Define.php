@@ -786,6 +786,7 @@ class Define
         ['uri'=> 'sync', 'help_uri'=> 'sync'],
         ['uri'=> 'guests', 'help_uri'=> 'guest'],
         ['uri'=> 'account_inactivity', 'help_uri'=> 'account_inactivity'],
+        ['uri'=> 'access_reviews', 'help_uri'=> 'access_review'],
         ['uri'=> 'log_management', 'help_uri'=> 'log_management'],
         ['uri'=> 'feature', 'help_uri'=> 'feature'],
         ['uri'=> 'maintenance', 'help_uri'=> 'maintenance'],

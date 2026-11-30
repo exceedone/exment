@@ -293,6 +293,10 @@ class Permission
             case "file_server":
                 // every user; the workspaces, folders and files have their own permissions (Services\FileServer\Access)
                 return true;
+            case "access_reviews":
+                // every user: the reviewers are users; the page shows a reviewer only theirs
+                // and lets only the system administrators start and close (Services\AccessReviews)
+                return true;
             case "notify_navbar":
             case "workflow_task":
             case "tmpfiles":

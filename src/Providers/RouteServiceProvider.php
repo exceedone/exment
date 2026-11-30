@@ -335,6 +335,13 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('api_rate_raises/{id}/delete', 'ApiRateRaiseController@delete');
             // the data sync (ISS00113)
             $router->get('guests', 'GuestController@index');
+            // the periodic review of the permissions (ISS00151, stage 2)
+            $router->get('access_reviews', 'AccessReviewController@index');
+            $router->post('access_reviews/start', 'AccessReviewController@start');
+            $router->get('access_reviews/{id}', 'AccessReviewController@review');
+            $router->post('access_reviews/{id}/decide', 'AccessReviewController@decide');
+            $router->post('access_reviews/{id}/close', 'AccessReviewController@close');
+            $router->post('access_reviews/{id}/items/{item}/suspend', 'AccessReviewController@suspend');
             // the accounts not used and stopped (ISS00151)
             $router->get('account_inactivity', 'AccountInactivityController@index');
             $router->post('account_inactivity/settings', 'AccountInactivityController@settings');
