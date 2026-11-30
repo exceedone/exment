@@ -16,3 +16,5 @@ It never writes over an Exment or a site already there. The release comes from `
 Tests: `php installer/tests/run.php` (the pure parts: the server, the manifest, the entries of the zip, the folders, index.php, the texts).
 
 For a local test, `exment-installer.local.php` next to the installer may return `['manifest' => 'http://127.0.0.1:8931/exment.json', 'allow_http' => true, 'release_host' => '127.0.0.1']`. It is deleted with the installer.
+
+For a Linux server of your own (Ubuntu, Rocky Linux, AlmaLinux), see [linux/](linux/README.md): one command sets up PHP, nginx, the database and Exment.

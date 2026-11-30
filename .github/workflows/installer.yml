@@ -29,3 +29,61 @@ jobs:
 
       - name: tests
         run: docker run --rm -v "$PWD":/app -w /app php:8.3-cli php installer/tests/run.php
+
+  # installer/linux/install.sh: the installer for Linux servers
+  linux-shellcheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          shellcheck --version
+          shellcheck installer/linux/install.sh installer/linux/tests/*.sh
+
+  # the plan only (--dry-run) and the checks of the options, on each supported distribution
+  linux-dry-run:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'rockylinux:9', 'almalinux:9']
+    steps:
+      - uses: actions/checkout@v4
+      - name: dry runs in ${{ matrix.image }}
+        run: docker run --rm -v "$PWD":/src:ro ${{ matrix.image }} bash /src/installer/linux/tests/dry-run.sh
+
+  # a real run in a throwaway container, then checks of what it set up. Ubuntu: without systemd
+  # (the services are started with "service"); the RHEL family: in a container with systemd.
+  # HTTPS (certbot) needs a real domain: it is not run here.
+  linux-full-run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: 'ubuntu:24.04'
+            args: ''
+          - image: 'ubuntu:22.04'
+            args: ''
+          - image: 'ubuntu:24.04'
+            args: '--db mysql'
+          - image: 'almalinux/9-init'
+            args: ''
+            systemd: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: install in ${{ matrix.image }} ${{ matrix.args }}
+        if: ${{ !matrix.systemd }}
+        run: docker run --rm -v "$PWD":/src:ro ${{ matrix.image }} bash /src/installer/linux/tests/full-run.sh ${{ matrix.args }}
+      - name: install in ${{ matrix.image }} ${{ matrix.args }} (systemd)
+        if: ${{ matrix.systemd }}
+        run: |
+          docker run -d --name el9 --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw -v "$PWD":/src:ro ${{ matrix.image }} /usr/sbin/init
+          for i in $(seq 1 60); do
+            state=$(docker exec el9 systemctl is-system-running 2>/dev/null || true)
+            case "$state" in running|degraded) break ;; esac
+            sleep 1
+          done
+          echo "systemd: $state"
+          docker exec el9 bash /src/installer/linux/tests/full-run.sh ${{ matrix.args }}
