@@ -7566,6 +7566,7 @@ To keep them, extend the end date on the "Guests" page.',
         ],
     ],
     'access_review' => [
+        'stop_needs_inactivity' => 'To stop the account, turn on "Review of accounts not used" in Feature Management (a stopped account is brought back on its page).',
         'header' => 'Review of permissions',
         'description' => 'Review the users and their permissions regularly, and keep the results.',
         'start_title' => 'Start a review',

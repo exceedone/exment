@@ -7537,6 +7537,7 @@ Nếu muốn tiếp tục, hãy gia hạn trên màn hình "Khách".',
         ],
     ],
     'access_review' => [
+        'stop_needs_inactivity' => 'Để dừng tài khoản, hãy bật "Rà soát tài khoản không sử dụng" trong Quản lý tính năng (tài khoản đã dừng được khôi phục trên màn hình đó).',
         'header' => 'Rà soát quyền',
         'description' => 'Định kỳ rà soát người dùng và quyền, và lưu lại kết quả.',
         'start_title' => 'Bắt đầu rà soát',

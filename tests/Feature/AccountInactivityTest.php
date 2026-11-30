@@ -33,12 +33,15 @@ class AccountInactivityTest extends FeatureTestBase
         AccountSuspensions::reset();
         $this->turn(true);
         Notification::fake();
+        // the care ran long ago (the tests of the night look 400 days ahead)
+        System::account_inactivity_since(Carbon::now()->subYears(5)->format('Y-m-d H:i:s'));
         $this->be($this->admin());
     }
 
     protected function tearDown(): void
     {
         System::account_inactivity([]);
+        System::account_inactivity_since(null);
         $this->turn(false);
         parent::tearDown();
     }
@@ -255,6 +258,22 @@ class AccountInactivityTest extends FeatureTestBase
         $this->assertTrue(AccountSuspensions::isSuspended($user1->refresh()));
         $this->assertNull($user1->suspended_by);
         $this->assertFalse(AccountSuspensions::isSuspended($admin->refresh()));
+    }
+
+    public function testNobodyIsToldBeforeTheDaysAfterTheFirstNight(): void
+    {
+        // a site updated from 7.2: no sign-in logged before 7.3.0; the first night counts from itself
+        System::account_inactivity(['warn_days' => 30, 'stop_days' => 10]);
+        System::account_inactivity_since(null);
+        System::clearCache();
+        $user1 = $this->user1();
+        $later = Carbon::now()->addDays(400);
+        $this->assertSame(0, AccountInactivity::run($later)['warned']);
+        $this->assertNull($user1->refresh()->inactivity_warned_at);
+        $this->assertSame(0, AccountInactivity::run($later->copy()->addDays(29))['warned']);
+        // warn_days after the first night: told
+        $this->assertGreaterThanOrEqual(1, AccountInactivity::run($later->copy()->addDays(31))['warned']);
+        $this->assertNotNull($user1->refresh()->inactivity_warned_at);
     }
 
     public function testASignInCountsAgain(): void

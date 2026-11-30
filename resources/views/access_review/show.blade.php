@@ -51,7 +51,11 @@
                                 {{ isset($item->decision) ? exmtrans('access_review.decisions.' . $item->decision) : exmtrans('access_review.undecided') }}
                             @endif
                             @if($admin && $item->decision === 'remove' && !in_array(intval($item->base_user_id), $stopped, true))
+                                @if($canStop)
                                 <button type="submit" class="btn btn-xs btn-warning" formaction="{{ admin_urls('access_reviews', $review->id, 'items', $item->id, 'suspend') }}" data-exment-confirm="{{ exmtrans('account_inactivity.suspend_confirm') }}">{{ exmtrans('account_inactivity.suspend') }}</button>
+                                @else
+                                <span class="text-muted small" data-access-review-no-stop="{{ $item->id }}">{{ exmtrans('access_review.stop_needs_inactivity') }}</span>
+                                @endif
                             @endif
                         </td>
                         <td>
