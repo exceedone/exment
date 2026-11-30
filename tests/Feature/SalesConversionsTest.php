@@ -179,7 +179,9 @@ class SalesConversionsTest extends FeatureTestBase
         System::clearCache();
         Features::reset();
 
-        FeaturePacks::addNewTables(Features::SALES);
+        // the update to 7.3.1 (its migration)
+        $migration = require dirname(__DIR__, 2) . '/database/migrations/2027_01_15_000001_add_the_731_items_of_the_sales_pack.php';
+        $migration->up();
         System::clearCache();
         $this->assertSame(count(SalesConversions::SUUIDS), CustomCopy::query()->whereIn('suuid', SalesConversions::SUUIDS)->count());
         $this->assertContains('7.3.1', FeaturePacks::addedVersions(Features::SALES));
