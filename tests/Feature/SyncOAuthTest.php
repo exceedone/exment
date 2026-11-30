@@ -110,6 +110,28 @@ class FakeOAuthConnector implements SyncConnector, SyncOAuth
     }
 }
 
+class FakePkceConnector extends FakeOAuthConnector implements \Exceedone\Exment\Services\Sync\SyncOAuthPkce
+{
+    /** @var array<int, string> */
+    public static array $verifiers = [];
+
+    public function key(): string
+    {
+        return 'fakepkce';
+    }
+
+    public function oauthExchangePkce(SyncConnection $connection, string $code, string $redirectUri, string $codeVerifier): ?string
+    {
+        static::$verifiers[] = $codeVerifier;
+        // a connector that puts a token in the settings by mistake: it is not kept there
+        $settings = (array) $connection->settings;
+        $settings['oauth_access_token'] = 'leaked';
+        $settings['access_token'] = 'leaked';
+        $connection->settings = $settings;
+        return $this->oauthExchange($connection, $code, $redirectUri);
+    }
+}
+
 /**
  * OAuth 2.0 of the data sync, one way for every connector (SyncController::oauthStart,
  * oauthCallback): the state, the callback of the connector, the tokens kept as secrets, the
@@ -156,7 +178,7 @@ class SyncOAuthTest extends FeatureTestBase
      */
     protected function start(SyncConnection $connection, array $scopes = []): array
     {
-        $res = $this->get(admin_urls('sync', 'connections', $connection->id, 'oauth') . ($scopes ? '?' . http_build_query(['scopes' => $scopes]) : ''));
+        $res = $this->post(admin_urls('sync', 'connections', $connection->id, 'oauth'), $scopes ? ['scopes' => $scopes] : []);
         $res->assertStatus(302);
         $to = strval($res->headers->get('Location'));
         $this->assertStringStartsWith('https://oauth.invalid/authorize?', $to);
@@ -239,15 +261,59 @@ class SyncOAuthTest extends FeatureTestBase
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
         // as ajax: a page of a refusal ends the process otherwise (the test would stop unseen)
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
-        $this->get(admin_urls('sync', 'connections', $connection->id, 'oauth'))->assertStatus(403);
+        $this->post(admin_urls('sync', 'connections', $connection->id, 'oauth'))->assertStatus(403);
         $this->get(admin_urls('sync', 'oauth', 'callback', 'fakeoauth') . '?code=a&state=b')->assertStatus(403);
 
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         Features::save([SyncEngine::FEATURE => ['enabled' => false, 'role_groups' => null]]);
         System::clearCache();
         Features::reset();
-        $status = $this->get(admin_urls('sync', 'connections', $connection->id, 'oauth'))->getStatusCode();
+        $status = $this->post(admin_urls('sync', 'connections', $connection->id, 'oauth'))->getStatusCode();
         $this->assertContains($status, [403, 404]);
         $this->assertSame([], FakeOAuthConnector::$exchanged);
+    }
+
+    public function testPkceAndNoTokenInTheSettings(): void
+    {
+        SyncConnectors::register(new FakePkceConnector());
+        FakePkceConnector::$verifiers = [];
+        try {
+            $connection = new SyncConnection(['name' => 'pkce test', 'connector' => 'fakepkce', 'settings' => ['oauth_refresh_token' => 'old', 'company' => 'c1'], 'enabled' => true]);
+            $connection->save();
+            $res = $this->post(admin_urls('sync', 'connections', $connection->id, 'oauth'));
+            $res->assertStatus(302);
+            parse_str(strval(parse_url(strval($res->headers->get('Location')), PHP_URL_QUERY)), $query);
+            $challenge = is_string($query['code_challenge'] ?? null) ? $query['code_challenge'] : '';
+            $state = is_string($query['state'] ?? null) ? $query['state'] : '';
+            // the challenge of S256 in the address
+            $this->assertSame('S256', $query['code_challenge_method'] ?? null);
+            $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/', $challenge);
+            $this->get(admin_urls('sync', 'oauth', 'callback', 'fakepkce') . '?' . http_build_query(['code' => 'abc', 'state' => $state]));
+            // the verifier given back is the one of the challenge
+            /** @var array<int, string> $verifiers */
+            $verifiers = FakePkceConnector::$verifiers;
+            $this->assertCount(1, $verifiers);
+            $this->assertSame($challenge, \Exceedone\Exment\Controllers\SyncController::pkceChallenge(strval($verifiers[0] ?? '')));
+            // no token in the settings (in clear): only what the flow keeps, and the fields of the connector
+            $settings = (array) $connection->refresh()->settings;
+            $this->assertArrayNotHasKey('oauth_access_token', $settings);
+            $this->assertArrayNotHasKey('oauth_refresh_token', $settings);
+            $this->assertArrayNotHasKey('access_token', $settings);
+            $this->assertArrayHasKey('oauth_connected_at', $settings);
+            $this->assertSame('c1', $settings['company'] ?? null);
+            $this->assertSame('token-of-abc', $connection->secret('access_token'));
+        } finally {
+            SyncConnectors::forget('fakepkce');
+        }
+    }
+
+    public function testALinkOfTheServiceIsHttpOnly(): void
+    {
+        $this->assertSame('https://service.invalid/items/1', \Exceedone\Exment\Services\Sync\SyncUrls::safe('https://service.invalid/items/1'));
+        $this->assertSame('http://service.invalid/x', \Exceedone\Exment\Services\Sync\SyncUrls::safe(' http://service.invalid/x '));
+        foreach (['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,<script>1</script>', 'vbscript:x', '//service.invalid/x', "https://service.invalid/\nx", 'ftp://service.invalid/', ''] as $bad) {
+            $this->assertNull(\Exceedone\Exment\Services\Sync\SyncUrls::safe($bad), $bad);
+        }
+        $this->assertNull(\Exceedone\Exment\Services\Sync\SyncUrls::safe(null));
     }
 }

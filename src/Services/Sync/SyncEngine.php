@@ -187,7 +187,7 @@ class SyncEngine
         }
         $link = $link ?? new SyncLink(['sync_mapping_id' => $mapping->id, 'remote_id' => $item->id]);
         $link->custom_value_id = $result->customValueId;
-        $link->remote_url = $item->url;
+        $link->remote_url = SyncUrls::safe($item->url);
         $link->remote_updated_at = $item->updatedAt;
         $link->local_updated_at = Carbon::now();
         $link->hash = $hash;
@@ -258,7 +258,7 @@ class SyncEngine
 
         $link = $link ?? new SyncLink(['sync_mapping_id' => $mapping->id, 'remote_id' => $item->id]);
         $link->custom_value_id = intval($model->id);
-        $link->remote_url = $item->url;
+        $link->remote_url = SyncUrls::safe($item->url);
         $link->remote_updated_at = $item->updatedAt;
         $fresh = $table->getValueModel()->query()->withTrashed()->find($model->id);
         $link->local_updated_at = $fresh instanceof CustomValue ? $fresh->updated_at : Carbon::now();

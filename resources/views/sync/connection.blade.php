@@ -57,8 +57,9 @@
         </div>
     </form>
     @if($connector instanceof \Exceedone\Exment\Services\Sync\SyncOAuth && $connection->exists)
-        {{-- a form of its own (GET): the scopes chosen go with the person to the service --}}
-        <form method="get" action="{{ admin_urls('sync', 'connections', $connection->id, 'oauth') }}" class="box-footer" id="sync-oauth-start">
+        {{-- a form of its own (POST: a link from another site does not start it): the scopes chosen go with the person to the service --}}
+        <form method="post" action="{{ admin_urls('sync', 'connections', $connection->id, 'oauth') }}" class="box-footer" id="sync-oauth-start">
+            <input type="hidden" name="_token" value="{{ csrf_token() }}">
             @php($scopes = $connector->oauthScopes($connection))
             @foreach($scopes as $scope => $label)
                 <label class="checkbox-inline"><input type="checkbox" name="scopes[]" value="{{ $scope }}" @if($loop->first || in_array($scope, explode(' ', strval($connection->setting('oauth_scopes'))), true)) checked @endif> {{ $label }}</label>
