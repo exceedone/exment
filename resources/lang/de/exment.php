@@ -7057,6 +7057,30 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
     'document_layout' => [
         'feature_off' => 'Die Dokumentlayouts werden nicht verwendet. Schalten Sie sie in der Funktionsverwaltung ein.',
+        'render' => [
+            'feature_off' => 'Die Dokumentlayouts werden nicht verwendet.',
+            'denied' => 'Sie haben keine Berechtigung, diese Daten zu sehen.',
+            'not_active' => 'Dieses Layout ist ein Entwurf. Aktivieren Sie es zuerst.',
+            'wrong_table' => 'Dieses Layout gehört nicht zur Tabelle dieser Daten.',
+            'seal_denied' => 'Sie haben keine Berechtigung, das Siegel des Ausstellers ":issuer" zu verwenden.',
+            'no_issuer' => 'Es gibt keinen Aussteller. Registrieren Sie einen.',
+            'too_many_rows' => 'Zu viele Positionen (bis :max).',
+            'too_many_pages' => 'Zu viele Seiten (bis :max).',
+            'tax_invalid' => 'Die Steuer kann nicht berechnet werden (:message).',
+            'invalid_layout' => 'Das Layout passt nicht mehr zur Tabelle: :message',
+        ],
+        'pdf' => [
+            'rate' => 'Steuersatz',
+            'amount_excluded' => 'Betrag (ohne Steuer)',
+            'amount_included' => 'Betrag (mit Steuer)',
+            'tax' => 'Steuer',
+            'reduced_note' => '※ Ermäßigter Steuersatz.',
+            'tel' => 'Tel.',
+            'fax' => 'Fax',
+            'email' => 'E-Mail',
+            'registration_number' => 'Registrierungsnummer',
+            'bank_account' => 'Bankverbindung',
+        ],
         'errors' => [
             'whole' => 'das Ganze',
             'at' => ':path: :message',

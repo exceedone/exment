@@ -7057,6 +7057,30 @@ IP 地址: :ip
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
     'document_layout' => [
         'feature_off' => '未使用“单据版式”。请在功能管理中开启。',
+        'render' => [
+            'feature_off' => '未使用“单据版式”。',
+            'denied' => '没有查看此数据的权限。',
+            'not_active' => '此版式是草稿。请先启用。',
+            'wrong_table' => '此版式不属于此数据的表。',
+            'seal_denied' => '没有使用开具方“:issuer”印章的权限。',
+            'no_issuer' => '没有开具方。请登记开具方。',
+            'too_many_rows' => '明细太多（最多 :max 行）。',
+            'too_many_pages' => '页数太多（最多 :max 页）。',
+            'tax_invalid' => '无法计算税额（:message）。',
+            'invalid_layout' => '版式与当前的表不符：:message',
+        ],
+        'pdf' => [
+            'rate' => '税率',
+            'amount_excluded' => '对象金额（不含税）',
+            'amount_included' => '对象金额（含税）',
+            'tax' => '消费税',
+            'reduced_note' => '※为轻减税率对象。',
+            'tel' => '电话',
+            'fax' => '传真',
+            'email' => '邮件',
+            'registration_number' => '登记号码',
+            'bank_account' => '收款账户',
+        ],
         'errors' => [
             'whole' => '整体',
             'at' => ':path：:message',
