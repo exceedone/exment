@@ -137,6 +137,14 @@ jobs:
         run: |
           make ${{ matrix.db }}-init
 
+      # the packages exment requires that the lock of exment-boilerplate does not have yet (a new
+      # one, such as sabre/dav for WebDAV, ISS02981): composer adds them; the packages already
+      # locked stay as they are
+      - name: Add the packages exment requires that the lock does not have yet
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php composer update exceedone/exment --no-interaction
+
       # the whole unit suite reached PHP's default 512M near its end (2400+ tests);
       # 1024M, written in M because SystemRequireTest compares the value without "M"
       - name: Raise the PHP memory limit for the tests
