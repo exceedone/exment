@@ -150,6 +150,10 @@ class Restore
             if (count($missing) > 0) {
                 $progress->warn(strval(exmtrans('backup.message.restore_secrets_missing', ['names' => implode(', ', $missing)])));
             }
+            // the values encrypted with APP_KEY in the data: unreadable with another one
+            if ($this->appKeyDiffers()) {
+                $progress->warn(strval(exmtrans('backup.message.restore_app_key_differs')));
+            }
 
             $this->runRestoreRules('after');
 
@@ -942,6 +946,38 @@ class Restore
         }
         $env = \File::exists(base_path('.env')) ? strval(\File::get(base_path('.env'))) : '';
         return static::missingNames(strval(\File::get($file)), $env);
+    }
+
+    /**
+     * Whether the APP_KEY of this site (after the restore of .env) is not the one that encrypted
+     * the data of the backup (its fingerprint in the file of the versions); false when it is not known.
+     */
+    public function appKeyDiffers(): bool
+    {
+        $file = path_join($this->diskService->tmpDiskItem()->dirFullPath(), Define::BACKUP_VERSION_FILE);
+        $versions = \File::exists($file) ? json_decode(strval(\File::get($file)), true) : null;
+        // the .env as the restore left it (the config of this process is the one before)
+        $env = \File::exists(base_path('.env')) ? strval(\File::get(base_path('.env'))) : '';
+        return static::appKeyDiffersFrom(is_array($versions) ? $versions : null, $env, strval(config('app.key')));
+    }
+
+    /**
+     * @param array<string, mixed>|null $versions the file of the versions of a backup
+     * @param string $env the text of the .env of this site
+     * @param string $configKey the APP_KEY of the config, when .env has none
+     */
+    public static function appKeyDiffersFrom(?array $versions, string $env, string $configKey): bool
+    {
+        $backup = is_array($versions) ? ($versions['app_key'] ?? null) : null;
+        if (!is_string($backup) || $backup === '') {
+            return false;
+        }
+        $key = null;
+        if (preg_match('/^[ \t]*APP_KEY[ \t]*=[ \t]*"?([^"\r\n]*)"?/m', $env, $m) === 1) {
+            $key = trim($m[1]);
+        }
+        $key = $key ?: $configKey;
+        return !hash_equals($backup, strval(Backup::appKeyFingerprint($key)));
     }
 
     /**

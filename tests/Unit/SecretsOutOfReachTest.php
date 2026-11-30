@@ -17,12 +17,22 @@ class SecretsOutOfReachTest extends UnitTestBase
         foreach (['EXMENT_LOG_INTEGRITY_KEYS', 'EXMENT_SOMETHING_SECRET', 'EXMENT_SMTP_PASSWORD', 'EXMENT_X_TOKEN', 'EXMENT_SSO_PRIVATE_KEY', 'EXMENT_AWS_CREDENTIALS'] as $name) {
             $this->assertFalse(Backup::envKept($name, false), $name);
         }
-        foreach (['EXMENT_API', 'EXMENT_API_KEY_MAX_DAYS', 'EXMENT_SETUP_TOKEN_SHA256', 'EXMENT_SHIPPED_APP_KEY_SHA256', 'EXMENT_LOG_FORWARD_DRIVER', 'APP_LOCALE', 'APP_TIMEZONE'] as $name) {
+        foreach (['EXMENT_OPENAI_API_KEY', 'EXMENT_S3_SECRET_KEY', 'EXMENT_AWS_ACCESS_KEY', 'EXMENT_JWT_SIGNING_KEY'] as $name) {
+            $this->assertFalse(Backup::envKept($name, false), $name);
+        }
+        // the name of a key is not a key
+        foreach (['EXMENT_API', 'EXMENT_API_KEY_MAX_DAYS', 'EXMENT_SETUP_TOKEN_SHA256', 'EXMENT_SHIPPED_APP_KEY_SHA256', 'EXMENT_LOG_FORWARD_DRIVER', 'EXMENT_DATA_KEY_VAULT_KEY', 'EXMENT_DATA_KEY_AWS_KMS_KEY', 'APP_LOCALE', 'APP_TIMEZONE'] as $name) {
             $this->assertTrue(Backup::envKept($name, false), $name);
         }
-        // APP_KEY: kept only while the secrets of the settings are kept with it
+        // APP_KEY stays, the keys of the columns or not: values are still encrypted with it directly
         $this->assertTrue(Backup::envKept('APP_KEY', false));
-        $this->assertFalse(Backup::envKept('APP_KEY', true));
+        $this->assertTrue(Backup::envKept('APP_KEY', true));
+        // its fingerprint, not the key
+        $fingerprint = Backup::appKeyFingerprint('base64:abc');
+        $this->assertSame(12, strlen(strval($fingerprint)));
+        $this->assertStringNotContainsString('abc', strval($fingerprint));
+        $this->assertNotSame($fingerprint, Backup::appKeyFingerprint('base64:abd'));
+        $this->assertNull(Backup::appKeyFingerprint(''));
     }
 
     public function testTheRestoreNamesTheSecretsThisServerDoesNotHave(): void
@@ -39,12 +49,27 @@ class SecretsOutOfReachTest extends UnitTestBase
         }
     }
 
+    public function testARestoreTellsAnotherAppKey(): void
+    {
+        $restore = \Exceedone\Exment\Services\BackupRestore\Restore::class;
+        $versions = ['exment' => '7.3.1', 'app_key' => Backup::appKeyFingerprint('base64:old')];
+        $this->assertFalse($restore::appKeyDiffersFrom($versions, "APP_NAME=x\nAPP_KEY=base64:old\n", 'base64:config'));
+        $this->assertFalse($restore::appKeyDiffersFrom($versions, "APP_KEY=\"base64:old\"\n", ''));
+        $this->assertTrue($restore::appKeyDiffersFrom($versions, "APP_KEY=base64:new\n", ''));
+        // .env without it: the config's
+        $this->assertTrue($restore::appKeyDiffersFrom($versions, "APP_NAME=x\n", 'base64:new'));
+        $this->assertFalse($restore::appKeyDiffersFrom($versions, "APP_NAME=x\n", 'base64:old'));
+        // a backup made before the fingerprint: nothing to say
+        $this->assertFalse($restore::appKeyDiffersFrom(['exment' => '7.3.0'], "APP_KEY=base64:new\n", ''));
+        $this->assertFalse($restore::appKeyDiffersFrom(null, '', ''));
+    }
+
     public function testThePasswordIsNotOnTheCommandLine(): void
     {
         if (PHP_OS_FAMILY === 'Windows') {
             $this->markTestSkipped('sh');
         }
-        $password = 'p@ss "w\\rd" $(x)';
+        $password = "p@ss \"w\\rd\" $(x)\nnext";
         config(['database.connections.mysql.password' => $password]);
         $restore = new \ReflectionMethod(MySqlConnection::class, 'restoreClientCommand');
         $restore->setAccessible(true);
@@ -64,7 +89,8 @@ class SecretsOutOfReachTest extends UnitTestBase
         @unlink($out);
         $this->assertSame(0, $code);
         $this->assertStringContainsString('-rw-------', $text);
-        $this->assertStringContainsString("[client]\npassword=\"p@ss \\\"w\\\\rd\\\" $(x)\"", $text);
+        // the break of the password escaped too: the file holds it on one line
+        $this->assertStringContainsString("[client]\npassword=\"p@ss \\\"w\\\\rd\\\" $(x)\\nnext\"", $text);
         preg_match('/^ARGS:(.*)$/m', $text, $args);
         $this->assertStringNotContainsString('p@ss', $args[1] ?? 'p@ss');
         // the file taken away after

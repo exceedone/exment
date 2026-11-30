@@ -1598,6 +1598,7 @@ return [
             'restore_file_not_found' => '找不到备份文件：:name',
             'restore_config_skipped' => '未还原备份中的配置文件，因为备份时的 Laravel 版本与当前不同（或未记录版本信息）。如有需要，请从备份 zip 文件中取出并手动合并。',
             'restore_secrets_missing' => '有备份中未包含、且本服务器 .env 中也没有的机密：:names。其值不在备份中，请在 .env 中设置（使用它们的功能可能无法运行）。',
+            'restore_app_key_differs' => 'APP_KEY 与生成备份的站点不同。用 APP_KEY 加密的值（两步验证的密钥、SSO 和 LDAP 的机密、密码列、共享链接等）无法读取。请在 .env 中设置该站点的 APP_KEY。',
             'restore_definition_incomplete' => '此备份不完整：其表定义没有到结尾。未定义的表已保留，其数据已原样载入这些表。请检查数据。',
             'restore_definition_cut' => '此备份不完整：其表定义没有到结尾，且 :table 的数据与数据库中现有的表不符（表不存在，或列不同）。',
             'edit_filename_confirm' => '编辑文件名',
@@ -1611,7 +1612,7 @@ return [
         'help' => [
             'file_name' => '请选择备份的 zip 文件。%s<br>※通过界面最多可上传所示大小的文件。如需还原更大的文件，请参阅<a href="%s" target="_blank">此处 <i class="fa fa-external-link"></i></a>。',
             'import_error_message' => '导入文件有问题时，此项中会显示错误信息。',
-            'backup_target' => '备份的对象。如无特殊原因，建议勾选所有项目。“设置文件”包含 .env 中的 EXMENT_ 设置等；密钥、密码、令牌等机密不会放入 zip（有列加密密钥的站点，APP_KEY 也不放入）。恢复到其他服务器时，请在目标服务器的 .env 中设置；缺少的项会在恢复时列出名称。',
+            'backup_target' => '备份的对象。如无特殊原因，建议勾选所有项目。“设置文件”包含 .env 中的 EXMENT_ 设置等；密钥、密码、令牌等机密不会放入 zip。恢复到其他服务器时，请在目标服务器的 .env 中设置；缺少的项会在恢复时列出名称。',
             'enable_automatic' => '设为 YES 时，将自动执行备份。',
             'automatic_term' => '设置每隔几天执行一次自动备份。例：输入“3”时，每隔 3 天执行备份',
             'automatic_hour' => '自动备份的开始时间。例：输入“3”时，在 3:00 开始执行备份',

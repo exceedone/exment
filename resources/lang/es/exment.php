@@ -1598,6 +1598,7 @@ return [
             'restore_file_not_found' => 'No se encontró el archivo de la copia de seguridad: :name',
             'restore_config_skipped' => 'No se restauraron los archivos de configuración de la copia de seguridad, porque la copia se realizó con otra versión de Laravel (o antes de que se registrara la información de versión). Si es necesario, extráigalos del zip de la copia de seguridad y aplíquelos manualmente.',
             'restore_secrets_missing' => 'Faltan en el .env de este servidor secretos que la copia no contenía: :names. Sus valores nunca estuvieron en la copia: póngalos en .env (las funciones que los usan pueden no funcionar).',
+            'restore_app_key_differs' => 'El APP_KEY no es el del sitio donde se hizo la copia. Los valores cifrados con APP_KEY (claves de la verificación en 2 pasos, secretos de SSO y LDAP, columnas de contraseña, enlaces compartidos...) no se pueden leer. Ponga en .env el APP_KEY de ese sitio.',
             'restore_definition_incomplete' => 'Esta copia de seguridad está incompleta: su definición de tablas no llega al final. Las tablas que no define se conservaron, y sus datos se cargaron en ellas tal cual. Compruebe los datos.',
             'restore_definition_cut' => 'Esta copia de seguridad está incompleta: su definición de tablas no llega al final, y los datos de :table no encajan con la tabla de la base de datos (la tabla no existe o sus columnas son distintas).',
             'edit_filename_confirm' => 'Editar nombre de archivo',
@@ -1611,7 +1612,7 @@ return [
         'help' => [
             'file_name' => 'Seleccione el archivo zip de la copia de seguridad.%s<br>*Desde la pantalla se pueden cargar archivos hasta el tamaño indicado. Para restaurar archivos más grandes, consulte <a href="%s" target="_blank">aquí <i class="fa fa-external-link"></i></a>.',
             'import_error_message' => 'Si el archivo importado tiene errores, se muestra un mensaje de error en este elemento.',
-            'backup_target' => 'Objetos de la copia de seguridad. Salvo que haya un motivo concreto, se recomienda marcar todos los elementos. "Archivos de configuración" incluye los ajustes EXMENT_ de .env y similares; los secretos (claves, contraseñas, tokens) no se guardan en el zip (ni APP_KEY en un sitio con claves de columnas cifradas). Para restaurar en otro servidor, póngalos en su .env: los que falten se nombrarán al restaurar.',
+            'backup_target' => 'Objetos de la copia de seguridad. Salvo que haya un motivo concreto, se recomienda marcar todos los elementos. "Archivos de configuración" incluye los ajustes EXMENT_ de .env y similares; los secretos (claves, contraseñas, tokens) no se guardan en el zip. Para restaurar en otro servidor, póngalos en su .env: los que falten se nombrarán al restaurar.',
             'enable_automatic' => 'Si se establece en SÍ, la copia de seguridad se ejecutará automáticamente.',
             'automatic_term' => 'Cada cuántos días se realiza la copia de seguridad automática. Ejemplo: si introduce "3", la copia se ejecuta cada 3 días.',
             'automatic_hour' => 'Hora de inicio de la copia de seguridad automática. Ejemplo: si introduce "3", la copia comienza a las 3:00.',

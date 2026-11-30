@@ -1645,6 +1645,7 @@ return [
             'restore_file_not_found' => 'The backup file was not found: :name',
             'restore_config_skipped' => 'The config files in the backup were not restored, because the backup was taken on another Laravel version (or before version information was recorded). If needed, take them from the backup zip and merge them by hand.',
             'restore_secrets_missing' => 'Secrets the backup did not carry are not in the .env of this server: :names. Their values were never in the backup: set them in .env (the features that use them may not work).',
+            'restore_app_key_differs' => 'The APP_KEY is not the one of the site the backup was taken on. Values encrypted with APP_KEY (the keys of the 2-step verification, the secrets of SSO and LDAP, the password columns, the shared links...) cannot be read. Set the APP_KEY of that site in .env.',
             'restore_definition_incomplete' => 'This backup is cut short: its table definition does not reach the end. The tables it does not define were kept, and their data was loaded into them as they are. Check the data.',
             'restore_definition_cut' => 'This backup is cut short: its table definition does not reach the end, and the data of :table does not fit the table in the database (the table is missing, or its columns differ).',
             'edit_filename_confirm' => 'Edit File Name',
@@ -1658,7 +1659,7 @@ return [
         'help' =>[
             'file_name' => 'Please select the backup zip file.%s<br>*Up to the size listed can be uploaded from the screen. If you want to restore larger files, please refer to <a href="%s" target="_blank">here <i class="fa fa-external-link"></i></a>.',
             'import_error_message' => 'If incomplete files are incomplete, an error message is displayed in this item.',
-            'backup_target' => 'The target of backup. Unless there is a particular reason, we recommend checking all items. "Config files" holds the EXMENT_ settings of .env and the like; secrets (keys, passwords, tokens) are not put in the zip (nor APP_KEY on a site with the keys of the encrypted columns). To restore to another server, set them in its .env: the ones it does not have are named when the backup is restored.',
+            'backup_target' => 'The target of backup. Unless there is a particular reason, we recommend checking all items. "Config files" holds the EXMENT_ settings of .env and the like; secrets (keys, passwords, tokens) are not put in the zip. To restore to another server, set them in its .env: the ones it does not have are named when the backup is restored.',
             'enable_automatic' => 'If it is set to YES, backup will be executed automatically.',
             'automatic_term' => 'It is a setting of how many days to perform automatic backup. Example: When entering "3", execute backup every 3 days',
             'automatic_hour' => 'The start time of the automatic backup. Example: When entering "3", start backup execution at 3:00',

@@ -159,14 +159,20 @@ trait MySqlClientTrait
      */
     protected static function defaultsFile(string $password): string
     {
+        // the files left by a PHP stopped while a command ran (killed, out of time): an hour old
+        foreach (glob(path_join(sys_get_temp_dir(), 'exment-my-*')) ?: [] as $old) {
+            if (is_file($old) && @filemtime($old) < time() - 3600 && @fileowner($old) === @getmyuid()) {
+                @unlink($old);
+            }
+        }
         $file = @tempnam(sys_get_temp_dir(), 'exment-my-');
         if (!is_string($file)) {
             $file = path_join(sys_get_temp_dir(), 'exment-my-' . bin2hex(random_bytes(8)));
         }
         @touch($file);
         @chmod($file, 0600);
-        // the value in double quotes: a backslash and a double quote escaped (the rules of the option files)
-        file_put_contents($file, "[client]\npassword=\"" . addcslashes($password, "\\\"") . "\"\n");
+        // the value in double quotes: a backslash, a double quote and the breaks escaped (the rules of the option files)
+        file_put_contents($file, "[client]\npassword=\"" . addcslashes($password, "\\\"\n\r\t") . "\"\n");
         @chmod($file, 0600);
         return $file;
     }
