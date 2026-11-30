@@ -253,7 +253,8 @@ class Features
             'label' => 'exment::exment.feature.features.log_integrity',
             'description' => 'exment::exment.feature.features.log_integrity_help',
             'endpoints' => ['log_integrity'],
-            'manual' => 'log_management',
+            'menu' => 'log_integrity',
+            'manual' => 'log_watch',
             'who' => false,
         ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is

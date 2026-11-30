@@ -4609,6 +4609,7 @@ IPアドレス: :ip
             'sync' => 'データ同期',
             'log_management' => 'ログの管理',
             'mail_queue' => 'メールの再送とキュー',
+            'log_integrity' => 'ログの改ざんの検知',
             'insights' => 'インサイト',
             'role_group' => '役割グループ',
             'menu' => 'メニュー',

@@ -490,6 +490,10 @@ class Define
             'uri' => 'mail_queue',
             'icon' => 'fa-envelope',
         ],
+        'log_integrity' => [
+            'uri' => 'log_integrity',
+            'icon' => 'fa-lock',
+        ],
         // the insights from the logs (ISS02964)
         'insights' => [
             'uri' => 'insights',
