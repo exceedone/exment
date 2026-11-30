@@ -6648,6 +6648,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'trigger' => [
             'schedule' => 'Horario',
             'manual' => 'Manual',
+            'export' => 'Enviado desde Exment',
         ],
         'message' => [
             'already_running' => 'Esta asignación se está ejecutando. Ejecútela de nuevo cuando termine.',

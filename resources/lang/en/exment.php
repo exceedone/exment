@@ -6676,6 +6676,7 @@ If it was not you, change your password and tell the administrators.",
         'trigger' => [
             'schedule' => 'Schedule',
             'manual' => 'Manual',
+            'export' => 'Sent from Exment',
         ],
         'message' => [
             'already_running' => 'This mapping is running. Run it again when it is over.',

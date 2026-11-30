@@ -6675,6 +6675,7 @@ IPアドレス: :ip
         'trigger' => [
             'schedule' => '決まった時間',
             'manual' => '手で実行',
+            'export' => 'Exment から送った',
         ],
         'message' => [
             'already_running' => 'この割り付けは、いま動いています。終わってからもう一度実行してください。',

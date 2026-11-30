@@ -6648,6 +6648,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'trigger' => [
             'schedule' => 'Zeitplan',
             'manual' => 'Manuell',
+            'export' => 'Aus Exment gesendet',
         ],
         'message' => [
             'already_running' => 'Diese Zuordnung läuft gerade. Führen Sie sie erneut aus, wenn sie fertig ist.',

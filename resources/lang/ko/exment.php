@@ -6648,6 +6648,7 @@ IP 주소: :ip
         'trigger' => [
             'schedule' => '정해진 시간',
             'manual' => '수동 실행',
+            'export' => 'Exment에서 보냄',
         ],
         'message' => [
             'already_running' => '이 할당은 지금 실행 중입니다. 끝난 뒤 다시 실행하세요.',

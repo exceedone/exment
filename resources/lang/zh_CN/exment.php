@@ -6648,6 +6648,7 @@ IP 地址: :ip
         'trigger' => [
             'schedule' => '计划',
             'manual' => '手动运行',
+            'export' => '从 Exment 发送',
         ],
         'message' => [
             'already_running' => '此映射正在运行。请在结束后再运行。',

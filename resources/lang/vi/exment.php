@@ -6648,6 +6648,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'trigger' => [
             'schedule' => 'Theo lịch',
             'manual' => 'Chạy tay',
+            'export' => 'Gửi từ Exment',
         ],
         'message' => [
             'already_running' => 'Ánh xạ này đang chạy. Hãy chạy lại khi xong.',
