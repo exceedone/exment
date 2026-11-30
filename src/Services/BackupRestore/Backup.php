@@ -546,7 +546,7 @@ class Backup
                 }
 
                 $results = array_merge(collect($lines)->filter(function ($line) use ($ignoreKeys) {
-                    return !in_array($line[0], $ignoreKeys);
+                    return !in_array($line[0], $ignoreKeys) && static::envKept($line[0], \Exceedone\Exment\Services\Encryption\DataKeys::configured());
                 })->map(function ($line) {
                     return "{$line[0]}={$line[1]}";
                 })->toArray(), $results);
@@ -554,5 +554,26 @@ class Backup
         }
 
         return implode("\n", $results);
+    }
+
+    /**
+     * Whether a line of .env goes into a backup (ISS00152). Not the secrets: the keys, the
+     * passwords, the tokens and the secrets of the EXMENT_ settings (EXMENT_LOG_INTEGRITY_KEYS and
+     * the like), which a backup (a zip without a password, often kept elsewhere) must not carry;
+     * they are set again on the server a backup is restored to. Not APP_KEY either when the site
+     * has the keys of the encrypted columns (DATA_ENCRYPTION_KEYS or a service of keys): its
+     * secrets are then kept with those keys (Encryption\Secrets), and APP_KEY only signs the
+     * cookies; without them, the secrets of the settings are kept with APP_KEY, so it stays, and
+     * the security check tells to set the keys.
+     */
+    public static function envKept(string $name, bool $hasDataKeys): bool
+    {
+        if ($name === 'APP_KEY') {
+            return !$hasDataKeys;
+        }
+        if (str_starts_with($name, 'EXMENT_') && preg_match('/(_KEYS?|_SECRETS?|_PASSWORD|_PASS|_TOKEN|_PRIVATE_KEY|_CREDENTIALS?)$/', $name) === 1) {
+            return false;
+        }
+        return true;
     }
 }
