@@ -40,13 +40,17 @@ class CopyMenuButton implements Renderable
 
         $label = esc_html($label);
         $label = sprintf(exmtrans('common.message.confirm_execute'), ($label ?? exmtrans('common.copy')));
+        // the words as JavaScript strings: a quote in a translation or a name must not end the string
+        $labelJs = esc_js_string($label);
+        $confirmJs = esc_js_string($confirm);
+        $cancelJs = esc_js_string($cancel);
         return <<<EOT
 
         $('#menu_button_$uuid').off('click').on('click', function(){
             Exment.CommonEvent.ShowSwal("$url", {
-                title: "$label",
-                confirm:"$confirm",
-                cancel:"$cancel",
+                title: {$labelJs},
+                confirm:{$confirmJs},
+                cancel:{$cancelJs},
                 data: {
                     'uuid': '$uuid',
                 },

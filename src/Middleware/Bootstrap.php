@@ -226,6 +226,10 @@ class Bootstrap
         // by the footer, which is gone; every admin page carries this script.
         $back_button = json_encode(exmtrans('common.back_button'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
+        // the words as JavaScript strings: a quote in a translation or a name must not end the string
+        $delete_confirmJs = esc_js_string($delete_confirm);
+        $confirmJs = esc_js_string($confirm);
+        $cancelJs = esc_js_string($cancel);
         $script = <<<EOT
     window.backButton = $back_button;
 
@@ -237,10 +241,10 @@ class Bootstrap
         let url = $(ev.target).closest('[data-exment-delete]').data('exment-delete');
 
         Exment.CommonEvent.ShowSwal(url, {
-            title: "$delete_confirm",
-            confirm:"$confirm",
+            title: {$delete_confirmJs},
+            confirm:{$confirmJs},
             method: 'delete',
-            cancel:"$cancel",
+            cancel:{$cancelJs},
         });
     });
 
