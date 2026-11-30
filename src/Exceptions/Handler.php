@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Exceptions;
 
+use Laravel\Passport\Exceptions\AuthenticationException as PassportAuthenticationException;
 use Laravel\Passport\Exceptions\OAuthServerException;
 use League\OAuth2\Server\Exception\OAuthServerException as LeagueOAuthServerException;
 use Throwable;
@@ -79,11 +80,17 @@ class Handler extends ExceptionHandler
      *
      * @param  \Illuminate\Http\Request  $request
      * @param Throwable $exception
-     * @return \Illuminate\Http\Response
+     * @return \Symfony\Component\HttpFoundation\Response
      * @throws Throwable
      */
     public function render($request, Throwable $exception)
     {
+        // the consent screen of OAuth asks the user to log in again (prompt=login): Passport has logged
+        // the user out, and its exception would send them to the route "login", which Exment does not have
+        if ($exception instanceof PassportAuthenticationException) {
+            return redirect()->guest(admin_url('auth/login'));
+        }
+
         /** @phpstan-ignore-next-line error() expects Exception, Throwable given */
         return \Exment::error($request, $exception, function ($request, $exception) {
             if ($exception instanceof OAuthServerException) {

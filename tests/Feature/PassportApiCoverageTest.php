@@ -175,10 +175,8 @@ class PassportApiCoverageTest extends ApiTestBase
         $this->assertNotContains($apiKeyTokenId, array_column($after, 'id'));
     }
 
-    // authorize is the consent screen of the authorization-code flow. Passport's
-    // AuthorizationController takes the approving user from Auth::guard(config('passport.guard')),
-    // "web" by default, while exment logs users in on "admin": a valid request never reaches the
-    // consent screen, so these tests check the refusals that come before it.
+    // authorize is the consent screen of the authorization-code flow: these tests check the refusals
+    // that come before it. OAuthAuthorizationCodeTest tests the consent screen and the whole flow.
 
     public function testAuthorizeRefusesAnUnknownClient(): void
     {

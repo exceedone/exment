@@ -281,6 +281,9 @@ class Initialize
         Config::set('auth.providers.exment-auth-login', [
             'driver' => 'exment-auth',
         ]);
+        // the consent screen of OAuth (admin/oauth/authorize): Passport takes the user who approves
+        // from this guard ("web" by default), so the user logged in to Exment
+        Config::set('passport.guard', Define::AUTHENTICATE_KEY_WEB);
 
 
         // for login publicform

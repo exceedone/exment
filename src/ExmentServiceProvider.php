@@ -434,6 +434,11 @@ class ExmentServiceProvider extends ServiceProvider
             'meilisearch'
         );
 
+        // the routes of Passport are under admin/oauth, with Exment's middleware (RouteOAuthServiceProvider):
+        // Passport does not register its own ones under /oauth, a way around the IP filter, the two-factor
+        // login and the maintenance mode
+        Passport::ignoreRoutes();
+
         // maintenance mode: the queue workers wait (a listener of Looping that answers false)
         $this->app->make('events')->listen(\Illuminate\Queue\Events\Looping::class, function () {
             return \Exceedone\Exment\Services\MaintenanceMode::stopsQueue() ? false : null;
