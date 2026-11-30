@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int|null $created_user_id
  * @property \Carbon\Carbon|null $closed_at
  * @property int|null $closed_user_id
+ * @property \Carbon\Carbon|null $reminded_at
+ * @property bool $automatic
  * @property \Carbon\Carbon|null $created_at
  */
 class AccessReview extends Model
@@ -28,6 +30,8 @@ class AccessReview extends Model
     protected $casts = [
         'due_on' => 'date',
         'closed_at' => 'datetime',
+        'reminded_at' => 'datetime',
+        'automatic' => 'boolean',
     ];
 
     /**

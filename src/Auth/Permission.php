@@ -294,9 +294,16 @@ class Permission
                 // every user; the workspaces, folders and files have their own permissions (Services\FileServer\Access)
                 return true;
             case "access_reviews":
-                // every user: the reviewers are users; the page shows a reviewer only theirs
-                // and lets only the system administrators start and close (Services\AccessReviews)
-                return true;
+                // the pages: every user (the reviewers are users); the page shows a reviewer only
+                // theirs and lets only the system administrators start and close (Services\AccessReviews).
+                // The menu: the system administrators, and a user who has people to review now
+                if (!$isMenu) {
+                    return true;
+                }
+                if ($this->role_type == RoleType::SYSTEM && array_key_exists('system', $this->permission_details)) {
+                    return true;
+                }
+                return \Exceedone\Exment\Services\AccessReviews::hasOpenItems();
             case "notify_navbar":
             case "workflow_task":
             case "tmpfiles":

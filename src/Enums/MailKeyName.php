@@ -31,4 +31,5 @@ class MailKeyName extends EnumBase
     public const ACCOUNT_INACTIVE_ADMIN = 'account_inactive_admin';
     /** a review of the permissions started: to its reviewers (ISS00151) */
     public const ACCESS_REVIEW = 'access_review';
+    public const ACCESS_REVIEW_REMIND = 'access_review_remind';
 }

@@ -305,6 +305,7 @@ class Features
             'label' => 'exment::exment.feature.features.access_review',
             'description' => 'exment::exment.feature.features.access_review_help',
             'endpoints' => ['access_reviews'],
+            'menu' => 'access_reviews',
             'manual' => 'access_review',
             'who' => false,
         ]);

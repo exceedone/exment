@@ -41,7 +41,9 @@
                         <td>{{ intval($s['api_keys'] ?? 0) }}</td>
                         @if($admin)<td>{{ $name($item->reviewer_user_id) }}</td>@endif
                         <td style="white-space:nowrap">
-                            @if($review->isOpen())
+                            @if($review->isOpen() && \Exceedone\Exment\Services\AccessReviews::isOwn($item, $me))
+                                <span class="text-muted" data-access-review-own="{{ $item->id }}">{{ exmtrans('access_review.not_own_short') }}</span>
+                            @elseif($review->isOpen())
                                 @foreach(\Exceedone\Exment\Model\AccessReviewItem::DECISIONS as $decision)
                                 <label class="radio-inline"><input type="radio" name="decision[{{ $item->id }}]" value="{{ $decision }}" @if($item->decision === $decision) checked @endif> {{ exmtrans('access_review.decisions.' . $decision) }}</label>
                                 @endforeach
@@ -53,7 +55,7 @@
                             @endif
                         </td>
                         <td>
-                            @if($review->isOpen())
+                            @if($review->isOpen() && !\Exceedone\Exment\Services\AccessReviews::isOwn($item, $me))
                                 <input type="text" class="form-control input-sm" name="comment[{{ $item->id }}]" maxlength="2000" value="{{ $item->comment }}">
                             @else
                                 {{ $item->comment }}

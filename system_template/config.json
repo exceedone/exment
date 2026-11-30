@@ -1658,6 +1658,14 @@
             "menu_target_name": "account_inactivity"
         },
         {
+            "order": "10",
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "Review of permissions",
+            "parent_name": "admin",
+            "menu_target_name": "access_reviews"
+        },
+        {
             "order": "11",
             "menu_type": "system",
             "menu_name": "log_management",

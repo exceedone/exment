@@ -118,6 +118,8 @@ class Define
         'guest_policy' => ['type' => 'json', 'default' => []],
         // the accounts not used (ISS00151): Services\AccountInactivity::settings
         'account_inactivity' => ['type' => 'json', 'default' => []],
+        // the periodic review of the permissions (ISS00151): Services\AccessReviews::settings
+        'access_review' => ['type' => 'json', 'default' => []],
         // the menu before "Arrange in the standard order" (Services\MenuArranger), for undoing it
         'menu_arrange_backup' => ['type' => 'json', 'default' => []],
         // maintenance mode of the site (Services\MaintenanceMode)
@@ -513,6 +515,11 @@ class Define
         'account_inactivity' => [
             'uri' => 'account_inactivity',
             'icon' => 'fa-user-times',
+        ],
+        // the periodic review of the permissions (ISS00151)
+        'access_reviews' => [
+            'uri' => 'access_reviews',
+            'icon' => 'fa-check-square-o',
         ],
         'maintenance' => [
             'uri' => 'maintenance',

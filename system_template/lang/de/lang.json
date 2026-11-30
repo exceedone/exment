@@ -622,6 +622,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "Überprüfung der Berechtigungen"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "Protokollverwaltung"
         },

@@ -27,7 +27,7 @@ class AccessReviewController extends AdminControllerBase
     protected static function me(): LoginUser
     {
         $user = \Exment::user();
-        if (!($user instanceof LoginUser) || !AccessReviews::enabled()) {
+        if (!($user instanceof LoginUser) || !AccessReviews::enabled() || \Exceedone\Exment\Services\Guest\GuestPolicy::is($user)) {
             abort(403);
         }
         return $user;
@@ -47,8 +47,10 @@ class AccessReviewController extends AdminControllerBase
         $content->row(view('exment::access_review.index', [
             'admin' => $admin,
             'reviews' => $reviews,
-            'progress' => $reviews->mapWithKeys(fn ($review) => [$review->id => AccessReviews::progress($review)])->all(),
+            'progress' => $reviews->mapWithKeys(fn ($review) => [$review->id => AccessReviews::progress($review, $user)])->all(),
             'organizations' => $admin ? getModelName(SystemTableName::ORGANIZATION)::query()->withoutGlobalScopes()->orderBy('id')->get() : collect(),
+            'settings' => AccessReviews::settings(),
+            'reviewerUsers' => $admin ? getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->whereIn('id', array_values(AccessReviews::settings()['reviewers']))->get()->keyBy('id') : collect(),
         ]));
         return $content;
     }
@@ -71,6 +73,8 @@ class AccessReviewController extends AdminControllerBase
                 $reviewers[intval($orgId)] = intval($login->base_user_id);
             }
         }
+        // kept: the reviewers of the next reviews (also those started by the schedule)
+        AccessReviews::save(['reviewers' => $reviewers]);
         try {
             $review = AccessReviews::start(strval($request->get('name')), $request->filled('due_on') ? Carbon::parse(strval($request->get('due_on'))) : null,
                 $reviewers, intval($user->base_user_id));
@@ -80,6 +84,23 @@ class AccessReviewController extends AdminControllerBase
             admin_toastr($e->getMessage(), 'error');
             return redirect()->to(admin_url('access_reviews'));
         }
+    }
+
+    /** The settings of the schedule (a system administrator). */
+    public function settings(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        $user = static::me();
+        if (!AccessReviews::isAdministrator($user)) {
+            abort(403);
+        }
+        $request->validate([
+            'interval_months' => 'required|in:0,6,12',
+            'due_days' => 'required|integer|min:1|max:365',
+            'remind_days' => 'required|integer|min:0|max:60',
+        ]);
+        AccessReviews::save($request->only(['interval_months', 'due_days', 'remind_days']));
+        admin_toastr(exmtrans('common.message.success_execute'));
+        return redirect()->to(admin_url('access_reviews'));
     }
 
     public function review(Request $request, Content $content, string $id): Content
@@ -97,7 +118,8 @@ class AccessReviewController extends AdminControllerBase
             'review' => $review,
             'items' => $items,
             'admin' => AccessReviews::isAdministrator($user),
-            'progress' => AccessReviews::progress($review),
+            'progress' => AccessReviews::progress($review, $user),
+            'me' => $user,
             'users' => getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->whereIn('id', $ids)->get()->keyBy('id'),
             'stopped' => LoginUser::query()->whereIn('base_user_id', $items->pluck('base_user_id'))->whereNotNull('suspended_at')->pluck('base_user_id')->map(fn ($id) => intval($id))->all(),
         ]));

@@ -338,6 +338,7 @@ class RouteServiceProvider extends ServiceProvider
             // the periodic review of the permissions (ISS00151, stage 2)
             $router->get('access_reviews', 'AccessReviewController@index');
             $router->post('access_reviews/start', 'AccessReviewController@start');
+            $router->post('access_reviews/settings', 'AccessReviewController@settings');
             $router->get('access_reviews/{id}', 'AccessReviewController@review');
             $router->post('access_reviews/{id}/decide', 'AccessReviewController@decide');
             $router->post('access_reviews/{id}/close', 'AccessReviewController@close');

@@ -146,6 +146,76 @@ class AccessReviewTest extends FeatureTestBase
         $this->assertContains('Moved to a partner', array_merge(...$section['rows']));
     }
 
+    public function testNobodyDecidesTheirOwnRowAnAdministratorNeither(): void
+    {
+        [$review, $reviewer] = $this->started();
+        $admin = $this->admin();
+        /** @var AccessReviewItem $own */
+        $own = AccessReviewItem::query()->where('access_review_id', $review->id)->where('base_user_id', $admin->base_user_id)->firstOrFail();
+        $this->assertFalse(AccessReviews::mayDecide($review, $own, $admin));
+        try {
+            AccessReviews::decide($review, $own, AccessReviewItem::KEEP, null, $admin);
+            $this->fail('refused');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertSame(strval(exmtrans('access_review.not_own')), $e->getMessage());
+        }
+        // the page: no choice on one's own row
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->get(admin_urls('access_reviews', $review->id))->assertOk()->assertSee('data-access-review-own="' . $own->id . '"', false);
+        $this->flushHeaders();
+        // closed with it not decided: in the report as not decided
+        AccessReviews::close($review, $admin);
+        $this->assertNull($own->refresh()->decision);
+
+        // a reviewer sees the counts of theirs only
+        [$second, $reviewer] = $this->started();
+        $mine = AccessReviewItem::query()->where('access_review_id', $second->id)->where('reviewer_user_id', $reviewer->base_user_id)->count();
+        $this->assertSame($mine, AccessReviews::progress($second, $reviewer)['total']);
+        $this->assertGreaterThan($mine, AccessReviews::progress($second, $admin)['total']);
+    }
+
+    public function testAGuestIsNotLetIn(): void
+    {
+        $guest = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        // a guest who may come in (the guests on, before its end): not let in here
+        Features::save([\Exceedone\Exment\Services\Guest\GuestPolicy::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        System::guest_policy(['require_2factor' => false]);
+        \DB::table('login_users')->where('id', $guest->id)->update(['user_type' => \Exceedone\Exment\Services\Guest\GuestPolicy::GUEST]);
+        \Exceedone\Exment\Model\GuestProfile::query()->create(['login_user_id' => $guest->id, 'base_user_id' => $guest->base_user_id, 'expires_at' => Carbon::now()->addDays(30)]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+        $this->be(LoginUser::findOrFail($guest->id));
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->get(admin_url('access_reviews'))->assertForbidden();
+    }
+
+    public function testStartedOnScheduleAndRemindedBeforeTheDueDate(): void
+    {
+        AccessReviews::save(['interval_months' => 6, 'due_days' => 30, 'remind_days' => 7]);
+        System::clearCache();
+        $now = Carbon::now();
+        $first = AccessReviews::runSchedule($now);
+        $this->assertSame(1, $first['started']);
+        /** @var AccessReview $review */
+        $review = AccessReview::query()->orderByDesc('id')->firstOrFail();
+        $this->assertTrue($review->automatic);
+        $this->assertSame($now->copy()->addDays(30)->toDateString(), $review->due_on->toDateString());
+        // not again the same day, nor reminded yet
+        $this->assertSame(['started' => 0, 'reminded' => 0], AccessReviews::runSchedule($now));
+        // a week before the due date: reminded once
+        $this->assertSame(1, AccessReviews::runSchedule($now->copy()->addDays(24))['reminded']);
+        $this->assertNotNull($review->refresh()->reminded_at);
+        $this->assertSame(0, AccessReviews::runSchedule($now->copy()->addDays(25))['reminded']);
+        // six months after: the next one
+        $this->assertSame(1, AccessReviews::runSchedule($now->copy()->addMonthsNoOverflow(6)->addDay())['started']);
+        // the menu shows the page to a reviewer who has people to review
+        [, $reviewer] = $this->started();
+        $this->be($reviewer);
+        System::clearRequestSession();
+        $this->assertTrue(AccessReviews::hasOpenItems());
+    }
+
     public function testOffAtFirst(): void
     {
         $this->turn(false);

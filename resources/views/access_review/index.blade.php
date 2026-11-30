@@ -17,13 +17,39 @@
                     <table class="table table-condensed">
                         @foreach($organizations as $org)
                         <tr><td style="width:40%">{{ $org->getValue('organization_name') }}</td>
-                            <td><input type="text" class="form-control input-sm" name="reviewers[{{ $org->id }}]" maxlength="256" placeholder="{{ exmtrans('access_review.reviewer_placeholder') }}"></td></tr>
+                            @php($kept = $settings['reviewers'][intval($org->id)] ?? null)
+                            <td><input type="text" class="form-control input-sm" name="reviewers[{{ $org->id }}]" maxlength="256" placeholder="{{ exmtrans('access_review.reviewer_placeholder') }}"
+                                value="{{ isset($kept, $reviewerUsers[$kept]) ? $reviewerUsers[$kept]->getValue('user_code') : '' }}"></td></tr>
                         @endforeach
                     </table>
                 </div></div>
             @endif
         </div>
         <div class="box-footer"><button type="submit" class="btn btn-primary pull-right">{{ exmtrans('access_review.start') }}</button></div>
+    </form>
+</div>
+@endif
+
+@if($admin)
+<div class="box box-default" id="access-review-schedule">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('access_review.schedule_title') }}</h3></div>
+    <form method="post" action="{{ admin_url('access_reviews/settings') }}" class="form-horizontal">
+        <input type="hidden" name="_token" value="{{ csrf_token() }}">
+        <div class="box-body">
+            <p class="help-block">{{ exmtrans('access_review.schedule_help') }}</p>
+            <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('access_review.interval') }}</label>
+                <div class="col-sm-3"><select class="form-control" name="interval_months">
+                    @foreach([0, 6, 12] as $months)
+                    <option value="{{ $months }}" @if($settings['interval_months'] === $months) selected @endif>{{ exmtrans('access_review.intervals.' . $months) }}</option>
+                    @endforeach
+                </select></div></div>
+            <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('access_review.due_days') }}</label>
+                <div class="col-sm-2"><input type="number" class="form-control" name="due_days" min="1" max="365" required value="{{ $settings['due_days'] }}"></div></div>
+            <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('access_review.remind_days') }}</label>
+                <div class="col-sm-2"><input type="number" class="form-control" name="remind_days" min="0" max="60" required value="{{ $settings['remind_days'] }}"></div>
+                <div class="col-sm-6"><p class="help-block">{{ exmtrans('access_review.remind_days_help') }}</p></div></div>
+        </div>
+        <div class="box-footer"><button type="submit" class="btn btn-default pull-right">{{ trans('admin.save') }}</button></div>
     </form>
 </div>
 @endif

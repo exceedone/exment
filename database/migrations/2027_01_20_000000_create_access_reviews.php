@@ -23,6 +23,10 @@ return new class extends Migration
                 $table->unsignedInteger('created_user_id')->nullable();
                 $table->dateTime('closed_at')->nullable()->index();
                 $table->unsignedInteger('closed_user_id')->nullable();
+                // the reviewers were reminded before the due date
+                $table->dateTime('reminded_at')->nullable();
+                // started by the schedule (not by a person)
+                $table->boolean('automatic')->default(false);
                 $table->timestamps();
             });
         }
