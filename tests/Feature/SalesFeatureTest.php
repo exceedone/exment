@@ -438,7 +438,7 @@ class SalesFeatureTest extends FeatureTestBase
     public function testTheOldFormulaOfTheTotalIsRemovedUnlessTheSiteChangedIt(): void
     {
         FeaturePacks::turnOn(Features::SALES);
-        $total = fn () => CustomColumn::getEloquent('total', CustomTable::getEloquent('sales_quote'));
+        $total = fn () => CustomColumn::query()->where('custom_table_id', CustomTable::getEloquent('sales_quote')->id)->where('column_name', 'total')->firstOrFail();
         // a site of the 7.3.1 pack: the formula of the pack
         $column = $total();
         $column->setOption('calc_formula', FeaturePacks::OLD_FORMULAS['sales_quote.total']);
