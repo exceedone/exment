@@ -348,6 +348,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('sync/mappings/{id}/edit', 'SyncController@mapping');
             $router->post('sync/mappings/{id}', 'SyncController@saveMapping');
             $router->post('sync/mappings/{id}/run', 'SyncController@run');
+            $router->post('sync/mappings/{id}/reviews', 'SyncController@saveReviews');
             $router->get('sync/mappings/{id}/links', 'SyncController@links');
             $router->get('sync/runs/{id}', 'SyncController@showRun');
             // the trash: the deleted rows of all the tables (ISS00334)
