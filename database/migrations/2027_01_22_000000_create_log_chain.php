@@ -34,8 +34,15 @@ return new class extends Migration
                 $table->string('table_name', 40)->index();
                 // the rows up to it were deleted on purpose (the retention), the chain goes on from chain_hash
                 $table->unsignedBigInteger('upto_row_id');
+                // the last entry of the chain that went (the check goes on after it)
+                $table->unsignedBigInteger('upto_chain_id')->default(0);
                 $table->char('chain_hash', 64);
                 $table->dateTime('created_at')->nullable();
+            });
+        } elseif (!$schema->hasColumn('log_chain_cuts', 'upto_chain_id')) {
+            // made by a draft of this before the column
+            $schema->table('log_chain_cuts', function (Blueprint $table) {
+                $table->unsignedBigInteger('upto_chain_id')->default(0);
             });
         }
     }

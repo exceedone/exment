@@ -292,6 +292,7 @@ class Define
         // the chain of the logs (ISS00150, stage 2): the end of each chain, the last check
         'log_chain_heads' => ['type' => 'json', 'default' => []],
         'log_chain_verified' => ['type' => 'json', 'default' => []],
+        'log_chain_pass' => ['type' => 'json', 'default' => []],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'mail_log_no_body' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         // the log of the browsers (ISS02904): the pages opened too, the days kept

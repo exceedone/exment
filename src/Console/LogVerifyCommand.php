@@ -37,9 +37,10 @@ class LogVerifyCommand extends Command
         }
         $kept = LogChain::runVerify();
         foreach ($kept['tables'] as $table => $r) {
-            $this->line(sprintf('%s: checked %d, changed %d, deleted %d, chain %d, end cut %s, not sealed yet %d',
-                $table, $r['checked'], $r['changed'], $r['deleted'], $r['broken'], $r['cut_end'] ? 'yes' : 'no', $r['unsealed']));
+            $this->line(sprintf('%s: checked %d, changed %d, deleted %d, chain %d, old key needed %d, not chained %d, end cut %s, %s',
+                $table, $r['checked'], $r['n_changed'], $r['n_deleted'], $r['n_broken'], $r['n_no_key'], $r['n_unchained'],
+                $r['cut_end'] ? 'yes' : 'no', $r['complete'] ? 'all read' : 'partway, ' . $r['left'] . ' left (the next run goes on)'));
         }
-        return $kept['clean'] ? 0 : 1;
+        return LogChain::clean($kept['tables']) ? 0 : 1;
     }
 }

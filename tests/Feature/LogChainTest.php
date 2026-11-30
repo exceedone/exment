@@ -32,6 +32,7 @@ class LogChainTest extends FeatureTestBase
         Features::save([LogChain::FEATURE => ['enabled' => true, 'role_groups' => null]]);
         System::log_chain_heads([]);
         System::log_chain_verified([]);
+        LogChain::resetPass();
         System::clearCache();
         Features::reset();
         LogConnection::db()->table('log_chain')->delete();
@@ -51,12 +52,12 @@ class LogChainTest extends FeatureTestBase
     }
 
     /** Login rows an hour ago (sealed: older than the minute of settling). */
-    protected function logins(int $times, string $ip = '192.0.2.9'): array
+    protected function logins(int $times, string $ip = '192.0.2.9', ?Carbon $at = null): array
     {
         $ids = [];
         for ($i = 0; $i < $times; $i++) {
             $row = (new LoginLog())->forceFill(['login_name' => 'x' . $i, 'provider' => 'pure', 'result' => LoginLog::RESULT_FAILURE,
-                'ip' => $ip, 'created_at' => Carbon::now()->subHour()->format('Y-m-d H:i:s')]);
+                'ip' => $ip, 'created_at' => ($at ?? Carbon::now()->subHour())->format('Y-m-d H:i:s')]);
             $row->save();
             $ids[] = intval($row->id);
         }
@@ -92,7 +93,8 @@ class LogChainTest extends FeatureTestBase
         $this->assertSame([], $r['deleted']);
         $this->assertSame([], $r['broken']);
         $this->assertFalse($r['cut_end']);
-        $this->assertSame(0, $r['unsealed']);
+        $this->assertSame(0, $r['n_unchained']);
+        $this->assertTrue($r['complete']);
 
         // a row changed
         LoginLog::query()->whereKey($ids[1])->update(['ip' => '203.0.113.1']);
@@ -170,6 +172,60 @@ class LogChainTest extends FeatureTestBase
         $this->assertTrue(LogChain::clean(LogChain::verify()));
     }
 
+    public function testARowThatCameLateIsSealedToo(): void
+    {
+        // written now (not settled: left for the next run), then a row of an hour ago with a greater id
+        [$late] = $this->logins(1, '192.0.2.50', Carbon::now());
+        [$early] = $this->logins(1, '192.0.2.51');
+        LogChain::seal();
+        $chained = fn () => LogConnection::db()->table('log_chain')->where('table_name', 'login_logs')->pluck('row_id')->map(fn ($id) => intval($id))->all();
+        $this->assertContains($early, $chained());
+        $this->assertNotContains($late, $chained());
+        // the next run: the row below the greatest id chained is sealed all the same
+        LogChain::seal(Carbon::now()->addMinutes(2));
+        $this->assertContains($late, $chained());
+        $r = $this->loginChain();
+        $this->assertSame([], $r['broken']);
+        $this->assertSame(0, $r['n_unchained']);
+    }
+
+    public function testARowNotChainedIsCounted(): void
+    {
+        // a row of 3 hours ago (older than the job seals late rows) whose entry was taken out
+        [$old] = $this->logins(1, '192.0.2.60', Carbon::now()->subHours(3));
+        LogChain::seal();
+        LogConnection::db()->table('log_chain')->where('table_name', 'login_logs')->where('row_id', $old)->delete();
+        $r = $this->loginChain();
+        $this->assertContains($old, $r['unchained']);
+        $this->assertFalse(LogChain::clean(['login_logs' => $r]));
+    }
+
+    public function testTheCheckGoesOnFromWhereItStopped(): void
+    {
+        $this->logins(5);
+        LogChain::seal();
+        // a small piece: not all read, so not "no problem"
+        $kept = LogChain::runVerify(2);
+        $this->assertFalse($kept['complete']);
+        $this->assertFalse($kept['clean']);
+        $this->assertGreaterThan(0, $kept['tables']['login_logs']['left']);
+        $this->assertTrue(LogChain::clean($kept['tables']));
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->get(admin_url('log_integrity'))->assertOk()->assertSee('data-clean="partway"', false);
+        // the next runs go on and end
+        $checked = intval($kept['tables']['login_logs']['checked']);
+        for ($i = 0; $i < 50 && !$kept['complete']; $i++) {
+            $kept = LogChain::runVerify(2000);
+        }
+        $this->assertTrue($kept['complete']);
+        $this->assertTrue($kept['clean']);
+        // the pass went on (did not start again from the first)
+        $this->assertGreaterThan($checked, intval($kept['tables']['login_logs']['checked']));
+        // and the next pass starts again
+        $this->assertSame([], array_filter((array)LogChain::verified()['tables'], fn ($r) => !$r['complete']));
+    }
+
     public function testANewKeyKeepsTheOldEntries(): void
     {
         $this->logins(2);
@@ -183,7 +239,10 @@ class LogChainTest extends FeatureTestBase
         config(['exment.log_integrity_keys' => 'k2:' . base64_encode(str_repeat('b', 32))]);
         $old = LogConnection::db()->table('log_chain')->where('table_name', 'login_logs')->where('key_id', 'k1')->count();
         $this->assertGreaterThanOrEqual(2, $old);
-        $this->assertCount($old, $this->loginChain()['broken']);
+        $r = $this->loginChain();
+        // not "changed": the old key is needed
+        $this->assertSame([], $r['broken']);
+        $this->assertSame($old, $r['n_no_key']);
     }
 
     public function testTheCopiesGoToAFileWithoutTheKey(): void

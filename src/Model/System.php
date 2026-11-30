@@ -112,6 +112,7 @@ use Cache;
  * @method static string|null|void log_ip_mode($arg = null)
  * @method static mixed log_chain_heads($arg = null)
  * @method static mixed log_chain_verified($arg = null)
+ * @method static mixed log_chain_pass($arg = null)
  * @method static bool|void log_archive_encrypt($arg = null)
  * @method static bool|void mail_log_no_body($arg = null)
  * @method static bool|void browser_log_pages($arg = null)

@@ -14,6 +14,11 @@
                 <td>{{ $verified['at'] ?? exmtrans('log_integrity.never') }}</td></tr>
         </table>
         <p class="help-block">{{ exmtrans('log_integrity.help') }}</p>
+        @if($forward === 'none')
+            <p class="help-block" data-no-copies="1">{{ exmtrans('log_integrity.no_copies') }}</p>
+        @elseif($forward === 'syslog')
+            <p class="help-block">{{ exmtrans('log_integrity.syslog_udp') }}</p>
+        @endif
     </div>
     @if($hasKey)
     <div class="box-footer">
@@ -28,10 +33,12 @@
 @if(!empty($verified['tables']))
 <div class="box box-default" id="log-integrity-result">
     <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('log_integrity.result') }}</h3>
-        @if($verified['clean'] ?? false)
-            <span class="label label-success" data-clean="1">{{ exmtrans('log_integrity.clean') }}</span>
-        @else
+        @if(!\Exceedone\Exment\Services\LogManagement\LogChain::clean($verified['tables']))
             <span class="label label-danger" data-clean="0">{{ exmtrans('log_integrity.not_clean') }}</span>
+        @elseif(!($verified['complete'] ?? false))
+            <span class="label label-warning" data-clean="partway">{{ exmtrans('log_integrity.partway', ['count' => number_format(collect($verified['tables'])->sum('left'))]) }}</span>
+        @else
+            <span class="label label-success" data-clean="1">{{ exmtrans('log_integrity.clean') }}</span>
         @endif
     </div>
     <div class="box-body table-responsive">
@@ -42,25 +49,30 @@
                 <th>{{ exmtrans('log_integrity.columns.changed') }}</th>
                 <th>{{ exmtrans('log_integrity.columns.deleted') }}</th>
                 <th>{{ exmtrans('log_integrity.columns.broken') }}</th>
+                <th>{{ exmtrans('log_integrity.columns.no_key') }}</th>
+                <th>{{ exmtrans('log_integrity.columns.unchained') }}</th>
                 <th>{{ exmtrans('log_integrity.columns.cut_end') }}</th>
-                <th>{{ exmtrans('log_integrity.columns.unsealed') }}</th>
+                <th>{{ exmtrans('log_integrity.columns.left') }}</th>
                 <th>{{ exmtrans('log_integrity.columns.ids') }}</th>
             </tr></thead>
             <tbody>
             @foreach($verified['tables'] as $table => $r)
                 <tr data-table="{{ $table }}">
                     <td>{{ exmtrans('log_management.types.' . (\Exceedone\Exment\Services\LogManagement\LogChain::tables()[$table]['type'] ?? $table)) }}</td>
-                    <td>{{ number_format($r['checked']) }}</td>
-                    <td>{{ number_format($r['changed']) }}</td>
-                    <td>{{ number_format($r['deleted']) }}</td>
-                    <td>{{ number_format($r['broken']) }}</td>
-                    <td>{{ $r['cut_end'] ? exmtrans('log_integrity.yes') : '-' }}</td>
-                    <td>{{ number_format($r['unsealed']) }}</td>
-                    <td>{{ implode(', ', $r['ids'] ?? []) }}</td>
+                    <td>{{ number_format($r['checked'] ?? 0) }}</td>
+                    <td>{{ number_format($r['n_changed'] ?? 0) }}</td>
+                    <td>{{ number_format($r['n_deleted'] ?? 0) }}</td>
+                    <td>{{ number_format($r['n_broken'] ?? 0) }}</td>
+                    <td data-no-key-rows="{{ $r['n_no_key'] ?? 0 }}">{{ number_format($r['n_no_key'] ?? 0) }}</td>
+                    <td data-unchained="{{ $r['n_unchained'] ?? 0 }}">{{ number_format($r['n_unchained'] ?? 0) }}</td>
+                    <td>{{ ($r['cut_end'] ?? false) ? exmtrans('log_integrity.yes') : '-' }}</td>
+                    <td>{{ ($r['complete'] ?? false) ? '-' : number_format($r['left'] ?? 0) }}</td>
+                    <td>{{ implode(', ', array_slice(array_unique(array_merge($r['changed'] ?? [], $r['deleted'] ?? [], $r['broken'] ?? [], $r['unchained'] ?? [])), 0, 20)) }}</td>
                 </tr>
             @endforeach
             </tbody>
         </table>
+        <p class="help-block">{{ exmtrans('log_integrity.result_help') }}</p>
     </div>
 </div>
 @endif
