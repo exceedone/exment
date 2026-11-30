@@ -57,22 +57,32 @@ class GuestPolicyTest extends FeatureTestBase
      */
     protected function guest(?Carbon $expires = null): LoginUser
     {
-        $login = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $login = $this->user(TestDefine::TESTDATA_USER_LOGINID_USER2);
         DB::table('login_users')->where('id', $login->id)->update(['user_type' => GuestPolicy::GUEST]);
         GuestProfile::query()->create([
             'login_user_id' => $login->id, 'base_user_id' => $login->base_user_id, 'expires_at' => $expires,
-            'invited_by' => LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user_id, 'company' => 'Example Co.',
+            'invited_by' => $this->user(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user_id, 'company' => 'Example Co.',
         ]);
         System::clearCache();
         System::clearRequestSession();
-        return LoginUser::findOrFail($login->id);
+        return $this->user($login->id);
+    }
+
+    /**
+     * @param int|string $id
+     */
+    protected function user($id): LoginUser
+    {
+        $user = LoginUser::query()->findOrFail($id);
+        $this->assertInstanceOf(LoginUser::class, $user);
+        return $user;
     }
 
     protected function login(LoginUser $user): LoginUser
     {
         System::clearCache();
         System::clearRequestSession();
-        $user = LoginUser::findOrFail($user->id);
+        $user = $this->user($user->id);
         $this->be($user);
         return $user;
     }
@@ -87,7 +97,7 @@ class GuestPolicyTest extends FeatureTestBase
 
     public function testAUserIsNotAGuestAndKeepsEverything(): void
     {
-        $user = $this->login(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2));
+        $user = $this->login($this->user(TestDefine::TESTDATA_USER_LOGINID_USER2));
         $this->assertFalse(GuestPolicy::is($user));
         $this->assertNull(GuestPolicy::visibleUserIds($user));
         $this->assertTrue(GuestPolicy::mayEnter($user));
@@ -102,7 +112,7 @@ class GuestPolicyTest extends FeatureTestBase
         System::clearCache();
 
         // as a user: "all users may view" lets them view all
-        $this->login(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2));
+        $this->login($this->user(TestDefine::TESTDATA_USER_LOGINID_USER2));
         $this->assertTrue(CustomTable::getEloquent($table->table_name)->hasPermission(Permission::CUSTOM_VALUE_VIEW_ALL));
 
         // as a guest: not
@@ -115,7 +125,7 @@ class GuestPolicyTest extends FeatureTestBase
             return intval($id);
         })->all();
         $this->assertNotContains(intval($guest->base_user_id), $ids);
-        $this->assertContains(intval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user_id), $ids);
+        $this->assertContains(intval($this->user(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user_id), $ids);
     }
 
     public function testAGuestHasNoSystemPermission(): void
@@ -135,7 +145,7 @@ class GuestPolicyTest extends FeatureTestBase
     public function testAGuestSeesOnlyTheUsersOfItsPlaces(): void
     {
         $guest = $this->login($this->guest());
-        $user1 = intval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user_id);
+        $user1 = intval($this->user(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user_id);
         $self = intval($guest->base_user_id);
         $users = CustomTable::getEloquent(SystemTableName::USER);
         $select = function () use ($users) {
@@ -152,7 +162,7 @@ class GuestPolicyTest extends FeatureTestBase
         $this->assertSame($expected, $select());
 
         // an application adds the members of the guest's places (a project, a room...)
-        $admin = intval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->base_user_id);
+        $admin = intval($this->user(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->base_user_id);
         GuestPolicy::visibleUsersFor('test_project', function (LoginUser $who) use ($admin) {
             return [$admin];
         });
@@ -160,14 +170,14 @@ class GuestPolicyTest extends FeatureTestBase
         $this->assertContains($admin, $select());
 
         // a user: no limit
-        $this->login(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
+        $this->login($this->user(TestDefine::TESTDATA_USER_LOGINID_USER1));
         $this->assertGreaterThan(3, count($select()));
     }
 
     public function testAGuestSeesNoSystemDashboard(): void
     {
         $this->assertGreaterThan(0, Dashboard::withoutGlobalScopes()->where('dashboard_type', DashboardType::SYSTEM)->count());
-        $this->login(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2));
+        $this->login($this->user(TestDefine::TESTDATA_USER_LOGINID_USER2));
         $this->assertGreaterThan(0, Dashboard::query()->where('dashboard_type', DashboardType::SYSTEM)->count());
         $this->login($this->guest());
         $this->assertSame(0, Dashboard::query()->where('dashboard_type', DashboardType::SYSTEM)->count());
