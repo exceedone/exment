@@ -118,6 +118,8 @@ class Define
         'guest_policy' => ['type' => 'json', 'default' => []],
         // the accounts not used (ISS00151): Services\AccountInactivity::settings
         'account_inactivity' => ['type' => 'json', 'default' => []],
+        // the night the care of the accounts not used first ran: nobody counted from before it
+        'account_inactivity_since' => ['type' => 'string', 'default' => null],
         // the periodic review of the permissions (ISS00151): Services\AccessReviews::settings
         'access_review' => ['type' => 'json', 'default' => []],
         // the menu before "Arrange in the standard order" (Services\MenuArranger), for undoing it
