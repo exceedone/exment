@@ -4585,6 +4585,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'scheduled_jobs' => 'Geplante Aufgaben',
             'sync' => 'Datensynchronisierung',
             'log_management' => 'Protokollverwaltung',
+            'log_alerts' => 'Protokollwarnungen',
             'mail_queue' => 'Fehlgeschlagene Mails und Warteschlange',
             'insights' => 'Einblicke',
             'role_group' => 'Rollengruppe',

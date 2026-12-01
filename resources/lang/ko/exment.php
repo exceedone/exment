@@ -4585,6 +4585,7 @@ IP 주소: :ip
             'scheduled_jobs' => '예약 작업',
             'sync' => '데이터 동기화',
             'log_management' => '로그 관리',
+            'log_alerts' => '로그 경고',
             'mail_queue' => '실패한 메일과 큐',
             'insights' => '인사이트',
             'role_group' => '역할 그룹',
