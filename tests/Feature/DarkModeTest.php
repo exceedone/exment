@@ -75,7 +75,7 @@ class DarkModeTest extends FeatureTestBase
                 } else {
                     $this->assertSame(1, preg_match('/body\.' . $mode . '\[class\*="skin-' . $skin . '"\]\s*\{\s*--exm-ui-accent:\s*(#[0-9a-fA-F]{3,6})/', $css, $m), "$mode $skin");
                 }
-                $this->assertGreaterThanOrEqual(4.5, $contrast($m[1], $bg[1]), "the accent of $skin on the dark ground ($mode)");
+                $this->assertGreaterThanOrEqual(4.5, $contrast(strval($m[1] ?? ''), strval($bg[1] ?? '')), "the accent of $skin on the dark ground ($mode)");
             }
         }
         // the same rules for the two modes (the stylesheet is written from one list)
