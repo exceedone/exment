@@ -40,6 +40,11 @@ class GuestController extends AdminControllerBase
             'users' => getModelName(\Exceedone\Exment\Enums\SystemTableName::USER)::query()->withoutGlobalScopes()
                 ->whereIn('id', GuestProfile::query()->pluck('base_user_id'))->get()->keyBy('id'),
             'days' => GuestInvitations::DAYS,
+            'rules' => \Exceedone\Exment\Services\Guest\GuestRules::get(),
+            'guestCount' => \Exceedone\Exment\Services\Guest\GuestRules::activeGuests(),
+            'waitingCount' => \Exceedone\Exment\Services\Guest\GuestRules::waitingInvitations(),
+            'maxGuests' => \Exceedone\Exment\Services\Guest\GuestRules::maxGuests(),
+            'userCount' => \Exceedone\Exment\Services\Guest\GuestRules::userCount(),
         ]));
         return $content;
     }
@@ -63,6 +68,27 @@ class GuestController extends AdminControllerBase
             \Log::error($e);
             admin_toastr(exmtrans('error.mailsend_failed'), 'error');
         }
+        return redirect()->to(admin_url('guests'));
+    }
+
+    /**
+     * The rules of the guests (ISS02980, part 4): the domains, how many, two factors.
+     */
+    public function rules(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        static::guard();
+        $request->validate([
+            'allowed_domains' => 'nullable|string|max:4000',
+            'denied_domains' => 'nullable|string|max:4000',
+            'max_guests' => 'nullable|integer|min:1',
+        ]);
+        \Exceedone\Exment\Services\Guest\GuestRules::save([
+            'allowed_domains' => strval($request->get('allowed_domains', '')),
+            'denied_domains' => strval($request->get('denied_domains', '')),
+            'max_guests' => $request->get('max_guests'),
+            'require_2factor' => boolval($request->get('require_2factor', false)),
+        ]);
+        admin_toastr(exmtrans('common.message.success_execute'));
         return redirect()->to(admin_url('guests'));
     }
 

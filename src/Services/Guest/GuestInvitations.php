@@ -27,6 +27,9 @@ class GuestInvitations
     /** the days a link works */
     public const DAYS = 7;
 
+    /** the days a guest may sign in when nobody chose an end date (decided: 90) */
+    public const GUEST_DAYS = 90;
+
     public static function hash(string $token): string
     {
         return hash('sha256', $token);
@@ -44,7 +47,8 @@ class GuestInvitations
         if (static::isUserMail($email)) {
             return strval(exmtrans('guest.invite.already_user'));
         }
-        return null;
+        // the domains of the rules (ISS02980, part 4)
+        return GuestRules::domainRefusal($email);
     }
 
     /**
@@ -87,6 +91,13 @@ class GuestInvitations
         }
         // the address in lower case (the same mailbox, one invitation and one user)
         $email = mb_strtolower(trim($email));
+        // how many guests at most (an invitation waiting for the same mail is replaced: not counted twice)
+        $replacing = GuestInvitation::query()->where('email', $email)->whereNull('accepted_at')->whereNull('revoked_at')
+            ->where('expires_at', '>', Carbon::now())->exists();
+        $limit = $replacing ? null : GuestRules::limitRefusal();
+        if (isset($limit)) {
+            throw new \InvalidArgumentException($limit);
+        }
         // an invitation still waiting for the same mail is replaced (its link stops working)
         GuestInvitation::query()->where('email', $email)->whereNull('accepted_at')->whereNull('revoked_at')
             ->update(['revoked_at' => Carbon::now()]);
@@ -191,7 +202,7 @@ class GuestInvitations
             GuestProfile::query()->create([
                 'login_user_id' => $login->id,
                 'base_user_id' => $user->id,
-                'expires_at' => isset($fresh->guest_until) ? $fresh->guest_until->copy()->endOfDay() : null,
+                'expires_at' => isset($fresh->guest_until) ? $fresh->guest_until->copy()->endOfDay() : Carbon::now()->addDays(static::GUEST_DAYS)->endOfDay(),
                 'invited_by' => $fresh->invited_by,
                 'company' => $fresh->company,
                 'purpose' => $fresh->purpose,

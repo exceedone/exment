@@ -17,6 +17,30 @@
     </form>
 </div>
 
+<div class="box box-default" id="guest-rules">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('guest.rules.title') }}</h3></div>
+    <form method="post" action="{{ admin_url('guests/rules') }}" class="form-horizontal">
+        <input type="hidden" name="_token" value="{{ csrf_token() }}">
+        <div class="box-body">
+            <p class="help-block" data-guest-count>{{ exmtrans('guest.rules.count', ['guests' => $guestCount, 'waiting' => $waitingCount, 'max' => $maxGuests]) }}</p>
+            <div class="form-group row"><label class="col-sm-2 control-label">{{ exmtrans('guest.rules.allowed_domains') }}</label>
+                <div class="col-sm-6"><textarea class="form-control" name="allowed_domains" rows="2" maxlength="4000">{{ implode("\n", $rules['allowed_domains']) }}</textarea>
+                    <p class="help-block">{{ exmtrans('guest.rules.allowed_domains_help') }}</p></div></div>
+            <div class="form-group row"><label class="col-sm-2 control-label">{{ exmtrans('guest.rules.denied_domains') }}</label>
+                <div class="col-sm-6"><textarea class="form-control" name="denied_domains" rows="2" maxlength="4000">{{ implode("\n", $rules['denied_domains']) }}</textarea>
+                    <p class="help-block">{{ exmtrans('guest.rules.denied_domains_help') }}</p></div></div>
+            <div class="form-group row"><label class="col-sm-2 control-label">{{ exmtrans('guest.rules.max_guests') }}</label>
+                <div class="col-sm-2"><input type="number" min="1" class="form-control" name="max_guests" value="{{ $rules['max_guests'] }}" placeholder="{{ $userCount }}"></div>
+                <div class="col-sm-6"><p class="help-block">{{ exmtrans('guest.rules.max_guests_help') }}</p></div></div>
+            <div class="form-group row"><div class="col-sm-offset-2 col-sm-8">
+                <label class="checkbox-inline"><input type="checkbox" name="require_2factor" value="1" @if($rules['require_2factor']) checked @endif> {{ exmtrans('guest.rules.require_2factor') }}</label>
+                <p class="help-block">{{ exmtrans('guest.rules.require_2factor_help') }}</p>
+            </div></div>
+        </div>
+        <div class="box-footer"><button type="submit" class="btn btn-default pull-right">{{ trans('admin.save') }}</button></div>
+    </form>
+</div>
+
 <div class="box box-default" id="guest-switch">
     <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('guest.switch.to_guest_title') }}</h3></div>
     <form method="get" action="{{ admin_url('guests/switch/to-guest') }}" class="form-horizontal">

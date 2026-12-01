@@ -114,6 +114,8 @@ class Define
         'publicform_available' => ['type' => 'boolean', 'default' => false, 'group' => 'advanced'],
         // the features an administrator turns on (Services\Features; Admin setting → Feature management)
         'features' => ['type' => 'json', 'default' => []],
+        // the rules of the guests (Services\Guest\GuestRules: domains, how many, two factors)
+        'guest_policy' => ['type' => 'json', 'default' => []],
         // the menu before "Arrange in the standard order" (Services\MenuArranger), for undoing it
         'menu_arrange_backup' => ['type' => 'json', 'default' => []],
         // maintenance mode of the site (Services\MaintenanceMode)

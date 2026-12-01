@@ -1455,6 +1455,17 @@ return [
     | SSO (shorter: Exment does not hear when the IdP stops the user), and the keys a user has at once.
     */
     'api_key_max_days' => env('EXMENT_API_KEY_MAX_DAYS', 365),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Guests: how many at most (a plan of the SaaS)
+    |--------------------------------------------------------------------------
+    |
+    | The guests are not counted as users. At most as many guests as users by default, or the
+    | number the administrators set; never more than this (null: no plan).
+    |
+    */
+    'guest_max' => env('EXMENT_GUEST_MAX', null),
     'api_key_max_days_sso' => env('EXMENT_API_KEY_MAX_DAYS_SSO', 30),
     'api_key_max_per_user' => env('EXMENT_API_KEY_MAX_PER_USER', 10),
 

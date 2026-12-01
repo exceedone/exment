@@ -88,12 +88,15 @@ class GuestSwitchController extends AdminControllerBase
         /** @var LoginUser $login */
         $login = LoginUser::query()->findOrFail(intval($request->get('login_user_id')));
         $choices = [];
-        foreach (GuestSwitches::CHOICES as $kind) {
-            $choices[$kind] = strval($request->get('choice_' . $kind, GuestSwitches::TAKE_OFF));
+        foreach (array_keys(GuestSwitches::CHOICES) as $kind) {
+            $choices[$kind] = strval($request->get('choice_' . $kind, ''));
         }
+        // the user given what is transferred: by mail address or code
+        $to = static::findUser(strval($request->get('transfer_to', '')));
         try {
             $until = $request->filled('guest_until') ? Carbon::parse(strval($request->get('guest_until')))->endOfDay() : null;
-            GuestSwitches::toGuest($login, strval($request->get('reason')), $until, $choices, $request->get('company'), static::me());
+            GuestSwitches::toGuest($login, strval($request->get('reason')), $until, $choices, $request->get('company'), static::me(),
+                isset($to) ? intval($to->base_user_id) : null);
             admin_toastr(exmtrans('guest.switch.done_to_guest'));
         } catch (\InvalidArgumentException $e) {
             admin_toastr($e->getMessage(), 'error');

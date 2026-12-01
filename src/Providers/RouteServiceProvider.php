@@ -359,6 +359,7 @@ class RouteServiceProvider extends ServiceProvider
             // the data sync (ISS00113)
             $router->get('guests', 'GuestController@index');
             $router->post('guests/invite', 'GuestController@invite');
+            $router->post('guests/rules', 'GuestController@rules');
             $router->post('guests/invitations/{id}/revoke', 'GuestController@revoke');
             $router->post('guests/{id}/end', 'GuestController@end');
             $router->get('guests/switch/to-guest', 'GuestSwitchController@toGuestForm');
