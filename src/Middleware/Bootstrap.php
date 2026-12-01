@@ -31,6 +31,8 @@ class Bootstrap
         \Exceedone\Exment\Services\MenuOpen::applyLayout();
         // the dark mode (ISS00357): the class of <body>
         \Exceedone\Exment\Services\DarkMode::applyLayout();
+        // one set of icons (ISS00357): the class of <body>
+        \Exceedone\Exment\Services\IconSet::applyLayout();
 
         return $next($request);
     }
@@ -131,6 +133,12 @@ class Bootstrap
             if (\Exceedone\Exment\Services\DarkMode::on()) {
                 static::setCssJsList([
                     'vendor/exment/css/modern-dark.css',
+                ], true, true);
+            }
+            // one set of icons (ISS00357): the Lucide icons for the names of Font Awesome
+            if (\Exceedone\Exment\Services\IconSet::on()) {
+                static::setCssJsList([
+                    \Exceedone\Exment\Services\IconSet::STYLESHEET,
                 ], true, true);
             }
         }

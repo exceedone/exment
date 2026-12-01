@@ -5646,6 +5646,8 @@ IP 地址: :ip
             'log_integrity_help' => '将操作、登录、角色组变更以及数据读写的日志用带密钥的哈希串联起来，以发现修改或删除。密钥以及日志副本的发送目标（syslog、文件）在服务器设置中指定。',
             'country_filter' => '按国家/地区限制访问',
             'country_filter_help' => '仅允许来自所选国家/地区的访问（按 IP 地址所属的国家/地区判断；国家/地区数据每天从各地区互联网注册管理机构公布的分配表重新获取）。开始使用时，请在“按国家/地区限制访问”页面选择国家/地区并开启。',
+            'icon_set' => '统一图标',
+            'icon_set_help' => '用一套图标（Lucide：线条粗细一致）绘制现代设计的图标。没有对应的图标保持不变。对整个站点有效；关闭时仍为 Font Awesome。',
             'teams_notify' => 'Teams 通知（个人聊天）',
             'teams_notify_help' => '通过 Teams 工作流（Power Automate）将通知发送到个人的 Teams 聊天。请在系统设置中设置工作流的地址。',
             'webhook_notify' => 'Webhook 通知（JSON）',

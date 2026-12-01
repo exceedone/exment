@@ -5646,6 +5646,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'log_integrity_help' => 'Nhật ký thao tác, đăng nhập, thay đổi nhóm vai trò và đọc/ghi dữ liệu được nối với nhau bằng hàm băm có khóa, để phát hiện việc sửa hoặc xóa. Khóa và nơi gửi bản sao nhật ký (syslog, tệp) được đặt trong cấu hình máy chủ.',
             'country_filter' => 'Giới hạn truy cập theo quốc gia',
             'country_filter_help' => 'Chỉ cho phép truy cập từ các quốc gia đã chọn (xác định theo quốc gia của địa chỉ IP; dữ liệu quốc gia được tải lại mỗi ngày từ bảng phân bổ do các tổ chức đăng ký Internet khu vực công bố). Để bắt đầu, hãy chọn quốc gia trên màn hình "Giới hạn truy cập theo quốc gia" rồi bật lên.',
+            'icon_set' => 'Thống nhất biểu tượng',
+            'icon_set_help' => 'Các biểu tượng của giao diện modern được vẽ bằng một bộ (Lucide: nét cùng độ dày). Biểu tượng không có tương ứng thì giữ nguyên. Áp dụng cho toàn trang; khi tắt: Font Awesome như trước.',
             'teams_notify' => 'Thông báo Teams (chat cá nhân)',
             'teams_notify_help' => 'Gửi thông báo vào chat Teams của từng người qua quy trình Teams (Power Automate). Thiết lập địa chỉ quy trình trong cài đặt hệ thống.',
             'webhook_notify' => 'Thông báo webhook (JSON)',

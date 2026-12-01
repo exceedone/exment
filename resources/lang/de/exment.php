@@ -5646,6 +5646,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'log_integrity_help' => 'Die Protokolle zu Vorgängen, Anmeldungen, Änderungen an Rollengruppen sowie Lese- und Schreibzugriffen auf Daten werden mit einem Hash mit Schlüssel verkettet, damit Änderungen oder Löschungen erkannt werden. Der Schlüssel und das Ziel der Protokollkopien (syslog, Datei) werden in der Serverkonfiguration festgelegt.',
             'country_filter' => 'Zugriffsbeschränkung nach Land',
             'country_filter_help' => 'Nur Zugriffe aus den ausgewählten Ländern werden zugelassen (ermittelt über das Land der IP-Adresse; die Länderdaten werden täglich neu aus den Zuteilungstabellen der regionalen Internet-Registrierungsstellen geladen). Wählen Sie zum Start auf der Seite „Zugriffsbeschränkung nach Land“ die Länder aus und schalten Sie die Funktion ein.',
+            'icon_set' => 'Ein Symbolsatz',
+            'icon_set_help' => 'Die Symbole des modernen Designs werden mit einem Satz gezeichnet (Lucide: Linien gleicher Stärke). Die Symbole ohne Gegenstück bleiben wie bisher. Für die ganze Website; aus: Font Awesome wie bisher.',
             'teams_notify' => 'Teams-Benachrichtigungen (persönlicher Chat)',
             'teams_notify_help' => 'Benachrichtigungen an den Teams-Chat einer Person über einen Teams-Workflow (Power Automate). Legen Sie die Adresse des Workflows in den Systemeinstellungen fest.',
             'webhook_notify' => 'Webhook-Benachrichtigungen (JSON)',
