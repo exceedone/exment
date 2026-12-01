@@ -71,6 +71,69 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
 
 
     /**
+     * The copy of the children (options.child_copy: its id; a template names it by its suuid,
+     * options.child_copy_suuid, as an id is not the same on another site).
+     */
+    public function childCopy(): ?CustomCopy
+    {
+        $id = $this->getOption('child_copy');
+        if (!is_nullorempty($id)) {
+            /** @var CustomCopy|null $copy */
+            $copy = static::query()->find($id);
+            if (isset($copy)) {
+                return $copy;
+            }
+        }
+        $suuid = $this->getOption('child_copy_suuid');
+        if (!is_nullorempty($suuid)) {
+            /** @var CustomCopy|null $copy */
+            $copy = static::query()->where('suuid', $suuid)->first();
+            return $copy;
+        }
+        return null;
+    }
+
+    /**
+     * A template names the copy of the children by its suuid (not its id).
+     *
+     * @param array<mixed> $array
+     * @param-out array<mixed> $array
+     * @return void
+     */
+    protected static function exportReplaceJson(&$array)
+    {
+        $id = array_get($array, 'options.child_copy');
+        if (!is_nullorempty($id)) {
+            /** @var CustomCopy|null $child */
+            $child = static::query()->find($id);
+            if (isset($child)) {
+                $array['options']['child_copy_suuid'] = $child->suuid;
+            }
+            array_forget($array, 'options.child_copy');
+        }
+    }
+
+    /**
+     * The copy of the children named by its suuid: its id on this site (when it is there already;
+     * otherwise it is found by its suuid when the copy runs).
+     *
+     * @param array<string, mixed> $json
+     * @param array<string, mixed> $options
+     * @return string
+     */
+    protected static function importReplaceJson(&$json, $options = [])
+    {
+        $suuid = array_get($json, 'options.child_copy_suuid');
+        if (!is_nullorempty($suuid)) {
+            $child = static::query()->where('suuid', $suuid)->first();
+            if (isset($child)) {
+                $json['options']['child_copy'] = $child->id;
+            }
+        }
+        return \Exceedone\Exment\Enums\TemplateImportResult::SUCCESS;
+    }
+
+    /**
      * @return BelongsTo<CustomTable, $this>
      */
     public function from_custom_table(): BelongsTo
@@ -134,10 +197,8 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
                 $inputs
             );
 
-            $child_copy_id = $this->getOption('child_copy');
-            if (isset($child_copy_id)) {
-                /** @var CustomCopy $child_copy */
-                $child_copy = static::find($child_copy_id);
+            $child_copy = $this->childCopy();
+            if (isset($child_copy)) {
 
                 // get from-children values
                 $from_child_custom_values = $from_custom_value->getChildrenValues($child_copy->from_custom_table_id) ?? [];
