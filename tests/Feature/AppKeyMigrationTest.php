@@ -215,12 +215,24 @@ class AppKeyMigrationTest extends FeatureTestBase
     public function testTheCommand(): void
     {
         $this->key($this->new);
-        $this->artisan('exment:app-key', ['action' => 'status'])->assertExitCode(0);
-        $this->artisan('exment:app-key', ['action' => 'migrate', '--dry-run' => true])->assertExitCode(0);
+        $this->command('exment:app-key', ['action' => 'status'])->assertExitCode(0);
+        $this->command('exment:app-key', ['action' => 'migrate', '--dry-run' => true])->assertExitCode(0);
         // without a backup: refused
-        $this->artisan('exment:app-key', ['action' => 'migrate'])->assertExitCode(1);
+        $this->command('exment:app-key', ['action' => 'migrate'])->assertExitCode(1);
         $this->backup();
-        $this->artisan('exment:app-key', ['action' => 'migrate'])->assertExitCode(0);
-        $this->artisan('exment:app-key', ['action' => 'nothing'])->assertExitCode(1);
+        $this->command('exment:app-key', ['action' => 'migrate'])->assertExitCode(0);
+        $this->command('exment:app-key', ['action' => 'nothing'])->assertExitCode(1);
+    }
+
+    /**
+     * The artisan command, as a PendingCommand (it runs at the end of the statement).
+     *
+     * @param array<string, mixed> $parameters
+     */
+    protected function command(string $name, array $parameters = []): \Illuminate\Testing\PendingCommand
+    {
+        $command = $this->artisan($name, $parameters);
+        $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
+        return $command;
     }
 }
