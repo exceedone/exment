@@ -516,7 +516,7 @@ class FeatureManagementTest extends FeatureTestBase
             ->assertSee('data-feature-filter="new"', false)
             ->assertSee(e(exmtrans('feature.filter_on')), false);
         // each feature can be found by its name
-        $this->assertStringContainsString('data-feature-text="' . e(mb_strtolower(xceedonexmentServicesFeatures::label('studio'))), $html);
+        $this->assertStringContainsString('data-feature-text="' . e(mb_strtolower(Features::label('studio'))), $html);
         // "who": one select a row, not two radio buttons
         $this->assertMatchesRegularExpression('/<select class="form-control input-sm exm-feature-who" name="features\[studio\]\[all\]"/', $html);
         $this->assertStringNotContainsString('type="radio" name="features[studio][all]"', $html);
