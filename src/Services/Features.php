@@ -252,6 +252,7 @@ class Features
         $core[IconSet::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.icon_set',
             'description' => 'exment::exment.feature.features.icon_set_help',
+            'manual' => 'icon_set',
             'who' => false,
         ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is

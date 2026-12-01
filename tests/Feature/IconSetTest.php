@@ -100,8 +100,17 @@ class IconSetTest extends FeatureTestBase
             $this->assertStringNotContainsString('#', $url);
             $this->assertStringEndsWith('%3C/svg%3E', $url);
         }
+        $body = strval(preg_replace('/\/\*.*?\*\//s', '', $css));
+        // on screens only: printed, the icons are Font Awesome (the backgrounds are often not printed)
+        $this->assertStringStartsWith('@media screen {', trim($body));
+        $this->assertSame(1, substr_count($body, '@media screen'));
+        $this->assertStringNotContainsString('@media print', $body);
+        // the high contrast of Windows (forced colors): drawn in the color of the text there
+        $this->assertMatchesRegularExpression('/@media \(forced-colors: active\) \{[^}]*forced-color-adjust: none;\s*background-color: CanvasText;/s', $body);
+        // the note for a site with a Content-Security-Policy
+        $this->assertStringContainsString('img-src data:', $css);
         // only under the class of <body>: off, nothing changes
-        foreach (preg_split('/\}\s*/', preg_replace('/\/\*.*?\*\//s', '', $css)) ?: [] as $rule) {
+        foreach (preg_split('/\}\s*/', strval(preg_replace('/@media[^{]*\{/', '', $body))) ?: [] as $rule) {
             if (trim($rule) === '') {
                 continue;
             }
