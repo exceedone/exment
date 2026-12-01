@@ -51,7 +51,11 @@ class LogChainTest extends FeatureTestBase
         parent::tearDown();
     }
 
-    /** Login rows an hour ago (sealed: older than the minute of settling). */
+    /**
+     * Login rows an hour ago (sealed: older than the minute of settling).
+     *
+     * @return array<int, int> their ids
+     */
     protected function logins(int $times, string $ip = '192.0.2.9', ?Carbon $at = null): array
     {
         $ids = [];
@@ -64,6 +68,9 @@ class LogChainTest extends FeatureTestBase
         return $ids;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function loginChain(): array
     {
         return LogChain::verify()['login_logs'];
@@ -157,7 +164,8 @@ class LogChainTest extends FeatureTestBase
         // the old rows deleted by the retention
         $old = LoginLog::query()->where('id', '<=', $ids[1])->pluck('id')->all();
         LoginLog::query()->whereIn('id', $old)->delete();
-        LogChain::cut('login_logs', intval(max($old)));
+        $this->assertNotEmpty($old);
+        LogChain::cut('login_logs', intval(max(array_merge([0], $old))));
         $this->assertSame(1, LogConnection::db()->table('log_chain_cuts')->where('table_name', 'login_logs')->count());
         // the newer rows go on being sealed and checked from the cut
         $more = $this->logins(2);
