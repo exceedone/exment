@@ -178,7 +178,11 @@ class Backup
         if ($exitCode !== 0) {
             $progress->error('the dump of a table failed', ['table' => $table, 'exit_code' => $exitCode]);
         }
-        $progress->info('table', array_filter(['table' => $table, 'rows' => $info['rows'] ?? null, 'bytes' => $bytes], fn ($v) => $v !== null));
+        // a dump of mysqldump (*.sql): whether it was written to the end ("-- Dump completed")
+        $completed = is_string($path) && str_ends_with($path, '.sql') && is_file($path)
+            ? \Exceedone\Exment\Database\MySqlConnection::isDefinitionComplete($path)
+            : null;
+        $progress->info('table', array_filter(['table' => $table, 'rows' => $info['rows'] ?? null, 'bytes' => $bytes, 'dump_completed' => $completed], fn ($v) => $v !== null));
         $progress->advance(1, 1, $bytes);
     }
 

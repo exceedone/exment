@@ -1571,6 +1571,7 @@ return [
             'backup_error' => 'Error en la copia de seguridad.',
             'dump_failed' => 'El volcado de la base de datos no se completó (código de salida :code). :detail',
             'dump_empty' => 'El volcado de la base de datos no generó ningún archivo (:file).',
+            'dump_incomplete' => 'El volcado de la base de datos se detuvo a medias (:file no termina con "-- Dump completed"). Se cortó la conexión o mysqldump se detuvo.',
             'zip_failed' => 'No se creó el archivo de copia de seguridad.',
             'tls_hint' => 'mysqldump/mysql y el servidor de base de datos no coinciden en TLS. Primero, indique la CA del servidor de base de datos: establezca MYSQL_ATTR_SSL_CA en el .env (Exment pasará entonces --ssl-ca=/path/to/ca.pem a mysqldump/mysql automáticamente), o añada --ssl-ca=/path/to/ca.pem a EXMENT_DB_DUMP_OPTIONS / EXMENT_DB_RESTORE_OPTIONS. Solo como último recurso, desactive en el cliente la verificación del certificado del servidor: con un cliente MariaDB, ssl-verify-server-cert=0 en [client] de my.cnf (o --skip-ssl-verify-server-cert); con un cliente MySQL, --ssl-mode=REQUIRED. Así se pierde la protección contra ataques de intermediario (man-in-the-middle).',
             'restore_nothing_restored' => 'No se restauró nada: la base de datos no se modificó. :reason',
