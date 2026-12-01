@@ -135,6 +135,9 @@ class AjaxButton extends Field
             'text' => $this->confirm_text,
             'error' => $this->confirm_error,
         ];
+        // as strings of JavaScript: a " in a title or a translation never stops the script
+        $confirm = \Exceedone\Exment\Services\JsString::all($confirm);
+        $urlJs = \Exceedone\Exment\Services\JsString::of($url);
 
         $this->script = <<<SCRIPT
 
@@ -179,7 +182,7 @@ class AjaxButton extends Field
                 return new Promise(function (resolve) {
                     $.ajax({
                         type: "POST",
-                        url: "{$url}",
+                        url: {$urlJs},
                         data: send_data,
                         success:function(repsonse) {
                             button.text(button.data('default-label'));
@@ -196,17 +199,17 @@ class AjaxButton extends Field
             };
 
 
-            if(pBool("{$confirm['isConfirm']}")){
-                Exment.CommonEvent.ShowSwal("{$url}", {
-                    title: "{$confirm['title']}",
-                    text: "{$confirm['text']}",
+            if(pBool({$confirm['isConfirm']})){
+                Exment.CommonEvent.ShowSwal({$urlJs}, {
+                    title: {$confirm['title']},
+                    text: {$confirm['text']},
                     input: 'text',
                     // ShowSwal builds its own POST payload; without this the values
                     // collected via send_params never reach the server in confirm mode.
                     data: send_data,
                     preConfirmValidate: function(input){
                         if (input != "yes") {
-                            return "{$confirm['error']}";
+                            return {$confirm['error']};
                         }
             
                         return true;

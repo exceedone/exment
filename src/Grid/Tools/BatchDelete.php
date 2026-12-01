@@ -33,6 +33,8 @@ class BatchDelete extends BatchDeleteBase
             'confirm'        => trans('admin.confirm'),
             'cancel'         => trans('admin.cancel'),
         ];
+        // as strings of JavaScript: a " in a translation never stops the script
+        $trans = \Exceedone\Exment\Services\JsString::all($trans);
 
         return <<<EOT
 
@@ -40,14 +42,14 @@ $('{$this->getElementClass()}').on('click', function() {
     event.preventDefault(); 
 
     swal({
-        title: "{$trans['delete_confirm']}",
+        title: {$trans['delete_confirm']},
         type: "warning",
         showCancelButton: true,
         confirmButtonColor: "#DD6B55",
-        confirmButtonText: "{$trans['confirm']}",
+        confirmButtonText: {$trans['confirm']},
         showLoaderOnConfirm: true,
         allowOutsideClick: false,
-        cancelButtonText: "{$trans['cancel']}",
+        cancelButtonText: {$trans['cancel']},
         preConfirm: function() {
             $('.swal2-cancel').hide();
             return new Promise(function(resolve) {

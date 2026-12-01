@@ -64,27 +64,31 @@ class SwalInputButton
 
         $confirm = trans('admin.confirm');
         $cancel = trans('admin.cancel');
+        // as strings of JavaScript: a " in a title, a text or a translation never stops the script
+        $isText = $input === 'text' ? 'true' : 'false';
+        [$url, $redirectUrl, $title, $text, $input, $html, $type, $method, $confirmKeyword, $showCancelButton, $confirm, $cancel]
+            = array_map([\Exceedone\Exment\Services\JsString::class, 'of'], [$url, $redirectUrl, $title, $text, $input, $html, $type, $method, $confirmKeyword, $showCancelButton, $confirm, $cancel]);
 
         $script = <<<SCRIPT
 
         $('.btn-{$suuid}').unbind('click').click(function() {
             let select_ids = $('.column-__row_selector__').length > 0 ? $.admin.grid.selected() : null;
-            Exment.CommonEvent.ShowSwal("$url", {
-                type: "{$type}",
-                title: "{$title}",
-                text: "{$text}",
-                html: "{$html}",
-                input: "{$input}",
-                method: '{$method}',
-                confirm:"{$confirm}",
-                cancel:"{$cancel}",
-                showCancelButton: "{$showCancelButton}",
-                redirect: "{$redirectUrl}",
+            Exment.CommonEvent.ShowSwal({$url}, {
+                type: {$type},
+                title: {$title},
+                text: {$text},
+                html: {$html},
+                input: {$input},
+                method: {$method},
+                confirm: {$confirm},
+                cancel: {$cancel},
+                showCancelButton: {$showCancelButton},
+                redirect: {$redirectUrl},
                 preConfirmValidate: function(input){
-                    if('$input' != 'text'){
+                    if(!{$isText}){
                         return true;
                     }
-                    if (input != "{$confirmKeyword}") {
+                    if (input != {$confirmKeyword}) {
                         return "error";
                     } 
         
