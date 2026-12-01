@@ -7,6 +7,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\SyncConnection;
 use Exceedone\Exment\Model\SyncLink;
 use Exceedone\Exment\Model\SyncMapping;
+use Exceedone\Exment\Model\SyncReview;
 use Exceedone\Exment\Model\SyncRun;
 use Exceedone\Exment\Services\Sync\SyncConnectors;
 use Exceedone\Exment\Services\Sync\SyncEngine;
@@ -244,6 +245,41 @@ class SyncController extends AdminControllerBase
         return redirect()->to($back);
     }
 
+    /**
+     * What a person decided for the items of a mapping waiting for them (SyncReview): a candidate,
+     * a new record, or later. A decision makes the mapping read again from the start (the items of
+     * the same values are passed by the engine), so the next run writes them.
+     */
+    public function saveReviews(Request $request, string $id): \Illuminate\Http\RedirectResponse
+    {
+        static::guard();
+        /** @var SyncMapping $mapping */
+        $mapping = SyncMapping::query()->findOrFail($id);
+        $decided = 0;
+        foreach ((array) $request->get('decision', []) as $reviewId => $choice) {
+            $choice = strval($choice);
+            if ($choice === '' || $choice === 'later') {
+                continue;
+            }
+            /** @var SyncReview|null $review */
+            $review = SyncReview::query()->where('sync_mapping_id', $mapping->id)->whereNull('resolved_at')->find(intval($reviewId));
+            if (!isset($review) || !$review->allows($choice)) {
+                continue;
+            }
+            $review->decision = $choice;
+            $review->decided_user_id = static::userId();
+            $review->decided_at = Carbon::now();
+            $review->save();
+            $decided++;
+        }
+        if ($decided > 0) {
+            $mapping->cursor = null;
+            $mapping->save();
+        }
+        admin_toastr(exmtrans('sync.review.saved', ['count' => $decided]));
+        return redirect()->to(admin_urls('sync', 'mappings', $mapping->id, 'edit'));
+    }
+
     public function testConnection(string $id): \Illuminate\Http\RedirectResponse
     {
         static::guard();
@@ -309,6 +345,7 @@ class SyncController extends AdminControllerBase
             'columns' => isset($table) ? $table->custom_columns_cache->pluck('column_view_name', 'column_name')->all() : [],
             'suggested' => isset($table) ? static::suggest($fields, $table) : [],
             'remoteObject' => strval($request->get('remote_object', $mapping->remote_object)),
+            'reviews' => $mapping->exists ? SyncReview::waiting(intval($mapping->id)) : collect(),
         ]));
         return $content;
     }
