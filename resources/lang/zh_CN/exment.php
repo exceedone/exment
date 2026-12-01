@@ -6876,6 +6876,7 @@ IP 地址: :ip
         'trigger' => [
             'schedule' => '计划',
             'manual' => '手动运行',
+            'export' => '从 Exment 发送',
         ],
         'message' => [
             'already_running' => '此映射正在运行。请在结束后再运行。',
@@ -6901,6 +6902,32 @@ IP 地址: :ip
             'decided' => '已决定',
             'save' => '保存',
             'saved' => '已决定 :count 项。下次运行时写入。',
+        ],
+        'export' => [
+            'button' => '发送',
+            'button_to' => '发送到“:name”',
+            'title' => '发送到“:name”',
+            'not_possible' => '此映射无法发送。',
+            'same' => '与上次发送的相同：不发送。',
+            'twice' => '已停止：该记录已发送过，服务会再次新建。',
+            'no_id' => '服务未返回 id：无法保存关联。',
+            'help_new' => '仅试运行：尚未发送任何内容。请确认后点击“发送”。',
+            'help_again' => '已发送或已导入过：发送将更新服务中的记录（不会新建）。',
+            'send' => '发送',
+            'kind' => [
+                'created' => '新建',
+                'updated' => '更新服务中的记录',
+                'unchanged' => '无变化',
+                'skipped' => '不发送',
+                'review' => '待确认',
+            ],
+            'done' => [
+                'created' => '已发送（在服务中新建）。',
+                'updated' => '已发送（已更新服务中的记录）。',
+                'unchanged' => '无变化：未发送。',
+                'skipped' => '未发送。',
+                'review' => '已设为待确认。',
+            ],
         ],
         'oauth' => [
             'title' => '连接（OAuth）',
