@@ -616,6 +616,10 @@ class RouteServiceProvider extends ServiceProvider
             $router->post("data/{tableKey}/document_preview/{layoutUuid}", 'DocumentLayoutDataController@unsaved');
             $router->get("data/{tableKey}/{id}/document/{layoutUuid}", 'DocumentLayoutDataController@preview');
             $router->post("data/{tableKey}/{id}/document/{layoutUuid}/issue", 'DocumentLayoutDataController@issue');
+            // sending the issued documents by mail (ISS02990, S5)
+            $router->get("data/{tableKey}/{id}/document_delivery", 'DocumentDeliveryController@list');
+            $router->post("data/{tableKey}/{id}/document_delivery/{issueId}", 'DocumentDeliveryController@send')->where('issueId', '[0-9]+')->middleware('throttle:30,1');
+            $router->post("data/{tableKey}/{id}/document_delivery/{issueId}/{deliveryId}/revoke", 'DocumentDeliveryController@revoke')->where(['issueId' => '[0-9]+', 'deliveryId' => '[0-9]+']);
             $router->post("data/{tableKey}/{id}/operationClick", 'CustomValueController@operationClick');
             $router->get("data/{tableKey}/{id}/actionModal", 'CustomValueController@actionModal');
             $router->post("data/{tableKey}/{id}/actionClick", 'CustomValueController@actionClick');

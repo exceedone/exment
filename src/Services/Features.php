@@ -337,6 +337,13 @@ class Features
             'description' => 'exment::exment.feature.features.document_layout_help',
             'who' => false,
         ]);
+        // sending the issued documents by mail, with a link to a page where they are received
+        // (ISS02990, S5); off until it is turned on, and only with the layouts
+        $core[Document\DocumentDeliveries::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.document_delivery',
+            'description' => 'exment::exment.feature.features.document_delivery_help',
+            'who' => false,
+        ]);
         // the advice is about the server (php.ini, .env): a SaaS keeps it from the tenants
         // with EXMENT_FEATURES_LOCKED=tuning (ISS00428)
         $core[static::TUNING] = static::definition([

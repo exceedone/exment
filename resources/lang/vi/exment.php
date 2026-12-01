@@ -5600,6 +5600,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'api_members_help' => 'Đọc và thay đổi người dùng của tổ chức và người dùng, tổ chức của nhóm vai trò bằng API. Chỉ quản trị viên hệ thống và người có quyền quản lý nhóm vai trò. Nhóm vai trò có quyền hệ thống chỉ quản trị viên hệ thống mới thay đổi được.',
             'document_layout' => 'Bố cục chứng từ',
             'document_layout_help' => 'Tạo báo giá, hóa đơn, phiếu giao hàng, biên lai và các chứng từ khác thành PDF từ bố cục được đặt trên màn hình, không cần mẫu Excel hay PDF và không cần dịch vụ bên ngoài. Bố cục chỉ là dữ liệu (các khối cố định và các cột chúng hiển thị): không chạy mã nào. Khi tắt, không thể lưu hay thay đổi bố cục và đơn vị phát hành (dữ liệu đã lưu vẫn được giữ).',
+            'document_delivery' => 'Gửi chứng từ qua email',
+            'document_delivery_help' => 'Gửi chứng từ đã phát hành (bố cục chứng từ) qua email kèm liên kết để nhận. Người nhận xem chứng từ và tải PDF mà không cần đăng nhập; thời điểm mở và tải xuống được ghi lại. Hãy bật cả "Bố cục chứng từ".',
             'api_rate_raise' => 'Tạm thời nâng giới hạn API',
             'api_rate_raise_help' => 'Cho một người dùng hoặc API client gọi API nhiều lần hơn mỗi phút cho đến một thời điểm, khi nhập hoặc chuyển dữ liệu. Hết hạn thì quay về giới hạn cũ. Chỉ quản trị viên hệ thống dùng được.',
             'encrypted_columns' => 'Mã hóa cột',
@@ -7068,9 +7070,66 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
     ],
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
+    // sending the issued documents by mail (Services\Document\DocumentDeliveries, ISS02990)
+    'document_delivery' => [
+        'header' => 'Gửi chứng từ qua email',
+        'description' => 'Gửi chứng từ đã phát hành qua email, kèm liên kết để nhận.',
+        'menu' => 'Gửi qua email',
+        'help' => 'Người nhận nhận được liên kết, không phải PDF. Họ mở liên kết, xem chứng từ và tải PDF (không cần đăng nhập). Liên kết dùng được :days ngày; thời điểm mở và tải xuống được ghi lại.',
+        'no_issue' => 'Chưa có chứng từ nào được phát hành. Hãy phát hành từ nút "Chứng từ" trước.',
+        'to_email' => 'Địa chỉ email người nhận',
+        'to_name' => 'Tên người nhận',
+        'to_name_placeholder' => 'Để trống: người nhận trên chứng từ',
+        'cc_placeholder' => 'Địa chỉ email (bao nhiêu cũng được, cách nhau bằng dấu phẩy)',
+        'subject' => 'Tiêu đề',
+        'subject_placeholder' => 'Để trống: "Bạn đã nhận được hóa đơn từ <công ty>."',
+        'days' => 'Số ngày dùng được liên kết',
+        'send' => 'Gửi',
+        'sent' => 'Đã gửi đến :email.',
+        'sent_at' => 'Thời điểm gửi',
+        'state' => 'Trạng thái',
+        'opened' => 'Đã mở',
+        'downloaded' => 'Đã tải xuống',
+        'revoke' => 'Dừng liên kết',
+        'revoke_confirm' => 'Dừng liên kết này? Người nhận sẽ không mở được nữa.',
+        'revoked' => 'Đã dừng liên kết.',
+        'bad_email' => 'Địa chỉ email ":email" không hợp lệ.',
+        'too_many_cc' => 'CC tối đa :max địa chỉ.',
+        'to' => 'Gửi đến',
+        'from' => 'Gửi từ',
+        'open' => 'Mở :title',
+        'download' => 'Tải :title',
+        'received' => 'Bạn đã nhận được :title từ :issuer',
+        'until' => 'Liên kết này dùng được đến :date.',
+        'gone_title' => 'Không dùng được liên kết này',
+        'gone' => 'Liên kết đã hết hạn hoặc đã bị dừng. Vui lòng liên hệ người gửi.',
+        'mail_view_name' => 'Gửi chứng từ',
+        'mail_subject' => 'Bạn đã nhận được ${document_title} từ ${document_from}.',
+        'mail_subject_default' => 'Bạn đã nhận được :title từ :issuer.',
+        'mail_body' => 'Kính gửi ${document_to},
+
+Bạn đã nhận được ${document_title} từ ${document_from}.
+
+${document_button}
+
+Tóm tắt ${document_title}
+${document_summary}
+
+Liên kết này dùng được đến ${document_expires}. Nếu bạn không biết vì sao nhận được thư này, vui lòng xóa nó.',
+        'states' => [
+            'sent' => 'Đã gửi',
+            'opened' => 'Đã mở',
+            'downloaded' => 'Đã tải xuống',
+            'expired' => 'Hết hạn',
+            'revoked' => 'Đã dừng',
+        ],
+    ],
     'document_layout' => [
         'feature_off' => 'Bố cục chứng từ không được sử dụng. Hãy bật trong Quản lý chức năng.',
         'render' => [
+            'issue_again' => 'Chứng từ này được phát hành trước khi có chức năng gửi. Hãy phát hành lại rồi gửi.',
+            'delivery_off' => 'Chưa dùng "Gửi chứng từ qua email".',
+            'not_found' => 'Không có tệp của chứng từ đã phát hành.',
             'feature_off' => 'Bố cục chứng từ không được sử dụng.',
             'denied' => 'Bạn không có quyền xem dữ liệu này.',
             'denied_issue' => 'Bạn không có quyền sửa dữ liệu này nên không thể phát hành (vẫn xem trước được).',

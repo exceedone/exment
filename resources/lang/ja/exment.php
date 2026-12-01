@@ -5642,6 +5642,8 @@ IPアドレス: :ip
             'api_members_help' => 'API で、組織に所属するユーザーと、役割グループのユーザー・組織を読み書きできます。使えるのは、システム管理者と、役割グループの管理の権限がある人だけです。システムの権限を持つ役割グループは、システム管理者だけが変えられます。',
             'document_layout' => '帳票のレイアウト',
             'document_layout_help' => '見積書・請求書・納品書・領収書などを、Excel や PDF のひな形も外のサービスも使わずに、画面でレイアウトを決めて PDF にします。レイアウトは、決まったブロックと列の当てはめだけのデータで、コードは動きません。使わないにすると、レイアウトと発行元は保存も変更もできなくなります（保存したものは消えません）。',
+            'document_delivery' => '帳票をメールで送る',
+            'document_delivery_help' => '発行した帳票（帳票のレイアウト）を、受けとりのリンクでメールで送ります。相手はログインせずに帳票を見て PDF をダウンロードし、開いた・ダウンロードした日時が残ります。「帳票のレイアウト」も使う設定にしてください。',
             'api_rate_raise' => 'API の上限の一時的な引き上げ',
             'api_rate_raise_help' => 'ユーザーか API のクライアントに、期限つきで、API を 1 分に呼べる回数を増やします。データの取り込みや乗り換えのときに使います。期限が来ると元の回数に戻ります。システム管理者だけが使えます。',
             'encrypted_columns' => '列の暗号化',
@@ -7096,9 +7098,66 @@ IPアドレス: :ip
         ],
     ],
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
+    // sending the issued documents by mail (Services\Document\DocumentDeliveries, ISS02990)
+    'document_delivery' => [
+        'header' => '帳票をメールで送る',
+        'description' => '発行した帳票を、受けとりのリンクでメールで送ります。',
+        'menu' => 'メールで送る',
+        'help' => '相手には PDF ではなく、受けとりのリンクを送ります。相手はリンクを開いて帳票を見て、PDF をダウンロードします（ログインは要りません）。リンクは :days 日のあいだ使え、開いた・ダウンロードした日時が残ります。',
+        'no_issue' => 'まだ発行した帳票がありません。先に「帳票」のボタンから発行してください。',
+        'to_email' => '送り先のメールアドレス',
+        'to_name' => '送り先の名前',
+        'to_name_placeholder' => '空なら帳票の宛名',
+        'cc_placeholder' => 'メールアドレス（いくつでも、カンマ区切り）',
+        'subject' => '件名',
+        'subject_placeholder' => '空なら「〈会社名〉 より請求書が届いています。」の形',
+        'days' => 'リンクを使える日数',
+        'send' => '送る',
+        'sent' => ':email に送りました。',
+        'sent_at' => '送った日時',
+        'state' => '状態',
+        'opened' => '開いた',
+        'downloaded' => 'ダウンロード',
+        'revoke' => 'リンクを止める',
+        'revoke_confirm' => 'このリンクを止めますか？相手は開けなくなります。',
+        'revoked' => 'リンクを止めました。',
+        'bad_email' => 'メールアドレス「:email」が正しくありません。',
+        'too_many_cc' => 'CC は :max 件までです。',
+        'to' => '送付先',
+        'from' => '送付元',
+        'open' => ':titleを開く',
+        'download' => ':titleをダウンロード',
+        'received' => ':issuer より:titleが届いています',
+        'until' => 'このリンクは :date まで使えます。',
+        'gone_title' => 'このリンクは使えません',
+        'gone' => '期限が切れたか、止められたリンクです。送った方に問い合わせてください。',
+        'mail_view_name' => '帳票の送付',
+        'mail_subject' => '${document_from} より${document_title}が届いています。',
+        'mail_subject_default' => ':issuer より:titleが届いています。',
+        'mail_body' => '${document_to}
+
+${document_from} より ${document_title} が届いています。
+
+${document_button}
+
+${document_title}の概要
+${document_summary}
+
+このリンクは ${document_expires} まで使えます。心当たりがないときは、このメールを捨ててください。',
+        'states' => [
+            'sent' => '送った',
+            'opened' => '開いた',
+            'downloaded' => 'ダウンロードした',
+            'expired' => '期限切れ',
+            'revoked' => '止めた',
+        ],
+    ],
     'document_layout' => [
         'feature_off' => '「帳票のレイアウト」を使っていません。機能の管理で使うにしてください。',
         'render' => [
+            'issue_again' => 'この帳票は、送付の仕組みより前に発行されました。もう一度発行してから送ってください。',
+            'delivery_off' => '「帳票をメールで送る」を使っていません。',
+            'not_found' => '発行した帳票のファイルがありません。',
             'feature_off' => '「帳票のレイアウト」を使っていません。',
             'denied' => 'このデータを見る権限がありません。',
             'denied_issue' => 'このデータを直す権限がないので、発行できません（プレビューはできます）。',

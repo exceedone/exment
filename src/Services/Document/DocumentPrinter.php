@@ -109,6 +109,19 @@ class DocumentPrinter
     }
 
     /**
+     * The summary of a document (the mail that sends it, the page where it is received; the same
+     * checks).
+     *
+     * @return array{title: string, issuer: string, addressee: string, rows: array<int, array{label: string, value: string}>}
+     * @throws DocumentRenderException
+     */
+    public static function summary(DocumentLayout $layout, CustomValue $value): array
+    {
+        [$definition, $context] = static::prepare($layout, $value, false);
+        return DocumentRenderer::summary($definition, $context);
+    }
+
+    /**
      * @return array{0: array<mixed>, 1: DocumentContext}
      * @throws DocumentRenderException
      */

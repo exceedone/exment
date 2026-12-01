@@ -113,6 +113,67 @@ class DocumentRenderer
     }
 
     /**
+     * The summary of the document, for the mail that sends it and the page where it is received
+     * (ISS02990, S5): its title (the first title), the issuer, the addressee, and the rows of the
+     * fields blocks and of the total, as the document shows them.
+     *
+     * @param array<mixed> $definition a layout checked by DocumentLayoutSchema
+     * @return array{title: string, issuer: string, addressee: string, rows: array<int, array{label: string, value: string}>}
+     * @throws DocumentRenderException
+     */
+    public static function summary(array $definition, DocumentContext $context): array
+    {
+        $renderer = new self($definition, $context);
+        $renderer->prepareTax();
+        $issuer = $context->issuer(static::code($definition['issuer'] ?? null));
+        $summary = ['title' => '', 'issuer' => $issuer !== null ? strval($issuer->name) : '', 'addressee' => '', 'rows' => []];
+        $renderer->summarize((array)($definition['blocks'] ?? []), $summary);
+        return $summary;
+    }
+
+    /**
+     * @param array<mixed> $blocks
+     * @param array{title: string, issuer: string, addressee: string, rows: array<int, array{label: string, value: string}>} $summary
+     */
+    protected function summarize(array $blocks, array &$summary): void
+    {
+        foreach ($blocks as $block) {
+            if (!is_array($block)) {
+                continue;
+            }
+            switch (strval($block['type'] ?? '')) {
+                case 'title':
+                    if ($summary['title'] === '') {
+                        $summary['title'] = strval($block['text'] ?? '');
+                    }
+                    break;
+                case 'addressee':
+                    if ($summary['addressee'] === '') {
+                        $name = $this->format($this->resolve(strval($block['name'] ?? '')), null);
+                        $suffix = strval($block['suffix'] ?? '');
+                        $summary['addressee'] = trim($name . ($name !== '' && $suffix !== '' ? ' ' . $suffix : ''));
+                    }
+                    break;
+                case 'fields':
+                    foreach ((array)($block['items'] ?? []) as $item) {
+                        $value = $this->format($this->resolve(strval($item['value'] ?? '')), $item['format'] ?? null);
+                        if ($value !== '') {
+                            $summary['rows'][] = ['label' => strval($item['label'] ?? ''), 'value' => $value];
+                        }
+                    }
+                    break;
+                case 'total':
+                    $summary['rows'][] = ['label' => strval($block['label'] ?? ''), 'value' => $this->format($this->resolve(strval($block['value'] ?? '')), $block['format'] ?? 'yen')];
+                    break;
+                case 'two_columns':
+                    $this->summarize((array)($block['left'] ?? []), $summary);
+                    $this->summarize((array)($block['right'] ?? []), $summary);
+                    break;
+            }
+        }
+    }
+
+    /**
      * The PDF of the document.
      *
      * @param array<mixed> $definition a layout checked by DocumentLayoutSchema
