@@ -2096,15 +2096,28 @@ return [
     | presets and the documents of the sales pack use it. Only a layout whose
     | definition says "font": "cid0jp" does not. It is read only; it is made
     | into the font of TCPDF once, in storage/app/document_fonts (writable by
-    | the web server; delete its files after replacing the font under the same
-    | name). Without it (or if it cannot be read), the PDF uses the CID font
+    | the web server; a font replaced, or two of the same file name, are fonts of
+    | their own there). Without it (or if it cannot be read), the PDF uses the CID font
     | cid0jp (no font in the PDF: smaller, the letters as the viewer has them).
+    | font_files: a font of a language instead of font_file (the letters of the language may not be in
+    | it: Vietnamese needs a font with its accented letters, as Noto Sans), by
+    | EXMENT_DOCUMENT_FONT_FILE_<LANGUAGE> (EXMENT_DOCUMENT_FONT_FILE_VI, ..._ZH_CN); the language is
+    | the document's (its layout's, else APP_LOCALE), not the viewer's. A letter the font has not is logged (DocumentRenderer).
     | number_formats: the formats of the numbers of each kind of document, as
     | ['invoice' => 'INV-{YYYY}{MM}-{SEQ:4}'] (Services\Document\DocumentNumbers;
     | the kinds not here keep DocumentNumbers::DEFAULT_FORMATS).
     */
     'document_layout' => [
         'font_file' => env('EXMENT_DOCUMENT_FONT_FILE'),
+        'font_files' => [
+            'ja' => env('EXMENT_DOCUMENT_FONT_FILE_JA'),
+            'en' => env('EXMENT_DOCUMENT_FONT_FILE_EN'),
+            'vi' => env('EXMENT_DOCUMENT_FONT_FILE_VI'),
+            'de' => env('EXMENT_DOCUMENT_FONT_FILE_DE'),
+            'es' => env('EXMENT_DOCUMENT_FONT_FILE_ES'),
+            'ko' => env('EXMENT_DOCUMENT_FONT_FILE_KO'),
+            'zh_CN' => env('EXMENT_DOCUMENT_FONT_FILE_ZH_CN'),
+        ],
         'number_formats' => [],
     ],
 ];

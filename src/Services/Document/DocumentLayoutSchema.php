@@ -159,6 +159,21 @@ class DocumentLayoutSchema
         ],
     ];
 
+    /** the languages of a document (the languages of Exment) */
+    public const LOCALES = ['ja', 'en', 'vi', 'zh_CN', 'ko', 'de', 'es'];
+
+    /**
+     * The languages a layout may be written in: those of LOCALES the users of the site may choose
+     * (UserLocale::allowed; all of LOCALES when it names none of them).
+     *
+     * @return array<int, string>
+     */
+    public static function allowedLocales(): array
+    {
+        $allowed = array_values(array_intersect(self::LOCALES, \Exceedone\Exment\Services\UserLocale::allowed()));
+        return $allowed === [] ? self::LOCALES : $allowed;
+    }
+
     /**
      * The keys of the layout itself.
      *
@@ -173,6 +188,9 @@ class DocumentLayoutSchema
             'margin_mm' => ['type' => 'int', 'min' => 0, 'max' => 50],
         ]],
         'font' => ['type' => 'enum', 'values' => self::FONTS],
+        // the language of the document (its fixed words, dates and font): the same PDF whoever makes it.
+        // One of allowedLocales()
+        'locale' => ['type' => 'locale'],
         'issuer' => ['type' => 'code'],
         'file_name' => ['type' => 'file_name', 'max' => 200],
         'blocks' => ['type' => 'blocks', 'required' => true, 'min' => 1, 'max' => 100],
@@ -351,6 +369,13 @@ class DocumentLayoutSchema
             case 'enum':
                 if (!is_string($value) || !in_array($value, $rule['values'], true)) {
                     $this->error($path, 'enum', ['allowed' => implode(', ', $rule['values'])]);
+                }
+                return null;
+
+            case 'locale':
+                $allowed = static::allowedLocales();
+                if (!is_string($value) || !in_array($value, $allowed, true)) {
+                    $this->error($path, 'enum', ['allowed' => implode(', ', $allowed)]);
                 }
                 return null;
 

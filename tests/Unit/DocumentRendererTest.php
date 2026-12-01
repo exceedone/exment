@@ -390,6 +390,117 @@ class DocumentRendererTest extends UnitTestBase
         $this->assertSame($pdf->pages, substr_count($pdf->content, $label));
     }
 
+    public function testAFontOfEachLanguage(): void
+    {
+        $before = config('exment.document_layout');
+        try {
+            config(['exment.document_layout.font_file' => '/fonts/all.ttf', 'exment.document_layout.font_files' => ['vi' => '/fonts/vi.ttf', 'zh' => '/fonts/zh.ttf', 'en' => '']]);
+            $this->assertSame('/fonts/vi.ttf', \Exceedone\Exment\Services\Document\DocumentPrinter::fontFile('vi'));
+            // the language without its region
+            $this->assertSame('/fonts/zh.ttf', \Exceedone\Exment\Services\Document\DocumentPrinter::fontFile('zh_CN'));
+            // none of its own (or empty): the font of all
+            $this->assertSame('/fonts/all.ttf', \Exceedone\Exment\Services\Document\DocumentPrinter::fontFile('en'));
+            $this->assertSame('/fonts/all.ttf', \Exceedone\Exment\Services\Document\DocumentPrinter::fontFile('ja'));
+            config(['exment.document_layout.font_file' => null, 'exment.document_layout.font_files' => []]);
+            $this->assertNull(\Exceedone\Exment\Services\Document\DocumentPrinter::fontFile('ja'));
+        } finally {
+            config(['exment.document_layout' => $before]);
+        }
+    }
+
+    public function testTheLanguageOfTheDocumentNotOfTheViewer(): void
+    {
+        $before = [config('exment.locale'), app()->getLocale()];
+        try {
+            config(['exment.locale' => 'ja']);
+            // a Vietnamese user previews a Japanese document: the language of the site
+            app()->setLocale('vi');
+            $this->assertSame('ja', \Exceedone\Exment\Services\Document\DocumentPrinter::documentLocale([]));
+            // a layout with its own language
+            $this->assertSame('vi', \Exceedone\Exment\Services\Document\DocumentPrinter::documentLocale(['locale' => 'vi']));
+            $this->assertSame('ja', \Exceedone\Exment\Services\Document\DocumentPrinter::documentLocale(['locale' => '']));
+            // a value the site does not know: the site's language (never an error)
+            $this->assertSame('ja', \Exceedone\Exment\Services\Document\DocumentPrinter::documentLocale(['locale' => 'xx_<script>']));
+        } finally {
+            config(['exment.locale' => $before[0]]);
+            app()->setLocale($before[1]);
+        }
+    }
+
+    public function testTheDatesAndThePostalMarkOfTheLanguage(): void
+    {
+        $before = app()->getLocale();
+        try {
+            app()->setLocale('vi');
+            $html = DocumentRenderer::html($this->quote(), $this->context($this->quoteRecord()));
+            // no Japanese date nor postal mark in a Vietnamese document
+            $this->assertStringNotContainsString('年', $html);
+            $this->assertStringNotContainsString('〒', $html);
+            app()->setLocale('ja');
+            $html = DocumentRenderer::html($this->quote(), $this->context($this->quoteRecord()));
+            $this->assertMatchesRegularExpression('/\d{4}年\d{1,2}月\d{1,2}日/u', $html);
+            $this->assertStringContainsString('〒', $html);
+        } finally {
+            app()->setLocale($before);
+        }
+    }
+
+    public function testTwoFontsOfTheSameFileNameAreTwoFonts(): void
+    {
+        $base = sys_get_temp_dir() . '/exment_document_fonts_same_' . getmypid();
+        $dir = $base . '/made';
+        @mkdir($base . '/a', 0755, true);
+        @mkdir($base . '/b', 0755, true);
+        $source = dirname(__DIR__, 2) . '/public/font/MS_Gothic.ttf';
+        copy($source, $base . '/a/font.ttf');
+        copy($source, $base . '/b/font.ttf');
+        try {
+            $fonts = [];
+            foreach (['a', 'b'] as $folder) {
+                $pdf = DocumentRenderer::pdf(['font' => 'embedded'] + $this->quote(), $this->context($this->quoteRecord()), [
+                    'font_file' => $base . '/' . $folder . '/font.ttf',
+                    'font_dir' => $dir,
+                ]);
+                $this->assertFalse($pdf->fontFallback);
+                $fonts[] = $pdf->font;
+            }
+            // one font for each file, not the first one twice
+            $this->assertNotSame($fonts[0], $fonts[1]);
+        } finally {
+            foreach (array_merge(glob($dir . '/*') ?: [], glob($base . '/*/*') ?: []) as $file) {
+                @unlink($file);
+            }
+            foreach ([$dir, $base . '/a', $base . '/b', $base] as $folder) {
+                @rmdir($folder);
+            }
+        }
+    }
+
+    public function testTheLettersAFontHasNotAreLogged(): void
+    {
+        // a Japanese font and a Vietnamese text: the accented letters are not in it
+        $dir = sys_get_temp_dir() . '/exment_document_fonts_letters_' . getmypid() . '/';
+        @mkdir($dir, 0755, true);
+        try {
+            $name = \TCPDF_FONTS::addTTFfont(dirname(__DIR__, 2) . '/public/font/MS_Gothic.ttf', 'TrueTypeUnicode', '', 32, $dir);
+            $this->assertIsString($name);
+            $log = \Illuminate\Support\Facades\Log::spy();
+            $missing = DocumentRenderer::warnMissingLetters('<p>Thuế suất 税率 10%</p>', $dir . $name . '.php', 'quote.pdf');
+            $this->assertContains('ế', $missing);
+            $this->assertContains('ấ', $missing);
+            $this->assertNotContains('税', $missing);
+            $this->assertNotContains('T', $missing);
+            $log->shouldHaveReceived('warning')->once();
+            // all there: nothing logged
+            $this->assertSame([], DocumentRenderer::warnMissingLetters('<p>税率 10%</p>', $dir . $name . '.php'));
+        } finally {
+            foreach (glob($dir . '*') ?: [] as $file) {
+                @unlink($file);
+            }
+            @rmdir($dir);
+        }
+    }
+
     public function testTheEmbeddedFont(): void
     {
         // no font file: the CID font, and it is said

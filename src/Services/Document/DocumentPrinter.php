@@ -33,12 +33,66 @@ class DocumentPrinter
      */
     public static function pdf(DocumentLayout $layout, CustomValue $value, bool $preview = false, array $options = []): DocumentPdf
     {
-        [$definition, $context] = static::prepare($layout, $value, $preview);
-        $options += [
-            'font_file' => config('exment.document_layout.font_file'),
-            'font_dir' => storage_path('app/document_fonts'),
-        ];
-        return DocumentRenderer::pdf($definition, $context, $options);
+        return static::inLanguageOf($layout, function () use ($layout, $value, $preview, $options) {
+            [$definition, $context] = static::prepare($layout, $value, $preview);
+            $options += [
+                'font_file' => static::fontFile(static::documentLocale($definition)),
+                'font_dir' => storage_path('app/document_fonts'),
+            ];
+            return DocumentRenderer::pdf($definition, $context, $options);
+        });
+    }
+
+    /**
+     * Drawn in the language of the document: the words printed (the headers, the notes, the
+     * labels) and the long dates are of it, whoever looks at it.
+     *
+     * @template T
+     * @param \Closure(): T $draw
+     * @return T
+     */
+    protected static function inLanguageOf(DocumentLayout $layout, \Closure $draw)
+    {
+        $before = app()->getLocale();
+        app()->setLocale(static::documentLocale($layout->definitionArray()));
+        try {
+            return $draw();
+        } finally {
+            app()->setLocale($before);
+        }
+    }
+
+    /**
+     * The language of the document (not of the person who looks at it: a Japanese quote previewed
+     * by a Vietnamese user is still Japanese): the language of the layout when it has one, else the
+     * language of the site (APP_LOCALE).
+     *
+     * @param array<mixed> $definition
+     */
+    public static function documentLocale(array $definition): string
+    {
+        $locale = $definition['locale'] ?? null;
+        // a value the site does not know (a layout saved before the check, or written by hand): the site's
+        return is_string($locale) && in_array($locale, DocumentLayoutSchema::allowedLocales(), true)
+            ? $locale : \Exceedone\Exment\Model\Menu::siteLocale();
+    }
+
+    /**
+     * The font of the language the document is made in: its own (font_files, as
+     * EXMENT_DOCUMENT_FONT_FILE_VI), else the one of the language without its region (zh of zh_CN),
+     * else the font of all (font_file).
+     */
+    public static function fontFile(string $locale): ?string
+    {
+        $files = (array) config('exment.document_layout.font_files', []);
+        foreach ([$locale, strtok($locale, '_-')] as $key) {
+            $file = $files[$key] ?? null;
+            if (is_string($file) && trim($file) !== '') {
+                return trim($file);
+            }
+        }
+        $file = config('exment.document_layout.font_file');
+        return is_string($file) && trim($file) !== '' ? trim($file) : null;
     }
 
     /**
@@ -48,8 +102,10 @@ class DocumentPrinter
      */
     public static function html(DocumentLayout $layout, CustomValue $value, bool $preview = false): string
     {
-        [$definition, $context] = static::prepare($layout, $value, $preview);
-        return DocumentRenderer::html($definition, $context);
+        return static::inLanguageOf($layout, function () use ($layout, $value, $preview) {
+            [$definition, $context] = static::prepare($layout, $value, $preview);
+            return DocumentRenderer::html($definition, $context);
+        });
     }
 
     /**
