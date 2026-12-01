@@ -230,27 +230,27 @@ class AppKeyRotationTest extends FeatureTestBase
         $client = new FakeMeiliClient();
         $this->key($old);
         \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::forget();
-        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim($client, 'exment_test');
+        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim($this->asClient($client), 'exment_test');
         $marked = $client->docs['exment_test__owner']['fingerprint'];
 
         // rotated: the mark of the key before is ours, marked again with the key of now
         $this->key($new, [$old]);
         \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::forget();
-        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim($client, 'exment_test');
+        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim($this->asClient($client), 'exment_test');
         $this->assertNotSame($marked, $client->docs['exment_test__owner']['fingerprint']);
         $this->assertSame(\Exceedone\Exment\Services\Meili\MeiliIndexOwnership::fingerprint(), $client->docs['exment_test__owner']['fingerprint']);
 
         // the keys before forgotten: still ours
         $this->key($new);
         \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::forget();
-        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim($client, 'exment_test');
+        \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim($this->asClient($client), 'exment_test');
 
         // another installation's mark is never taken
         $client->docs['exment_test__owner']['fingerprint'] = str_repeat('a', 32);
         \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::forget();
         $this->expectException(\Exceedone\Exment\Exceptions\MeiliForeignIndexException::class);
         try {
-            \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim($client, 'exment_test');
+            \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim($this->asClient($client), 'exment_test');
         } finally {
             \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::forget();
         }
@@ -258,13 +258,37 @@ class AppKeyRotationTest extends FeatureTestBase
 
     public function testTheCommand(): void
     {
-        $this->artisan('exment:app-key', ['action' => 'rotate'])->assertExitCode(1);
+        $this->command('exment:app-key', ['action' => 'rotate'])->assertExitCode(1);
         $this->backup();
-        $this->artisan('exment:app-key', ['action' => 'rotate'])->assertExitCode(0);
+        $this->command('exment:app-key', ['action' => 'rotate'])->assertExitCode(0);
         AppKeyMigration::$pluginHooks = ['SomeonesPlugin' => ['state' => 'not_checked', 'class' => null]];
-        $this->artisan('exment:app-key', ['action' => 'status'])->expectsOutputToContain('SomeonesPlugin')->assertExitCode(0);
-        $this->artisan('exment:app-key', ['action' => 'forget-previous'])->assertExitCode(1);
-        $this->artisan('exment:app-key', ['action' => 'rollback'])->assertExitCode(0);
+        $this->command('exment:app-key', ['action' => 'status'])->expectsOutputToContain('SomeonesPlugin')->assertExitCode(0);
+        $this->command('exment:app-key', ['action' => 'forget-previous'])->assertExitCode(1);
+        $this->command('exment:app-key', ['action' => 'rollback'])->assertExitCode(0);
+    }
+
+    /**
+     * The artisan command, as a PendingCommand (it runs at the end of the statement).
+     *
+     * @param array<string, mixed> $parameters
+     */
+    protected function command(string $name, array $parameters = []): \Illuminate\Testing\PendingCommand
+    {
+        $command = $this->artisan($name, $parameters);
+        $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
+        return $command;
+    }
+
+    /**
+     * The fake, given where the service takes a Meilisearch client (it only calls what the fake has).
+     *
+     * @return \Meilisearch\Client
+     */
+    protected function asClient(FakeMeiliClient $client)
+    {
+        /** @var \Meilisearch\Client $as */
+        $as = $client;
+        return $as;
     }
 }
 
@@ -277,6 +301,7 @@ class FakePluginSecrets implements AppKeyMigratable
     /** @var bool a careless plugin: writes on a dry run too */
     public static $ignoreDryRun = false;
 
+    /** @return array<string, int> */
     public static function appKeySecrets(\Closure $convert, bool $dryRun): array
     {
         $counts = ['current' => 0, 'move' => 0, 'unreadable' => 0];
@@ -294,6 +319,7 @@ class FakePluginSecrets implements AppKeyMigratable
 /** A plugin whose hook fails. */
 class ThrowingPluginSecrets implements AppKeyMigratable
 {
+    /** @return array<string, int> */
     public static function appKeySecrets(\Closure $convert, bool $dryRun): array
     {
         throw new \RuntimeException('broken');
@@ -306,11 +332,20 @@ class FakeMeiliClient
     /** @var array<string, array<string, mixed>> marker index => its document */
     public $docs = [];
 
+    /**
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
     public function createIndex(string $name, array $options = []): array
     {
         return ['taskUid' => 1];
     }
 
+    /**
+     * @param int $uid
+     * @param int $timeout
+     * @return array<string, mixed>
+     */
     public function waitForTask($uid, $timeout = 0): array
     {
         return [];
@@ -324,6 +359,10 @@ class FakeMeiliClient
             {
             }
 
+            /**
+             * @param string|int $id
+             * @return array<string, mixed>
+             */
             public function getDocument($id): array
             {
                 if (!isset($this->client->docs[$this->name])) {
@@ -333,6 +372,11 @@ class FakeMeiliClient
                 return $this->client->docs[$this->name];
             }
 
+            /**
+             * @param array<int, array<string, mixed>> $docs
+             * @param string|null $key
+             * @return array<string, mixed>
+             */
             public function addDocuments(array $docs, $key = null): array
             {
                 $this->client->docs[$this->name] = $docs[0];
