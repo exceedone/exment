@@ -64,10 +64,27 @@ class CountryFilterHtaccessTest extends FeatureTestBase
         parent::tearDown();
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param array<string, mixed> $values
+     * @return array{on: bool, countries: array<int, string>, unknown: bool, ips: string, scope: string, target: string}
+     */
     protected function settings(array $values = []): array
     {
-        return $values + ['on' => true, 'countries' => ['JP'], 'unknown' => false, 'ips' => '', 'scope' => 'all', 'target' => 'htaccess'];
+        /** @var array{on: bool, countries: array<int, string>, unknown: bool, ips: string, scope: string, target: string} $settings */
+        $settings = $values + ['on' => true, 'countries' => ['JP'], 'unknown' => false, 'ips' => '', 'scope' => 'all', 'target' => 'htaccess'];
+        return $settings;
+    }
+
+    /**
+     * Runs the command now and expects it to end well.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    protected function runCommand(string $name, array $arguments = []): void
+    {
+        $command = $this->artisan($name, $arguments);
+        $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
+        $command->assertExitCode(0)->run();
     }
 
     public function testTheBlocksOfARange(): void
@@ -106,7 +123,7 @@ class CountryFilterHtaccessTest extends FeatureTestBase
         // what Apache cannot say: the section taken away, the rest kept
         foreach ([['unknown' => true], ['scope' => 'login'], ['target' => 'laravel'], ['on' => false]] as $change) {
             Htaccess::write($this->settings(), false);
-            $this->assertSame('removed', Htaccess::write($this->settings($change), false)['message'], json_encode($change));
+            $this->assertSame('removed', Htaccess::write($this->settings($change), false)['message'], strval(json_encode($change)));
             $this->assertSame(static::OTHER, file_get_contents($this->file));
         }
     }
@@ -149,7 +166,7 @@ class CountryFilterHtaccessTest extends FeatureTestBase
         CountryFilter::daily();
         $this->assertNotNull(Htaccess::current());
         // --disable takes it away
-        $this->artisan('exment:country-filter', ['--disable' => true])->assertExitCode(0);
+        $this->runCommand('exment:country-filter', ['--disable' => true]);
         System::clearCache();
         $this->assertNull(Htaccess::current());
         $this->assertSame(static::OTHER, file_get_contents($this->file));
@@ -172,7 +189,7 @@ class CountryFilterHtaccessTest extends FeatureTestBase
         config(['exment.country_filter.disabled' => false]);
         Htaccess::write(CountryFilter::settings(), false);
         config(['exment.country_filter.disabled' => true]);
-        $this->artisan('exment:country-filter')->assertExitCode(0);
+        $this->runCommand('exment:country-filter');
         $this->assertNull(Htaccess::current());
         // and on the first request PHP gets
         config(['exment.country_filter.disabled' => false]);
@@ -203,15 +220,15 @@ class CountryFilterHtaccessTest extends FeatureTestBase
         $this->assertNotNull(Htaccess::current());
         Features::save([CountryFilter::FEATURE => ['enabled' => false, 'role_groups' => null]]);
         Features::reset();
-        $this->artisan('exment:country-filter')->assertExitCode(0);
+        $this->runCommand('exment:country-filter');
         $this->assertNull(Htaccess::current());
     }
 
     public function testTheCheckAsksAppUrlAndTheBackupIsTheSites(): void
     {
         config(['app.url' => 'https://exment.example.invalid/sub']);
-        $this->assertStringStartsWith('https://exment.example.invalid/sub/', Htaccess::checkUrl());
-        $this->assertStringEndsWith('auth/login', Htaccess::checkUrl());
+        $this->assertStringStartsWith('https://exment.example.invalid/sub/', strval(Htaccess::checkUrl()));
+        $this->assertStringEndsWith('auth/login', strval(Htaccess::checkUrl()));
         $this->assertStringStartsWith(storage_path(), Htaccess::backupFile());
         $this->assertStringNotContainsString(CountryData::dir(), Htaccess::backupFile());
     }
