@@ -229,7 +229,9 @@ class CountryFilterHtaccessTest extends FeatureTestBase
         config(['app.url' => 'https://exment.example.invalid/sub']);
         $this->assertStringStartsWith('https://exment.example.invalid/sub/', strval(Htaccess::checkUrl()));
         $this->assertStringEndsWith('auth/login', strval(Htaccess::checkUrl()));
-        $this->assertStringStartsWith(storage_path(), Htaccess::backupFile());
+        /** @var non-empty-string $storage */
+        $storage = storage_path();
+        $this->assertStringStartsWith($storage, Htaccess::backupFile());
         $this->assertStringNotContainsString(CountryData::dir(), Htaccess::backupFile());
     }
 
