@@ -797,6 +797,9 @@ class ExmentServiceProvider extends ServiceProvider
 
         // maintenance mode: the planned start and end (never skipped in a maintenance)
         $schedule->command('exment:maintenance tick')->everyMinute()->withoutOverlapping(5);
+
+        // a SaaS: the sites of one server shifted by a few minutes, the same each time (off when not set)
+        \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::spread($schedule);
     }
 
     /**

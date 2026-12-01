@@ -90,6 +90,58 @@ class ScheduledJobs
     }
 
     /**
+     * The minutes the jobs of this site are shifted by (0..EXMENT_SCHEDULE_SPREAD_MINUTES): the same
+     * every time for a site (from EXMENT_SCHEDULE_SPREAD_SEED, else the URL of the site), so that
+     * the sites of one server (a SaaS) do not all start at the same second. 0 when it is not set.
+     */
+    public static function spreadMinutes(): int
+    {
+        $max = max(0, min(59, intval(config('exment.schedule_spread_minutes', 0))));
+        if ($max === 0) {
+            return 0;
+        }
+        $seed = strval(config('exment.schedule_spread_seed') ?: config('app.url') ?: config('app.name'));
+        return intval(sprintf('%u', crc32($seed)) % ($max + 1));
+    }
+
+    /**
+     * Shift the jobs of Exment at a time of the day or of the hour by spreadMinutes(): "M H * * *"
+     * and "M * * * *" (not "every 5 minutes", not the batches of the plugins, which keep their
+     * own time). A time that would pass midnight with a day set (monthly, weekly) is kept.
+     */
+    public static function spread(Schedule $schedule): void
+    {
+        $shift = static::spreadMinutes();
+        if ($shift === 0) {
+            return;
+        }
+        foreach ($schedule->events() as $event) {
+            $key = static::key($event);
+            if (!str_starts_with($key, 'exment:') || str_starts_with($key, 'exment:batch')) {
+                continue;
+            }
+            $parts = preg_split('/\s+/', trim(strval($event->expression)));
+            if (!is_array($parts) || count($parts) !== 5 || !ctype_digit($parts[0])) {
+                continue;
+            }
+            $minute = intval($parts[0]) + $shift;
+            if ($parts[1] === '*') {
+                $parts[0] = strval($minute % 60);
+            } elseif (ctype_digit($parts[1])) {
+                $hour = intval($parts[1]) + intdiv($minute, 60);
+                if ($hour > 23 && ($parts[2] !== '*' || $parts[4] !== '*')) {
+                    continue;
+                }
+                $parts[0] = strval($minute % 60);
+                $parts[1] = strval($hour % 24);
+            } else {
+                continue;
+            }
+            $event->expression = implode(' ', $parts);
+        }
+    }
+
+    /**
      * The short name of a job ("exment:schedule", "exment:batch 3").
      */
     public static function key(Event $event): string

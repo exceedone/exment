@@ -711,6 +711,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The scheduled jobs shifted per site
+    |--------------------------------------------------------------------------
+    |
+    | For a server with many sites (a SaaS): the jobs of Exment at a time of the day or of the hour
+    | start 0 to schedule_spread_minutes minutes later, the same for a site every time (from
+    | schedule_spread_seed, else APP_URL), so that the sites do not all start at once. 0: not shifted.
+    | A daily job set near midnight may so start after midnight, on the next date (a job that reads
+    | "today" then reads the next day); a monthly or weekly one is not moved past midnight.
+    |
+    */
+    'schedule_spread_minutes' => env('EXMENT_SCHEDULE_SPREAD_MINUTES', 0),
+    'schedule_spread_seed' => env('EXMENT_SCHEDULE_SPREAD_SEED'),
+
+    /*
+    |--------------------------------------------------------------------------
     | maintenance mode: the operator's file
     |--------------------------------------------------------------------------
     |
