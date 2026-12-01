@@ -186,15 +186,6 @@ SH;
         }
         $this->assertNull(BackupLog::path('../.env'));
         $this->assertNull(BackupLog::path('/etc/passwd'));
-
-        // a user who is not a system administrator gets nothing
-        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
-        $response = $this->get(admin_url('backup/log/' . $name));
-        // the page of "no permission" (the admin pages show it as a page of the site): never the file
-        $this->assertNotInstanceOf(\Symfony\Component\HttpFoundation\BinaryFileResponse::class, $response->baseResponse);
-        $this->assertStringNotContainsString('attachment', strval($response->headers->get('Content-Disposition')));
-        $this->assertStringNotContainsString('"result":"failed"', strval($response->getContent()));
-        $this->assertStringNotContainsString('[INFO] start', strval($response->getContent()));
     }
 
     public function testATableAfterTheFirstThatFailsOrStopsFailsTheBackup(): void
@@ -300,6 +291,20 @@ SH;
                 @unlink($path);
             }
         }
+    }
+
+    public function testAUserWhoIsNotASystemAdministratorGetsNoLog(): void
+    {
+        $this->backupFails('fail');
+        $name = BackupLog::list()[0]['name'];
+
+        // its own test: the user of the request is kept for the whole test. Ajax: the page of
+        // "no permission" ends the request (exit) otherwise
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
+        $response = $this->get(admin_url('backup/log/' . $name), ['X-Requested-With' => 'XMLHttpRequest']);
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertNotInstanceOf(\Symfony\Component\HttpFoundation\BinaryFileResponse::class, $response->baseResponse);
+        $this->assertStringNotContainsString('[INFO] start', strval($response->getContent()));
     }
 
     protected function backupFails(string $mode): BackupFailedException
