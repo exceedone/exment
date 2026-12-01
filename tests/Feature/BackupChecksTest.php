@@ -190,8 +190,11 @@ SH;
         // a user who is not a system administrator gets nothing
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
         $response = $this->get(admin_url('backup/log/' . $name));
-        $this->assertNotSame(200, $response->getStatusCode());
+        // the page of "no permission" (the admin pages show it as a page of the site): never the file
+        $this->assertNotInstanceOf(\Symfony\Component\HttpFoundation\BinaryFileResponse::class, $response->baseResponse);
+        $this->assertStringNotContainsString('attachment', strval($response->headers->get('Content-Disposition')));
         $this->assertStringNotContainsString('"result":"failed"', strval($response->getContent()));
+        $this->assertStringNotContainsString('[INFO] start', strval($response->getContent()));
     }
 
     public function testATableAfterTheFirstThatFailsOrStopsFailsTheBackup(): void
