@@ -248,6 +248,8 @@ class Bootstrap
         // the label of the QR scanner's way back (zxing.js). It used to be set
         // by the footer, which is gone; every admin page carries this script.
         $back_button = json_encode(exmtrans('common.back_button'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        // the cancel button of the confirm dialogs (confirm_submit.js) in the language of the user
+        $cancel_label = json_encode(strval($cancel), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
         // the words as JavaScript strings: a quote in a translation or a name must not end the string
         $delete_confirmJs = esc_js_string($delete_confirm);
@@ -255,6 +257,7 @@ class Bootstrap
         $cancelJs = esc_js_string($cancel);
         $script = <<<EOT
     window.backButton = $back_button;
+    window.exmentCancelLabel = $cancel_label;
 
     ///// delete click event
     $(document).off('click', '[data-exment-delete]').on('click', '[data-exment-delete]', {}, function(ev){
