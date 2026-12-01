@@ -194,6 +194,8 @@ class LogCatalog
                                 });
                             }
                             $deleted += LoginLog::query()->whereIn('id', $ids)->delete();
+                            // the chain goes on from here (ISS00150)
+                            LogChain::cut('login_logs', intval(max($ids)));
                         }
                     } while (count($ids) === 1000);
                     return $deleted;
@@ -237,6 +239,8 @@ class LogCatalog
                                 });
                             }
                             $deleted += PermissionChangeLog::query()->whereIn('id', $ids)->delete();
+                            // the chain goes on from here (ISS00150)
+                            LogChain::cut('permission_change_logs', intval(max($ids)));
                         }
                     } while (count($ids) === 1000);
                     return $deleted;
@@ -288,6 +292,8 @@ class LogCatalog
                                 });
                             }
                             $deleted += DataAccessLog::query()->whereIn('id', $ids)->delete();
+                            // the chain goes on from here (ISS00150)
+                            LogChain::cut('data_access_logs', intval(max($ids)));
                         }
                     } while (count($ids) === 1000);
                     return $deleted;

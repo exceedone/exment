@@ -41,6 +41,8 @@ class ScheduledJobs
         'exment:maintenance tick' => 'maintenance_tick',
         'exment:log-maintenance' => 'log_maintenance',
         'exment:log-alerts' => 'log_alerts',
+        'exment:log-seal' => 'log_seal',
+        'exment:log-verify' => 'log_verify',
         'exment:trash-purge' => 'trash_purge',
         'exment:data-archive schedule' => 'data_archive',
         'exment:audit-report' => 'audit_report',
@@ -55,6 +57,8 @@ class ScheduledJobs
     /** The feature a job is for: when it is not used, the job does nothing. */
     public const JOB_FEATURES = [
         'exment:log-alerts' => \Exceedone\Exment\Services\LogManagement\LogAlerts::FEATURE,
+        'exment:log-seal' => \Exceedone\Exment\Services\LogManagement\LogChain::FEATURE,
+        'exment:log-verify' => \Exceedone\Exment\Services\LogManagement\LogChain::FEATURE,
         'exment:safetywatch' => Features::SAFETY_CHECK,
         'exment:invoice-schedule' => \Exceedone\Exment\Services\Sales\InvoiceSchedules::FEATURE,
         'exment:guest-daily' => \Exceedone\Exment\Services\Guest\GuestPolicy::FEATURE,

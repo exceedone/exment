@@ -324,6 +324,9 @@ class RouteServiceProvider extends ServiceProvider
             // the alerts of the logs (ISS00150)
             $router->get('log_alerts', 'LogAlertController@index');
             $router->post('log_alerts/settings', 'LogAlertController@settings');
+            // the chain of the logs (ISS00150, stage 2)
+            $router->get('log_integrity', 'LogIntegrityController@index');
+            $router->post('log_integrity/verify', 'LogIntegrityController@verify');
             $router->post('log_management/setting', 'LogManagementController@postSetting');
             $router->get('log_management/logins.csv', 'LogManagementController@loginsCsv');
             $router->get('log_management/browser', 'BrowserLogController@index');

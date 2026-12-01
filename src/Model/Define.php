@@ -303,6 +303,10 @@ class Define
         'log_alerts' => ['type' => 'json', 'default' => []],
         // the end of the last hour the alerts read
         'log_alerts_until' => ['type' => 'datetime'],
+        // the chain of the logs (ISS00150, stage 2): the end of each chain, the last check
+        'log_chain_heads' => ['type' => 'json', 'default' => []],
+        'log_chain_verified' => ['type' => 'json', 'default' => []],
+        'log_chain_pass' => ['type' => 'json', 'default' => []],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'mail_log_no_body' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         // the log of the browsers (ISS02904): the pages opened too, the days kept
@@ -504,6 +508,10 @@ class Define
         'mail_queue' => [
             'uri' => 'mail_queue',
             'icon' => 'fa-envelope',
+        ],
+        'log_integrity' => [
+            'uri' => 'log_integrity',
+            'icon' => 'fa-lock',
         ],
         // the insights from the logs (ISS02964)
         'insights' => [

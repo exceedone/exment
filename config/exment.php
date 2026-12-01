@@ -1847,6 +1847,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The chain of the logs and the copies sent out (ISS00150, stage 2)
+    |--------------------------------------------------------------------------
+    |
+    | log_integrity_keys: the keys of the HMAC of the chain (not APP_KEY), "id:base64key", several
+    | with commas: the first makes the new entries, the others are kept to check the old ones (a
+    | key 32 bytes or longer: php -r "echo 'k1:'.base64_encode(random_bytes(32));"). Without a key,
+    | no chain is made. Never shown nor written in a log.
+    | log_forward: where each row sealed is also sent, out of the reach of the site: none, syslog
+    | (the server's; or a syslog server over UDP with HOST and PORT), file (PATH). Only here, on
+    | the server: no page of the site can change it (a SaaS keeps these keys from its tenants).
+    */
+    'log_integrity_keys' => env('EXMENT_LOG_INTEGRITY_KEYS', ''),
+    'log_forward' => [
+        'driver' => env('EXMENT_LOG_FORWARD_DRIVER', 'none'),
+        'host' => env('EXMENT_LOG_FORWARD_HOST', ''),
+        'port' => env('EXMENT_LOG_FORWARD_PORT', 514),
+        'path' => env('EXMENT_LOG_FORWARD_PATH', ''),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Mask targets for the operation log
     |--------------------------------------------------------------------------
     |
