@@ -33,6 +33,17 @@ class DavFolder extends Collection implements IMoveTarget, ICopyTarget
         return $this->name;
     }
 
+    public function workspaceId(): int
+    {
+        return intval($this->workspace->id);
+    }
+
+    /** The folder, or null for the top of the workspace. */
+    public function nodeId(): ?int
+    {
+        return isset($this->node) ? intval($this->node->id) : null;
+    }
+
     public function getLastModified()
     {
         $at = isset($this->node) ? $this->node->updated_at : $this->workspace->updated_at;
