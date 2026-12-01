@@ -32,7 +32,7 @@ class GeoipUpdateCommand extends Command
 
     public function handle(): int
     {
-        $ok = CountryFilter::update();
+        $ok = CountryFilter::daily();
         $this->line($ok ? 'taken' : 'not taken (or not taken here): the last data stays');
         return 0;
     }

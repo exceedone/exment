@@ -35,13 +35,21 @@ class CountryFilterCommand extends Command
     {
         if ($this->option('disable')) {
             CountryFilter::save(['on' => false]);
-            $this->info('the access by country is off');
+            // the section of .htaccess taken away too (not asked: the site may not answer now)
+            $result = \Exceedone\Exment\Services\CountryFilter\Htaccess::write(CountryFilter::settings(), false);
+            $this->info('the access by country is off' . ($result['message'] === 'removed' ? ', and its lines of .htaccess are taken away' : ''));
             return 0;
         }
         if ($this->option('update')) {
             $ok = CountryData::update();
             $this->line($ok ? 'the data of the countries was taken' : 'not taken: the last data stays');
             return $ok ? 0 : 1;
+        }
+        // turned off on the server (EXMENT_COUNTRY_FILTER_DISABLED) or the feature not used: the lines
+        // of .htaccess go now (an administrator shut out by Apache never reaches PHP to take them away)
+        if (\Exceedone\Exment\Services\CountryFilter\Htaccess::filterTurnedOff() && !is_null(\Exceedone\Exment\Services\CountryFilter\Htaccess::current())) {
+            \Exceedone\Exment\Services\CountryFilter\Htaccess::write(CountryFilter::settings(), false);
+            $this->info('the filter is off (EXMENT_COUNTRY_FILTER_DISABLED, or the feature not used): the lines of .htaccess are taken away');
         }
         $settings = CountryFilter::settings();
         $meta = CountryData::meta();

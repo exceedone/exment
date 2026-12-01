@@ -117,6 +117,7 @@ use Cache;
  * @method static mixed log_chain_pass($arg = null)
  * @method static mixed country_filter($arg = null)
  * @method static mixed country_filter_failures($arg = null)
+ * @method static mixed country_filter_htaccess($arg = null)
  * @method static mixed country_filter_told($arg = null)
  * @method static bool|void log_archive_encrypt($arg = null)
  * @method static bool|void mail_log_no_body($arg = null)

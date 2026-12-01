@@ -7902,5 +7902,24 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'no_data' => 'No hay datos de países. Mientras no los haya, la restricción de acceso por país no bloquea nada. Pulse "Volver a obtener ahora" (el servidor debe poder conectarse al exterior).',
         'failed_subject' => 'No se pudieron volver a obtener los datos de países',
         'failed_body' => 'Los datos de "Restricción de acceso por país" no se pudieron volver a obtener durante :days días seguidos. Se siguen usando los datos anteriores. Compruebe que el servidor pueda conectarse al exterior.',
+        'htaccess' => [
+            'target' => 'Dónde se aplica',
+            'targets' => [
+                'laravel' => 'Bloquear en Exment (Laravel)',
+                'htaccess' => 'Escribir también en el .htaccess de Apache',
+            ],
+            'target_help' => 'Al escribirlo en .htaccess, Apache bloquea las solicitudes antes de que se ejecute PHP, así que el servidor no se carga (Exment también lo comprueba). Solo se escriben las líneas entre "# BEGIN Exment Country Filter" y "# END Exment Country Filter" de public/.htaccess. El archivo anterior se guarda en storage y, si el sitio no responde después de escribir, se restaura. Detrás de un balanceador de carga, Apache necesita mod_remoteip. EXMENT_COUNTRY_FILTER_DISABLED=true en .env también quita estas líneas, en la próxima solicitud que llegue a PHP o en la ejecución diaria; para quitarlas de inmediato, ejecute php artisan exment:country-filter --disable o, tras activar el interruptor, php artisan exment:country-filter.',
+            'not_apache' => 'Este servidor no es Apache, así que no se puede escribir en .htaccess (Exment bloquea las solicitudes).',
+            'cannot_say' => 'Solo se puede escribir en .htaccess cuando "Dónde bloquear" es "Páginas, inicio de sesión y API" y "Permitir también las direcciones IP de país desconocido" está desactivado. Con esta configuración, solo Exment bloquea las solicitudes.',
+            'last' => 'Última escritura: :at (:lines líneas)',
+            'messages' => [
+                'written' => 'escrito',
+                'removed' => 'eliminado',
+                'same' => 'sin cambios',
+                'not_writable' => 'no se puede escribir en .htaccess (Exment bloquea las solicitudes)',
+                'not_taken' => 'el servidor no aceptó el Require de .htaccess, así que se restauró (revise AllowOverride; Exment bloquea las solicitudes)',
+                'too_many' => 'Los rangos de IP de los países permitidos son demasiados (:blocks, como máximo :max). .htaccess se lee en cada solicitud, así que no se escribe; Exment bloquea.',
+            ],
+        ],
     ],
 ];

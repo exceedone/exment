@@ -7930,5 +7930,24 @@ ${document_summary}
         'no_data' => '国のデータがありません。データがあるまで、国別のアクセス制限は何も止めません。「今すぐ取り直す」を押してください（サーバーが外へつながる必要があります）。',
         'failed_subject' => '国のデータを取り直せませんでした',
         'failed_body' => '国別のアクセス制限のデータを :days 日続けて取り直せませんでした。前のデータのまま動いています。サーバーが外へつながるかを確かめてください。',
+        'htaccess' => [
+            'target' => '反映先',
+            'targets' => [
+                'laravel' => 'Exment（Laravel）で止める',
+                'htaccess' => 'Apache の .htaccess にも書く',
+            ],
+            'target_help' => '.htaccess に書くと、Apache が PHP の前で止めるので、サーバーに負担がかかりません（Exment も重ねて確かめます）。public/.htaccess の「# BEGIN Exment Country Filter」〜「# END Exment Country Filter」の間だけを書きかえます。書く前のファイルは storage に控え、書いたあとにサイトが答えないときは元に戻します。ロードバランサーの後ろでは、Apache に mod_remoteip の設定が要ります。.env の EXMENT_COUNTRY_FILTER_DISABLED=true でも、PHP に届く次の要求か毎日の処理でこの行は消えます。すぐ消すときは php artisan exment:country-filter --disable を実行するか、スイッチを入れたあとに php artisan exment:country-filter を実行してください。',
+            'not_apache' => 'このサーバーは Apache ではないので、.htaccess には書けません（Exment で止めます）。',
+            'cannot_say' => '.htaccess に書けるのは「止める場所」が「すべて」で「国がわからない IP も通す」がオフのときだけです。今の設定では Exment だけで止めます。',
+            'last' => '最後に書いたとき：:at（:lines 行）',
+            'messages' => [
+                'written' => '書きました',
+                'removed' => '取り除きました',
+                'same' => '変わりはありません',
+                'not_writable' => '.htaccess に書きこめません（Exment で止めます）',
+                'not_taken' => 'サーバーが .htaccess の Require を受け付けなかったので、元に戻しました（AllowOverride を確かめてください。Exment で止めます）',
+                'too_many' => '許可する国の IP の範囲が多すぎます（:blocks 個、上限 :max 個）。.htaccess は毎回読まれて重くなるので書かず、Exment で止めます。',
+            ],
+        ],
     ],
 ];

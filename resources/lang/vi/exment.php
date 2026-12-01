@@ -7902,5 +7902,24 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'no_data' => 'Chưa có dữ liệu quốc gia. Khi chưa có dữ liệu, giới hạn truy cập theo quốc gia không chặn gì. Hãy nhấn "Tải lại ngay" (máy chủ cần kết nối được ra bên ngoài).',
         'failed_subject' => 'Không tải lại được dữ liệu quốc gia',
         'failed_body' => 'Không tải lại được dữ liệu của "Giới hạn truy cập theo quốc gia" trong :days ngày liên tiếp. Hệ thống vẫn đang dùng dữ liệu trước đó. Hãy kiểm tra máy chủ có kết nối được ra bên ngoài không.',
+        'htaccess' => [
+            'target' => 'Nơi áp dụng',
+            'targets' => [
+                'laravel' => 'Chặn bằng Exment (Laravel)',
+                'htaccess' => 'Ghi cả vào .htaccess của Apache',
+            ],
+            'target_help' => 'Khi ghi vào .htaccess, Apache chặn trước khi PHP chạy nên máy chủ không bị tốn tải (Exment vẫn kiểm tra thêm). Chỉ phần giữa "# BEGIN Exment Country Filter" và "# END Exment Country Filter" trong public/.htaccess được ghi lại. Tệp trước khi ghi được lưu trong storage, và nếu trang không phản hồi sau khi ghi thì tệp sẽ được khôi phục. Khi đặt sau bộ cân bằng tải, Apache cần thiết lập mod_remoteip. Đặt EXMENT_COUNTRY_FILTER_DISABLED=true trong .env cũng xóa các dòng này, ở yêu cầu tiếp theo đến PHP hoặc lần chạy hằng ngày; để xóa ngay, hãy chạy php artisan exment:country-filter --disable, hoặc sau khi bật công tắc thì chạy php artisan exment:country-filter.',
+            'not_apache' => 'Máy chủ này không phải Apache nên không thể ghi vào .htaccess (Exment sẽ chặn).',
+            'cannot_say' => 'Chỉ có thể ghi vào .htaccess khi "Phạm vi chặn" là "Tất cả: màn hình, đăng nhập và API" và "Cho phép cả địa chỉ IP không rõ quốc gia" đang tắt. Với thiết lập hiện tại, chỉ Exment chặn.',
+            'last' => 'Lần ghi gần nhất: :at (:lines dòng)',
+            'messages' => [
+                'written' => 'đã ghi',
+                'removed' => 'đã gỡ bỏ',
+                'same' => 'không có thay đổi',
+                'not_writable' => 'không thể ghi vào .htaccess (Exment sẽ chặn)',
+                'not_taken' => 'máy chủ không chấp nhận Require trong .htaccess nên đã khôi phục lại (hãy kiểm tra AllowOverride; Exment sẽ chặn)',
+                'too_many' => 'Dải IP của các quốc gia được phép quá nhiều (:blocks, tối đa :max). .htaccess được đọc ở mỗi yêu cầu nên sẽ không ghi; Exment sẽ chặn.',
+            ],
+        ],
     ],
 ];

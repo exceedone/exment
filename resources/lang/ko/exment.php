@@ -7902,5 +7902,24 @@ ${document_summary}
         'no_data' => '국가 데이터가 없습니다. 데이터가 생길 때까지 국가별 접근 제한은 아무것도 차단하지 않습니다. "지금 다시 가져오기"를 누르세요(서버가 외부에 연결할 수 있어야 합니다).',
         'failed_subject' => '국가 데이터를 다시 가져오지 못했습니다',
         'failed_body' => '"국가별 접근 제한"의 데이터를 :days일 연속으로 다시 가져오지 못했습니다. 이전 데이터로 동작하고 있습니다. 서버가 외부에 연결할 수 있는지 확인하세요.',
+        'htaccess' => [
+            'target' => '적용 위치',
+            'targets' => [
+                'laravel' => 'Exment(Laravel)에서 차단',
+                'htaccess' => 'Apache의 .htaccess에도 작성',
+            ],
+            'target_help' => '.htaccess에 작성하면 PHP보다 먼저 Apache가 차단하므로 서버에 부담이 가지 않습니다(Exment도 한 번 더 확인합니다). public/.htaccess의 \'# BEGIN Exment Country Filter\'와 \'# END Exment Country Filter\' 사이만 다시 작성합니다. 작성 전 파일은 storage에 보관하며, 작성 후 사이트가 응답하지 않으면 원래대로 되돌립니다. 로드 밸런서 뒤에서는 Apache에 mod_remoteip 설정이 필요합니다. .env의 EXMENT_COUNTRY_FILTER_DISABLED=true로도 PHP에 닿는 다음 요청이나 매일의 처리에서 이 줄이 지워집니다. 바로 지우려면 php artisan exment:country-filter --disable 을 실행하거나, 스위치를 켠 뒤 php artisan exment:country-filter 를 실행하세요.',
+            'not_apache' => '이 서버는 Apache가 아니므로 .htaccess에 작성할 수 없습니다(Exment에서 차단합니다).',
+            'cannot_say' => '.htaccess에 작성할 수 있는 것은 \'차단 범위\'가 \'화면·로그인·API 모두\'이고 \'국가를 알 수 없는 IP 주소도 허용\'이 꺼져 있을 때뿐입니다. 현재 설정에서는 Exment에서만 차단합니다.',
+            'last' => '마지막 작성: :at (:lines 줄)',
+            'messages' => [
+                'written' => '작성했습니다',
+                'removed' => '삭제했습니다',
+                'same' => '변경 사항이 없습니다',
+                'not_writable' => '.htaccess에 작성할 수 없습니다(Exment에서 차단합니다)',
+                'not_taken' => '서버가 .htaccess의 Require를 받아들이지 않아 원래대로 되돌렸습니다(AllowOverride를 확인하세요. Exment에서 차단합니다)',
+                'too_many' => '허용할 국가의 IP 범위가 너무 많습니다(:blocks 개, 상한 :max 개). .htaccess는 요청마다 읽히므로 쓰지 않고 Exment가 차단합니다.',
+            ],
+        ],
     ],
 ];

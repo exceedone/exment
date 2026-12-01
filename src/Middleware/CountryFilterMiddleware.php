@@ -21,6 +21,8 @@ class CountryFilterMiddleware
     public function handle(Request $request, \Closure $next, string $where = 'web')
     {
         try {
+            // turned off on the server: the lines of .htaccess go too
+            \Exceedone\Exment\Services\CountryFilter\Htaccess::removeWhenDisabled();
             if (!CountryFilter::active() || !CountryFilter::covers($where)) {
                 return $next($request);
             }

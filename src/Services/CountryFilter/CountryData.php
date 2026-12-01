@@ -300,6 +300,41 @@ class CountryData
     }
 
     /**
+     * The ranges of the countries given, as two addresses packed (4 bytes for IPv4, 16 for IPv6),
+     * in order (the IPv4 ones first).
+     *
+     * @param array<int, string> $countries
+     * @return \Generator<int, array{0: string, 1: string}>
+     */
+    public static function ranges(array $countries): \Generator
+    {
+        if (!static::exists()) {
+            return;
+        }
+        $handle = @fopen(static::file(), 'rb');
+        if ($handle === false) {
+            return;
+        }
+        try {
+            $head = strval(fread($handle, strlen(static::MAGIC) + 8));
+            $counts = unpack('Nv4/Nv6', substr($head, strlen(static::MAGIC)));
+            if (!is_array($counts) || substr($head, 0, strlen(static::MAGIC)) !== static::MAGIC) {
+                return;
+            }
+            foreach ([[intval($counts['v4']), 4, static::V4_SIZE], [intval($counts['v6']), 16, static::V6_SIZE]] as [$count, $width, $size]) {
+                for ($i = 0; $i < $count; $i++) {
+                    $record = strval(fread($handle, $size));
+                    if (in_array(substr($record, $width * 2, 2), $countries, true)) {
+                        yield [substr($record, 0, $width), substr($record, $width, $width)];
+                    }
+                }
+            }
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
      * The country of an address (ISO 3166, two letters), null when it is not known.
      */
     public static function country(?string $ip): ?string

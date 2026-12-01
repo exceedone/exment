@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Controllers;
 
 use Exceedone\Exment\Services\CountryFilter\CountryData;
 use Exceedone\Exment\Services\CountryFilter\CountryFilter;
+use Exceedone\Exment\Services\CountryFilter\Htaccess;
 use Exceedone\Exment\Services\IpAddress;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ class CountryFilterController extends AdminControllerBase
     public function index(Request $request, Content $content): Content
     {
         static::guard();
+        Htaccess::removeWhenDisabled();
         $settings = CountryFilter::settings();
         $meta = CountryData::meta();
         $mine = CountryFilter::country($request->ip());
@@ -60,6 +62,9 @@ class CountryFilterController extends AdminControllerBase
             'blockedToday' => CountryFilter::countToday(),
             'failures' => intval(\Exceedone\Exment\Model\System::country_filter_failures()),
             'trustsEveryProxy' => CountryFilter::trustsEveryProxy(),
+            'htaccess' => Htaccess::last(),
+            'htaccessCanSay' => Htaccess::canSay($settings),
+            'apache' => Htaccess::isApache(strval($request->server->get('SERVER_SOFTWARE', ''))),
             'inside' => CountryFilter::isInside($request->ip()),
         ]));
         return $content;
@@ -72,6 +77,7 @@ class CountryFilterController extends AdminControllerBase
             'countries' => 'array',
             'countries.*' => 'string|regex:/^[A-Za-z]{2}$/',
             'scope' => 'required|in:' . implode(',', CountryFilter::SCOPES),
+            'target' => 'nullable|in:' . implode(',', CountryFilter::TARGETS),
             'ips' => 'nullable|string|max:20000',
         ]);
         $invalid = IpAddress::invalidRules(strval($request->get('ips', '')), false);
@@ -84,7 +90,12 @@ class CountryFilterController extends AdminControllerBase
             'unknown' => boolval($request->get('unknown', false)),
             'ips' => strval($request->get('ips', '')),
             'scope' => strval($request->get('scope')),
+            'target' => strval($request->get('target') ?: 'laravel'),
         ];
+        // .htaccess: only under Apache
+        if ($values['target'] === 'htaccess' && !Htaccess::isApache(strval($request->server->get('SERVER_SOFTWARE', '')))) {
+            return back()->withInput()->withErrors(['target' => exmtrans('country_filter.htaccess.not_apache')]);
+        }
         if ($values['on'] && count($values['countries']) === 0) {
             return back()->withInput()->withErrors(['countries' => exmtrans('country_filter.no_countries')]);
         }
@@ -100,6 +111,16 @@ class CountryFilterController extends AdminControllerBase
             ])])->with('country_filter_confirm', true);
         }
         CountryFilter::save($values);
+        $settings = CountryFilter::settings();
+        if ($settings['target'] === 'htaccess' || !is_null(Htaccess::current())) {
+            $result = Htaccess::write($settings);
+            if (!$result['ok']) {
+                admin_toastr(exmtrans('country_filter.htaccess.messages.' . $result['message'], [
+                    'blocks' => number_format(intval(Htaccess::last()['blocks'] ?? 0)), 'max' => number_format(Htaccess::maxBlocks()),
+                ]), 'error');
+                return redirect()->to(admin_url('country_filter'));
+            }
+        }
         admin_toastr(exmtrans('common.message.success_execute'));
         return redirect()->to(admin_url('country_filter'));
     }

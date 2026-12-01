@@ -7931,5 +7931,24 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'no_data' => 'There is no data of the countries. Until there is, the access by country stops nothing. Press "Take it again now" (the server must be able to go out).',
         'failed_subject' => 'The data of the countries could not be taken',
         'failed_body' => 'The data of the access by country could not be taken :days days in a row. The last data is used. Check that the server can go out.',
+        'htaccess' => [
+            'target' => 'Applied in',
+            'targets' => [
+                'laravel' => 'Exment (Laravel)',
+                'htaccess' => 'Also Apache\'s .htaccess',
+            ],
+            'target_help' => 'Written in .htaccess, Apache stops the requests before PHP runs, so the server is spared (Exment still checks too). Only the lines between "# BEGIN Exment Country Filter" and "# END Exment Country Filter" of public/.htaccess are written. The file before is kept in storage, and when the site does not answer after the writing, it is put back. Behind a load balancer, Apache needs mod_remoteip. EXMENT_COUNTRY_FILTER_DISABLED=true in .env also takes these lines away, at the next request PHP gets or the daily run; to take them away at once, run php artisan exment:country-filter --disable, or, after turning the switch on, php artisan exment:country-filter.',
+            'not_apache' => 'This server is not Apache: nothing can be written in .htaccess (Exment stops the requests).',
+            'cannot_say' => '.htaccess can be written only when "Where to stop" is everything and "Let through the addresses whose country is not known" is off. With these settings, Exment alone stops the requests.',
+            'last' => 'Last written: :at (:lines lines)',
+            'messages' => [
+                'written' => 'written',
+                'removed' => 'taken away',
+                'same' => 'nothing changed',
+                'not_writable' => '.htaccess cannot be written (Exment stops the requests)',
+                'not_taken' => 'the server did not take the Require of .htaccess, so it was put back (check AllowOverride; Exment stops the requests)',
+                'too_many' => 'The ranges of the countries allowed are too many (:blocks, at most :max). .htaccess is read at every request, so it is not written; Exment stops the requests.',
+            ],
+        ],
     ],
 ];

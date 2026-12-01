@@ -31,6 +31,9 @@ class CountryFilter
 
     public const SCOPES = ['all', 'web', 'login', 'api'];
 
+    /** Where it is applied: Laravel always; Apache's .htaccess too (stage 2, Htaccess). */
+    public const TARGETS = ['laravel', 'htaccess'];
+
     /** The addresses that always pass at first: the networks of the inside (they may be taken away). */
     public const DEFAULT_IPS = "10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16\n127.0.0.0/8\n::1\nfc00::/7";
 
@@ -38,7 +41,7 @@ class CountryFilter
     public const FAILURES_TOLD = 3;
 
     /**
-     * @return array{on: bool, countries: array<int, string>, unknown: bool, ips: string, scope: string}
+     * @return array{on: bool, countries: array<int, string>, unknown: bool, ips: string, scope: string, target: string}
      */
     public static function settings(): array
     {
@@ -54,6 +57,7 @@ class CountryFilter
             'unknown' => array_key_exists('unknown', $value) ? boolval($value['unknown']) : true,
             'ips' => array_key_exists('ips', $value) ? strval($value['ips']) : static::DEFAULT_IPS,
             'scope' => in_array($value['scope'] ?? null, static::SCOPES, true) ? strval($value['scope']) : 'all',
+            'target' => in_array($value['target'] ?? null, static::TARGETS, true) ? strval($value['target']) : 'laravel',
         ];
     }
 
@@ -62,7 +66,7 @@ class CountryFilter
      */
     public static function save(array $values): void
     {
-        System::country_filter(array_intersect_key($values + static::settings(), array_flip(['on', 'countries', 'unknown', 'ips', 'scope'])));
+        System::country_filter(array_intersect_key($values + static::settings(), array_flip(['on', 'countries', 'unknown', 'ips', 'scope', 'target'])));
         System::clearCache();
     }
 
@@ -183,7 +187,21 @@ class CountryFilter
     }
 
     /**
-     * The daily job: the data taken again when the server lets Exment go out; the system
+     * The daily job: the data taken again, and the section of .htaccess written again when it is
+     * used (also when the data did not change: a section changed by hand or lost is put back).
+     */
+    public static function daily(): bool
+    {
+        $ok = static::update();
+        // written again (or, turned off on the server or the feature not used, taken away; never written then)
+        if (static::settings()['target'] === 'htaccess' || !is_null(Htaccess::current())) {
+            Htaccess::write(static::settings(), !Htaccess::filterTurnedOff());
+        }
+        return $ok;
+    }
+
+    /**
+     * The data taken again when the server lets Exment go out; the system
      * administrators told after FAILURES_TOLD failures in a row.
      */
     public static function update(): bool
