@@ -5383,6 +5383,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'api_help' => 'Ein anderes System liest die Daten und fügt sie hinzu oder aktualisiert sie.',
             'read_only' => 'Nur lesen (für Sie selbst)',
             'read_only_help' => 'Die Daten nur lesen, aus eigenen Skripten oder Tabellenkalkulationen.',
+            'dav' => 'WebDAV (Dateiserver)',
+            'dav_help' => 'Ein Passwort, um den Dateiserver aus Explorer oder Finder als Laufwerk zu öffnen (nur der Dateiserver).',
         ],
         'name_placeholder' => 'z. B. Claude Desktop (Laptop)',
         'scope_groups' => [
@@ -5562,6 +5564,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'features' => [
             'file_server' => 'Dateifreigabe',
             'file_server_help' => 'Arbeitsbereiche, Ordner, Versionen und Freigabelinks. Beim Deaktivieren werden die Dateien nicht entfernt. Erstellen Sie nach dem Aktivieren auf der Seite „Dateifreigabe“ einen Arbeitsbereich und fügen Sie Mitglieder hinzu (Arbeitsbereiche erstellen Systemadministratoren).',
+            'file_server_dav' => 'Dateiserver über WebDAV',
+            'file_server_dav_help' => 'Öffnet den Dateiserver als Netzlaufwerk aus Explorer, Finder und Office (vorerst nur Anzeigen und Herunterladen). Benutzer melden sich mit einem „WebDAV-App-Passwort“ an, das sie auf der Seite ihrer API-Schlüssel erstellen (nicht mit dem Passwort der Oberfläche).',
             'studio' => 'Studio',
             'studio_help' => 'Bildschirmliste, Erstellen von Bildschirmen und die Smartphone-App (/app).',
             'api_keys' => 'API-Schlüssel der Benutzer',

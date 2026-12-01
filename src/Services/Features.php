@@ -46,6 +46,7 @@ class Features
     public const SETTING = 'features';
 
     public const FILE_SERVER = 'file_server';
+    public const FILE_SERVER_DAV = 'file_server_dav';
     public const STUDIO = 'studio';
     public const TUNING = 'tuning';
     public const API_KEYS = 'api_keys';
@@ -138,6 +139,12 @@ class Features
                 'description' => 'exment::exment.feature.features.file_server_help',
                 'endpoints' => ['file_server'],
                 'menu' => 'file_server',
+                'manual' => 'file_server',
+            ]);
+            // the file server in WebDAV (ISS02981): off until it is turned on (a site, a tenant)
+            $core[static::FILE_SERVER_DAV] = static::definition([
+                'label' => 'exment::exment.feature.features.file_server_dav',
+                'description' => 'exment::exment.feature.features.file_server_dav_help',
                 'manual' => 'file_server',
             ]);
         }

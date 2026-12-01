@@ -5383,6 +5383,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'api_help' => 'Hệ thống khác đọc dữ liệu, thêm hoặc cập nhật dữ liệu.',
             'read_only' => 'Chỉ đọc (tự dùng)',
             'read_only_help' => 'Chỉ đọc dữ liệu, từ script hoặc bảng tính của bạn.',
+            'dav' => 'WebDAV (máy chủ tệp)',
+            'dav_help' => 'Mật khẩu để mở máy chủ tệp như một ổ đĩa từ Explorer hoặc Finder (chỉ máy chủ tệp).',
         ],
         'name_placeholder' => 'Ví dụ: Claude Desktop (máy xách tay)',
         'scope_groups' => [
@@ -5562,6 +5564,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'features' => [
             'file_server' => 'Chia sẻ tệp',
             'file_server_help' => 'Không gian làm việc, thư mục, quản lý phiên bản và liên kết chia sẻ. Tắt tính năng này không làm xóa tệp. Sau khi bật, vui lòng tạo không gian làm việc trong màn hình Chia sẻ tệp và thêm thành viên (quản trị viên hệ thống tạo không gian làm việc).',
+            'file_server_dav' => 'Máy chủ tệp qua WebDAV',
+            'file_server_dav_help' => 'Mở máy chủ tệp như ổ đĩa mạng từ Explorer, Finder và Office (hiện chỉ xem và tải xuống). Người dùng đăng nhập bằng "mật khẩu ứng dụng WebDAV" tạo trên màn hình khóa API của mình (không dùng mật khẩu màn hình).',
             'studio' => 'Studio',
             'studio_help' => 'Danh sách màn hình, tạo màn hình và ứng dụng điện thoại (/app).',
             'api_keys' => 'Khóa API của người dùng',
