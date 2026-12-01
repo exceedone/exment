@@ -279,6 +279,28 @@ class FileController extends AdminControllerBase
      * @param string $disposition "inline" or "attachment"
      * @return \Symfony\Component\HttpFoundation\Response
      */
+    /**
+     * Whether a file of a disk that signs urls is sent by php instead (?stream=1): a page that
+     * reads the file with JavaScript (fetch), e.g. the preview of an attachment. The storage is
+     * another site, and it does not let a page of this site read it (CORS), so the redirect
+     * fails there. Only up to exment.file_stream_max_bytes (a preview is small); a larger file
+     * goes to the storage as before.
+     *
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     */
+    protected static function sendsThroughHere($disk, string $path): bool
+    {
+        if (strval(request()->query('stream')) !== '1') {
+            return false;
+        }
+        $max = intval(config('exment.file_stream_max_bytes', 20 * 1024 * 1024));
+        try {
+            return $max > 0 && intval($disk->size($path)) <= $max;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     protected static function responseStream($disk, string $path, $type, string $name, string $disposition)
     {
         $headers = [
@@ -290,7 +312,7 @@ class FileController extends AdminControllerBase
             return response()->file($disk->path($path), $headers);
         }
 
-        if ($disk->providesTemporaryUrls()) {
+        if ($disk->providesTemporaryUrls() && !static::sendsThroughHere($disk, $path)) {
             return redirect()->away($disk->temporaryUrl(
                 $path,
                 now()->addMinutes(intval(config('exment.file_download_temporary_url_minutes', 15))),
