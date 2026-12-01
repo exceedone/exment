@@ -5581,6 +5581,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'studio_help' => 'Bildschirmliste, Erstellen von Bildschirmen und die Smartphone-App (/app).',
             'api_keys' => 'API-Schlüssel der Benutzer',
             'api_keys_help' => 'Mit „Alle Benutzer“ kann jeder eigene Schlüssel erstellen. Die Benutzer der ausgewählten Rollengruppen erstellen eigene API-Schlüssel. Ein Schlüssel kann nur, was der Benutzer darf, und zwar im für den Schlüssel gewählten Umfang (nur lesen, bestimmte Tabellen). Ein Schlüssel hat ein Ablaufdatum und kann auf bestimmte IP-Adressen oder ein Client-Zertifikat beschränkt werden. Ist dies deaktiviert, funktioniert kein Schlüssel (die Schlüssel bleiben erhalten).',
+            'mobile_layout' => 'Smartphones und Tablets',
+            'mobile_layout_help' => 'Mit dem modernen Design werden Bildschirme schmaler als 768px (Smartphones, hochkant gehaltene Tablets) leichter bedienbar: Die Tabellen der Datenlisten und des Dashboards werden zu Karten, Schaltflächen und Felder sind groß genug für einen Finger (44px), und das linke Menü öffnet sich über der Seite. Breitere Bildschirme bleiben unverändert.',
             'mcp' => 'MCP (Verbindung von einer KI)',
             'mcp_help' => 'Eine KI wie Claude durchsucht und liest die Daten von Exment (vorerst nur lesend). Sie meldet sich wie die API an (OAuth oder ein API-Schlüssel des Benutzers) und sieht nur, was der Benutzer sehen darf. Nur für Benutzer der ausgewählten Rollengruppen. Was die KI getan hat, steht im Vorgangsprotokoll als „MCP“.',
             'safety_check' => 'Sicherheitsabfrage',

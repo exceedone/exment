@@ -193,6 +193,12 @@ class Features
             'endpoints' => ['safety_check'],
             'manual' => 'safety_check',
         ]);
+        // phones and tablets with the modern design (Services\MobileLayout, ISS00357): off until it is turned on
+        $core[MobileLayout::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.mobile_layout',
+            'description' => 'exment::exment.feature.features.mobile_layout_help',
+            'manual' => 'mobile',
+        ]);
         // data maintenance of a table (#1829): delete the attachments of a table at once.
         // It deletes files for good, so it is off until an administrator turns it on; who may
         // use it is the permission to change the table (Permission::CUSTOM_TABLE).

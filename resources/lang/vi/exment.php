@@ -5581,6 +5581,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'studio_help' => 'Danh sách màn hình, tạo màn hình và ứng dụng điện thoại (/app).',
             'api_keys' => 'Khóa API của người dùng',
             'api_keys_help' => 'Nếu chọn "Tất cả người dùng", mọi người đều có thể tạo khóa của riêng mình. Người dùng thuộc nhóm vai trò đã chọn có thể tạo khóa API của riêng mình. Khóa chỉ có thể làm những việc người dùng được phép làm, trong phạm vi đã chọn cho khóa (chỉ đọc, một số bảng). Khóa có ngày hết hạn và có thể giới hạn theo địa chỉ IP hoặc chứng chỉ máy khách. Khi tắt tính năng này, không khóa nào hoạt động (các khóa vẫn được giữ lại).',
+            'mobile_layout' => 'Màn hình điện thoại và máy tính bảng',
+            'mobile_layout_help' => 'Với thiết kế hiện đại, màn hình hẹp hơn 768px (điện thoại, máy tính bảng dựng đứng) dễ dùng hơn: bảng của danh sách dữ liệu và bảng điều khiển hiển thị dạng thẻ, nút và ô nhập đủ lớn để chạm bằng ngón tay (44px), menu bên trái mở đè lên trang. Màn hình rộng hơn không thay đổi.',
             'mcp' => 'MCP (kết nối từ AI)',
             'mcp_help' => 'AI như Claude có thể tìm kiếm và đọc dữ liệu của Exment (hiện tại chỉ đọc). AI đăng nhập giống như API (OAuth hoặc khóa API của người dùng) và chỉ xem được những gì người dùng đó được phép xem. Chỉ người dùng thuộc nhóm vai trò đã chọn. Những gì AI đã thực hiện được ghi vào nhật ký thao tác với tên "MCP".',
             'safety_check' => 'Xác nhận an toàn',

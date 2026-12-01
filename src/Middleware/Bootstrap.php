@@ -25,6 +25,8 @@ class Bootstrap
     {
         $this->setCssJs($request, $next);
         $this->setBackButton($request);
+        // phones and tablets (ISS00357, stage 4): the class of <body>
+        \Exceedone\Exment\Services\MobileLayout::applyLayout();
         // how the left menu opens, a class of <body> (ISS02958)
         \Exceedone\Exment\Services\MenuOpen::applyLayout();
         // the dark mode (ISS00357): the class of <body>
@@ -131,6 +133,16 @@ class Bootstrap
                     'vendor/exment/css/modern-dark.css',
                 ], true, true);
             }
+        }
+
+        // phones and tablets with the modern design (ISS00357, stage 4): below 768px only, after modern.css
+        if (\Exceedone\Exment\Services\MobileLayout::on()) {
+            static::setCssJsList([
+                'vendor/exment/css/modern-mobile.css',
+            ], true, true);
+            static::setCssJsList([
+                'vendor/exment/js/mobile-layout.js',
+            ], false, true);
         }
 
         static::setCssJsList([
