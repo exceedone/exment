@@ -284,7 +284,7 @@ class AppKeyRotationTest extends FeatureTestBase
      *
      * @return \Meilisearch\Client
      */
-    protected function asClient(FakeMeiliClient $client)
+    protected function asClient(object $client)
     {
         /** @var \Meilisearch\Client $as */
         $as = $client;
