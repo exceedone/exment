@@ -504,6 +504,31 @@ class FeatureManagementTest extends FeatureTestBase
             ->assertSee('.exm-feature tr.exm-feature-changed > td:first-child', false);
     }
 
+    public function testThePageIsShortAndCanBeSearched(): void
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $page = $this->get(admin_url('feature'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
+        $html = (string) $page->getContent();
+        // a search and a filter above the tables
+        $page->assertSee('data-feature-search', false)
+            ->assertSee('data-feature-filter="on"', false)
+            ->assertSee('data-feature-filter="off"', false)
+            ->assertSee('data-feature-filter="new"', false)
+            ->assertSee(e(exmtrans('feature.filter_on')), false);
+        // each feature can be found by its name
+        $this->assertStringContainsString('data-feature-text="' . e(mb_strtolower(xceedonexmentServicesFeatures::label('studio'))), $html);
+        // "who": one select a row, not two radio buttons
+        $this->assertMatchesRegularExpression('/<select class="form-control input-sm exm-feature-who" name="features\[studio\]\[all\]"/', $html);
+        $this->assertStringNotContainsString('type="radio" name="features[studio][all]"', $html);
+        // "the system administrators can always use it": once, in the header of the column, not on each row
+        $this->assertSame(1, substr_count($html, e(exmtrans('feature.who_admin_help'))));
+        // the text of a feature is cut at two lines
+        $page->assertSee('-webkit-line-clamp: 2', false)->assertSee('data-feature-desc', false);
+        // what goes to the server is the same: "all" is 1 or 0
+        $this->assertStringContainsString('<option value="1"', $html);
+        $this->assertStringContainsString('<option value="0"', $html);
+    }
+
     public function testOnAPhoneTheRowsAreCards(): void
     {
         $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
