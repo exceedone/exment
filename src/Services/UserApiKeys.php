@@ -12,7 +12,6 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\UserApiKey;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
-use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * The API keys of the users (ISS00437). A user whom the administrators allow (the feature
@@ -245,18 +244,11 @@ class UserApiKeys
      */
     public static function parseIps(?string $text): array
     {
-        $ips = array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', (string)$text) ?: [])));
-        foreach ($ips as $ip) {
-            [$address, $mask] = array_pad(explode('/', $ip, 2), 2, null);
-            if (filter_var($address, FILTER_VALIDATE_IP) === false) {
-                throw new \InvalidArgumentException('allowed_ips');
-            }
-            $max = str_contains((string)$address, ':') ? 128 : 32;
-            if (isset($mask) && (!ctype_digit($mask) || (int)$mask > $max)) {
-                throw new \InvalidArgumentException('allowed_ips');
-            }
+        // IPv4 and IPv6, an address or a range (ISS02909)
+        if (count(IpAddress::invalidRules($text)) > 0) {
+            throw new \InvalidArgumentException('allowed_ips');
         }
-        return $ips;
+        return IpAddress::splitRules($text);
     }
 
     /**
@@ -326,6 +318,8 @@ class UserApiKeys
                     ->update(['last_refused_at' => $now, 'last_refused_reason' => $why]);
                 if ($written > 0) {
                     \Log::info('[Exment] an API key was refused: ' . $why . " (key {$key->id})");
+                    // counted for the page "Insights" (ISS02964): as written on the key, at most once a minute a key
+                    \Exceedone\Exment\Services\Insights\Insights::hit('api_key_refused', $why);
                 }
             }
             return null;
@@ -342,8 +336,8 @@ class UserApiKeys
         $key = UserApiKey::where('key_hash', static::hash($plain))->first();
         if (!isset($key)) {
             // logged, but at most once a minute an address (random keys are not a line each)
-            RateLimiter::attempt('apikey-log:' . static::siteHash() . ':' . $request->ip(), 1, function () use ($request) {
-                \Log::info('[Exment] an unknown API key was refused (from ' . $request->ip() . ')');
+            RateLimiter::attempt('apikey-log:' . static::siteHash() . ':' . IpAddress::limiterKey($request->ip()), 1, function () use ($request) {
+                \Log::info('[Exment] an unknown API key was refused (from ' . \Exceedone\Exment\Services\LogManagement\LogPrivacy::ip($request->ip()) . ')');
             }, 60);
             return $refuse('unknown');
         }
@@ -370,7 +364,7 @@ class UserApiKeys
         }
 
         $ips = $key->ipList();
-        if (count($ips) > 0 && !IpUtils::checkIp((string)$request->ip(), $ips)) {
+        if (count($ips) > 0 && !IpAddress::matches((string)$request->ip(), $ips)) {
             return $refuse('ip', $key);
         }
 
@@ -388,14 +382,98 @@ class UserApiKeys
             return $refuse('table', $key);
         }
 
-        UserApiKey::where('id', $key->id)->update([
-            'last_used_at' => Carbon::now(),
-            'last_used_ip' => substr((string)$request->ip(), 0, 64),
-            'use_count' => \DB::raw('use_count + 1'),
-        ]);
+        static::touch($key, $request);
 
         $login_user->withAccessToken(new UserApiKeyToken($key));
         return $login_user;
+    }
+
+    /**
+     * Note a use of the key: when, from where, how many times.
+     *
+     * Not an UPDATE of the key every call (a busy client writes the same row again and
+     * again): at most once in EXMENT_API_KEY_TOUCH_SECONDS a key and a cache store. The uses
+     * in between are counted in the cache and written with the next write; the pages read
+     * them with usageOf(), so they show the same as when every call writes. 0 (default): every
+     * call. Lost when the cache is emptied before they are written (see config/exment.php).
+     */
+    public static function touch(UserApiKey $key, Request $request): void
+    {
+        $now = Carbon::now();
+        // the last IP is kept as the log setting says (log_ip_mode), like the logs
+        $ip = substr((string)\Exceedone\Exment\Services\LogManagement\LogPrivacy::ip($request->ip()), 0, 64);
+        $seconds = intval(config('exment.api_key_touch_seconds', 0));
+        if ($seconds <= 0) {
+            static::writeUse($key, $now, $ip, 1);
+            return;
+        }
+
+        $base = static::useCacheKey($key);
+        try {
+            $cache = \Cache::store();
+            if ($cache->add($base . ':lock', 1, $seconds)) {
+                $pending = intval($cache->pull($base . ':count', 0));
+                $cache->forget($base . ':last');
+                static::writeUse($key, $now, $ip, 1 + $pending);
+                return;
+            }
+            // a store that does not make a missing number on increment (database) gets it here
+            $cache->add($base . ':count', 0);
+            $cache->increment($base . ':count');
+            $cache->forever($base . ':last', ['at' => $now->getTimestamp(), 'ip' => $ip]);
+        } catch (\Throwable $e) {
+            // no cache: as before
+            static::writeUse($key, $now, $ip, 1);
+        }
+    }
+
+    /**
+     * When the key was used last, from where, and how many times: the row and the uses in the
+     * cache not written yet (touch()).
+     *
+     * @return array{last_used_at: Carbon|null, last_used_ip: string|null, use_count: int}
+     */
+    public static function usageOf(UserApiKey $key): array
+    {
+        $usage = [
+            'last_used_at' => $key->last_used_at,
+            'last_used_ip' => $key->last_used_ip,
+            'use_count' => intval($key->use_count),
+        ];
+        try {
+            $cache = \Cache::store();
+            $base = static::useCacheKey($key);
+            $usage['use_count'] += intval($cache->get($base . ':count', 0));
+            $last = $cache->get($base . ':last');
+            if (is_array($last) && isset($last['at'])) {
+                $at = Carbon::createFromTimestamp(intval($last['at']))->setTimezone(Carbon::now()->getTimezone());
+                if (!isset($usage['last_used_at']) || $at->greaterThan($usage['last_used_at'])) {
+                    $usage['last_used_at'] = $at;
+                    $usage['last_used_ip'] = isset($last['ip']) ? strval($last['ip']) : $usage['last_used_ip'];
+                }
+            }
+        } catch (\Throwable $e) {
+            // the row only
+        }
+        return $usage;
+    }
+
+    protected static function useCacheKey(UserApiKey $key): string
+    {
+        return 'exment-apikey-use:' . static::siteHash() . ':' . $key->id;
+    }
+
+    protected static function writeUse(UserApiKey $key, Carbon $at, string $ip, int $count): void
+    {
+        // a record: written after the response (ISS02903)
+        $id = $key->id;
+        \Exceedone\Exment\Services\LogManagement\LogWriter::defer('the use of an API key', function () use ($id, $at, $ip, $count) {
+            UserApiKey::where('id', $id)->update([
+                'last_used_at' => $at,
+                'last_used_ip' => $ip,
+                'use_count' => \DB::raw('use_count + ' . max(1, $count)),
+            ]);
+        });
     }
 
     /**

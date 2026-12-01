@@ -279,6 +279,8 @@ class DashboardController extends AdminControllerBase
         $form->text('dashboard_view_name', exmtrans("dashboard.dashboard_view_name"))
             ->required()
             ->rules("max:40");
+        // the name in the other languages (ISS02859)
+        \Exceedone\Exment\Services\NameLocales::addEmbeds($form, exmtrans("dashboard.dashboard_view_name"));
 
         if (!System::userdashboard_available()) {
             $form->internal('dashboard_type')->default(DashboardType::SYSTEM);
@@ -648,13 +650,31 @@ class DashboardController extends AdminControllerBase
                 // a notice (a warning), not an error: nothing is broken, an update is waiting
                 admin_warning(
                     exmtrans('plugin_distribution.notice_security_subject', ['name' => $item['label']]),
-                    e(exmtrans('plugin_distribution.notice_security', ['name' => $item['label'], 'version' => $item['version']]))
-                        . ($item['note'] !== '' ? '<br>' . e($item['note']) : '') . '<br>' . $link . $only
+                    admin_html_message(e(exmtrans('plugin_distribution.notice_security', ['name' => $item['label'], 'version' => $item['version']]))
+                        . ($item['note'] !== '' ? '<br>' . e($item['note']) : '') . '<br>' . $link . $only)
+                );
+            }
+            // a formula of a total the site changed, kept by the update of the pack (the server writes the total with the tax)
+            foreach (\Exceedone\Exment\Services\FeaturePacks::notices() as $notice) {
+                if (!str_starts_with($notice, 'formula:')) {
+                    continue;
+                }
+                [$tableName, $columnName] = array_pad(explode('.', substr($notice, 8), 2), 2, '');
+                $table = \Exceedone\Exment\Model\CustomTable::getEloquent($tableName);
+                $column = isset($table) ? \Exceedone\Exment\Model\CustomColumn::getEloquent($columnName, $table) : null;
+                if (!isset($table, $column)) {
+                    continue;
+                }
+                admin_warning(
+                    exmtrans('feature.pack_formula_kept_subject'),
+                    admin_html_message(e(exmtrans('feature.pack_formula_kept', ['table' => $table->table_view_name, 'column' => $column->column_view_name]))
+                        . '<br><a href="' . e(admin_urls('column', $table->table_name, $column->id, 'edit')) . '">' . e(exmtrans('feature.pack_formula_open')) . '</a>'
+                        . $only . static::noticesKnownScript())
                 );
             }
             $features = \Exceedone\Exment\Services\PluginDistribution\AdminNotices::newFeatures();
             if (count($features) > 0) {
-                admin_info(exmtrans('plugin_distribution.notice_features_subject'), e(exmtrans('plugin_distribution.notice_features', ['names' => implode(', ', $features)])) . '<br>' . $link . $only . static::noticesKnownScript());
+                admin_info(exmtrans('plugin_distribution.notice_features_subject'), admin_html_message(e(exmtrans('plugin_distribution.notice_features', ['names' => implode(', ', $features)])) . '<br>' . $link . $only . static::noticesKnownScript()));
             }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the notices to the administrators: ' . $e->getMessage());
@@ -692,7 +712,18 @@ class DashboardController extends AdminControllerBase
         $versionCheck = \Exment::checkLatestVersion();
         if ($versionCheck === SystemVersion::HAS_NEXT) {
             list($latest, $current) = \Exment::getExmentVersion();
-            admin_info(exmtrans("system.version_old") . '(' . $latest . ')', '<a href="'. esc_html(\Exment::versionUpdateUrl()).'">'.exmtrans("system.update_guide").'</a>' . static::adminOnlyNote());
+            // admin-core 2 shows the alerts as text: the content is marked as HTML (admin_html_message()),
+            // and its values are escaped here
+            $title = exmtrans("system.version_old") . '(' . $latest . ')';
+            if (\Exment::needsManualUpdate()) {
+                // a version that "composer update" cannot reach: the steps of the manual for it
+                $content = esc_html(\Exment::getManualUpdateNotice($latest))
+                    . '<br><a href="' . esc_html(\Exment::getManualUrl(\Exment::getManualUpdatePath($latest))) . '" target="_blank" rel="noopener noreferrer">'
+                    . esc_html(exmtrans('system.version_needs_manual_link')) . '</a>';
+            } else {
+                $content = '<a href="'. esc_html(\Exment::versionUpdateUrl()).'">'.esc_html(exmtrans("system.update_guide")).'</a>';
+            }
+            admin_info($title, admin_html_message($content . static::adminOnlyNote()));
         }
     }
 

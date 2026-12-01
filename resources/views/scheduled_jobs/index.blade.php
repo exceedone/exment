@@ -34,7 +34,7 @@
         <div class="alert alert-info scheduled-jobs-no-process">{{ exmtrans('scheduled_jobs.run_unavailable.no_process') }}</div>
         @endif
         <div class="table-responsive">
-        <table class="table table-hover scheduled-jobs-table">
+        <table class="table exm-wrap table-hover scheduled-jobs-table">
             <thead>
                 <tr>
                     <th>{{ exmtrans('scheduled_jobs.column.name') }}</th>
@@ -78,7 +78,7 @@
                     </td>
                     <td class="text-right" style="white-space: nowrap;">
                         @if(is_null($row['unavailable']))
-                        <form method="post" action="{{ $runUrl }}" style="display:inline" onsubmit="return window.confirm({{ $confirm(exmtrans('scheduled_jobs.confirm_run', ['name' => $row['label']])) }});">
+                        <form method="post" action="{{ $runUrl }}" style="display:inline" data-exment-confirm="{{ exmtrans('scheduled_jobs.confirm_run', ['name' => $row['label']]) }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}">
                             <input type="hidden" name="_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="job" value="{{ $row['key'] }}">
                             <button type="submit" class="btn btn-sm btn-primary scheduled-job-run">{{ exmtrans('scheduled_jobs.run_now') }}</button>
@@ -95,7 +95,7 @@
                     <td colspan="6" style="border-top: none; padding-top: 0;">
                         <details>
                             <summary class="text-muted">{{ exmtrans('scheduled_jobs.runs_header', ['count' => $row['runs']->count()]) }}</summary>
-                            <table class="table table-condensed" style="margin-top: 8px;">
+                            <table class="table exm-wrap table-condensed" style="margin-top: 8px;">
                                 <thead>
                                     <tr>
                                         <th>{{ exmtrans('scheduled_jobs.column.started_at') }}</th>

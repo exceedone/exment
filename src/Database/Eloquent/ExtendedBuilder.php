@@ -45,22 +45,72 @@ class ExtendedBuilder extends Builder
         ]);
     }
 
+    /**
+     * A page without counting all (no total): the same records as paginate() - read the same
+     * way - and one more, to know whether there is a next page (ISS02885).
+     *
+     * @param  int|null  $perPage
+     * @param  array|string  $columns
+     * @param  string  $pageName
+     * @param  int|null  $page
+     * @return \Illuminate\Pagination\Paginator
+     */
     // @phpstan-ignore-next-line
-    protected function executeQuery($page, $perPage, $columns)
+    public function simplePaginate($perPage = null, $columns = ['*'], $pageName = 'page', $page = null)
+    {
+        $page = $page ?: Paginator::resolveCurrentPage($pageName);
+
+        // a number, as paginate() gives it (the count of the request is text)
+        $perPage = intval($perPage ?: $this->model->getPerPage());
+
+        $results = $this->executeQuery($page, $perPage, $columns, $perPage + 1);
+
+        return $this->simplePaginator($results, $perPage, $page, [
+            'path' => Paginator::resolveCurrentPath(),
+            'pageName' => $pageName,
+        ]);
+    }
+
+    /**
+     * @param int|null $limit how many from the first of the page (default: the page)
+     */
+    // @phpstan-ignore-next-line
+    protected function executeQuery($page, $perPage, $columns, ?int $limit = null)
     {
         if (isset($this->query->groups) && count($this->query->groups) > 0) {
-            return $this->forPage($page, $perPage)->get($columns);
+            return $this->forPage($page, $perPage)->limit($limit ?? $perPage)->get($columns);
         }
-        $_query = clone $this;
         $table = $this->model->getTable();
+        $this->orderByIdLast($table);
+        $_query = clone $this;
         // Inline the bindings of the cloned query (not of $this: select() above drops the "select" bindings
         // such as withCount / selectRaw / selectSub from the clone, so the bindings of $this would be shifted).
         // toRawSql() quotes every string with the connection's escaping and leaves only int/float unquoted,
         // so a string value such as '01' stays a string. Inlining it as the number 01 made
         // FIND_IN_SET(01, '01') fail and emptied the later pages (#1718).
-        $query = $_query->select($table . '.id as sid')->forPage($page, $perPage)->toBase()->toRawSql();
+        $query = $_query->select($table . '.id as sid')->forPage($page, $perPage)->limit($limit ?? $perPage)->toBase()->toRawSql();
         return $this->join(\DB::raw('(' . $query . ') s'), function ($join) use ($table) {
             $join->whereRaw($table . '.id in (s.sid)');
         })->get($columns);
+    }
+
+    /**
+     * The rows of the data are sorted by id last (ISS02977): without it, the rows with the same
+     * value of the sorted column (or all of them, when nothing is sorted) come in the order MySQL
+     * reads them, which a page and the next one do not share. Ascending, as MySQL mostly gave them
+     * (the list nobody sorted gets its order from ListOrder before this).
+     */
+    protected function orderByIdLast(string $table): void
+    {
+        if (!($this->model instanceof \Exceedone\Exment\Model\CustomValue)) {
+            return;
+        }
+        foreach ((array)($this->query->orders ?? []) as $order) {
+            $column = strval($order['column'] ?? '');
+            if (in_array(str_replace('`', '', $column), [$table . '.id', 'id'], true)) {
+                return;
+            }
+        }
+        $this->orderBy($table . '.id', 'asc');
     }
 }

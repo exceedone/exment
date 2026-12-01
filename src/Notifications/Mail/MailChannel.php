@@ -13,6 +13,12 @@ use Carbon\Carbon;
 class MailChannel
 {
     /**
+     * The values of the column send_result of the mail send log (ISS00161).
+     */
+    public const RESULT_SENT = 'sent';
+    public const RESULT_FAILED = 'failed';
+
+    /**
      * Send the given notification.
      *
      * @param  mixed  $notifiable
@@ -122,12 +128,14 @@ class MailChannel
      * Save mail template history
      *
      * @param MailMessage $mailMessage
-     * @return void
+     * @param string $result RESULT_SENT or RESULT_FAILED (ISS00161)
+     * @param string|null $error the short reason of a failure
+     * @return \Exceedone\Exment\Model\CustomValue|null the row of the send log
      */
-    protected function saveHistory(MailMessage $mailMessage)
+    public function saveHistory(MailMessage $mailMessage, string $result = self::RESULT_SENT, ?string $error = null)
     {
         if (!$mailMessage->isSetHistory()) {
-            return;
+            return null;
         }
 
         $modelname = getModelName(SystemTableName::MAIL_SEND_LOG);
@@ -150,7 +158,8 @@ class MailChannel
         );
 
         // if security mail, set body
-        if ($mailMessage->isSetHistoryBody()) {
+        // the body: unless the log management says the send log keeps no body (ISS02839)
+        if ($mailMessage->isSetHistoryBody() && \Exceedone\Exment\Services\LogManagement\LogPrivacy::mailBody()) {
             $model->setValue('mail_body', replaceBrTag($mailMessage->getBody()));
         } else {
             $model->setValue('mail_body', exmtrans('mail_template.disable_body'));
@@ -164,7 +173,15 @@ class MailChannel
             'mail_template' => $mailMessage->getMailTemplateId(),
         ]);
 
+        // the result, and why it failed (ISS00161)
+        $model->setValue('send_result', $result);
+        if (!is_nullorempty($error)) {
+            $model->setValue('send_error', $error);
+        }
+
         $model->save();
+
+        return $model;
     }
 
     /**

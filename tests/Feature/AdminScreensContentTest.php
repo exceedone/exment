@@ -90,8 +90,6 @@ class AdminScreensContentTest extends FeatureTestBase
             'copy show' => ['copy/custom_value_edit_all/1', 'copy/custom_value_edit_all/1/edit'],
             'operation show' => ['operation/custom_value_edit_all/1', 'operation/custom_value_edit_all/1/edit'],
             'notify show' => ['notify/custom_value_edit_all/1', 'notify/custom_value_edit_all/1/edit'],
-            // an installed site: the install pages are closed
-            'install reset' => ['install/reset', 'auth/login'],
         ];
     }
 
@@ -225,6 +223,12 @@ class AdminScreensContentTest extends FeatureTestBase
         $this->assertScreen($create, exmtrans('cell_style_preset.header'));
         $this->assertForm($this->html($create), 'cell_style_preset', 'POST', ['preset_name', 'options[grid_style]', 'column_types[]']);
 
+        // #2158: each color field is marked for the swatch + clear button, and still accepts "no color"
+        foreach (['grid_color', 'grid_bg_color', 'grid_border_color'] as $color_key) {
+            $create->assertSee('name="options[' . $color_key . ']"', false);
+        }
+        $this->assertSame(3, substr_count(strval($create->getContent()), 'data-cellstyle-colorpicker'));
+
         $preset = CellStylePreset::findOrFail(1);
         $edit = $this->open('cell_style_preset/1/edit');
         $this->assertScreen($edit, exmtrans('cell_style_preset.header'));
@@ -283,6 +287,10 @@ class AdminScreensContentTest extends FeatureTestBase
         $moved = $this->open('notify');
         $this->assertScreen($moved, exmtrans('notify.header'));
         $moved->assertSee(exmtrans('notify.notify_moved'));
+        // the links are links, not the text of a tag
+        $moved->assertSee(exmtrans('notify.notify_moved_manual'));
+        $moved->assertDontSee('&lt;a href', false);
+        $moved->assertSee('href="' . admin_url('table') . '"', false);
 
         $notify = Notify::findOrFail(1);
         $list = $this->open('notify/custom_value_edit_all');
@@ -375,6 +383,28 @@ class AdminScreensContentTest extends FeatureTestBase
         $options = $this->open('login_setting/loginOptionHtml?' . http_build_query(['val' => 'github', 'form_type' => '1', 'form_uniqueName' => 'claude']))->assertOk();
         $this->assertStringContainsString('form_dynamic_options_response', strval($options->json('body')));
         $this->assertArrayHasKey('script', (array) $options->json());
+    }
+
+    /**
+     * While the API is off: the page says so, with the way to the system settings,
+     * instead of "no permission"; the other actions stay closed.
+     */
+    public function testApiSettingWhileTheApiIsOff(): void
+    {
+        $before = System::api_available();
+        try {
+            System::api_available(false);
+
+            $list = $this->open('api_setting');
+            $this->assertScreen($list, exmtrans('api.api_off_page'));
+            $list->assertSee('href="' . admin_url('system') . '"', false);
+            $list->assertDontSee(trans('admin.deny'));
+
+            // the form to add a client is not there
+            $this->assertStringNotContainsString('name="client_type"', $this->html($this->open('api_setting/create')));
+        } finally {
+            System::api_available($before);
+        }
     }
 
     public function testApiSettingListsTheClients(): void

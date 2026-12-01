@@ -24,7 +24,18 @@ class McpGuide
         'get_data' => ApiScope::VALUE_READ,
         'list_attachments' => ApiScope::VALUE_READ,
         'get_workflow_status' => ApiScope::WORKFLOW_READ,
+        // the members (ISS00335): also the feature api_members and the permission of the role groups
+        'list_organization_users' => ApiScope::USER_ORG_READ,
+        'list_user_organizations' => ApiScope::USER_ORG_READ,
+        'list_role_groups' => ApiScope::ROLE_GROUP_READ,
+        'get_role_group' => ApiScope::ROLE_GROUP_READ,
     ];
+
+    /**
+     * The tools of the members: for the administrators of the role groups only, so a key "for
+     * MCP" (scopes()) does not get their scopes; such a user adds them to a key.
+     */
+    public const MEMBER_TOOLS = ['list_organization_users', 'list_user_organizations', 'list_role_groups', 'get_role_group'];
 
     /** The name the settings give the server in Claude. */
     public const SERVER_NAME = 'exment';
@@ -36,7 +47,7 @@ class McpGuide
      */
     public static function scopes(): array
     {
-        return array_values(array_unique(array_values(static::TOOL_SCOPES)));
+        return array_values(array_unique(array_values(array_diff_key(static::TOOL_SCOPES, array_flip(static::MEMBER_TOOLS)))));
     }
 
     /** The address of the MCP server of this site. */
@@ -60,7 +71,7 @@ class McpGuide
     /**
      * The settings to paste, with the key (only shown when the key is made) or a placeholder.
      *
-     * @return array{claude_code: string, claude_desktop: string}
+     * @return array{claude_code: string, claude_desktop: string, generic: string}
      */
     public static function configs(?string $key = null): array
     {
@@ -75,9 +86,20 @@ class McpGuide
                 ],
             ],
         ];
+        // other clients that speak MCP over HTTP (the "mcpServers" JSON of most of them)
+        $generic = [
+            'mcpServers' => [
+                static::SERVER_NAME => [
+                    'type' => 'http',
+                    'url' => $url,
+                    'headers' => ['Authorization' => 'Bearer ' . $key],
+                ],
+            ],
+        ];
         return [
             'claude_code' => 'claude mcp add --transport http ' . static::SERVER_NAME . ' ' . $url . ' --header "Authorization: Bearer ' . $key . '"',
             'claude_desktop' => strval(json_encode($desktop, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)),
+            'generic' => strval(json_encode($generic, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)),
         ];
     }
 
@@ -136,7 +158,8 @@ class McpGuide
             $user = $login ? $login->base_user : null;
             $out[] = [
                 'user' => $user ? strval($user->getLabel()) : ('#' . $row->user_id),
-                'last_at' => strval($row->last_at),
+                // in the time zone of the user, as the other lists (ISS02894)
+                'last_at' => strval(\Exceedone\Exment\Services\UserTimezone::display($row->last_at) ?? ''),
                 'calls' => intval($row->calls),
             ];
         }

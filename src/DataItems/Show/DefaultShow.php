@@ -249,6 +249,9 @@ class DefaultShow extends ShowBase
                             ));
                         }
 
+                        // the documents of the active layouts of the table (forms without templates)
+                        $tools->append(new Tools\DocumentLayoutButton($this->custom_value, \Exceedone\Exment\Services\Document\DocumentIssues::buttonsOf($this->custom_value)));
+
                         foreach ($copyButtons as $copyButton) {
                             $b = new Tools\CopyMenuButton($copyButton, $this->custom_table, $this->custom_value->id);
 
@@ -261,7 +264,7 @@ class DefaultShow extends ShowBase
                         }
 
                         foreach ($operations as $operation) {
-                            if (!$this->enableOperationButton($operation, $enableEdit)) {
+                            if (!$this->enableOperationButton($operation)) {
                                 continue;
                             }
                             if ($operation->active_flg && $operation->isOperationTarget($this->custom_value, CustomOperationType::BUTTON)) {
@@ -422,6 +425,11 @@ class DefaultShow extends ShowBase
                         ->where("$table_name.parent_type", $this->custom_table->table_name);
                     if ($trashed) {
                         $grid->model()->withTrashed();
+                    }
+                    // in the order of the rows in the form, when the block keeps one (#1595)
+                    $sortColumn = $custom_form_block->getSortColumn();
+                    if (isset($sortColumn)) {
+                        $grid->model()->orderBy("$table_name." . $sortColumn->getQueryKey());
                     }
                 }
                 // many to many
@@ -754,25 +762,16 @@ EOT;
     }
 
     /**
-     * Whether the button of the data update setting is shown for this data.
-     *
-     * The button is for the users who can edit the data. A data the workflow locks cannot be
-     * edited by anyone, so it has no button, unless the setting says to show the button also
-     * for such a data (options.button_workflow_locked). CustomValue::enableEdit() answers
-     * WORKFLOW_LOCK only after the permission check, so the user still has to be allowed to
-     * edit the data.
+     * Whether the button of the data update setting is shown for this data: as it may run
+     * (CustomOperation::enableButton). The table's "Disable on screen" of editing does not hide
+     * it (#2171); a data the workflow locks has it only when the setting says so (#1623).
      *
      * @param \Exceedone\Exment\Model\CustomOperation $operation
-     * @param bool|ErrorCode $enableEdit the answer of CustomValue::enableEdit()
      * @return bool
      */
-    protected function enableOperationButton($operation, $enableEdit): bool
+    protected function enableOperationButton($operation): bool
     {
-        if ($enableEdit === true) {
-            return true;
-        }
-
-        return $enableEdit == ErrorCode::WORKFLOW_LOCK && boolval($operation->getOption('button_workflow_locked'));
+        return $operation->enableButton($this->custom_value) === true;
     }
 
     // @phpstan-ignore-next-line

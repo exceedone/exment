@@ -95,6 +95,53 @@ class SystemChangePageMenu extends ModalTileMenuButton
                 'description' => exmtrans('login.description'),
                 'permission' => \Exment::user()->hasPermission(Permission::SYSTEM),
             ],
+            // once on the detail page of the system settings (#2157)
+            [
+                'href' => admin_url('safety_check_setting'),
+                'icon' => 'fa-heartbeat',
+                'header' => exmtrans('system.safety_check'),
+                'description' => exmtrans('system.safety_check_description'),
+                'permission' => \Exment::user()->hasPermission(Permission::SYSTEM),
+            ],
+            [
+                'href' => admin_url('meili_setting'),
+                'icon' => 'fa-search',
+                'header' => exmtrans('system.meili'),
+                'description' => exmtrans('system.meili_description'),
+                'permission' => \Exment::user()->hasPermission(Permission::SYSTEM),
+            ],
+            // mail with OAuth 2.0 (ISS02913), while it is used
+            [
+                'href' => admin_url('mail_oauth_setting'),
+                'icon' => 'fa-envelope',
+                'header' => exmtrans('system.mail_oauth.header'),
+                'description' => exmtrans('system.mail_oauth.description'),
+                'permission' => \Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MAIL_OAUTH) && \Exment::user()->hasPermission(Permission::SYSTEM),
+            ],
+            // the postal code, the company search, the invoice number check, while one is used
+            [
+                'href' => admin_url('lookup_setting'),
+                'icon' => 'fa-map-marker',
+                'header' => exmtrans('lookup.setting.header'),
+                'description' => exmtrans('lookup.setting.description'),
+                'permission' => \Exceedone\Exment\Services\Lookup\Lookup::anyEnabled() && \Exment::user()->hasPermission(Permission::SYSTEM),
+            ],
+            // the layouts of the documents, while they are used
+            [
+                'href' => admin_url('document_layout'),
+                'icon' => 'fa-file-pdf-o',
+                'header' => exmtrans('document_layout.manage.header'),
+                'description' => exmtrans('document_layout.manage.description'),
+                'permission' => \Exceedone\Exment\Services\Document\DocumentLayouts::enabled() && \Exment::user()->hasPermission(Permission::SYSTEM),
+            ],
+            // the issuer printed on the documents, while the document layouts are used
+            [
+                'href' => admin_url('document_issuer'),
+                'icon' => 'fa-building',
+                'header' => exmtrans('document_layout.issuer.header'),
+                'description' => exmtrans('document_layout.issuer.description'),
+                'permission' => \Exceedone\Exment\Services\Document\DocumentLayouts::enabled() && \Exment::user()->hasPermission(Permission::SYSTEM),
+            ],
         ])->filter(function ($item) {
             return $item['permission'];
         })->toArray();

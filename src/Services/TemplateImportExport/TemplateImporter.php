@@ -1022,7 +1022,7 @@ class TemplateImporter
      * @return array|void
      */
     // @phpstan-ignore-next-line
-    public function getMergeJson(string $jsonString = null, array $options = [])
+    public function getMergeJson(?string $jsonString = null, array $options = [])
     {
         $options = array_merge(
             [
@@ -1052,12 +1052,142 @@ class TemplateImporter
         // merge language file
         $locale = \App::getLocale();
         $langpath = "$basePath/lang/$locale/lang.json";
+        $original = $json;
 
         if (File::exists($langpath)) {
             $lang = json_decode_ex(File::get($langpath), true);
             $json = $this->mergeTemplate($json, $lang);
         }
 
+        // the names in the other languages the template has (7.3, ISS02859)
+        return is_array($original) && is_array($json) ? $this->addNameLocales($json, $original, $basePath, strval($locale)) : $json;
+    }
+
+    /**
+     * Give the tables, columns, views (and the names of their columns) of a template their names in every language its
+     * lang/<locale>/lang.json have (and English, the language of config.json, when the template
+     * is translated), as name_locale_<locale> in their options. The names of the language of the
+     * import are the names themselves. Not the menus: a menu of a table follows its table, and
+     * the menus of the system follow MenuTitle (so a title changed later is not overruled).
+     *
+     * @param array<string, mixed> $json the template, merged with the language of the import
+     * @param array<string, mixed> $original config.json as it is
+     * @return array<string, mixed>
+     */
+    protected function addNameLocales(array $json, array $original, string $basePath, string $locale): array
+    {
+        $files = File::glob("$basePath/lang/*/lang.json") ?: [];
+        if (empty($files)) {
+            return $json;
+        }
+        $byLocale = [];
+        foreach ($files as $file) {
+            $lang = json_decode_ex(File::get($file), true);
+            if (is_array($lang)) {
+                $byLocale[basename(dirname($file))] = $this->mergeTemplate($original, $lang);
+            }
+        }
+        // config.json of a translated template is English, unless it names its language
+        // ("locale": "ja", as the bundled packs written in Japanese)
+        $configLocale = array_get($original, 'locale');
+        $configLocale = is_string($configLocale) && preg_match('/\A[A-Za-z_]+\z/', $configLocale) === 1 ? $configLocale : 'en';
+        if (!isset($byLocale[$configLocale])) {
+            $byLocale[$configLocale] = $original;
+        }
+        unset($byLocale[$locale]);
+
+        $put = function (array &$item, $name, string $loc) {
+            if (!is_string($name) || trim($name) === '') {
+                return;
+            }
+            $options = array_get($item, 'options');
+            $options = is_array($options) ? $options : [];
+            $options[\Exceedone\Exment\Services\NameLocales::key($loc)] = $name;
+            $item['options'] = $options;
+        };
+        // another field (description, the choices) in one language, when it is not the same
+        $putField = function (array &$item, string $field, $value, $mine, string $loc) {
+            if (!is_string($value) || trim($value) === '' || $value === $mine) {
+                return;
+            }
+            $options = array_get($item, 'options');
+            $options = is_array($options) ? $options : [];
+            $options[\Exceedone\Exment\Services\NameLocales::fieldKey($field, $loc)] = $value;
+            $item['options'] = $options;
+        };
+        foreach ($byLocale as $loc => $other) {
+            foreach ((array) array_get($json, 'custom_tables', []) as $t => $table) {
+                if (!is_array($table)) {
+                    continue;
+                }
+                $otherTable = array_get($other, "custom_tables.$t");
+                if (!is_array($otherTable) || array_get($otherTable, 'table_name') !== array_get($table, 'table_name')) {
+                    continue;
+                }
+                $put($json['custom_tables'][$t], array_get($otherTable, 'table_view_name'), strval($loc));
+                $putField($json['custom_tables'][$t], 'description', array_get($otherTable, 'description'), array_get($table, 'description'), strval($loc));
+                foreach ((array) array_get($table, 'custom_columns', []) as $c => $column) {
+                    $otherColumn = array_get($otherTable, "custom_columns.$c");
+                    if (is_array($column) && is_array($otherColumn) && array_get($otherColumn, 'column_name') === array_get($column, 'column_name')) {
+                        $put($json['custom_tables'][$t]['custom_columns'][$c], array_get($otherColumn, 'column_view_name'), strval($loc));
+                        $putField($json['custom_tables'][$t]['custom_columns'][$c], 'description', array_get($otherColumn, 'description'), array_get($column, 'description'), strval($loc));
+                        // the choices, when they have the same values (the texts of a language)
+                        $choices = array_get($otherColumn, 'options.select_item_valtext');
+                        $mine = array_get($column, 'options.select_item_valtext');
+                        if (is_string($choices) && is_string($mine)
+                            && \Exceedone\Exment\Model\CustomColumn::valtextKeys($choices) === \Exceedone\Exment\Model\CustomColumn::valtextKeys($mine)) {
+                            $putField($json['custom_tables'][$t]['custom_columns'][$c], 'select_item_valtext', $choices, $mine, strval($loc));
+                        }
+                    }
+                }
+            }
+            foreach ((array) array_get($json, 'custom_forms', []) as $f => $form) {
+                $otherForm = array_get($other, "custom_forms.$f");
+                if (!is_array($form) || !is_array($otherForm)) {
+                    continue;
+                }
+                $put($json['custom_forms'][$f], array_get($otherForm, 'form_view_name'), strval($loc));
+                foreach ((array) array_get($form, 'custom_form_blocks', []) as $b => $block) {
+                    $otherBlock = array_get($otherForm, "custom_form_blocks.$b");
+                    if (is_array($block) && is_array($otherBlock)) {
+                        $put($json['custom_forms'][$f]['custom_form_blocks'][$b], array_get($otherBlock, 'form_block_view_name'), strval($loc));
+                    }
+                }
+            }
+            foreach ((array) array_get($json, 'dashboards', []) as $d => $dashboard) {
+                $otherDashboard = array_get($other, "dashboards.$d");
+                if (!is_array($dashboard) || !is_array($otherDashboard)) {
+                    continue;
+                }
+                $put($json['dashboards'][$d], array_get($otherDashboard, 'dashboard_view_name'), strval($loc));
+                foreach ((array) array_get($dashboard, 'dashboard_boxes', []) as $x => $box) {
+                    $otherBox = array_get($otherDashboard, "dashboard_boxes.$x");
+                    if (is_array($box) && is_array($otherBox)) {
+                        $put($json['dashboards'][$d]['dashboard_boxes'][$x], array_get($otherBox, 'dashboard_box_view_name'), strval($loc));
+                    }
+                }
+            }
+            foreach ((array) array_get($json, 'custom_views', []) as $v => $view) {
+                $otherView = array_get($other, "custom_views.$v");
+                if (!is_array($view) || !is_array($otherView)) {
+                    continue;
+                }
+                if (array_get($otherView, 'view_view_name') !== null) {
+                    $put($json['custom_views'][$v], array_get($otherView, 'view_view_name'), strval($loc));
+                }
+                // the names of its columns and of its summaries (the headers of a list, the axes
+                // of a chart): the same column in the same place
+                foreach (['custom_view_columns', 'custom_view_summaries'] as $kind) {
+                    foreach ((array) array_get($view, $kind, []) as $i => $item) {
+                        $otherItem = array_get($otherView, "$kind.$i");
+                        if (is_array($item) && is_array($otherItem)
+                            && array_get($otherItem, 'view_column_target_name') === array_get($item, 'view_column_target_name')) {
+                            $put($json['custom_views'][$v][$kind][$i], array_get($otherItem, 'view_column_name'), strval($loc));
+                        }
+                    }
+                }
+            }
+        }
         return $json;
     }
 

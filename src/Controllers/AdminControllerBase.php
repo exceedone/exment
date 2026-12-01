@@ -31,16 +31,14 @@ class AdminControllerBase extends Controller
     public function callAction($method, $parameters)
     {
         $this->localizePageInfo();
-
-        // The Controller of the application is the host's: the skeleton of Laravel 11 / 12 makes it a
-        // plain class (no callAction), while one that extends Illuminate\Routing\Controller has it.
-        // Without this check every admin / API page of such an application ends in a 500
-        // ("Call to undefined method App\Http\Controllers\Controller::callAction()").
-        if (method_exists(parent::class, 'callAction')) {
+        // The host's base controller (App\Http\Controllers\Controller) is an empty abstract class in a
+        // Laravel 11/12 skeleton, without callAction(): call the action the same way Laravel does.
+        $parent = get_parent_class(self::class);
+        // phpstan sees the parent of CI's host, whose Controller extends Illuminate\Routing\Controller.
+        // @phpstan-ignore function.alreadyNarrowedType, notIdentical.alwaysTrue
+        if ($parent !== false && method_exists($parent, 'callAction')) {
             return parent::callAction($method, $parameters);
         }
-
-        // what Illuminate\Routing\Controller::callAction does
         return $this->{$method}(...array_values($parameters));
     }
 

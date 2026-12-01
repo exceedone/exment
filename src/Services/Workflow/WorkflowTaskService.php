@@ -2013,6 +2013,31 @@ class WorkflowTaskService
      *
      * @return string|null null when there is no user record to key on
      */
+    /**
+     * Whether a table or a view the tasks are read from is not there (ISS02986: a restore drops
+     * and makes them again, the views last). Asked only after a read failed: it costs a few
+     * reads of the schema.
+     */
+    public static function tablesMissing(): bool
+    {
+        try {
+            foreach (['workflows', 'workflow_tables', 'workflow_values', 'workflow_statuses', 'workflow_actions', (new \Exceedone\Exment\Model\WorkflowTaskRead())->getTable()] as $table) {
+                if (!\Schema::hasTable($table)) {
+                    return true;
+                }
+            }
+            foreach ([SystemTableName::VIEW_WORKFLOW_START, SystemTableName::VIEW_WORKFLOW_VALUE_UNION] as $view) {
+                if (!\Schema::hasView($view)) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (\Throwable $e) {
+            // the schema itself cannot be read: the database is not there as it should be
+            return true;
+        }
+    }
+
     public static function navbarCacheKey(): ?string
     {
         $userId = \Exment::getUserId();

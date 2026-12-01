@@ -2,6 +2,8 @@
 
 namespace Exceedone\Exment\Services;
 
+use Exceedone\Exment\Services\Plugin\PluginBootGuard;
+
 /**
  * Loading class for plugin.
  * *Plugin needs require, cannot use composer autoload.*
@@ -74,8 +76,15 @@ class ClassLoader
             try {
                 require_once $file;
             } catch (\Throwable $th) {
-                admin_error_once(exmtrans('common.error'), exmtrans('error.class_load_error', $file, $th->getMessage()));
-                \Log::error($th);
+                // the text has <br />: HTML, with the file and the error escaped
+                admin_error_once(exmtrans('common.error'), admin_html_message(exmtrans('error.class_load_error', esc_html($file), esc_html($th->getMessage()))));
+                // a file of a plugin that cannot be read (a ParseError) fails the same way on every
+                // page: logged once for the plugin (PluginBootGuard), not with its stack on each request
+                if ($th instanceof \CompileError) {
+                    PluginBootGuard::reportClass($class, $th);
+                } else {
+                    \Log::error($th);
+                }
             }
         }
     }

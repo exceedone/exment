@@ -30,6 +30,12 @@ class RouteServiceProvider extends ServiceProvider
     {
         RateLimiter::for('api', function (Request $request) {
             $rate_limit = ApiRateRaises::base();
+            // too many: the answer as before, and an MCP call is kept in the MCP log (ISS02915)
+            $tooMany = function (?int $userId) {
+                return function (Request $request, array $headers) use ($userId) {
+                    return \Exceedone\Exment\Services\LogManagement\McpLogs::throttled($request, $userId, $headers);
+                };
+            };
             // an API key of a user: not through the OAuth guard (Passport empties the Authorization
             // header of a bearer that is not its token, and the key would never sign in after it)
             $bearer = $request->bearerToken();
@@ -38,8 +44,8 @@ class RouteServiceProvider extends ServiceProvider
                 $per_minute = ApiRateRaises::perMinute($rate_limit, ApiRateRaises::userOfApiKey((string)$bearer));
                 // by the IP (a new random key each time, or many keys, do not get more) and by the key
                 return [
-                    Limit::perMinute($per_minute)->by('apikey-ip:' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . $request->ip()),
-                    Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::limiterKey((string)$bearer)),
+                    Limit::perMinute($per_minute)->by('apikey-ip:' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()))->response($tooMany(null)),
+                    Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::limiterKey((string)$bearer))->response($tooMany(null)),
                 ];
             }
             $login_user = \Exment::user()?? \Auth::guard(Define::AUTHENTICATE_KEY_API)->user();
@@ -47,7 +53,8 @@ class RouteServiceProvider extends ServiceProvider
             $token = $login_user instanceof \Exceedone\Exment\Model\LoginUser ? $login_user->token() : null;
             $client_id = $token instanceof \Laravel\Passport\Token ? $token->client_id : null;
             $per_minute = ApiRateRaises::perMinute($rate_limit, $login_user?->base_user_id, $client_id);
-            return Limit::perMinute($per_minute)->by($login_user?->base_user_id ?: $request->ip());
+            return Limit::perMinute($per_minute)->by($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()))
+                ->response($tooMany(isset($login_user->base_user_id) ? intval($login_user->base_user_id) : null));
         });
     }
     /**
@@ -57,6 +64,7 @@ class RouteServiceProvider extends ServiceProvider
      */
     public function map()
     {
+        $this->mapExmentBackupRunStateRoute();
         $this->mapExmentWebRotes();
         $this->mapExmentAnonymousWebRotes();
         $this->mapExmentLineWebhookRoute();
@@ -85,6 +93,19 @@ class RouteServiceProvider extends ServiceProvider
             ->where('legacy_admin_path', '.*')
             ->middleware('web')
             ->name('exment.legacy_admin_redirect');
+    }
+
+    /**
+     * The state of a restore while the site is in maintenance (ISS02943): no session, no login,
+     * no database (the restore replaces it); the token of the run instead.
+     *
+     * @return void
+     */
+    protected function mapExmentBackupRunStateRoute()
+    {
+        Route::get(url_join(config('admin.route.prefix'), 'backup/runs/{uuid}/state'), [\Exceedone\Exment\Controllers\BackupRunStateController::class, 'show'])
+            ->where('uuid', '[0-9a-f\-]{36}')
+            ->name('exment.backup_run_state');
     }
 
     /**
@@ -220,6 +241,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('auth/setting/locale', 'AuthController@postLocale');
             // the API keys of the users (ISS00437): of the login user, and of the site
             $router->get('auth/api_keys', 'UserApiKeyController@index');
+            // "My insights": the user's own numbers (ISS02964)
+            $router->get('auth/insights', 'MyInsightsController@index');
             $router->post('auth/api_keys', 'UserApiKeyController@store');
             $router->post('auth/api_keys/{id}/revoke', 'UserApiKeyController@revoke')->where('id', '[0-9]+');
             $router->get('api_keys', 'UserApiKeyController@adminIndex');
@@ -231,7 +254,34 @@ class RouteServiceProvider extends ServiceProvider
             $router->put('system/filedelete', 'SystemController@filedelete');
             $router->post('system/send_testmail', 'SystemController@sendTestMail');
 
-            $router->post('system/call_update', 'SystemController@callUpdate');
+            // the settings once on the detail page of the system settings (#2157)
+            $router->get('safety_check_setting', 'SafetyCheckSettingController@index');
+            $router->post('safety_check_setting', 'SafetyCheckSettingController@post');
+            $router->get('meili_setting', 'MeiliSettingController@index');
+            $router->post('meili_setting', 'MeiliSettingController@post');
+            // mail with OAuth 2.0 (ISS02913)
+            $router->get('mail_oauth_setting', 'MailOAuthSettingController@index');
+            $router->post('mail_oauth_setting', 'MailOAuthSettingController@post');
+            $router->get('mail_oauth_setting/google', 'MailOAuthSettingController@connectGoogle');
+            $router->get('mail_oauth_setting/google/callback', 'MailOAuthSettingController@googleCallback');
+            // the postal code, the company search and the invoice number check (Services\Lookup)
+            $router->get('lookup_setting', 'LookupSettingController@index');
+            $router->post('lookup_setting', 'LookupSettingController@post');
+            $router->post('lookup_setting/import', 'LookupSettingController@import');
+            // the issuer printed on the documents (forms without templates)
+            $router->get('document_issuer', 'DocumentIssuerController@index');
+            $router->post('document_issuer', 'DocumentIssuerController@post');
+            // the layouts of the documents: the list, from a preset, the JSON, active or a draft
+            $router->get('document_layout', 'DocumentLayoutController@index');
+            $router->get('document_layout/create', 'DocumentLayoutController@create');
+            $router->post('document_layout/create', 'DocumentLayoutController@store');
+            $router->post('document_layout/sales_pack', 'DocumentLayoutController@salesPack');
+            $router->get('document_layout/{id}/edit', 'DocumentLayoutController@edit')->where('id', '[0-9]+');
+            $router->get('document_layout/{id}/preview', 'DocumentLayoutController@preview')->where('id', '[0-9]+');
+            $router->post('document_layout/{id}', 'DocumentLayoutController@update')->where('id', '[0-9]+');
+            $router->post('document_layout/{id}/activate', 'DocumentLayoutController@activate')->where('id', '[0-9]+');
+            $router->post('document_layout/{id}/deactivate', 'DocumentLayoutController@deactivate')->where('id', '[0-9]+');
+            $router->post('document_layout/{id}/delete', 'DocumentLayoutController@destroy')->where('id', '[0-9]+');
 
             // Tuning: what would make the site faster (ISS00414)
             $router->get('tuning', 'TuningController@index');
@@ -239,13 +289,68 @@ class RouteServiceProvider extends ServiceProvider
             // the security check (ISS02833)
             $router->get('security_check', 'SecurityCheckController@index');
             $router->post('security_check/fix', 'SecurityCheckController@fix');
+            // ISS02935: a small body with an URL, an IP address and a path, sent through what is in front
+            $router->post('security_check/firewall', 'SecurityCheckController@firewall');
             // the scheduled jobs (ISS02832)
             $router->get('scheduled_jobs', 'ScheduledJobController@index');
+            // the insights from the logs (ISS02964)
+            $router->get('insights', 'InsightsController@index');
+            $router->get('insights/export.csv', 'InsightsController@csv');
+            // the log management (ISS02839)
+            $router->get('log_management', 'LogManagementController@index');
+            $router->post('log_management/setting', 'LogManagementController@postSetting');
+            $router->get('log_management/logins.csv', 'LogManagementController@loginsCsv');
+            $router->get('log_management/browser', 'BrowserLogController@index');
+            $router->post('log_management/browser/setting', 'BrowserLogController@postSetting');
+            // the log of the MCP calls (ISS02915)
+            $router->get('log_management/mcp', 'McpLogController@index');
+            $router->post('log_management/mcp/setting', 'McpLogController@postSetting');
+            $router->get('log_management/files/{name}', 'LogManagementController@file')->where('name', '[A-Za-z0-9._-]+');
+            $router->get('log_management/archives/{kind}/{name}', 'LogManagementController@archive')->where(['kind' => '[a-z0-9_]+', 'name' => '[A-Za-z0-9._-]+']);
+            // the IT audit report (ISS02840)
+            $router->get('log_management/audit', 'AuditReportController@index');
+            $router->get('log_management/audit.pdf', 'AuditReportController@pdf');
+            $router->get('log_management/audit/{section}.csv', 'AuditReportController@csv')->where('section', '[a-z_]+');
+            $router->get('log_management/audit/files/{id}', 'AuditReportController@file')->where('id', '[0-9]+');
+            $router->get('log_management/audit/record', 'AuditReportController@record');
+            $router->post('log_management/audit/verify', 'AuditReportController@verify');
+            $router->post('log_management/audit/setting', 'AuditReportController@postSetting');
             $router->post('scheduled_jobs/run', 'ScheduledJobController@run');
+            // the data archive (ISS02970)
+            $router->get('data_archive', 'DataArchiveController@index');
+            $router->post('data_archive/run', 'DataArchiveController@run');
+            $router->post('data_archive/policies', 'DataArchiveController@policies');
+            $router->post('data_archive/table_policy', 'DataArchiveController@tablePolicy');
+            $router->post('data_archive/table_archive', 'DataArchiveController@tableArchive');
+            $router->post('data_archive/{id}/restore', 'DataArchiveController@restore')->where('id', '[0-9]+');
+            $router->post('data_archive/{id}/action', 'DataArchiveController@action')->where('id', '[0-9]+');
+            // failed mails and queue
+            $router->get('mail_queue', 'MailQueueController@index');
+            $router->post('mail_queue/resend', 'MailQueueController@resend');
+            $router->post('mail_queue/failed_jobs/retry', 'MailQueueController@retryJob');
+            $router->post('mail_queue/failed_jobs/forget', 'MailQueueController@forgetJob');
             // temporary raises of the API rate limit (ISS00442)
             $router->get('api_rate_raises', 'ApiRateRaiseController@index');
             $router->post('api_rate_raises', 'ApiRateRaiseController@store');
             $router->post('api_rate_raises/{id}/delete', 'ApiRateRaiseController@delete');
+            // the data sync (ISS00113)
+            $router->get('sync', 'SyncController@index');
+            $router->get('sync/connections/create', 'SyncController@connection');
+            $router->post('sync/connections', 'SyncController@saveConnection');
+            $router->get('sync/connections/{id}/edit', 'SyncController@connection');
+            $router->post('sync/connections/{id}', 'SyncController@saveConnection');
+            $router->post('sync/connections/{id}/test', 'SyncController@testConnection');
+            $router->get('sync/mappings/create', 'SyncController@mapping');
+            $router->post('sync/mappings', 'SyncController@saveMapping');
+            $router->get('sync/mappings/{id}/edit', 'SyncController@mapping');
+            $router->post('sync/mappings/{id}', 'SyncController@saveMapping');
+            $router->post('sync/mappings/{id}/run', 'SyncController@run');
+            $router->get('sync/mappings/{id}/links', 'SyncController@links');
+            $router->get('sync/runs/{id}', 'SyncController@showRun');
+            // the trash: the deleted rows of all the tables (ISS00334)
+            $router->get('trash', 'TrashController@index');
+            $router->post('trash/restore', 'TrashController@restore');
+            $router->post('trash/delete', 'TrashController@delete');
             $router->get('maintenance', 'MaintenanceController@index');
             $router->post('maintenance', 'MaintenanceController@store');
             $router->post('maintenance/start', 'MaintenanceController@start');
@@ -474,6 +579,11 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('backup/importModal', 'BackupController@importModal');
             $router->get('backup/importModal/{file_key}', 'BackupController@importModal');
             $router->get('backup/download/{ymdhms}', 'BackupController@download');
+            // the runs of the backup and the restore (ISS02943)
+            $router->get('backup/runs/current', 'BackupController@runCurrent');
+            $router->get('backup/runs/{uuid}/status', 'BackupController@runStatus')->where('uuid', '[0-9a-fA-F\-]{36}');
+            $router->get('backup/runs/{uuid}/log', 'BackupController@runLog')->where('uuid', '[0-9a-fA-F\-]{36}');
+            $router->get('backup/runs/{uuid}', 'BackupController@runShow')->where('uuid', '[0-9a-fA-F\-]{36}');
 
             $router->get("data/{tableKey}/importModal", 'CustomValueController@importModal');
             $router->post("data/{tableKey}/import", 'CustomValueController@import');
@@ -485,6 +595,12 @@ class RouteServiceProvider extends ServiceProvider
             $router->get("data/{tableKey}/{id}/compareitem", 'CustomValueController@compareitem');
             $router->post("data/{tableKey}/{id}/compare", 'CustomValueController@restoreRevision');
             $router->post("data/{tableKey}/{id}/pluginClick", 'CustomValueController@pluginClick');
+            // the plain value of an encrypted column, shown on purpose and logged (ISS00148)
+            $router->post("data/{tableKey}/{id}/reveal/{column}", 'EncryptedValueController@reveal');
+            // the documents of a layout: the preview, and the PDF kept as an attachment (forms without templates)
+            $router->post("data/{tableKey}/document_preview/{layoutUuid}", 'DocumentLayoutDataController@unsaved');
+            $router->get("data/{tableKey}/{id}/document/{layoutUuid}", 'DocumentLayoutDataController@preview');
+            $router->post("data/{tableKey}/{id}/document/{layoutUuid}/issue", 'DocumentLayoutDataController@issue');
             $router->post("data/{tableKey}/{id}/operationClick", 'CustomValueController@operationClick');
             $router->get("data/{tableKey}/{id}/actionModal", 'CustomValueController@actionModal');
             $router->post("data/{tableKey}/{id}/actionClick", 'CustomValueController@actionClick');
@@ -543,6 +659,10 @@ class RouteServiceProvider extends ServiceProvider
             $router->put('form/{tableKey}/preview', 'CustomFormController@preview');
             $router->get('form/{tableKey}/preview', 'CustomFormController@previewError');
             $router->get('formpublic/{tableKey}/notify_action_target', 'CustomFormPublicController@notify_action_target');
+            // the easy setup and the tags (ISS02942)
+            $router->get('formpublic/{tableKey}/easy', 'CustomFormPublicController@easy');
+            $router->post('formpublic/{tableKey}/easy', 'CustomFormPublicController@easyStore');
+            $router->get('formpublic/{tableKey}/{id}/embed', 'CustomFormPublicController@embed');
             $router->post('formpublic/{tableKey}/preview', 'CustomFormPublicController@preview');
             $router->put('formpublic/{tableKey}/preview', 'CustomFormPublicController@preview');
             $router->post('formpublic/{tableKey}/{id}/preview', 'CustomFormPublicController@preview');
@@ -587,6 +707,13 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('webapi/menu/menutargetview', 'MenuController@menutargetview');
 
             $router->get('webapi/mention/users', 'MentionController@users');
+            // the log of the browsers (ISS02904): at most a sending a second a user
+            $router->post('webapi/browser_log', 'BrowserLogController@store')->middleware('throttle:60,1');
+            // the postal code and the company search of the forms (Services\Lookup): a few a minute a user
+            $lookupThrottle = 'throttle:' . max(1, intval(config('exment.lookup.per_minute', 30))) . ',1';
+            $router->get('webapi/postal_lookup/code', 'LookupController@postalCode')->middleware($lookupThrottle);
+            $router->get('webapi/postal_lookup/address', 'LookupController@postalAddress')->middleware($lookupThrottle);
+            $router->get('webapi/corporate_lookup/search', 'LookupController@corporate')->middleware($lookupThrottle);
 
             $router->get("webapi/{tableKey}/cellstylepreset", 'CellStylePresetController@presets');
             $router->get("webapi/{tableKey}/cellstylepreset/modal", 'CellStylePresetController@modal');
@@ -676,8 +803,13 @@ class RouteServiceProvider extends ServiceProvider
             'middleware'    => ['adminweb', 'admin_install'],
         ], function (Router $router) {
             $router->get('install/reset', 'InstallController@reset');
+            // the reset of an install that failed (InstallRunner): by the form only
+            $router->post('install/reset', 'InstallController@reset');
             $router->get('install', 'InstallController@index');
             $router->post('install', 'InstallController@post');
+            // the install in steps, and its progress (InstallRunner)
+            $router->post('install/step', 'InstallController@step');
+            $router->get('install/status', 'InstallController@status');
         });
     }
 
@@ -703,7 +835,8 @@ class RouteServiceProvider extends ServiceProvider
                 $routes[] = [
                     'type' => 'api',
                     'prefix' => url_join(config('admin.route.prefix'), 'api'),
-                    'middleware' => ['api', 'adminapi'],
+                    // the Content-Type checked strictly when it is set (ISS02915 #5)
+                    'middleware' => ['api', 'adminapi', 'exment.api-content-type'],
                     'addScope' => true,
                     'private' => true,
                     'className' => 'ApiDataController',
@@ -745,6 +878,8 @@ class RouteServiceProvider extends ServiceProvider
                     // because a public form has no grid and its controller has no such
                     // method - the route would only exist to answer with a 500.
                     $router->get("data/{tableKey}/cell/{id}/{column_name}", "ApiDataController@dataCellHtml")->middleware(ApiScope::getScopeString($route["addScope"], ApiScope::VALUE_READ, ApiScope::VALUE_WRITE));
+                    // the plain value of an encrypted column, on purpose and logged (ISS00148)
+                    $router->get("data/{tableKey}/{id}/reveal/{column}", "ApiDataController@dataReveal")->middleware(ApiScope::getScopeString($route["addScope"], ApiScope::VALUE_READ, ApiScope::VALUE_WRITE));
                 }
 
                 // Change class name if public form api for segment

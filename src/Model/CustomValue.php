@@ -90,7 +90,12 @@ abstract class CustomValue extends ModelBase
             return parent::castAttribute($key, $value);
         }
         if ($this->valueJson !== $value) {
-            $this->valueDecoded = parent::castAttribute($key, $value);
+            $decoded = parent::castAttribute($key, $value);
+            // the encrypted columns are read as their plain values (ISS00148)
+            if (is_array($decoded) && str_contains($value, \Exceedone\Exment\Services\Encryption\EncryptedValue::PREFIX)) {
+                $decoded = \Exceedone\Exment\Services\Encryption\EncryptedColumns::decryptValues($decoded, $this->custom_table);
+            }
+            $this->valueDecoded = $decoded;
             $this->valueJson = $value;
         }
         return $this->valueDecoded;
@@ -219,7 +224,16 @@ abstract class CustomValue extends ModelBase
         if (!is_array($json) && $json !== null) {
             return $json;
         }
-        return \Exceedone\Exment\Services\Storage\PublicValueResolver::resolve($this, $json);
+        $public = \Exceedone\Exment\Services\Storage\PublicValueResolver::resolve($this, $json);
+        // the encrypted columns are read as their plain values (ISS00148). This accessor takes the
+        // place of the json cast, where castAttribute() does it, so it is done here as well: for the
+        // stored json, and for a table reading physical (its typed columns hold the encrypted text).
+        if (is_array($public)
+            && ((is_string($raw) && str_contains($raw, \Exceedone\Exment\Services\Encryption\EncryptedValue::PREFIX))
+                || $this->storageReadsPhysical())) {
+            $public = \Exceedone\Exment\Services\Encryption\EncryptedColumns::decryptValues($public, $this->custom_table);
+        }
+        return $public;
     }
 
     /** @var bool|null memo of storageReadsPhysical() for this instance */
@@ -778,6 +792,8 @@ abstract class CustomValue extends ModelBase
             if ($model->disable_saving_event) {
                 // W6: a save that skips ValueWriter::prepare - observation only, before its SQL
                 ValueWriteObservation::emit(ValueWriteObservation::save(ValueWriteObservation::KIND_SAVING_DISABLED, $model));
+                // the encrypted columns are written encrypted, whatever saves the row (ISS00148)
+                \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptForSave($model);
                 return;
             }
 
@@ -792,12 +808,18 @@ abstract class CustomValue extends ModelBase
                     'custom_value' => $model,
                 ]);
 
+                // the number and the due date of a sales document saved with them empty (ISS02990)
+                \Exceedone\Exment\Services\Document\DocumentAutoValues::fill($model);
+
                 // re-get field data --------------------------------------------------
                 $model->prepareValue();
             } else {
                 // W6: the revision value as it is, no ValueWriter::prepare - observation only, before its SQL
                 ValueWriteObservation::emit(ValueWriteObservation::save(ValueWriteObservation::KIND_RESTORE_REVISION, $model));
             }
+
+            // the encrypted columns are written encrypted (ISS00148), the revision too
+            \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptForSave($model);
 
             // prepare revision
             $model->preSave();
@@ -811,6 +833,9 @@ abstract class CustomValue extends ModelBase
         static::saved(function ($model) {
             // the kept dashboard aggregations of the table are aggregated again
             SummaryCache::touch($model->custom_table);
+
+            // a line of a sales document: the totals of its document again (ISS02990)
+            \Exceedone\Exment\Services\Document\DocumentAutoValues::afterLine($model);
 
             // The mention notifier is not always reached: savedEvent() bails out
             // when disable_saved_event is set, and a save with nothing dirty
@@ -853,6 +878,9 @@ abstract class CustomValue extends ModelBase
             // a hard delete does not save the row first
             SummaryCache::touch($model->custom_table);
 
+            // a line of a sales document deleted: the totals of its document again (ISS02990)
+            \Exceedone\Exment\Services\Document\DocumentAutoValues::afterLine($model);
+
             // call deleted event plugins
             Plugin::pluginExecuteEvent(PluginEventType::DELETED, $model->custom_table, [
                 'custom_table' => $model->custom_table,
@@ -867,6 +895,8 @@ abstract class CustomValue extends ModelBase
                     $model->notify(NotifySavedType::DELETE);
                 }
                 $model->postForceDelete();
+                // for the plugins and the applications (ISS00334): every way a row is deleted for good
+                event(new \Exceedone\Exment\Events\CustomValueForceDeleted($model));
                 return;
             }
 
@@ -889,6 +919,9 @@ abstract class CustomValue extends ModelBase
             $model->saved_notify = $saved_notify;
 
             $model->postRestore();
+
+            // for the plugins and the applications (ISS00334): every way a row comes back from the trash
+            event(new \Exceedone\Exment\Events\CustomValueRestored($model));
         });
 
         static::addGlobalScope(new CustomValueModelScope());
@@ -2060,6 +2093,13 @@ abstract class CustomValue extends ModelBase
                 if (isset($options['target_view'])) {
                     $options['target_view']->filterModel($query); // sort is false.
                 }
+
+                // Only the columns of this table: a filter on a column of the table a column
+                // selects (the pivot) joins that table, and "select *" then has its id as well,
+                // which the sub query of searchValue cannot take ("Duplicate column name 'id'").
+                if (!$options['executeSearch'] && empty($query->getQuery()->columns)) {
+                    $query->select(getDBTableName($this->custom_table) . '.*');
+                }
             }
 
             return $queries;
@@ -2318,9 +2358,11 @@ abstract class CustomValue extends ModelBase
      *        attachments and documents - rather than its own values: only those values of an
      *        administrator's user record are kept from other users (UserTrait::disabled_edit_trait),
      *        the rest stays as on v6.2.15
+     * @param bool $checkWorkflow false for the button of a data update setting that is shown also
+     *        for a data the workflow locks (CustomOperation::enableButton)
      * @return bool|ErrorCode
      */
-    public function enableEdit($checkFormAction = false, $checkAdministrator = true)
+    public function enableEdit($checkFormAction = false, $checkAdministrator = true, $checkWorkflow = true)
     {
         // Deleted to address the case where users with view authority are sharing data
         // if (($code = $this->custom_table->enableEdit($checkFormAction)) !== true) {
@@ -2344,7 +2386,7 @@ abstract class CustomValue extends ModelBase
         // }
 
         // check workflow
-        if ($this->lockedWorkflow()) {
+        if ($checkWorkflow && $this->lockedWorkflow()) {
             return ErrorCode::WORKFLOW_LOCK();
         }
 

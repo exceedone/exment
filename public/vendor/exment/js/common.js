@@ -248,7 +248,8 @@ var Exment;
             const help_urls = String($('#help_urls').val());
             const helps = JSON.parse(help_urls);
             const pathname = trimAny(location.pathname, '/');
-            const $manual = $('#manual_link');
+            // the button of the header and the item of the user menu (narrow screens)
+            const $manual = $('#manual_link, #manual_link_menu');
             const manual_base_uri = $('#manual_base_uri').val();
             for (let i = 0; i < helps.length; i++) {
                 let help = helps[i];
@@ -260,6 +261,13 @@ var Exment;
                 }
                 else if (trimAny(admin_base_path(''), '/') == uri) {
                     isMatch = (pathname == uri);
+                }
+                else if (uri.indexOf('*') !== -1) {
+                    // "*" is one part of the path, as an id (ex. workflow/*/design, #2156)
+                    const pattern = uri.split('/').map(function (part) {
+                        return part === '*' ? '[^/]+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    }).join('/');
+                    isMatch = new RegExp('^' + pattern + '(/|$)').test(pathname);
                 }
                 else {
                     isMatch = pathname.indexOf(uri) === 0;
@@ -305,6 +313,11 @@ var Exment;
          *
          */
         static CallbackExmentAjax(res, resolve = null) {
+            // an answer that is not Exment's (a firewall or a proxy in front of the site refused
+            // what was sent): the notice says so, not "no permission" or "an error"
+            if (CommonEvent.isBlockedAnswer(res)) {
+                return;
+            }
             if (hasValue(res.responseJSON)) {
                 res = res.responseJSON;
             }
@@ -413,6 +426,28 @@ var Exment;
             else {
                 $.pjax.reload('#pjax-container');
             }
+        }
+        /**
+         * Whether a failed ajax answer did not come from Exment (blocked_notice.js): then the notice
+         * of the block is shown, and the caller shows nothing of its own.
+         */
+        static isBlockedAnswer(xhr) {
+            const notice = window.ExmentBlockedNotice;
+            if (!hasValue(notice) || !hasValue(xhr) || typeof xhr.getResponseHeader !== 'function') {
+                return false;
+            }
+            if (!notice.isBlockedXhr(xhr, true)) {
+                return false;
+            }
+            if (swal.isVisible()) {
+                swal.close();
+            }
+            // the handler of the page shows the notice with where it was sent; this one, when that
+            // handler did not run (a call with global: false)
+            setTimeout(function () {
+                notice.fromXhr(xhr, null, null, true);
+            }, 0);
+            return true;
         }
         static UndefinedError() {
             let undefined_error = $('#exment_undefined_error').val();
@@ -618,6 +653,10 @@ var Exment;
                 if ($(ev.target).closest('.exm-edit-pen,td.exm-editing').length > 0) {
                     return;
                 }
+                // the "show" button of an encrypted value (ISS00148) shows it in the list
+                if ($(ev.target).closest('.exm-encrypted-reveal').length > 0) {
+                    return;
+                }
                 if ($(ev.target).closest('.popover').length > 0) {
                     return;
                 }
@@ -667,7 +706,13 @@ var Exment;
                     if (clicks > 1) {
                         return;
                     }
-                    rowClickTimer = setTimeout(openRow, 250);
+                    rowClickTimer = setTimeout(function () {
+                        // A slower second click is still a dblclick for the browser (up to the double
+                        // click time of the OS): the inline editor (grid_tools.js) does not open on a
+                        // row that is already being opened (#2167).
+                        window.__exmRowOpenedAt = Date.now();
+                        openRow();
+                    }, 250);
                     return;
                 }
                 openRow();
@@ -1043,6 +1088,25 @@ var Exment;
         static get DATE_INPUT_SELECTOR() {
             return '[data-add-date], input[data-column_type="date"]';
         }
+        static get DATE_PICKER_ICONS() {
+            return {
+                time: 'fa fa-clock-o',
+                date: 'fa fa-calendar',
+                up: 'fa fa-chevron-up',
+                down: 'fa fa-chevron-down',
+                previous: 'fa fa-chevron-left',
+                next: 'fa fa-chevron-right',
+                today: 'fa fa-calendar-check-o',
+                clear: 'fa fa-trash',
+                close: 'fa fa-times'
+            };
+        }
+        /**
+         * Whether the iCheck plugin is loaded. admin-core 2.0 drops it; then checkboxes stay native.
+         */
+        static hasICheck() {
+            return !!$.fn && typeof $.fn.iCheck === 'function';
+        }
         /**
          * Element the datetimepicker is bound to: the .input-group.date wrapper when present, else the element itself.
          */
@@ -1079,8 +1143,10 @@ var Exment;
             if ($parent.css('position') === 'static') {
                 $parent.css('position', 'relative');
             }
+            // Font Awesome icons, the same set admin-core's Date field passes: the picker's default icons
+            // are glyphicons, and no glyphicon font is loaded, so its arrows were blank.
             CommonEvent.datePickerTarget($el)
-                .datetimepicker({ "useCurrent": false, "format": "YYYY-MM-DD", "locale": "ja", "allowInputToggle": true, "widgetParent": $parent })
+                .datetimepicker({ "useCurrent": false, "format": "YYYY-MM-DD", "locale": "ja", "allowInputToggle": true, "widgetParent": $parent, "icons": CommonEvent.DATE_PICKER_ICONS })
                 .addClass('added-datepicker');
             return CommonEvent.findDatePicker($el);
         }
@@ -1159,6 +1225,13 @@ var Exment;
          */
         static addFieldEvent() {
             var SELECTOR = CommonEvent.DATE_INPUT_SELECTOR;
+            // admin-core 2.0: flatpickr. It puts its calendar on <body> and places it itself, so the
+            // positioning fixes of the old datetimepicker below are not needed.
+            if (typeof window.flatpickr === 'function') {
+                CommonEvent.addFlatpickrs(SELECTOR);
+                CommonEvent.addCheckFields();
+                return;
+            }
             // Lazy init/show (installed once): covers pages where the datetimepicker plugin loads after the initial AddEvent().
             if (!window.__exment_datepicker_lazy_init) {
                 window.__exment_datepicker_lazy_init = true;
@@ -1276,8 +1349,41 @@ var Exment;
                     CommonEvent.initDatePicker($elem);
                 });
             }
+            CommonEvent.addCheckFields();
+        }
+        /**
+         * The date inputs of Exment (DATE_INPUT_SELECTOR) with a flatpickr calendar, once an input,
+         * yyyy-mm-dd, in the language of the screen (<html lang>).
+         */
+        static addFlatpickrs(selector) {
+            var fp = window.flatpickr;
+            var l10ns = fp.l10ns || {};
+            var lang = String(document.documentElement.lang || '').toLowerCase().replace('_', '-');
+            var config = { dateFormat: 'Y-m-d', allowInput: true };
+            if (l10ns[lang]) {
+                config.locale = lang;
+            }
+            else if (l10ns[lang.split('-')[0]]) {
+                config.locale = lang.split('-')[0];
+            }
+            $(selector).each(function (index, elem) {
+                if (elem.tagName !== 'INPUT' || elem._flatpickr || !CommonEvent.isExmentDatePickerInput($(elem))) {
+                    return;
+                }
+                fp(elem, config);
+                $(elem).addClass('added-datepicker');
+            });
+        }
+        /**
+         * The check boxes added by Exment ([data-add-icheck]): native ones, iCheck only when a page
+         * still loads it.
+         */
+        static addCheckFields() {
             $('[data-add-icheck]').not('.added-icheck').each(function (index, elem) {
-                $(elem).iCheck({ checkboxClass: 'icheckbox_minimal-blue' });
+                // without iCheck the checkbox stays a native one
+                if (CommonEvent.hasICheck()) {
+                    $(elem).iCheck({ checkboxClass: 'icheckbox_minimal-blue' });
+                }
                 $(elem).addClass('added-icheck');
             });
         }

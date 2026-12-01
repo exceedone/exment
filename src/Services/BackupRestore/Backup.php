@@ -2,15 +2,63 @@
 
 namespace Exceedone\Exment\Services\BackupRestore;
 
+use Exceedone\Exment\Model\BackupRun;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Enums\BackupTarget;
+use Exceedone\Exment\Exceptions\BackupFailedException;
 use Exceedone\Exment\Services\Installer\EnvTrait;
 
 class Backup
 {
     use BackupRestoreTrait;
     use EnvTrait;
+
+    /**
+     * The files compressed already: stored in the zip as they are.
+     */
+    public const STORED_EXTENSIONS = [
+        'zip', 'gz', 'tgz', 'bz2', 'xz', '7z', 'rar',
+        'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'avif',
+        'mp3', 'mp4', 'm4a', 'mov', 'webm', 'avi', 'mkv',
+        'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp',
+        'woff', 'woff2',
+    ];
+
+    /**
+     * The tables whose rows are not in a backup (their definition is, so a restore makes them
+     * empty): data that is imported again from elsewhere. The postal code data of Japan Post
+     * (about 150,000 rows): after a restore, php artisan exment:postal-import.
+     */
+    public const DATA_EXCLUDED_TABLES = [
+        \Exceedone\Exment\Services\Lookup\PostalImporter::TABLE,
+    ];
+
+    /**
+     * Whether the rows of a table are written to a backup (DATA_EXCLUDED_TABLES and config
+     * exment.backup_info.exclude_data_tables are not).
+     */
+    public static function backsUpData(string $table): bool
+    {
+        $more = array_filter(array_map('trim', explode(',', strval(config('exment.backup_info.exclude_data_tables')))));
+        $prefix = strval(\DB::connection()->getTablePrefix());
+        if ($prefix !== '' && stripos($table, $prefix) === 0) {
+            $table = substr($table, strlen($prefix));
+        }
+        return !in_array(strtolower($table), array_map('strtolower', array_merge(static::DATA_EXCLUDED_TABLES, $more)), true);
+    }
+
+    /** The name of the backup file (without .zip); null: the time. */
+    protected ?string $fileName = null;
+
+    /**
+     * @return $this
+     */
+    public function setFileName(?string $fileName)
+    {
+        $this->fileName = $fileName;
+        return $this;
+    }
 
     /**
      * Create a new command instance.
@@ -36,11 +84,15 @@ class Backup
      *
      * @return int
      * @throws \Exceedone\Exment\Exceptions\BackupRestoreCheckException
+     * @throws BackupFailedException when the database dump or the backup file fails
      */
     // @phpstan-ignore-next-line
     public function execute($target = null, bool $schedule = false)
     {
+        $progress = $this->progress();
         try {
+            $progress->stage('prepare');
+
             // check backup execute
             \ExmentDB::checkBackup();
 
@@ -53,14 +105,24 @@ class Backup
                 })->filter()->toArray();
             }
 
-            $this->initBackupRestore();
+            $this->initBackupRestore($this->fileName ?? $progress->run()?->file_name);
+            $this->recordFileName();
+            $progress->info('targets', ['targets' => implode(',', array_map('strval', (array) $target)), 'free_bytes' => static::freeBytes($this->diskService->tmpDiskItem()->dirFullPath())]);
 
             // backup database tables
+            $progress->stage('dump');
             if (in_array(BackupTarget::DATABASE, $target)) {
-                \ExmentDB::backupDatabase($this->diskService->tmpDiskItem()->dirFullPath());
+                $dir = $this->diskService->tmpDiskItem()->dirFullPath();
+                \Exment::makeDirectoryDisk($this->tmpDisk(), $this->diskService->tmpDiskItem()->dirName());
+                \ExmentDB::backupDatabase($dir, function (array $info) use ($progress) {
+                    $this->databaseProgress($progress, $info);
+                });
+            } else {
+                $progress->info('skipped: not a target');
             }
 
             // backup directory
+            $progress->stage('files');
             if (!$this->copyFiles($target)) {
                 return -1;
             }
@@ -71,8 +133,8 @@ class Backup
             // archive whole folder to zip
             $this->createZip();
 
-            // if call as batch
-            if ($schedule) {
+            // if call as batch; a backup made by hand only when it is chosen (ISS02943)
+            if ($schedule || boolval(System::backup_history_include_manual())) {
                 $this->removeOldBackups();
             }
 
@@ -80,8 +142,57 @@ class Backup
         } catch (\Exception $e) {
             throw $e;
         } finally {
-            $this->diskService->deleteTmpDirectory();
+            $this->diskService?->deleteTmpDirectory();
         }
+    }
+
+    /**
+     * The name of the backup file in the run (the screen and the history show it).
+     */
+    protected function recordFileName(): void
+    {
+        $run = $this->progress()->run();
+        if (isset($run)) {
+            $run->file_name = strval($this->diskService->diskItem()->fileNameNoExtension());
+        }
+    }
+
+    /**
+     * A table of the database is written (ExmentDB::backupDatabase).
+     *
+     * @param array<string, mixed> $info
+     */
+    protected function databaseProgress(RunProgress $progress, array $info): void
+    {
+        if (isset($info['total'])) {
+            $progress->total(intval($info['total']));
+        }
+        if (boolval($info['start'] ?? false)) {
+            $progress->info('tables', ['count' => intval($info['total'] ?? 0)]);
+            return;
+        }
+        $path = $info['path'] ?? null;
+        $bytes = is_string($path) && is_file($path) ? intval(filesize($path)) : 0;
+        $table = $info['table'] ?? '(definition)';
+        $exitCode = intval($info['exit_code'] ?? 0);
+        if ($exitCode !== 0) {
+            $progress->error('the dump of a table failed', ['table' => $table, 'exit_code' => $exitCode]);
+        }
+        $progress->info('table', array_filter(['table' => $table, 'rows' => $info['rows'] ?? null, 'bytes' => $bytes], fn ($v) => $v !== null));
+        $progress->advance(1, 1, $bytes);
+    }
+
+    /**
+     * The free bytes of the disk of a folder (null: not known).
+     */
+    public static function freeBytes(string $dir): ?int
+    {
+        $path = $dir;
+        while (!is_dir($path) && dirname($path) !== $path) {
+            $path = dirname($path);
+        }
+        $free = @disk_free_space($path);
+        return $free === false ? null : intval($free);
     }
 
     /**
@@ -99,13 +210,32 @@ class Backup
             return $val !== null;
         })->toArray();
 
-        foreach ($settings as $setting) {
+        $progress = $this->progress();
+
+        // the files first: the total of the stage
+        $lists = [];
+        $total = 0;
+        foreach ($settings as $index => $setting) {
             $s = $setting[0];
+            if (is_string($s)) {
+                $lists[$index] = \File::exists($s) ? \File::allFiles($s, true) : [];
+            } else {
+                $lists[$index] = $s->allFiles('');
+            }
+            $total += count($lists[$index]);
+        }
+        $progress->total($total);
+
+        foreach ($settings as $index => $setting) {
+            $s = $setting[0];
+            $count = 0;
+            $bytes = 0;
 
             // is local file
             if (is_string($s)) {
                 $from = $s;
                 if (!\File::exists($from)) {
+                    $progress->info('folder not found, skipped', ['target' => $setting[2] ?? $setting[1]]);
                     continue;
                 }
 
@@ -113,7 +243,25 @@ class Backup
 
                 \Exment::makeDirectoryDisk($this->tmpDisk(), $to);
 
-                \File::copyDirectory($from, $this->tmpDisk()->path($to));
+                // as File::copyDirectory, a file at a time (the progress), the empty folders too
+                $toFull = $this->tmpDisk()->path($to);
+                foreach (\File::allDirectories($from) as $directory) {
+                    \File::ensureDirectoryExists(path_join($toFull, ltrim(substr($directory, strlen($from)), '\\/')));
+                }
+                foreach ($lists[$index] as $file) {
+                    /** @var \Symfony\Component\Finder\SplFileInfo $file */
+                    $dest = path_join($toFull, $file->getRelativePathname());
+                    \File::ensureDirectoryExists(dirname($dest));
+                    $size = intval($file->getSize());
+                    if (!@copy($file->getPathname(), $dest)) {
+                        $progress->warn('a file was not copied', ['target' => $setting[2] ?? $setting[1], 'file' => $file->getRelativePathname()]);
+                        $progress->advance(1);
+                        continue;
+                    }
+                    $count++;
+                    $bytes += $size;
+                    $progress->advance(1, 1, $size);
+                }
             }
             // is croud file
             else {
@@ -123,10 +271,10 @@ class Backup
 
                 \Exment::makeDirectoryDisk($this->tmpDisk(), $to);
 
-                $files = $disk->allFiles('');
-                foreach ($files as $file) {
+                foreach ($lists[$index] as $file) {
                     // Check file exists
                     if (!$disk->exists($file)) {
+                        $progress->advance(1);
                         continue;
                     }
                     // copy from crowd to local
@@ -137,8 +285,13 @@ class Backup
                         fclose($stream);
                     } catch (\Exception $ex) {
                     }
+                    $size = intval($this->tmpDisk()->size(path_join($to, $file)));
+                    $count++;
+                    $bytes += $size;
+                    $progress->advance(1, 1, $size);
                 }
             }
+            $progress->info('folder', ['target' => $setting[2] ?? $setting[1], 'files' => $count, 'bytes' => $bytes]);
         }
 
         // if contains 'config' in $settings, copy env file
@@ -183,11 +336,15 @@ class Backup
     // @phpstan-ignore-next-line
     protected function createZip()
     {
+        $progress = $this->progress();
+        $progress->stage('archive', 100);
+
         // open new zip file
         $zip = new \ZipArchive();
         $res = $zip->open($this->diskService->tmpDiskItem()->fileFullPath(), \ZipArchive::CREATE);
 
         if ($res === true) {
+            $count = 0;
             // iterator all files in folder
             $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->diskService->tmpDiskItem()->dirFullPath()));
             foreach ($files as $name => $file) {
@@ -198,21 +355,61 @@ class Backup
                 $relativePath = substr($filePath, strlen($this->diskService->tmpDiskItem()->dirFullPath()) + 1);
                 $relativePath = \Exment::replaceBackToSlash($relativePath);
                 $zip->addFile($filePath, $relativePath);
+                // a file compressed already (an image, an Office file, a zip) is stored as it is:
+                // compressing it again takes time and saves nothing (ISS02943)
+                if (in_array(strtolower(pathinfo($relativePath, PATHINFO_EXTENSION)), static::STORED_EXTENSIONS, true)) {
+                    $zip->setCompressionName($relativePath, \ZipArchive::CM_STORE);
+                }
+                $count++;
             }
-            $zip->close();
+            // the files are compressed when the zip is closed: its progress (0 to 1) as percent
+            $zip->registerProgressCallback(0.02, function ($rate) use ($progress) {
+                $done = intval(round(floatval($rate) * 100));
+                $run = $progress->run();
+                if (isset($run) && $done > $run->stage_done) {
+                    $progress->advance($done - $run->stage_done);
+                }
+            });
+            if (!$zip->close()) {
+                throw new \RuntimeException('the zip file could not be written: ' . $zip->getStatusString());
+            }
+            clearstatcache(true, $this->diskService->tmpDiskItem()->fileFullPath());
+            $size = intval(@filesize($this->diskService->tmpDiskItem()->fileFullPath()));
+            // a backup without its file is not a backup
+            if ($size === 0) {
+                throw new BackupFailedException(exmtrans('backup.message.zip_failed'));
+            }
+            // a restore of this file checks it first (BackupDiskService::verify)
+            $sha256 = hash_file('sha256', $this->diskService->tmpDiskItem()->fileFullPath());
+            $progress->info('zip', ['files' => $count, 'bytes' => $size, 'sha256' => $sha256 === false ? null : $sha256]);
+            $run = $progress->run();
+            if (isset($run)) {
+                $run->file_size = $size;
+                $run->sha256 = $sha256 === false ? null : $sha256;
+            }
+        } else {
+            throw new \RuntimeException('the zip file could not be made: ' . strval($res));
         }
 
         // upload file
+        $progress->stage('upload', 1);
 
         $uploadPaths = [
             $this->diskService->tmpDiskItem()->filePath() => $this->diskService->diskItem()->filePath()
         ];
 
         $this->diskService->upload($uploadPaths);
+        $progress->advance(1, 1, intval($progress->run()?->file_size));
     }
 
     /**
-     * Remove old backup
+     * Remove old backups: only the last backup_history_files are kept (ISS02943).
+     *
+     * - the automatic backups count; the backups made by hand (the screen, the command) only
+     *   when backup_history_include_manual is on: someone made them on purpose
+     * - a backup made before a restore has a limit of its own (BackupRuns::keepSafetyBackups)
+     * - a file without a record of its run (made before the runs were recorded, or copied
+     *   there) is an automatic one, as before
      *
      * @return void
      */
@@ -227,7 +424,14 @@ class Backup
         $disk = $this->disk();
 
         // get files
-        $filenames = $disk->files($this->diskService->diskItem()->dirName());
+        $filenames = array_values(array_filter($disk->files($this->diskService->diskItem()->dirName()), function ($file) {
+            return str_ends_with(strtolower($file), '.zip') && !str_starts_with(basename($file), BackupRuns::SAFETY_PREFIX);
+        }));
+
+        if (!boolval(System::backup_history_include_manual())) {
+            $manual = static::manualFileNames(array_map(fn ($file) => pathinfo($file, PATHINFO_FILENAME), $filenames));
+            $filenames = array_values(array_filter($filenames, fn ($file) => !in_array(pathinfo($file, PATHINFO_FILENAME), $manual, true)));
+        }
 
         // get file infos
         $files = collect($filenames)->map(function ($filename) use ($disk) {
@@ -245,6 +449,65 @@ class Backup
 
             $disk->delete(array_get($file, 'name'));
         }
+    }
+
+    /**
+     * The backups of these names made by hand (from the screen or the command), as their runs say.
+     *
+     * @param array<int, string> $names
+     * @return array<int, string>
+     */
+    public static function manualFileNames(array $names): array
+    {
+        if (count($names) === 0) {
+            return [];
+        }
+        try {
+            return BackupRun::query()->where('kind', BackupRun::KIND_BACKUP)
+                ->whereIn('triggered_by', [BackupRun::TRIGGER_SCREEN, BackupRun::TRIGGER_COMMAND])
+                ->whereIn('file_name', $names)
+                ->pluck('file_name')->map(fn ($name) => strval($name))->unique()->values()->all();
+        } catch (\Throwable $e) {
+            // no record: as before, all of them count
+            return [];
+        }
+    }
+
+    /**
+     * The space of the backups (ISS02943): their files and total size, and the free space of the
+     * disk when it is a disk of this server (null: not known), low when it is less than
+     * exment.backup.low_free_bytes or than two backups of the size of the largest one.
+     *
+     * @return array{count: int, bytes: int, free: int|null, low: bool}
+     */
+    public static function space(): array
+    {
+        $count = 0;
+        $bytes = 0;
+        $largest = 0;
+        $free = null;
+        try {
+            $disk = \Storage::disk(Define::DISKNAME_BACKUP_SYNC);
+            foreach ($disk->files('list') as $file) {
+                if (!str_ends_with(strtolower($file), '.zip')) {
+                    continue;
+                }
+                $size = intval($disk->size($file));
+                $count++;
+                $bytes += $size;
+                $largest = max($largest, $size);
+            }
+            $root = $disk->path('list');
+            if ($root !== '' && is_dir($root)) {
+                $value = @disk_free_space($root);
+                $free = $value === false ? null : intval($value);
+            }
+        } catch (\Throwable $e) {
+            // not known
+        }
+        $limit = max(intval(config('exment.backup.low_free_bytes', 1073741824)), $largest * 2);
+
+        return ['count' => $count, 'bytes' => $bytes, 'free' => $free, 'low' => $free !== null && $free < $limit];
     }
 
     /**
@@ -271,6 +534,8 @@ class Backup
             ],
         ];
 
+        // never DATA_ENCRYPTION_KEYS (not matched above): a backup alone must not read the
+        // encrypted columns (ISS00148, Services\Encryption\DataKeys)
         $ignoreKeys = ['EXMENT_COMPOSER_PATH', 'EXMENT_MYSQL_BIN_DIR'];
 
         $results = [];

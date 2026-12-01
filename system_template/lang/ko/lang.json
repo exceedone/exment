@@ -289,6 +289,17 @@
                 {
                     "column_name": "send_datetime",
                     "column_view_name": "발송 일시"
+                },
+                {
+                    "column_name": "send_result",
+                    "column_view_name": "발송 결과",
+                    "options": {
+                        "select_item_valtext": "sent,발송됨\nfailed,실패"
+                    }
+                },
+                {
+                    "column_name": "send_error",
+                    "column_view_name": "발송 오류"
                 }
             ]
         },
@@ -501,11 +512,6 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "notify",
-            "title": "알림"
-        },
-        {
-            "menu_type": "system",
             "menu_name": "cell_style_preset",
             "title": "셀 스타일 프리셋"
         },
@@ -513,6 +519,11 @@
             "menu_type": "system",
             "menu_name": "template",
             "title": "템플릿"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "trash",
+            "title": "휴지통"
         },
         {
             "menu_type": "parent_node",
@@ -556,6 +567,16 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "safety_check_setting",
+            "title": "안부 확인 설정"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "meili_setting",
+            "title": "전문 검색 설정"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "feature",
             "title": "기능 관리"
         },
@@ -583,6 +604,26 @@
             "menu_type": "system",
             "menu_name": "scheduled_jobs",
             "title": "예약 작업"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "sync",
+            "title": "데이터 동기화"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "log_management",
+            "title": "로그 관리"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "mail_queue",
+            "title": "실패한 메일과 큐"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "인사이트"
         },
         {
             "menu_type": "system",

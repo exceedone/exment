@@ -175,7 +175,6 @@ class DemoModeTest extends FeatureTestBase
         }
         $input['advanced'] = '1';
         $input['filter_search_type'] = $input['filter_search_type'] ?? 'forward';
-        $input['safety_check_answer_url_expire_days'] = $input['safety_check_answer_url_expire_days'] ?? 7;
 
         return array_merge($input, $changes);
     }
@@ -212,9 +211,10 @@ class DemoModeTest extends FeatureTestBase
         Notification::assertNothingSent();
     }
 
-    public function testTheSystemUpdateIsRefused(): void
+    public function testTheSystemUpdateIsNotThere(): void
     {
-        $this->assertRefusedJson($this->post(admin_url('system/call_update'), [], self::AJAX));
+        // the update from the screen is removed: nothing to refuse
+        $this->post(admin_url('system/call_update'), [], self::AJAX)->assertNotFound();
         $this->assertFalse($this->app->isDownForMaintenance());
     }
 

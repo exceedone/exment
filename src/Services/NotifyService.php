@@ -342,6 +342,16 @@ class NotifyService
         })) {
             $targets->push(exmtrans('notify.notify_action_options.microsoft_teams'));
         }
+        if (count(array_filter((array)$this->notify->action_settings, function ($action_setting) {
+            return isMatchString(NotifyAction::WEBHOOK, array_get($action_setting, 'notify_action'));
+        })) > 0) {
+            $targets->push(exmtrans('notify.notify_action_options.webhook'));
+        }
+        if (count(array_filter((array)$this->notify->action_settings, function ($action_setting) {
+            return isMatchString(NotifyAction::CHATWORK, array_get($action_setting, 'notify_action'));
+        })) > 0) {
+            $targets->push(exmtrans('notify.notify_action_options.chatwork'));
+        }
 
         return $targets->implode(exmtrans("common.separate_word"));
     }
@@ -465,6 +475,22 @@ class NotifyService
                 case NotifyAction::TEAMS_PERSONAL:
                     static::notifyTeamsPersonal($params);
                     break;
+
+                case NotifyAction::WEBHOOK:
+                    static::notifyJsonWebhook($params, (array)$action_setting);
+                    break;
+
+                case NotifyAction::LINE_WORKS:
+                    static::notifyLineWorks($params, (array)$action_setting);
+                    break;
+
+                case NotifyAction::LINE_WORKS_PERSONAL:
+                    static::notifyLineWorksPersonal($params);
+                    break;
+
+                case NotifyAction::CHATWORK:
+                    static::notifyChatwork($params, (array)$action_setting);
+                    break;
             }
             // call notified trigger operations
             //CustomOperation::operationExecuteEvent(CustomOperationType::NOTIFIED, $custom_value, true);
@@ -521,6 +547,110 @@ class NotifyService
             ]);
             $sender->send();
             return $sender;
+        });
+    }
+
+    /**
+     * A message of the LINE WORKS bot to a channel (ISS00114): the subject and the body of the mail
+     * template, with the link to the data. Nothing while the feature or the app is not set, or
+     * without the id of the channel.
+     *
+     * @param array<string, mixed> $params
+     * @param array<string, mixed> $action_setting
+     */
+    public static function notifyLineWorks(array $params, array $action_setting): ?\Exceedone\Exment\Jobs\LineWorksSendJob
+    {
+        $channel = trim(strval(array_get($action_setting, 'lineworks_channel_id')));
+        if ($channel === '' || !\Exceedone\Exment\Services\LineWorks\LineWorks::enabled()) {
+            return null;
+        }
+        $params = array_merge([
+            'notify' => null, 'mail_template' => null, 'prms' => [], 'custom_value' => null,
+            'subject' => null, 'body' => null, 'replaceOptions' => [], 'url' => null,
+        ], $params);
+        static::replaceSubjectBody($params);
+        $subject = static::replaceWord($params['subject'], $params['custom_value'], $params['prms'], $params['replaceOptions']);
+        $body = static::replaceWord($params['body'], $params['custom_value'], $params['prms'], $params['replaceOptions']);
+        $custom_value = $params['custom_value'];
+        $url = $params['url'] ?? ($custom_value instanceof CustomValue ? $custom_value->getUrl() : null);
+        return \Exceedone\Exment\Services\LineWorks\LineWorks::send(
+            \Exceedone\Exment\Services\LineWorks\LineWorks::toChannel($channel),
+            \Exceedone\Exment\Services\LineWorks\LineWorks::content(strval($subject), strval($body), is_null($url) ? null : strval($url)),
+            $params['notify'] instanceof Notify ? $params['notify'] : null
+        );
+    }
+
+    /**
+     * A message to a Chatwork room: the subject and the body of the mail template in an [info]
+     * box, with the link to the data and a mention of the users notified who have a Chatwork
+     * account id. The token of the notification, else the one of the site. Nothing while the
+     * feature is off, or without the id of the room.
+     *
+     * @param array<string, mixed> $params
+     * @param array<string, mixed> $action_setting
+     */
+    public static function notifyChatwork(array $params, array $action_setting): ?\Exceedone\Exment\Jobs\ChatworkSendJob
+    {
+        $room = trim(strval(array_get($action_setting, 'chatwork_room_id')));
+        if ($room === '' || !\Exceedone\Exment\Services\Chatwork\Chatwork::featureEnabled()) {
+            return null;
+        }
+        $params = array_merge([
+            'notify' => null, 'mail_template' => null, 'prms' => [], 'custom_value' => null,
+            'subject' => null, 'body' => null, 'replaceOptions' => [], 'url' => null,
+            'chatwork_mentions' => [],
+        ], $params);
+        static::replaceSubjectBody($params);
+        $subject = static::replaceWord($params['subject'], $params['custom_value'], $params['prms'], $params['replaceOptions']);
+        $body = static::replaceWord($params['body'], $params['custom_value'], $params['prms'], $params['replaceOptions']);
+        $custom_value = $params['custom_value'];
+        $url = $params['url'] ?? ($custom_value instanceof CustomValue ? $custom_value->getUrl() : null);
+        $message = \Exceedone\Exment\Services\Chatwork\Chatwork::message(
+            strval($subject),
+            strval($body),
+            is_null($url) ? null : strval($url),
+            (array)$params['chatwork_mentions']
+        );
+        $token = array_get($action_setting, 'chatwork_api_token');
+        return \Exceedone\Exment\Services\Chatwork\Chatwork::send(
+            $room,
+            $message,
+            is_nullorempty($token) ? null : strval($token),
+            $params['notify'] instanceof Notify ? $params['notify'] : null
+        );
+    }
+
+    /**
+     * A message of the LINE WORKS bot to a person (ISS00114), in the language of the person: the
+     * LINE WORKS id of the user (the column of the system setting, the mail address by default).
+     *
+     * @param array<string, mixed> $params
+     */
+    public static function notifyLineWorksPersonal(array $params = []): ?\Exceedone\Exment\Jobs\LineWorksSendJob
+    {
+        if (!\Exceedone\Exment\Services\LineWorks\LineWorks::enabled()) {
+            return null;
+        }
+        $params = array_merge([
+            'notify' => null, 'mail_template' => null, 'prms' => [], 'user' => null, 'custom_value' => null,
+            'subject' => null, 'body' => null, 'replaceOptions' => [], 'url' => null,
+        ], $params);
+        $user = $params['user'];
+        $userId = \Exceedone\Exment\Services\LineWorks\LineWorks::userIdOf($user instanceof CustomValue ? $user : null);
+        if (!isset($userId)) {
+            return null;
+        }
+        return UserLocale::runAs($user, function () use ($params, $userId) {
+            static::replaceSubjectBody($params);
+            $subject = static::replaceWord($params['subject'], $params['custom_value'], $params['prms'], $params['replaceOptions']);
+            $body = static::replaceWord($params['body'], $params['custom_value'], $params['prms'], $params['replaceOptions']);
+            $custom_value = $params['custom_value'];
+            $url = $params['url'] ?? ($custom_value instanceof CustomValue ? $custom_value->getUrl() : null);
+            return \Exceedone\Exment\Services\LineWorks\LineWorks::send(
+                \Exceedone\Exment\Services\LineWorks\LineWorks::toUser($userId),
+                \Exceedone\Exment\Services\LineWorks\LineWorks::content(strval($subject), strval($body), is_null($url) ? null : strval($url)),
+                $params['notify'] instanceof Notify ? $params['notify'] : null
+            );
         });
     }
 
@@ -859,6 +989,41 @@ class NotifyService
     }
 
 
+
+    /**
+     * The record as JSON to the URL of the action (ISS02912), with the subject and the body of
+     * the mail template.
+     *
+     * @param array<string, mixed> $params
+     * @param array<string, mixed> $action_setting
+     * @return \Exceedone\Exment\Jobs\JsonWebhookJob|null
+     */
+    public static function notifyJsonWebhook(array $params, array $action_setting)
+    {
+        $params = array_merge([
+            'notify' => null,
+            'mail_template' => null,
+            'prms' => [],
+            'custom_value' => null,
+            'custom_table' => null,
+            'subject' => null,
+            'body' => null,
+            'replaceOptions' => [],
+        ], $params);
+        static::replaceSubjectBody($params);
+        $subject = static::replaceWord($params['subject'], $params['custom_value'], $params['prms'], $params['replaceOptions']);
+        $body = static::replaceWord($params['body'], $params['custom_value'], $params['prms'], $params['replaceOptions']);
+
+        return \Exceedone\Exment\Services\Notify\JsonWebhook::send(
+            $params['notify'] instanceof Notify ? $params['notify'] : null,
+            $action_setting,
+            $params['custom_value'] instanceof CustomValue ? $params['custom_value'] : null,
+            $params['custom_table'] instanceof CustomTable ? $params['custom_table'] : null,
+            (array)$params['prms'],
+            is_null($subject) ? null : strval($subject),
+            is_null($body) ? null : strval($body)
+        );
+    }
 
     /**
      * replace subject and body from mail template

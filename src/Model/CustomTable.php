@@ -4,6 +4,8 @@ namespace Exceedone\Exment\Model;
 
 use Exceedone\Exment\Database\Eloquent\ExtendedBuilder;
 use Exceedone\Exment\Enums\Permission;
+use Exceedone\Exment\Enums\ValidateCalledType;
+use Exceedone\Exment\Services\Lookup\InvoiceCheck;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\RoleType;
@@ -76,8 +78,39 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     use Traits\AutoSUuidTrait;
     use Traits\TemplateTrait;
     use Traits\ColumnOptionQueryTrait;
+    use Traits\NameLocalesTrait;
+
+    /** the names in the other languages, read only for the API (ISS02859) */
+    protected $appends = ['name_locales'];
 
     protected $casts = ['options' => 'json'];
+
+    /**
+     * The name in the language of the user, when one is given for it (ISS02859): the
+     * stored name otherwise, and always on the pages and in the code that edit or export it
+     * (NameLocales).
+     *
+     * @param mixed $value the stored name
+     * @return mixed
+     */
+    public function getTableViewNameAttribute($value)
+    {
+        $options = $this->getAttributeValue('options');
+        return \Exceedone\Exment\Services\NameLocales::pick(is_array($options) ? $options : null, $value);
+    }
+
+    /**
+     * The description in the language of the user, when a template gave it (TemplateNames): the
+     * stored one otherwise, and always on the pages and in the code that edit or export it.
+     *
+     * @param mixed $value the stored description
+     * @return mixed
+     */
+    public function getDescriptionAttribute($value)
+    {
+        $options = $this->getAttributeValue('options');
+        return \Exceedone\Exment\Services\NameLocales::pickField(is_array($options) ? $options : null, 'description', $value);
+    }
     // storage_*: hybrid storage metadata, changed only by Services\Storage\TableStorage
     // (compare-and-set), never by the table form, copy or template import (=> 'json' default)
     protected $guarded = ['id', 'suuid', 'system_flg', 'storage_mode', 'storage_state', 'storage_generation'];
@@ -87,7 +120,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     public static $templateItems = [
         // storage_*: per-installation storage metadata; neither exported nor imported (the import
         // assigns attributes directly, bypassing $guarded) - an imported table is JSON
-        'excepts' => ['suuid', 'storage_mode', 'storage_state', 'storage_generation'],
+        'excepts' => ['suuid', 'name_locales', 'storage_mode', 'storage_state', 'storage_generation'],
         'uniqueKeys' => ['table_name'],
         'langs' => [
             'keys' => ['table_name'],
@@ -745,6 +778,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             'validateLock' => true, // whether validate update lock
             'calledType' => null, // Whether this validation is called.
             'validationDescriptors' => null, // (import) ImportValidationDescriptors. If set, immutable rule descriptors are reused between rows.
+            'batch' => false, // one of many records saved together (an import, a save of many by the API)
         ], $options);
         $systemColumn = $options['systemColumn'];
         $column_name_prefix = $options['column_name_prefix'];
@@ -759,8 +793,14 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         // set required column's name for validation.
         $this->setColumnsName($value, $custom_value, $options);
 
-        // get rules for validation
-        $rules = $this->getValidateRules($value, $custom_value, $options);
+        // get rules for validation (in a batch save, the rules do not ask the Web-APIs for each record)
+        if (boolval($options['batch']) || $options['calledType'] === ValidateCalledType::IMPORT) {
+            $rules = InvoiceCheck::batch(function () use ($value, $custom_value, $options) {
+                return $this->getValidateRules($value, $custom_value, $options);
+            });
+        } else {
+            $rules = $this->getValidateRules($value, $custom_value, $options);
+        }
 
         // get custom attributes
         if ($options['validationDescriptors'] instanceof ImportValidationDescriptors) {
@@ -793,6 +833,12 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         // demo mode: the login ID of a user who can log in stays
         $errors = array_merge(
             DemoMode::userLoginErrors($this, $value, $custom_value, $options),
+            $errors
+        );
+
+        // an encrypted column given a masked value that is not the one it has (ISS00148)
+        $errors = array_merge(
+            \Exceedone\Exment\Services\Encryption\EncryptedColumns::maskErrors($this, $value, $custom_value, $options),
             $errors
         );
 
@@ -1429,9 +1475,40 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
     /**
-     * get filter and sort order from request.
+     * The first part of the cache key of the list state of the tables (ISS00363), see
+     * gridStateCacheKey().
+     */
+    public const GRID_STATE_SESSION_KEY = 'exment.grid_state';
+
+    /**
+     * The query keys that are not the state of a list: kept out of the remembered list.
+     */
+    public const GRID_STATE_EXCEPT_KEYS = [
+        'view',
+        '_pjax',
+        '_token',
+        '_method',
+        '_previous_',
+        '_export_',
+        'format',
+        'group_key',
+        'group_view',
+        'modal',
+        'modalframe',
+        'formframe',
+        'filter_ajax',
+        'lazy_grid_rows',
+    ];
+
+    /**
+     * The url of the data list of this table.
+     *
+     * With $addFilter, the list as the user last saw it in this session (ISS00363): the view,
+     * the filter, the sort, the page, ... (see saveGridState). A view given in $options that is
+     * not the remembered one opens that view as it is, without the remembered query.
+     *
      * @param bool $addFilter append filter url
-     * @param array|null $options Options to execute this function
+     * @param array|null $options Options to execute this function. "view": the suuid of a view.
      */
 
     // @phpstan-ignore-next-line
@@ -1440,29 +1517,14 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         $path = 'data/' . $this->table_name;
 
         if ($addFilter) {
+            $options = is_array($options) ? $options : [];
+            $parameters = $options;
+
             $view = array_get($options, 'view');
-
-            if (is_null($view)) {
-                $custom_view = CustomView::getDefault($this);
-                $view = $custom_view->suuid;
+            $state = $this->getGridState();
+            if (isset($state) && (is_null($view) || isMatchString($view, $state['view']))) {
+                $parameters = array_merge($options, ['view' => $state['view']], $state['query']);
             }
-
-            // get page settings
-            // Exment helper class not recognized
-            $settings = \Exment::user()->getSettingValue($path)?? '[]';
-            $settings = json_decode_ex($settings, true);
-
-            // get view settings
-            $parameters = [];
-
-            // @phpstan-ignore-next-line
-            if (isset($view) && array_key_exists($view, $settings)) {
-
-                $parameters = array_get($settings, $view);
-            }
-
-            // merge old and current settings
-            $parameters = array_merge($options, $parameters);
         }
 
         if (isset($parameters) && count($parameters) > 0) {
@@ -1473,34 +1535,96 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
     /**
-     * Save database information about filter and sort order to user setting database.
+     * The list state of this table remembered in this session: ['view' => suuid, 'query' => [...]],
+     * or null.
      *
-     * @param string $path.
+     * @return array{view: string, query: array<mixed>}|null
+     */
+    public function getGridState(): ?array
+    {
+        $key = $this->gridStateCacheKey();
+        if (is_null($key)) {
+            return null;
+        }
+        $state = \Cache::get($key);
+        if (!is_array($state) || !is_string(array_get($state, 'view')) || array_get($state, 'view') === '') {
+            return null;
+        }
+        $query = array_get($state, 'query');
+        return [
+            'view' => $state['view'],
+            'query' => is_array($query) ? $query : [],
+        ];
+    }
+
+    /**
+     * Remember in the session the list of this table as it is shown now: the view and the query
+     * of the list (filter, sort, page, per page, columns, free word, ...). Each table has its own.
+     *
+     * @param CustomView|null $custom_view the view shown. Default: the view of the request.
+     * @param array<mixed>|null $query the query of the list. Default: the query of the request.
+     * @return void
+     */
+    public function saveGridState($custom_view = null, ?array $query = null): void
+    {
+        $key = $this->gridStateCacheKey();
+        if (is_null($key)) {
+            return;
+        }
+        if (is_null($custom_view)) {
+            $custom_view = CustomView::getDefault($this);
+        }
+        if (is_null($custom_view) || is_nullorempty($custom_view->suuid)) {
+            return;
+        }
+
+        $query = Arr::except($query ?? Request::query(), static::GRID_STATE_EXCEPT_KEYS);
+
+        \Cache::put($key, [
+            'view' => $custom_view->suuid,
+            'query' => $query,
+        ], now()->addMinutes(max(1, intval(config('session.lifetime', 120)))));
+    }
+
+    /**
+     * The cache key of the list state of this table: of this session, this user and this table.
+     *
+     * Not in the session itself: a request writes back the whole session when it ends, so a
+     * request that began before the list was opened (a box of the dashboard, loaded at the same
+     * time) would put back the session without the state. In the cache each table has its own
+     * key, written only when its list is opened. It lives as long as a session; a new login has a
+     * new session id, so a new state.
+     *
+     * @return string|null null without a session
+     */
+    protected function gridStateCacheKey(): ?string
+    {
+        if (!app()->bound('session')) {
+            return null;
+        }
+        $sessionId = strval(session()->getId());
+        if ($sessionId === '') {
+            return null;
+        }
+        $user = \Exment::user();
+        return implode(':', [
+            static::GRID_STATE_SESSION_KEY,
+            hash('sha256', $sessionId),
+            isset($user) ? strval($user->base_user_id) : '0',
+            $this->table_name,
+        ]);
+    }
+
+    /**
+     * Save filter and sort order of the list. Kept for the callers of before: it remembers the
+     * list in the session now (saveGridState), not in the user setting of the database.
+     *
+     * @param string $path. (not used: the list is of this table)
      * @return void
      */
     public function saveGridParameter($path)
     {
-        $custom_view = CustomView::getDefault($this);
-
-        if (is_null($custom_view)) {
-            return;
-        }
-
-        $path = admin_exclusion_path($path);
-
-        $view = $custom_view->suuid;
-
-        $inputs = Arr::except(Request::all(), ['view', '_pjax', '_token', '_method', '_previous_', '_export_', 'format', 'group_key', 'group_view']);
-
-        // Exment helper class not recognized
-        $parameters = \Exment::user()->getSettingValue($path)?? '[]';
-        $parameters = json_decode_ex($parameters, true);
-
-
-        // @phpstan-ignore-next-line
-        $parameters[$view] = $inputs;
-
-        Admin::user()->setSettingValue($path, json_encode($parameters));
+        $this->saveGridState();
     }
 
     /**
@@ -1760,6 +1884,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                 'isLike' => true, // search as "like"
                 'maxCount' => 5, // result max count
                 'paginate' => false, // if return as paginate, set true.
+                'simplePaginate' => false, // with paginate: without counting all (no total)
                 'makeHidden' => false,
                 'searchColumns' => null, // if select search columns, set them. If null search for index_enabled columns.
                 'relation' => false, // if relation search, set true
@@ -1770,11 +1895,16 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                 'searchDocument' => false, // is search document.
                 'isApi' => false, // called from API
                 'withChildren' => null, // If has value, set "with" to query.
+                'stableOrder' => false, // with paginate: one order, each match once on its page (searchValuePageInOrder)
             ],
             $options
         );
         $target_view = $options['target_view'];
         $maxCount = $options['maxCount'];
+
+        if (boolval($options['paginate']) && boolval($options['stableOrder'])) {
+            return $this->searchValuePageInOrder($q, $options);
+        }
 
         $data = [];
 
@@ -1797,7 +1927,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             }
 
             // get data(only id)
-            $paginates = $mainQuery->select("$dbTableName.id")->paginate($maxCount);
+            $mainQuery->select("$dbTableName.id");
+            $paginates = boolval($options['simplePaginate']) ? $mainQuery->simplePaginate($maxCount) : $mainQuery->paginate($maxCount);
 
             // set eloquent data using ids
             $ids = collect($paginates->items())->map(function ($item) {
@@ -1868,6 +1999,66 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         }
 
         return $query->take($maxCount)->get();
+    }
+
+    /**
+     * A page of a search by words in one order (ISS02907): the query of the search box of the
+     * data list (setSearchQueryOrWhere, the columns the table searches by words), the sort of the
+     * view and then the id. The search of searchValue takes up to keyword_search_count matches
+     * of each column in no order, so its pages could repeat and skip records, and it never read
+     * past that count.
+     *
+     * @param string|null $q
+     * @param array<string, mixed> $options the options of searchValue
+     * @return mixed the page (a paginator of CustomValue)
+     */
+    protected function searchValuePageInOrder($q, array $options)
+    {
+        $target_view = $options['target_view'];
+        $dbTableName = getDBTableName($this);
+
+        $query = $this->getValueQuery();
+        if (boolval($options['executeSearch'])) {
+            $this->getValueModel()->setSearchQueryOrWhere($query, $q, [
+                'isLike' => $options['isLike'],
+                'searchColumns' => $options['searchColumns'],
+                'relation' => $options['relation'],
+                'searchDocument' => $options['searchDocument'],
+            ]);
+        }
+
+        // the same filters as the search of searchValue
+        if (isset($options['relationColumn'])) {
+            $options['relationColumn']->setQueryFilter($query, array_get($options, 'relationColumnValue'));
+        }
+        if (isset($options['display_table'])) {
+            $this->filterDisplayTable($query, $options['display_table'], $options);
+        }
+        if (isset($target_view)) {
+            $target_view->filterModel($query);
+            $target_view->setValueSort($query);
+        }
+        // the id last: records the sort of the view does not tell apart stay in one order
+        $query->orderBy("$dbTableName.id");
+
+        $this->setQueryWith($query, $target_view);
+        if (isset($options['withChildren'])) {
+            $this->setQueryWithRelation($query, $options['withChildren']);
+        }
+
+        $paginates = boolval($options['simplePaginate'] ?? false) ? $query->simplePaginate($options['maxCount']) : $query->paginate($options['maxCount']);
+
+        if (boolval($options['makeHidden'])) {
+            $data = $paginates->makeHidden($this->getMakeHiddenArray());
+            $paginates->data = $data;
+        }
+        if (boolval($options['getLabel'])) {
+            $paginates->map(function ($model) {
+                $model->append('label');
+            });
+        }
+
+        return $paginates;
     }
 
     /**
@@ -3532,6 +3723,19 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     /**
      * Whether login user has permission about view.
      */
+
+    /**
+     * Whether user views are used for this table: the system setting, and not one of the tables
+     * of config exment.userview_unavailable_table.
+     */
+    public function userViewAvailable(): bool
+    {
+        $userview_unavailable_table = config('exment.userview_unavailable_table', '');
+        if (!is_nullorempty($userview_unavailable_table) && in_array($this->table_name, explode(',', $userview_unavailable_table))) {
+            return false;
+        }
+        return boolval(System::userview_available());
+    }
 
     // @phpstan-ignore-next-line
     public function hasViewPermission()

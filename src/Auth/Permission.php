@@ -210,8 +210,9 @@ class Permission
         if (in_array($endpoint, ['role', 'role_group']) && !System::permission_available()) {
             return false;
         }
-        // if api setting, check config
-        if (in_array($endpoint, ['api_setting']) && !System::api_available()) {
+        // if api setting, check config. Not in the menu; the page itself says that the API is off
+        // (ApiSettingController::callAction), so the permission of the page is checked as usual
+        if (in_array($endpoint, ['api_setting']) && !System::api_available() && $isMenu) {
             return false;
         }
 
@@ -272,6 +273,7 @@ class Permission
             case "auth/setting":
             // the API keys of the login user: the feature (its role groups) is checked by the page
             case "auth/api_keys":
+            case "auth/insights":
             case "auth/reset":
             case "auth/change":
             case "auth/forget":
@@ -298,6 +300,13 @@ class Permission
                 return true;
                 ///// only system permission
             case "system":
+            // the settings once on the detail page of the system settings (#2157)
+            case "safety_check_setting":
+            case "meili_setting":
+            case "mail_oauth_setting":
+            case "lookup_setting":
+            case "document_issuer":
+            case "document_layout":
             case "backup":
             case "storage_conversion":
             case "login_setting":
@@ -310,9 +319,21 @@ class Permission
             case "api_keys":
             case "maintenance":
             case "scheduled_jobs":
+            case "mail_queue":
             case "api_rate_raises":
+            case "sync":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_key_exists('system', $this->permission_details);
+                }
+                return false;
+            // the log management: the system administrators, and Audit to read (ISS02839)
+            case "log_management":
+            // the insights from the logs (ISS02964): the same people
+            case "insights":
+            // the data archive: Audit reads it; the controller lets only the system administrators change it
+            case "data_archive":
+                if ($this->role_type == RoleType::SYSTEM) {
+                    return array_keys_exists([PermissionEnum::SYSTEM, PermissionEnum::AUDIT], $this->permission_details);
                 }
                 return false;
                 ///// each permissions
@@ -326,6 +347,9 @@ class Permission
                 // no break
             case "plugins":
                 return $this->validatePluginPermission($endpoint);
+            // the trash (ISS00334): who may see the deleted rows of a table at least; the page lists only those tables
+            case "trash":
+                return \Exceedone\Exment\Services\Trash::available();
             case "notify":
                 $user = \Exment::user();
                 return $user ? $user->hasPermissionContainsTable(PermissionEnum::CUSTOM_TABLE) : false;
