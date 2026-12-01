@@ -117,6 +117,7 @@ use Cache;
  * @method static int|null|void log_retention_mcp_log($arg = null)
  * @method static int|null|void log_retention_data_access($arg = null)
  * @method static int|null|void log_retention_data_access_daily($arg = null)
+ * @method static int|null|void log_retention_performance_log($arg = null)
  * @method static string|null|void data_access_summarized_until($arg = null)
  * @method static bool|void log_privacy_notice_shown($arg = null)
  * @method static boolean|void login_use_2factor($arg = null)
