@@ -90,9 +90,7 @@ class RestoreCommand extends Command
             }, boolval($this->option('backup-first')));
             $this->line(strval(exmtrans('backup.run.message.cli_log', ['path' => BackupRuns::logRelativePath($run)])));
 
-            if ($this->restore->isConfigSkipped()) {
-                $this->warn(exmtrans('backup.message.restore_config_skipped'));
-            }
+            $this->warnAfterRestore();
         } catch (BackupRunLockedException $e) {
             $this->error($e->getMessage());
             return 1;
@@ -122,6 +120,20 @@ class RestoreCommand extends Command
         }
 
         return 0;
+    }
+
+    /**
+     * What the person who ran the restore should know (the screen says the same): the config files
+     * of the backup skipped, a backup whose table definition is cut short (its tables kept).
+     */
+    protected function warnAfterRestore(): void
+    {
+        if ($this->restore->isConfigSkipped()) {
+            $this->warn(exmtrans('backup.message.restore_config_skipped'));
+        }
+        if ($this->restore->isDefinitionCutShort()) {
+            $this->warn(exmtrans('backup.message.restore_definition_incomplete'));
+        }
     }
 
     /**
