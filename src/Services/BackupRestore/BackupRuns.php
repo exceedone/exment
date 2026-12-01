@@ -402,6 +402,8 @@ class BackupRuns
         return [
             'status' => strval($status['status'] ?? BackupRun::STATUS_FAILED),
             'progress' => $done ? 100 : intval($status['progress'] ?? 0),
+            // some values may not be read now (yes or no only: the names are in the history)
+            'key_warning' => ($status['status'] ?? null) === BackupRun::STATUS_WARNING && boolval($status['key_warning'] ?? false),
         ];
     }
 
@@ -546,7 +548,14 @@ class BackupRuns
             }
             // the start is written now: written before, the restore would have replaced it
             static::operationLog($run, 'start');
-            static::finished($progress, $result === 0 && intval($run->errors) === 0 ? BackupRun::STATUS_SUCCEEDED : BackupRun::STATUS_WARNING, $result === 0 ? null : strval(exmtrans('backup.run.hints.see_log')));
+            // some values may not be read now (a secret not on this server, another APP_KEY): never
+            // "succeeded", and the message the end screen shows says it
+            $keyWarnings = $restore->keyWarnings();
+            $run->keyWarning = count($keyWarnings) > 0;
+            $message = count($keyWarnings) > 0
+                ? strval(exmtrans('backup.run.screen.key_warning')) . "\n" . implode("\n", $keyWarnings)
+                : ($result === 0 ? null : strval(exmtrans('backup.run.hints.see_log')));
+            static::finished($progress, $result === 0 && intval($run->errors) === 0 && count($keyWarnings) === 0 ? BackupRun::STATUS_SUCCEEDED : BackupRun::STATUS_WARNING, $message);
             return $result;
         } catch (\Throwable $e) {
             static::operationLog($run, 'start');

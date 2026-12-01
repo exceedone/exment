@@ -116,8 +116,10 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         // asked once, not for each table (each asked mysqldump --help again, ISS02943)
         $set_gtid = static::isContainsSetGtidPurged() ? ' --set-gtid-purged=OFF' : '';
         $command = sprintf(
-            '%s %s %s %s --no-tablespaces --default-character-set=%s -h %s -u %s --password=%s -P %s',
+            '%s %s %s %s %s --no-tablespaces --default-character-set=%s -h %s -u %s -P %s',
             $mysqldump,
+            // the password: a file given when it runs (execClient), the first option
+            static::DEFAULTS_ARGUMENT,
             // the TLS options of PDO (e.g. MYSQL_ATTR_SSL_CA), then the extra options of .env
             // (EXMENT_DB_DUMP_OPTIONS), e.g. for TLS
             static::clientArguments('dump_options'),
@@ -126,7 +128,6 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
             escapeshellarg($charset),
             escapeshellarg($host),
             escapeshellarg($username),
-            escapeshellarg($password),
             escapeshellarg($dbport)
         );
 

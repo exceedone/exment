@@ -18,6 +18,20 @@ use File;
 
 class Restore
 {
+    /**
+     * The warnings that some values may not be read after the restore (secrets not on this server,
+     * another APP_KEY): the run ends as "warning" and the end screen shows them.
+     *
+     * @var array<int, string>
+     */
+    protected $keyWarnings = [];
+
+    /** @return array<int, string> */
+    public function keyWarnings(): array
+    {
+        return $this->keyWarnings;
+    }
+
     use BackupRestoreTrait;
     use EnvTrait;
 
@@ -145,6 +159,17 @@ class Restore
             // copy env
             $progress->stage('finish', 2);
             $this->updateEnv();
+            // the secrets the backup did not carry, and this server does not have (ISS00152)
+            $missing = $this->missingSecrets();
+            if (count($missing) > 0) {
+                $this->keyWarnings[] = strval(exmtrans('backup.message.restore_secrets_missing', ['names' => implode(', ', $missing)]));
+                $progress->warn(end($this->keyWarnings));
+            }
+            // the values encrypted with APP_KEY in the data: unreadable with another one
+            if ($this->appKeyDiffers()) {
+                $this->keyWarnings[] = strval(exmtrans('backup.message.restore_app_key_differs'));
+                $progress->warn(end($this->keyWarnings));
+            }
 
             $this->runRestoreRules('after');
 
@@ -921,6 +946,75 @@ class Restore
     protected function getMajorVersion(string $version): ?int
     {
         return preg_match('/^v?(\d+)/', $version, $matches) ? intval($matches[1]) : null;
+    }
+
+    /**
+     * The names of the secrets of .env a backup left out (Backup::ENV_LEFT_OUT) that the .env of
+     * this server does not have: to be set again by hand (their values were never in the backup).
+     *
+     * @return array<int, string>
+     */
+    public function missingSecrets(): array
+    {
+        $file = path_join($this->diskService->tmpDiskItem()->dirFullPath(), Backup::ENV_LEFT_OUT);
+        if (!\File::exists($file)) {
+            return [];
+        }
+        $env = \File::exists(base_path('.env')) ? strval(\File::get(base_path('.env'))) : '';
+        return static::missingNames(strval(\File::get($file)), $env);
+    }
+
+    /**
+     * Whether the APP_KEY of this site (after the restore of .env) is not the one that encrypted
+     * the data of the backup (its fingerprint in the file of the versions); false when it is not known.
+     */
+    public function appKeyDiffers(): bool
+    {
+        $file = path_join($this->diskService->tmpDiskItem()->dirFullPath(), Define::BACKUP_VERSION_FILE);
+        $versions = \File::exists($file) ? json_decode(strval(\File::get($file)), true) : null;
+        // the .env as the restore left it (the config of this process is the one before)
+        $env = \File::exists(base_path('.env')) ? strval(\File::get(base_path('.env'))) : '';
+        return static::appKeyDiffersFrom(is_array($versions) ? $versions : null, $env, strval(config('app.key')));
+    }
+
+    /**
+     * @param array<string, mixed>|null $versions the file of the versions of a backup
+     * @param string $env the text of the .env of this site
+     * @param string $configKey the APP_KEY of the config, when .env has none
+     */
+    public static function appKeyDiffersFrom(?array $versions, string $env, string $configKey): bool
+    {
+        $backup = is_array($versions) ? ($versions['app_key'] ?? null) : null;
+        if (!is_string($backup) || $backup === '') {
+            return false;
+        }
+        $key = null;
+        if (preg_match('/^[ \t]*APP_KEY[ \t]*=[ \t]*"?([^"\r\n]*)"?/m', $env, $m) === 1) {
+            $key = trim($m[1]);
+        }
+        $key = $key ?: $configKey;
+        return !hash_equals($backup, strval(Backup::appKeyFingerprint($key)));
+    }
+
+    /**
+     * The names of a list (one a line) not set in a .env (a line "NAME=...") nor in the environment.
+     *
+     * @return array<int, string>
+     */
+    public static function missingNames(string $names, string $env): array
+    {
+        $missing = [];
+        foreach (preg_split('/\r?\n/', $names) ?: [] as $name) {
+            $name = trim($name);
+            if (preg_match('/^[A-Z][A-Z0-9_]*$/', $name) !== 1) {
+                continue;
+            }
+            if (preg_match('/^\s*(export\s+)?' . preg_quote($name, '/') . '[ \t]*=[ \t]*\S/m', $env) === 1 || getenv($name) !== false) {
+                continue;
+            }
+            $missing[] = $name;
+        }
+        return array_values(array_unique($missing));
     }
 
     /**
