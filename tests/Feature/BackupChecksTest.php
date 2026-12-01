@@ -300,6 +300,9 @@ SH;
 
         // its own test: the user of the request is kept for the whole test. Ajax: the page of
         // "no permission" ends the request (exit) otherwise
+        // the user and the permissions kept for the request by the tests before are forgotten
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        \Exceedone\Exment\Model\System::clearCache();
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
         $response = $this->get(admin_url('backup/log/' . $name), ['X-Requested-With' => 'XMLHttpRequest']);
         $this->assertSame(403, $response->getStatusCode());
