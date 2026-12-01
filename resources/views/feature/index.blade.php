@@ -13,6 +13,18 @@
 .exm-feature .exm-feature-child td:first-child { padding-left: 28px; }
 .exm-feature .exm-feature-muted { opacity: .5; }
 .exm-feature .help-block { margin: 2px 0 0; }
+/* the rows kept low: the text of a feature in two lines (a click shows it all), the manual by the name */
+.exm-feature .exm-feature-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.exm-feature .exm-feature-desc.exm-feature-open { display: block; -webkit-line-clamp: unset; }
+.exm-feature .exm-feature-manual { font-size: .85em; margin-left: 6px; white-space: nowrap; }
+.exm-feature .exm-feature-who { max-width: 260px; }
+.exm-feature th .exm-feature-help { font-weight: normal; }
+/* the search and the filter above the tables */
+.exm-feature .exm-feature-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.exm-feature .exm-feature-tools input[type=search] { max-width: 280px; }
+.exm-feature .exm-feature-tools .exm-feature-shown { opacity: .7; font-size: .9em; }
+.exm-feature .exm-feature-tools .exm-feature-top-save { margin-left: auto; }
+.exm-feature tr[hidden] { display: none !important; }
 /* the save button stays in sight on a long page (as at the bottom of a form) */
 .exm-feature .exm-feature-save { position: sticky; bottom: 0; z-index: 5; margin-bottom: 0; }
 .exm-feature .exm-feature-save .box-footer { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
@@ -46,13 +58,24 @@
     </div>
     @if ($read_only)
         <div class="alert alert-warning">{{ exmtrans('feature.read_only') }}</div>
-    @else
-        {{-- a save button at the top too: the page is long, and the one at the bottom may not stay in sight --}}
-        <div class="text-right" style="margin-bottom:10px">
-            <span class="exm-feature-changes" aria-live="polite" hidden></span>
-            <button type="submit" class="btn btn-primary">{{ exmtrans('common.save') }}</button>
-        </div>
     @endif
+    {{-- the page grew with the features: find one by its name, or show only those used, not used or new --}}
+    <div class="exm-feature-tools">
+        <input type="search" class="form-control input-sm" data-feature-search placeholder="{{ exmtrans('feature.search') }}" aria-label="{{ exmtrans('feature.search') }}">
+        <div class="btn-group btn-group-sm" role="group" aria-label="{{ exmtrans('feature.filter') }}">
+            @foreach (['all', 'on', 'off', 'new'] as $filter)
+                <button type="button" class="btn btn-default {{ $filter === 'all' ? 'active' : '' }}" data-feature-filter="{{ $filter }}" aria-pressed="{{ $filter === 'all' ? 'true' : 'false' }}">{{ exmtrans('feature.filter_' . $filter) }}</button>
+            @endforeach
+        </div>
+        <span class="exm-feature-shown" data-feature-shown aria-live="polite"></span>
+        @if (!$read_only)
+            {{-- a save button at the top too: the page is long, and the one at the bottom may not stay in sight --}}
+            <span class="exm-feature-top-save">
+                <span class="exm-feature-changes" aria-live="polite" hidden></span>
+                <button type="submit" class="btn btn-primary">{{ exmtrans('common.save') }}</button>
+            </span>
+        @endif
+    </div>
 
     <div class="box card">
         <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('feature.core_header') }}</h3></div>
@@ -60,7 +83,7 @@
             <table class="table table-condensed">
                 <thead><tr>
                     <th>{{ exmtrans('feature.name') }}</th><th class="exm-feature-col" style="width:130px">{{ exmtrans('feature.status') }}</th>
-                    <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}</th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
+                    <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_admin_help') }}</div></th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
                 </tr></thead>
                 <tbody>
                     @foreach ($features as $f)
@@ -80,11 +103,11 @@
             <table class="table table-condensed">
                 <thead><tr>
                     <th>{{ exmtrans('feature.name') }}</th><th class="exm-feature-col" style="width:130px">{{ exmtrans('feature.status') }}</th>
-                    <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}</th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
+                    <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_child_help') }}</div></th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
                 </tr></thead>
                 <tbody>
                     @forelse ($plugins as $p)
-                        <tr class="{{ $p['enabled'] ? '' : 'exm-feature-muted' }}">
+                        <tr class="{{ $p['enabled'] ? '' : 'exm-feature-muted' }}" data-feature-plugin data-feature-text="{{ mb_strtolower($p['label'] . ' ' . $p['name']) }}">
                             <td><strong>{{ $p['label'] }}</strong> <span class="exm-feature-help">{{ $p['name'] }} {{ $p['version'] }}</span>
                                 <input type="hidden" name="plugins[{{ $p['name'] }}][present]" value="1">
                                 <input type="hidden" name="plugins[{{ $p['name'] }}][shown]" value="{{ json_encode($p['role_groups']) }}"></td>
@@ -101,7 +124,6 @@
                                             <span class="exm-feature-help">{{ exmtrans('feature.no_role_groups') }}</span>
                                         @endforelse
                                     </div>
-                                    <p class="exm-feature-help">{{ exmtrans('feature.who_admin_help') }}</p>
                                 @endif
                             </td>
                             <td data-label="{{ exmtrans('feature.menu') }}"><label style="font-weight:normal"><input type="checkbox" name="plugins[{{ $p['name'] }}][menu]" value="1" @checked($p['menu'])> {{ exmtrans('feature.show') }}</label></td>
@@ -161,6 +183,8 @@
         form.querySelectorAll('tbody > tr').forEach(function (row) {
             var changed = Array.prototype.some.call(row.querySelectorAll('input[type=checkbox], input[type=radio]'), function (el) {
                 return el.checked !== el.defaultChecked;
+            }) || Array.prototype.some.call(row.querySelectorAll('select'), function (el) {
+                return Array.prototype.some.call(el.options, function (o) { return o.selected !== o.defaultSelected; });
             });
             row.classList.toggle('exm-feature-changed', changed);
             if (changed) { count++; }
@@ -187,6 +211,73 @@
         }).observe(bar);
     }
     form.addEventListener('change', showChanges);
+
+    // the text of a feature: a click shows all of it (it is cut at two lines)
+    form.addEventListener('click', function (e) {
+        var desc = e.target.closest('[data-feature-desc]');
+        if (desc) { desc.classList.toggle('exm-feature-open'); }
+    });
+
+    // the search and the filter: rows that do not match are hidden (still in the form: what is sent
+    // does not change). A plugin's row stays while one of its features is shown.
+    var search = form.querySelector('[data-feature-search]');
+    var shownText = @json(exmtrans('feature.shown'));
+    var filter = 'all';
+    function used(row) {
+        var sw = row.querySelector('[data-feature-switch]');
+        return sw ? sw.checked : row.hasAttribute('data-feature-locked');
+    }
+    function applyFilter() {
+        var words = (search ? search.value : '').toLowerCase().split(/\s+/).filter(function (w) { return w !== ''; });
+        var total = 0, shown = 0;
+        form.querySelectorAll('tbody').forEach(function (body) {
+            var plugin = null, pluginMatch = false, pluginShown = false;
+            function closePlugin() { if (plugin) { plugin.hidden = !(pluginShown || (pluginMatch && filter === 'all')); } }
+            Array.prototype.forEach.call(body.children, function (row) {
+                if (row.hasAttribute('data-feature-plugin')) {
+                    closePlugin();
+                    plugin = row;
+                    pluginShown = false;
+                    var t = row.getAttribute('data-feature-text') || '';
+                    pluginMatch = words.every(function (w) { return t.indexOf(w) >= 0; });
+                    return;
+                }
+                if (!row.hasAttribute('data-feature-row')) { return; }
+                total++;
+                var text = row.getAttribute('data-feature-text') || '';
+                var ok = words.every(function (w) { return text.indexOf(w) >= 0; })
+                    || (row.classList.contains('exm-feature-child') && pluginMatch);
+                if (ok && filter === 'on') { ok = used(row); }
+                if (ok && filter === 'off') { ok = !used(row); }
+                if (ok && filter === 'new') { ok = row.hasAttribute('data-feature-new'); }
+                row.hidden = !ok;
+                if (ok) {
+                    shown++;
+                    if (row.classList.contains('exm-feature-child')) { pluginShown = true; }
+                }
+            });
+            closePlugin();
+        });
+        var label = form.querySelector('[data-feature-shown]');
+        if (label) {
+            label.textContent = (filter === 'all' && words.length === 0) ? '' : shownText.replace(':shown', String(shown)).replace(':total', String(total));
+        }
+    }
+    if (search) {
+        search.addEventListener('input', applyFilter);
+        // Enter in the search does not send the form
+        search.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); } });
+    }
+    form.querySelectorAll('[data-feature-filter]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            filter = button.getAttribute('data-feature-filter');
+            form.querySelectorAll('[data-feature-filter]').forEach(function (b) {
+                b.classList.toggle('active', b === button);
+                b.setAttribute('aria-pressed', b === button ? 'true' : 'false');
+            });
+            applyFilter();
+        });
+    });
     // the switches tell their change on their own (jQuery)
     if (window.jQuery) { window.jQuery(form).on('switchChange.bootstrapSwitch', function () { setTimeout(showChanges, 0); }); }
 
@@ -203,7 +294,9 @@
             if (el.defaultChecked && !el.checked) { stops.push(el.getAttribute('data-feature-stop')); }
         });
         form.querySelectorAll('[data-feature-all]').forEach(function (el) {
-            if (el.value === '0' && el.checked && !el.defaultChecked) { stops.push(el.getAttribute('data-feature-label') + ' / ' + @json(exmtrans('feature.who_groups'))); }
+            // everyone -> only the role groups chosen
+            var groupsOnly = el.querySelector('option[value="0"]');
+            if (el.value === '0' && groupsOnly && !groupsOnly.defaultSelected) { stops.push(el.getAttribute('data-feature-label') + ' / ' + @json(exmtrans('feature.who_groups'))); }
         });
         if (stops.length > 0 && !confirm(@json(exmtrans('feature.confirm_stop')) + '\n\n- ' + stops.join('\n- '))) {
             e.preventDefault();
