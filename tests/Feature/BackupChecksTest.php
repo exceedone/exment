@@ -177,8 +177,13 @@ SH;
 
         // never a path from outside, nor a name that is not of a log
         foreach (['..%2F..%2F.env', 'laravel.log', 'backup-1.log', 'backup-20261202000000.log.php', rawurlencode('../logs/' . $name)] as $bad) {
-            $status = $this->get(admin_url('backup/log/' . $bad))->getStatusCode();
-            $this->assertSame(404, $status, $bad);
+            // 404 from the controller, or (a path with "..") another page of the site: never a file
+            $response = $this->get(admin_url('backup/log/' . $bad));
+            $this->assertStringNotContainsString('attachment', strval($response->headers->get('Content-Disposition')), $bad);
+            $this->assertStringNotContainsString('APP_KEY=', strval($response->getContent()), $bad);
+            if (strpos($bad, '..') === false) {
+                $this->assertSame(404, $response->getStatusCode(), $bad);
+            }
         }
         $this->assertNull(BackupLog::path('../.env'));
         $this->assertNull(BackupLog::path('/etc/passwd'));
