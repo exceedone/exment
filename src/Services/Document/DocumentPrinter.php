@@ -73,7 +73,7 @@ class DocumentPrinter
     {
         $locale = $definition['locale'] ?? null;
         // a value the site does not know (a layout saved before the check, or written by hand): the site's
-        return is_string($locale) && in_array($locale, \Exceedone\Exment\Services\UserLocale::allowed(), true)
+        return is_string($locale) && in_array($locale, DocumentLayoutSchema::allowedLocales(), true)
             ? $locale : \Exceedone\Exment\Model\Menu::siteLocale();
     }
 
