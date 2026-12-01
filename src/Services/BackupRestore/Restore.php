@@ -114,15 +114,15 @@ class Restore
             // unzip backup file (the stage "extract" starts when the file is checked)
             $this->unzipFile($file, $tmp);
 
+            // ask before the first table, file or .env of this installation is replaced
+            $this->preflight($file);
+
             // a backup of a newer Exment is not restored: nothing is changed yet
             $this->refuseNewerBackup();
 
             // before anything is changed: every file to import has data, and the client connects
             \ExmentDB::checkRestore($this->diskService->tmpDiskItem()->dirFullPath());
             $this->definitionCutShort = $this->hasDefinitionCutShort();
-
-            // ask before the first table, file or .env of this installation is replaced
-            $this->preflight($file);
 
             $result = 0;
 
