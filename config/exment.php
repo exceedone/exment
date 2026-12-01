@@ -699,18 +699,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | features locked
-    |--------------------------------------------------------------------------
-    |
-    | The features the server keeps off, whatever the administrators of the
-    | site choose in Admin setting → Feature management (a comma list of
-    | keys, as "file_server,studio"). For a SaaS that does not offer them.
-    |
-    */
-    'features_locked' => env('EXMENT_FEATURES_LOCKED', ''),
-
-    /*
-    |--------------------------------------------------------------------------
     | The access by country (ISS00103)
     |--------------------------------------------------------------------------
     |
@@ -729,6 +717,18 @@ return [
         // the blocks written in .htaccess at most (Apache reads it at every request); more: Laravel alone
         'htaccess_max' => env('EXMENT_COUNTRY_FILTER_HTACCESS_MAX', 5000),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | features locked
+    |--------------------------------------------------------------------------
+    |
+    | The features the server keeps off, whatever the administrators of the
+    | site choose in Admin setting → Feature management (a comma list of
+    | keys, as "file_server,studio"). For a SaaS that does not offer them.
+    |
+    */
+    'features_locked' => env('EXMENT_FEATURES_LOCKED', ''),
 
     /*
     |--------------------------------------------------------------------------
