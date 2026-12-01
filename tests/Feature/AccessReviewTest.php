@@ -52,7 +52,7 @@ class AccessReviewTest extends FeatureTestBase
 
     protected function admin(): LoginUser
     {
-        return LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        return LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_ADMIN)->firstOrFail();
     }
 
     /**
@@ -62,8 +62,8 @@ class AccessReviewTest extends FeatureTestBase
      */
     protected function started(): array
     {
-        $reviewer = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
-        $person = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $reviewer = LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER1)->firstOrFail();
+        $person = LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER2)->firstOrFail();
         $pivot = \Exceedone\Exment\Model\CustomRelation::getRelationNameByTables(SystemTableName::ORGANIZATION, SystemTableName::USER);
         $org = \DB::table($pivot)->where('child_id', $person->base_user_id)->value('parent_id');
         if (!isset($org)) {
@@ -83,7 +83,7 @@ class AccessReviewTest extends FeatureTestBase
         [$review, $reviewer, $person] = $this->started();
         $items = AccessReviewItem::query()->where('access_review_id', $review->id)->get();
         $this->assertGreaterThan(1, $items->count());
-        /** @var AccessReviewItem $item */
+        /** @var AccessReviewItem|null $item */
         $item = $items->firstWhere('base_user_id', $person->base_user_id);
         $this->assertNotNull($item);
         $this->assertSame(intval($reviewer->base_user_id), intval($item->reviewer_user_id));
@@ -100,7 +100,7 @@ class AccessReviewTest extends FeatureTestBase
     public function testDecisionsAComment(): void
     {
         [$review, $reviewer, $person] = $this->started();
-        /** @var AccessReviewItem $item */
+        /** @var AccessReviewItem|null $item */
         $item = AccessReviewItem::query()->where('access_review_id', $review->id)->where('base_user_id', $person->base_user_id)->firstOrFail();
         // remove needs a comment
         try {
@@ -197,14 +197,14 @@ class AccessReviewTest extends FeatureTestBase
         System::clearRequestSession();
         $this->get(admin_url(''))->assertOk()->assertSee($link, false);
         // a user who reviews nothing: no row
-        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2));
+        $this->be(LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER2)->firstOrFail());
         System::clearRequestSession();
         $this->get(admin_url(''))->assertOk()->assertDontSee($link, false);
     }
 
     public function testAGuestIsNotLetIn(): void
     {
-        $guest = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $guest = LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER2)->firstOrFail();
         // a guest who may come in (the guests on, before its end): not let in here
         Features::save([\Exceedone\Exment\Services\Guest\GuestPolicy::FEATURE => ['enabled' => true, 'role_groups' => null]]);
         System::guest_policy(['require_2factor' => false]);
@@ -213,7 +213,7 @@ class AccessReviewTest extends FeatureTestBase
         System::clearCache();
         System::clearRequestSession();
         Features::reset();
-        $this->be(LoginUser::findOrFail($guest->id));
+        $this->be(LoginUser::where('id', $guest->id)->firstOrFail());
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
         $this->get(admin_url('access_reviews'))->assertForbidden();
     }
