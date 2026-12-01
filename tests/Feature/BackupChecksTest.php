@@ -45,7 +45,11 @@ class BackupChecksTest extends FeatureTestBase
         $dump = <<<SH
 #!/bin/sh
 if [ "\$1" = "--help" ] || [ "\$1" = "--version" ]; then exec "{$realDump}" "\$@"; fi
+data=0
+case " \$* " in *" -t "*) data=1;; esac
 case "\$FAKE_DUMP_MODE" in
+  fail-data) if [ \$data = 1 ]; then echo "mysqldump: Error 2013: Lost connection to MySQL server during query when dumping table" >&2; exit 3; fi; exec "{$realDump}" "\$@";;
+  cut-data) if [ \$data = 1 ]; then "{$realDump}" "\$@" | grep -v -- '-- Dump completed'; exit 0; fi; exec "{$realDump}" "\$@";;
   fail) echo "mysqldump: Couldn't execute 'SHOW CREATE TABLE \`view_x\`': SHOW VIEW command denied to user 'exment'@'localhost' for table 'view_x' (1142)" >&2; exit 2;;
   empty) exit 0;;
   cut) "{$realDump}" "\$@" | grep -v -- '-- Dump completed'; exit 0;;
@@ -183,6 +187,111 @@ SH;
         $response = $this->get(admin_url('backup/log/' . $name));
         $this->assertNotSame(200, $response->getStatusCode());
         $this->assertStringNotContainsString('"result":"failed"', strval($response->getContent()));
+    }
+
+    public function testATableAfterTheFirstThatFailsOrStopsFailsTheBackup(): void
+    {
+        // the definition is written, then the data of a table fails
+        $e = $this->backupFails('fail-data');
+        $this->assertStringContainsString('Lost connection', $e->getMessage());
+        $this->assertMatchesRegularExpression('/\.sql/', $e->getMessage());
+        $log = $this->lastLog();
+        $this->assertStringContainsString('"target":"(definition)"', $log);
+        $this->assertStringContainsString('"exit_code":3', $log);
+        $this->assertStringContainsString('"result":"failed"', $log);
+
+        // the data of a table stops before the end
+        $e = $this->backupFails('cut-data');
+        $this->assertStringContainsString('-- Dump completed', $e->getMessage());
+    }
+
+    public function testNothingOfAFailedBackupIsLeft(): void
+    {
+        $backup = new Backup();
+        $backup->initBackupRestore();
+        $tmp = $backup->diskService()->tmpDiskItem()->dirFullPath();
+        putenv('FAKE_DUMP_MODE=fail-data');
+        try {
+            $backup->setTrigger('command')->execute([BackupTarget::DATABASE]);
+            $this->fail('the backup failed');
+        } catch (BackupFailedException $e) {
+            // the folder of the run (with the .sql and the .err written so far) is gone, and no zip is kept
+            $this->assertDirectoryDoesNotExist($tmp);
+            $this->assertSame($this->zipsBefore, $this->zips());
+        } finally {
+            putenv('FAKE_DUMP_MODE');
+        }
+    }
+
+    public function testAPasswordWithSpecialCharactersIsNeverWritten(): void
+    {
+        $password = 'p"a\\s\'s $w d';
+        $original = config('database.connections.mysql.password');
+        config(['database.connections.mysql.password' => $password]);
+        try {
+            // as it is, quoted in a command, after --password=, and as JSON writes it
+            foreach ([
+                'mysqldump -h db --password=' . escapeshellarg($password) . ' -P 3306',
+                'error: ' . $password . ' was refused',
+                'json: ' . json_encode($password),
+            ] as $text) {
+                $masked = BackupLog::mask($text);
+                $this->assertStringNotContainsString($password, $masked);
+                $this->assertStringNotContainsString(substr(strval(json_encode($password)), 1, -1), $masked);
+                $this->assertStringNotContainsString('s $w d', $masked, $masked);
+            }
+
+            // and in the log file, in a message and in the context (before and after json_encode)
+            $log = BackupLog::start('command');
+            $log->error('stopped', ['message' => 'Access denied for ' . $password, 'nested' => ['command' => '--password=' . escapeshellarg($password)]]);
+            $log->finish(false, 'refused: ' . $password);
+            $text = strval(file_get_contents(strval(BackupLog::path($log->name()))));
+            $this->assertStringNotContainsString($password, $text);
+            $this->assertStringNotContainsString(substr(strval(json_encode($password)), 1, -1), $text);
+            $this->assertStringNotContainsString('s $w d', $text);
+            $this->assertStringContainsString('Access denied for ***', $text);
+        } finally {
+            config(['database.connections.mysql.password' => $original]);
+        }
+    }
+
+    public function testTheCommandTellsTheResultAndTheLog(): void
+    {
+        putenv('FAKE_DUMP_MODE=fail');
+        $code = \Artisan::call('exment:backup', ['--target' => 'database']);
+        putenv('FAKE_DUMP_MODE');
+        $this->assertSame(1, $code);
+        $this->assertMatchesRegularExpression('#storage/logs/backup-[0-9]{14}(-[0-9]+)?\.log#', \Artisan::output());
+        $this->assertSame($this->zipsBefore, $this->zips());
+
+        // the schedule (--schedule): succeeded, and the log is told too
+        $code = \Artisan::call('exment:backup', ['--target' => 'database', '--schedule' => true]);
+        $this->assertSame(0, $code);
+        $this->assertMatchesRegularExpression('#storage/logs/backup-[0-9]{14}(-[0-9]+)?\.log#', \Artisan::output());
+        $this->assertStringContainsString('"trigger":"schedule"', $this->lastLog());
+        $this->assertStringContainsString('"result":"succeeded"', $this->lastLog());
+    }
+
+    public function testOnlyTheNewestLogsAreKept(): void
+    {
+        $dir = storage_path('logs');
+        $made = [];
+        for ($i = 0; $i < BackupLog::KEEP + 2; $i++) {
+            $path = $dir . '/backup-200001010000' . sprintf('%02d', $i) . '.log';
+            file_put_contents($path, "old\n");
+            $made[] = $path;
+        }
+        try {
+            $log = BackupLog::start('command');
+            $log->finish(true);
+            $this->assertLessThanOrEqual(BackupLog::KEEP, count(BackupLog::list()));
+            $this->assertFileDoesNotExist($made[0], 'the oldest is removed');
+            $this->assertNotNull(BackupLog::path($log->name()), 'the new one is kept');
+        } finally {
+            foreach ($made as $path) {
+                @unlink($path);
+            }
+        }
     }
 
     protected function backupFails(string $mode): BackupFailedException

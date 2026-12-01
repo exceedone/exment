@@ -98,18 +98,19 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
             $mysqldump,
             $column_statistics,
             $set_gtid,
-            $host,
-            $username,
-            $password,
-            $dbport
+            // quoted: a password with a space or a quote is given as it is (and masked as a whole)
+            escapeshellarg(strval($host)),
+            escapeshellarg(strval($username)),
+            escapeshellarg(strval($password)),
+            escapeshellarg(strval($dbport))
         );
 
         if ($table == null) {
             $file = path_join($tempDir, config('exment.backup_info.def_file', 'table_definition.sql'));
-            $command = sprintf('%s -d %s', $command, $database);
+            $command = sprintf('%s -d %s', $command, escapeshellarg(strval($database)));
         } else {
             $file = sprintf('%s.sql', path_join($tempDir, $table));
-            $command = sprintf('%s -t %s %s', $command, $database, $table);
+            $command = sprintf('%s -t %s %s', $command, escapeshellarg(strval($database)), escapeshellarg(strval($table)));
         }
 
         // the error output of mysqldump goes to a file of its own, to be told when it fails

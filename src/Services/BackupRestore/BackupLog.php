@@ -177,13 +177,35 @@ class BackupLog
      */
     public static function mask(string $text): string
     {
-        $text = preg_replace('/(--password=)(\'[^\']*\'|"[^"]*"|\S+)/', '$1***', $text) ?? $text;
-        $password = strval(config('database.connections.' . config('database.default') . '.password', ''));
-        if ($password !== '') {
-            $text = str_replace([escapeshellarg($password), $password], '***', $text);
+        // the passwords themselves first: the one of the connection mysqldump uses (mysql) and the
+        // default one, as they are, as they are quoted in a command, and as they are in JSON
+        foreach (static::passwords() as $password) {
+            $json = substr(strval(json_encode($password, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), 1, -1);
+            $text = str_replace([escapeshellarg($password), $password, $json], '***', $text);
         }
+        // then whatever follows --password= in a command (a quoted one may hold '\'' inside)
+        $text = preg_replace('/(--password=)(\'(?:[^\']|\'\\\\\'\')*\'|"[^"]*"|\S+)/', '$1***', $text) ?? $text;
 
         return $text;
+    }
+
+    /**
+     * The passwords of the databases (the connection of mysqldump and the default one), longest first.
+     *
+     * @return array<int, string>
+     */
+    protected static function passwords(): array
+    {
+        $passwords = [];
+        foreach (['mysql', strval(config('database.default'))] as $connection) {
+            $password = strval(config('database.connections.' . $connection . '.password', ''));
+            if ($password !== '') {
+                $passwords[$password] = strlen($password);
+            }
+        }
+        arsort($passwords);
+
+        return array_map('strval', array_keys($passwords));
     }
 
     protected static function dir(): string
@@ -209,7 +231,14 @@ class BackupLog
      */
     protected function write(string $level, string $message, array $context): void
     {
-        $line = date('Y-m-d H:i:s') . ' [' . $level . '] ' . $message;
+        // masked before json_encode (which would turn a " or a \ of a password into \" or \\), and
+        // the whole line again after
+        array_walk_recursive($context, function (&$value) {
+            if (is_string($value)) {
+                $value = static::mask($value);
+            }
+        });
+        $line = date('Y-m-d H:i:s') . ' [' . $level . '] ' . static::mask($message);
         if (!empty($context)) {
             $line .= ' ' . json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
