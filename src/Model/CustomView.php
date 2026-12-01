@@ -780,6 +780,11 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
         $view->view_type = ViewType::SYSTEM;
         $view->view_kind_type = ViewKindType::ALLDATA;
         $view->view_view_name = exmtrans('custom_view.alldata_view_name');
+        // its name in the other languages of Exment too (a page in Vietnamese: not "全件ビュー")
+        $names = \Exceedone\Exment\Services\AllDataViewNames::give(null, strval($view->getAttributes()['view_view_name'] ?? ''));
+        if (isset($names)) {
+            $view->options = $names;
+        }
         $view->saveOrFail();
 
         return $view;
