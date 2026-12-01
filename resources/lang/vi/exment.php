@@ -5613,6 +5613,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'trash_help' => 'Hiển thị dữ liệu đã xóa của tất cả các bảng trên một trang, để khôi phục hoặc xóa vĩnh viễn. Dành cho người dùng được xem dữ liệu đã xóa của một bảng.',
             'menu_favorites' => 'Mục yêu thích của menu',
             'menu_favorites_help' => 'Gắn ☆ cho các mục của menu bên trái để hiện chúng ở đầu, trong "Yêu thích" (theo từng người dùng, tối đa 10). Có thêm ô tìm menu theo tên, và các nhóm đã mở được ghi nhớ.',
+            'dark_mode' => 'Chế độ tối',
+            'dark_mode_help' => 'Có thể làm tối các màn hình của giao diện modern. Mỗi người dùng chọn trong cài đặt cá nhân: theo hệ điều hành (mặc định), sáng hoặc tối. Hình ảnh, biểu đồ, bản xem trước chứng từ và PDF không bị làm tối.',
             'teams_notify' => 'Thông báo Teams (chat cá nhân)',
             'teams_notify_help' => 'Gửi thông báo vào chat Teams của từng người qua quy trình Teams (Power Automate). Thiết lập địa chỉ quy trình trong cài đặt hệ thống.',
             'webhook_notify' => 'Thông báo webhook (JSON)',
@@ -7704,6 +7706,15 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'view_name' => 'Yêu cầu rà soát quyền',
             'subject' => '[${system:site_name}] Yêu cầu rà soát quyền “${review_name}”',
             'body' => "Xin chào \${user_name},\n\nĐợt rà soát quyền “\${review_name}” của \${system:site_name} đã bắt đầu. Vui lòng kiểm tra nhóm vai trò và tổ chức hiện tại của những người dùng bạn phụ trách có đúng không, và chọn “Giữ nguyên / Gỡ bỏ / Thay đổi”.\nHạn: \${due_on}\n\${review_url}",
+        ],
+    ],
+    'dark_mode' => [
+        'label' => 'Chế độ màu',
+        'help' => '"Theo hệ điều hành" sẽ tối khi máy tính hoặc điện thoại đặt chế độ tối.',
+        'options' => [
+            'auto' => 'Theo hệ điều hành',
+            'light' => 'Sáng',
+            'dark' => 'Tối',
         ],
     ],
 ];

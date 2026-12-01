@@ -5613,6 +5613,8 @@ IP 地址: :ip
             'trash_help' => '在一个页面上显示所有表的已删除数据，可以恢复或彻底删除。可以查看某个表已删除数据的用户可以使用。',
             'menu_favorites' => '菜单收藏',
             'menu_favorites_help' => '为左侧菜单的项目加上 ☆，显示在最上方的"收藏"中（每个用户，最多 10 个）。另有按名称搜索菜单的输入框，并记住已展开的分类。',
+            'dark_mode' => '深色模式',
+            'dark_mode_help' => '可将现代设计的页面设为深色。每位用户在个人设置中选择：跟随系统（默认）、浅色或深色。图片、图表、单据预览和 PDF 不会变暗。',
             'teams_notify' => 'Teams 通知（个人聊天）',
             'teams_notify_help' => '通过 Teams 工作流（Power Automate）将通知发送到个人的 Teams 聊天。请在系统设置中设置工作流的地址。',
             'webhook_notify' => 'Webhook 通知（JSON）',
@@ -7704,6 +7706,15 @@ ${document_summary}
             'view_name' => '权限审查请求',
             'subject' => '[${system:site_name}] 请进行权限审查“${review_name}”',
             'body' => "\${user_name} 您好：\n\n\${system:site_name} 的权限审查“\${review_name}”已开始。请检查您负责的用户当前的角色组和组织是否正确，并决定“保持／移除／更改”。\n截止日期：\${due_on}\n\${review_url}",
+        ],
+    ],
+    'dark_mode' => [
+        'label' => '颜色模式',
+        'help' => '“跟随系统”会在电脑或手机设为深色时变暗。',
+        'options' => [
+            'auto' => '跟随系统',
+            'light' => '浅色',
+            'dark' => '深色',
         ],
     ],
 ];

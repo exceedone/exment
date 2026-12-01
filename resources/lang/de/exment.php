@@ -5613,6 +5613,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'trash_help' => 'Zeigt die gelöschten Daten aller Tabellen auf einer Seite, um sie wiederherzustellen oder endgültig zu löschen. Für Benutzer, die die gelöschten Daten einer Tabelle sehen dürfen.',
             'menu_favorites' => 'Menü-Favoriten',
             'menu_favorites_help' => 'Markieren Sie Einträge des linken Menüs mit einem Stern, um sie oben unter „Favoriten“ zu zeigen (je Benutzer, bis zu 10). Dazu ein Feld zum Suchen im Menü und die geöffneten Gruppen werden gemerkt.',
+            'dark_mode' => 'Dunkelmodus',
+            'dark_mode_help' => 'Die Seiten des modernen Designs können dunkel sein. Jeder Benutzer wählt in den persönlichen Einstellungen: wie das Betriebssystem (Standard), hell oder dunkel. Bilder, Diagramme, Dokumentvorschauen und PDFs werden nicht abgedunkelt.',
             'teams_notify' => 'Teams-Benachrichtigungen (persönlicher Chat)',
             'teams_notify_help' => 'Benachrichtigungen an den Teams-Chat einer Person über einen Teams-Workflow (Power Automate). Legen Sie die Adresse des Workflows in den Systemeinstellungen fest.',
             'webhook_notify' => 'Webhook-Benachrichtigungen (JSON)',
@@ -7704,6 +7706,15 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'view_name' => 'Bitte um Überprüfung der Berechtigungen',
             'subject' => '[${system:site_name}] Bitte um Überprüfung der Berechtigungen: ${review_name}',
             'body' => "Guten Tag \${user_name},\n\ndie Überprüfung der Berechtigungen „\${review_name}“ in \${system:site_name} wurde gestartet. Bitte prüfen Sie für die Ihnen zugewiesenen Benutzer, ob Rollengruppen und Organisationen korrekt sind, und entscheiden Sie „Beibehalten / Entfernen / Ändern“.\nFällig: \${due_on}\n\${review_url}",
+        ],
+    ],
+    'dark_mode' => [
+        'label' => 'Farbmodus',
+        'help' => '„Wie das Betriebssystem“ ist dunkel, wenn der Computer oder das Telefon auf dunkel eingestellt ist.',
+        'options' => [
+            'auto' => 'Wie das Betriebssystem',
+            'light' => 'Hell',
+            'dark' => 'Dunkel',
         ],
     ],
 ];

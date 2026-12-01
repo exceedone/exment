@@ -262,6 +262,13 @@ class Features
             'endpoints' => ['menu_favorites'],
             'manual' => 'menu',
         ]);
+        // the dark mode of the modern design (Services\DarkMode, ISS00357): off until it is turned on;
+        // each user then chooses (follow the OS, light, dark)
+        $core[DarkMode::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.dark_mode',
+            'description' => 'exment::exment.feature.features.dark_mode_help',
+            'manual' => 'dark_mode',
+        ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is
         // turned on; the role groups whose users' browsers send it
         $core[\Exceedone\Exment\Services\LogManagement\BrowserLogs::FEATURE] = static::definition([

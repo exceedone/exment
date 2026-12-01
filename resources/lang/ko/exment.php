@@ -5613,6 +5613,8 @@ IP 주소: :ip
             'trash_help' => '모든 테이블의 삭제된 데이터를 한 화면에 표시하여 복원하거나 완전히 삭제할 수 있습니다. 테이블의 삭제된 데이터를 볼 수 있는 사용자가 사용할 수 있습니다.',
             'menu_favorites' => '메뉴 즐겨찾기',
             'menu_favorites_help' => '왼쪽 메뉴 항목에 ☆를 붙여 맨 위 "즐겨찾기"에 모읍니다(사용자별, 최대 10개). 메뉴를 이름으로 찾는 칸과, 펼친 분류를 기억하는 기능도 있습니다.',
+            'dark_mode' => '다크 모드',
+            'dark_mode_help' => '모던 디자인 화면을 어둡게 할 수 있습니다. 각 사용자가 개인 설정에서 "OS에 맞춤(초기값)·밝게·어둡게"를 고릅니다. 이미지·그래프·장표 미리보기와 PDF는 어둡게 하지 않습니다.',
             'teams_notify' => 'Teams 알림(개인 채팅)',
             'teams_notify_help' => 'Teams 워크플로(Power Automate)를 통해 그 사람의 Teams 채팅으로 알림을 보냅니다. 워크플로 주소는 시스템 설정에서 설정합니다.',
             'webhook_notify' => 'Webhook 알림 (JSON)',
@@ -7704,6 +7706,15 @@ ${document_summary}
             'view_name' => '권한 검토 요청',
             'subject' => '[${system:site_name}] 권한 검토 \'${review_name}\' 요청',
             'body' => "\${user_name} 님\n\n\${system:site_name}의 권한 검토 '\${review_name}'이(가) 시작되었습니다. 담당 사용자의 현재 역할 그룹과 조직이 올바른지 확인하고 '유지/제거/변경'을 결정해 주십시오.\n기한: \${due_on}\n\${review_url}",
+        ],
+    ],
+    'dark_mode' => [
+        'label' => '화면 밝기',
+        'help' => '"OS에 맞춤"은 컴퓨터나 스마트폰이 어두운 설정일 때 어둡게 합니다.',
+        'options' => [
+            'auto' => 'OS에 맞춤',
+            'light' => '밝게',
+            'dark' => '어둡게',
         ],
     ],
 ];
