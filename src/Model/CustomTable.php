@@ -2844,6 +2844,14 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         if (isset($display_table) && in_array($table_name, [SystemTableName::USER, SystemTableName::ORGANIZATION]) && in_array($display_table->table_name, [SystemTableName::USER, SystemTableName::ORGANIZATION])) {
             return $query;
         }
+        // a guest sees, of the users, only those in the same place (ISS02980)
+        if ($table_name == SystemTableName::USER && !is_null($visible = \Exceedone\Exment\Services\Guest\GuestPolicy::visibleUserIds())) {
+            $query->whereIn(getDBTableName(SystemTableName::USER) . '.id', $visible);
+        }
+        // a guest sees, of the organizations, only its own (ISS02980)
+        if ($table_name == SystemTableName::ORGANIZATION && !is_null($visibleOrgs = \Exceedone\Exment\Services\Guest\GuestPolicy::visibleOrganizationIds())) {
+            $query->whereIn(getDBTableName(SystemTableName::ORGANIZATION) . '.id', $visibleOrgs);
+        }
         // if $table_name is user or organization, get from getRoleUserOrOrg
         if ($table_name == SystemTableName::USER && !$all) {
             return AuthUserOrgHelper::getRoleUserAndOrgBelongsUserQueryTable($display_table, $permission, $query);

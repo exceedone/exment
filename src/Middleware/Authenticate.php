@@ -34,6 +34,13 @@ class Authenticate extends \ExmentAdminCore\Admin\Middleware\Authenticate
 
         if (\Auth::guard(Define::AUTHENTICATE_KEY_WEB)->check()) {
             \Exment::setGuard(Define::AUTHENTICATE_KEY_WEB);
+            // a guest, while the guests are off or after the guest's end date: signed out (ISS02980)
+            $user = \Auth::guard(Define::AUTHENTICATE_KEY_WEB)->user();
+            if ($user instanceof \Exceedone\Exment\Model\LoginUser && !\Exceedone\Exment\Services\Guest\GuestPolicy::mayEnter($user)) {
+                \Auth::guard(Define::AUTHENTICATE_KEY_WEB)->logout();
+                $request->session()->invalidate();
+                return redirect()->guest(admin_base_path('auth/login'))->withErrors(['username' => exmtrans('guest.cannot_enter')]);
+            }
         } else {
             return redirect()->guest(admin_base_path('auth/login'));
         }

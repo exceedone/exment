@@ -381,6 +381,10 @@ class UserApiKeyController extends AdminControllerBase
         if (!Features::allowed(Features::API_KEYS)) {
             abort(403);
         }
+        // a guest makes no key (ISS02980): a key acts as its owner outside the screen
+        if (\Exceedone\Exment\Services\Guest\GuestPolicy::is()) {
+            abort(403);
+        }
     }
 
     /**

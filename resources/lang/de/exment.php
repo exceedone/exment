@@ -5628,6 +5628,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'data_archive_help' => 'Legt alte Zeilen der wachsenden Systemtabellen (Revisionen, Benachrichtigungen und Mailversand, Betriebs-, API-, Datenzugriffs-, MCP-, Login- und Browser-Protokolle, Archiv des Papierkorbs) in komprimierte Dateien und löscht sie erst aus der Datenbank, wenn die Dateien zurückgelesen und geprüft sind. Wiederherstellung über die Seite. Ein gelöschtes Archiv kommt in einen Papierkorb und wird nach seinen Tagen endgültig gelöscht (vorher Hinweis; eine rechtliche Sperre verhindert das). Für Systemadministratoren; Rollengruppen mit „Audit“ sehen es.',
             'db_maintenance' => 'Datenbankpflege',
             'db_maintenance_help' => 'Auf der Tuning-Seite: Größe und freier Platz der Tabellen, Datum ihrer Statistiken und ungenutzte Suchindizes; Statistiken aktualisieren und eine Tabelle komprimieren (den Platz gelöschter Zeilen an die Festplatte zurückgeben). Das Komprimieren läuft nur, wenn ein Systemadministrator klickt, oder zur festgelegten Stunde. Nur für Systemadministratoren.',
+            'guest' => 'Gäste (externe Personen)',
+            'guest_help' => 'Lässt externe Personen wie Kunden und Partner sich als „Gäste“ anmelden. Ein Gast sieht nur, was ihm namentlich freigegeben wird. „Alle Benutzer dürfen ansehen / bearbeiten“, die System-Dashboards und die Systemseiten erreichen Gäste nicht. Solange dies aus ist, können sich Gäste nicht anmelden.',
             'sales' => 'Vertrieb (CRM / SFA)',
             'sales_help' => 'Tabellen für Kunden, Ansprechpartner, Verkaufschancen, Angebote (mit Positionen), Verträge und Aktivitäten; ein Kanban der Verkaufschancen nach Phase mit den Summen der erwarteten Beträge; ein Vertriebs-Dashboard; das Menü „Vertrieb & Kunden“; ein Hinweis 30 Tage vor dem Ende eines Vertrags; und die Rollengruppe „Vertrieb“.',
             'invoice_schedule' => 'Rechnungspläne',
@@ -6050,6 +6052,9 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'google_pending' => 'Google Authenticator (noch nicht registriert)',
             'provider' => 'Durch den Anmeldeanbieter',
         ],
+    ],
+    'guest' => [
+        'cannot_enter' => 'Die Gastanmeldung ist derzeit nicht verfügbar oder abgelaufen. Wenden Sie sich an die Person, die Sie eingeladen hat.',
     ],
     'data_archive' => [
         'header' => 'Datenarchiv',
