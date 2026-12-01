@@ -254,6 +254,15 @@ class Htaccess
         return static::keep(['ok' => true, 'lines' => $lines, 'message' => isset($section) ? 'written' : 'removed']);
     }
 
+    /** @var bool the removal when off is looked at once a process */
+    protected static $removalChecked = false;
+
+    /** Look at the removal again (tests, and after a change of the settings in the same process). */
+    public static function forgetRemovalCheck(): void
+    {
+        static::$removalChecked = false;
+    }
+
     /** Off on the server, or the feature not used (an error reading it: not taken as off). */
     public static function filterTurnedOff(): bool
     {
@@ -280,11 +289,10 @@ class Htaccess
      */
     public static function removeWhenDisabled(): void
     {
-        static $done = false;
-        if ($done || !static::filterTurnedOff()) {
+        if (static::$removalChecked || !static::filterTurnedOff()) {
             return;
         }
-        $done = true;
+        static::$removalChecked = true;
         if (!is_null(static::current())) {
             static::write(CountryFilter::settings(), false);
         }

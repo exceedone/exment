@@ -27,6 +27,8 @@ class CountryFilterHtaccessTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        // another test of this process may have looked at the removal already
+        Htaccess::forgetRemovalCheck();
         $this->initAllTest();
         $this->dir = sys_get_temp_dir() . '/exment-htaccess-' . uniqid();
         mkdir($this->dir);
