@@ -52,6 +52,11 @@ class FileServerDavController extends Controller
         if (!Features::enabled(Features::FILE_SERVER_DAV) || !Library::featureEnabled()) {
             abort(404);
         }
+        // the library of WebDAV missing (Exment updated without "composer update"): told, not a 500
+        if (!\Exceedone\Exment\Services\FileServer\Dav\DavAddress::installed()) {
+            \Exceedone\Exment\Services\FileServer\Dav\DavAddress::logNeedsUpdate();
+            return response(strval(exmtrans('file_server.dav_needs_update')), 503, ['Content-Type' => 'text/plain; charset=UTF-8', 'Retry-After' => '3600']);
+        }
         // https only: the app password goes in every request (Basic). Plain http only when the site
         // allows it (a test site of its own); behind a proxy, the proxy must be trusted (TrustProxies)
         if (!$request->isSecure() && !boolval(config('exment.file_server_dav_allow_http', false))) {

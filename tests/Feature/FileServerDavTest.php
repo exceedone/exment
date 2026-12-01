@@ -54,6 +54,7 @@ class FileServerDavTest extends FeatureTestBase
         foreach ($this->locals as $local) {
             @unlink($local);
         }
+        \Exceedone\Exment\Services\FileServer\Dav\DavAddress::$installed = null;
         System::clearCache();
         System::clearRequestSession();
         Features::reset();
@@ -524,9 +525,9 @@ class FileServerDavTest extends FeatureTestBase
         // the folder page shows it while WebDAV is on
         $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         $html = strval($this->get(admin_urls('file_server', 'Dav Team'))->getContent());
-        preg_match_all('/data-fs-copy-link="[^"]*"|<title>[^<]*/', $html, $found);
-        $this->assertContains('data-fs-copy-link="' . $base . 'Dav%20Team/"', $found[0], implode("
-", $found[0]));
+        $this->assertStringContainsString('data-fs-copy-link="' . $base . 'Dav%20Team/"', $html);
+        // its own words when copied, and the address only (not a link with a name)
+        $this->assertStringContainsString('data-fs-copy-plain data-fs-copy-message="' . e(exmtrans('file_server.dav_address_copied')) . '"', $html);
         // and not while it is off, nor over http when http is not allowed
         config(['exment.file_server_dav_allow_http' => false]);
         $this->assertNull(\Exceedone\Exment\Services\FileServer\Dav\DavAddress::of($admin, $ws));
@@ -535,6 +536,41 @@ class FileServerDavTest extends FeatureTestBase
         $this->assertNull(\Exceedone\Exment\Services\FileServer\Dav\DavAddress::of($admin, $ws));
         $html = strval($this->get(admin_urls('file_server', 'Dav Team'))->getContent());
         $this->assertStringNotContainsString(FileServerDavController::baseUri(), $html);
+
+        $this->turn(true);
+        // two workspaces of the same name: as the tree names them (one with its id), each its own, each answers
+        $twin = $admin->createWorkspace(['name' => 'Dav Team', 'trash_days' => 30, 'version_limit' => 3]);
+        $first = strval(\Exceedone\Exment\Services\FileServer\Dav\DavAddress::of($admin, $ws));
+        $second = strval(\Exceedone\Exment\Services\FileServer\Dav\DavAddress::of($admin, $twin));
+        $this->assertNotSame($first, $second);
+        $this->assertContains($base . rawurlencode('Dav Team (' . $twin->id . ')') . '/', [$first, $second]);
+        foreach ([$first, $second] as $address) {
+            $this->assertStringStartsWith($base, $address);
+            $this->propfind(substr($address, strlen($base)), $me)->assertStatus(207);
+        }
+    }
+
+    public function testWithoutTheLibraryOfWebDav(): void
+    {
+        $this->tree('Dav Team');
+        $me = $this->password(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        // Exment updated without "composer update": sabre/dav is not there
+        \Exceedone\Exment\Services\FileServer\Dav\DavAddress::$installed = false;
+
+        // a client is told, not given a 500
+        $response = $this->propfind('', $me);
+        $response->assertStatus(503);
+        $this->assertSame(exmtrans('file_server.dav_needs_update'), $response->getContent());
+
+        // the folder page: no address, and the system administrators are told
+        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $html = strval($this->get(admin_urls('file_server', 'Dav Team'))->assertOk()->getContent());
+        $this->assertStringNotContainsString(FileServerDavController::baseUri(), $html);
+        $this->assertStringContainsString(e(exmtrans('file_server.dav_needs_update')), $html);
+        // and with WebDAV off, nothing is said
+        $this->turn(false);
+        $html = strval($this->get(admin_urls('file_server', 'Dav Team'))->assertOk()->getContent());
+        $this->assertStringNotContainsString(e(exmtrans('file_server.dav_needs_update')), $html);
     }
 
     public function testAFileIsNeverAPageOfTheSite(): void
