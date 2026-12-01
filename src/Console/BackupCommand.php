@@ -67,9 +67,22 @@ class BackupCommand extends Command
 
             $this->backup->initBackupRestore();
 
-            return $this->backup->execute($target, $schedule);
+            $result = $this->backup->execute($target, $schedule);
+            $log = $this->backup->log();
+            if (isset($log)) {
+                $this->line(exmtrans('backup.message.log_file', ['path' => $log->relativePath()]));
+            }
+            return $result;
         } catch (BackupRestoreCheckException $e) {
             $this->error($e->getMessage());
+            return 1;
+        } catch (\Exceedone\Exment\Exceptions\BackupFailedException $e) {
+            // the backup failed: why, and the log of the run
+            $this->error($e->getMessage());
+            $log = $this->backup->log();
+            if (isset($log)) {
+                $this->error(exmtrans('backup.message.log_file', ['path' => $log->relativePath()]));
+            }
             return 1;
         } catch (\Exception $e) {
             throw $e;

@@ -81,6 +81,38 @@
     <!-- /.box-body -->
 </div>
 
+{{-- the logs of the backups: one per run, also of the ones that failed (BackupLog) --}}
+<div class="box">
+    <div class="box-header with-border">
+        <h3 class="box-title">{{ exmtrans("backup.logs_header") }}</h3>
+    </div>
+    <div class="box-body table-responsive no-padding">
+        <p class="help-block" style="padding: 0 10px;">{{ exmtrans("backup.logs_help") }}</p>
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>{{ exmtrans("backup.log_name") }}</th>
+                    <th>{{ exmtrans("backup.log_result") }}</th>
+                    <th>{{ exmtrans("common.created_at") }}</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($logs as $log)
+                <tr>
+                    <td>{{ $log['name'] }}</td>
+                    <td>@if($log['failed'])<span class="text-danger">{{ exmtrans("backup.log_failed") }}</span>@else{{ exmtrans("backup.log_succeeded") }}@endif</td>
+                    <td>{{ $log['created'] }}</td>
+                    <td><a href="{{ $log['url'] }}" class="btn btn-sm btn-default" data-backup-log><i class="fa fa-download"></i> {{ exmtrans("backup.log_download") }}</a></td>
+                </tr>
+                @empty
+                <tr><td colspan="4">{{ exmtrans("backup.logs_none") }}</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</div>
+
 <script type="text/javascript">
     function deletefile(id) {
         Exment.CommonEvent.ShowSwal('{{admin_url("backup/delete")}}', {

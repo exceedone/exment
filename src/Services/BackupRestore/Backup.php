@@ -16,8 +16,29 @@ class Backup
      *
      * @return void
      */
+    /** @var string|null screen, command or schedule (the log of the run says it) */
+    protected $trigger = null;
+
+    /** @var BackupLog|null the log of the last run */
+    protected $log = null;
+
     public function __construct()
     {
+    }
+
+    /**
+     * Who starts the backup, for its log (screen, command or schedule).
+     */
+    public function setTrigger(string $trigger): self
+    {
+        $this->trigger = $trigger;
+        return $this;
+    }
+
+    /** The log of the last run (its file name is told when it fails). */
+    public function log(): ?BackupLog
+    {
+        return $this->log;
     }
 
     /**
@@ -39,6 +60,10 @@ class Backup
     // @phpstan-ignore-next-line
     public function execute($target = null, bool $schedule = false)
     {
+        // one log file for this run (BackupLog): what was done, and where and why it stopped
+        $this->log = BackupLog::start($this->trigger ?? ($schedule ? 'schedule' : 'command'));
+        $succeeded = false;
+        $reason = null;
         try {
             // check backup execute
             \ExmentDB::checkBackup();
@@ -61,6 +86,7 @@ class Backup
 
             // backup directory
             if (!$this->copyFiles($target)) {
+                $reason = 'some folders were not copied';
                 return -1;
             }
 
@@ -72,11 +98,15 @@ class Backup
                 $this->removeOldBackups();
             }
 
+            $succeeded = true;
             return 0;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            $reason = $e->getMessage();
+            $this->log->error('stopped', ['exception' => get_class($e), 'message' => mb_substr($e->getMessage(), 0, 1000)]);
             throw $e;
         } finally {
             $this->diskService->deleteTmpDirectory();
+            $this->log->finish($succeeded, $reason);
         }
     }
 
@@ -110,6 +140,7 @@ class Backup
                 \Exment::makeDirectoryDisk($this->tmpDisk(), $to);
 
                 \File::copyDirectory($from, $this->tmpDisk()->path($to));
+                $this->log?->info('folder', ['target' => $setting[1], 'files' => count(\File::allFiles($this->tmpDisk()->path($to), true))]);
             }
             // is croud file
             else {
@@ -134,6 +165,7 @@ class Backup
                     } catch (\Exception $ex) {
                     }
                 }
+                $this->log?->info('folder', ['target' => $setting[1], 'files' => count($files)]);
             }
         }
 
@@ -148,6 +180,9 @@ class Backup
             $to_env = $this->tmpDisk()->path(path_join($this->diskService->tmpDiskItem()->dirName(), '.env'));
 
             \File::put($to_env, $envLines);
+            // the settings written: their number only (never the values)
+            $this->log?->info('settings', ['lines' => count(array_filter(explode("
+", strval($envLines))))]);
         }
 
         return true;
@@ -178,6 +213,13 @@ class Backup
             }
             $zip->close();
         }
+
+        clearstatcache();
+        $this->log?->info('zip', [
+            'file' => basename($this->diskService->tmpDiskItem()->fileFullPath()),
+            'bytes' => is_file($this->diskService->tmpDiskItem()->fileFullPath()) ? intval(filesize($this->diskService->tmpDiskItem()->fileFullPath())) : 0,
+            'files' => isset($files) ? iterator_count($files) : 0,
+        ]);
 
         // upload file
 
