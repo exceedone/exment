@@ -52,7 +52,7 @@ class BackupLog
         for ($i = 1; file_exists($dir . DIRECTORY_SEPARATOR . $name) && $i < 1000; $i++) {
             $name = $base . '-' . $i . '.log';
         }
-        $log = new static($dir . DIRECTORY_SEPARATOR . $name);
+        $log = new self($dir . DIRECTORY_SEPARATOR . $name);
         static::$current = $log;
 
         $exment = null;
@@ -150,8 +150,10 @@ class BackupLog
                 'failed' => strpos(strval(@file_get_contents($path, false, null, max(0, intval(@filesize($path)) - 2048))), '"result":"failed"') !== false,
             ];
         }
+        // newest first: by the time in the name, then by the number after it (backup-…-1.log is after
+        // backup-….log of the same second)
         usort($rows, function ($a, $b) {
-            return strcmp($b['name'], $a['name']);
+            return strcmp(static::sortKey($b['name']), static::sortKey($a['name']));
         });
 
         return $rows;
@@ -208,6 +210,12 @@ class BackupLog
         return array_map('strval', array_keys($passwords));
     }
 
+    /** The time in the name of a log and its number, as one key to sort by. */
+    protected static function sortKey(string $name): string
+    {
+        return preg_match('/\Abackup-([0-9]{14})(?:-([0-9]{1,3}))?\.log\z/', $name, $m) ? $m[1] . sprintf('%04d', intval($m[2] ?? 0)) : '';
+    }
+
     protected static function dir(): string
     {
         return storage_path('logs');
@@ -220,7 +228,9 @@ class BackupLog
         $files = array_values(array_filter($files, function ($path) {
             return preg_match(static::NAME_REGEX, basename($path)) === 1;
         }));
-        rsort($files);
+        usort($files, function ($a, $b) {
+            return strcmp(static::sortKey(basename($b)), static::sortKey(basename($a)));
+        });
         foreach (array_slice($files, static::KEEP) as $old) {
             @unlink($old);
         }

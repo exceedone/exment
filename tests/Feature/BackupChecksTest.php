@@ -19,8 +19,8 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class BackupChecksTest extends FeatureTestBase
 {
-    /** @var string the folder of the fake mysqldump and mysql */
-    protected $fakeDir;
+    /** @var string|null the folder of the fake mysqldump and mysql */
+    protected $fakeDir = null;
 
     /** @var array<int, string> the zips there were before the test */
     protected $zipsBefore = [];
@@ -173,7 +173,7 @@ SH;
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         $response = $this->get(admin_url('backup/log/' . $name));
         $response->assertOk();
-        $this->assertStringContainsString('"result":"failed"', strval($response->streamedContent()));
+        $this->assertStringContainsString('"result":"failed"', strval(file_get_contents($response->baseResponse->getFile()->getPathname())));
 
         // never a path from outside, nor a name that is not of a log
         foreach (['..%2F..%2F.env', 'laravel.log', 'backup-1.log', 'backup-20261202000000.log.php', rawurlencode('../logs/' . $name)] as $bad) {
