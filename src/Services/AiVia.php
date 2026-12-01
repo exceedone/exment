@@ -128,9 +128,16 @@ class AiVia
         return '<span class="label label-info exm-ai-via" title="' . e(exmtrans('ai_via.help')) . '">' . e($label) . '</span>';
     }
 
-    /** The API of a user (api/*, webapi/*): not the screens, not the public forms (nobody signed in). */
+    /**
+     * A call of the API with an API key or an OAuth token (api/*, webapi/*, with a Bearer token).
+     * Not the screens: they call webapi/* too (the bells, the badges...), with the session's cookie
+     * and no token, and their header is never read. Not the public forms (nobody signed in).
+     */
     protected static function isApi(Request $request): bool
     {
+        if (strval($request->bearerToken()) === '') {
+            return false;
+        }
         $base = trim(strval(admin_base_path()), '/');
         $base = $base === '' ? '' : $base . '/';
         return $request->is($base . 'api/*') || $request->is($base . 'webapi/*');

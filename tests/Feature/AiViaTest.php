@@ -45,16 +45,22 @@ class AiViaTest extends FeatureTestBase
     public function testHowARequestIsMarked(): void
     {
         $api = '/' . ltrim(trim(strval(admin_base_path()), '/') . '/api/data/information', '/');
+        $webapi = '/' . ltrim(trim(strval(admin_base_path()), '/') . '/webapi/workflowTaskPage', '/');
         $screen = '/' . ltrim(trim(strval(admin_base_path()), '/') . '/data/information', '/');
+        $token = ['Authorization' => 'Bearer an-api-key-or-a-token'];
 
         // a person on the screens
         $this->assertNull(AiVia::of($this->request($screen)));
-        // the header is read only on the API
-        $this->assertSame(AiVia::AI, AiVia::of($this->request($api, ['X-Exment-Via' => 'AI'])));
-        $this->assertSame(AiVia::MCP, AiVia::of($this->request($api, ['X-Exment-Via' => 'mcp'])));
+        // the header is read only on a call of the API with an API key or an OAuth token
+        $this->assertSame(AiVia::AI, AiVia::of($this->request($api, $token + ['X-Exment-Via' => 'AI'])));
+        $this->assertSame(AiVia::MCP, AiVia::of($this->request($api, $token + ['X-Exment-Via' => 'mcp'])));
+        $this->assertSame(AiVia::AI, AiVia::of($this->request($webapi, $token + ['X-Exment-Via' => 'ai'], 'GET')));
         $this->assertNull(AiVia::of($this->request($screen, ['X-Exment-Via' => 'ai'])));
+        // the screens call webapi/* too (the poll of the badges), with the session and no token: not read
+        $this->assertNull(AiVia::of($this->request($webapi, ['X-Exment-Via' => 'ai'], 'GET')));
+        $this->assertNull(AiVia::of($this->request($api, ['X-Exment-Via' => 'ai'])));
         // a value that is not one of them
-        $this->assertNull(AiVia::of($this->request($api, ['X-Exment-Via' => 'robot'])));
+        $this->assertNull(AiVia::of($this->request($api, $token + ['X-Exment-Via' => 'robot'])));
         // marked by the code that acts for an AI assistant (also on the screens)
         $request = $this->request($screen);
         AiVia::mark($request);
