@@ -720,6 +720,13 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             if ($model->isDirty('table_name') && !preg_match('/\A[a-zA-Z0-9_-]+\z/', (string)$model->table_name)) {
                 throw new \InvalidArgumentException('Invalid table name: ' . json_encode((string)$model->table_name));
             }
+            // the description changed: its texts of the other languages were for the old one
+            if ($model->exists && $model->isDirty('description')) {
+                $options = $model->options;
+                if (is_array($options)) {
+                    $model->options = \Exceedone\Exment\Services\NameLocales::forgetOld($model->getOriginal('options'), $options, 'description', $model->getRawOriginal('description'), $model->getAttributes()['description'] ?? null);
+                }
+            }
             $model->prepareJson('options');
         });
 
