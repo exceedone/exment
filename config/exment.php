@@ -2091,10 +2091,14 @@ return [
     |--------------------------------------------------------------------------
     | Document layouts (forms without templates)
     |--------------------------------------------------------------------------
-    | font_file: the TrueType font a layout with "font": "embedded" embeds (a
-    | subset: only the letters used), as an OFL Japanese font (Noto Sans JP,
-    | IPAex Gothic). Without it, the PDF uses the CID font cid0jp (no font in
-    | the PDF: smaller, the letters as the viewer has them).
+    | font_file: the path of a TrueType font (.ttf) every layout embeds (a
+    | subset: only the letters used), as Noto Sans JP or IPAex Gothic; all the
+    | presets and the documents of the sales pack use it. Only a layout whose
+    | definition says "font": "cid0jp" does not. It is read only; it is made
+    | into the font of TCPDF once, in storage/app/document_fonts (writable by
+    | the web server; delete its files after replacing the font under the same
+    | name). Without it (or if it cannot be read), the PDF uses the CID font
+    | cid0jp (no font in the PDF: smaller, the letters as the viewer has them).
     | number_formats: the formats of the numbers of each kind of document, as
     | ['invoice' => 'INV-{YYYY}{MM}-{SEQ:4}'] (Services\Document\DocumentNumbers;
     | the kinds not here keep DocumentNumbers::DEFAULT_FORMATS).
