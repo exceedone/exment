@@ -484,13 +484,13 @@ class DocumentRendererTest extends UnitTestBase
         try {
             $name = \TCPDF_FONTS::addTTFfont(dirname(__DIR__, 2) . '/public/font/MS_Gothic.ttf', 'TrueTypeUnicode', '', 32, $dir);
             $this->assertIsString($name);
-            \Illuminate\Support\Facades\Log::spy();
+            $log = \Illuminate\Support\Facades\Log::spy();
             $missing = DocumentRenderer::warnMissingLetters('<p>Thuế suất 税率 10%</p>', $dir . $name . '.php', 'quote.pdf');
             $this->assertContains('ế', $missing);
             $this->assertContains('ấ', $missing);
             $this->assertNotContains('税', $missing);
             $this->assertNotContains('T', $missing);
-            \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->once();
+            $log->shouldHaveReceived('warning')->once();
             // all there: nothing logged
             $this->assertSame([], DocumentRenderer::warnMissingLetters('<p>税率 10%</p>', $dir . $name . '.php'));
         } finally {
