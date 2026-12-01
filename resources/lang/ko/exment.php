@@ -4586,6 +4586,7 @@ IP 주소: :ip
             'sync' => '데이터 동기화',
             'log_management' => '로그 관리',
             'mail_queue' => '실패한 메일과 큐',
+            'log_integrity' => '로그 변조 감지',
             'insights' => '인사이트',
             'role_group' => '역할 그룹',
             'menu' => '메뉴',

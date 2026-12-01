@@ -4586,6 +4586,7 @@ IP 地址: :ip
             'sync' => '数据同步',
             'log_management' => '日志管理',
             'mail_queue' => '发送失败的邮件和队列',
+            'log_integrity' => '日志篡改检测',
             'insights' => '洞察',
             'role_group' => '角色组',
             'menu' => '菜单',
