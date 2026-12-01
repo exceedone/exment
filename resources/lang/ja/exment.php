@@ -5035,6 +5035,12 @@ IPアドレス: :ip
         ],
     ],
     
+    'ai_via' => [
+        'column' => '経由',
+        'mcp' => 'AI（MCP）',
+        'ai' => 'AI',
+        'help' => 'AI を通した操作です（Exment の MCP サーバー、または AI アシスタント）。ユーザーと権限は、キーやログインのものです。',
+    ],
     'operation_log' => [
         'description' => '操作ログを一覧表示します。',
         'user_id' => 'ユーザーID',
