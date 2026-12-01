@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
+    /**
+     * @return array<int, string>
+     */
     protected function tables(): array
     {
         return [strval(config('admin.database.operation_log_table') ?: 'admin_operation_log'), 'revisions'];
