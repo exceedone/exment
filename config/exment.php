@@ -2096,8 +2096,8 @@ return [
     | presets and the documents of the sales pack use it. Only a layout whose
     | definition says "font": "cid0jp" does not. It is read only; it is made
     | into the font of TCPDF once, in storage/app/document_fonts (writable by
-    | the web server; delete its files after replacing the font under the same
-    | name). Without it (or if it cannot be read), the PDF uses the CID font
+    | the web server; a font replaced, or two of the same file name, are fonts of
+    | their own there). Without it (or if it cannot be read), the PDF uses the CID font
     | cid0jp (no font in the PDF: smaller, the letters as the viewer has them).
     | font_files: a font of a language instead of font_file (the letters of the language may not be in
     | it: Vietnamese needs a font with its accented letters, as Noto Sans), by

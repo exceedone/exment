@@ -419,6 +419,8 @@ class DocumentRendererTest extends UnitTestBase
             // a layout with its own language
             $this->assertSame('vi', \Exceedone\Exment\Services\Document\DocumentPrinter::documentLocale(['locale' => 'vi']));
             $this->assertSame('ja', \Exceedone\Exment\Services\Document\DocumentPrinter::documentLocale(['locale' => '']));
+            // a value the site does not know: the site's language (never an error)
+            $this->assertSame('ja', \Exceedone\Exment\Services\Document\DocumentPrinter::documentLocale(['locale' => 'xx_<script>']));
         } finally {
             config(['exment.locale' => $before[0]]);
             app()->setLocale($before[1]);
@@ -440,6 +442,37 @@ class DocumentRendererTest extends UnitTestBase
             $this->assertStringContainsString('〒', $html);
         } finally {
             app()->setLocale($before);
+        }
+    }
+
+    public function testTwoFontsOfTheSameFileNameAreTwoFonts(): void
+    {
+        $base = sys_get_temp_dir() . '/exment_document_fonts_same_' . getmypid();
+        $dir = $base . '/made';
+        @mkdir($base . '/a', 0755, true);
+        @mkdir($base . '/b', 0755, true);
+        $source = dirname(__DIR__, 2) . '/public/font/MS_Gothic.ttf';
+        copy($source, $base . '/a/font.ttf');
+        copy($source, $base . '/b/font.ttf');
+        try {
+            $fonts = [];
+            foreach (['a', 'b'] as $folder) {
+                $pdf = DocumentRenderer::pdf(['font' => 'embedded'] + $this->quote(), $this->context($this->quoteRecord()), [
+                    'font_file' => $base . '/' . $folder . '/font.ttf',
+                    'font_dir' => $dir,
+                ]);
+                $this->assertFalse($pdf->fontFallback);
+                $fonts[] = $pdf->font;
+            }
+            // one font for each file, not the first one twice
+            $this->assertNotSame($fonts[0], $fonts[1]);
+        } finally {
+            foreach (array_merge(glob($dir . '/*') ?: [], glob($base . '/*/*') ?: []) as $file) {
+                @unlink($file);
+            }
+            foreach ([$dir, $base . '/a', $base . '/b', $base] as $folder) {
+                @rmdir($folder);
+            }
         }
     }
 

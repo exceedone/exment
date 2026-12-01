@@ -272,8 +272,17 @@ class DocumentRenderer
         if (!is_dir($dir)) {
             @mkdir($dir, 0755, true);
         }
+        // TCPDF names a font after its file: two fonts of the same file name (of two languages, or a
+        // font replaced under the same name) would be one. The file is copied first under a name
+        // with a hash of its path, size and time, so each is a font of its own
+        $real = strval(realpath($ttf) ?: $ttf);
+        $stem = strtolower(preg_replace('/[^A-Za-z0-9]/', '', pathinfo($ttf, PATHINFO_FILENAME)) ?: 'font');
+        $copy = $dir . substr($stem, 0, 20) . substr(sha1($real . '|' . intval(@filesize($ttf)) . '|' . intval(@filemtime($ttf))), 0, 10) . '.ttf';
+        if (!is_file($copy) && !@copy($ttf, $copy)) {
+            return [self::CID_FONT, null, true];
+        }
         // made once from the file; TCPDF keeps it in font_dir and embeds only the letters used
-        $name = \TCPDF_FONTS::addTTFfont($ttf, 'TrueTypeUnicode', '', 32, $dir);
+        $name = \TCPDF_FONTS::addTTFfont($copy, 'TrueTypeUnicode', '', 32, $dir);
         if (!is_string($name) || !is_file($dir . $name . '.php')) {
             return [self::CID_FONT, null, true];
         }

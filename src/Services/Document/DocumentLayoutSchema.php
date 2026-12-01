@@ -173,6 +173,8 @@ class DocumentLayoutSchema
             'margin_mm' => ['type' => 'int', 'min' => 0, 'max' => 50],
         ]],
         'font' => ['type' => 'enum', 'values' => self::FONTS],
+        // the language of the document (its words, dates and font): one the users of the site may choose
+        'locale' => ['type' => 'locale'],
         'issuer' => ['type' => 'code'],
         'file_name' => ['type' => 'file_name', 'max' => 200],
         'blocks' => ['type' => 'blocks', 'required' => true, 'min' => 1, 'max' => 100],
@@ -351,6 +353,13 @@ class DocumentLayoutSchema
             case 'enum':
                 if (!is_string($value) || !in_array($value, $rule['values'], true)) {
                     $this->error($path, 'enum', ['allowed' => implode(', ', $rule['values'])]);
+                }
+                return null;
+
+            case 'locale':
+                $allowed = \Exceedone\Exment\Services\UserLocale::allowed();
+                if (!is_string($value) || !in_array($value, $allowed, true)) {
+                    $this->error($path, 'enum', ['allowed' => implode(', ', $allowed)]);
                 }
                 return null;
 

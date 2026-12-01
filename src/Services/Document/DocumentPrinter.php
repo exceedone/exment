@@ -72,7 +72,9 @@ class DocumentPrinter
     public static function documentLocale(array $definition): string
     {
         $locale = $definition['locale'] ?? null;
-        return is_string($locale) && $locale !== '' ? $locale : \Exceedone\Exment\Model\Menu::siteLocale();
+        // a value the site does not know (a layout saved before the check, or written by hand): the site's
+        return is_string($locale) && in_array($locale, \Exceedone\Exment\Services\UserLocale::allowed(), true)
+            ? $locale : \Exceedone\Exment\Model\Menu::siteLocale();
     }
 
     /**
