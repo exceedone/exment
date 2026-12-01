@@ -32,6 +32,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * (LOCK, UNLOCK: DavLocks) so that the clients that edit can write.
  *
  * - Only while the features "file server" and "file server in WebDAV" are on (404 otherwise).
+ * - Only over https (403 otherwise), unless config exment.file_server_dav_allow_http.
  * - Signed in by Basic authentication with an app password: a personal key of the user made for
  *   WebDAV only (UserApiKeys::DAV_SCOPE), never the password of the screens (WebDAV clients cannot
  *   do SSO or two factors). The user name is the mail address or the code of the user.
@@ -50,6 +51,11 @@ class FileServerDavController extends Controller
     {
         if (!Features::enabled(Features::FILE_SERVER_DAV) || !Library::featureEnabled()) {
             abort(404);
+        }
+        // https only: the app password goes in every request (Basic). Plain http only when the site
+        // allows it (a test site of its own); behind a proxy, the proxy must be trusted (TrustProxies)
+        if (!$request->isSecure() && !boolval(config('exment.file_server_dav_allow_http', false))) {
+            return response('WebDAV needs https.', 403, ['Content-Type' => 'text/plain; charset=UTF-8']);
         }
 
         $limiter = 'dav-fail:' . UserApiKeys::siteHash() . ':' . IpAddress::limiterKey($request->ip());

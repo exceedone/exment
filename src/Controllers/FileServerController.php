@@ -318,6 +318,9 @@ class FileServerController extends AdminControllerBase
             // "リンクをコピー" (ISS02815)
             'link' => (new Paths($this->library()->access()))->link($ws, $folder),
             'link_name' => isset($folder) ? $folder->name : $ws->name,
+            // "WebDAV のアドレス" (ISS02981): while WebDAV is on, to open the folder from Explorer, Finder or Office
+            'dav_url' => \Exceedone\Exment\Services\FileServer\Dav\DavAddress::of($library, $ws, $folder),
+            'dav_keys_url' => admin_url('auth/api_keys'),
             'parent_id' => isset($folder) ? $folder->id : null,
             'chunk_size' => Uploader::CHUNK_SIZE,
             'max_file_size' => Uploader::maxFileSize(),

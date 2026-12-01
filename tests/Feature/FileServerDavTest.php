@@ -43,6 +43,8 @@ class FileServerDavTest extends FeatureTestBase
         $this->initAllTest();
         Storage::fake(Define::DISKNAME_ADMIN);
         config(['exment.throttle' => false]);
+        // the test requests are plain http (https only is tested by itself)
+        config(['exment.file_server_dav_allow_http' => true]);
         $this->turn(true);
         RateLimiter::clear('dav-fail:' . UserApiKeys::siteHash() . ':' . \Exceedone\Exment\Services\IpAddress::limiterKey('127.0.0.1'));
     }
@@ -487,6 +489,52 @@ class FileServerDavTest extends FeatureTestBase
             $this->propfind('', [$me[0], 'exk_wrong' . $i])->assertStatus(401);
         }
         $this->propfind('', $me)->assertStatus(429);
+    }
+
+    public function testHttpsOnly(): void
+    {
+        $this->tree();
+        $me = $this->password(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        config(['exment.file_server_dav_allow_http' => false]);
+        // plain http: refused before the sign-in is read
+        $this->propfind('', $me)->assertStatus(403);
+        // https: as before
+        $server = ['HTTPS' => 'on', 'HTTP_DEPTH' => '1', 'PHP_AUTH_USER' => $me[0], 'PHP_AUTH_PW' => $me[1],
+            'HTTP_AUTHORIZATION' => 'Basic ' . base64_encode($me[0] . ':' . $me[1])];
+        $this->call('PROPFIND', 'https://localhost' . FileServerDavController::baseUri(), [], [], [], $server)->assertStatus(207);
+    }
+
+    public function testTheAddressOfAFolder(): void
+    {
+        [$ws, $file] = $this->tree('Dav Team');
+        $admin = $this->library(TestDefine::TESTDATA_USER_LOGINID_ADMIN, true);
+        $folder = FileNode::findOrFail($file->parent_id);
+        $sub = $admin->createFolder($ws, $folder, '見積 案 #1');
+
+        $base = rtrim(url(FileServerDavController::baseUri()), "/") . "/";
+        $this->assertSame($base . 'Dav%20Team/', \Exceedone\Exment\Services\FileServer\Dav\DavAddress::of($admin, $ws));
+        // spaces, Japanese and "#" encoded in the address
+        $address = \Exceedone\Exment\Services\FileServer\Dav\DavAddress::of($admin, $ws, $sub);
+        $this->assertSame($base . 'Dav%20Team/Docs/' . rawurlencode('見積 案 #1') . '/', $address);
+
+        // the address is one the tree answers
+        $me = $this->password(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->propfind(substr(strval($address), strlen($base)), $me)->assertStatus(207);
+
+        // the folder page shows it while WebDAV is on
+        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $html = strval($this->get(admin_urls('file_server', 'Dav Team'))->getContent());
+        preg_match_all('/data-fs-copy-link="[^"]*"|<title>[^<]*/', $html, $found);
+        $this->assertContains('data-fs-copy-link="' . $base . 'Dav%20Team/"', $found[0], implode("
+", $found[0]));
+        // and not while it is off, nor over http when http is not allowed
+        config(['exment.file_server_dav_allow_http' => false]);
+        $this->assertNull(\Exceedone\Exment\Services\FileServer\Dav\DavAddress::of($admin, $ws));
+        config(['exment.file_server_dav_allow_http' => true]);
+        $this->turn(false);
+        $this->assertNull(\Exceedone\Exment\Services\FileServer\Dav\DavAddress::of($admin, $ws));
+        $html = strval($this->get(admin_urls('file_server', 'Dav Team'))->getContent());
+        $this->assertStringNotContainsString(FileServerDavController::baseUri(), $html);
     }
 
     public function testAFileIsNeverAPageOfTheSite(): void

@@ -2029,6 +2029,9 @@ return [
     'file_server_soffice_url' => env('EXMENT_FILE_SERVER_SOFFICE_URL'),
     'file_server_soffice_max_pdf_bytes' => env('EXMENT_FILE_SERVER_SOFFICE_MAX_PDF_BYTES', 209715200),
     'file_server_soffice_timeout' => env('EXMENT_FILE_SERVER_SOFFICE_TIMEOUT', 120),
+    // the file server in WebDAV answers over https only (the app password is in every request);
+    // true lets it answer plain http too, for a test site of its own only
+    'file_server_dav_allow_http' => env('EXMENT_FILE_SERVER_DAV_ALLOW_HTTP', false),
     // share links for people outside (phase 3): false stops them.
     // file_server_share_max_days: the latest end of a new link, in days (0: none, an end is not needed).
     // file_server_share_default_days: the end of a new link given none, and the date the dialog starts with
