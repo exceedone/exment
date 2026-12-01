@@ -325,6 +325,8 @@ class Define
         'log_retention_data_access' => ['type' => 'int', 'group' => 'log_management'],
         'log_retention_data_access_daily' => ['type' => 'int', 'group' => 'log_management'],
         'log_retention_log_alerts' => ['type' => 'int', 'group' => 'log_management'],
+        // the system performance log (ISS00155): empty or 0, kept until deleted (as before)
+        'log_retention_performance_log' => ['type' => 'int', 'group' => 'log_management'],
         'data_access_summarized_until' => [],
         'log_privacy_notice_shown' => ['type' => 'boolean', 'default' => '0'],
 
