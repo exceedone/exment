@@ -25,6 +25,7 @@ use Illuminate\Support\Str;
  * @property mixed $base_user
  * @property mixed $created_at
  * @property mixed $updated_at
+ * @property mixed $suspended_at
  * @method static \Illuminate\Database\Query\Builder whereNull($columns, $boolean = 'and', $not = false)
  */
 class LoginUser extends ModelBase implements \Illuminate\Contracts\Auth\Authenticatable, \Illuminate\Contracts\Auth\CanResetPassword

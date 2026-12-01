@@ -55,7 +55,7 @@ class GuestFixesTest extends FeatureTestBase
 
     protected function admin(): LoginUser
     {
-        return LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        return LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_ADMIN)->firstOrFail();
     }
 
     protected function guest(string $email): LoginUser
@@ -156,7 +156,7 @@ class GuestFixesTest extends FeatureTestBase
 
     public function testAPersonOfSsoOnlyGetsALinkToChooseAPassword(): void
     {
-        $login = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $login = LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER1)->firstOrFail();
         $userId = intval($login->base_user_id);
         // signs in only by SSO
         LoginUser::query()->where('base_user_id', $userId)->update(['login_provider' => 'test_saml', 'login_type' => 'saml']);
@@ -189,7 +189,7 @@ class GuestFixesTest extends FeatureTestBase
 
     public function testTheLinkSentAgainAndStoppedWhenTheGuestEnds(): void
     {
-        $login = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $login = LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER1)->firstOrFail();
         $userId = intval($login->base_user_id);
         $adminId = intval($this->admin()->base_user_id);
         LoginUser::query()->where('base_user_id', $userId)->update(['login_provider' => 'test_saml', 'login_type' => 'saml']);
@@ -229,7 +229,7 @@ class GuestFixesTest extends FeatureTestBase
     {
         System::guest_policy(['idle_days' => 30]);
         System::clearCache();
-        $login = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $login = LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER1)->firstOrFail();
         $userId = intval($login->base_user_id);
         LoginUser::query()->where('base_user_id', $userId)->update(['login_provider' => 'test_saml', 'login_type' => 'saml']);
         GuestSwitches::toGuest($login->refresh(), 'Now a contractor', null, [], null, intval($this->admin()->base_user_id));
@@ -322,7 +322,7 @@ class GuestFixesTest extends FeatureTestBase
         $this->be($this->admin());
         $share('custom_value_edit');
         GuestPolicy::forgetVisibleUsers();
-        $this->be(LoginUser::query()->findOrFail($guest->id));
+        $this->be(LoginUser::where('id', $guest->id)->firstOrFail());
         $t = \Exceedone\Exment\Model\CustomTable::getEloquent($table->table_name);
         $this->assertTrue($t->hasPermissionEditData($shared->id));
         $this->assertFalse($t->hasPermissionData($other->id));
@@ -330,7 +330,7 @@ class GuestFixesTest extends FeatureTestBase
 
     public function testAPersonOfSsoOnlyWithoutAMailIsNotSwitched(): void
     {
-        $login = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $login = LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER1)->firstOrFail();
         $userId = intval($login->base_user_id);
         LoginUser::query()->where('base_user_id', $userId)->update(['login_provider' => 'test_saml', 'login_type' => 'saml']);
         $user = $login->base_user;
@@ -353,7 +353,7 @@ class GuestFixesTest extends FeatureTestBase
         $sso->password = 'x-' . uniqid();
         $sso->save();
         System::clearRequestSession();
-        $sso = LoginUser::findOrFail($sso->id);
+        $sso = LoginUser::where('id', $sso->id)->firstOrFail();
         $this->assertTrue(GuestPolicy::is($sso));
         $this->assertFalse(GuestPolicy::mayEnter($sso));
         $this->assertTrue(GuestPolicy::refusesApi($sso));

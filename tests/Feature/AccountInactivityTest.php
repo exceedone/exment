@@ -57,12 +57,12 @@ class AccountInactivityTest extends FeatureTestBase
 
     protected function admin(): LoginUser
     {
-        return LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        return LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_ADMIN)->firstOrFail();
     }
 
     protected function user1(): LoginUser
     {
-        return LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        return LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER1)->firstOrFail();
     }
 
     public function testAStoppedAccountComesInByNoDoorAndComesBack(): void
@@ -123,13 +123,13 @@ class AccountInactivityTest extends FeatureTestBase
         $sso->login_type = 'saml';
         $sso->password = 'x-' . uniqid();
         $sso->save();
-        $sso = LoginUser::findOrFail($sso->id);
+        $sso = LoginUser::where('id', $sso->id)->firstOrFail();
         $this->assertNotNull($sso->suspended_at);
         $this->assertFalse(AccountGate::mayEnter($sso));
         $this->assertTrue(AccountGate::refusesApi($sso));
         // a login without the mark: stopped by the person all the same
         \DB::table('login_users')->where('id', $sso->id)->update(['suspended_at' => null]);
-        $this->assertFalse(AccountGate::mayEnter(LoginUser::findOrFail($sso->id)));
+        $this->assertFalse(AccountGate::mayEnter(LoginUser::where('id', $sso->id)->firstOrFail()));
 
         // bringing back needs a reason, and brings every login back
         try {
@@ -139,7 +139,7 @@ class AccountInactivityTest extends FeatureTestBase
             $this->assertNotSame('', $e->getMessage());
         }
         AccountSuspensions::restore($user, 'Back', intval($this->admin()->base_user_id));
-        $this->assertTrue(AccountGate::mayEnter(LoginUser::findOrFail($sso->id)));
+        $this->assertTrue(AccountGate::mayEnter(LoginUser::where('id', $sso->id)->firstOrFail()));
     }
 
     public function testAnAdministratorByARoleGroupCountsForTheLastOne(): void
@@ -225,7 +225,7 @@ class AccountInactivityTest extends FeatureTestBase
         // the same rule as the pages of the settings: and so user1 may bring a stopped account back
         $this->be($user->refresh());
         System::clearRequestSession();
-        $this->assertTrue(AccountSuspensions::isAdministratorLogin(LoginUser::findOrFail($user->id)));
+        $this->assertTrue(AccountSuspensions::isAdministratorLogin(LoginUser::where('id', $user->id)->firstOrFail()));
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->get(admin_url('account_inactivity'))->assertOk();
         $this->flushHeaders();
     }
@@ -236,7 +236,7 @@ class AccountInactivityTest extends FeatureTestBase
         System::clearCache();
         $admin = $this->admin();
         $user1 = $this->user1();
-        $user2 = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $user2 = LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER2)->firstOrFail();
         $later = Carbon::now()->addDays(400);
         // user2 signs in a day before: used
         (new LoginLog())->forceFill(['login_user_id' => $user2->id, 'base_user_id' => $user2->base_user_id, 'login_name' => 'u2', 'provider' => 'pure',
