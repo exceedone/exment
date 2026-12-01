@@ -243,7 +243,7 @@ class CountryFilterTest extends FeatureTestBase
         // the command
         $command = $this->artisan('exment:country-filter', ['--disable' => true]);
         $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
-        $command->assertExitCode(0);
+        $command->assertExitCode(0)->run();
         System::clearCache();
         $this->assertFalse(CountryFilter::settings()['on']);
         $this->assertFalse(CountryFilter::active());
