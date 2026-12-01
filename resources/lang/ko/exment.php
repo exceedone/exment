@@ -5628,6 +5628,8 @@ IP 주소: :ip
             'db_maintenance_help' => '튜닝 화면에서 테이블의 크기와 빈 공간, 통계 수집일, 사용되지 않는 검색 인덱스를 보고, 통계를 다시 수집하거나 테이블을 압축(삭제한 행의 공간을 디스크로 돌려줌)할 수 있습니다. 압축은 시스템 관리자가 누를 때나 정한 시간에만 실행됩니다. 시스템 관리자만 사용합니다.',
             'sales' => '영업 (CRM・SFA)',
             'sales_help' => '고객, 고객 담당자, 영업 기회, 견적(명세), 계약, 활동 기록 테이블과 단계별 영업 기회 칸반(예상 금액 합계 포함), 영업 대시보드, 「영업·고객」 메뉴, 계약 종료일 30일 전 알림, 역할 그룹 「영업」입니다.',
+            'invoice_schedule' => '청구서 자동 작성',
+            'invoice_schedule_help' => '영업 팩의 청구서 자동 작성 예약에서 매월 청구서를 매일 밤 처리로 초안으로 작성하고, 예약을 만든 사람에게 알립니다. 사람이 보내기를 눌렀을 때만 보냅니다. 영업 팩도 사용으로 설정하세요.',
         ],
         'message_not_used_user' => '필요한 경우 관리자에게 문의해 주십시오.',
         'open_feature' => '기능 관리 열기',
@@ -6804,6 +6806,7 @@ IP 주소: :ip
             'schedule' => '정기 작업(알림, 자동 백업, 로그 정리 등)',
             'safetywatch' => '안부 확인: 지진 정보 확인',
             'file_server_purge' => '파일 공유: 휴지통 비우기',
+            'invoice_schedule' => '영업: 청구서 자동 작성',
             'meili_reconcile' => '전문 검색: 색인 복구',
             'maintenance_tick' => '유지보수 모드: 예정된 시작과 종료',
             'log_maintenance' => '로그: 오래된 것 삭제',
@@ -7123,6 +7126,14 @@ ${document_summary}
             'expired' => '기한 지남',
             'revoked' => '중지함',
         ],
+    ],
+    // the invoices made every month of the sales pack (Services\Sales\InvoiceSchedules, ISS02990)
+    'sales_schedule' => [
+        'made_subject' => '청구서를 자동으로 작성했습니다: :name',
+        'made_body' => "예약 \":name\"에서 청구일 :date의 청구서를 초안으로 작성했습니다. 확인한 후 보내세요.\n:url",
+        'skipped' => '(청구일이 지난 :count회분은 작성하지 않았습니다. 필요하면 수동으로 작성하세요)',
+        'denied_subject' => '청구서를 작성하지 못했습니다: :name',
+        'denied_body' => '예약 ":name"을(를) 만든 사람에게 청구서 작성 권한이 없어(또는 예약을 볼 수 없어) 청구서를 작성하지 않았습니다. 권한을 고치거나 예약을 다시 만드세요.',
     ],
     'document_layout' => [
         'feature_off' => '「문서 레이아웃」을 사용하지 않습니다. 기능 관리에서 사용으로 하십시오.',

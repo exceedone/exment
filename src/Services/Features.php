@@ -305,6 +305,13 @@ class Features
             'pack' => 'sales_pack',
             'who' => false,
         ]);
+        // the invoices made every month from the schedules of the sales pack (ISS02990, S6): off
+        // until it is turned on (the schedules can be written, nothing is made)
+        $core[Sales\InvoiceSchedules::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.invoice_schedule',
+            'description' => 'exment::exment.feature.features.invoice_schedule_help',
+            'who' => false,
+        ]);
         // the postal code to the address (Services\Lookup): the option of a text column, the data of
         // Japan Post kept on the server (or its API). Off until it is turned on
         $core[Lookup\Lookup::POSTAL_FEATURE] = static::definition([

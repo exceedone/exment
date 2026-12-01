@@ -451,6 +451,8 @@ class FeaturePacks
         Features::SALES => [
             '7.3.0' => ['sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt',
                 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'],
+            // the invoices made every month (ISS02990, S6)
+            '7.3.1' => ['sales_invoice_schedule', 'sales_invoice_schedule_detail'],
         ],
     ];
 
