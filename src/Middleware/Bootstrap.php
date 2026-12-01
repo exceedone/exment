@@ -27,6 +27,8 @@ class Bootstrap
         $this->setBackButton($request);
         // how the left menu opens, a class of <body> (ISS02958)
         \Exceedone\Exment\Services\MenuOpen::applyLayout();
+        // one set of icons (ISS00357): the class of <body>
+        \Exceedone\Exment\Services\IconSet::applyLayout();
 
         return $next($request);
     }
@@ -121,6 +123,12 @@ class Bootstrap
             static::setCssJsList([
                 'vendor/exment/css/modern.css',
             ], true, true);
+            // one set of icons (ISS00357): the Lucide icons for the names of Font Awesome
+            if (\Exceedone\Exment\Services\IconSet::on()) {
+                static::setCssJsList([
+                    \Exceedone\Exment\Services\IconSet::STYLESHEET,
+                ], true, true);
+            }
         }
 
         static::setCssJsList([

@@ -5596,6 +5596,8 @@ IP 주소: :ip
             'encrypted_columns_help' => '테이블의 열을 데이터베이스 안에서 암호화하여 저장할 수 있게 합니다(한 줄·여러 줄 텍스트, 메일, URL). 키는 .env 의 DATA_ENCRYPTION_KEYS 이며, 데이터베이스와 백업에는 들어가지 않습니다. 암호화한 열은 부분 일치 검색·정렬·집계에 사용할 수 없습니다.',
             'trash' => '휴지통',
             'trash_help' => '모든 테이블의 삭제된 데이터를 한 화면에 표시하여 복원하거나 완전히 삭제할 수 있습니다. 테이블의 삭제된 데이터를 볼 수 있는 사용자가 사용할 수 있습니다.',
+            'icon_set' => '아이콘 통일',
+            'icon_set_help' => '모던 디자인의 아이콘을 하나의 세트(Lucide: 선 굵기가 같은 아이콘)로 그립니다. 대응하는 것이 없는 아이콘은 그대로입니다. 사이트 전체에 적용되며, 끄면 지금처럼 Font Awesome입니다.',
             'teams_notify' => 'Teams 알림(개인 채팅)',
             'teams_notify_help' => 'Teams 워크플로(Power Automate)를 통해 그 사람의 Teams 채팅으로 알림을 보냅니다. 워크플로 주소는 시스템 설정에서 설정합니다.',
             'webhook_notify' => 'Webhook 알림 (JSON)',

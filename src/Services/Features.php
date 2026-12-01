@@ -247,6 +247,13 @@ class Features
             'menu' => 'trash',
             'who' => false,
         ]);
+        // one set of icons for the modern design (Services\IconSet, ISS00357): off until it is turned on
+        // (Font Awesome as before); for the whole site
+        $core[IconSet::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.icon_set',
+            'description' => 'exment::exment.feature.features.icon_set_help',
+            'who' => false,
+        ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is
         // turned on; the role groups whose users' browsers send it
         $core[\Exceedone\Exment\Services\LogManagement\BrowserLogs::FEATURE] = static::definition([
