@@ -334,6 +334,7 @@ class Permission
             case "sync":
             case "guests":
             case "account_inactivity":
+            case "log_alerts":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_key_exists('system', $this->permission_details);
                 }

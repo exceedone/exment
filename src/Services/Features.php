@@ -269,6 +269,15 @@ class Features
             'description' => 'exment::exment.feature.features.dark_mode_help',
             'manual' => 'dark_mode',
         ]);
+        // the alerts of the logs (Services\LogManagement\LogAlerts, ISS00150): off until it is turned on
+        $core[LogManagement\LogAlerts::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.log_alerts',
+            'description' => 'exment::exment.feature.features.log_alerts_help',
+            'endpoints' => ['log_alerts'],
+            'menu' => 'log_alerts',
+            'manual' => 'log_watch',
+            'who' => false,
+        ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is
         // turned on; the role groups whose users' browsers send it
         $core[\Exceedone\Exment\Services\LogManagement\BrowserLogs::FEATURE] = static::definition([

@@ -36,4 +36,6 @@ class MailKeyName extends EnumBase
     /** a review of the permissions started: to its reviewers (ISS00151) */
     public const ACCESS_REVIEW = 'access_review';
     public const ACCESS_REVIEW_REMIND = 'access_review_remind';
+    /** the alerts of the logs, to the system administrators (ISS00150) */
+    public const LOG_ALERTS = 'log_alerts';
 }
