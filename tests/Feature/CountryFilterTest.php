@@ -59,6 +59,9 @@ class CountryFilterTest extends FeatureTestBase
         parent::tearDown();
     }
 
+    /**
+     * @param array<string, mixed> $settings
+     */
     protected function on(array $settings = []): void
     {
         CountryFilter::save($settings + ['on' => true, 'countries' => ['JP'], 'unknown' => false, 'ips' => '', 'scope' => 'all']);
@@ -163,6 +166,7 @@ class CountryFilterTest extends FeatureTestBase
     {
         $table = "apnic|VN|ipv4|203.0.113.0|256|20100101|allocated
 ";
+        /** @var bool $right changed below, read by the fake */
         $right = false;
         Http::fake(function ($request) use ($table, &$right) {
             if (!str_ends_with($request->url(), '.md5')) {
@@ -200,7 +204,7 @@ class CountryFilterTest extends FeatureTestBase
         $used = memory_get_peak_usage() - $base;
         // well under the 128 MB of a usual PHP (it took 257 MB)
         $this->assertLessThan(64 * 1024 * 1024, $used, 'peak ' . round($used / 1048576) . ' MB');
-        $this->assertSame('VN', CountryData::country(long2ip(16777216 + 2 * 256 + 9)));
+        $this->assertSame('VN', CountryData::country(strval(long2ip(16777216 + 2 * 256 + 9))));
         $this->assertSame(250000, CountryData::meta()['v4']);
     }
 
@@ -237,7 +241,9 @@ class CountryFilterTest extends FeatureTestBase
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->get(admin_url('auth/login'))->assertOk();
         config(['exment.country_filter.disabled' => false]);
         // the command
-        $this->artisan('exment:country-filter', ['--disable' => true])->assertExitCode(0);
+        $command = $this->artisan('exment:country-filter', ['--disable' => true]);
+        $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
+        $command->assertExitCode(0);
         System::clearCache();
         $this->assertFalse(CountryFilter::settings()['on']);
         $this->assertFalse(CountryFilter::active());
