@@ -7,6 +7,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\UserApiKey;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\FileServer\Access;
+use Exceedone\Exment\Services\FileServer\Audit;
 use Exceedone\Exment\Services\FileServer\Dav\DavCaptureSapi;
 use Exceedone\Exment\Services\FileServer\Dav\DavContext;
 use Exceedone\Exment\Services\FileServer\Dav\DavRoot;
@@ -24,7 +25,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The file server in WebDAV (ISS02981, part 1: read only): {admin}/dav/<workspace>/<folders>/<file>.
+ * The file server in WebDAV (ISS02981): {admin}/dav/<workspace>/<folders>/<file>. Part 1 reads; part 2
+ * writes (PUT, MKCOL, MOVE, COPY, DELETE), each through Library as the screens do.
  *
  * - Only while the features "file server" and "file server in WebDAV" are on (404 otherwise).
  * - Signed in by Basic authentication with an app password: a personal key of the user made for
@@ -85,11 +87,15 @@ class FileServerDavController extends Controller
             $request->getMethod(),
             $request->getRequestUri(),
             static::headers($request),
-            $request->getContent()
+            // the body as a stream: a file sent with PUT is never read all into memory
+            $request->getContent(true)
         );
         $server->httpResponse = new DavResponse();
         DavCaptureSapi::$response = null;
-        $server->start();
+        // what Library writes in the audit log meanwhile says it came by WebDAV, with which app password
+        Audit::within($context->auditDetail(), function () use ($server) {
+            $server->start();
+        });
 
         return static::toResponse(DavCaptureSapi::$response ?? $server->httpResponse);
     }
