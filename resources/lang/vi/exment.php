@@ -42,6 +42,7 @@ return [
         'deleted_at' => 'Ngày giờ xóa',
         'published_at' => 'Ngày giờ công khai',
         'published_date' => 'Ngày công khai',
+        'news_title' => 'Tiêu đề',
         'all_user' => 'Tất cả người dùng',
         'created_user' => 'Người tạo',
         'updated_user' => 'Người cập nhật',

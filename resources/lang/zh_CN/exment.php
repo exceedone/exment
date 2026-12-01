@@ -42,6 +42,7 @@ return [
         'deleted_at' => '删除时间',
         'published_at' => '发布时间',
         'published_date' => '发布日期',
+        'news_title' => '标题',
         'all_user' => '所有用户',
         'created_user' => '创建用户',
         'updated_user' => '更新用户',

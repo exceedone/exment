@@ -42,6 +42,7 @@ return [
         'deleted_at' => '삭제 일시',
         'published_at' => '공개 일시',
         'published_date' => '공개일',
+        'news_title' => '제목',
         'all_user' => '모든 사용자',
         'created_user' => '작성 사용자',
         'updated_user' => '업데이트 사용자',

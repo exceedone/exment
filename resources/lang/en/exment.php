@@ -42,6 +42,7 @@ return [
         'deleted_at' => 'Deleted At',
         'published_at' => 'Published At',
         'published_date' => 'Published Date',
+        'news_title' => 'Title',
         'all_user' => 'All User',
         'created_user' => 'Created User',
         'updated_user' => 'Updated User',

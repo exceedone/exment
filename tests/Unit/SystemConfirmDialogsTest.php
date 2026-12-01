@@ -50,6 +50,6 @@ class SystemConfirmDialogsTest extends UnitTestBase
         $this->assertStringContainsString('window.confirm(text)', $js);
         // the cancel button in the language of the user, given by every page (not "Cancel" always)
         $this->assertStringContainsString('window.exmentCancelLabel', $js);
-        $this->assertStringContainsString('window.exmentCancelLabel = $cancel_label;', $this->read('src/Middleware/Bootstrap.php'));
+        $this->assertStringContainsString("'exmentCancelLabel' => strval(\$cancel)", $this->read('src/Middleware/Bootstrap.php'));
     }
 }
