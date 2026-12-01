@@ -108,6 +108,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\FileServerPurgeCommand::class,
         \Exceedone\Exment\Console\InvoiceScheduleCommand::class,
         \Exceedone\Exment\Console\GuestDailyCommand::class,
+        \Exceedone\Exment\Console\AccountInactivityCommand::class,
         \Exceedone\Exment\Console\FileServerIndexCommand::class,
         \Exceedone\Exment\Console\FileColumnImportCommand::class,
         \Exceedone\Exment\Console\DocumentImportCommand::class,
@@ -720,6 +721,7 @@ class ExmentServiceProvider extends ServiceProvider
         $schedule->command('exment:invoice-schedule')->dailyAt('05:00')->withoutOverlapping(60);
         // the guests: tell before a guest ends, end the guests who do not sign in (ISS02980)
         $schedule->command('exment:guest-daily')->dailyAt('04:10')->withoutOverlapping(30);
+        $schedule->command('exment:account-inactivity')->dailyAt('04:20')->withoutOverlapping(30);
 
         // Daily index repair (fix drift accumulated from missed/failed sync
         // jobs). Uses exment:meili-reconcile (only re-indexes missing docs + removes

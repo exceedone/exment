@@ -358,6 +358,11 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('api_rate_raises/{id}/delete', 'ApiRateRaiseController@delete');
             // the data sync (ISS00113)
             $router->get('guests', 'GuestController@index');
+            // the accounts not used and stopped (ISS00151)
+            $router->get('account_inactivity', 'AccountInactivityController@index');
+            $router->post('account_inactivity/settings', 'AccountInactivityController@settings');
+            $router->post('account_inactivity/suspend', 'AccountInactivityController@suspend');
+            $router->post('account_inactivity/{id}/restore', 'AccountInactivityController@restore');
             $router->post('guests/invite', 'GuestController@invite');
             $router->post('guests/rules', 'GuestController@rules');
             $router->post('guests/invitations/{id}/revoke', 'GuestController@revoke');

@@ -190,8 +190,8 @@ class GuestPolicy
      */
     public static function refusesApi($user = null): bool
     {
-        $user = $user ?? \Exment::user();
-        return $user instanceof LoginUser && !static::mayEnter($user);
+        // every door asks Services\AccountGate (a stopped account too, ISS00151)
+        return \Exceedone\Exment\Services\AccountGate::refusesApi($user);
     }
 
     /**

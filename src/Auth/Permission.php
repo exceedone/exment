@@ -322,6 +322,7 @@ class Permission
             case "api_rate_raises":
             case "sync":
             case "guests":
+            case "account_inactivity":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_key_exists('system', $this->permission_details);
                 }

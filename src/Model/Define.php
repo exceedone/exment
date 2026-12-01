@@ -116,6 +116,12 @@ class Define
         'features' => ['type' => 'json', 'default' => []],
         // the rules of the guests (Services\Guest\GuestRules: domains, how many, two factors)
         'guest_policy' => ['type' => 'json', 'default' => []],
+        // the accounts not used (ISS00151): Services\AccountInactivity::settings
+        'account_inactivity' => ['type' => 'json', 'default' => []],
+        // the night the care of the accounts not used first ran: nobody counted from before it
+        'account_inactivity_since' => ['type' => 'string', 'default' => null],
+        // the last night it ran: a gap (the feature off, or no cron) starts the counting again
+        'account_inactivity_ran' => ['type' => 'string', 'default' => null],
         // the menu before "Arrange in the standard order" (Services\MenuArranger), for undoing it
         'menu_arrange_backup' => ['type' => 'json', 'default' => []],
         // maintenance mode of the site (Services\MaintenanceMode)
@@ -507,6 +513,11 @@ class Define
             'uri' => 'guests',
             'icon' => 'fa-user-secret',
         ],
+        // the accounts not used and stopped (ISS00151)
+        'account_inactivity' => [
+            'uri' => 'account_inactivity',
+            'icon' => 'fa-user-times',
+        ],
         'maintenance' => [
             'uri' => 'maintenance',
             'icon' => 'fa-wrench',
@@ -778,6 +789,7 @@ class Define
         ['uri'=> 'scheduled_jobs', 'help_uri'=> 'scheduled_jobs'],
         ['uri'=> 'sync', 'help_uri'=> 'sync'],
         ['uri'=> 'guests', 'help_uri'=> 'guest'],
+        ['uri'=> 'account_inactivity', 'help_uri'=> 'account_inactivity'],
         ['uri'=> 'log_management', 'help_uri'=> 'log_management'],
         ['uri'=> 'feature', 'help_uri'=> 'feature'],
         ['uri'=> 'maintenance', 'help_uri'=> 'maintenance'],

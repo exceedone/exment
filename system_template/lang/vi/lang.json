@@ -617,6 +617,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "Tài khoản không dùng"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "Quản lý log"
         },

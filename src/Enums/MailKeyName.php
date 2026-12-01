@@ -28,4 +28,7 @@ class MailKeyName extends EnumBase
     public const GUEST_EXPIRING = 'guest_expiring';
     /** a link to choose a password, for a person switched to a guest who signed in by SSO or LDAP only */
     public const GUEST_PASSWORD = 'guest_password';
+    /** the accounts not used (ISS00151): to the person, and the list to the system administrators */
+    public const ACCOUNT_INACTIVE = 'account_inactive';
+    public const ACCOUNT_INACTIVE_ADMIN = 'account_inactive_admin';
 }
