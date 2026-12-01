@@ -88,6 +88,11 @@ class AccountSuspensions
         if (GuestPolicy::is($login)) {
             return false;
         }
+        // the permissions of a request are those of the login user: another login is looked up
+        $current = \Exment::user();
+        if (!($current instanceof LoginUser) || intval($current->id) !== intval($login->id)) {
+            return in_array(intval($login->base_user_id), static::administratorIds(), true);
+        }
         foreach ($login->allPermissions() as $permission) {
             if (strval($permission->getRoleType()) === RoleType::SYSTEM && array_key_exists(Permission::SYSTEM, (array)$permission->getPermissionDetails())) {
                 return true;

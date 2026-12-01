@@ -31,4 +31,7 @@ class MailKeyName extends EnumBase
     /** the accounts not used (ISS00151): to the person, and the list to the system administrators */
     public const ACCOUNT_INACTIVE = 'account_inactive';
     public const ACCOUNT_INACTIVE_ADMIN = 'account_inactive_admin';
+    /** a review of the permissions started: to its reviewers (ISS00151) */
+    public const ACCESS_REVIEW = 'access_review';
+    public const ACCESS_REVIEW_REMIND = 'access_review_remind';
 }

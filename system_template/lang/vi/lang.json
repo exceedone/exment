@@ -622,6 +622,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "Rà soát quyền"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "Quản lý log"
         },

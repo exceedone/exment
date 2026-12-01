@@ -622,6 +622,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "権限の見直し"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "ログの管理"
         },

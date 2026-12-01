@@ -622,6 +622,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "Revisión de permisos"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "Gestión de registros"
         },

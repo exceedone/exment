@@ -122,6 +122,8 @@ class Define
         'account_inactivity_since' => ['type' => 'string', 'default' => null],
         // the last night it ran: a gap (the feature off, or no cron) starts the counting again
         'account_inactivity_ran' => ['type' => 'string', 'default' => null],
+        // the periodic review of the permissions (ISS00151): Services\AccessReviews::settings
+        'access_review' => ['type' => 'json', 'default' => []],
         // the menu before "Arrange in the standard order" (Services\MenuArranger), for undoing it
         'menu_arrange_backup' => ['type' => 'json', 'default' => []],
         // maintenance mode of the site (Services\MaintenanceMode)
@@ -518,6 +520,11 @@ class Define
             'uri' => 'account_inactivity',
             'icon' => 'fa-user-times',
         ],
+        // the periodic review of the permissions (ISS00151)
+        'access_reviews' => [
+            'uri' => 'access_reviews',
+            'icon' => 'fa-check-square-o',
+        ],
         'maintenance' => [
             'uri' => 'maintenance',
             'icon' => 'fa-wrench',
@@ -790,6 +797,7 @@ class Define
         ['uri'=> 'sync', 'help_uri'=> 'sync'],
         ['uri'=> 'guests', 'help_uri'=> 'guest'],
         ['uri'=> 'account_inactivity', 'help_uri'=> 'account_inactivity'],
+        ['uri'=> 'access_reviews', 'help_uri'=> 'access_review'],
         ['uri'=> 'log_management', 'help_uri'=> 'log_management'],
         ['uri'=> 'feature', 'help_uri'=> 'feature'],
         ['uri'=> 'maintenance', 'help_uri'=> 'maintenance'],
