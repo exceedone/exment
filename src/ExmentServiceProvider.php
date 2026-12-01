@@ -122,6 +122,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\LogVerifyCommand::class,
         \Exceedone\Exment\Console\CountryFilterCommand::class,
         \Exceedone\Exment\Console\GeoipUpdateCommand::class,
+        \Exceedone\Exment\Console\AppKeyCommand::class,
         \Exceedone\Exment\Console\LogDbCommand::class,
         \Exceedone\Exment\Console\TrashPurgeCommand::class,
         \Exceedone\Exment\Console\DataArchiveCommand::class,

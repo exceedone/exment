@@ -1803,6 +1803,9 @@ return [
     | application has none (the config/app.php of an Exment site before Laravel 11 has no such line).
     */
     'app_previous_keys' => env('APP_PREVIOUS_KEYS', ''),
+    // a backup the server took itself (a snapshot of the database: a SaaS), confirmed at this time
+    // ("2026-12-01 10:00"): exment:app-key migrate goes on without a backup of Exment for 7 days
+    'app_key_external_backup_confirmed_at' => env('EXMENT_APPKEY_EXTERNAL_BACKUP_CONFIRMED_AT', ''),
 
     /*
     |--------------------------------------------------------------------------
