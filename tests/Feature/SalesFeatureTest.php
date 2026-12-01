@@ -143,7 +143,7 @@ class SalesFeatureTest extends FeatureTestBase
             // the names of a table and of its columns, for a pack imported before: given, unless changed
             $quote = CustomTable::query()->where('table_name', 'sales_quote')->firstOrFail();
             $qcols = CustomColumn::query()->where('custom_table_id', $quote->id)->get();
-            foreach ($qcols->push($quote) as $item) {
+            foreach (array_merge($qcols->all(), [$quote]) as $item) {
                 \DB::table($item->getTable())->where('id', $item->id)->update(['options' => json_encode(array_filter((array) $item->options, fn ($k) => strpos(strval($k), 'name_locale_') !== 0, ARRAY_FILTER_USE_KEY))]);
             }
             $changed = $qcols->first(fn ($c) => $c->column_name !== 'subject') ?? $qcols->first();
