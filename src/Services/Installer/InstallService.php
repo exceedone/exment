@@ -41,6 +41,12 @@ class InstallService
             return $response;
         }
 
+        // the first setup waits for the setup token too, when the server asks for one (SetupToken):
+        // nothing of it is shown or saved before the token is given, by a GET or by a POST
+        if ($status == InitializeStatus::INITIALIZE && !SetupToken::passed()) {
+            return (new SetupTokenForm())->index();
+        }
+
         $form = static::getForm($status);
 
         return $form->index();
@@ -61,6 +67,12 @@ class InstallService
             return $response;
         }
 
+        // the first setup waits for the setup token too, when the server asks for one (SetupToken):
+        // nothing of it is shown or saved before the token is given, by a GET or by a POST
+        if ($status == InitializeStatus::INITIALIZE && !SetupToken::passed()) {
+            return (new SetupTokenForm())->post();
+        }
+
         $form = static::getForm($status);
 
         return $form->post();
@@ -71,6 +83,12 @@ class InstallService
     {
         static::setSettingTmp();
 
+        // the install of the last step is going on (InstallRunner): its progress. The session
+        // does not tell: it is a new one after the key of the application is made.
+        if (InstallRunner::inProgress()) {
+            return InitializeStatus::INSTALLING;
+        }
+
         // Hoist session status so we can use it in the shortcut check below.
         $status = static::getInitializeStatus();
 
@@ -80,6 +98,11 @@ class InstallService
         // causing an infinite redirect loop between /install and /initialize.
         if (is_null($status) && \ExmentDB::canConnection() && \Schema::hasTable(SystemTableName::SYSTEM) && CustomTable::count() > 0) {
             return InitializeStatus::INITIALIZE;
+        }
+
+        // a setup token is asked (SetupToken): every step waits for it on the first page
+        if (!SetupToken::passed()) {
+            return InitializeStatus::LANG;
         }
 
         if (is_null($status)) {

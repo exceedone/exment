@@ -53,6 +53,11 @@ class Features
     public const SAFETY_CHECK = 'safety_check';
     public const DATA_MAINTENANCE = 'data_maintenance';
     public const TEAMS_NOTIFY = 'teams_notify';
+    public const WEBHOOK_NOTIFY = 'webhook_notify';
+    public const LINE_WORKS_NOTIFY = 'lineworks_notify';
+    public const CHATWORK_NOTIFY = 'chatwork_notify';
+    public const MAIL_OAUTH = 'mail_oauth';
+    public const SALES = 'sales';
 
     /** The key of the menu flag of a plugin in the setting. */
     public const PLUGIN_PREFIX = 'plugin:';
@@ -154,11 +159,13 @@ class Features
         ]);
         // the API of the members (Controllers\ApiMemberController, ISS00335): the users of an
         // organization and the members of the role groups. Off until it is turned on; who may use it
-        // is the permission of the role groups
+        // is the permission of the role groups. Only its own paths ("*" is one part of the path):
+        // webapi/user/... and webapi/organization/... are also the API of the screens for the
+        // tables user and organization (the cell style presets, the filters), which must not need it
         $core[\Exceedone\Exment\Controllers\ApiMemberController::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.api_members',
             'description' => 'exment::exment.feature.features.api_members_help',
-            'api' => ['organization', 'user', 'role_group'],
+            'api' => ['organization/*/users', 'user/*/organizations', 'role_group'],
             'manual' => 'api_members',
             'who' => false,
         ]);
@@ -197,6 +204,132 @@ class Features
             'manual' => 'notify_teams',
             'who' => false,
         ]);
+        // a notification as JSON to any URL (ISS02912): the data leaves the site, so it is off until
+        // a system administrator turns it on
+        $core[static::WEBHOOK_NOTIFY] = static::definition([
+            'label' => 'exment::exment.feature.features.webhook_notify',
+            'description' => 'exment::exment.feature.features.webhook_notify_help',
+            'manual' => 'notify_webhook',
+            'who' => false,
+        ]);
+        // the data sync with other services (ISS00113): the system administrators only, off until
+        // it is turned on
+        $core[Sync\SyncEngine::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.data_sync',
+            'description' => 'exment::exment.feature.features.data_sync_help',
+            'endpoints' => ['sync'],
+            'menu' => 'sync',
+            'manual' => 'sync',
+            'who' => false,
+        ]);
+        // notifications to LINE WORKS (ISS00114): the data leaves the site, so it is off until a
+        // system administrator turns it on (and sets the app)
+        $core[static::LINE_WORKS_NOTIFY] = static::definition([
+            'label' => 'exment::exment.feature.features.lineworks_notify',
+            'description' => 'exment::exment.feature.features.lineworks_notify_help',
+            'manual' => 'notify_lineworks',
+            'who' => false,
+        ]);
+        // notifications to a Chatwork room: the data leaves the site, so it is off until a system
+        // administrator turns it on (and sets the API token)
+        $core[static::CHATWORK_NOTIFY] = static::definition([
+            'label' => 'exment::exment.feature.features.chatwork_notify',
+            'description' => 'exment::exment.feature.features.chatwork_notify_help',
+            'manual' => 'notify_chatwork',
+            'who' => false,
+        ]);
+        // the trash (Services\Trash, ISS00334): the deleted rows of all the tables on one page. Off
+        // until it is turned on; who may use it is the permission to see the deleted rows of a table
+        $core[Trash::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.trash',
+            'description' => 'exment::exment.feature.features.trash_help',
+            'endpoints' => ['trash'],
+            'menu' => 'trash',
+            'who' => false,
+        ]);
+        // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is
+        // turned on; the role groups whose users' browsers send it
+        $core[\Exceedone\Exment\Services\LogManagement\BrowserLogs::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.browser_log',
+            'description' => 'exment::exment.feature.features.browser_log_help',
+            'manual' => 'log_management',
+        ]);
+        // the log of the MCP calls (Services\LogManagement\McpLogs, ISS02915): off until it is turned
+        // on; read by the system administrators and the role groups with "Audit"
+        $core[\Exceedone\Exment\Services\LogManagement\McpLogs::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.mcp_log',
+            'description' => 'exment::exment.feature.features.mcp_log_help',
+            'manual' => 'log_management',
+            'who' => false,
+        ]);
+        // the data archive (ISS02970): old rows to files, deleted once the files are checked; off
+        // until it is turned on; the system administrators (the role groups with "Audit" see it)
+        $core[\Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.data_archive',
+            'description' => 'exment::exment.feature.features.data_archive_help',
+            'endpoints' => ['data_archive'],
+            'manual' => 'log_management',
+            'who' => false,
+        ]);
+        // the upkeep of the database (ISS02989): its sizes, the statistics, compacting a table, on
+        // the tuning page; off until it is turned on; the system administrators only
+        $core[\Exceedone\Exment\Services\DbMaintenance\DbMaintenance::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.db_maintenance',
+            'description' => 'exment::exment.feature.features.db_maintenance_help',
+            'manual' => 'tuning',
+            'who' => false,
+        ]);
+        // mail with OAuth 2.0 (ISS02913): Microsoft 365, Google; off until a system administrator
+        // turns it on and sets the application
+        $core[static::MAIL_OAUTH] = static::definition([
+            'label' => 'exment::exment.feature.features.mail_oauth',
+            'description' => 'exment::exment.feature.features.mail_oauth_help',
+            'endpoints' => ['mail_oauth_setting'],
+            'manual' => 'system_setting',
+            'who' => false,
+        ]);
+        // sales (CRM, SFA, ISS00321): a feature that installs a set of tables (Services\FeaturePacks).
+        // Off until it is turned on; turning it on adds the tables, views, dashboard, menu, notify
+        // and role group of templates/sales_pack (what the site has already is kept). Who may use
+        // them is the role group "Sales" (the permissions of the tables), not this page.
+        $core[static::SALES] = static::definition([
+            'label' => 'exment::exment.feature.features.sales',
+            'description' => 'exment::exment.feature.features.sales_help',
+            'pack' => 'sales_pack',
+            'who' => false,
+        ]);
+        // the postal code to the address (Services\Lookup): the option of a text column, the data of
+        // Japan Post kept on the server (or its API). Off until it is turned on
+        $core[Lookup\Lookup::POSTAL_FEATURE] = static::definition([
+            'label' => 'exment::exment.lookup.features.postal',
+            'description' => 'exment::exment.lookup.features.postal_help',
+            'api' => ['postal_lookup'],
+            'manual' => 'lookup',
+        ]);
+        // the search of a company by its name or its corporate number (the Web-API of the National
+        // Tax Agency): the name typed leaves the site, so it is off until it is turned on
+        $core[Lookup\Lookup::CORPORATE_FEATURE] = static::definition([
+            'label' => 'exment::exment.lookup.features.corporate',
+            'description' => 'exment::exment.lookup.features.corporate_help',
+            'api' => ['corporate_lookup'],
+            'manual' => 'lookup',
+        ]);
+        // the check of an invoice registration number when the data is saved (the Web-API of the
+        // National Tax Agency): off until it is turned on
+        $core[Lookup\Lookup::INVOICE_FEATURE] = static::definition([
+            'label' => 'exment::exment.lookup.features.invoice',
+            'description' => 'exment::exment.lookup.features.invoice_help',
+            'manual' => 'lookup',
+            'who' => false,
+        ]);
+        // forms without templates (Document\DocumentLayouts): the layouts of the documents (quote,
+        // invoice, delivery note, receipt) made to PDF with no template file. Off until it is turned
+        // on: nothing saves a layout or an issuer while it is off
+        $core[Document\DocumentLayouts::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.document_layout',
+            'description' => 'exment::exment.feature.features.document_layout_help',
+            'who' => false,
+        ]);
         // the advice is about the server (php.ini, .env): a SaaS keeps it from the tenants
         // with EXMENT_FEATURES_LOCKED=tuning (ISS00428)
         $core[static::TUNING] = static::definition([
@@ -229,6 +362,31 @@ class Features
             'manual' => 'scheduled_jobs',
             'who' => false,
         ]);
+        // failed mails and queue (MailQueue\FailedMails): the system administrators only. Off until
+        // it is turned on: the failed mails are kept to be sent again only while it is used
+        $core[MailQueue\FailedMails::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.mail_queue',
+            'description' => 'exment::exment.feature.features.mail_queue_help',
+            'endpoints' => ['mail_queue'],
+            'menu' => 'mail_queue',
+            'who' => false,
+        ]);
+        // the insights from the logs (Insights\Insights, ISS02964): the system administrators and
+        // Audit (Auth\Permission). Off until it is turned on: the nightly count runs only while it is used
+        $core[Insights\Insights::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.insights',
+            'description' => 'exment::exment.feature.features.insights_help',
+            'endpoints' => ['insights'],
+            'menu' => 'insights',
+            'who' => false,
+        ]);
+        // "My insights" (Insights\MyInsights, ISS02964): each user sees only their own numbers. Off until it is
+        // turned on; the role groups may be chosen
+        $core[Insights\Insights::MY_FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.my_insights',
+            'description' => 'exment::exment.feature.features.my_insights_help',
+            'endpoints' => ['auth/insights'],
+        ]);
         // temporary raises of the API rate limit (ApiRateRaises, ISS00442): the system
         // administrators only. Off until it is turned on
         $core[ApiRateRaises::FEATURE] = static::definition([
@@ -236,6 +394,14 @@ class Features
             'description' => 'exment::exment.feature.features.api_rate_raise_help',
             'endpoints' => ['api_rate_raises'],
             'manual' => 'api_rate_raise',
+            'who' => false,
+        ]);
+        // the encrypted columns (Encryption\EncryptedColumns, ISS00148): the option of a column.
+        // Off until it is turned on; a column already encrypted stays so when it is turned off
+        $core[Encryption\EncryptedColumns::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.encrypted_columns',
+            'description' => 'exment::exment.feature.features.encrypted_columns_help',
+            'manual' => 'column',
             'who' => false,
         ]);
         return $core;
@@ -275,8 +441,9 @@ class Features
             return;
         }
         $definition['plugin'] = array_get($definition, 'plugin') ?? strtok($key, '.');
-        // on from the start is for Exment's own pages only: a new feature of a plugin starts off
-        unset($definition['default']);
+        // on from the start is for Exment's own pages only: a new feature of a plugin starts off.
+        // A pack is a template of Exment (FeaturePacks): not for a plugin either
+        unset($definition['default'], $definition['pack']);
         static::$registered[$key] = static::definition($definition);
         static::$definitions = null;
     }
@@ -306,7 +473,27 @@ class Features
             'requires' => is_string($requires) && $requires !== '' ? $requires : null,
             'manual' => static::manualOf(array_get($definition, 'manual')),
             'action' => static::actionOf(array_get($definition, 'action')),
+            // a template of Exment (templates/<pack>) installed when the feature is turned on (FeaturePacks)
+            'pack' => static::packOf(array_get($definition, 'pack')),
         ];
+    }
+
+    /**
+     * The pack of a definition as it may be kept: the name of one folder of templates/
+     * (small letters, numbers and "_"). Null otherwise.
+     */
+    protected static function packOf(mixed $pack): ?string
+    {
+        return is_string($pack) && preg_match('/\A[a-z0-9_]+\z/', $pack) === 1 ? $pack : null;
+    }
+
+    /**
+     * The pack (a folder of templates/) a feature installs when it is turned on (null: none).
+     */
+    public static function pack(string $key): ?string
+    {
+        $pack = static::attribute($key, 'pack');
+        return is_string($pack) ? $pack : null;
     }
 
     /**
@@ -854,7 +1041,9 @@ class Features
         $userId = intval($user->getUserId());
         if (!array_key_exists($userId, static::$userRoleGroups)) {
             $enum = JoinedOrgFilterType::getEnum(System::org_joined_type_role_group(), JoinedOrgFilterType::ALL);
-            $groups = RoleGroup::getHasPermissionRoleGroup($userId, $user->getOrganizationIdsForQuery($enum));
+            // the organizations of this user (the ones of a login user are kept for the user of the
+            // request: the IT audit report asks for every user)
+            $groups = RoleGroup::getHasPermissionRoleGroup($userId, AuthUserOrgHelper::getOrganizationIdsForQuery($enum, $userId));
             static::$userRoleGroups[$userId] = collect($groups)->pluck('id')->map(function ($id) {
                 return intval($id);
             })->all();
@@ -917,13 +1106,29 @@ class Features
         foreach (static::definitions() as $key => $definition) {
             $endpoints = (array)$definition[$kind];
             foreach ($endpoints as $endpoint) {
-                if (($path === $endpoint || str_starts_with($path, $endpoint . '/') || str_starts_with($path, $endpoint . '.')) && strlen($endpoint) > $length) {
+                if (static::pathIn($path, $endpoint) && strlen($endpoint) > $length) {
                     $found = strval($key);
                     $length = strlen($endpoint);
                 }
             }
         }
         return $found;
+    }
+
+    /**
+     * Whether the path is the endpoint or under it. A "*" in the endpoint is one
+     * part of the path (an id): the endpoint of user/5/organizations does not
+     * take user/cellstylepreset.
+     */
+    protected static function pathIn(string $path, string $endpoint): bool
+    {
+        if (!str_contains($endpoint, '*')) {
+            return $path === $endpoint || str_starts_with($path, $endpoint . '/') || str_starts_with($path, $endpoint . '.');
+        }
+        $pattern = implode('[^/]+', array_map(function ($part) {
+            return preg_quote($part, '#');
+        }, explode('*', $endpoint)));
+        return preg_match('#\A' . $pattern . '(?:[/.]|\z)#u', $path) === 1;
     }
 
     /**

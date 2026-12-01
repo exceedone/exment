@@ -46,7 +46,7 @@ class PluginBootGuard
      * LOG_SECONDS (in the process, and in the cache while it can be used); another error of it is
      * logged too. No stack trace, so that a broken plugin does not fill the log.
      *
-     * @param mixed $plugin the Plugin, the class of the plugin (PluginBase), or null
+     * @param mixed $plugin the Plugin, the class of the plugin (PluginBase), the name of the plugin, or null
      * @param string $step
      * @param \Throwable|string $error
      * @return void
@@ -55,13 +55,17 @@ class PluginBootGuard
     {
         try {
             $model = static::model($plugin);
-            $name = $model->plugin_name ?? (is_object($plugin) ? get_class($plugin) : 'unknown');
+            $name = $model->plugin_name ?? (is_object($plugin) ? get_class($plugin) : (is_string($plugin) && $plugin !== '' ? $plugin : 'unknown'));
             $reason = $error instanceof \Throwable
                 ? get_class($error) . ': ' . $error->getMessage() . ' at ' . static::relativePath($error->getFile()) . ':' . $error->getLine()
                 : strval($error);
 
+            // a file of the plugin that cannot be read (a ParseError) fails the same way in each
+            // step that loads the plugin: it is logged once for the plugin, not once for each step
+            $keyStep = $error instanceof \CompileError ? '*' : $step;
+
             // a long process (a queue worker) logs it again after the time too
-            $key = static::cacheKey($name, $step, $reason);
+            $key = static::cacheKey($name, $keyStep, $reason);
             if (isset(static::$logged[$key]) && time() - static::$logged[$key] < static::LOG_SECONDS) {
                 return;
             }
@@ -83,6 +87,32 @@ class PluginBootGuard
         } catch (\Throwable $e) {
             // the log never stops the page
         }
+    }
+
+    /**
+     * Log a class of a plugin whose file cannot be read (a ParseError), found when the class is
+     * loaded (ClassLoader): as report() logs it, once for the plugin, without the stack trace. The
+     * class loader catches the error itself, so the steps of the plugin never see it.
+     *
+     * @param string $class the class that was loaded (App\Plugins\<the plugin>\...)
+     * @param \Throwable $error
+     * @return void
+     */
+    public static function reportClass(string $class, \Throwable $error): void
+    {
+        $plugin = null;
+        try {
+            if (preg_match('/^App\\\\Plugins\\\\([^\\\\]+)\\\\/', $class, $matches) === 1) {
+                $namespace = 'App\\Plugins\\' . $matches[1];
+                $plugin = collect(Plugin::allRecordsCache(function ($model) use ($namespace) {
+                    return $model->getNameSpace() === $namespace;
+                }, false))->first();
+                $plugin = $plugin instanceof Plugin ? $plugin : $matches[1];
+            }
+        } catch (\Throwable $e) {
+            $plugin = null;
+        }
+        static::report($plugin ?? $class, 'class loaded', $error);
     }
 
     /**

@@ -47,6 +47,10 @@
     </div>
 </div>
 @endif
+{{-- the upkeep of the database (ISS02989), while its feature is on --}}
+@if(!empty($db))
+@include('exment::tuning.db', ['db' => $db])
+@endif
 <div class="box box-default">
     <div class="box-body">
         <p>{{ exmtrans('tuning.explain') }}</p>
@@ -80,6 +84,12 @@
                         <form method="post" action="{{ $actionUrl }}" style="display:inline" onsubmit="return window.confirm('{{ exmtrans('tuning.action_confirm') }}');">
                             <input type="hidden" name="_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="action" value="{{ $action }}">
+                            {{-- what the action is for, chosen here (the columns of the search index) --}}
+                            @foreach($check->getChoices() ?? [] as $value => $label)
+                            <div class="checkbox">
+                                <label><input type="checkbox" name="choices[]" value="{{ $value }}"> {{ $label }}</label>
+                            </div>
+                            @endforeach
                             <button type="submit" class="btn btn-sm btn-warning">{{ exmtrans('tuning.action.' . $action) }}</button>
                         </form>
                         @elseif(!is_null($action) && $check->isServerWide())

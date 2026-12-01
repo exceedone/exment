@@ -50,7 +50,7 @@ use Exceedone\Exment\Services\TableService;
 use Exceedone\Exment\Services\Workflow\WorkflowBulkService;
 use Exceedone\Exment\Enums\WorkflowCommentType;
 use Carbon\Carbon;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use Exceedone\Exment\Facades\QrCodeFacade as QrCode;
 use Elibyy\TCPDF\Facades\TCPDF;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
@@ -214,6 +214,17 @@ class CustomValueController extends AdminControllerTableBase
             if (($response = $this->firstFlow($request, $page_type)) instanceof Response) {
                 return $response;
             }
+        }
+
+        // who listed or exported the table (ISS02905): one row a list, not one a record shown
+        if (!$modalframe) {
+            \Exceedone\Exment\Services\LogManagement\DataAccessLogs::listed(
+                $this->custom_table,
+                isset($this->custom_view) ? intval($this->custom_view->id) : null,
+                !is_nullorempty($request->get(Exporter::$queryName)) && !GridBase::isImportTemplateRequest($request)
+                    ? \Exceedone\Exment\Model\DataAccessLog::KIND_EXPORT
+                    : \Exceedone\Exment\Model\DataAccessLog::KIND_LIST
+            );
         }
 
         if (!$modalframe || $modal) {
@@ -382,7 +393,7 @@ class CustomValueController extends AdminControllerTableBase
             })->replicate($model);
             admin_info(
                 exmtrans('custom_copy.copy_from.button'),
-                exmtrans('custom_copy.copy_from.message', esc_html($copy->from_custom_table->table_view_name), esc_html($from_custom_value->getLabel()))
+                admin_html_message(exmtrans('custom_copy.copy_from.message', esc_html($copy->from_custom_table->table_view_name), esc_html($from_custom_value->getLabel())))
             );
         } elseif (!is_null($copy_id = $request->get('copy_id'))) {
             // ignore file and autonumber from target model
@@ -847,6 +858,9 @@ class CustomValueController extends AdminControllerTableBase
             return $response;
         }
 
+        // who read it (ISS02905)
+        \Exceedone\Exment\Services\LogManagement\DataAccessLogs::read($this->custom_table, $id);
+
         $custom_value = $this->custom_table->getValueModel($id);
 
         Plugin::pluginExecuteEvent(PluginEventType::LOADING, $this->custom_table, [
@@ -875,6 +889,13 @@ class CustomValueController extends AdminControllerTableBase
                 }
                 $show_item->setOptionBoxes($row);
             });
+            // who read and who changed it, for the users with Audit (ISS02905)
+            $box = AuditReportController::recordAccessBox($this->custom_table, intval($id));
+            if (isset($box)) {
+                $content->row(function ($row) use ($box) {
+                    $row->column(12, $box);
+                });
+            }
             $this->appendBackToListButton();
         }
 

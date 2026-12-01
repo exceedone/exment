@@ -9,69 +9,43 @@
 </picture>
 </p>
 
-<h3 align="center">Free, open-source, no-code web database for business apps</h3>
+<h3 align="center">Free, open-source, no-code web database</h3>
 
 <p align="center">
-<a href="https://github.com/exceedone/exment/releases/latest"><img src="https://img.shields.io/github/v/release/exceedone/exment?sort=semver" alt="Latest release"></a>
-<a href="LICENSE"><img src="https://img.shields.io/github/license/exceedone/exment" alt="License: GPL-3.0"></a>
-<a href="https://packagist.org/packages/exceedone/exment"><img src="https://img.shields.io/packagist/dt/exceedone/exment" alt="Packagist downloads"></a>
-<a href="https://packagist.org/packages/exceedone/exment"><img src="https://img.shields.io/packagist/dependency-v/exceedone/exment/php" alt="PHP version"></a>
-</p>
-
-<p align="center">
-<a href="https://exment.net/en/">Website</a> ·
+<a href="https://exment.net/en/">Official site</a> ·
 <a href="https://exment.net/en/demo-env/">Demo</a> ·
-<a href="https://exment.net/docs/quickstart.html">Install</a> ·
-<a href="https://exment.net/docs/">Documentation</a> ·
-<a href="https://exment.net/docs/release_note.html">Release notes</a> ·
+<a href="https://exment.net/docs/#/">Manual</a> ·
+<a href="https://exment.net/en/whats-new/">What's new</a> ·
 <a href="https://exment.net/en/roadmap/">Roadmap</a>
 </p>
 
 <p align="center">
-<img src="https://exment.net/docs/img/view_kanban/kanban_board.png" alt="Exment kanban view" width="800"><br>
-<sub>Kanban view (sample data in Japanese). The interface is available in English, Japanese, German, Spanish, Korean, Vietnamese and Chinese.</sub>
+<img src="https://exment.net/docs/img/view_kanban/kanban_board.png" alt="Exment kanban view" width="800">
 </p>
 
 
 ## What is Exment?
-**Exment is a self-hosted, open-source (GPL-3.0) web database for building business applications (tables, forms, views, workflows and dashboards) in the browser, without programming.**
+Exment is a free, open-source web database that lets you build business applications without programming. Bring customers, deals, requests and other information scattered across Excel sheets and files into one place, just by configuring screens.  
+It comes with everything business teams need: workflow, Kanban, Gantt charts, SSO, two-factor authentication and more. Exment runs on your own server, on 99% of shared hosting providers in Japan and abroad, or in the cloud (AWS, Azure, etc.), so your data stays with you. And no matter how many users you add, the price never goes up.
 
-Use it to bring customers, deals, requests, assets and other information scattered across spreadsheets and files into one place. It is a PHP (Laravel) application, so it runs on your own server, in the cloud, or on ordinary PHP + MySQL web hosting. There are no per-user fees and no limits on users.
+- **Free, with no per-user fees**: open source (GPL), with no limits on users or features
+- **Get started fast with business templates** such as Task Management and Customer Management
+- **Runs on your own server, so you own your data**: PHP (Laravel) with MySQL / MariaDB / SQL Server
+- **40,000+ installs** of the open-source edition (Packagist, as of November 2026) and 200+ releases since 2018
 
-### Key features
-- **No-code tables and forms**: create tables, columns (text, number, date, file, select, relation, calculation...) and forms on the screen
-- **Views**: list, summary, calendar, kanban and Gantt chart; dashboards with charts
-- **Workflow**: approval flows drawn in a visual designer
-- **Permissions**: role groups, organizations, sharing per record
-- **Import / export**: Excel and CSV, and templates to copy tables to another Exment
-- **Notifications**: mail, in-app, Slack, Microsoft Teams
-- **Security**: two-factor authentication, SSO (SAML, LDAP, OAuth)
-- **Public forms**: let people outside send data without an account
-- **REST API and MCP server**, plugins, backup and restore
-
-### Try it
-- **Demo**: [demo site](https://exment.net/en/demo-env/) (the login is on the page; the demo data and menus are in Japanese)
-- **Install** (see the [installation guide](https://exment.net/docs/quickstart.html)):
-  - Web installer: download the zip from the [download page](https://exment.net/en/download/), upload it to a PHP server and follow the screen ([easy installation](https://exment.net/docs/quickstart_easy.html))
-  - Docker: [docker-exment](https://github.com/exceedone/docker-exment) ([guide](https://exment.net/docs/install_docker.html))
-  - Composer: `composer require exceedone/exment` in a Laravel 12 project (see [QuickStart](#quickstart) below)
-- **Requirements**: PHP 8.2 or later; MySQL 8.0+, MariaDB 10.11+ or SQL Server
-
-### How it compares
-Airtable is a hosted service priced per user; Exment is installed on your own server and has no per-user fees. NocoDB (Node.js) and Baserow (Python) are also self-hosted; Exment is a PHP/Laravel application, so it can also run on standard PHP web hosting. See also [Compare](https://exment.net/en/compare/).
-
-### Links
 | | |
 |---|---|
-| Learn | [Website](https://exment.net/en/) · [Features](https://exment.net/en/functions/) · [Use cases](https://exment.net/en/modelcases/) · [Flyer (PDF)](https://exment.net/assets/exment-flyer-en.pdf) |
-| Docs | [Documentation](https://exment.net/docs/) · [Installation](https://exment.net/docs/quickstart.html) · [Release notes](https://exment.net/docs/release_note.html) · [Supported versions](https://exment.net/docs/support_policy.html) |
-| Pricing | [Pricing, support and license](https://exment.net/en/plan/) |
+| Learn | [Official site](https://exment.net/en/) · [Features](https://exment.net/en/functions/) · [Use cases](https://exment.net/en/modelcases/) · [Flyer (PDF)](https://exment.net/assets/exment-flyer-en.pdf) |
+| Try | [Demo sites](https://exment.net/en/demo-env/) · [Installation](https://exment.net/docs/#/quickstart) |
+| Pricing | [Pricing, support and license](https://exment.net/en/plan/) · [Compare](https://exment.net/en/compare/) |
 | AI | [AI-OCR](https://exment.net/en/ai-ocr/) · [Exment AI Chatbot](https://exment.net/en/exment-ai-chatbot/) |
 | News | [What's new](https://exment.net/en/whats-new/) · [Roadmap](https://exment.net/en/roadmap/) |
-| Contact | [Contact us](https://exment.net/en/inquiry/) · [GitHub issues](https://github.com/exceedone/exment/issues) |
+| Docs | [Manual](https://exment.net/docs/#/) |
+| Contact | [Contact us](https://exment.net/en/inquiry/) |
 
-More than 40,000 downloads on [Packagist](https://packagist.org/packages/exceedone/exment) and 200+ releases since 2018.  
-Developed by [Kajitori Co., Ltd.](https://exment.net/company/) (Exceed One group).
+[Demo sites](https://exment.net/en/demo-env/): try Exment in your browser (the page shows the login).
+
+Developed by [Kajitori Co., Ltd.](https://exment.net/company/) (Exceed One group)
 
 
 ## Highlights (7.2 and 7.3)
@@ -113,15 +87,29 @@ And more and more and more functions....
 ## Operating environment
 ### Server
 - PHP 8.2.0 or upper
-- MySQL 8.0 or later, MariaDB 10.11 or later, or SQL Server 13.0 (2016) or later
+- MySQL 8.0 or upper, or MariaDB 10.11 or upper
 - Laravel 12.X
 
 ### Support Browser
 - Google Chrome
 - Microsoft Edge
 
-## Screenshots
-Screenshots of the current version are in the [documentation](https://exment.net/docs/) (for example [views](https://exment.net/docs/view.html), [kanban](https://exment.net/docs/view_kanban.html), [dashboard](https://exment.net/docs/dashboard.html) and [workflow](https://exment.net/docs/workflow_setting.html)) and in [What's new](https://exment.net/en/whats-new/).
+## Screen Shot
+
+### List of Data
+![List of Data](https://exment.net/wp-content/uploads/2020/03/list_of_data.gif)  
+  
+### Data Edit
+![Data Edit](https://exment.net/wp-content/uploads/2020/03/list_edit.gif)  
+  
+### Search
+![Search](https://exment.net/wp-content/uploads/2020/03/search.gif)
+
+### Dashboard
+![Dashboard](https://exment.net/wp-content/uploads/2020/03/dashboard.gif)
+
+### Calendar
+![Calendar](https://exment.net/wp-content/uploads/2019/05/capture_7_calendarview.png)
 
 
 ## QuickStart
@@ -220,7 +208,7 @@ Update batch.
 - **[Auto Composer](https://github.com/exment-git/auto-composer)**  
 Call auto composer.
 
-- **[Docker](https://github.com/exceedone/docker-exment)**  
+- **[Docker](https://github.com/exment-git/docker-exment)**  
 Exment dockers.
 
 - **[Plugin Sample](https://github.com/exment-git/plugin-sample)**  

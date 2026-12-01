@@ -15,7 +15,7 @@
         @if (!empty($f['action']))<p><a class="btn btn-xs btn-primary" href="{{ $f['action']['url'] }}" data-feature-action>{{ $f['action']['label'] }}</a></p>@endif
         <input type="hidden" name="features[{{ $key }}][present]" value="1">
     </td>
-    <td>
+    <td data-label="{{ exmtrans('feature.status') }}">
         @if ($disabled)
             {{ exmtrans('feature.state_locked') }}
         @else
@@ -26,7 +26,7 @@
             @if ($muted)<p class="exm-feature-help">{{ exmtrans('feature.state_plugin_off') }}</p>@endif
         @endif
     </td>
-    <td>
+    <td data-label="{{ exmtrans('feature.who') }}">
         @if (!$f['who'])
             <span class="exm-feature-help">{{ $f['who_text'] ?? exmtrans('feature.who_plugin') }}</span>
             <input type="hidden" name="features[{{ $key }}][all]" value="1">
@@ -44,13 +44,17 @@
             <p class="exm-feature-help">{{ $child ? exmtrans('feature.who_child_help') : exmtrans('feature.who_admin_help') }}</p>
         @endif
     </td>
-    <td>
+    <td data-label="{{ exmtrans('feature.menu') }}">
         @if ($f['has_menu'])
             <label style="font-weight:normal"><input type="checkbox" name="features[{{ $key }}][menu]" value="1" @checked($s['menu']) @disabled($disabled)> {{ exmtrans('feature.show') }}</label>
             @if (!$f['menu_exists'])<p class="exm-feature-help">{{ exmtrans('feature.menu_missing') }}</p>@endif
         @else
             <input type="hidden" name="features[{{ $key }}][menu]" value="1">
-            <span class="exm-feature-help">{{ exmtrans('feature.menu_none') }} <a href="{{ $menu_url }}">{{ exmtrans('feature.menu_link') }}</a></span>
+            @if (!empty($f['pack']))
+                <span class="exm-feature-help">{{ exmtrans('feature.menu_pack') }} <a href="{{ $menu_url }}">{{ exmtrans('feature.menu_pack_link') }}</a></span>
+            @else
+                <span class="exm-feature-help">{{ exmtrans('feature.menu_none') }} <a href="{{ $menu_url }}">{{ exmtrans('feature.menu_link') }}</a></span>
+            @endif
         @endif
     </td>
 </tr>

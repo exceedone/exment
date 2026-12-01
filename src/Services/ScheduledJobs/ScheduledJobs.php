@@ -35,11 +35,25 @@ class ScheduledJobs
         'exment:file-server-purge' => 'file_server_purge',
         'exment:meili-reconcile' => 'meili_reconcile',
         'exment:maintenance tick' => 'maintenance_tick',
+        'exment:log-maintenance' => 'log_maintenance',
+        'exment:trash-purge' => 'trash_purge',
+        'exment:data-archive schedule' => 'data_archive',
+        'exment:audit-report' => 'audit_report',
+        'exment:sync' => 'sync',
+        'exment:queue-heartbeat' => 'queue_heartbeat',
+        'exment:tuning-data' => 'tuning_data',
+        'exment:db-maintenance scheduled' => 'db_maintenance',
+        'exment:insights' => 'insights',
+        'exment:postal-import --scheduled' => 'postal_import',
     ];
 
     /** The feature a job is for: when it is not used, the job does nothing. */
     public const JOB_FEATURES = [
         'exment:safetywatch' => Features::SAFETY_CHECK,
+        'exment:sync' => \Exceedone\Exment\Services\Sync\SyncEngine::FEATURE,
+        'exment:postal-import --scheduled' => \Exceedone\Exment\Services\Lookup\Lookup::POSTAL_FEATURE,
+        'exment:data-archive schedule' => \Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE,
+        'exment:db-maintenance scheduled' => \Exceedone\Exment\Services\DbMaintenance\DbMaintenance::FEATURE,
     ];
 
     /** A run of "Run now" still running after this many minutes is not waited for. */

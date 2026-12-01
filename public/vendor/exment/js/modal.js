@@ -454,6 +454,10 @@ var Exment;
         }).fail(function (res, textStatus, errorThrown) {
             // reomve class and prop
             Exment.ModalEvent.enableSubmit(button);
+            // an answer that is not Exment's (a firewall, a proxy): the notice says so
+            if (Exment.CommonEvent.isBlockedAnswer(res)) {
+                return;
+            }
             // if not have responseJSON, undefined error
             if (!hasValue(res.responseJSON)) {
                 Exment.CommonEvent.UndefinedError();

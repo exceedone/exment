@@ -9,8 +9,6 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\DemoMode;
-use Exceedone\Exment\Services\SafetyCheck\SafetyCheckDefine;
-use Exceedone\Exment\Services\SafetyCheck\SafetyCheckSender;
 use Exceedone\Exment\Services\TemplateImportExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -234,42 +232,44 @@ trait InitializeFormTrait
         $form->switchbool('system_teams_workflow_url_clear', exmtrans('system.system_teams_workflow_url_clear'))
             ->default(false);
 
-        $form->exmheader(exmtrans('system.safety_check'))->hr();
-        if (!\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::SAFETY_CHECK)) {
-            $form->descriptionHtml('<span class="text-warning">' . esc_html(exmtrans('safety.feature_off')) . '</span> <a href="' . esc_html(admin_url('feature')) . '">' . esc_html(exmtrans('feature.open_feature')) . '</a>');
+        // the LINE WORKS app (ISS00114), while its feature is used: the secret and the private key
+        // are not put back on the page (a new one replaces it, an empty field keeps it)
+        if (\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::LINE_WORKS_NOTIFY)) {
+            $form->exmheader(exmtrans('system.system_lineworks'))->hr();
+            $form->descriptionHtml(exmtrans('system.system_lineworks_help', ['manual' => getManualUrl('notify_lineworks')]));
+            $form->text('system_lineworks_client_id', exmtrans('system.system_lineworks_client_id'));
+            foreach (['system_lineworks_client_secret', 'system_lineworks_private_key'] as $secret) {
+                $form->display($secret . '_state', exmtrans('system.' . $secret))
+                    ->default(is_nullorempty(System::{$secret}()) ? exmtrans('system.system_teams_workflow_unset') : exmtrans('system.system_teams_workflow_set'));
+                if ($secret === 'system_lineworks_private_key') {
+                    $form->textarea($secret . '_new', exmtrans('system.system_lineworks_new', ['name' => exmtrans('system.' . $secret)]))->rows(4)->default('');
+                } else {
+                    $form->password($secret . '_new', exmtrans('system.system_lineworks_new', ['name' => exmtrans('system.' . $secret)]))->default('');
+                }
+                $form->switchbool($secret . '_clear', exmtrans('system.system_lineworks_clear', ['name' => exmtrans('system.' . $secret)]))->default(false);
+            }
+            $form->text('system_lineworks_service_account', exmtrans('system.system_lineworks_service_account'));
+            $form->text('system_lineworks_bot_id', exmtrans('system.system_lineworks_bot_id'));
+            $form->select('system_lineworks_user_column', exmtrans('system.system_lineworks_user_column'))
+                ->help(exmtrans('system.help.system_lineworks_user_column'))
+                ->options($this->getUserOrgSlackColumns('user'));
         }
 
-        $form->switchbool('safety_check_auto_enabled', exmtrans('system.safety_check_auto_enabled'))
-            ->help(exmtrans('system.help.safety_check_auto_enabled'));
+        // Chatwork, while its feature is used: the API token of the site is not put back on the
+        // page (a new one replaces it, an empty field keeps it)
+        if (\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::CHATWORK_NOTIFY)) {
+            $form->exmheader(exmtrans('system.system_chatwork'))->hr();
+            $form->descriptionHtml(exmtrans('system.system_chatwork_help', ['manual' => getManualUrl('notify_chatwork')]));
+            $form->display('system_chatwork_api_token_state', exmtrans('system.system_chatwork_api_token'))
+                ->default(is_nullorempty(System::system_chatwork_api_token()) ? exmtrans('system.system_teams_workflow_unset') : exmtrans('system.system_teams_workflow_set'));
+            $form->password('system_chatwork_api_token_new', exmtrans('system.system_chatwork_api_token_new'))->default('');
+            $form->switchbool('system_chatwork_api_token_clear', exmtrans('system.system_chatwork_api_token_clear'))->default(false);
+            $form->select('system_chatwork_user_column', exmtrans('system.system_chatwork_user_column'))
+                ->help(exmtrans('system.help.system_chatwork_user_column'))
+                ->options($this->getUserOrgSlackColumns('user'));
+        }
 
-        $form->select('safety_check_min_scale', exmtrans('system.safety_check_min_scale'))
-            ->help(exmtrans('system.help.safety_check_min_scale'))
-            ->options(SafetyCheckDefine::scaleOptions())
-            ->disableClear()
-            ->default(45);
-
-        $form->number('safety_check_cooldown_minutes', exmtrans('system.safety_check_cooldown_minutes'))
-            ->help(exmtrans('system.help.safety_check_cooldown_minutes'))
-            ->default(60)
-            ->min(1);
-        $form->number('safety_check_comment_window_minutes', exmtrans('system.safety_check_comment_window_minutes'))
-            ->help(exmtrans('system.help.safety_check_comment_window_minutes'))
-            ->default(60)
-            ->min(1);
-        $form->number('safety_check_max_bulletin_age_minutes', exmtrans('system.safety_check_max_bulletin_age_minutes'))
-            ->help(exmtrans('system.help.safety_check_max_bulletin_age_minutes'))
-            ->default(10)
-            ->min(1);
-        $form->number('safety_check_resend_throttle_minutes', exmtrans('system.safety_check_resend_throttle_minutes'))
-            ->help(exmtrans('system.help.safety_check_resend_throttle_minutes'))
-            ->default(5)
-            ->min(0);
-        $form->number('safety_check_answer_url_expire_days', exmtrans('system.safety_check_answer_url_expire_days'))
-            ->help(exmtrans('system.help.safety_check_answer_url_expire_days'))
-            ->default(7)
-            ->required()
-            ->min(0)
-            ->max(SafetyCheckSender::ANSWER_URL_MAX_EXPIRE_DAYS);
+        // the safety check has a page of its own (Controllers\SafetyCheckSettingController, #2157)
     }
 
 
@@ -320,6 +320,37 @@ trait InitializeFormTrait
             } elseif (boolval($request->input('system_teams_workflow_url_clear'))) {
                 $inputs['system_teams_workflow_url'] = null;
             }
+        }
+
+        // the secrets of the LINE WORKS app are never on the page: a new one, or cleared, or kept
+        foreach (['system_lineworks_client_secret', 'system_lineworks_private_key'] as $secret) {
+            if (array_key_exists($secret, $inputs) || $request->has($secret . '_new')) {
+                array_forget($inputs, $secret);
+                $new = trim(strval($request->input($secret . '_new')));
+                if ($new !== '') {
+                    if ($secret === 'system_lineworks_private_key' && openssl_pkey_get_private($new) === false) {
+                        return back()->withInput(array_except(get_flash_input(), [$secret . '_new']))->withErrors([$secret . '_new' => exmtrans('system.system_lineworks_private_key_invalid')]);
+                    }
+                    $inputs[$secret] = $new;
+                } elseif (boolval($request->input($secret . '_clear'))) {
+                    $inputs[$secret] = null;
+                }
+            }
+        }
+
+        // the API token of Chatwork is never on the page: a new one, or cleared, or kept
+        if (array_key_exists('system_chatwork_api_token', $inputs) || $request->has('system_chatwork_api_token_new')) {
+            array_forget($inputs, 'system_chatwork_api_token');
+            $new = trim(strval($request->input('system_chatwork_api_token_new')));
+            if ($new !== '') {
+                $inputs['system_chatwork_api_token'] = $new;
+            } elseif (boolval($request->input('system_chatwork_api_token_clear'))) {
+                $inputs['system_chatwork_api_token'] = null;
+            }
+        }
+        // the column is on the page only while the feature is used: kept while it is not
+        if (!\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::CHATWORK_NOTIFY)) {
+            array_forget($inputs, 'system_chatwork_user_column');
         }
 
         // demo mode: the mail, LINE, search server, IP filter, reCAPTCHA and API settings are kept

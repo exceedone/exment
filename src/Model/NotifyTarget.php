@@ -76,6 +76,13 @@ class NotifyTarget
     protected $slack_id;
 
     /**
+     * Chatwork account id (the user column of the system setting)
+     *
+     * @var string|null
+     */
+    protected $chatwork_id;
+
+    /**
      * user id if email, this value is null.
      *
      * @var string
@@ -108,6 +115,16 @@ class NotifyTarget
     public function slack_id()
     {
         return $this->slack_id;
+    }
+
+    public function chatwork_id(): ?string
+    {
+        return is_nullorempty($this->chatwork_id) ? null : strval($this->chatwork_id);
+    }
+
+    public function name(): string
+    {
+        return strval($this->name);
     }
 
 
@@ -204,6 +221,13 @@ class NotifyTarget
             $slack_id = $target_value->getValue($slack_id_column);
         }
 
+        // the Chatwork account id: the user column of the system setting
+        $chatwork_id_column = System::system_chatwork_user_column();
+        $chatwork_id_column = is_nullorempty($chatwork_id_column) ? null : CustomColumn::getEloquent($chatwork_id_column, SystemTableName::USER);
+        if (!is_nullorempty($chatwork_id_column)) {
+            $chatwork_id = $target_value->getValue($chatwork_id_column);
+        }
+
         $label = $target_value->getLabel();
 
         $notifyTarget = new self();
@@ -216,6 +240,7 @@ class NotifyTarget
         $notifyTarget->notifyKey = $target_value->custom_table->id . '_' . $target_value->id;
         $notifyTarget->joinName = true;
         $notifyTarget->slack_id = $slack_id ?? null;
+        $notifyTarget->chatwork_id = isset($chatwork_id) && is_scalar($chatwork_id) ? trim(strval($chatwork_id)) : null;
 
         return $notifyTarget;
     }

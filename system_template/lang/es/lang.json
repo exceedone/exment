@@ -289,6 +289,17 @@
                 {
                     "column_name": "send_datetime",
                     "column_view_name": "Fecha de envío"
+                },
+                {
+                    "column_name": "send_result",
+                    "column_view_name": "Resultado del envío",
+                    "options": {
+                        "select_item_valtext": "sent,Enviado\nfailed,Fallido"
+                    }
+                },
+                {
+                    "column_name": "send_error",
+                    "column_view_name": "Error de envío"
                 }
             ]
         },
@@ -510,6 +521,11 @@
             "title": "Plantilla"
         },
         {
+            "menu_type": "system",
+            "menu_name": "trash",
+            "title": "Papelera"
+        },
+        {
             "menu_type": "parent_node",
             "menu_name": "admin_user",
             "title": "Configuración: usuarios y permisos"
@@ -551,6 +567,16 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "safety_check_setting",
+            "title": "Configuración de la confirmación de seguridad"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "meili_setting",
+            "title": "Configuración de la búsqueda de texto completo"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "feature",
             "title": "Gestión de funciones"
         },
@@ -578,6 +604,26 @@
             "menu_type": "system",
             "menu_name": "scheduled_jobs",
             "title": "Tareas programadas"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "sync",
+            "title": "Sincronización de datos"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "log_management",
+            "title": "Gestión de registros"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "mail_queue",
+            "title": "Correos fallidos y cola"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "Información"
         },
         {
             "menu_type": "system",
