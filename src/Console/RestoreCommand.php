@@ -67,6 +67,7 @@ class RestoreCommand extends Command
         }
 
         $result = 0;
+        $run = null;
 
         try {
             $this->restore->initBackupRestore();
@@ -90,6 +91,7 @@ class RestoreCommand extends Command
                 $this->line($line);
             }, boolval($this->option('backup-first')));
             $this->line(strval(exmtrans('backup.run.message.cli_log', ['path' => BackupRuns::logRelativePath($run)])));
+            $this->printRunLog($run);
 
             $this->warnAfterRestore();
         } catch (BackupRunLockedException $e) {
@@ -101,6 +103,8 @@ class RestoreCommand extends Command
         } catch (RestoreFailedException $e) {
             // stopped: before the database was changed (nothing was restored), or midway
             $this->error($e->getMessage());
+            // with --verbose: where it stopped and why, as the log has it
+            $this->printRunLog($run);
             return 1;
         } catch (InvalidZipEntryException $e) {
             // a refused backup zip is a bad input file, not a crash: say so and stop.
@@ -230,5 +234,28 @@ class RestoreCommand extends Command
         $file = $this->choice('Please choice backup file.', collect($list)->pluck('file_name')->toArray());
 
         return $file;
+    }
+
+    /**
+     * With --verbose (-v): the log of the run on the screen too (the check of the backup, what
+     * was converted, where it stopped). The log has no password and no value of the data.
+     *
+     * @param BackupRun|null $run
+     */
+    protected function printRunLog($run): void
+    {
+        if (!isset($run) || !$this->getOutput()->isVerbose()) {
+            return;
+        }
+        $path = BackupRuns::logFullPath($run);
+        if (!is_file($path)) {
+            return;
+        }
+        $this->line('---- ' . BackupRuns::logRelativePath($run));
+        foreach (preg_split('/\R/', strval(file_get_contents($path))) ?: [] as $line) {
+            if ($line !== '') {
+                $this->line($line);
+            }
+        }
     }
 }

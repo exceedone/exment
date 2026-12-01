@@ -1608,6 +1608,7 @@ return [
             'restore_app_key_differs' => 'Der APP_KEY ist nicht der der Seite, auf der die Sicherung erstellt wurde. Mit APP_KEY verschlüsselte Werte (Schlüssel der 2-Schritt-Verifizierung, Geheimnisse von SSO und LDAP, Passwortspalten, geteilte Links...) können nicht gelesen werden. Tragen Sie den APP_KEY jener Seite in .env ein.',
             'restore_definition_incomplete' => 'Diese Sicherung ist unvollständig: Ihre Tabellendefinition reicht nicht bis zum Ende. Die Tabellen, die sie nicht definiert, wurden behalten, und ihre Daten wurden unverändert in sie geladen. Prüfen Sie die Daten.',
             'restore_definition_cut' => 'Diese Sicherung ist unvollständig: Ihre Tabellendefinition reicht nicht bis zum Ende, und die Daten von :table passen nicht zur Tabelle der Datenbank (die Tabelle fehlt oder ihre Spalten sind anders).',
+            'restore_converted' => 'Die Sicherung wurde an diese Version angepasst (:count Änderungen). Was angepasst wurde, steht im Protokoll dieses Laufs (es kann heruntergeladen werden).',
             'edit_filename_confirm' => 'Dateiname bearbeiten',
             'edit_filename_text' => 'Geben Sie den Dateinamen der Sicherungsdatei ein. Einige Zeichen können nicht verwendet werden.',
             'same_filename' => 'Eine Sicherungsdatei mit diesem Dateinamen wurde bereits erstellt.',

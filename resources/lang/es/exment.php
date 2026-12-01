@@ -1608,6 +1608,7 @@ return [
             'restore_app_key_differs' => 'El APP_KEY no es el del sitio donde se hizo la copia. Los valores cifrados con APP_KEY (claves de la verificación en 2 pasos, secretos de SSO y LDAP, columnas de contraseña, enlaces compartidos...) no se pueden leer. Ponga en .env el APP_KEY de ese sitio.',
             'restore_definition_incomplete' => 'Esta copia de seguridad está incompleta: su definición de tablas no llega al final. Las tablas que no define se conservaron, y sus datos se cargaron en ellas tal cual. Compruebe los datos.',
             'restore_definition_cut' => 'Esta copia de seguridad está incompleta: su definición de tablas no llega al final, y los datos de :table no encajan con la tabla de la base de datos (la tabla no existe o sus columnas son distintas).',
+            'restore_converted' => 'La copia de seguridad se convirtió para esta versión (:count cambios). Lo que se convirtió está en el registro de esta ejecución (se puede descargar).',
             'edit_filename_confirm' => 'Editar nombre de archivo',
             'edit_filename_text' => 'Introduzca el nombre del archivo de copia de seguridad. Algunos caracteres no se pueden usar.',
             'same_filename' => 'Ya existe un archivo de copia de seguridad con ese nombre.',
