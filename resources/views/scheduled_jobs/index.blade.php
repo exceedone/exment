@@ -1,6 +1,5 @@
 {{-- The scheduled jobs (ISS02832): ScheduledJobController --}}
 @php
-    $confirm = function ($text) { return json_encode(strval($text), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); };
     $resultLabel = ['running' => 'label-info', 'success' => 'label-success', 'failed' => 'label-danger', 'skipped' => 'label-default'];
 @endphp
 <div class="box box-default" id="scheduled-jobs-cron">

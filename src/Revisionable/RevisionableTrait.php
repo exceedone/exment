@@ -2,8 +2,6 @@
 
 namespace Exceedone\Exment\Revisionable;
 
-use Illuminate\Support\Facades\Event;
-
 /*
  * This file is part of the Revisionable package by Venture Craft
  *
