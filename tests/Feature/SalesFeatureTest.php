@@ -283,7 +283,7 @@ class SalesFeatureTest extends FeatureTestBase
 
         // the menu, the notice, the role group
         $parent = Menu::query()->where('menu_name', 'sales')->where('menu_type', 'parent_node')->firstOrFail();
-        $this->assertSame(11, Menu::query()->where('parent_id', $parent->id)->count());
+        $this->assertSame(12, Menu::query()->where('parent_id', $parent->id)->count(), 'the 11 of 7.3.0 and the invoice schedules');
         $this->assertTheDashboardIsTheFirstItemOfTheMenu();
         $notify = Notify::query()->where('suuid', static::NOTIFY)->firstOrFail();
         $this->assertSame(strval(CustomTable::getEloquent('sales_contract')->id), strval($notify->target_id));
