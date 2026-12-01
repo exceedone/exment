@@ -903,6 +903,12 @@ return [
                 'warning' => 'El servicio de claves se puede usar, pero aún no hay ninguna clave (php artisan exment:data-key generate).',
                 'ng' => 'No se pueden leer las claves del servicio de claves (:provider). Las columnas cifradas no se pueden leer ahora ni guardar. Motivo: :reason',
             ],
+            'server_secrets' => [
+                'label' => 'Dónde están los secretos del servidor',
+                'explain' => 'Cuando las contraseñas de la base de datos, el correo y Redis se guardan en un servicio de secretos (AWS Secrets Manager, Vault) en lugar de .env, comprueba que ahora se puedan leer desde él. Si se guardan en .env (valor predeterminado), no hay nada que comprobar.',
+                'warning' => 'El servicio de secretos se puede leer, pero no contiene ninguno de los nombres que usa Exment (DB_PASSWORD, etc.).',
+                'ng' => 'No se pueden leer los secretos del servidor desde el servicio de secretos (:provider). Se están usando los valores de .env (si están vacíos, no se puede usar la base de datos ni el correo). Motivo: :reason',
+            ],
             'queue_worker' => [
                 'label' => 'El worker de la cola',
                 'explain' => 'Con QUEUE_CONNECTION distinto de sync (los avisos, webhooks, índice de búsqueda, etc. se ejecutan en la cola), si se ejecuta un worker de la cola (php artisan queue:work): cada cinco minutos se encola un trabajo pequeño y se lee cuándo lo ejecutó un worker. Con sync (predeterminado), no hay nada que comprobar.',

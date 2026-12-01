@@ -903,6 +903,12 @@ return [
                 'warning' => 'Der Schlüsseldienst ist nutzbar, aber es gibt noch keinen Schlüssel (php artisan exment:data-key generate).',
                 'ng' => 'Die Schlüssel können nicht aus dem Schlüsseldienst (:provider) gelesen werden. Die verschlüsselten Spalten können jetzt weder gelesen noch gespeichert werden. Grund: :reason',
             ],
+            'server_secrets' => [
+                'label' => 'Speicherort der Server-Geheimnisse',
+                'explain' => 'Wenn die Passwörter für Datenbank, Mail und Redis statt in .env in einem Geheimnisdienst (AWS Secrets Manager, Vault) liegen, wird geprüft, ob sie dort jetzt gelesen werden können. Liegen sie in .env (Standard), gibt es nichts zu prüfen.',
+                'warning' => 'Der Geheimnisdienst kann gelesen werden, enthält aber keinen der Namen, die Exment verwendet (z. B. DB_PASSWORD).',
+                'ng' => 'Die Server-Geheimnisse können nicht aus dem Geheimnisdienst (:provider) gelesen werden. Es werden die Werte aus .env verwendet (wenn leer, können Datenbank oder Mail nicht genutzt werden). Grund: :reason',
+            ],
             'queue_worker' => [
                 'label' => 'Queue-Worker',
                 'explain' => 'Bei QUEUE_CONNECTION ungleich sync (Benachrichtigungen, Webhooks, Suchindex usw. laufen über die Queue): ob ein Queue-Worker (php artisan queue:work) läuft. Alle fünf Minuten wird ein kleiner Job eingereiht und gelesen, wann ein Worker ihn ausgeführt hat. Bei sync (Standard) gibt es nichts zu prüfen.',
