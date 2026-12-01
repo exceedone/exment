@@ -196,6 +196,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('backup/importModal', 'BackupController@importModal');
             $router->get('backup/importModal/{file_key}', 'BackupController@importModal');
             $router->get('backup/download/{ymdhms}', 'BackupController@download');
+            $router->get('backup/log/{name}', 'BackupController@log');
 
             $router->get("data/{tableKey}/importModal", 'CustomValueController@importModal');
             $router->post("data/{tableKey}/import", 'CustomValueController@import');

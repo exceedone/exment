@@ -7,6 +7,8 @@ use Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar as SchemaGrammar;
 use Exceedone\Exment\Database\Schema\MySqlBuilder;
 use Exceedone\Exment\Database\Query\Processors\MySqlProcessor;
 use Exceedone\Exment\Exceptions\BackupRestoreCheckException;
+use Exceedone\Exment\Exceptions\BackupFailedException;
+use Exceedone\Exment\Services\BackupRestore\BackupLog;
 use Illuminate\Database\Grammar;
 use Illuminate\Database\MySqlConnection as BaseConnection;
 
@@ -92,25 +94,82 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
             $set_gtid = '';
         }
         $command = sprintf(
-            '%s %s %s --no-tablespaces -h %s -u %s --password=%s -P %s',
+            '%s %s %s --no-tablespaces --comments -h %s -u %s --password=%s -P %s',
             $mysqldump,
             $column_statistics,
             $set_gtid,
-            $host,
-            $username,
-            $password,
-            $dbport
+            // quoted: a password with a space or a quote is given as it is (and masked as a whole)
+            escapeshellarg(strval($host)),
+            escapeshellarg(strval($username)),
+            escapeshellarg(strval($password)),
+            escapeshellarg(strval($dbport))
         );
 
         if ($table == null) {
             $file = path_join($tempDir, config('exment.backup_info.def_file', 'table_definition.sql'));
-            $command = sprintf('%s -d %s > %s', $command, $database, $file);
+            $command = sprintf('%s -d %s', $command, escapeshellarg(strval($database)));
         } else {
             $file = sprintf('%s.sql', path_join($tempDir, $table));
-            $command = sprintf('%s -t %s %s > %s', $command, $database, $table, $file);
+            $command = sprintf('%s -t %s %s', $command, escapeshellarg(strval($database)), escapeshellarg(strval($table)));
         }
 
-        exec($command);
+        // the error output of mysqldump goes to a file of its own, to be told when it fails
+        $errorFile = $file . '.err';
+        exec(sprintf('%s > %s 2> %s', $command, escapeshellarg($file), escapeshellarg($errorFile)), $output, $exitCode);
+        $errors = is_file($errorFile) ? trim(strval(file_get_contents($errorFile))) : '';
+        @unlink($errorFile);
+        clearstatcache(true, $file);
+        $size = is_file($file) ? intval(filesize($file)) : 0;
+        $completed = static::isDumpCompleted($file);
+
+        $log = BackupLog::current();
+        if (isset($log)) {
+            $log->info('mysqldump', [
+                'target' => $table ?? '(definition)',
+                'command' => BackupLog::mask($command),
+                'exit_code' => $exitCode,
+                'bytes' => $size,
+                'dump_completed' => $completed,
+                'errors' => $errors === '' ? null : mb_substr(BackupLog::mask($errors), 0, 2000),
+            ]);
+        }
+
+        // a mysqldump that failed (e.g. no SHOW VIEW for a view, a broken view, a lost connection),
+        // wrote nothing, or stopped before the end: the backup fails, nothing half is kept
+        $name = basename($file);
+        if ($exitCode !== 0) {
+            throw new BackupFailedException(exmtrans('backup.message.dump_failed', [
+                'file' => $name,
+                'code' => $exitCode,
+                'detail' => mb_substr(BackupLog::mask($errors), 0, 500),
+            ]));
+        }
+        if ($size === 0) {
+            throw new BackupFailedException(exmtrans('backup.message.dump_empty', ['file' => $name]));
+        }
+        if (!$completed) {
+            throw new BackupFailedException(exmtrans('backup.message.dump_incomplete', ['file' => $name]));
+        }
+    }
+
+    /**
+     * Whether a file of mysqldump was written to the end: mysqldump writes "-- Dump completed" last.
+     *
+     * @param string $file
+     * @return bool
+     */
+    public static function isDumpCompleted(string $file): bool
+    {
+        $size = is_file($file) ? filesize($file) : false;
+        $handle = $size === false ? false : fopen($file, 'rb');
+        if ($size === false || $handle === false) {
+            return false;
+        }
+        fseek($handle, max(0, $size - 4096));
+        $tail = strval(fread($handle, 4096));
+        fclose($handle);
+
+        return strpos($tail, '-- Dump completed') !== false;
     }
 
     /**
@@ -190,7 +249,15 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         // get all table list
         $tables = \Schema::getTableListing();
 
+        $log = BackupLog::current();
+        if (isset($log)) {
+            $def = path_join($tempDir, config('exment.backup_info.def_file', 'table_definition.sql'));
+            preg_match_all('/^CREATE TABLE /m', strval(@file_get_contents($def)), $created);
+            $log->info('tables', ['in the database' => count($tables), 'in the definition' => count($created[0])]);
+        }
+
         // backup each table
+        $written = 0;
         foreach ($tables as $name) {
             if (stripos($name, 'exm__') === 0) {
                 // backup table data which has virtual column
@@ -199,6 +266,11 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                 // backup table data with mysqldump
                 $this->dumpDatabase($tempDir, $name);
             }
+            $written++;
+        }
+
+        if (isset($log)) {
+            $log->info('data written', ['tables' => $written]);
         }
     }
 
@@ -230,8 +302,10 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         $file->fputcsv($outcols);
 
         // execute backup. contains soft deleted table
-        \DB::table($table)->orderBy('id')->chunk(1000, function ($rows) use ($file, $outcols) {
+        $count = 0;
+        \DB::table($table)->orderBy('id')->chunk(1000, function ($rows) use ($file, $outcols, &$count) {
             foreach ($rows as $row) {
+                $count++;
                 $array = (array)$row;
                 $row = array_map(function ($key) use ($array) {
                     return $array[$key];
@@ -240,6 +314,12 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                 $file->fputcsv($row);
             }
         });
+
+        $log = BackupLog::current();
+        if (isset($log)) {
+            $file->fflush();
+            $log->info('tsv', ['table' => $table, 'rows' => $count, 'bytes' => intval(@filesize($file->getPathname()))]);
+        }
     }
 
 

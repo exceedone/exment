@@ -14,6 +14,7 @@ use Exceedone\Exment\Enums;
 use Exceedone\Exment\Form\Widgets\ModalForm;
 use Exceedone\Exment\Services\BackupRestore;
 use Exceedone\Exment\Exceptions\BackupRestoreCheckException;
+use Exceedone\Exment\Exceptions\BackupFailedException;
 use Validator;
 use DB;
 
@@ -77,6 +78,10 @@ class BackupController extends AdminControllerBase
             'exment::backup.index',
             [
                 'files' => $rows,
+                // the logs of the backups (also of the ones that failed), to download
+                'logs' => array_map(function ($log) {
+                    return $log + ['created' => date('Y/m/d H:i:s', $log['time']), 'url' => admin_urls('backup', 'log', $log['name'])];
+                }, BackupRestore\BackupLog::list()),
                 'restore_keyword' => Define::RESTORE_CONFIRM_KEYWORD,
                 'restore_text' => exmtrans('common.message.execution_takes_time') . exmtrans('backup.message.restore_confirm_text') . exmtrans('common.message.input_keyword', Define::RESTORE_CONFIRM_KEYWORD),
                 'editname_text' => exmtrans('backup.message.edit_filename_text'),
@@ -211,7 +216,15 @@ class BackupController extends AdminControllerBase
 
         $target = System::backup_target();
 
-        $result = $this->backup->execute($target);
+        try {
+            $result = $this->backup->setTrigger('screen')->execute($target);
+        } catch (BackupFailedException $e) {
+            // why it failed, and the log of the run (it can be downloaded from the list of the logs)
+            return response()->json([
+                'result'  => false,
+                'message' => $e->getMessage() . ' ' . $this->logText(),
+            ]);
+        }
 
         if (isset($result) && $result === 0) {
             return response()->json([
@@ -221,9 +234,37 @@ class BackupController extends AdminControllerBase
         } else {
             return response()->json([
                 'result'  => false,
-                'message' => exmtrans("backup.message.backup_error"),
+                'message' => exmtrans("backup.message.backup_error") . ' ' . $this->logText(),
             ]);
         }
+    }
+
+    /**
+     * Download the log of a backup. Only a name of the logs (backup-YYYYMMDDHHMMSS.log) in the folder
+     * of the logs is given: never a path from outside. The route is for the system administrators
+     * (Permission: "backup").
+     *
+     * @param string $name
+     * @return \Symfony\Component\HttpFoundation\BinaryFileResponse
+     */
+    public function log($name)
+    {
+        $path = BackupRestore\BackupLog::path(strval($name));
+        if ($path === null) {
+            abort(404);
+        }
+
+        return response()->download($path, basename($path), [
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** "Log: storage/logs/backup-….log" of the last run. */
+    protected function logText(): string
+    {
+        $log = $this->backup->log();
+        return isset($log) ? exmtrans('backup.message.log_file', ['path' => $log->relativePath()]) : '';
     }
 
     /**
