@@ -44,11 +44,11 @@ class ServerSecretsTest extends UnitTestBase
     }
 
     /**
-     * @param array<string, string> $secrets id => SecretString
+     * @param array<string, string|false> $secrets id => SecretString (json_encode as it comes)
      */
     protected function fakeSecrets(array $secrets): void
     {
-        KeyProviders::$secrets = new class ($secrets) implements SecretsClient {
+        KeyProviders::$secrets = new class (array_map('strval', $secrets)) implements SecretsClient {
             /** @param array<string, string> $secrets */
             public function __construct(protected array $secrets)
             {
@@ -190,11 +190,13 @@ class ServerSecretsTest extends UnitTestBase
         // http to another machine: refused before anything is sent
         config($base + ['exment.secrets.vault_addr' => 'http://vault.example.test:8200']);
         $this->assertStringContainsString('https', strval(ServerSecrets::unavailable()));
+        /** @var array<int, array<string, mixed>> $history */
         $this->assertCount(0, $history);
         // a redirect is not followed (the token would go with it)
         config($base + ['exment.secrets.vault_addr' => 'https://vault.example.test:8200']);
         ServerSecrets::reset();
         $this->assertStringContainsString('307', strval(ServerSecrets::unavailable()));
+        /** @var array<int, array<string, mixed>> $history */
         $this->assertCount(1, $history);
         $this->assertFalse($history[0]['options']['allow_redirects']);
         // http to this machine: allowed
