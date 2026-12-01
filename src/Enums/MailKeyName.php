@@ -24,4 +24,6 @@ class MailKeyName extends EnumBase
     // an issued document sent by mail (ISS02990, S5)
     public const DOCUMENT_DELIVERY = 'document_delivery';
     public const GUEST_INVITE = 'guest_invite';
+    // a guest ends soon: to the user who invited them (ISS02980)
+    public const GUEST_EXPIRING = 'guest_expiring';
 }

@@ -6108,8 +6108,17 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'max_guests_help' => 'Gäste zählen nicht als Benutzer. Leer: so viele wie Benutzer.',
             'require_2factor' => 'Zwei-Faktor-Authentifizierung für Gäste verlangen',
             'require_2factor_help' => 'Ein Gast gibt bei jeder Anmeldung einen per E-Mail gesendeten Code ein, auch wenn die Website keine Zwei-Faktor-Authentifizierung nutzt.',
+            'idle_days' => 'Tage ohne Anmeldung bis zum Ende eines Gastes',
+            'idle_days_help' => 'Ein Gast, der sich so viele Tage nicht angemeldet hat, wird vom nächtlichen Job beendet (0: nie).',
             'domain_refused' => 'Personen der Domain „:domain“ können nach den Regeln für Gäste keine Gäste sein.',
             'limit_reached' => 'Die Gäste haben die Höchstzahl (:max) erreicht. Beenden Sie nicht mehr benötigte Gäste oder ändern Sie die Höchstzahl.',
+        ],
+        'daily' => [
+            'mail_view_name' => 'Ein Gast endet bald',
+            'mail_subject' => '[${system:site_name}] Der Gast ${guest_name} endet bald',
+            'mail_body' => 'Der Gast ${guest_name} (${guest_email}, ${guest_company}) kann sich nach dem ${guest_until} nicht mehr anmelden.
+
+Um ihn zu behalten, verlängern Sie das Enddatum auf der Seite „Gäste“.',
         ],
         'cannot_enter' => 'Die Gastanmeldung ist derzeit nicht verfügbar oder abgelaufen. Wenden Sie sich an die Person, die Sie eingeladen hat.',
         'switch' => [
@@ -6149,6 +6158,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'transfer_to' => 'Empfangender Benutzer',
             'transfer_to_help' => 'Was auf „An jemand anderen übergeben“ gesetzt ist, geht an diesen Benutzer.',
             'transfer_to_required' => 'Für „An jemand anderen übergeben“ geben Sie den empfangenden Benutzer ein (eine andere Person, kein Gast).',
+            'too_many_records' => 'Zu viele zugeordnete Datensätze (höchstens :max). Übergeben Sie zuerst einen Teil von Hand.',
             'kinds' => [
                 'role_groups' => 'Rollengruppen',
                 'organizations' => 'Organisationen',
@@ -6157,6 +6167,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
                 'dashboards' => 'Eigene Dashboards',
                 'workflows' => 'Workflows, die auf diese Person warten',
                 'own_items' => 'Eigene Dashboards und Ansichten',
+                'notify_targets' => 'Benachrichtigungen an diese Person',
+                'assigned_data' => 'Daten, für die diese Person zuständig ist (Benutzerspalten)',
             ],
         ],
     ],
@@ -6918,6 +6930,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'safetywatch' => 'Sicherheitsabfrage: Erdbebeninformationen beobachten',
             'file_server_purge' => 'Dateifreigabe: Papierkorb leeren',
             'invoice_schedule' => 'Vertrieb: Rechnungspläne',
+            'guest_daily' => 'Gäste: vor dem Ende benachrichtigen, Gäste ohne Anmeldung beenden',
             'meili_reconcile' => 'Volltextsuche: Index reparieren',
             'maintenance_tick' => 'Wartungsmodus: geplanter Beginn und geplantes Ende',
             'log_maintenance' => 'Protokolle: alte löschen',

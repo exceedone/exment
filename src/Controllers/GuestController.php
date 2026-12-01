@@ -81,12 +81,14 @@ class GuestController extends AdminControllerBase
             'allowed_domains' => 'nullable|string|max:4000',
             'denied_domains' => 'nullable|string|max:4000',
             'max_guests' => 'nullable|integer|min:1',
+            'idle_days' => 'nullable|integer|min:0|max:3650',
         ]);
         \Exceedone\Exment\Services\Guest\GuestRules::save([
             'allowed_domains' => strval($request->get('allowed_domains', '')),
             'denied_domains' => strval($request->get('denied_domains', '')),
             'max_guests' => $request->get('max_guests'),
             'require_2factor' => boolval($request->get('require_2factor', false)),
+            'idle_days' => $request->get('idle_days'),
         ]);
         admin_toastr(exmtrans('common.message.success_execute'));
         return redirect()->to(admin_url('guests'));
