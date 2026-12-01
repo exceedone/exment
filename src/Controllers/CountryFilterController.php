@@ -93,8 +93,10 @@ class CountryFilterController extends AdminControllerBase
         if ($values['on'] && CountryData::exists() && CountryFilter::covers('web', $values['scope'])
             && !CountryFilter::passes($request->ip(), $values, strval($request->server->get('REMOTE_ADDR', ''))) && !boolval($request->get('confirm_self', false))) {
             $mine = CountryFilter::country($request->ip());
+            // told to the one who saves (not kept)
+            $viewerIp = strval($request->ip());
             return back()->withInput()->withErrors(['countries' => exmtrans('country_filter.self_blocked', [
-                'ip' => strval($request->ip()), 'country' => isset($mine) ? CountryFilter::name($mine) . ' (' . $mine . ')' : exmtrans('country_filter.unknown_country'),
+                'ip' => $viewerIp, 'country' => isset($mine) ? CountryFilter::name($mine) . ' (' . $mine . ')' : exmtrans('country_filter.unknown_country'),
             ])])->with('country_filter_confirm', true);
         }
         CountryFilter::save($values);
