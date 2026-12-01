@@ -246,6 +246,39 @@ class DocumentRendererTest extends UnitTestBase
         $this->assertStringContainsString('2026/12/31', $html);
     }
 
+    /**
+     * The fixed words (the table of the tax, its note) are in the language of the document, never
+     * in the one of who makes it (ISS02999): the layout's "locale", or the language of the site.
+     */
+    public function testTheFixedWordsAreInTheLanguageOfTheDocument(): void
+    {
+        $locale = app()->getLocale();
+        $site = config('exment.locale');
+        $word = fn (string $key, string $lang) => strval(trans('exment::exment.document_layout.pdf.' . $key, [], $lang));
+        try {
+            config(['exment.locale' => 'ja']);
+            foreach (['en', 'ja', 'vi'] as $maker) {
+                app()->setLocale($maker);
+                // no language in the layout: the one of the site, whoever makes it
+                $html = DocumentRenderer::html($this->quote(), $this->context($this->quoteRecord()));
+                $this->assertStringContainsString($word('rate', 'ja'), $html, $maker);
+                $this->assertStringContainsString($word('reduced_note', 'ja'), $html, $maker);
+                $this->assertStringNotContainsString($word('rate', 'en'), $html, $maker);
+                // the language of the layout
+                $html = DocumentRenderer::html(['locale' => 'en'] + $this->quote(), $this->context($this->quoteRecord()));
+                $this->assertStringContainsString($word('rate', 'en'), $html, $maker);
+                $this->assertStringContainsString($word('reduced_note', 'en'), $html, $maker);
+                $html = DocumentRenderer::html(['locale' => 'vi'] + $this->quote(), $this->context($this->quoteRecord()));
+                $this->assertStringContainsString($word('tax', 'vi'), $html, $maker);
+            }
+        } finally {
+            app()->setLocale($locale);
+            config(['exment.locale' => $site]);
+        }
+        $this->assertSame([], DocumentLayoutSchema::validate(['locale' => 'vi'] + $this->quote())->messages());
+        $this->assertNotSame([], DocumentLayoutSchema::validate(['locale' => 'xx'] + $this->quote())->messages());
+    }
+
     public function testTheTaxByRate(): void
     {
         $html = DocumentRenderer::html($this->quote(), $this->context($this->quoteRecord()));

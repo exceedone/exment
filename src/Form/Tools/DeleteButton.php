@@ -25,13 +25,17 @@ class DeleteButton
         $title = trans('admin.delete_confirm');
         $confirm = trans('admin.confirm');
         $cancel = trans('admin.cancel');
+        // the words as JavaScript strings: a quote in a translation or a name must not end the string
+        $titleJs = esc_js_string($title);
+        $confirmJs = esc_js_string($confirm);
+        $cancelJs = esc_js_string($cancel);
         return <<<EOT
         $('#{$id}').on('click', function(){
             Exment.CommonEvent.ShowSwal('$url', {
-                title: "$title",
+                title: {$titleJs},
                 method: 'delete',
-                confirm:"$confirm",
-                cancel:"$cancel"
+                confirm:{$confirmJs},
+                cancel:{$cancelJs}
             });
         })
 EOT;

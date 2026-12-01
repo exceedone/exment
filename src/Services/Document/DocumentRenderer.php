@@ -71,6 +71,32 @@ class DocumentRenderer
     {
         $this->definition = $definition;
         $this->context = $context;
+        $this->locale = static::localeOf($definition);
+    }
+
+    /** the language of the fixed words of the document */
+    protected string $locale = 'ja';
+
+    /**
+     * The language of the fixed words of a document (ISS02999): the one of the layout, or the
+     * language of the site; never the one of who makes it (the same PDF whoever makes it).
+     *
+     * @param array<mixed> $definition
+     */
+    public static function localeOf(array $definition): string
+    {
+        $locale = $definition['locale'] ?? null;
+        if (is_string($locale) && in_array($locale, DocumentLayoutSchema::LOCALES, true)) {
+            return $locale;
+        }
+        $site = \Exceedone\Exment\Services\UserLocale::siteDefault();
+        return in_array($site, DocumentLayoutSchema::LOCALES, true) ? $site : 'ja';
+    }
+
+    /** A fixed word of the document in its language. */
+    protected function word(string $key): string
+    {
+        return strval(trans('exment::exment.document_layout.pdf.' . $key, [], $this->locale));
     }
 
     /**
@@ -429,7 +455,7 @@ class DocumentRenderer
                     $html .= '<div>' . static::text($value) . '</div>';
                     break;
                 default:
-                    $html .= '<div>' . static::text(strval(exmtrans("document_layout.pdf.{$field}"))) . ': ' . static::text($value) . '</div>';
+                    $html .= '<div>' . static::text($this->word($field)) . ': ' . static::text($value) . '</div>';
             }
         }
         return '<div style="text-align:' . $this->align($block, 'left') . ';font-size:9pt;">' . $html . '</div>';
@@ -514,9 +540,9 @@ class DocumentRenderer
     {
         $inclusive = ($block['price_mode'] ?? 'exclusive') === 'inclusive';
         $html = '<table border="0.3" cellpadding="3"><thead><tr style="background-color:#eeeeee;font-weight:bold;">'
-            . '<th width="30%" align="center">' . static::text(strval(exmtrans('document_layout.pdf.rate'))) . '</th>'
-            . '<th width="40%" align="center">' . static::text(strval(exmtrans($inclusive ? 'document_layout.pdf.amount_included' : 'document_layout.pdf.amount_excluded'))) . '</th>'
-            . '<th width="30%" align="center">' . static::text(strval(exmtrans('document_layout.pdf.tax'))) . '</th>'
+            . '<th width="30%" align="center">' . static::text($this->word('rate')) . '</th>'
+            . '<th width="40%" align="center">' . static::text($this->word($inclusive ? 'amount_included' : 'amount_excluded')) . '</th>'
+            . '<th width="30%" align="center">' . static::text($this->word('tax')) . '</th>'
             . '</tr></thead><tbody>';
         $reduced = false;
         foreach ($this->tax?->byRate() ?? [] as $rate) {
@@ -532,7 +558,7 @@ class DocumentRenderer
         }
         $html .= '</tbody></table>';
         if ($reduced) {
-            $html .= '<div style="font-size:8pt;">' . static::text(strval(exmtrans('document_layout.pdf.reduced_note'))) . '</div>';
+            $html .= '<div style="font-size:8pt;">' . static::text($this->word('reduced_note')) . '</div>';
         }
         return $html;
     }
