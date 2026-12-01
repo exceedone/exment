@@ -161,8 +161,24 @@ class FileServerDavController extends Controller
         $status = intval($answer->getStatus());
         $body = $answer->getBody();
         if (is_resource($body)) {
-            return new StreamedResponse(function () use ($body) {
-                fpassthru($body);
+            // a part of a file (Range: a video, a large file resumed): Sabre has moved the stream to its
+            // start and says its length; only that many bytes are sent (the stream goes to the end)
+            $length = $answer->getHeader('Content-Length');
+            $length = is_numeric($length) ? intval($length) : null;
+            return new StreamedResponse(function () use ($body, $length) {
+                if (isset($length)) {
+                    $left = $length;
+                    while ($left > 0 && !feof($body)) {
+                        $chunk = fread($body, min($left, 1024 * 1024));
+                        if ($chunk === false || $chunk === '') {
+                            break;
+                        }
+                        $left -= strlen($chunk);
+                        echo $chunk;
+                    }
+                } else {
+                    fpassthru($body);
+                }
                 if (is_resource($body)) {
                     fclose($body);
                 }
