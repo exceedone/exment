@@ -14,6 +14,7 @@ use Exceedone\Exment\Services\ZipService;
 use Exceedone\Exment\Storage\Disk\BackupDiskService;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Model\CustomTable;
 use File;
 
 class Restore
@@ -34,6 +35,14 @@ class Restore
      * @var bool
      */
     protected $definitionCutShort = false;
+
+    /**
+     * What the last restore changed so that the backup fits this version (tables made, index
+     * columns made, the migrations run): told on the screen, each one in the log of the run.
+     *
+     * @var int
+     */
+    protected $conversions = 0;
 
     /**
      * Create a new command instance.
@@ -118,6 +127,9 @@ class Restore
             // before anything is changed: every file to import has data, and the client connects
             \ExmentDB::checkRestore($this->diskService->tmpDiskItem()->dirFullPath());
             $this->definitionCutShort = $this->hasDefinitionCutShort();
+            // what the check found, in the log of the run (names and counts, never a value)
+            $this->logRestoreChecks($progress);
+            $this->conversions = 0;
 
             $result = 0;
 
@@ -131,6 +143,7 @@ class Restore
 
             // restore table definition
             $this->restoreDatabase();
+            $this->logTablesMade($progress);
 
             // import tsv file to table
             $this->importTsv();
@@ -164,6 +177,9 @@ class Restore
             if (!$this->migrateToCurrentSchema()) {
                 $progress->error('migrate failed after the database was restored: the schema is still at the version of the backup');
                 $result = -1;
+            } else {
+                // the tables made for an older backup: their index columns, as the settings say
+                $this->makeIndexColumns($progress);
             }
 
             // after migrate: the views read the columns of the current schema
@@ -176,6 +192,10 @@ class Restore
             // of the backup replace the log (copyFiles())
             if ($this->definitionCutShort) {
                 $progress->warn(strval(exmtrans('backup.message.restore_definition_incomplete')));
+            }
+            // the backup was changed to fit this version: said on the screen, the details in the log
+            if ($this->conversions > 0) {
+                $progress->warn(strval(exmtrans('backup.message.restore_converted', ['count' => $this->conversions])));
             }
 
             System::clearCache();
@@ -361,6 +381,12 @@ class Restore
             }
 
             \Log::info('Restore: migrate finished after restoring the database.', ['output' => $output]);
+            // the migrations run for the version of the backup, in the log of the run
+            $ran = static::migrationsRan(strval($output));
+            if (count($ran) > 0) {
+                $this->progress()->info('migrate: the database brought to this version', ['migrations' => $ran]);
+                $this->conversions++;
+            }
             return true;
         } catch (\Throwable $e) {
             // Console commands run with catchExceptions disabled, so a migration that throws
@@ -728,6 +754,83 @@ class Restore
      *
      * @return bool
      */
+    /**
+     * The check before a restore, in the log of the run: the definition (complete or cut short,
+     * and how many tables), and each table it does not have with what is done with it.
+     */
+    protected function logRestoreChecks(RunProgress $progress): void
+    {
+        $connection = \DB::connection();
+        if (!$connection instanceof MySqlConnection) {
+            return;
+        }
+        foreach ($connection->restoreChecks() as $check) {
+            $progress->info('check: ' . strval($check['check'] ?? ''), $check);
+        }
+    }
+
+    /**
+     * The tables made because the definition of the backup did not have them, in the log.
+     */
+    protected function logTablesMade(RunProgress $progress): void
+    {
+        $connection = \DB::connection();
+        if (!$connection instanceof MySqlConnection) {
+            return;
+        }
+        foreach ($connection->tablesMade() as $table => $like) {
+            $progress->info('converted: table made', ['table' => $table, 'like' => $like, 'reason' => 'not in the table definition of the backup']);
+            $this->conversions++;
+        }
+    }
+
+    /**
+     * The index columns of the custom tables whose table was made by this restore, as their
+     * columns say (index_enabled), after the schema is at this version.
+     */
+    protected function makeIndexColumns(RunProgress $progress): void
+    {
+        $connection = \DB::connection();
+        if (!$connection instanceof MySqlConnection) {
+            return;
+        }
+        foreach (array_keys($connection->tablesMade()) as $table) {
+            if (!preg_match('/^exm__(.+)$/', $table, $m)) {
+                continue;
+            }
+            try {
+                $customTable = CustomTable::query()->where('suuid', $m[1])->first();
+                if (!isset($customTable)) {
+                    $progress->warn('converted: no table settings for the table made', ['table' => $table]);
+                    continue;
+                }
+                foreach ($customTable->custom_columns as $column) {
+                    if (!boolval($column->index_enabled)) {
+                        continue;
+                    }
+                    $column->alterColumn();
+                    $progress->info('converted: index column made', ['table' => $table, 'column' => strval($column->column_name)]);
+                    $this->conversions++;
+                }
+            } catch (\Throwable $e) {
+                // the data is restored: the index columns can be made again by saving the columns
+                $progress->error('the index columns of a table made were not made', ['table' => $table, 'reason' => get_class($e)]);
+            }
+        }
+    }
+
+    /**
+     * The names of the migrations in the output of migrate.
+     *
+     * @return array<int, string>
+     */
+    protected static function migrationsRan(string $output): array
+    {
+        preg_match_all('/^\s*(\d{4}_\d{2}_\d{2}_\d{6}_[A-Za-z0-9_]+)/m', $output, $m);
+
+        return array_values(array_unique($m[1]));
+    }
+
     protected function hasDefinitionCutShort(): bool
     {
         $def = path_join($this->diskService->tmpDiskItem()->dirFullPath(), config('exment.backup_info.def_file', 'table_definition.sql'));

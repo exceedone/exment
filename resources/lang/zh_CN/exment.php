@@ -1599,6 +1599,7 @@ return [
             'restore_config_skipped' => '未还原备份中的配置文件，因为备份时的 Laravel 版本与当前不同（或未记录版本信息）。如有需要，请从备份 zip 文件中取出并手动合并。',
             'restore_definition_incomplete' => '此备份不完整：其表定义没有到结尾。未定义的表已保留，其数据已原样载入这些表。请检查数据。',
             'restore_definition_cut' => '此备份不完整：其表定义没有到结尾，且 :table 的数据与数据库中现有的表不符（表不存在，或列不同）。',
+            'restore_converted' => '已将备份转换为适合此版本（:count 处）。转换的内容记录在本次运行的日志中（可以下载）。',
             'edit_filename_confirm' => '编辑文件名',
             'edit_filename_text' => '请输入备份文件的文件名。※部分字符不可使用。',
             'same_filename' => '已存在该文件名的备份文件。',

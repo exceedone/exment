@@ -1599,6 +1599,7 @@ return [
             'restore_config_skipped' => 'Các tệp cấu hình trong bản sao lưu không được khôi phục, vì phiên bản Laravel khi sao lưu khác với hiện tại (hoặc chưa ghi lại thông tin phiên bản). Nếu cần, vui lòng lấy chúng ra từ tệp zip sao lưu và áp dụng thủ công.',
             'restore_definition_incomplete' => 'Bản sao lưu này không đầy đủ: định nghĩa bảng của nó không đến cuối. Các bảng không được định nghĩa đã được giữ lại, và dữ liệu của chúng được nạp vào nguyên trạng. Hãy kiểm tra dữ liệu.',
             'restore_definition_cut' => 'Bản sao lưu này không đầy đủ: định nghĩa bảng của nó không đến cuối, và dữ liệu của :table không khớp với bảng trong cơ sở dữ liệu (bảng không có, hoặc các cột khác nhau).',
+            'restore_converted' => 'Bản sao lưu đã được chuyển đổi cho phù hợp với phiên bản này (:count chỗ). Những gì đã chuyển đổi được ghi trong nhật ký của lần chạy này (có thể tải xuống).',
             'edit_filename_confirm' => 'Sửa tên tệp',
             'edit_filename_text' => 'Vui lòng nhập tên tệp của bản sao lưu. *Không thể sử dụng một số ký tự.',
             'same_filename' => 'Đã có bản sao lưu với tên tệp này.',

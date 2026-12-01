@@ -1599,6 +1599,7 @@ return [
             'restore_config_skipped' => 'Die Konfigurationsdateien der Sicherung wurden nicht wiederhergestellt, da die Sicherung mit einer anderen Laravel-Version erstellt wurde (oder bevor Versionsinformationen aufgezeichnet wurden). Entnehmen Sie sie bei Bedarf der Sicherungs-zip-Datei und übernehmen Sie sie manuell.',
             'restore_definition_incomplete' => 'Diese Sicherung ist unvollständig: Ihre Tabellendefinition reicht nicht bis zum Ende. Die Tabellen, die sie nicht definiert, wurden behalten, und ihre Daten wurden unverändert in sie geladen. Prüfen Sie die Daten.',
             'restore_definition_cut' => 'Diese Sicherung ist unvollständig: Ihre Tabellendefinition reicht nicht bis zum Ende, und die Daten von :table passen nicht zur Tabelle der Datenbank (die Tabelle fehlt oder ihre Spalten sind anders).',
+            'restore_converted' => 'Die Sicherung wurde an diese Version angepasst (:count Änderungen). Was angepasst wurde, steht im Protokoll dieses Laufs (es kann heruntergeladen werden).',
             'edit_filename_confirm' => 'Dateiname bearbeiten',
             'edit_filename_text' => 'Geben Sie den Dateinamen der Sicherungsdatei ein. Einige Zeichen können nicht verwendet werden.',
             'same_filename' => 'Eine Sicherungsdatei mit diesem Dateinamen wurde bereits erstellt.',
