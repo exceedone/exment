@@ -130,6 +130,10 @@ class BackupRestorePreviewTest extends FeatureTestBase
     {
         // a restore whose data was encrypted with another APP_KEY (the restore itself stubbed)
         $restore = new class () extends Restore {
+            /**
+             * @param string|null $file
+             * @return int
+             */
             public function execute($file = null, ?bool $tmp = null)
             {
                 $this->keyWarnings[] = strval(exmtrans('backup.message.restore_app_key_differs'));
