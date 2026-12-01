@@ -5026,6 +5026,12 @@ IP 주소: :ip
             'notify_moved' => '알림 설정이 이동되었습니다. 메뉴에서 삭제해 주십시오.',
         ],
     ],
+    'ai_via' => [
+        'column' => '경유',
+        'mcp' => 'AI (MCP)',
+        'ai' => 'AI',
+        'help' => 'AI를 통한 작업입니다(Exment의 MCP 서버 또는 AI 어시스턴트). 사용자와 권한은 키나 로그인의 것입니다.',
+    ],
     'operation_log' => [
         'description' => '작업 로그 목록을 표시합니다.',
         'user_id' => '사용자 ID',

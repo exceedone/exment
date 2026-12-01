@@ -5026,6 +5026,12 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'notify_moved' => 'Die Benachrichtigungseinstellungen wurden verschoben. Bitte löschen Sie den Eintrag aus dem Menü.',
         ],
     ],
+    'ai_via' => [
+        'column' => 'Über',
+        'mcp' => 'KI (MCP)',
+        'ai' => 'KI',
+        'help' => 'Über eine KI ausgeführt: den MCP-Server von Exment oder einen KI-Assistenten. Benutzer und Berechtigungen sind die des Schlüssels oder der Anmeldung.',
+    ],
     'operation_log' => [
         'description' => 'Liste der Vorgangsprotokolle anzeigen.',
         'user_id' => 'Benutzer-ID',

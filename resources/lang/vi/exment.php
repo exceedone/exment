@@ -5026,6 +5026,12 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'notify_moved' => 'Cài đặt thông báo đã được di chuyển. Vui lòng xóa mục này khỏi menu.',
         ],
     ],
+    'ai_via' => [
+        'column' => 'Qua',
+        'mcp' => 'AI (MCP)',
+        'ai' => 'AI',
+        'help' => 'Thao tác qua AI (máy chủ MCP của Exment hoặc trợ lý AI). Người dùng và quyền là của khóa hoặc lần đăng nhập.',
+    ],
     'operation_log' => [
         'description' => 'Hiển thị danh sách nhật ký thao tác.',
         'user_id' => 'ID người dùng',

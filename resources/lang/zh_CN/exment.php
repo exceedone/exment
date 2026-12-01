@@ -5026,6 +5026,12 @@ IP 地址: :ip
             'notify_moved' => '通知设置已移动。请从菜单中删除。',
         ],
     ],
+    'ai_via' => [
+        'column' => '经由',
+        'mcp' => 'AI（MCP）',
+        'ai' => 'AI',
+        'help' => '通过 AI 进行的操作（Exment 的 MCP 服务器或 AI 助手）。用户和权限为密钥或登录的用户和权限。',
+    ],
     'operation_log' => [
         'description' => '显示操作日志列表。',
         'user_id' => '用户 ID',

@@ -5066,6 +5066,12 @@ If it was not you, change your password and tell the administrators.",
         ],
     ],
     
+    'ai_via' => [
+        'column' => 'Via',
+        'mcp' => 'AI (MCP)',
+        'ai' => 'AI',
+        'help' => 'Done through an AI: the MCP server of Exment, or an AI assistant. The user and the permissions are those of the key or the login.',
+    ],
     'operation_log' => [
         'description' => 'View operation log list.',
         'user_id' => 'User ID',

@@ -5026,6 +5026,12 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'notify_moved' => 'La configuración de notificaciones se ha movido. Elimínela del menú.',
         ],
     ],
+    'ai_via' => [
+        'column' => 'Vía',
+        'mcp' => 'IA (MCP)',
+        'ai' => 'IA',
+        'help' => 'Hecho a través de una IA: el servidor MCP de Exment o un asistente de IA. El usuario y los permisos son los de la clave o del inicio de sesión.',
+    ],
     'operation_log' => [
         'description' => 'Muestra la lista de registros de operaciones.',
         'user_id' => 'ID de usuario',
