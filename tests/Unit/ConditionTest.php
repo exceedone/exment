@@ -1618,6 +1618,42 @@ class ConditionTest extends UnitTestBase
     }
 
     /**
+     * A true/false column whose values are text ("ok" and "ng"): "eq" and "ne" compare them as text,
+     * not as numbers (where any two texts are 0 and always match).
+     *
+     * @return void
+     */
+    public function testColumnBooleanEqText()
+    {
+        $this->_testColumnBoolean('ok', ['ok'], FilterOption::EQ, true);
+        $this->_testColumnBoolean('ng', ['ng'], FilterOption::EQ, true);
+        $this->_testColumnBoolean('ok', ['ng'], FilterOption::EQ, false);
+        $this->_testColumnBoolean('ng', ['ok'], FilterOption::EQ, false);
+    }
+    /**
+     * @return void
+     */
+    public function testColumnBooleanNeText()
+    {
+        $this->_testColumnBoolean('ok', ['ng'], FilterOption::NE, true);
+        $this->_testColumnBoolean('ng', ['ok'], FilterOption::NE, true);
+        $this->_testColumnBoolean('ok', ['ok'], FilterOption::NE, false);
+        $this->_testColumnBoolean('ng', ['ng'], FilterOption::NE, false);
+    }
+    /**
+     * A true/false column whose values are numbers: still compared as numbers.
+     *
+     * @return void
+     */
+    public function testColumnBooleanEqNumber()
+    {
+        $this->_testColumnBoolean(1, ['1', 1, '1.0'], FilterOption::EQ, true);
+        $this->_testColumnBoolean(0, ['1', 1], FilterOption::EQ, false);
+        $this->_testColumnBoolean(0, ['1'], FilterOption::NE, true);
+        $this->_testColumnBoolean(1, ['1.0'], FilterOption::NE, false);
+    }
+
+    /**
      * @param mixed $target_value
      * @param array<mixed> $values
      * @param int $filterOption
