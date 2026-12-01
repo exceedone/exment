@@ -681,6 +681,67 @@ class Library
     }
 
     /**
+     * The bytes of a file the same user has just made empty (ISS02981): a WebDAV client makes the
+     * file first and sends its bytes after (the Windows Explorer, a LOCK of a new name). They
+     * become its first version, not a second one; the level to add is enough, as for a new file.
+     * Null when the file is not such a file (it then takes a new version as any other).
+     */
+    public function fillNewEmptyFile(FileWorkspace $workspace, FileNode $node, string $localPath, int $minutes = 10): ?FileNode
+    {
+        $this->assertFile($node);
+        $versions = FileNodeVersion::query()->where('node_id', $node->id)->get();
+        $first = $versions->first();
+        if ($versions->count() !== 1 || !isset($first) || intval($first->size) !== 0
+            || intval($node->created_user_id) !== $this->access->userId()
+            || !isset($node->created_at) || $node->created_at->lt(now()->subMinutes($minutes))) {
+            return null;
+        }
+        $this->access->authorize($workspace, $node, Level::UPLOAD);
+        $this->replaceCurrentVersion($workspace, $node, $first, $localPath);
+        Audit::log(Audit::UPLOAD, $workspace, $node, $this->access->userId(), ['size' => intval($node->size)]);
+        return $node;
+    }
+
+    /**
+     * The saves while one WebDAV lock lasts (ISS02981): Office saves a document many times while
+     * it is open; the version the lock made takes the new bytes, so one lock is one version. The
+     * caller knows the version is the one this user's lock made (DavLocks); the level to add is
+     * enough (the user made it), the rule of the approval stays.
+     */
+    public function replaceLockedVersion(FileWorkspace $workspace, FileNode $node, int $versionId, string $localPath): FileNode
+    {
+        $this->assertFile($node);
+        $this->access->authorize($workspace, $node, Level::UPLOAD);
+        $current = FileNodeVersion::query()->where('node_id', $node->id)->whereKey($versionId)->first();
+        if (!isset($current) || intval($node->current_version_id) !== intval($current->id)) {
+            throw FileServerException::notFound();
+        }
+        if ($this->versionNeedsManager($workspace, $node)) {
+            throw new FileServerException(exmtrans('file_server.error_version_needs_approval'), 403);
+        }
+        $this->replaceCurrentVersion($workspace, $node, $current, $localPath);
+        Audit::log(Audit::VERSION, $workspace, $node, $this->access->userId(), ['version' => intval(optional($node->current_version)->version_no), 'same_lock' => true]);
+        return $node;
+    }
+
+    /**
+     * The current version of a file in its place with new bytes (the same number): the old bytes
+     * removed.
+     */
+    protected function replaceCurrentVersion(FileWorkspace $workspace, FileNode $node, FileNodeVersion $current, string $localPath): void
+    {
+        $this->assertNotCheckedOutByOther($node);
+        $this->assertQuota($workspace, max(0, intval(filesize($localPath)) - intval($current->size)));
+        $held = static::isHeld($current);
+        DB::transaction(function () use ($workspace, $node, $localPath, $current, $held) {
+            $current->delete();
+            $this->writeVersion($workspace, $node, $localPath, $current->comment, $held);
+        });
+        $this->deleteVersionObjects($current);
+        $node->refresh();
+    }
+
+    /**
      * A file approved (or not asked) in a folder that needs an approval: a new
      * version of a user who does not manage it would be seen without an
      * approval, so only those who manage it add one (its maker may still send

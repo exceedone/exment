@@ -93,7 +93,9 @@ class DavFile extends File
 
     /**
      * PUT over the file (ISS02981): a new version (Library::addVersion: the level to edit, a check
-     * out of another user, the rule of the approval, the space of the workspace).
+     * out of another user, the rule of the approval, the space of the workspace); the bytes of a
+     * file the user has just made empty are its first version (Library::fillNewEmptyFile), and
+     * the saves while one lock lasts make one version (Library::replaceLockedVersion).
      *
      * @param resource|string|null $data
      */
@@ -101,7 +103,21 @@ class DavFile extends File
     {
         $path = DavUpload::toTemp($data);
         try {
-            $this->node = $this->context->library->addVersion($this->workspace, $this->node, $path);
+            $library = $this->context->library;
+            $lock = DavLocks::heldBy($this->context->userId(), $this->node);
+            if (isset($lock, $lock->version_id) && intval($lock->version_id) === intval($this->node->current_version_id)) {
+                // a save again while the same lock lasts: the version it made takes the bytes
+                $this->node = $library->replaceLockedVersion($this->workspace, $this->node, intval($lock->version_id), $path);
+                // the version in its place is a new row: the lock follows it
+                DavLocks::madeVersion(intval($lock->id), intval($this->node->current_version_id));
+            } else {
+                // a file this user has just made empty (Windows, a LOCK of a new name): its first version
+                $this->node = $library->fillNewEmptyFile($this->workspace, $this->node, $path)
+                    ?? $library->addVersion($this->workspace, $this->node, $path);
+                if (isset($lock)) {
+                    DavLocks::madeVersion(intval($lock->id), intval($this->node->current_version_id));
+                }
+            }
         } catch (FileServerException $e) {
             throw DavFailure::from($e);
         } finally {
