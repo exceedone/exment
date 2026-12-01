@@ -45,12 +45,14 @@ class CountryFilterController extends AdminControllerBase
         }
         asort($countries);
         $this->AdminContent($content);
+        // shown to the viewer only (not kept)
+        $viewerIp = $request->ip();
         $content->row(view('exment::country_filter.index', [
             'settings' => $settings,
             'countries' => $countries,
             'meta' => $meta,
             'hasData' => CountryData::exists(),
-            'ip' => $request->ip(),
+            'ip' => $viewerIp,
             'mine' => $mine,
             'mineName' => isset($mine) ? CountryFilter::name($mine) : null,
             'active' => CountryFilter::active(),
