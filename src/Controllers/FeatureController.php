@@ -329,6 +329,8 @@ class FeatureController extends AdminControllerBase
         try {
             if (Features::setting($key)['enabled'] && FeaturePacks::incomplete($key)) {
                 $note .= ' ' . strval(exmtrans('feature.pack_incomplete'));
+            } elseif (FeaturePacks::outdated($key)) {
+                $note .= ' ' . strval(exmtrans('feature.pack_outdated'));
             }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the pack of ' . $key . ': ' . $e->getMessage());

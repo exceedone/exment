@@ -236,7 +236,7 @@
             "custom_columns": [
                 {
                     "column_name": "item_name",
-                    "column_view_name": "Artículo"
+                    "column_view_name": "Descripción"
                 },
                 {
                     "column_name": "quantity",
@@ -948,7 +948,13 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
-            "form_view_name": "Formulario"
+            "form_view_name": "Formulario",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_quote_detail",
+                    "form_block_view_name": "Líneas de presupuesto"
+                }
+            ]
         },
         {
             "suuid": "f0ae00967e983f28887f",

@@ -236,7 +236,7 @@
             "custom_columns": [
                 {
                     "column_name": "item_name",
-                    "column_view_name": "Mặt hàng"
+                    "column_view_name": "Tên hàng"
                 },
                 {
                     "column_name": "quantity",
@@ -948,7 +948,13 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
-            "form_view_name": "Biểu mẫu"
+            "form_view_name": "Biểu mẫu",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_quote_detail",
+                    "form_block_view_name": "Chi tiết báo giá"
+                }
+            ]
         },
         {
             "suuid": "f0ae00967e983f28887f",

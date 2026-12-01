@@ -5589,6 +5589,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'pack_install_help' => 'Sie können es auch später in der Funktionsverwaltung einschalten.',
         'pack_install_label' => 'Von Anfang an verwenden',
         'pack_incomplete' => 'Ein Teil davon (eine Tabelle oder das Dashboard) fehlt. Beim Speichern wird das Fehlende hinzugefügt.',
+        'pack_outdated' => 'Die Tabellen dieses Pakets haben eine ältere Form (einige Tabellen oder Spalten fehlen). Einschalten und Speichern fügt die fehlenden Tabellen und Spalten hinzu.',
+        'pack_outdated_sales' => 'Das Vertriebspaket hat eine ältere Form (einige Tabellen oder Spalten fehlen). Wenn Sie „Vertrieb (CRM / SFA)“ in der Funktionsverwaltung einschalten, werden die fehlenden Tabellen und Spalten hinzugefügt.',
         'menu_pack' => 'Das hinzugefügte Menü kann auf der Menüseite verschoben oder entfernt werden.',
         'menu_pack_link' => 'Menüseite',
         'features' => [
