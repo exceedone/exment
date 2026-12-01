@@ -142,7 +142,7 @@ class RestoreDefinitionCutShortTest extends UnitTestBase
         $this->callConnection('checkTablesNotInDefinition', [$dir, $def]);
 
         $this->assertSame([$exm => 'custom_values', $pivot => 'custom_relation_values'], $this->property('tablesToMake'));
-        $checks = \DB::connection()->restoreChecks();
+        $checks = $this->mysql()->restoreChecks();
         $this->assertFalse($checks[0]['complete']);
         $this->assertStringContainsString('made like custom_values', json_encode($checks) ?: '');
         // no value of the data in what the check tells
@@ -153,7 +153,7 @@ class RestoreDefinitionCutShortTest extends UnitTestBase
         $this->assertTrue(\Schema::hasTable($exm));
         $this->assertTrue(\Schema::hasTable($pivot));
         $this->assertSame($columns, $this->storedColumns($exm));
-        $this->assertSame([$exm => 'custom_values', $pivot => 'custom_relation_values'], \DB::connection()->tablesMade());
+        $this->assertSame([$exm => 'custom_values', $pivot => 'custom_relation_values'], $this->mysql()->tablesMade());
         \DB::statement('DROP TABLE IF EXISTS `' . $exm . '`');
         \DB::statement('DROP TABLE IF EXISTS `' . $pivot . '`');
 
@@ -216,6 +216,14 @@ CREATE TABLE `{$table}` (
 -- Table structure for table `exm__" . static::OLD_SUUID . "`
 --
 ";
+    }
+
+    protected function mysql(): MySqlConnection
+    {
+        $connection = \DB::connection();
+        $this->assertInstanceOf(MySqlConnection::class, $connection);
+
+        return $connection;
     }
 
     /**
