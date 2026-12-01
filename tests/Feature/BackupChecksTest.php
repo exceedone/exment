@@ -177,7 +177,8 @@ SH;
 
         // never a path from outside, nor a name that is not of a log
         foreach (['..%2F..%2F.env', 'laravel.log', 'backup-1.log', 'backup-20261202000000.log.php', rawurlencode('../logs/' . $name)] as $bad) {
-            $this->get(admin_url('backup/log/' . $bad))->assertNotFound();
+            $status = $this->get(admin_url('backup/log/' . $bad))->getStatusCode();
+            $this->assertSame(404, $status, $bad);
         }
         $this->assertNull(BackupLog::path('../.env'));
         $this->assertNull(BackupLog::path('/etc/passwd'));
