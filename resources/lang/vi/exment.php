@@ -1983,6 +1983,9 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'google_email_sended' => 'Đã gửi email. Vui lòng đóng màn hình này và thiết lập xác thực hai yếu tố Google từ liên kết trong email đã nhận.',
             'input_number' => 'Nhập mã xác thực 6 chữ số',
             'verify_failed' => 'Xác thực thất bại. Mã xác thực không đúng hoặc đã hết hạn.',
+            'key_unreadable' => 'Không đọc được khóa xác thực 2 bước. Hãy nhờ quản trị viên thiết lập lại xác thực 2 bước.',
+            'key_unreadable_subject' => 'Có người dùng không đọc được khóa xác thực 2 bước',
+            'key_unreadable_body' => 'Không đọc được khóa xác thực 2 bước của :user (APP_KEY hoặc khóa mã hóa có thể đã thay đổi). Hãy cho thiết lập lại (màn hình đăng ký sẽ tạo khóa mới).',
             'google' => [
                 'resend' => 'Gửi lại email đăng ký xác thực hai yếu tố Google.',
                 'message_available' => 'Cần đăng ký thiết lập xác thực hai yếu tố Google. Liên kết thiết lập sẽ được gửi đến địa chỉ email đã đăng ký, vui lòng thực hiện đăng ký.',
@@ -6939,6 +6942,7 @@ Nếu muốn tiếp tục, hãy gia hạn trên màn hình "Khách".',
             'expired' => 'Email không còn được lưu (chỉ lưu :days ngày). Hãy gửi lại từ nơi đã gửi.',
             'unreadable' => 'Không đọc được email (khóa của ứng dụng đã thay đổi). Hãy gửi lại từ nơi đã gửi.',
             'attachment_missing' => 'Một tệp đính kèm không còn nữa. Hãy gửi lại từ nơi đã gửi.',
+            'no_key' => 'Thư không được giữ lại (không kết nối được dịch vụ khóa mã hóa nên nội dung không được giữ). Hãy gửi lại từ nơi đã gửi.',
             'resent' => 'Đã gửi lại rồi.',
         ],
         'message' => [

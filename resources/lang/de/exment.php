@@ -1983,6 +1983,9 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'google_email_sended' => 'Die E-Mail wurde gesendet. Schließen Sie diese Seite und richten Sie die Google-Zwei-Faktor-Authentifizierung über den Link in der empfangenen E-Mail ein.',
             'input_number' => '6-stelligen Authentifizierungscode eingeben',
             'verify_failed' => 'Die Authentifizierung ist fehlgeschlagen. Der Authentifizierungscode ist falsch oder abgelaufen.',
+            'key_unreadable' => 'Der Schlüssel der 2-Schritt-Verifizierung kann nicht gelesen werden. Bitten Sie den Administrator, die 2-Schritt-Verifizierung neu einzurichten.',
+            'key_unreadable_subject' => 'Der 2-Schritt-Schlüssel eines Benutzers kann nicht gelesen werden',
+            'key_unreadable_body' => 'Der 2-Schritt-Schlüssel von :user kann nicht gelesen werden (APP_KEY oder die Verschlüsselungsschlüssel haben sich evtl. geändert). Lassen Sie ihn neu einrichten (die Registrierung erzeugt einen neuen Schlüssel).',
             'google' => [
                 'resend' => 'Registrierungs-E-Mail für die Google-Zwei-Faktor-Authentifizierung erneut senden',
                 'message_available' => 'Sie müssen die Google-Zwei-Faktor-Authentifizierung einrichten. Ein Link für die Google-Zwei-Faktor-Authentifizierung wird an Ihre registrierte E-Mail-Adresse gesendet. Bitte führen Sie die Registrierung durch.',
@@ -6939,6 +6942,7 @@ Um ihn zu behalten, verlängern Sie das Enddatum auf der Seite „Gäste“.',
             'expired' => 'Die Mail ist nicht mehr gespeichert (:days Tage lang gespeichert). Bitte dort erneut senden, wo sie gesendet wurde.',
             'unreadable' => 'Die Mail kann nicht gelesen werden (der Schlüssel der Anwendung wurde geändert). Bitte dort erneut senden, wo sie gesendet wurde.',
             'attachment_missing' => 'Eine angehängte Datei ist nicht mehr vorhanden. Bitte dort erneut senden, wo sie gesendet wurde.',
+            'no_key' => 'Die Mail wurde nicht aufbewahrt (der Dienst der Verschlüsselungsschlüssel war nicht erreichbar, daher wurde der Text nicht gespeichert). Senden Sie sie dort erneut, wo sie gesendet wurde.',
             'resent' => 'Bereits erneut gesendet.',
         ],
         'message' => [

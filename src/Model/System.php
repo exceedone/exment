@@ -669,15 +669,8 @@ class System extends ModelBase
             } elseif ($type == 'file') {
                 $value = is_null($value) ? null : Storage::disk(config('admin.upload.disk'))->url($value);
             } elseif ($type == 'password') {
-                if (boolval(array_get($setting, 'data_key'))) {
-                    // the keys of the encrypted columns when the site has them (ISS02929)
-                    $value = is_null($value) ? null : \Exceedone\Exment\Services\Encryption\Secrets::decrypt(strval($value));
-                } else {
-                    try {
-                        $value = is_null($value) ? null : decrypt($value);
-                    } catch (\Exception $ex) {
-                    }
-                }
+                // every form: the keys of the encrypted columns (ISS02929), APP_KEY (before, ISS00152)
+                $value = is_null($value) ? null : \Exceedone\Exment\Services\Encryption\Secrets::decrypt(strval($value));
             }
             return $value;
         });
@@ -716,11 +709,9 @@ class System extends ModelBase
                 Storage::disk(config('admin.upload.disk'))->delete($old_value);
             }
         } elseif ($type == 'password') {
-            // "data_key": with the keys of the encrypted columns when the site has them (ISS02929),
-            // else with APP_KEY as before (the bare payload, as the other secrets)
-            $system->system_value = is_null($value) ? null : (boolval(array_get($setting, 'data_key'))
-                ? \Exceedone\Exment\Services\Encryption\Secrets::encrypt(strval($value), false)
-                : encrypt($value));
+            // with the keys of the encrypted columns when the site has them (ISS02929; every password
+            // setting since ISS00152), else with APP_KEY (the bare payload, as before)
+            $system->system_value = is_null($value) ? null : \Exceedone\Exment\Services\Encryption\Secrets::encrypt(strval($value), false);
         } else {
             $system->system_value = $value;
         }

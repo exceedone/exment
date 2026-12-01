@@ -1798,6 +1798,13 @@ return [
     'api_rate_cost' => env('EXMENT_API_RATE_COST', false),
 
     /*
+    | The keys APP_KEY had before (ISS00152): still read while the values move to the new one
+    | (exment:app-key). "base64:...,base64:..." Set in app.previous_keys when the config of the
+    | application has none (the config/app.php of an Exment site before Laravel 11 has no such line).
+    */
+    'app_previous_keys' => env('APP_PREVIOUS_KEYS', ''),
+
+    /*
     |--------------------------------------------------------------------------
     | The keys of the encrypted columns (ISS00148, Services\Encryption\DataKeys)
     |--------------------------------------------------------------------------
