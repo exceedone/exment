@@ -37,10 +37,14 @@ class Auth2factorService
     // @phpstan-ignore-next-line
     public static function getProvider()
     {
-        $provider = \Exment::user()->getSettingValue(
-            implode(".", [UserSetting::USER_SETTING, 'login_2factor_provider']),
-            System::login_2factor_provider() ?? Login2FactorProviderType::EMAIL
-        );
+        $user = \Exment::user();
+        // a guest: always a code by mail (the rules of the guests, ISS02980), whatever the site uses
+        $provider = $user instanceof \Exceedone\Exment\Model\LoginUser && \Exceedone\Exment\Services\Guest\GuestPolicy::is($user)
+            ? Login2FactorProviderType::EMAIL
+            : $user->getSettingValue(
+                implode(".", [UserSetting::USER_SETTING, 'login_2factor_provider']),
+                System::login_2factor_provider() ?? Login2FactorProviderType::EMAIL
+            );
 
         if (!array_has(static::$providers, $provider)) {
             throw new \Exception("Login 2factor provider [$provider] does not exist.");

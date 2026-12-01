@@ -612,6 +612,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "访客"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "日志管理"
         },

@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $company
  * @property string|null $purpose
  * @property int|null $invited_by
+ * @property int|null $for_user_id a person already a guest who chooses a password (SSO, LDAP only)
  * @property Carbon|null $accepted_at
  * @property int|null $login_user_id
  * @property Carbon|null $revoked_at
@@ -37,6 +38,7 @@ class GuestInvitation extends Model
         'revoked_at' => 'datetime',
         'invited_by' => 'integer',
         'login_user_id' => 'integer',
+        'for_user_id' => 'integer',
     ];
 
     /** waiting, accepted, expired, revoked */

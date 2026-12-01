@@ -5,6 +5,9 @@
         <input type="hidden" name="login_user_id" value="{{ $login->id }}">
         <div class="box-body">
             <p class="help-block">{{ exmtrans('guest.switch.to_guest_always') }}</p>
+            @if(!empty($withoutPassword))
+            <div class="callout callout-info" id="guest-switch-password-link"><p>{{ exmtrans('guest.switch.password_link_note', ['days' => \Exceedone\Exment\Services\Guest\GuestInvitations::DAYS]) }}</p></div>
+            @endif
             <table class="table table-condensed">
                 <thead><tr><th>{{ exmtrans('guest.switch.what') }}</th><th>{{ exmtrans('guest.switch.now') }}</th><th>{{ exmtrans('guest.switch.then') }}</th></tr></thead>
                 <tbody>

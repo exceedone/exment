@@ -117,6 +117,107 @@ class GuestInvitations
         return [$invitation, $token];
     }
 
+    /**
+     * A link to choose a password of Exment, for a person switched to a guest who signed in only by
+     * SSO or LDAP: like an invitation (used once, within DAYS days), sent by mail.
+     *
+     * @return array{0: GuestInvitation, 1: string}
+     */
+    public static function invitePassword(int $userId, string $email, ?int $byUserId, bool $send = true): array
+    {
+        $email = mb_strtolower(trim($email));
+        GuestInvitation::query()->where('for_user_id', $userId)->whereNull('accepted_at')->whereNull('revoked_at')
+            ->update(['revoked_at' => Carbon::now()]);
+        $token = bin2hex(random_bytes(20));
+        $invitation = GuestInvitation::query()->create([
+            'email' => $email,
+            'token_hash' => static::hash($token),
+            'expires_at' => Carbon::now()->addDays(static::DAYS),
+            'invited_by' => $byUserId,
+            'for_user_id' => $userId,
+        ]);
+        if ($send) {
+            static::ensurePasswordMailTemplate();
+            MailSender::make(MailKeyName::GUEST_PASSWORD, $email)
+                ->prms([
+                    'invite_url' => static::url($token),
+                    'invite_days' => strval(static::DAYS),
+                ])
+                ->disableHistoryBody()
+                ->send();
+        }
+        return [$invitation, $token];
+    }
+
+    public static function ensurePasswordMailTemplate(): void
+    {
+        $model = getModelName(SystemTableName::MAIL_TEMPLATE);
+        if ($model::withoutGlobalScopes()->where('value->mail_key_name', MailKeyName::GUEST_PASSWORD)->exists()) {
+            return;
+        }
+        CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)->getValueModel()->setValue([
+            'mail_key_name' => MailKeyName::GUEST_PASSWORD,
+            'mail_view_name' => exmtrans('guest.password.mail_view_name'),
+            'mail_template_type' => 'body',
+            'mail_subject' => exmtrans('guest.password.mail_subject'),
+            'mail_body' => exmtrans('guest.password.mail_body'),
+        ])->save();
+    }
+
+    /**
+     * Choose the password with a link of invitePassword: a login with a password of Exment, a guest
+     * like the other logins of the person (the same end date). The link is used.
+     */
+    public static function acceptPassword(GuestInvitation $invitation, string $password): LoginUser
+    {
+        return DB::transaction(function () use ($invitation, $password) {
+            /** @var GuestInvitation $fresh */
+            $fresh = GuestInvitation::query()->lockForUpdate()->findOrFail($invitation->id);
+            if (!$fresh->usable() || !isset($fresh->for_user_id)) {
+                throw new \InvalidArgumentException(strval(exmtrans('guest.invite.not_usable')));
+            }
+            $userId = intval($fresh->for_user_id);
+            /** @var GuestProfile|null $profile */
+            $profile = GuestProfile::query()->where('base_user_id', $userId)->orderBy('id')->first();
+            if (!isset($profile) || $profile->isExpired()) {
+                // no longer a guest, or ended
+                throw new \InvalidArgumentException(strval(exmtrans('guest.invite.not_usable')));
+            }
+            /** @var LoginUser|null $login */
+            $login = LoginUser::query()->where('base_user_id', $userId)->whereNull('login_provider')->first();
+            if (!isset($login)) {
+                $login = new LoginUser([
+                    'base_user_id' => $userId,
+                    'login_type' => LoginType::PURE,
+                ]);
+            }
+            $login->password = $password;
+            $login->password_reset_flg = 0;
+            $login->user_type = GuestPolicy::GUEST;
+            $login->save();
+            GuestProfile::query()->updateOrCreate(['login_user_id' => $login->id], [
+                'base_user_id' => $userId,
+                'expires_at' => $profile->expires_at,
+                'invited_by' => $profile->invited_by,
+                'company' => $profile->company,
+                'purpose' => $profile->purpose,
+                'terms_accepted_at' => Carbon::now(),
+            ]);
+            $fresh->accepted_at = Carbon::now();
+            $fresh->login_user_id = $login->id;
+            $fresh->save();
+            System::clearCache();
+            return $login;
+        });
+    }
+
+    /** The links to choose a password of a person not used yet stop (the guest ended, or is a user again). */
+    public static function revokeLinksOf(int $userId): int
+    {
+        return GuestInvitation::query()->where('for_user_id', $userId)->whereNull('accepted_at')->whereNull('revoked_at')
+            ->update(['revoked_at' => Carbon::now()]);
+    }
+
     /** The address of the link of an invitation. */
     public static function url(string $token): string
     {
@@ -225,15 +326,17 @@ class GuestInvitations
         }
     }
 
-    /** A guest stops now: their end date is now (they are signed out at the next page). */
-    public static function end(LoginUser $login): void
+    /** A guest stops now: their end date is now (they are signed out at the next page). Kept in the records. */
+    public static function end(LoginUser $login, ?int $byUserId = null): void
     {
         $profile = GuestPolicy::profileOf($login);
         if (!isset($profile)) {
             return;
         }
-        $profile->expires_at = Carbon::now();
-        $profile->save();
+        $before = $profile->expires_at;
+        GuestProfile::query()->where('base_user_id', intval($login->base_user_id))->update(['expires_at' => Carbon::now()]);
+        static::revokeLinksOf(intval($login->base_user_id));
+        GuestSwitches::recordEnd($login, $before, $byUserId);
         // its OAuth tokens too: a token got before stops (ISS02980)
         GuestPolicy::revokeOAuthTokens(intval($login->base_user_id));
     }

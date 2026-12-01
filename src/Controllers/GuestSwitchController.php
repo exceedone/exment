@@ -71,6 +71,7 @@ class GuestSwitchController extends AdminControllerBase
             'login' => $login,
             'user' => $login->base_user,
             'inventory' => GuestSwitches::inventory($login),
+            'withoutPassword' => GuestSwitches::withoutPassword(intval($login->base_user_id)),
             'choices' => GuestSwitches::CHOICES,
         ]));
         return $content;
@@ -95,9 +96,10 @@ class GuestSwitchController extends AdminControllerBase
         $to = static::findUser(strval($request->get('transfer_to', '')));
         try {
             $until = $request->filled('guest_until') ? Carbon::parse(strval($request->get('guest_until')))->endOfDay() : null;
+            $withoutPassword = GuestSwitches::withoutPassword(intval($login->base_user_id));
             GuestSwitches::toGuest($login, strval($request->get('reason')), $until, $choices, $request->get('company'), static::me(),
                 isset($to) ? intval($to->base_user_id) : null);
-            admin_toastr(exmtrans('guest.switch.done_to_guest'));
+            admin_toastr(exmtrans($withoutPassword ? 'guest.switch.done_to_guest_link' : 'guest.switch.done_to_guest'));
         } catch (\InvalidArgumentException $e) {
             admin_toastr($e->getMessage(), 'error');
         }

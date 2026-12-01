@@ -120,6 +120,11 @@ class GuestSwitches
         $userId = intval($login->base_user_id);
         // the rules of the guests: the domain, how many (ISS02980, part 4)
         $email = strval(optional($login->base_user)->getValue('email'));
+        // signed in only by SSO or LDAP: a link to choose a password is sent, so a mail address is needed
+        $withoutPassword = static::withoutPassword($userId);
+        if ($withoutPassword && !str_contains($email, '@')) {
+            throw new \InvalidArgumentException(strval(exmtrans('guest.switch.no_mail_for_password')));
+        }
         $refusal = GuestRules::domainRefusal($email) ?? GuestRules::limitRefusal();
         if (isset($refusal)) {
             throw new \InvalidArgumentException($refusal);
@@ -135,8 +140,8 @@ class GuestSwitches
         // the end date decided by default: 90 days
         $until = $until ?? Carbon::now()->addDays(GuestInvitations::GUEST_DAYS)->endOfDay();
 
-        return DB::transaction(function () use ($login, $reason, $until, $company, $byUserId, $userId, $choice, $transferTo) {
-            $changes = ['choices' => [], 'transfer_to' => $transferTo];
+        $switch = DB::transaction(function () use ($login, $reason, $until, $company, $byUserId, $userId, $choice, $transferTo, $withoutPassword) {
+            $changes = ['choices' => [], 'transfer_to' => $transferTo, 'password_link' => $withoutPassword];
             foreach (array_keys(static::CHOICES) as $kind) {
                 $changes['choices'][$kind] = $choice(strval($kind));
             }
@@ -213,6 +218,16 @@ class GuestSwitches
             \Exceedone\Exment\Model\System::clearCache();
             return static::write($login, GuestSwitch::TO_GUEST, $reason, $changes, $byUserId);
         });
+        // after the switch is kept: the link to choose a password (a mail that fails does not undo it)
+        if ($withoutPassword) {
+            try {
+                GuestInvitations::invitePassword($userId, $email, $byUserId);
+            } catch (\Throwable $e) {
+                \Log::error($e);
+                throw new \InvalidArgumentException(strval(exmtrans('guest.switch.password_mail_failed')));
+            }
+        }
+        return $switch;
     }
 
     /**
@@ -290,6 +305,8 @@ class GuestSwitches
             GuestPolicy::forgetVisibleUsers();
             // the permissions kept for the requests (role groups, organizations) read again
             \Exceedone\Exment\Model\System::clearCache();
+            // the links to choose a password as a guest stop
+            GuestInvitations::revokeLinksOf($userId);
             return static::write($login, GuestSwitch::TO_USER, $reason, $changes, $byUserId);
         });
     }
@@ -468,6 +485,90 @@ class GuestSwitches
         if (trim($reason) === '') {
             throw new \InvalidArgumentException(strval(exmtrans('guest.switch.reason_required')));
         }
+    }
+
+    /**
+     * A later end date for a guest (ISS02980): one that has ended is brought back. The reason is
+     * required; it is kept with the old and the new end date. The rules of the guests are checked
+     * when a guest comes back (the domain, how many). The mail "the end is near" may be sent again.
+     */
+    public static function extend(LoginUser $login, Carbon $until, string $reason, ?int $byUserId = null): GuestSwitch
+    {
+        static::assertReason($reason);
+        if (!GuestPolicy::is($login)) {
+            throw new \InvalidArgumentException(strval(exmtrans('guest.switch.not_guest')));
+        }
+        $until = $until->copy()->endOfDay();
+        if ($until->lessThanOrEqualTo(Carbon::now())) {
+            throw new \InvalidArgumentException(strval(exmtrans('guest.extend.past')));
+        }
+        $userId = intval($login->base_user_id);
+        $profile = GuestPolicy::profileOf($login);
+        $before = isset($profile) ? $profile->expires_at : null;
+        $back = isset($profile) && $profile->isExpired();
+        // the rules of now: the domain always, how many when one comes back
+        $email = strval(optional($login->base_user)->getValue('email'));
+        $refusal = GuestRules::domainRefusal($email) ?? ($back ? GuestRules::limitRefusal(false) : null);
+        if (isset($refusal)) {
+            throw new \InvalidArgumentException($refusal);
+        }
+        return DB::transaction(function () use ($login, $until, $reason, $byUserId, $userId, $before, $back) {
+            GuestProfile::query()->where('base_user_id', $userId)->update([
+                'expires_at' => $until,
+                'expiry_warned_at' => null,
+            ]);
+            return static::write($login, GuestSwitch::EXTEND, $reason, [
+                'from' => isset($before) ? $before->toDateTimeString() : null,
+                'to' => $until->toDateTimeString(),
+                'back' => $back,
+            ], $byUserId);
+        });
+    }
+
+    /**
+     * The link to choose a password sent again (a person of SSO or LDAP only: the mail failed, or
+     * the link ended): a new link, the old ones stopped. Kept in the records.
+     */
+    public static function resendPasswordLink(LoginUser $login, ?int $byUserId = null): GuestSwitch
+    {
+        $userId = intval($login->base_user_id);
+        $profile = GuestPolicy::profileOf($login);
+        if (!GuestPolicy::is($login) || !isset($profile) || $profile->isExpired() || !static::withoutPassword($userId)) {
+            throw new \InvalidArgumentException(strval(exmtrans('guest.password.not_needed')));
+        }
+        $email = strval(optional($login->base_user)->getValue('email'));
+        if (!str_contains($email, '@')) {
+            throw new \InvalidArgumentException(strval(exmtrans('guest.switch.no_mail_for_password')));
+        }
+        try {
+            GuestInvitations::invitePassword($userId, $email, $byUserId);
+        } catch (\Throwable $e) {
+            \Log::error($e);
+            throw new \InvalidArgumentException(strval(exmtrans('guest.password.mail_failed')));
+        }
+        return static::write($login, GuestSwitch::PASSWORD_LINK, '', [], $byUserId);
+    }
+
+    /** A guest ended now, kept in the records (GuestInvitations::end). */
+    public static function recordEnd(LoginUser $login, ?Carbon $before, ?int $byUserId): GuestSwitch
+    {
+        return static::write($login, GuestSwitch::END, '', ['from' => isset($before) ? $before->toDateTimeString() : null], $byUserId);
+    }
+
+    /** When the end date of a person was last made later (a guest brought back counts from then). */
+    public static function lastExtended(int $userId): ?Carbon
+    {
+        $at = GuestSwitch::query()->where('base_user_id', $userId)->whereIn('direction', [GuestSwitch::EXTEND, GuestSwitch::TO_GUEST])->max('created_at');
+        return isset($at) ? Carbon::parse(strval($at)) : null;
+    }
+
+    /**
+     * Whether a person signs in only by SSO or LDAP (no password of Exment): as a guest they get a
+     * link to choose one (a guest signs in only with a password of Exment).
+     */
+    public static function withoutPassword(int $userId): bool
+    {
+        return !LoginUser::query()->where('base_user_id', $userId)->whereNull('login_provider')->exists();
     }
 
     /**

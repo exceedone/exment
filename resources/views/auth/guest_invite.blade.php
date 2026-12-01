@@ -3,13 +3,17 @@
     @if(!isset($token))
         <p class="login-box-msg" id="guest-invite-unusable">{{ exmtrans('guest.invite.not_usable') }}</p>
     @else
-        <p class="login-box-msg">{{ exmtrans('guest.invite.welcome') }}</p>
+        <p class="login-box-msg">{{ exmtrans(!empty($passwordOnly) ? 'guest.password.welcome' : 'guest.invite.welcome') }}</p>
         <p class="text-center"><strong>{{ $email }}</strong>@if(isset($company))<br>{{ $company }}@endif</p>
         <form action="{{ admin_urls('auth', 'guest', $token) }}" method="post" id="guest-invite-form">
+            @if(empty($passwordOnly))
             <div class="form-group mb-3 {!! !$errors->has('user_name') ?: 'has-error' !!}">
                 @foreach($errors->get('user_name') as $message)<label class="control-label">{{ $message }}</label><br>@endforeach
                 <input type="text" class="form-control" placeholder="{{ exmtrans('guest.invite.your_name') }}" name="user_name" value="{{ old('user_name') }}" required maxlength="256">
             </div>
+            @else
+            @foreach($errors->get('user_name') as $message)<p class="text-danger">{{ $message }}</p>@endforeach
+            @endif
             <div class="form-group mb-3 {!! !$errors->has('password') ?: 'has-error' !!}">
                 @foreach($errors->get('password') as $message)<label class="control-label">{{ $message }}</label><br>@endforeach
                 <input type="password" class="form-control" placeholder="{{ trans('admin.password') }}" name="password" required>

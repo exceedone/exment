@@ -362,6 +362,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('guests/rules', 'GuestController@rules');
             $router->post('guests/invitations/{id}/revoke', 'GuestController@revoke');
             $router->post('guests/{id}/end', 'GuestController@end');
+            $router->post('guests/{id}/extend', 'GuestController@extend');
+            $router->post('guests/{id}/password-link', 'GuestController@passwordLink');
             $router->get('guests/switch/to-guest', 'GuestSwitchController@toGuestForm');
             $router->post('guests/switch/to-guest', 'GuestSwitchController@toGuest');
             $router->get('guests/{id}/switch/to-user', 'GuestSwitchController@toUserForm');

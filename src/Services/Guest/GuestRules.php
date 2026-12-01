@@ -127,7 +127,8 @@ class GuestRules
     /** the invitations still waiting (each may become a guest) */
     public static function waitingInvitations(): int
     {
-        return GuestInvitation::query()->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', Carbon::now())->count();
+        // not the links to choose a password: those are guests already
+        return GuestInvitation::query()->whereNull('accepted_at')->whereNull('revoked_at')->whereNull('for_user_id')->where('expires_at', '>', Carbon::now())->count();
     }
 
     /** the users who are not guests (the number the guests are measured against by default) */

@@ -299,7 +299,9 @@ class Features
         $core[\Exceedone\Exment\Services\Guest\GuestPolicy::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.guest',
             'description' => 'exment::exment.feature.features.guest_help',
-            'manual' => 'system_setting',
+            'endpoints' => ['guests'],
+            'menu' => 'guests',
+            'manual' => 'guest',
             'who' => false,
         ]);
         // mail with OAuth 2.0 (ISS02913): Microsoft 365, Google; off until a system administrator
