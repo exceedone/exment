@@ -521,7 +521,8 @@ class FeatureManagementTest extends FeatureTestBase
         $this->assertMatchesRegularExpression('/<select class="form-control input-sm exm-feature-who" name="features\[studio\]\[all\]"/', $html);
         $this->assertStringNotContainsString('type="radio" name="features[studio][all]"', $html);
         // "the system administrators can always use it": once, in the header of the column, not on each row
-        $this->assertSame(1, substr_count($html, e(exmtrans('feature.who_admin_help'))));
+        $this->assertSame(1, substr_count($html, '<div class="exm-feature-help">' . e(exmtrans('feature.who_admin_help')) . '</div>'));
+        $this->assertSame(0, substr_count($html, '<p class="exm-feature-help">' . e(exmtrans('feature.who_admin_help')) . '</p>'));
         // the text of a feature is cut at two lines
         $page->assertSee('-webkit-line-clamp: 2', false)->assertSee('data-feature-desc', false);
         // what goes to the server is the same: "all" is 1 or 0
