@@ -552,6 +552,11 @@ class FeaturePacks
 
         if (count($newCopies) > 0) {
             app(TemplateImporter::class)->import(['custom_copies' => $newCopies], false, true);
+            // the labels of their buttons in the other languages of the pack
+            $path = static::path($key);
+            if (isset($path)) {
+                \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::applyCopies($path);
+            }
             System::clearCache();
         }
 
