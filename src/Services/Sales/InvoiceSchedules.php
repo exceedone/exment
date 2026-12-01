@@ -93,9 +93,9 @@ class InvoiceSchedules
     }
 
     /**
-     * The schedules not in the trash.
+     * The schedules not in the trash (their rows are CustomValue of the table).
      *
-     * @return \Illuminate\Database\Eloquent\Builder<CustomValue>
+     * @return \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model>
      */
     protected static function query()
     {
