@@ -4642,6 +4642,8 @@ IPアドレス: :ip
             'template' => 'テンプレート',
             'cell_style_preset' => '表示プリセット',
             'country_filter' => '国別のアクセス制限',
+            'document_layout' => '帳票のレイアウト',
+            'document_issuer' => '発行元の設定',
             'trash' => 'ゴミ箱',
             'backup' => 'バックアップ',
             'loginuser' => 'ログインユーザー',
@@ -7473,7 +7475,7 @@ ${document_summary}
             'seal_role_groups' => '印影を使える役割グループ',
             'help_seal_role_groups' => '印影のある帳票を作れる役割グループです。選ばないと、システム管理者だけが使えます。',
             'payment_term' => 'お支払期限のきまり',
-            'help_payment_term' => '請求書のお支払期限が空のまま保存されたときに、請求日から入れる日です（取引先のきまりは、あとの段で使えるようにします）。',
+            'help_payment_term' => '請求書のお支払期限が空のまま保存されたときに、請求日から入れる日です。取引先に支払い条件・締め日があるときは、そちらを先に使います。',
             'payment_terms' => [
                 'next_month_end' => '翌月末',
                 'next_next_month_end' => '翌々月末',

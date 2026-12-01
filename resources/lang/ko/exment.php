@@ -4619,6 +4619,8 @@ IP 주소: :ip
             'template' => '템플릿',
             'cell_style_preset' => '표시 프리셋',
             'country_filter' => '국가별 접근 제한',
+            'document_layout' => '문서 레이아웃',
+            'document_issuer' => '발행처 설정',
             'trash' => '휴지통',
             'backup' => '백업',
             'loginuser' => '로그인 사용자',
@@ -7445,7 +7447,7 @@ ${document_summary}
             'seal_role_groups' => '인감을 사용할 수 있는 역할 그룹',
             'help_seal_role_groups' => '인감이 있는 장표를 만들 수 있는 역할 그룹입니다. 선택하지 않으면 시스템 관리자만 사용할 수 있습니다.',
             'payment_term' => '지불 기한 규칙',
-            'help_payment_term' => '지불 기한이 비어 있는 채로 저장된 청구서에, 청구일부터 넣는 날입니다(거래처별 규칙은 이후 단계에서 쓸 수 있게 합니다).',
+            'help_payment_term' => '지불 기한이 비어 있는 채로 저장된 청구서에, 청구일부터 넣는 날입니다. 거래처에 지불 조건과 마감일이 있으면 그것을 먼저 씁니다.',
             'payment_terms' => [
                 'next_month_end' => '다음 달 말',
                 'next_next_month_end' => '다다음 달 말',

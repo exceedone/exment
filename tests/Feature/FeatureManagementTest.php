@@ -459,6 +459,28 @@ class FeatureManagementTest extends FeatureTestBase
         $this->assertFalse(Features::allowed('exment_test.portal', $user2), 'not when the user may not use what it needs');
     }
 
+    public function testAFeatureWithTwoMenus(): void
+    {
+        // the document layouts: two rows under the system settings (the layouts and the issuer)
+        $key = \Exceedone\Exment\Services\Document\DocumentLayouts::FEATURE;
+        DB::table('admin_menu')->where('menu_type', 'system')->whereIn('menu_name', ['document_layout', 'document_issuer'])->delete();
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->post(admin_url('feature'), ['features' => [$key => ['present' => '1', 'enabled' => '1', 'all' => '1', 'menu' => '1']], 'complete' => '1'])->assertRedirect();
+        foreach (['document_layout', 'document_issuer'] as $menu) {
+            $this->assertTrue(DB::table('admin_menu')->where('menu_type', 'system')->where('menu_name', $menu)->exists(), $menu);
+            $this->assertSame($key, Features::forSystemMenu($menu));
+        }
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertContains('document_layout', $this->systemMenus());
+        $this->assertContains('document_issuer', $this->systemMenus());
+        // off: both hidden, the rows kept
+        $this->setFeatures([$key => ['enabled' => false, 'role_groups' => null, 'menu' => true]]);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertNotContains('document_layout', $this->systemMenus());
+        $this->assertNotContains('document_issuer', $this->systemMenus());
+        $this->assertTrue(Features::hidesSystemMenu('document_issuer'));
+    }
+
     public function testMenus(): void
     {
         $this->setFeatures(['studio' => ['enabled' => true, 'role_groups' => null, 'menu' => true]]);
