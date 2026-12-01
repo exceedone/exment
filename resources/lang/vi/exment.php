@@ -5618,6 +5618,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'db_maintenance_help' => 'Trên trang Tinh chỉnh: kích thước và chỗ trống của các bảng, ngày lấy thống kê và các chỉ mục tìm kiếm không được dùng; lấy lại thống kê và nén bảng (trả chỗ của các dòng đã xóa về ổ đĩa). Việc nén chỉ chạy khi quản trị viên hệ thống bấm hoặc vào giờ họ đặt. Chỉ dành cho quản trị viên hệ thống.',
             'sales' => 'Bán hàng (CRM / SFA)',
             'sales_help' => 'Các bảng khách hàng, người liên hệ của khách hàng, cơ hội bán hàng, báo giá (có chi tiết), hợp đồng và hoạt động; kanban cơ hội bán hàng theo giai đoạn kèm tổng số tiền dự kiến; bảng điều khiển bán hàng; menu "Bán hàng & khách hàng"; thông báo 30 ngày trước khi hợp đồng kết thúc; và nhóm vai trò "Bán hàng".',
+            'invoice_schedule' => 'Tự động tạo hóa đơn',
+            'invoice_schedule_help' => 'Tạo hóa đơn hằng tháng dưới dạng bản nháp từ lịch tự động tạo hóa đơn của gói bán hàng trong tác vụ hằng đêm, và báo cho người tạo lịch. Chỉ gửi khi có người nhấn Gửi. Hãy bật cả gói bán hàng.',
         ],
         'message_not_used_user' => 'Nếu cần sử dụng, vui lòng liên hệ quản trị viên.',
         'open_feature' => 'Mở Quản lý tính năng',
@@ -6794,6 +6796,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'schedule' => 'Tác vụ định kỳ (thông báo, sao lưu tự động, dọn nhật ký, ...)',
             'safetywatch' => 'Xác nhận an toàn: theo dõi thông tin động đất',
             'file_server_purge' => 'Chia sẻ tệp: dọn thùng rác',
+            'invoice_schedule' => 'Bán hàng: tự động tạo hóa đơn',
             'meili_reconcile' => 'Tìm kiếm toàn văn: sửa chỉ mục',
             'maintenance_tick' => 'Chế độ bảo trì: bắt đầu và kết thúc theo kế hoạch',
             'log_maintenance' => 'Log: xóa log cũ',
@@ -7060,6 +7063,14 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
     ],
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
+    // the invoices made every month of the sales pack (Services\Sales\InvoiceSchedules, ISS02990)
+    'sales_schedule' => [
+        'made_subject' => 'Đã tạo hóa đơn tự động: :name',
+        'made_body' => "Lịch \":name\" đã tạo hóa đơn ngày :date dưới dạng bản nháp. Hãy kiểm tra rồi gửi.\n:url",
+        'skipped' => '(:count kỳ trước đã qua ngày không được tạo; hãy tạo bằng tay nếu cần)',
+        'denied_subject' => 'Không tạo được hóa đơn: :name',
+        'denied_body' => 'Lịch ":name" không tạo hóa đơn: người tạo lịch không có quyền tạo hóa đơn (hoặc không xem được lịch). Hãy sửa quyền hoặc tạo lại lịch.',
+    ],
     'document_layout' => [
         'feature_off' => 'Bố cục chứng từ không được sử dụng. Hãy bật trong Quản lý chức năng.',
         'render' => [

@@ -8,6 +8,8 @@ use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomFormBlock;
 use Exceedone\Exment\Model\CustomFormColumn;
 use Exceedone\Exment\Model\CustomRelation;
+use Exceedone\Exment\Model\CustomCopy;
+use Exceedone\Exment\Services\Sales\SalesConversions;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\Dashboard;
@@ -451,6 +453,20 @@ class FeaturePacks
         Features::SALES => [
             '7.3.0' => ['sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt',
                 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'],
+            // the invoices made every month (ISS02990, S6)
+            '7.3.1' => ['sales_invoice_schedule', 'sales_invoice_schedule_detail'],
+        ],
+    ];
+
+    /**
+     * The copies (custom_copies of the pack, by suuid) a version of a pack added: a site that has
+     * the pack gets them with addNewTables, once (the conversions of the sales documents of 7.3.1).
+     *
+     * @var array<string, array<string, string[]>> feature => version => suuids
+     */
+    public const ADDED_COPIES = [
+        Features::SALES => [
+            '7.3.1' => SalesConversions::SUUIDS,
         ],
     ];
 
@@ -483,13 +499,15 @@ class FeaturePacks
             return [];
         }
         $done = static::addedVersions($key);
-        $versions = array_diff(array_keys(static::ADDED_TABLES[$key] ?? []), $done);
+        $versions = array_diff(array_unique(array_merge(array_keys(static::ADDED_TABLES[$key] ?? []), array_keys(static::ADDED_COPIES[$key] ?? []))), $done);
         if (count($versions) === 0) {
             return [];
         }
         $names = [];
+        $copySuuids = [];
         foreach ($versions as $version) {
-            $names = array_merge($names, static::ADDED_TABLES[$key][$version]);
+            $names = array_merge($names, static::ADDED_TABLES[$key][$version] ?? []);
+            $copySuuids = array_merge($copySuuids, static::ADDED_COPIES[$key][$version] ?? []);
         }
         $existing = CustomTable::query()->whereIn('table_name', $names)->pluck('table_name')->map('strval')->all();
         $newTables = array_values(array_diff($names, $existing));
@@ -510,6 +528,12 @@ class FeaturePacks
             })),
         ];
 
+        // the copies a version added (those not on the site yet), after the tables they copy to
+        $existingCopies = CustomCopy::query()->whereIn('suuid', $copySuuids)->pluck('suuid')->map('strval')->all();
+        $newCopies = array_values(array_filter((array) array_get($json, 'custom_copies', []), function ($copy) use ($copySuuids, $existingCopies) {
+            return is_array($copy) && in_array(array_get($copy, 'suuid'), $copySuuids, true) && !in_array(array_get($copy, 'suuid'), $existingCopies, true);
+        }));
+
         if (count($newTables) > 0) {
             $menusBefore = Menu::query()->whereIn('menu_name', $newTables)->get(['menu_type', 'menu_name'])->map(function ($menu) {
                 return $menu->menu_type . ':' . $menu->menu_name;
@@ -524,6 +548,16 @@ class FeaturePacks
             if ($groups->isNotEmpty()) {
                 static::addPermissions($roles, $groups, $newTables);
             }
+        }
+
+        if (count($newCopies) > 0) {
+            app(TemplateImporter::class)->import(['custom_copies' => $newCopies], false, true);
+            // the labels of their buttons in the other languages of the pack
+            $path = static::path($key);
+            if (isset($path)) {
+                \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::applyCopies($path);
+            }
+            System::clearCache();
         }
 
         $settings = Features::settings();

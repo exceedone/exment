@@ -5618,6 +5618,8 @@ IP 地址: :ip
             'db_maintenance_help' => '在调优页面查看表的大小与空闲空间、统计信息的收集日期和未被使用的搜索索引，并可重新收集统计信息、压缩表（把已删除行的空间还给磁盘）。压缩只在系统管理员点击时或在其设定的时间运行。仅限系统管理员使用。',
             'sales' => '销售（CRM・SFA）',
             'sales_help' => '客户、客户联系人、商机、报价（明细）、合同和活动记录的表，按阶段显示商机的看板（含预计金额合计），销售仪表板，「销售与客户」菜单，合同结束日前 30 天的通知，以及角色组「销售」。',
+            'invoice_schedule' => '请款单自动生成',
+            'invoice_schedule_help' => '在每晚的处理中根据销售包的请款单自动生成计划，以草稿形式生成每月的请款单，并通知计划的创建者。只有在有人点击发送时才会发送。请同时启用销售包。',
         ],
         'message_not_used_user' => '如需使用，请联系管理员。',
         'open_feature' => '打开功能管理',
@@ -6794,6 +6796,7 @@ IP 地址: :ip
             'schedule' => '定期任务（通知、自动备份、清理日志等）',
             'safetywatch' => '安全确认：查看地震信息',
             'file_server_purge' => '文件共享：清空回收站',
+            'invoice_schedule' => '销售：请款单自动生成',
             'meili_reconcile' => '全文搜索：修复索引',
             'maintenance_tick' => '维护模式：计划的开始和结束',
             'log_maintenance' => '日志：删除旧日志',
@@ -7060,6 +7063,14 @@ IP 地址: :ip
         ],
     ],
     // forms without templates (Services\Document): the check of a layout (DocumentLayoutSchema)
+    // the invoices made every month of the sales pack (Services\Sales\InvoiceSchedules, ISS02990)
+    'sales_schedule' => [
+        'made_subject' => '已自动生成请款单：:name',
+        'made_body' => "计划“:name”已生成请款日为 :date 的请款单草稿。请确认后发送。\n:url",
+        'skipped' => '（已过请款日的 :count 期未生成，如需要请手动生成）',
+        'denied_subject' => '未能生成请款单：:name',
+        'denied_body' => '计划“:name”未生成请款单：创建计划的人没有生成请款单的权限（或无法查看该计划）。请修改权限或重新创建计划。',
+    ],
     'document_layout' => [
         'feature_off' => '未使用“单据版式”。请在功能管理中开启。',
         'render' => [

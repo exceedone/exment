@@ -84,7 +84,9 @@ EOT;
     public function render()
     {
         // get label
-        if (!is_null(array_get($this->copy, 'options.label'))) {
+        if ($this->copy instanceof \Exceedone\Exment\Model\CustomCopy && !is_null($this->copy->label())) {
+            $label = $this->copy->label();
+        } elseif (!is_null(array_get($this->copy, 'options.label'))) {
             $label = array_get($this->copy, 'options.label');
         } else {
             $label = exmtrans('common.copy');
