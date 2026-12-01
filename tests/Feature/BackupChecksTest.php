@@ -173,7 +173,9 @@ SH;
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         $response = $this->get(admin_url('backup/log/' . $name));
         $response->assertOk();
-        $this->assertStringContainsString('"result":"failed"', strval(file_get_contents($response->baseResponse->getFile()->getPathname())));
+        $file = $response->baseResponse;
+        $this->assertInstanceOf(\Symfony\Component\HttpFoundation\BinaryFileResponse::class, $file);
+        $this->assertStringContainsString('"result":"failed"', strval(file_get_contents($file->getFile()->getPathname())));
 
         // never a path from outside, nor a name that is not of a log
         foreach (['..%2F..%2F.env', 'laravel.log', 'backup-1.log', 'backup-20261202000000.log.php', rawurlencode('../logs/' . $name)] as $bad) {
