@@ -58,19 +58,18 @@ class AppKeyMigration
     /** @var int|null the values a run moves at most (the tests) */
     public static $limit;
 
+    /** @var array<string, array{state: string, class: ?string}>|null the plugins (the tests) */
+    public static $pluginHooks;
+
     /**
-     * The state of a value kept: "current" (the way of now), "move", "unreadable".
+     * The state of a value kept: "current" (the way of now), "move", "unreadable" (no key reads it),
+     * "failed" (read with a key before, but not written again the same: the key before is still
+     * needed for it).
      */
     public static function state(string $stored, ?string $item = null): string
     {
         if (in_array($item, static::SAME_FORM, true)) {
-            if (!static::isPayload($stored)) {
-                return 'current';
-            }
-            if (static::readableWithCurrentKey($stored)) {
-                return 'current';
-            }
-            return is_null(static::plainAndForm($stored)) ? 'unreadable' : 'move';
+            return static::convert($stored)['state'];
         }
         if (is_null(Secrets::decrypt($stored))) {
             return 'unreadable';
@@ -100,15 +99,67 @@ class AppKeyMigration
         } catch (\Throwable $e) {
             return false;
         }
-        foreach ([true, false] as $unserialize) {
-            try {
-                $encrypter->decrypt($payload, $unserialize);
-                return true;
-            } catch (\Throwable $e) {
-                // the other form, or another key
+        // not unserialized: either form is read so (no warning of unserialize for encryptString)
+        try {
+            $encrypter->decrypt($payload, false);
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * What a value is and the value to keep instead, keeping its form: "app:" / the keys of the
+     * columns stay read by Secrets::decrypt (written the way of now), the payload of encrypt() /
+     * encryptString stays read by decrypt() / decryptString (written again with the APP_KEY of now).
+     * Given to the plugins (AppKeyMigratable). A value that is not a secret is "current".
+     *
+     * @return array{state: string, new: ?string}
+     */
+    public static function convert(string $stored): array
+    {
+        if (str_starts_with($stored, Secrets::APP_PREFIX) || EncryptedValue::isEncrypted($stored)) {
+            $state = static::state($stored);
+            if ($state !== 'move') {
+                return ['state' => $state, 'new' => null];
+            }
+            $plain = strval(Secrets::decrypt($stored));
+            $new = Secrets::encrypt($plain);
+            return Secrets::decrypt($new) === $plain ? ['state' => 'move', 'new' => $new] : ['state' => 'failed', 'new' => null];
+        }
+        if (!static::isPayload($stored)) {
+            return ['state' => 'current', 'new' => null];
+        }
+        if (static::readableWithCurrentKey($stored)) {
+            return ['state' => 'current', 'new' => null];
+        }
+        $read = static::plainAndForm($stored);
+        if (is_null($read)) {
+            return ['state' => 'unreadable', 'new' => null];
+        }
+        [$plain, $serialized] = $read;
+        $new = encrypt($plain, $serialized);
+        return static::plainAndForm($new) === $read ? ['state' => 'move', 'new' => $new] : ['state' => 'failed', 'new' => null];
+    }
+
+    /**
+     * The secret values of a JSON, also inside (path "a.b.c" => value).
+     *
+     * @param array<mixed> $data
+     * @return array<string, string>
+     */
+    protected static function secretsIn(array $data, string $prefix = ''): array
+    {
+        $out = [];
+        foreach ($data as $key => $value) {
+            $path = $prefix === '' ? strval($key) : $prefix . '.' . $key;
+            if (is_array($value)) {
+                $out += static::secretsIn($value, $path);
+            } elseif (is_string($value) && (str_starts_with($value, Secrets::APP_PREFIX) || EncryptedValue::isEncrypted($value) || static::isPayload($value))) {
+                $out[$path] = $value;
             }
         }
-        return false;
+        return $out;
     }
 
     /** Whether a value is the payload of Laravel's encrypt() / encryptString (base64 of a JSON with iv, value, mac). */
@@ -130,18 +181,18 @@ class AppKeyMigration
     public static function plainAndForm(string $payload): ?array
     {
         try {
-            $plain = decrypt($payload);
-            if (is_string($plain)) {
-                return [$plain, true];
-            }
-        } catch (\Throwable $e) {
-            // not serialized, or no key
-        }
-        try {
-            return [strval(decrypt($payload, false)), false];
+            $raw = strval(decrypt($payload, false));
         } catch (\Throwable $e) {
             return null;
         }
+        // the payload of encrypt(): a serialized string; else of encryptString (no warning asked for)
+        if (preg_match('/^s:\d+:".*";$/s', $raw) === 1) {
+            $value = @unserialize($raw, ['allowed_classes' => false]);
+            if (is_string($value)) {
+                return [$value, true];
+            }
+        }
+        return [$raw, false];
     }
 
     /**
@@ -207,13 +258,7 @@ class AppKeyMigration
                 return;
             case 'plugins':
                 yield from static::json((new \Exceedone\Exment\Model\Plugin())->getTable(), 'options', $after, function (array $data) {
-                    $out = [];
-                    foreach ($data as $key => $value) {
-                        if (is_string($key) && is_string($value) && static::isPayload($value)) {
-                            $out[$key] = $value;
-                        }
-                    }
-                    return $out;
+                    return static::secretsIn($data);
                 });
                 return;
             case 'log_archives':
@@ -312,6 +357,11 @@ class AppKeyMigration
                         $data[$index][$key] = $prefix . $value['new'];
                         $saved++;
                     }
+                } elseif ($item === 'plugins') {
+                    if (array_get($data, $path) === $value['old']) {
+                        array_set($data, $path, $value['new']);
+                        $saved++;
+                    }
                 } elseif (($data[$path] ?? null) === $value['old']) {
                     $data[$path] = $value['new'];
                     $saved++;
@@ -327,13 +377,13 @@ class AppKeyMigration
     /**
      * The counts of each kind.
      *
-     * @return array<string, array<string, int>> kind => current / move / unreadable
+     * @return array<string, array<string, int>> kind => current / move / unreadable / failed
      */
     public static function status(): array
     {
         $out = [];
         foreach (static::ITEMS as $item) {
-            $counts = ['current' => 0, 'move' => 0, 'unreadable' => 0];
+            $counts = ['current' => 0, 'move' => 0, 'unreadable' => 0, 'failed' => 0];
             foreach (static::rows($item, '') as [$id, $values]) {
                 foreach ($values as $stored) {
                     if ($item === 'log_archives') {
@@ -348,7 +398,96 @@ class AppKeyMigration
             }
             $out[$item] = $counts;
         }
+        // the plugins' own tables, through their hooks (AppKeyMigratable)
+        $out['plugin_tables'] = static::pluginTables(true);
         return $out;
+    }
+
+    /**
+     * The plugins and what they say of their own secrets: name => "hook" (AppKeyMigratable),
+     * "none" (config.json "app_key_secrets": "none"), or "not_checked".
+     *
+     * @return array<string, array{state: string, class: ?string}>
+     */
+    public static function pluginHooks(): array
+    {
+        if (isset(static::$pluginHooks)) {
+            return static::$pluginHooks;
+        }
+        $out = [];
+        try {
+            $plugins = \Exceedone\Exment\Model\Plugin::query()->get();
+        } catch (\Throwable $e) {
+            return $out;
+        }
+        foreach ($plugins as $plugin) {
+            $name = strval($plugin->plugin_name);
+            $state = 'not_checked';
+            $class = null;
+            try {
+                $dir = $plugin->getLocalFullPath();
+                $config = is_file($dir . DIRECTORY_SEPARATOR . 'config.json') ? json_decode(strval(file_get_contents($dir . DIRECTORY_SEPARATOR . 'config.json')), true) : null;
+                if (is_array($config) && ($config['app_key_secrets'] ?? null) === 'none') {
+                    $state = 'none';
+                } else {
+                    $plugin->requirePlugin();
+                    $candidate = $plugin->getNameSpace('AppKeySecrets');
+                    // the interface, or the method alone (a plugin that also runs on an Exment without the interface)
+                    if (class_exists($candidate) && (is_subclass_of($candidate, AppKeyMigratable::class) || method_exists($candidate, 'appKeySecrets'))) {
+                        $state = 'hook';
+                        $class = $candidate;
+                    }
+                }
+            } catch (\Throwable $e) {
+                // not read: not checked
+            }
+            $out[$name] = ['state' => $state, 'class' => $class];
+        }
+        return $out;
+    }
+
+    /**
+     * The secrets of the plugins' own tables, through their hooks.
+     *
+     * A dry run gives the plugins a convert that gives no value to keep (nothing can be written,
+     * whatever the plugin does). A plugin that fails (an exception) counts as "failed": the keys
+     * before are not forgotten while it does.
+     *
+     * @return array{current: int, move: int, unreadable: int, failed: int}
+     */
+    public static function pluginTables(bool $dryRun): array
+    {
+        $total = ['current' => 0, 'move' => 0, 'unreadable' => 0, 'failed' => 0];
+        $convert = $dryRun
+            ? function (string $stored): array {
+                return ['state' => static::convert($stored)['state'], 'new' => null];
+            }
+            : fn (string $stored): array => static::convert($stored);
+        foreach (static::pluginHooks() as $name => $hook) {
+            if ($hook['state'] !== 'hook') {
+                continue;
+            }
+            try {
+                $counts = ($hook['class'])::appKeySecrets($convert, $dryRun);
+                foreach ($total as $key => $value) {
+                    $total[$key] += max(0, intval(is_array($counts) ? ($counts[$key] ?? 0) : 0));
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('[AppKeyMigration] the plugin ' . $name . ': ' . get_class($e));
+                $total['failed']++;
+            }
+        }
+        return $total;
+    }
+
+    /**
+     * The plugins not checked: their own secrets are not known, the keys before cannot be forgotten.
+     *
+     * @return array<int, string>
+     */
+    public static function uncheckedPlugins(): array
+    {
+        return array_keys(array_filter(static::pluginHooks(), fn ($hook) => $hook['state'] === 'not_checked'));
     }
 
     /**
@@ -361,7 +500,23 @@ class AppKeyMigration
     {
         $total = 0;
         foreach ($status ?? static::status() as $counts) {
-            $total += intval($counts['move'] ?? 0);
+            // "failed": read with a key before only, so still needing it
+            $total += intval($counts['move'] ?? 0) + intval($counts['failed'] ?? 0);
+        }
+        return $total;
+    }
+
+    /**
+     * The values that failed (read with a key before, not written again the same; a plugin's hook
+     * that threw).
+     *
+     * @param array<string, array<string, int>>|null $status
+     */
+    public static function failed(?array $status = null): int
+    {
+        $total = 0;
+        foreach ($status ?? static::status() as $counts) {
+            $total += intval($counts['failed'] ?? 0);
         }
         return $total;
     }
@@ -418,11 +573,11 @@ class AppKeyMigration
     /**
      * Move the values (or count them: $dryRun), from where the last run stopped.
      *
-     * @return array{done: bool, moved: array<string, int>, unreadable: array<string, int>, stopped: ?string}
+     * @return array{done: bool, moved: array<string, int>, unreadable: array<string, int>, failed: array<string, int>, stopped: ?string}
      */
     public static function migrate(bool $dryRun = false, int $seconds = 0): array
     {
-        $result = ['done' => false, 'moved' => [], 'unreadable' => [], 'stopped' => null];
+        $result = ['done' => false, 'moved' => [], 'unreadable' => [], 'failed' => [], 'stopped' => null];
         if (!$dryRun && !static::hasRecentBackup()) {
             $result['stopped'] = 'no_backup';
             return $result;
@@ -434,6 +589,7 @@ class AppKeyMigration
         foreach (static::ITEMS as $item) {
             $result['moved'][$item] = 0;
             $result['unreadable'][$item] = 0;
+            $result['failed'][$item] = 0;
             if (($cursor[$item] ?? null) === true) {
                 continue;
             }
@@ -454,8 +610,8 @@ class AppKeyMigration
                         continue;
                     }
                     $state = static::state($stored, $item);
-                    if ($state === 'unreadable') {
-                        $result['unreadable'][$item]++;
+                    if ($state === 'unreadable' || $state === 'failed') {
+                        $result[$state][$item]++;
                         continue;
                     }
                     if ($state !== 'move') {
@@ -466,21 +622,20 @@ class AppKeyMigration
                         continue;
                     }
                     if (in_array($item, static::SAME_FORM, true)) {
-                        // the form it had, with the APP_KEY of now (a plugin of another decrypt()s it)
-                        [$plain, $serialized] = static::plainAndForm($stored) ?? ['', true];
-                        $new = encrypt($plain, $serialized);
-                        if (static::plainAndForm($new) !== [$plain, $serialized]) {
-                            $result['unreadable'][$item]++;
+                        // the form it had (a plugin of another decrypt()s it, or reads "app:" with Secrets)
+                        $converted = static::convert($stored);
+                        if (!isset($converted['new'])) {
+                            $result[$converted['state'] === 'unreadable' ? 'unreadable' : 'failed'][$item]++;
                             continue;
                         }
-                        $moved[$path] = ['old' => $stored, 'new' => $new];
+                        $moved[$path] = ['old' => $stored, 'new' => $converted['new']];
                         continue;
                     }
                     $plain = strval(Secrets::decrypt($stored));
                     $new = Secrets::encrypt($plain, $item !== 'system');
                     // read again before it is saved: never a value no key reads
                     if (Secrets::decrypt($new) !== $plain) {
-                        $result['unreadable'][$item]++;
+                        $result['failed'][$item]++;
                         continue;
                     }
                     $moved[$path] = ['old' => $stored, 'new' => $new];
@@ -509,6 +664,15 @@ class AppKeyMigration
                 static::saveCursor($cursor);
             }
         }
+        // the plugins' own tables, through their hooks (they keep where they are themselves)
+        $tables = static::pluginTables($dryRun);
+        $result['moved']['plugin_tables'] = $tables['move'];
+        $result['unreadable']['plugin_tables'] = $tables['unreadable'];
+        $result['failed']['plugin_tables'] = $tables['failed'];
+        if (!$dryRun) {
+            static::claimSearchIndex();
+        }
+        $written = $written || (!$dryRun && $tables['move'] > 0);
         if (!$dryRun) {
             // all through: the next run starts from the first again
             static::saveCursor([]);
@@ -520,6 +684,23 @@ class AppKeyMigration
         }
         $result['done'] = true;
         return $result;
+    }
+
+    /**
+     * The owner mark of the Meilisearch index made with the APP_KEY of now (it was made with the key
+     * before: the index would be taken for another installation's once the keys before are
+     * forgotten). Only when the index was built here; nothing when Meilisearch is not reached.
+     */
+    protected static function claimSearchIndex(): void
+    {
+        try {
+            if (!class_exists(\Meilisearch\Client::class) || !\Exceedone\Exment\Services\Meili\ExmentIndexer::indexIsBuilt()) {
+                return;
+            }
+            \Exceedone\Exment\Services\Meili\MeiliIndexOwnership::claim(\Exceedone\Exment\Services\Meili\MeiliClientFactory::make(), strval(config('meilisearch.index')));
+        } catch (\Throwable $e) {
+            \Log::warning('[AppKeyMigration] the owner of the search index: ' . get_class($e));
+        }
     }
 
     /** @return array<string, string|bool> */
