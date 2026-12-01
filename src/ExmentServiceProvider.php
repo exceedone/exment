@@ -120,6 +120,8 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\LogAlertsCommand::class,
         \Exceedone\Exment\Console\LogSealCommand::class,
         \Exceedone\Exment\Console\LogVerifyCommand::class,
+        \Exceedone\Exment\Console\CountryFilterCommand::class,
+        \Exceedone\Exment\Console\GeoipUpdateCommand::class,
         \Exceedone\Exment\Console\LogDbCommand::class,
         \Exceedone\Exment\Console\TrashPurgeCommand::class,
         \Exceedone\Exment\Console\DataArchiveCommand::class,
@@ -182,6 +184,8 @@ class ExmentServiceProvider extends ServiceProvider
         'admin.browser'  => \Exceedone\Exment\Middleware\Browser::class,
         'admin.web-ipfilter'  => \Exceedone\Exment\Middleware\WebIPFilter::class,
         'admin.api-ipfilter'  => \Exceedone\Exment\Middleware\ApiIPFilter::class,
+        // the access by country (ISS00103)
+        'admin.country-filter' => \Exceedone\Exment\Middleware\CountryFilterMiddleware::class,
         'admin.log'        => \Exceedone\Exment\Middleware\LogOperation::class,
 
         'admin.pjax'       => AdminMiddleware\Pjax::class,
@@ -220,6 +224,7 @@ class ExmentServiceProvider extends ServiceProvider
             'admin.security-headers',
             'admin.browser',
             'admin.web-ipfilter',
+            'admin.country-filter:web',
             'admin.initialize',
             'admin.auth',
             // the language and the time zone of the user: after the login is known
@@ -247,6 +252,7 @@ class ExmentServiceProvider extends ServiceProvider
             'admin.browser',
             // the login pages: shown to a user exempt from the IP filter (ISS02915)
             'admin.web-ipfilter:login',
+            'admin.country-filter:login',
             'admin.initialize',
             'exment.maintenance:anonymous',
             // the language of the login page (cookie, browser)
@@ -293,6 +299,7 @@ class ExmentServiceProvider extends ServiceProvider
         // Exment API page
         'adminapi' => [
             'admin.api-ipfilter',
+            'admin.country-filter:api',
             'adminapi.auth',
             'exment.user-locale:api',
             'exment.maintenance:api',
@@ -313,6 +320,7 @@ class ExmentServiceProvider extends ServiceProvider
         // Exment API not login page. (Ex. get token)
         'adminapi_anonymous' => [
             'admin.api-ipfilter',
+            'admin.country-filter:api',
             'exment.maintenance:api_anonymous',
             // 'throttle:60,1',
             'admin.morph',
@@ -775,6 +783,8 @@ class ExmentServiceProvider extends ServiceProvider
         // the chain of the logs (ISS00150, stage 2): the new rows every 5 minutes, the check at night (after the retention at 03:40 deletes, outside 04:00-05:00)
         $schedule->command('exment:log-seal')->everyFiveMinutes()->withoutOverlapping(30);
         $schedule->command('exment:log-verify')->dailyAt('05:10')->withoutOverlapping(120);
+        // the data of the countries of the addresses (ISS00103): before the jobs of the night
+        $schedule->command('exment:geoip-update')->dailyAt('02:40')->withoutOverlapping(60);
 
         // the deleted data past the days of its table: archived, then deleted for good (ISS00147)
         $schedule->command('exment:trash-purge')->dailyAt('03:50')->withoutOverlapping(120);
@@ -963,6 +973,9 @@ class ExmentServiceProvider extends ServiceProvider
         foreach ($middleware as &$m) {
             if ($m == 'admin.web-ipfilter') {
                 $m = 'admin.api-ipfilter';
+            }
+            if ($m == 'admin.country-filter:web') {
+                $m = 'admin.country-filter:api';
             }
         }
         $middlewareGroups['adminapioauth'] = $middleware;

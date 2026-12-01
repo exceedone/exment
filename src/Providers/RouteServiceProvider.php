@@ -327,6 +327,10 @@ class RouteServiceProvider extends ServiceProvider
             // the chain of the logs (ISS00150, stage 2)
             $router->get('log_integrity', 'LogIntegrityController@index');
             $router->post('log_integrity/verify', 'LogIntegrityController@verify');
+            // the access by country (ISS00103)
+            $router->get('country_filter', 'CountryFilterController@index');
+            $router->post('country_filter', 'CountryFilterController@save');
+            $router->post('country_filter/update', 'CountryFilterController@update');
             $router->post('log_management/setting', 'LogManagementController@postSetting');
             $router->get('log_management/logins.csv', 'LogManagementController@loginsCsv');
             $router->get('log_management/browser', 'BrowserLogController@index');

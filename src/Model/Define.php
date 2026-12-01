@@ -307,6 +307,10 @@ class Define
         'log_chain_heads' => ['type' => 'json', 'default' => []],
         'log_chain_verified' => ['type' => 'json', 'default' => []],
         'log_chain_pass' => ['type' => 'json', 'default' => []],
+        // the access by country (ISS00103): Services\CountryFilter\CountryFilter::settings
+        'country_filter' => ['type' => 'json', 'default' => []],
+        'country_filter_failures' => ['type' => 'int', 'default' => 0],
+        'country_filter_told' => ['type' => 'boolean', 'default' => false],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'mail_log_no_body' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         // the log of the browsers (ISS02904): the pages opened too, the days kept
@@ -565,6 +569,11 @@ class Define
         'cell_style_preset' => [
             'uri' => 'cell_style_preset',
             'icon' => 'fa-paint-brush',
+        ],
+        // the access by country (ISS00103): the system administrators only
+        'country_filter' => [
+            'uri' => 'country_filter',
+            'icon' => 'fa-globe',
         ],
         // the deleted rows of all the tables (ISS00334)
         'trash' => [

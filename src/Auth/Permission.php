@@ -336,6 +336,7 @@ class Permission
             case "account_inactivity":
             case "log_alerts":
             case "log_integrity":
+            case "country_filter":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_key_exists('system', $this->permission_details);
                 }
