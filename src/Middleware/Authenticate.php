@@ -41,6 +41,15 @@ class Authenticate extends \ExmentAdminCore\Admin\Middleware\Authenticate
                 $request->session()->invalidate();
                 return redirect()->guest(admin_base_path('auth/login'))->withErrors(['username' => exmtrans('guest.cannot_enter')]);
             }
+            // a user switched to a guest (or back): the sessions signed in before end (ISS02980)
+            if ($user instanceof \Exceedone\Exment\Model\LoginUser && isset($user->sessions_valid_from)) {
+                $signedInAt = $request->session()->get(\Exceedone\Exment\Services\UserApiKeys::SESSION_SIGNED_IN_AT);
+                if (!\Exceedone\Exment\Services\Guest\GuestSwitches::sessionValid($user, is_numeric($signedInAt) ? intval($signedInAt) : null)) {
+                    \Auth::guard(Define::AUTHENTICATE_KEY_WEB)->logout();
+                    $request->session()->invalidate();
+                    return redirect()->guest(admin_base_path('auth/login'));
+                }
+            }
         } else {
             return redirect()->guest(admin_base_path('auth/login'));
         }
