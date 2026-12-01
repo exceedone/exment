@@ -4591,6 +4591,7 @@ IP 주소: :ip
             'menu' => '메뉴',
             'template' => '템플릿',
             'cell_style_preset' => '표시 프리셋',
+            'country_filter' => '국가별 접근 제한',
             'trash' => '휴지통',
             'backup' => '백업',
             'loginuser' => '로그인 사용자',

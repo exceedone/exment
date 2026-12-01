@@ -4591,6 +4591,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'menu' => 'Menü',
             'template' => 'Vorlage',
             'cell_style_preset' => 'Darstellungsvorlagen',
+            'country_filter' => 'Zugriff nach Land',
             'trash' => 'Papierkorb',
             'backup' => 'Sicherung',
             'loginuser' => 'Login-Benutzer',

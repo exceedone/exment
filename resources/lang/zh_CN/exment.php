@@ -4591,6 +4591,7 @@ IP 地址: :ip
             'menu' => '菜单',
             'template' => '模板',
             'cell_style_preset' => '显示预设',
+            'country_filter' => '按国家限制访问',
             'trash' => '回收站',
             'backup' => '备份',
             'loginuser' => '登录用户',
