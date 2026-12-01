@@ -321,6 +321,108 @@ class AccountInactivityTest extends FeatureTestBase
         $this->assertFalse(AccountSuspensions::isSuspended($user1));
     }
 
+    protected function leaveColumn(): void
+    {
+        $userTable = \Exceedone\Exment\Model\CustomTable::getEloquent(\Exceedone\Exment\Enums\SystemTableName::USER);
+        $column = new \Exceedone\Exment\Model\CustomColumn();
+        $column->forceFill(['suuid' => short_uuid(), 'custom_table_id' => $userTable->id, 'column_name' => 'leave_date', 'column_view_name' => 'Leaving date',
+            'column_type' => \Exceedone\Exment\Enums\ColumnType::DATE, 'options' => []])->save();
+        System::clearCache();
+    }
+
+    protected function leaveOn(LoginUser $login, string $date): void
+    {
+        \DB::table(getDBTableName(\Exceedone\Exment\Enums\SystemTableName::USER))->where('id', $login->base_user_id)->update(['value->leave_date' => $date]);
+    }
+
+    public function testTheLeavingDayItselfIsNotPastAnyFormOfDate(): void
+    {
+        $this->leaveColumn();
+        $user = $this->user1();
+        AccountInactivity::save(['leave_column' => 'leave_date', 'leave_action' => 'list']);
+        System::clearCache();
+        // the leaving day: not yet; the day after: past
+        $this->leaveOn($user, Carbon::today()->toDateString());
+        $this->assertArrayNotHasKey(intval($user->base_user_id), AccountInactivity::leavers());
+        $this->assertArrayHasKey(intval($user->base_user_id), AccountInactivity::leavers(Carbon::tomorrow()));
+        // a date written with slashes is a date too
+        $this->leaveOn($user, Carbon::now()->subDays(3)->format('Y/m/d'));
+        $this->assertSame(Carbon::now()->subDays(3)->toDateString(), AccountInactivity::leavers()[intval($user->base_user_id)] ?? null);
+    }
+
+    public function testTooManyAtOnceNobodyIsStoppedAndStoppingIsConfirmed(): void
+    {
+        $this->leaveColumn();
+        // everyone past the date (a wrong column): more than the limit of a night
+        foreach (LoginUser::query()->get() as $login) {
+            $this->leaveOn($login, Carbon::now()->subDays(10)->toDateString());
+        }
+        $count = count(AccountInactivity::leavers(null, 'leave_date'));
+        $this->assertGreaterThan(AccountInactivity::leaveLimit(), $count);
+
+        // turning on "stop": asked first, with the number; saved when it is confirmed
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $form = ['warn_days' => 90, 'stop_days' => 30, 'leave_column' => 'leave_date', 'leave_action' => 'stop'];
+        $this->post(admin_url('account_inactivity/settings'), $form)->assertRedirect()->assertSessionHas('account_inactivity_confirm', $count);
+        $this->assertNotSame('stop', AccountInactivity::settings()['leave_action']);
+        $this->post(admin_url('account_inactivity/settings'), $form + ['confirm_stop' => strval($count)])->assertRedirect();
+        System::clearCache();
+        $this->assertSame('stop', AccountInactivity::settings()['leave_action']);
+        $this->flushHeaders();
+
+        // the night: too many, nobody stopped
+        $this->assertSame(0, AccountInactivity::run()['left']);
+        $this->assertSame(0, LoginUser::query()->whereNotNull('suspended_at')->count());
+    }
+
+    public function testTheLeavingDate(): void
+    {
+        // a date column of the users: the leaving date
+        $userTable = \Exceedone\Exment\Model\CustomTable::getEloquent(\Exceedone\Exment\Enums\SystemTableName::USER);
+        $column = new \Exceedone\Exment\Model\CustomColumn();
+        $column->forceFill(['suuid' => short_uuid(), 'custom_table_id' => $userTable->id, 'column_name' => 'leave_date', 'column_view_name' => 'Leaving date',
+            'column_type' => \Exceedone\Exment\Enums\ColumnType::DATE, 'options' => []])->save();
+        System::clearCache();
+        $this->assertArrayHasKey('leave_date', AccountInactivity::dateColumns());
+        $user = $this->user1();
+        \DB::table(getDBTableName(\Exceedone\Exment\Enums\SystemTableName::USER))->where('id', $user->base_user_id)
+            ->update(['value->leave_date' => Carbon::yesterday()->toDateString()]);
+        $other = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        \DB::table(getDBTableName(\Exceedone\Exment\Enums\SystemTableName::USER))->where('id', $other->base_user_id)
+            ->update(['value->leave_date' => Carbon::tomorrow()->toDateString()]);
+
+        // listed: shown, not stopped
+        AccountInactivity::save(['leave_column' => 'leave_date', 'leave_action' => 'list']);
+        System::clearCache();
+        $leavers = AccountInactivity::leavers();
+        $this->assertArrayHasKey(intval($user->base_user_id), $leavers);
+        $this->assertArrayNotHasKey(intval($other->base_user_id), $leavers);
+        $this->assertSame(0, AccountInactivity::run()['left']);
+        $this->assertFalse(AccountSuspensions::isSuspended($user->refresh()));
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->get(admin_url('account_inactivity'))->assertOk()->assertSee('data-account-leaver="' . $user->base_user_id . '"', false);
+        $this->flushHeaders();
+
+        // stopped by the night, with the reason; not listed any more
+        AccountInactivity::save(['leave_action' => 'stop']);
+        System::clearCache();
+        $this->assertSame(1, AccountInactivity::run()['left']);
+        $this->assertTrue(AccountSuspensions::isSuspended($user->refresh()));
+        $this->assertStringContainsString(Carbon::yesterday()->toDateString(), strval($user->suspended_reason));
+        $this->assertNull($user->suspended_by);
+        $this->assertSame([], AccountInactivity::leavers());
+
+        // the last system administrator: never, even past the date
+        $admin = $this->admin();
+        System::system_admin_users([intval($admin->base_user_id)]);
+        \DB::table(getDBTableName(\Exceedone\Exment\Enums\SystemTableName::USER))->where('id', $admin->base_user_id)
+            ->update(['value->leave_date' => Carbon::yesterday()->toDateString()]);
+        System::clearCache();
+        System::clearRequestSession();
+        AccountInactivity::run();
+        $this->assertFalse(AccountSuspensions::isSuspended($admin->refresh()));
+    }
+
     public function testThePageAndOffAtFirst(): void
     {
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
@@ -331,7 +433,7 @@ class AccountInactivityTest extends FeatureTestBase
 
         $this->turn(false);
         $this->get(admin_url('account_inactivity'))->assertNotFound();
-        $this->assertSame(['warned' => 0, 'suspended' => 0, 'back' => 0], AccountInactivity::run(Carbon::now()->addDays(400)));
+        $this->assertSame(['warned' => 0, 'suspended' => 0, 'back' => 0, 'left' => 0], AccountInactivity::run(Carbon::now()->addDays(400)));
         // the gate still holds a stopped account while the feature is off
         $this->assertFalse(AccountGate::mayEnter($this->user1()));
     }

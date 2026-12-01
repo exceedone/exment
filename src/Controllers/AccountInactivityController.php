@@ -45,13 +45,19 @@ class AccountInactivityController extends AdminControllerBase
             $query->whereNotNull('suspended_at')->orWhereNotNull('inactivity_warned_at');
         })->orderByDesc('suspended_at')->orderByDesc('inactivity_warned_at')->limit(500)->get()->unique('base_user_id');
         $logs = AccountStatusLog::query()->orderByDesc('id')->limit(300)->get();
-        $ids = $logins->pluck('base_user_id')->merge($logs->pluck('base_user_id'))->merge($logs->pluck('by_user_id'))->merge(AccountInactivity::settings()['excluded_users'])->filter()->unique()->values();
+        $leavers = AccountInactivity::leavers();
+        $withoutOrganization = AccountInactivity::withoutOrganization();
+        $ids = $logins->pluck('base_user_id')->merge($logs->pluck('base_user_id'))->merge($logs->pluck('by_user_id'))->merge(AccountInactivity::settings()['excluded_users'])
+            ->merge(array_keys($leavers))->merge($withoutOrganization)->filter()->unique()->values();
         $users = getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->whereIn('id', $ids)->get()->keyBy('id');
         $content->row(view('exment::account_inactivity.index', [
             'settings' => AccountInactivity::settings(),
             'logins' => $logins,
             'logs' => $logs,
             'users' => $users,
+            'dateColumns' => AccountInactivity::dateColumns(),
+            'leavers' => $leavers,
+            'withoutOrganization' => $withoutOrganization,
         ]));
         return $content;
     }
@@ -63,6 +69,8 @@ class AccountInactivityController extends AdminControllerBase
             'warn_days' => 'required|integer|min:1|max:3650',
             'stop_days' => 'required|integer|min:0|max:3650',
             'excluded' => 'nullable|string|max:4000',
+            'leave_column' => 'nullable|string|max:100',
+            'leave_action' => 'nullable|in:' . implode(',', AccountInactivity::LEAVE_ACTIONS),
         ]);
         $excluded = [];
         foreach (preg_split('/[\r\n,]+/', strval($request->get('excluded', ''))) ?: [] as $text) {
@@ -71,12 +79,26 @@ class AccountInactivityController extends AdminControllerBase
                 $excluded[] = intval($login->base_user_id);
             }
         }
+        // stopping at the leaving dates, newly or with another column: the people stopped the next
+        // night are counted and shown first; saved when the count is confirmed
+        $before = AccountInactivity::settings();
+        $column = strval($request->get('leave_column', ''));
+        if ($request->get('leave_action') === 'stop' && $column !== ''
+            && ($before['leave_action'] !== 'stop' || $before['leave_column'] !== $column)) {
+            $count = count(AccountInactivity::leavers(null, $column));
+            if (strval($request->get('confirm_stop', '')) !== strval($count)) {
+                admin_toastr(exmtrans('account_inactivity.confirm_stop', ['count' => $count, 'max' => AccountInactivity::leaveLimit()]), 'warning');
+                return redirect()->to(admin_url('account_inactivity'))->withInput()->with('account_inactivity_confirm', $count);
+            }
+        }
         AccountInactivity::save([
             'warn_days' => $request->get('warn_days'),
             'stop_days' => $request->get('stop_days'),
             'exclude_admins' => boolval($request->get('exclude_admins', false)),
             'exclude_api' => boolval($request->get('exclude_api', false)),
             'excluded_users' => $excluded,
+            'leave_column' => $request->get('leave_column'),
+            'leave_action' => $request->get('leave_action'),
         ]);
         admin_toastr(exmtrans('common.message.success_execute'));
         return redirect()->to(admin_url('account_inactivity'));
