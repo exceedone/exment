@@ -52,14 +52,18 @@ class SiteThemeTest extends FeatureTestBase
     public function testStandardChangesNothing(): void
     {
         $this->useFeature(false);
-        $before = $this->frameOf('data/user');
+        $before = $this->viewFilesOf('data/user');
+        $footerBefore = $this->frameOf('data/user')['footer'];
 
         $this->useFeature(true);
         config(['exment.site_theme' => Theme::STANDARD]);
-        $after = $this->frameOf('data/user');
+        $after = $this->viewFilesOf('data/user');
 
         $this->assertSame([], Theme::applied(), 'standard puts no view in place');
-        $this->assertSame($before, $after, 'the header and the footer are the same as without the feature');
+        // the same files of the frame are used (the header is not compared as HTML: each render
+        // adds the buttons of the navbar again in one process)
+        $this->assertSame($before, $after);
+        $this->assertSame($footerBefore, $this->frameOf('data/user')['footer']);
     }
 
     public function testAThemeIsUsedOnTheSiteOnly(): void
@@ -136,6 +140,26 @@ class SiteThemeTest extends FeatureTestBase
             'header' => $clean(view('admin::partials.header')->render()),
             'footer' => $clean(view('admin::partials.footer')->render()),
         ];
+    }
+
+    /**
+     * The file of each view a theme may put in place, on a request of the path.
+     *
+     * @return array<string, string>
+     */
+    protected function viewFilesOf(string $path): array
+    {
+        $this->app->instance('request', Request::create(admin_url($path)));
+        System::clearRequestSession();
+        Theme::apply();
+        $files = [];
+        foreach (Theme::ALLOWED_VIEWS as $relative) {
+            $name = preg_replace('/\.blade\.php\z/', '', $relative);
+            $parts = explode('/', strval($name), 2);
+            $view = $parts[0] . '::' . str_replace('/', '.', $parts[1]);
+            $files[$view] = view()->exists($view) ? view()->getFinder()->find($view) : '';
+        }
+        return $files;
     }
 
     /**
