@@ -1562,6 +1562,7 @@ return [
             'button' => 'Button',
             'view' => 'View',
             'crud' => 'CRUD Page',
+            'theme' => 'Theme',
         ],
     ],
 

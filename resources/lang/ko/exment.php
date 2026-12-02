@@ -1517,6 +1517,7 @@ return [
             'button' => '버튼',
             'view' => '뷰',
             'crud' => 'CRUD 페이지',
+            'theme' => '테마',
         ],
     ],
     'plugincode' => [

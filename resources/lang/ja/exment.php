@@ -1562,6 +1562,7 @@ return [
             'button' => 'ボタン',
             'view' => 'ビュー',
             'crud' => 'CRUDページ',
+            'theme' => 'テーマ',
         ],
     ],
 

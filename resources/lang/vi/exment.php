@@ -1517,6 +1517,7 @@ return [
             'button' => 'Nút',
             'view' => 'Chế độ xem',
             'crud' => 'Trang CRUD',
+            'theme' => 'Giao diện',
         ],
     ],
     'plugincode' => [
