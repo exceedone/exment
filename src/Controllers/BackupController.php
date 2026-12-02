@@ -457,7 +457,8 @@ class BackupController extends AdminControllerBase
             return response()->json([
                 'result'  => false,
                 'run' => $run->uuid,
-                'message' => esc_html(exmtrans("backup.message.backup_error") . ' ' . $e->getMessage()),
+                // where its log is (the details: each table, its size, the error of mysqldump)
+                'message' => esc_html(exmtrans("backup.message.backup_error") . ' ' . $e->getMessage() . ' ' . exmtrans('backup.run.message.cli_log', ['path' => BackupRuns::logRelativePath($run)])),
             ]);
         } catch (BackupRestoreCheckException $e) {
             return response()->json([
