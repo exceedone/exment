@@ -13,6 +13,9 @@ use Exceedone\Exment\Services\Features;
  */
 class SiteMenu
 {
+    /** The folders of the menu Exment makes (system_template): never a place a person gave. */
+    public const EXMENT_FOLDERS = ['groupware', 'master', 'admin_data', 'admin_user', 'admin'];
+
     /** Whether the menu is split (the feature is on). */
     public static function enabled(): bool
     {
@@ -143,6 +146,12 @@ class SiteMenu
         if ($parentId === 0 || static::rowArea($row) !== AreaMap::ADMIN) {
             return null;
         }
+        // the folders Exment makes hold the settings and some tables together: not a place a
+        // person gave
+        $parent = \DB::table(config('admin.database.menu_table', 'admin_menu'))->where('id', $parentId)->first();
+        if (!is_null($parent) && in_array(strval(((array) $parent)['menu_name'] ?? ''), static::EXMENT_FOLDERS, true)) {
+            return null;
+        }
         $siblings = \DB::table(config('admin.database.menu_table', 'admin_menu'))
             ->where('parent_id', $parentId)
             ->where('id', '<>', intval($row['id'] ?? 0))
@@ -189,6 +198,14 @@ class SiteMenu
         if (in_array($type, [\Exceedone\Exment\Enums\MenuType::TABLE, \Exceedone\Exment\Enums\MenuType::PLUGIN], true)) {
             return AreaMap::SITE;
         }
-        return static::areaOfItem(['uri' => strval($row['uri'] ?? '')]);
+        $uri = strval($row['uri'] ?? '');
+        if ($type === \Exceedone\Exment\Enums\MenuType::SYSTEM) {
+            // a system item has its address by its name
+            $definition = \Exceedone\Exment\Services\CoreExtensions::systemMenus()[strval($row['menu_name'] ?? '')] ?? null;
+            if (is_array($definition) && isset($definition['uri'])) {
+                $uri = strval($definition['uri']);
+            }
+        }
+        return static::areaOfItem(['uri' => $uri]);
     }
 }
