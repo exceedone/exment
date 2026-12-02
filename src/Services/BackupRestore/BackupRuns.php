@@ -724,6 +724,70 @@ class BackupRuns
         return $count;
     }
 
+    /**
+     * The table of the runs is there. A restore of a backup whose migrations table says it was
+     * made, without the table, left a site without it: the backup page still opens (from the
+     * status files), and tells to run the migrations.
+     */
+    public static function tableReady(): bool
+    {
+        try {
+            return \Schema::hasTable(BackupRun::TABLE);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * A run read from its status file (the table of the runs is not there): not saved.
+     */
+    public static function fromStatusFile(string $uuid): ?BackupRun
+    {
+        $data = static::readStatusFile($uuid);
+        if (!isset($data)) {
+            return null;
+        }
+        $run = new BackupRun();
+        $run->forceFill([
+            'uuid' => $uuid,
+            'kind' => strval($data['kind'] ?? BackupRun::KIND_RESTORE),
+            'triggered_by' => strval($data['triggered_by'] ?? BackupRun::TRIGGER_SCREEN),
+            'status' => strval($data['status'] ?? BackupRun::STATUS_STALLED),
+            'stage' => $data['stage'] ?? null,
+            'progress' => intval($data['progress'] ?? 0),
+            'stage_done' => intval($data['stage_done'] ?? 0),
+            'stage_total' => intval($data['stage_total'] ?? 0),
+            'stages' => array_values(array_filter((array)($data['stages'] ?? []), fn ($row) => is_array($row) && isset($row['started_at']))),
+            'file_name' => $data['file_name'] ?? null,
+            'file_size' => $data['file_size'] ?? null,
+            'warnings' => intval($data['warnings'] ?? 0),
+            'errors' => intval($data['errors'] ?? 0),
+            'message' => $data['message'] ?? null,
+            'started_at' => $data['started_at'] ?? null,
+            'finished_at' => $data['finished_at'] ?? null,
+        ]);
+        return $run;
+    }
+
+    /**
+     * The runs of the status files, the newest first (the table of the runs is not there).
+     *
+     * @return array<int, BackupRun>
+     */
+    public static function runsOfStatusFiles(int $limit = 50): array
+    {
+        $paths = glob(path_join(storage_path(static::LOG_DIR), '*.json')) ?: [];
+        usort($paths, fn ($a, $b) => intval(@filemtime($b)) <=> intval(@filemtime($a)));
+        $runs = [];
+        foreach (array_slice($paths, 0, $limit) as $path) {
+            $run = static::fromStatusFile(basename($path, '.json'));
+            if (isset($run)) {
+                $runs[] = $run;
+            }
+        }
+        return $runs;
+    }
+
     public static function staleMinutes(): int
     {
         return max(1, intval(config('exment.backup.stale_minutes', 30)));

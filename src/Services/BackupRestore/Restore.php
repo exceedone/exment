@@ -202,6 +202,9 @@ class Restore
             if (!$this->migrateToCurrentSchema()) {
                 $progress->error('migrate failed after the database was restored: the schema is still at the version of the backup');
                 $result = -1;
+            } elseif (!$this->checkTables($progress)) {
+                // the tables of Exment are not all there: the site cannot be used as it is
+                $result = -1;
             } else {
                 // the tables made for an older backup: their index columns, as the settings say
                 $this->makeIndexColumns($progress);
@@ -420,6 +423,41 @@ class Restore
             \Log::error('Restore: migrate threw after restoring the database. The schema is still at the version of the backup.', [
                 'exception' => $e->getMessage(),
             ]);
+            return false;
+        }
+    }
+
+    /**
+     * After migrate: the tables of Exment's migrations are all there. A migration recorded as run
+     * whose tables are missing (the backup had its record, not its table) is run again; a table
+     * still missing after that is an error, with the tables named (SchemaCheck).
+     */
+    protected function checkTables(RunProgress $progress): bool
+    {
+        try {
+            $missing = SchemaCheck::missing();
+            if (count($missing) === 0) {
+                return true;
+            }
+            $forgotten = SchemaCheck::forget($missing);
+            $progress->info('tables missing although their migrations are recorded: the migrations run again', ['missing' => $missing, 'run again' => $forgotten]);
+            if (count($forgotten) > 0) {
+                $this->conversions++;
+                if (!$this->migrateToCurrentSchema()) {
+                    $progress->error('migrate failed after the database was restored: the schema is still at the version of the backup');
+                    return false;
+                }
+                $missing = SchemaCheck::missing();
+            }
+            if (count($missing) === 0) {
+                return true;
+            }
+            $tables = implode(', ', array_unique(array_merge(...array_values($missing))));
+            $progress->error(strval(exmtrans('backup.message.restore_tables_missing', ['tables' => $tables])));
+            \Log::error('Restore: tables of Exment missing after migrate.', ['missing' => $missing]);
+            return false;
+        } catch (\Throwable $e) {
+            $progress->error('the tables could not be checked after the database was restored: ' . $e->getMessage());
             return false;
         }
     }
