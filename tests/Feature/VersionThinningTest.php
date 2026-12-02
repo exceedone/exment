@@ -194,7 +194,7 @@ class VersionThinningTest extends FeatureTestBase
         // off at first: no page, the night does nothing
         $this->turn(false);
         $this->get(admin_url('version_thinning'))->assertNotFound();
-        $this->artisan('exment:version-thin', ['action' => 'schedule'])->assertExitCode(0);
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:version-thin', ['action' => 'schedule']));
         $this->assertSame(0, VersionThinning::trash()['count']);
     }
 }

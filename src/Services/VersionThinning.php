@@ -121,12 +121,16 @@ class VersionThinning
      * Which versions of one attachment the policy removes.
      *
      * @param array<int, array{id: int, created_at: Carbon|string|null, keep?: bool}> $versions the older versions, the newest first
-     * @param array{mode: string, count: int, days: int, max: int} $settings
+     * @param array<string, mixed> $settings mode, count, days, max (as settings())
      * @return array<int, int> the ids to remove
      */
     public static function plan(array $versions, array $settings, ?Carbon $now = null): array
     {
         $now = $now ?? Carbon::now();
+        $mode = strval($settings['mode'] ?? static::DEFAULTS['mode']);
+        $count = intval($settings['count'] ?? static::DEFAULTS['count']);
+        $days = intval($settings['days'] ?? static::DEFAULTS['days']);
+        $max = intval($settings['max'] ?? static::DEFAULTS['max']);
         $kept = [];
         $remove = [];
         $seen = [];
@@ -139,12 +143,12 @@ class VersionThinning
                 continue;
             }
             $keep = true;
-            switch ($settings['mode']) {
+            switch ($mode) {
                 case 'count':
-                    $keep = count($kept) < $settings['count'];
+                    $keep = count($kept) < $count;
                     break;
                 case 'days':
-                    $keep = $settings['days'] === 0 || $at->greaterThanOrEqualTo($now->copy()->subDays($settings['days']));
+                    $keep = $days === 0 || $at->greaterThanOrEqualTo($now->copy()->subDays($days));
                     break;
                 default:
                     $age = max(0, $now->getTimestamp() - $at->getTimestamp());
@@ -168,7 +172,7 @@ class VersionThinning
             }
         }
         // at most "max": the oldest of those not fixed go
-        $over = count($kept) - $settings['max'];
+        $over = count($kept) - $max;
         for ($i = count($kept) - 1; $i >= 0 && $over > 0; $i--) {
             if (!$kept[$i]['fixed']) {
                 $remove[] = $kept[$i]['id'];
