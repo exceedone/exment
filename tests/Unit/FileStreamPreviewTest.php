@@ -60,6 +60,9 @@ class FileStreamPreviewTest extends UnitTestBase
         $disk->shouldReceive('size')->andReturn($size);
         $disk->shouldReceive('readStream')->andReturnUsing(function () {
             $stream = fopen('php://memory', 'r+');
+            if ($stream === false) {
+                throw new \RuntimeException('php://memory');
+            }
             fwrite($stream, '# title');
             rewind($stream);
             return $stream;

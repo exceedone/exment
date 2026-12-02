@@ -259,27 +259,6 @@ class FileController extends AdminControllerBase
     }
 
     /**
-     * Create response sending the file without reading it into memory.
-     *
-     * Reading the whole file into a string needs as much memory as the file size, so a large
-     * file breaks the memory_limit of php.ini.
-     *
-     * A file of a local disk is sent as a BinaryFileResponse, which handles the "Range" header,
-     * so a download cut in the middle is resumed instead of started again. It is also the
-     * response the web server can take over through X-Sendfile / X-Accel-Redirect, once
-     * BinaryFileResponse::trustXSendfileTypeHeader() is called by the application.
-     *
-     * A file of a disk able to sign urls is fetched by the client from the storage itself, so
-     * php does not spend a worker on sending the bytes.
-     *
-     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
-     * @param string $path path of the file in the disk
-     * @param string|false $type mime type
-     * @param string $name url encoded file name
-     * @param string $disposition "inline" or "attachment"
-     * @return \Symfony\Component\HttpFoundation\Response
-     */
-    /**
      * Whether a file of a disk that signs urls is sent by php instead (?stream=1): a page that
      * reads the file with JavaScript (fetch), e.g. the preview of an attachment. The storage is
      * another site, and it does not let a page of this site read it (CORS), so the redirect
@@ -301,6 +280,27 @@ class FileController extends AdminControllerBase
         }
     }
 
+    /**
+     * Create response sending the file without reading it into memory.
+     *
+     * Reading the whole file into a string needs as much memory as the file size, so a large
+     * file breaks the memory_limit of php.ini.
+     *
+     * A file of a local disk is sent as a BinaryFileResponse, which handles the "Range" header,
+     * so a download cut in the middle is resumed instead of started again. It is also the
+     * response the web server can take over through X-Sendfile / X-Accel-Redirect, once
+     * BinaryFileResponse::trustXSendfileTypeHeader() is called by the application.
+     *
+     * A file of a disk able to sign urls is fetched by the client from the storage itself, so
+     * php does not spend a worker on sending the bytes.
+     *
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     * @param string $path path of the file in the disk
+     * @param string|false $type mime type
+     * @param string $name url encoded file name
+     * @param string $disposition "inline" or "attachment"
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
     protected static function responseStream($disk, string $path, $type, string $name, string $disposition)
     {
         $headers = [
