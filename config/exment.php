@@ -265,6 +265,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | File stream max bytes
+    |--------------------------------------------------------------------------
+    |
+    | A file of a cloud storage asked with ?stream=1 (a page that reads it with JavaScript, e.g.
+    | the preview of an attachment) is sent through the server up to this size, because the
+    | storage does not let the page read it (CORS). A larger one is sent from the storage.
+    | 0: never.
+    |
+    */
+    'file_stream_max_bytes' => env('EXMENT_FILE_STREAM_MAX_BYTES', 20 * 1024 * 1024),
+
+    /*
+    |--------------------------------------------------------------------------
     | password rule
     |--------------------------------------------------------------------------
     |
