@@ -117,10 +117,78 @@ class SiteMenu
      */
     public static function areaOfItem(array $item): string
     {
+        // the place a person gave it (an item of the settings put in a folder of every day)
+        $kept = strval($item['site_area'] ?? '');
+        if (in_array($kept, [AreaMap::ADMIN, AreaMap::SITE], true)) {
+            return $kept;
+        }
         $uri = strval($item['uri'] ?? '');
         if ($uri === '' || preg_match('/\A[a-z][a-z0-9+.-]*:\/\//i', $uri)) {
             return AreaMap::SITE;
         }
         return AreaMap::areaOfPath($uri) === AreaMap::ADMIN ? AreaMap::ADMIN : AreaMap::SITE;
+    }
+
+    // The place a person gave an item ------------------------------------------------------
+
+    /**
+     * The mark to keep on a menu row put under $parentId: "site" when it is an item of the
+     * settings in a folder of every day (a folder with an item of every day in it), else null
+     * (its address decides).
+     *
+     * @param array<string, mixed> $row a row of the menu table (menu_type, uri, id)
+     */
+    public static function markFor(array $row, int $parentId): ?string
+    {
+        if ($parentId === 0 || static::rowArea($row) !== AreaMap::ADMIN) {
+            return null;
+        }
+        $siblings = \DB::table(config('admin.database.menu_table', 'admin_menu'))
+            ->where('parent_id', $parentId)
+            ->where('id', '<>', intval($row['id'] ?? 0))
+            ->get();
+        foreach ($siblings as $sibling) {
+            $sibling = (array) $sibling;
+            if (strval($sibling['menu_type'] ?? '') === \Exceedone\Exment\Enums\MenuType::PARENT_NODE) {
+                continue;
+            }
+            if (static::rowArea($sibling) === AreaMap::SITE) {
+                return AreaMap::SITE;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Mark the items of the settings that are in a folder of every day now (the migration of
+     * the column; again when it is asked). Returns how many were marked.
+     */
+    public static function markHandPlaced(): int
+    {
+        $table = config('admin.database.menu_table', 'admin_menu');
+        $count = 0;
+        foreach (\DB::table($table)->where('parent_id', '<>', 0)->whereNull('site_area')->get() as $row) {
+            $row = (array) $row;
+            if (static::markFor($row, intval($row['parent_id'])) === AreaMap::SITE) {
+                \DB::table($table)->where('id', $row['id'])->update(['site_area' => AreaMap::SITE]);
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    /**
+     * The area of a row of the menu table by its address (a table's data and a plugin are of
+     * the site; a system item by its uri).
+     *
+     * @param array<string, mixed> $row
+     */
+    protected static function rowArea(array $row): string
+    {
+        $type = strval($row['menu_type'] ?? '');
+        if (in_array($type, [\Exceedone\Exment\Enums\MenuType::TABLE, \Exceedone\Exment\Enums\MenuType::PLUGIN], true)) {
+            return AreaMap::SITE;
+        }
+        return static::areaOfItem(['uri' => strval($row['uri'] ?? '')]);
     }
 }

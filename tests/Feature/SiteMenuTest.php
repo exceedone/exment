@@ -2,7 +2,9 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Enums\MenuType;
 use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\Menu;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Site\AreaMap;
@@ -100,6 +102,55 @@ class SiteMenuTest extends FeatureTestBase
         $this->assertCount(1, $site);
         $this->assertSame([['uri' => 'data/a']], $site[0]['children']);
         $this->assertCount(2, SiteMenu::filter($tree, AreaMap::ADMIN));
+    }
+
+    public function testAnItemOfTheSettingsPutInAFolderOfEveryDayStaysThere(): void
+    {
+        \DB::beginTransaction();
+        try {
+            // a folder of every day (a table's data in it), and an item of the settings put in it
+            $folder = Menu::create(['parent_id' => 0, 'order' => 900, 'title' => 'work', 'icon' => 'fa-folder', 'uri' => '', 'menu_type' => MenuType::PARENT_NODE, 'menu_name' => 'work_folder']);
+            $table = \Exceedone\Exment\Model\CustomTable::getEloquent('user');
+            Menu::create(['parent_id' => $folder->id, 'order' => 1, 'title' => 'users', 'icon' => 'fa-user', 'uri' => '', 'menu_type' => MenuType::TABLE, 'menu_name' => 'user_in_work', 'menu_target' => $table->id]);
+            $setting = Menu::create(['parent_id' => $folder->id, 'order' => 2, 'title' => 'tables', 'icon' => 'fa-table', 'uri' => 'table', 'menu_type' => MenuType::SYSTEM, 'menu_name' => 'table_in_work']);
+            $this->assertSame(AreaMap::SITE, $setting->fresh()->site_area, 'kept in the folder of every day');
+            $this->assertSame(AreaMap::SITE, SiteMenu::areaOfItem($setting->fresh()->toArray()));
+
+            // moved out to the top: its address decides again
+            $setting->parent_id = 0;
+            $setting->save();
+            $this->assertNull($setting->fresh()->site_area);
+            $this->assertSame(AreaMap::ADMIN, SiteMenu::areaOfItem($setting->fresh()->toArray()));
+
+            // a folder of settings only: no mark
+            $settingsFolder = Menu::create(['parent_id' => 0, 'order' => 901, 'title' => 'settings', 'icon' => 'fa-folder', 'uri' => '', 'menu_type' => MenuType::PARENT_NODE, 'menu_name' => 'settings_folder']);
+            Menu::create(['parent_id' => $settingsFolder->id, 'order' => 1, 'title' => 'system', 'icon' => 'fa-cogs', 'uri' => 'system', 'menu_type' => MenuType::SYSTEM, 'menu_name' => 'system_in_settings']);
+            $setting->parent_id = $settingsFolder->id;
+            $setting->save();
+            $this->assertNull($setting->fresh()->site_area);
+        } finally {
+            \DB::rollBack();
+        }
+    }
+
+    public function testTheItemsPutBeforeAreMarkedByTheMigration(): void
+    {
+        \DB::beginTransaction();
+        try {
+            $folder = Menu::create(['parent_id' => 0, 'order' => 900, 'title' => 'work', 'icon' => 'fa-folder', 'uri' => '', 'menu_type' => MenuType::PARENT_NODE, 'menu_name' => 'work_folder2']);
+            $table = \Exceedone\Exment\Model\CustomTable::getEloquent('user');
+            Menu::create(['parent_id' => $folder->id, 'order' => 1, 'title' => 'users', 'icon' => 'fa-user', 'uri' => '', 'menu_type' => MenuType::TABLE, 'menu_name' => 'user_in_work2', 'menu_target' => $table->id]);
+            $setting = Menu::create(['parent_id' => $folder->id, 'order' => 2, 'title' => 'plugins', 'icon' => 'fa-plug', 'uri' => 'plugin', 'menu_type' => MenuType::SYSTEM, 'menu_name' => 'plugin_in_work']);
+            // as before the column: no mark yet
+            \DB::table($setting->getTable())->where('id', $setting->id)->update(['site_area' => null]);
+
+            $this->assertGreaterThanOrEqual(1, SiteMenu::markHandPlaced());
+            $this->assertSame(AreaMap::SITE, $setting->fresh()->site_area);
+            // the menus of the settings at their places are not marked
+            $this->assertSame(0, \DB::table($setting->getTable())->where('menu_name', 'table')->whereNotNull('site_area')->count());
+        } finally {
+            \DB::rollBack();
+        }
     }
 
     protected function useFeature(bool $enabled): void

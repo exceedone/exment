@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
  * @property mixed $menu_name
  * @property mixed $menu_type
  * @property mixed $parent_id
+ * @property string|null $site_area
  * @property mixed $title
  * @property mixed $uri
  *
@@ -628,6 +629,15 @@ class Menu extends AdminMenu implements Interfaces\TemplateImporterInterface
     protected static function boot()
     {
         static::treeBoot();
+
+        // the site design (ISS03011): an item of the settings put in a folder of every day keeps
+        // that place in the split menu; moved out of it, its address decides again
+        static::saving(function ($model) {
+            if (($model->isDirty('parent_id') || !$model->exists)
+                && \Illuminate\Support\Facades\Schema::hasColumn($model->getTable(), 'site_area')) {
+                $model->site_area = \Exceedone\Exment\Services\Site\SiteMenu::markFor($model->getAttributes(), intval($model->parent_id));
+            }
+        });
 
         // the rows of the menu, when a site caches them (MenuVisibility::cacheRowsWith())
         static::saved(function ($model) {
