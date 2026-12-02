@@ -32,6 +32,7 @@
                     </td>
                     <td>{{ $theme['parent'] ?? '-' }}</td>
                     <td class="text-right">
+                        <a class="btn btn-sm btn-default" href="{{ admin_urls('appearance', 'child', $theme['name']) }}" title="{{ exmtrans('appearance.theme.child_help') }}"><i class="fa fa-download"></i> {{ exmtrans('appearance.theme.child') }}</a>
                         @if($theme['name'] === $active)
                             <span class="label label-success">{{ exmtrans('appearance.theme.in_use') }}</span>
                         @elseif(!isset($forced) && count($theme['problems']) === 0)
