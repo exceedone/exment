@@ -80,6 +80,53 @@ class BackupRunScreenTest extends FeatureTestBase
         $progress->releaseLock();
     }
 
+    public function testThePageTellsWhetherTheLastBackupWasWrittenToTheEnd(): void
+    {
+        BackupRun::query()->delete();
+        BackupRuns::ensureLogDirectory();
+
+        // no backup yet: nothing is shown
+        $this->assertNull(BackupRuns::lastBackupCheck());
+        $this->get(admin_url('backup'))->assertOk()->assertDontSee('id="backup-last"', false);
+
+        // a backup of before 7.3.2: no line of the dumps, not checked
+        $old = $this->finishedRun();
+        file_put_contents(BackupRuns::logFullPath($old), "[INFO] table {\"table\":\"a\",\"bytes\":10}
+");
+        $check = BackupRuns::lastBackupCheck();
+        $this->assertFalse($check['checked']);
+        $page = $this->get(admin_url('backup'))->assertOk();
+        $page->assertSee('data-state="not_checked"', false);
+        $page->assertSee(exmtrans('backup.run.screen.last.not_checked'));
+
+        // every dump written to the end
+        $good = $this->finishedRun();
+        file_put_contents(BackupRuns::logFullPath($good), str_repeat("[INFO] table {\"table\":\"a\",\"bytes\":10,\"dump_completed\":true}
+", 3));
+        $check = BackupRuns::lastBackupCheck();
+        $this->assertSame($good->id, $check['run']->id);
+        $this->assertSame([true, 3, 0], [$check['checked'], $check['completed'], $check['incomplete']]);
+        $page = $this->get(admin_url('backup'))->assertOk();
+        $page->assertSee('data-state="complete"', false);
+        $page->assertSee(exmtrans('backup.run.screen.last.complete', ['count' => 3]));
+        $page->assertSee(admin_urls('backup', 'runs', $good->uuid, 'log'), false);
+
+        // a dump not written to the end
+        $bad = $this->finishedRun(BackupRun::STATUS_FAILED);
+        file_put_contents(BackupRuns::logFullPath($bad), "[INFO] table {\"dump_completed\":true}
+[INFO] table {\"dump_completed\":false}
+");
+        $page = $this->get(admin_url('backup'))->assertOk();
+        $page->assertSee('data-state="incomplete"', false);
+        $page->assertSee(exmtrans('backup.run.screen.last.incomplete', ['count' => 1]));
+
+        // a restore is not a backup
+        $restore = $this->finishedRun();
+        $restore->kind = BackupRun::KIND_RESTORE;
+        $restore->save();
+        $this->assertSame($bad->id, BackupRuns::lastBackupCheck()['run']->id);
+    }
+
     public function testTheStatusIsPolledAsJson(): void
     {
         $run = BackupRuns::start(BackupRun::KIND_BACKUP, BackupRun::TRIGGER_SCREEN);
