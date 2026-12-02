@@ -1578,6 +1578,7 @@ return [
             'backup_error' => 'Sao lưu thất bại.',
             'dump_failed' => 'Việc xuất cơ sở dữ liệu chưa hoàn tất (mã thoát :code). :detail',
             'dump_empty' => 'Việc xuất cơ sở dữ liệu không tạo ra tệp (:file).',
+            'dump_incomplete' => 'Bản dump cơ sở dữ liệu bị dừng giữa chừng (:file không kết thúc bằng "-- Dump completed"). Kết nối bị ngắt hoặc mysqldump đã dừng.',
             'zip_failed' => 'Tệp sao lưu chưa được tạo.',
             'tls_hint' => 'mysqldump/mysql và máy chủ cơ sở dữ liệu không thống nhất về TLS. Trước hết, hãy chỉ định CA của máy chủ cơ sở dữ liệu: đặt MYSQL_ATTR_SSL_CA trong .env (khi đó Exment tự động truyền --ssl-ca=/path/to/ca.pem cho mysqldump/mysql), hoặc thêm --ssl-ca=/path/to/ca.pem vào EXMENT_DB_DUMP_OPTIONS / EXMENT_DB_RESTORE_OPTIONS. Chỉ khi không còn cách nào khác, hãy tắt việc kiểm tra chứng chỉ máy chủ ở client: với client MariaDB, đặt ssl-verify-server-cert=0 trong [client] của my.cnf (hoặc --skip-ssl-verify-server-cert); với client MySQL, dùng --ssl-mode=REQUIRED. Khi đó sẽ không còn được bảo vệ khỏi tấn công xen giữa (man-in-the-middle).',
             'restore_nothing_restored' => 'Chưa khôi phục gì: cơ sở dữ liệu không thay đổi. :reason',

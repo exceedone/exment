@@ -1625,6 +1625,7 @@ return [
             'backup_error' => 'バックアップに失敗しました。',
             'dump_failed' => 'データベースのダンプが完了しませんでした（終了コード :code）。:detail',
             'dump_empty' => 'データベースのダンプのファイルができませんでした（:file）。',
+            'dump_incomplete' => 'データベースのダンプが途中で止まっています（:file に、最後の「-- Dump completed」がありません）。接続が切れたか、mysqldump が途中で止まりました。',
             'zip_failed' => 'バックアップのファイルができませんでした。',
             'tls_hint' => 'mysqldump・mysql とデータベースのサーバーで、TLS の設定が合っていません。まず、データベースのサーバーの CA を指定してください。.env の MYSQL_ATTR_SSL_CA に CA のファイルを書くと、Exment が mysqldump・mysql に --ssl-ca=/path/to/ca.pem を自動で渡します。EXMENT_DB_DUMP_OPTIONS・EXMENT_DB_RESTORE_OPTIONS に --ssl-ca=/path/to/ca.pem を加えることもできます。最後の手段としてだけ、クライアントでサーバーの証明書の検証をやめてください。MariaDB のクライアントなら my.cnf の [client] に ssl-verify-server-cert=0（または --skip-ssl-verify-server-cert）、MySQL のクライアントなら --ssl-mode=REQUIRED です。ただし、中間者攻撃を防げなくなります。',
             'restore_nothing_restored' => 'リストアはしていません。データベースは変わっていません。:reason',

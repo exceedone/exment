@@ -165,11 +165,13 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                 return escapeshellarg('--ignore-table=' . $database . '.' . $view);
             }, $this->getViewListing(strval($database)));
             $arguments[] = escapeshellarg($database);
-            $command = sprintf('%s -d %s', $command, implode(' ', $arguments));
+            $command = sprintf('%s --comments -d %s', $command, implode(' ', $arguments));
         } else {
             $file = sprintf('%s.sql', path_join($tempDir, $table));
-            $command = sprintf('%s -t %s %s', $command, escapeshellarg($database), escapeshellarg($table));
+            $command = sprintf('%s --comments -t %s %s', $command, escapeshellarg($database), escapeshellarg($table));
         }
+        // --comments (last, after the options of .env): mysqldump writes "-- Dump completed" at the
+        // end, which tells that the file was written to the end (assertDumped())
 
         // the command holds the password: it is never written to a log.
         // The errors of mysqldump (e.g. a TLS error of the connection) are kept to be told (assertDumped()).
@@ -195,6 +197,15 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         clearstatcache(true, $file);
         if (!is_file($file) || filesize($file) === 0) {
             throw new BackupFailedException(exmtrans('backup.message.dump_empty', [
+                'file' => basename($file),
+            ]));
+        }
+        // a dump that stopped part way although mysqldump ended with 0 (e.g. the connection was
+        // cut, or a mysqldump of a server that ends 0 on an error): its file has no "-- Dump
+        // completed" at the end. Before 7.2.9 such a file was kept, and the backup could not be
+        // restored (the tables after that place were not in it)
+        if (!static::isDefinitionComplete($file)) {
+            throw new BackupFailedException(exmtrans('backup.message.dump_incomplete', [
                 'file' => basename($file),
             ]));
         }

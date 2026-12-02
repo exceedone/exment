@@ -1625,6 +1625,7 @@ return [
             'backup_error' => 'Backup failed.',
             'dump_failed' => 'The database dump did not complete (exit code :code). :detail',
             'dump_empty' => 'The database dump wrote no file (:file).',
+            'dump_incomplete' => 'The database dump stopped part way (:file does not end with "-- Dump completed"). The connection was cut, or mysqldump stopped.',
             'zip_failed' => 'The backup file was not created.',
             'tls_hint' => 'mysqldump/mysql and the database server do not agree on TLS. First, give the CA of the database server: set MYSQL_ATTR_SSL_CA in .env (Exment then passes --ssl-ca=/path/to/ca.pem to mysqldump/mysql automatically), or add --ssl-ca=/path/to/ca.pem to EXMENT_DB_DUMP_OPTIONS / EXMENT_DB_RESTORE_OPTIONS. Only as a last resort, turn off the check of the server certificate in the client: for a MariaDB client, ssl-verify-server-cert=0 under [client] in my.cnf (or --skip-ssl-verify-server-cert); for a MySQL client, --ssl-mode=REQUIRED. This removes the protection against a man-in-the-middle.',
             'restore_nothing_restored' => 'Nothing was restored: the database was not changed. :reason',

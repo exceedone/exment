@@ -1578,6 +1578,7 @@ return [
             'backup_error' => '备份失败。',
             'dump_failed' => '数据库转储未完成（退出代码 :code）。:detail',
             'dump_empty' => '数据库转储未生成文件（:file）。',
+            'dump_incomplete' => '数据库转储中途停止（:file 末尾没有 "-- Dump completed"）。连接已断开或 mysqldump 已停止。',
             'zip_failed' => '未生成备份文件。',
             'tls_hint' => 'mysqldump/mysql 与数据库服务器的 TLS 设置不一致。请首先指定数据库服务器的 CA：在 .env 中设置 MYSQL_ATTR_SSL_CA（Exment 会自动向 mysqldump/mysql 传递 --ssl-ca=/path/to/ca.pem），或在 EXMENT_DB_DUMP_OPTIONS / EXMENT_DB_RESTORE_OPTIONS 中添加 --ssl-ca=/path/to/ca.pem。仅在万不得已时，才在客户端关闭服务器证书验证：MariaDB 客户端在 my.cnf 的 [client] 中设置 ssl-verify-server-cert=0（或使用 --skip-ssl-verify-server-cert）；MySQL 客户端使用 --ssl-mode=REQUIRED。这样将无法防御中间人攻击。',
             'restore_nothing_restored' => '未进行还原：数据库没有变更。:reason',
