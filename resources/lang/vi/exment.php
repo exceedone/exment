@@ -6686,6 +6686,15 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'help_new' => 'Chỉ mới thử: chưa gửi gì. Hãy kiểm tra rồi nhấn "Gửi".',
             'help_again' => 'Đã gửi hoặc đã nhập trước đó: gửi sẽ cập nhật bản ghi trong dịch vụ (không tạo mới).',
             'send' => 'Gửi',
+            'field' => 'Trường',
+            'before' => 'Đã gửi lần trước',
+            'after' => 'Lần này',
+            'log_fields' => ':kind: :fields',
+            'state' => [
+                'added' => 'Mới',
+                'changed' => 'Thay đổi',
+                'same' => 'Giống',
+            ],
             'kind' => [
                 'created' => 'Tạo mới',
                 'updated' => 'Cập nhật bản ghi trong dịch vụ',

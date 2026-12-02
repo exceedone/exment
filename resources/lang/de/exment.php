@@ -6686,6 +6686,15 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'help_new' => 'Nur getestet: Noch nichts gesendet. Prüfen Sie es und drücken Sie „Senden“.',
             'help_again' => 'Bereits gesendet oder gelesen: Senden aktualisiert ihn im Dienst (es wird nicht neu angelegt).',
             'send' => 'Senden',
+            'field' => 'Feld',
+            'before' => 'Zuletzt gesendet',
+            'after' => 'Jetzt',
+            'log_fields' => ':kind: :fields',
+            'state' => [
+                'added' => 'Neu',
+                'changed' => 'Geändert',
+                'same' => 'Gleich',
+            ],
             'kind' => [
                 'created' => 'Wird neu angelegt',
                 'updated' => 'Aktualisiert den Eintrag im Dienst',

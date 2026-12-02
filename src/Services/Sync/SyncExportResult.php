@@ -31,4 +31,13 @@ class SyncExportResult
             $this->kind = static::SKIPPED;
         }
     }
+
+    /**
+     * The fields compared with what was sent last (set by the engine, SyncExport::changes()):
+     * field, column, before, after, state (added, changed, same). The values of secret columns are
+     * masked.
+     *
+     * @var array<int, array{field: string, column: string, before: ?string, after: string, state: string}>
+     */
+    public array $changes = [];
 }
