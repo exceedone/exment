@@ -225,7 +225,8 @@ class Theme
 
     /**
      * The style of the variables of the theme, after modern.css ('' when there are none). The
-     * selector is stronger than the accents of the skins (.skin-red etc. on <body>).
+     * selector is stronger than the accents of the skins (.skin-red etc. on <body>), and leaves the
+     * dark mode (body.exm-dark) its own values.
      */
     public static function variablesCss(): string
     {
@@ -237,7 +238,7 @@ class Theme
         foreach ($values as $name => $value) {
             $lines[] = '  ' . $name . ': ' . $value . ';';
         }
-        return ":root, :root body {\n" . implode("\n", $lines) . "\n}";
+        return ":root, :root body:not(.exm-dark) {\n" . implode("\n", $lines) . "\n}";
     }
 
     /** @var array<string, array<int, string>>|null the folders of the namespaces before a theme */

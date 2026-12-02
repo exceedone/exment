@@ -145,7 +145,7 @@ class SiteThemeTest extends FeatureTestBase
         $this->onPath('data/user');
         $this->assertSame(['--exm-ui-accent' => '#0f766e', '--exm-ui-radius-md' => '4px', '--exm-ui-font' => '"Noto Sans JP", sans-serif'], Theme::variables());
         $css = Theme::variablesCss();
-        $this->assertStringStartsWith(':root, :root body {', $css);
+        $this->assertStringStartsWith(':root, :root body:not(.exm-dark) {', $css);
         $this->assertStringContainsString('--exm-ui-accent: #0f766e;', $css);
         $this->assertStringNotContainsString('display', $css);
         $this->assertStringNotContainsString('script', $css);
