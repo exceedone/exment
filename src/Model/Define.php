@@ -61,6 +61,10 @@ class Define
         'site_skin' => ['config' => 'admin.skin', 'group' => 'initialize'],
         'site_layout' => ['default' => 'layout_default', 'group' => 'initialize'],
         'ui_design' => ['default' => 'modern', 'group' => 'initialize'],
+        // the keys of the encrypted columns (ISS03002): when a copy was made (exment:data-key export), and
+        // who said a copy is kept apart when a column was encrypted first
+        'data_key_backup_at' => ['type' => 'datetime'],
+        'data_key_backup_confirmed' => ['type' => 'json', 'default' => []],
 
         'api_available' => ['type' => 'boolean', 'config' => 'exment.api', 'group' => 'initialize'],
         'outside_api' => ['type' => 'boolean', 'group' => 'initialize', 'default' => true],
