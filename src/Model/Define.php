@@ -63,6 +63,10 @@ class Define
         'ui_design' => ['default' => 'modern', 'group' => 'initialize'],
         // the theme of the site (ISS03011, Appearance); EXMENT_SITE_THEME wins over it
         'site_theme' => ['default' => null],
+        // the keys of the encrypted columns (ISS03002): when a copy was made (exment:data-key export), and
+        // who said a copy is kept apart when a column was encrypted first
+        'data_key_backup_at' => ['type' => 'datetime'],
+        'data_key_backup_confirmed' => ['type' => 'json', 'default' => []],
 
         'api_available' => ['type' => 'boolean', 'config' => 'exment.api', 'group' => 'initialize'],
         // requests per minute of the API, when .env has no EXMENT_API_MAX_RATE_LIMIT (ApiRateRaises::base)

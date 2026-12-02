@@ -30,6 +30,7 @@ class SecurityCheck
         WebhookSecurity::class,
         DataKeySecurity::class,
         ServerSecretsSecurity::class,
+        DataKeyBackupSecurity::class,
         QueueWorkerSecurity::class,
         VersionSecurity::class,
         // the logs and personal data (ISS02839)
