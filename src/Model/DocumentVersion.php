@@ -14,16 +14,19 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $document_name
  * @property int|null $created_user_id
  * @property \Carbon\Carbon|null $created_at
+ * @property bool $keep never removed by the thinning (ISS02982)
+ * @property \Carbon\Carbon|string|null $trashed_at put in the trash by the thinning (ISS02982)
  */
 class DocumentVersion extends Model
 {
     protected $table = 'document_versions';
 
-    protected $fillable = ['document_id', 'version_no', 'file_uuid', 'document_name', 'created_user_id'];
+    protected $fillable = ['document_id', 'version_no', 'file_uuid', 'document_name', 'created_user_id', 'keep'];
 
     protected $casts = [
         'document_id' => 'integer',
         'version_no' => 'integer',
         'created_user_id' => 'integer',
+        'keep' => 'boolean',
     ];
 }

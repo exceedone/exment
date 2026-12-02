@@ -384,6 +384,11 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('account_inactivity/settings', 'AccountInactivityController@settings');
             $router->post('account_inactivity/suspend', 'AccountInactivityController@suspend');
             $router->post('account_inactivity/{id}/restore', 'AccountInactivityController@restore');
+            // the thinning of the older versions of the attachments (ISS02982)
+            $router->get('version_thinning', 'VersionThinningController@index');
+            $router->post('version_thinning/settings', 'VersionThinningController@settings');
+            $router->post('version_thinning/run', 'VersionThinningController@run');
+            $router->post('version_thinning/restore', 'VersionThinningController@restore');
             $router->post('guests/invite', 'GuestController@invite');
             $router->post('guests/rules', 'GuestController@rules');
             $router->post('guests/invitations/{id}/revoke', 'GuestController@revoke');
@@ -685,6 +690,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->post("data/{tableKey}/{id}/fileupload", 'CustomValueController@fileupload');
             $router->post("data/{tableKey}/{id}/documents/{documentId}/replace", 'CustomValueController@documentReplace');
             $router->get("data/{tableKey}/{id}/documents/{documentId}/versions", 'CustomValueController@documentVersions');
+            $router->post("data/{tableKey}/{id}/documents/{documentId}/versions/{versionId}/keep", 'CustomValueController@documentVersionKeep')->where('versionId', '[0-9]+');
             $router->post("data/{tableKey}/{id}/addcomment", 'CustomValueController@addComment');
             $router->post("data/{tableKey}/{id}/previewcomment", 'CustomValueController@previewComment');
             $router->post("data/{tableKey}/{id}/commentimage", 'CustomValueController@uploadCommentImage');

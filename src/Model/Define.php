@@ -124,6 +124,9 @@ class Define
         'account_inactivity_ran' => ['type' => 'string', 'default' => null],
         // the periodic review of the permissions (ISS00151): Services\AccessReviews::settings
         'access_review' => ['type' => 'json', 'default' => []],
+        // the thinning of the older versions of the attachments (ISS02982): Services\VersionThinning::settings, and the record of the nights
+        'version_thinning' => ['type' => 'json', 'default' => []],
+        'version_thinning_log' => ['type' => 'json', 'default' => []],
         // the menu before "Arrange in the standard order" (Services\MenuArranger), for undoing it
         'menu_arrange_backup' => ['type' => 'json', 'default' => []],
         // maintenance mode of the site (Services\MaintenanceMode)
@@ -546,6 +549,11 @@ class Define
             'uri' => 'account_inactivity',
             'icon' => 'fa-user-times',
         ],
+        // the thinning of the older versions of the attachments (ISS02982)
+        'version_thinning' => [
+            'uri' => 'version_thinning',
+            'icon' => 'fa-scissors',
+        ],
         // the periodic review of the permissions (ISS00151)
         'access_reviews' => [
             'uri' => 'access_reviews',
@@ -837,6 +845,7 @@ class Define
         ['uri'=> 'sync', 'help_uri'=> 'sync'],
         ['uri'=> 'guests', 'help_uri'=> 'guest'],
         ['uri'=> 'account_inactivity', 'help_uri'=> 'account_inactivity'],
+        ['uri'=> 'version_thinning', 'help_uri'=> 'version_thinning'],
         ['uri'=> 'access_reviews', 'help_uri'=> 'access_review'],
         ['uri'=> 'log_management', 'help_uri'=> 'log_management'],
         ['uri'=> 'feature', 'help_uri'=> 'feature'],

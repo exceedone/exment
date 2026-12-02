@@ -1,0 +1,354 @@
+<?php
+
+namespace Exceedone\Exment\Services;
+
+use Carbon\Carbon;
+use Exceedone\Exment\Model\DocumentVersion;
+use Exceedone\Exment\Model\File as ExmentFile;
+use Exceedone\Exment\Model\System;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * The older versions of the attachments thinned out by themselves, to make the files smaller
+ * (ISS02982, stage 1), as "version history limits" of SharePoint. Off until the feature is used.
+ *
+ * - The policy (System "version_thinning"):
+ *   - auto (recommended): the newer, the more are kept: all of the last 30 days, one an hour up to
+ *     60 days, one a day up to 180 days, one a week before;
+ *   - count: the newest N;
+ *   - days: none older than N days (0: none is removed).
+ *   The newest older version, the versions marked "keep" and at most "max" versions are always
+ *   the rule: the newest and the marked ones are never removed, and no more than "max" are kept.
+ * - Every night, a part of them (at most "batch"): first to the trash (not seen in the list of the
+ *   versions, can be brought back), then deleted with their files after "trash_days".
+ * - A preview tells first how many versions and how many bytes would go.
+ * - Each night is recorded (System "version_thinning_log": when, the policy, how many, how much).
+ *
+ * The versions of the file server have their own list (file_node_versions): a later stage.
+ */
+class VersionThinning
+{
+    public const FEATURE = 'version_thinning';
+
+    public const MODES = ['auto', 'count', 'days'];
+
+    public const DEFAULTS = [
+        'mode' => 'auto',
+        'count' => 10,
+        'days' => 365,
+        'max' => 500,
+        'batch' => 2000,
+        'trash_days' => 30,
+    ];
+
+    /** The steps of the automatic policy: up to these days old, one version in a span of these seconds (0: all). */
+    public const AUTO_STEPS = [
+        [30, 0],
+        [60, 3600],
+        [180, 86400],
+        [PHP_INT_MAX, 604800],
+    ];
+
+    /** The runs kept in the record. */
+    public const LOG_ROWS = 60;
+
+    /** The sizes of at most this many files are read for a preview (beyond: an estimate). */
+    public const SIZE_SAMPLE = 2000;
+
+    public static function enabled(): bool
+    {
+        return Features::enabled(static::FEATURE) && static::ready();
+    }
+
+    /**
+     * The columns of the trash and of the mark are there (after the migration).
+     */
+    public static function ready(): bool
+    {
+        if (static::$ready === null) {
+            static::$ready = Schema::hasTable('document_versions') && Schema::hasColumn('document_versions', 'trashed_at');
+        }
+        return static::$ready;
+    }
+
+    /** @var bool|null per request */
+    protected static $ready = null;
+
+    public static function reset(): void
+    {
+        static::$ready = null;
+    }
+
+    /**
+     * @return array{mode: string, count: int, days: int, max: int, batch: int, trash_days: int}
+     */
+    public static function settings(): array
+    {
+        $value = System::version_thinning();
+        $value = is_string($value) ? json_decode($value, true) : json_decode(json_encode($value) ?: '[]', true);
+        $value = is_array($value) ? $value : [];
+        return [
+            'mode' => in_array($value['mode'] ?? null, static::MODES, true) ? strval($value['mode']) : static::DEFAULTS['mode'],
+            'count' => max(1, min(10000, intval($value['count'] ?? static::DEFAULTS['count']))),
+            'days' => max(0, min(36500, intval($value['days'] ?? static::DEFAULTS['days']))),
+            'max' => max(1, min(10000, intval($value['max'] ?? static::DEFAULTS['max']))),
+            'batch' => max(1, min(100000, intval($value['batch'] ?? static::DEFAULTS['batch']))),
+            'trash_days' => max(1, min(3650, intval($value['trash_days'] ?? static::DEFAULTS['trash_days']))),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     */
+    public static function save(array $values): void
+    {
+        $merged = array_merge(static::settings(), array_intersect_key($values, static::DEFAULTS));
+        System::version_thinning($merged);
+        System::version_thinning(static::settings());
+    }
+
+    /**
+     * The older versions kept by the policy while the feature is used: replacing a file removes
+     * only those beyond "max" (the night does the rest); the setting of the server otherwise.
+     */
+    public static function replaceLimit(): ?int
+    {
+        return static::enabled() ? static::settings()['max'] : null;
+    }
+
+    /**
+     * Which versions of one attachment the policy removes.
+     *
+     * @param array<int, array{id: int, created_at: Carbon|string|null, keep?: bool}> $versions the older versions, the newest first
+     * @param array{mode: string, count: int, days: int, max: int} $settings
+     * @return array<int, int> the ids to remove
+     */
+    public static function plan(array $versions, array $settings, ?Carbon $now = null): array
+    {
+        $now = $now ?? Carbon::now();
+        $kept = [];
+        $remove = [];
+        $seen = [];
+        foreach (array_values($versions) as $i => $version) {
+            $id = intval($version['id']);
+            $at = $version['created_at'] instanceof Carbon ? $version['created_at'] : (isset($version['created_at']) ? Carbon::parse(strval($version['created_at'])) : $now);
+            // the newest and the marked ones stay, whatever the policy
+            if ($i === 0 || boolval($version['keep'] ?? false)) {
+                $kept[] = ['id' => $id, 'fixed' => true];
+                continue;
+            }
+            $keep = true;
+            switch ($settings['mode']) {
+                case 'count':
+                    $keep = count($kept) < $settings['count'];
+                    break;
+                case 'days':
+                    $keep = $settings['days'] === 0 || $at->greaterThanOrEqualTo($now->copy()->subDays($settings['days']));
+                    break;
+                default:
+                    $age = max(0, $now->getTimestamp() - $at->getTimestamp());
+                    foreach (static::AUTO_STEPS as $step => [$days, $span]) {
+                        if ($age > $days * 86400) {
+                            continue;
+                        }
+                        if ($span > 0) {
+                            // one in each span: the newest of it (the versions come the newest first)
+                            $key = $step . ':' . intdiv($at->getTimestamp(), $span);
+                            $keep = !isset($seen[$key]);
+                            $seen[$key] = true;
+                        }
+                        break;
+                    }
+            }
+            if ($keep) {
+                $kept[] = ['id' => $id, 'fixed' => false];
+            } else {
+                $remove[] = $id;
+            }
+        }
+        // at most "max": the oldest of those not fixed go
+        $over = count($kept) - $settings['max'];
+        for ($i = count($kept) - 1; $i >= 0 && $over > 0; $i--) {
+            if (!$kept[$i]['fixed']) {
+                $remove[] = $kept[$i]['id'];
+                $over--;
+            }
+        }
+        return $remove;
+    }
+
+    /**
+     * The versions the policy would remove now (at most $limit): id => file uuid.
+     *
+     * @param array<string, mixed>|null $settings
+     * @return array<int, string>
+     */
+    public static function candidates(?array $settings = null, ?int $limit = null, ?Carbon $now = null): array
+    {
+        $settings = $settings ?? static::settings();
+        $out = [];
+        $documentIds = DocumentVersion::query()->whereNull('trashed_at')
+            ->groupBy('document_id')->havingRaw('COUNT(*) > 1')->orderBy('document_id')->pluck('document_id');
+        foreach ($documentIds->chunk(200) as $chunk) {
+            $rows = DocumentVersion::query()->whereNull('trashed_at')->whereIn('document_id', $chunk->all())
+                ->orderBy('document_id')->orderByDesc('version_no')->get(['id', 'document_id', 'file_uuid', 'created_at', 'keep']);
+            foreach ($rows->groupBy('document_id') as $versions) {
+                $list = $versions->map(fn (DocumentVersion $v) => ['id' => intval($v->id), 'created_at' => $v->created_at, 'keep' => boolval($v->keep)])->values()->all();
+                $uuids = $versions->pluck('file_uuid', 'id');
+                foreach (static::plan($list, $settings, $now) as $id) {
+                    $out[$id] = strval($uuids[$id]);
+                    if (isset($limit) && count($out) >= $limit) {
+                        return $out;
+                    }
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * What the policy would remove now: versions, attachments and bytes (an estimate past SIZE_SAMPLE files).
+     *
+     * @param array<string, mixed>|null $settings
+     * @return array{versions: int, documents: int, bytes: int, estimated: bool, nights: int}
+     */
+    public static function preview(?array $settings = null, ?Carbon $now = null): array
+    {
+        $settings = $settings ?? static::settings();
+        $candidates = static::candidates($settings, null, $now);
+        $count = count($candidates);
+        $sample = array_slice($candidates, 0, static::SIZE_SAMPLE, true);
+        $bytes = static::bytes(array_values($sample));
+        $documents = $count === 0 ? 0 : DocumentVersion::query()->whereIn('id', array_keys($candidates))->distinct()->count('document_id');
+        return [
+            'versions' => $count,
+            'documents' => $documents,
+            'bytes' => $count > count($sample) && count($sample) > 0 ? intval($bytes / count($sample) * $count) : $bytes,
+            'estimated' => $count > count($sample),
+            'nights' => intval(ceil($count / max(1, intval($settings['batch'] ?? static::DEFAULTS['batch'])))),
+        ];
+    }
+
+    /**
+     * Thin out (to the trash, at most "batch"), then empty the trash of the days past.
+     *
+     * @return array{trashed: int, bytes: int, purged: int}
+     */
+    public static function run(?int $by = null, ?Carbon $now = null): array
+    {
+        $now = $now ?? Carbon::now();
+        $settings = static::settings();
+        $candidates = static::candidates($settings, $settings['batch'], $now);
+        $bytes = static::bytes(array_values($candidates));
+        foreach (array_chunk(array_keys($candidates), 500) as $ids) {
+            DocumentVersion::query()->whereIn('id', $ids)->whereNull('trashed_at')->update(['trashed_at' => $now->format('Y-m-d H:i:s')]);
+        }
+        $purged = static::purge($settings, $now);
+        $result = ['trashed' => count($candidates), 'bytes' => $bytes, 'purged' => $purged];
+        if ($result['trashed'] > 0 || $purged > 0 || isset($by)) {
+            static::record(array_merge($result, ['at' => $now->format('Y-m-d H:i:s'), 'mode' => $settings['mode'], 'by' => $by]));
+        }
+        return $result;
+    }
+
+    /**
+     * Delete for good the versions in the trash for more than "trash_days" (their files too).
+     *
+     * @param array<string, mixed>|null $settings
+     */
+    public static function purge(?array $settings = null, ?Carbon $now = null): int
+    {
+        $settings = $settings ?? static::settings();
+        $before = ($now ?? Carbon::now())->copy()->subDays(intval($settings['trash_days']));
+        $versions = DocumentVersion::query()->whereNotNull('trashed_at')->where('trashed_at', '<', $before->format('Y-m-d H:i:s'))
+            ->orderBy('id')->limit(intval($settings['batch']))->get();
+        foreach ($versions as $version) {
+            DocumentVersionService::deleteVersion($version);
+        }
+        return $versions->count();
+    }
+
+    /**
+     * Bring the versions in the trash back (of one attachment, or all).
+     */
+    public static function restore(?int $documentId = null, ?int $by = null): int
+    {
+        $query = DocumentVersion::query()->whereNotNull('trashed_at');
+        if (isset($documentId)) {
+            $query->where('document_id', $documentId);
+        }
+        $count = $query->update(['trashed_at' => null]);
+        if ($count > 0) {
+            static::record(['at' => Carbon::now()->format('Y-m-d H:i:s'), 'mode' => 'restore', 'trashed' => 0, 'bytes' => 0, 'purged' => 0, 'restored' => $count, 'by' => $by]);
+        }
+        return $count;
+    }
+
+    /**
+     * The versions in the trash now, and the day the oldest of them is deleted.
+     *
+     * @return array{count: int, next_purge: string|null}
+     */
+    public static function trash(): array
+    {
+        $query = DocumentVersion::query()->whereNotNull('trashed_at');
+        $count = (clone $query)->count();
+        $oldest = (clone $query)->min('trashed_at');
+        return [
+            'count' => $count,
+            'next_purge' => isset($oldest) ? Carbon::parse(strval($oldest))->addDays(static::settings()['trash_days'])->toDateString() : null,
+        ];
+    }
+
+    /**
+     * Mark a version "keep" (never removed by the policy) or not.
+     */
+    public static function mark(DocumentVersion $version, bool $keep): void
+    {
+        $version->keep = $keep;
+        $version->save();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>> the newest first
+     */
+    public static function log(): array
+    {
+        $value = System::version_thinning_log();
+        $value = is_string($value) ? json_decode($value, true) : json_decode(json_encode($value) ?: '[]', true);
+        return is_array($value) ? array_values(array_filter($value, 'is_array')) : [];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    protected static function record(array $row): void
+    {
+        $log = static::log();
+        array_unshift($log, $row);
+        System::version_thinning_log(array_slice($log, 0, static::LOG_ROWS));
+        \Log::info('version thinning', $row);
+    }
+
+    /**
+     * The sizes of the files (a file not found counts 0).
+     *
+     * @param array<int, string> $uuids
+     */
+    public static function bytes(array $uuids): int
+    {
+        $total = 0;
+        $disk = Storage::disk(config('admin.upload.disk'));
+        foreach (array_chunk($uuids, 500) as $chunk) {
+            foreach (ExmentFile::query()->whereIn('uuid', $chunk)->get() as $file) {
+                try {
+                    $total += intval($disk->size(strval($file->path)));
+                } catch (\Throwable $e) {
+                    // not there any more
+                }
+            }
+        }
+        return $total;
+    }
+}

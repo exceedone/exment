@@ -1,0 +1,93 @@
+{{-- The thinning of the older versions of the attachments (ISS02982): VersionThinningController. --}}
+@php($old = fn ($key) => old($key, $settings[$key]))
+<div class="box box-default" id="version-thinning-settings">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('version_thinning.policy') }}</h3></div>
+    <form method="post" action="{{ $url }}/settings" class="form-horizontal">
+        <input type="hidden" name="_token" value="{{ csrf_token() }}">
+        <div class="box-body">
+            <p class="help-block">{{ exmtrans('version_thinning.policy_help') }}</p>
+            <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('version_thinning.mode') }}</label>
+                <div class="col-sm-8">
+                    @foreach(\Exceedone\Exment\Services\VersionThinning::MODES as $mode)
+                    <div class="radio"><label><input type="radio" name="mode" value="{{ $mode }}" @if($old('mode') === $mode) checked @endif> <strong>{{ exmtrans('version_thinning.modes.' . $mode) }}</strong></label>
+                        <p class="help-block">{{ exmtrans('version_thinning.modes_help.' . $mode) }}</p></div>
+                    @endforeach
+                </div></div>
+            <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('version_thinning.count') }}</label>
+                <div class="col-sm-2"><input type="number" class="form-control" name="count" min="1" max="10000" required value="{{ $old('count') }}"></div></div>
+            <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('version_thinning.days') }}</label>
+                <div class="col-sm-2"><input type="number" class="form-control" name="days" min="0" max="36500" required value="{{ $old('days') }}"></div>
+                <div class="col-sm-6"><p class="help-block">{{ exmtrans('version_thinning.days_help') }}</p></div></div>
+            <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('version_thinning.max') }}</label>
+                <div class="col-sm-2"><input type="number" class="form-control" name="max" min="1" max="10000" required value="{{ $old('max') }}"></div>
+                <div class="col-sm-6"><p class="help-block">{{ exmtrans('version_thinning.max_help') }}</p></div></div>
+            <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('version_thinning.batch') }}</label>
+                <div class="col-sm-2"><input type="number" class="form-control" name="batch" min="1" max="100000" required value="{{ $old('batch') }}"></div>
+                <div class="col-sm-6"><p class="help-block">{{ exmtrans('version_thinning.batch_help') }}</p></div></div>
+            <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('version_thinning.trash_days') }}</label>
+                <div class="col-sm-2"><input type="number" class="form-control" name="trash_days" min="1" max="3650" required value="{{ $old('trash_days') }}"></div>
+                <div class="col-sm-6"><p class="help-block">{{ exmtrans('version_thinning.trash_days_help') }}</p></div></div>
+            @if(session()->has('version_thinning_confirm'))
+            @php($confirm = session('version_thinning_confirm'))
+            <div class="form-group row"><div class="col-sm-offset-3 col-sm-8"><div class="alert alert-warning" id="version-thinning-confirm">
+                <label><input type="checkbox" name="confirm" value="{{ $confirm['versions'] }}"> {{ exmtrans('version_thinning.confirm_check', ['count' => $confirm['versions'], 'size' => bytesToHuman($confirm['bytes'])]) }}</label>
+            </div></div></div>
+            @endif
+        </div>
+        <div class="box-footer"><button type="submit" class="btn btn-default pull-right">{{ trans('admin.save') }}</button></div>
+    </form>
+</div>
+
+<div class="box box-default" id="version-thinning-preview">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('version_thinning.preview') }}</h3></div>
+    <div class="box-body">
+        @if(isset($preview))
+            <p data-preview-versions="{{ $preview['versions'] }}">{{ exmtrans('version_thinning.preview_result', ['versions' => $preview['versions'], 'documents' => $preview['documents'], 'size' => bytesToHuman($preview['bytes']), 'nights' => $preview['nights']]) }}@if($preview['estimated']) {{ exmtrans('version_thinning.estimated') }}@endif</p>
+        @else
+            <p class="help-block">{{ exmtrans('version_thinning.preview_help') }}</p>
+        @endif
+        <a class="btn btn-default btn-sm" href="{{ $url }}?preview=1"><i class="fa fa-calculator"></i> {{ exmtrans('version_thinning.preview_button') }}</a>
+        <form method="post" action="{{ $url }}/run" style="display:inline" data-exment-confirm="{{ exmtrans('version_thinning.run_confirm') }}">
+            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-warning btn-sm"><i class="fa fa-scissors"></i> {{ exmtrans('version_thinning.run') }}</button>
+        </form>
+    </div>
+</div>
+
+<div class="box box-default" id="version-thinning-trash">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('version_thinning.trash') }}</h3></div>
+    <div class="box-body">
+        <p data-trash-count="{{ $trash['count'] }}">{{ exmtrans('version_thinning.trash_count', ['count' => $trash['count']]) }}@if(isset($trash['next_purge'])) {{ exmtrans('version_thinning.next_purge', ['date' => $trash['next_purge']]) }}@endif</p>
+        @if($trash['count'] > 0)
+        <form method="post" action="{{ $url }}/restore" data-exment-confirm="{{ exmtrans('version_thinning.restore_confirm', ['count' => $trash['count']]) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-default btn-sm"><i class="fa fa-undo"></i> {{ exmtrans('version_thinning.restore') }}</button>
+        </form>
+        @endif
+    </div>
+</div>
+
+<div class="box box-default" id="version-thinning-log">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('version_thinning.log') }}</h3></div>
+    <div class="box-body table-responsive no-padding">
+        @if(count($log) === 0)
+            <p class="help-block" style="padding:10px">{{ exmtrans('version_thinning.log_empty') }}</p>
+        @else
+        <table class="table table-hover">
+            <thead><tr><th>{{ exmtrans('version_thinning.log_at') }}</th><th>{{ exmtrans('version_thinning.mode') }}</th><th>{{ exmtrans('version_thinning.log_trashed') }}</th><th>{{ exmtrans('version_thinning.log_purged') }}</th><th>{{ exmtrans('version_thinning.log_by') }}</th></tr></thead>
+            <tbody>
+            @foreach($log as $row)
+                @php($user = isset($row['by']) ? getModelName(\Exceedone\Exment\Enums\SystemTableName::USER)::find($row['by']) : null)
+                <tr>
+                    <td>{{ \Exceedone\Exment\Services\UserTimezone::display(strval($row['at'] ?? '')) }}</td>
+                    <td>{{ ($row['mode'] ?? '') === 'restore' ? exmtrans('version_thinning.restored', ['count' => intval($row['restored'] ?? 0)]) : exmtrans('version_thinning.modes.' . (in_array($row['mode'] ?? null, \Exceedone\Exment\Services\VersionThinning::MODES, true) ? $row['mode'] : 'auto')) }}</td>
+                    <td>{{ intval($row['trashed'] ?? 0) }} ({{ bytesToHuman(intval($row['bytes'] ?? 0)) }})</td>
+                    <td>{{ intval($row['purged'] ?? 0) }}</td>
+                    <td>{{ isset($row['by']) ? (isset($user) ? $user->getLabel() : '#' . intval($row['by'])) : exmtrans('version_thinning.night') }}</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+        @endif
+    </div>
+</div>
