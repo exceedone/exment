@@ -198,6 +198,10 @@ class Theme
                 continue;
             }
             $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($views) + 1));
+            // a hidden file (.keep, .gitkeep) keeps a folder: not a view
+            if (str_starts_with($file->getFilename(), '.')) {
+                continue;
+            }
             if (!in_array($relative, static::ALLOWED_VIEWS, true)) {
                 $bad[] = $relative;
             }
