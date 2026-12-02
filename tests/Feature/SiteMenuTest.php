@@ -106,50 +106,48 @@ class SiteMenuTest extends FeatureTestBase
 
     public function testAnItemOfTheSettingsPutInAFolderOfEveryDayStaysThere(): void
     {
+        $tree = [
+            // a folder a person made: a table's data and an item of the settings
+            ['title' => 'work', 'menu_name' => 'work', 'children' => [['uri' => 'data/a'], ['uri' => 'table']]],
+            // a folder of settings only
+            ['title' => 'mine', 'menu_name' => 'mine', 'children' => [['uri' => 'system']]],
+            // a folder Exment made holds settings and tables together: by their addresses
+            ['title' => 'admin data', 'menu_name' => 'admin_data', 'children' => [['uri' => 'data/mail_template'], ['uri' => 'workflow']]],
+        ];
+        $site = SiteMenu::filter($tree, AreaMap::SITE);
+        $this->assertSame(['work', 'admin data'], array_column($site, 'title'));
+        $this->assertSame(['data/a', 'table'], array_column($site[0]['children'], 'uri'), 'the setting stays with the folder of every day');
+        $this->assertSame(['data/mail_template'], array_column($site[1]['children'], 'uri'));
+
+        $admin = SiteMenu::filter($tree, AreaMap::ADMIN);
+        $this->assertSame(['mine', 'admin data'], array_column($admin, 'title'));
+        $this->assertSame(['workflow'], array_column($admin[1]['children'], 'uri'));
+
+        // moved out of the folder: by its address again
+        $moved = [
+            ['title' => 'work', 'menu_name' => 'work', 'children' => [['uri' => 'data/a']]],
+            ['uri' => 'table'],
+        ];
+        $this->assertSame(['table'], array_column(SiteMenu::filter($moved, AreaMap::ADMIN), 'uri'));
+    }
+
+    public function testTheMenuOfTheSiteKeepsAPlaceGivenOnTheScreen(): void
+    {
+        $this->useFeature(true);
         \DB::beginTransaction();
         try {
-            // a folder of every day (a table's data in it), and an item of the settings put in it
             $folder = Menu::create(['parent_id' => 0, 'order' => 900, 'title' => 'work', 'icon' => 'fa-folder', 'uri' => '', 'menu_type' => MenuType::PARENT_NODE, 'menu_name' => 'work_folder']);
             $table = \Exceedone\Exment\Model\CustomTable::getEloquent('user');
             Menu::create(['parent_id' => $folder->id, 'order' => 1, 'title' => 'users', 'icon' => 'fa-user', 'uri' => '', 'menu_type' => MenuType::TABLE, 'menu_name' => 'user_in_work', 'menu_target' => $table->id]);
-            $setting = Menu::create(['parent_id' => $folder->id, 'order' => 2, 'title' => 'tables', 'icon' => 'fa-table', 'uri' => '', 'menu_type' => MenuType::SYSTEM, 'menu_name' => 'custom_table']);
-            $this->assertSame(AreaMap::SITE, $setting->fresh()->site_area, 'kept in the folder of every day');
-            $this->assertSame(AreaMap::SITE, SiteMenu::areaOfItem($setting->fresh()->toArray()));
+            Menu::create(['parent_id' => $folder->id, 'order' => 2, 'title' => 'tables', 'icon' => 'fa-table', 'uri' => '', 'menu_type' => MenuType::SYSTEM, 'menu_name' => 'custom_table']);
+            \Exceedone\Exment\Services\MenuVisibility::forgetRows();
 
-            // moved out to the top: its address decides again
-            $setting->parent_id = 0;
-            $setting->save();
-            $this->assertNull($setting->fresh()->site_area);
-
-            // a folder of settings only: no mark
-            $settingsFolder = Menu::create(['parent_id' => 0, 'order' => 901, 'title' => 'settings', 'icon' => 'fa-folder', 'uri' => '', 'menu_type' => MenuType::PARENT_NODE, 'menu_name' => 'settings_folder']);
-            Menu::create(['parent_id' => $settingsFolder->id, 'order' => 1, 'title' => 'system', 'icon' => 'fa-cogs', 'uri' => '', 'menu_type' => MenuType::SYSTEM, 'menu_name' => 'system']);
-            $setting->parent_id = $settingsFolder->id;
-            $setting->save();
-            $this->assertNull($setting->fresh()->site_area);
+            $html = $this->sidebarOf('data/user');
+            $menu = substr($html, 0, intval(strpos($html, 'exment-site-area-switch')));
+            $this->assertStringContainsString($this->href('table'), $menu, 'the setting put in the folder of every day is in the menu of every day');
         } finally {
             \DB::rollBack();
-        }
-    }
-
-    public function testTheItemsPutBeforeAreMarkedByTheMigration(): void
-    {
-        \DB::beginTransaction();
-        try {
-            $folder = Menu::create(['parent_id' => 0, 'order' => 900, 'title' => 'work', 'icon' => 'fa-folder', 'uri' => '', 'menu_type' => MenuType::PARENT_NODE, 'menu_name' => 'work_folder2']);
-            $table = \Exceedone\Exment\Model\CustomTable::getEloquent('user');
-            Menu::create(['parent_id' => $folder->id, 'order' => 1, 'title' => 'users', 'icon' => 'fa-user', 'uri' => '', 'menu_type' => MenuType::TABLE, 'menu_name' => 'user_in_work2', 'menu_target' => $table->id]);
-            $setting = Menu::create(['parent_id' => $folder->id, 'order' => 2, 'title' => 'plugins', 'icon' => 'fa-plug', 'uri' => '', 'menu_type' => MenuType::SYSTEM, 'menu_name' => 'plugin']);
-            // as before the column: no mark yet
-            \DB::table($setting->getTable())->where('id', $setting->id)->update(['site_area' => null]);
-
-            $this->assertGreaterThanOrEqual(1, SiteMenu::markHandPlaced());
-            $this->assertSame(AreaMap::SITE, $setting->fresh()->site_area);
-            // the menus of the settings at their places are not marked
-            $exmentFolders = \DB::table($setting->getTable())->whereIn('menu_name', SiteMenu::EXMENT_FOLDERS)->pluck('id')->all();
-            $this->assertSame(0, \DB::table($setting->getTable())->whereIn('parent_id', $exmentFolders)->whereNotNull('site_area')->count());
-        } finally {
-            \DB::rollBack();
+            \Exceedone\Exment\Services\MenuVisibility::forgetRows();
         }
     }
 

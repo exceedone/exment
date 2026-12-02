@@ -49,7 +49,7 @@ class SiteMenu
                 continue;
             }
             if (isset($item['children']) && is_array($item['children'])) {
-                $children = static::filter($item['children'], $area);
+                $children = static::filter(static::keepPlaces($item), $area);
                 if (count($children) === 0) {
                     continue;
                 }
@@ -114,98 +114,53 @@ class SiteMenu
     }
 
     /**
+     * The children of a folder, with the place a person gave them kept: in a folder a person
+     * made (not one of EXMENT_FOLDERS) that has an item of every day in it, the items of the
+     * settings stay with it in the menu of every day. Moved out of such a folder, an item goes
+     * by its address again. Nothing is stored: the menu as it is now decides.
+     *
+     * @param array<string, mixed> $folder
+     * @return array<int, mixed>
+     */
+    public static function keepPlaces(array $folder): array
+    {
+        $children = is_array($folder['children'] ?? null) ? $folder['children'] : [];
+        if (in_array(strval($folder['menu_name'] ?? ''), static::EXMENT_FOLDERS, true)) {
+            return $children;
+        }
+        $hasSite = false;
+        foreach ($children as $child) {
+            if (is_array($child) && !isset($child['children']) && static::areaOfItem($child) === AreaMap::SITE) {
+                $hasSite = true;
+                break;
+            }
+        }
+        if (!$hasSite) {
+            return $children;
+        }
+        return array_map(function ($child) {
+            if (is_array($child) && !isset($child['children'])) {
+                $child['site_area'] = AreaMap::SITE;
+            }
+            return $child;
+        }, $children);
+    }
+
+    /**
      * The area of one item of the menu.
      *
      * @param array<string, mixed> $item
      */
     public static function areaOfItem(array $item): string
     {
-        // the place a person gave it (an item of the settings put in a folder of every day)
-        $kept = strval($item['site_area'] ?? '');
-        if (in_array($kept, [AreaMap::ADMIN, AreaMap::SITE], true)) {
-            return $kept;
+        // kept with a folder of every day (keepPlaces())
+        if (strval($item['site_area'] ?? '') === AreaMap::SITE) {
+            return AreaMap::SITE;
         }
         $uri = strval($item['uri'] ?? '');
         if ($uri === '' || preg_match('/\A[a-z][a-z0-9+.-]*:\/\//i', $uri)) {
             return AreaMap::SITE;
         }
         return AreaMap::areaOfPath($uri) === AreaMap::ADMIN ? AreaMap::ADMIN : AreaMap::SITE;
-    }
-
-    // The place a person gave an item ------------------------------------------------------
-
-    /**
-     * The mark to keep on a menu row put under $parentId: "site" when it is an item of the
-     * settings in a folder of every day (a folder with an item of every day in it), else null
-     * (its address decides).
-     *
-     * @param array<string, mixed> $row a row of the menu table (menu_type, uri, id)
-     */
-    public static function markFor(array $row, int $parentId): ?string
-    {
-        if ($parentId === 0 || static::rowArea($row) !== AreaMap::ADMIN) {
-            return null;
-        }
-        // the folders Exment makes hold the settings and some tables together: not a place a
-        // person gave
-        $parent = \DB::table(config('admin.database.menu_table', 'admin_menu'))->where('id', $parentId)->first();
-        if (!is_null($parent) && in_array(strval(((array) $parent)['menu_name'] ?? ''), static::EXMENT_FOLDERS, true)) {
-            return null;
-        }
-        $siblings = \DB::table(config('admin.database.menu_table', 'admin_menu'))
-            ->where('parent_id', $parentId)
-            ->where('id', '<>', intval($row['id'] ?? 0))
-            ->get();
-        foreach ($siblings as $sibling) {
-            $sibling = (array) $sibling;
-            if (strval($sibling['menu_type'] ?? '') === \Exceedone\Exment\Enums\MenuType::PARENT_NODE) {
-                continue;
-            }
-            if (static::rowArea($sibling) === AreaMap::SITE) {
-                return AreaMap::SITE;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Mark the items of the settings that are in a folder of every day now (the migration of
-     * the column; again when it is asked). Returns how many were marked.
-     */
-    public static function markHandPlaced(): int
-    {
-        $table = config('admin.database.menu_table', 'admin_menu');
-        $count = 0;
-        foreach (\DB::table($table)->where('parent_id', '<>', 0)->whereNull('site_area')->get() as $row) {
-            $row = (array) $row;
-            if (static::markFor($row, intval($row['parent_id'])) === AreaMap::SITE) {
-                \DB::table($table)->where('id', $row['id'])->update(['site_area' => AreaMap::SITE]);
-                $count++;
-            }
-        }
-        return $count;
-    }
-
-    /**
-     * The area of a row of the menu table by its address (a table's data and a plugin are of
-     * the site; a system item by its uri).
-     *
-     * @param array<string, mixed> $row
-     */
-    protected static function rowArea(array $row): string
-    {
-        $type = strval($row['menu_type'] ?? '');
-        if (in_array($type, [\Exceedone\Exment\Enums\MenuType::TABLE, \Exceedone\Exment\Enums\MenuType::PLUGIN], true)) {
-            return AreaMap::SITE;
-        }
-        $uri = strval($row['uri'] ?? '');
-        if ($type === \Exceedone\Exment\Enums\MenuType::SYSTEM) {
-            // a system item has its address by its name
-            $definition = \Exceedone\Exment\Services\CoreExtensions::systemMenus()[strval($row['menu_name'] ?? '')] ?? null;
-            if (is_array($definition) && isset($definition['uri'])) {
-                $uri = strval($definition['uri']);
-            }
-        }
-        return static::areaOfItem(['uri' => $uri]);
     }
 }
