@@ -25,7 +25,7 @@ class AreaMap
 
     /** The first parts of the path of the settings (admin). */
     public const ADMIN_PATHS = [
-        'access_reviews', 'account_inactivity', 'api_keys', 'api_rate_raises', 'api_setting',
+        'access_reviews', 'account_inactivity', 'appearance', 'api_keys', 'api_rate_raises', 'api_setting',
         'backup', 'cell_style_preset', 'column', 'copy', 'country_filter',
         'data_archive', 'data_maintenance', 'document_issuer', 'document_layout',
         'feature', 'form', 'formpriority', 'formpublic', 'guests', 'insights',
