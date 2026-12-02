@@ -62,7 +62,9 @@ class SiteMenuTest extends FeatureTestBase
 
         $html = $this->sidebarOf('data/user');
         $this->assertStringContainsString($this->href('data/user'), $html);
-        $this->assertStringNotContainsString($this->href('table'), $html);
+        $menu = substr($html, 0, intval(strpos($html, 'exment-site-area-switch')));
+        $this->assertStringNotContainsString($this->href('table'), $menu);
+        $this->assertStringNotContainsString($this->href('auth/menu'), $menu);
         // to the admin screens (the administrator sees settings)
         $this->assertStringContainsString(strval(exmtrans('feature.features.site_theme_to_admin')), $html);
     }
@@ -83,6 +85,11 @@ class SiteMenuTest extends FeatureTestBase
         $this->assertSame(AreaMap::SITE, SiteMenu::areaOfItem(['uri' => 'https://example.com/table']));
         $this->assertSame(AreaMap::SITE, SiteMenu::areaOfItem(['uri' => 'plugins/sample']));
         $this->assertSame(AreaMap::SITE, SiteMenu::areaOfItem(['uri' => 'somewhere-else']));
+        // under "auth" (the login): the menu and the operation log are settings, the own settings are of the site
+        $this->assertSame(AreaMap::ADMIN, SiteMenu::areaOfItem(['uri' => 'auth/menu']));
+        $this->assertSame(AreaMap::ADMIN, SiteMenu::areaOfItem(['uri' => 'auth/logs']));
+        $this->assertSame(AreaMap::SITE, SiteMenu::areaOfItem(['uri' => 'auth/setting']));
+        $this->assertSame(AreaMap::NONE, AreaMap::areaOfPath('auth/login'));
 
         // a folder stays while one of its items is there
         $tree = [
