@@ -64,8 +64,8 @@ class RestoreMissingTablesTest extends FeatureTestBase
         $this->assertSame([$name => [BackupRun::TABLE]], SchemaCheck::missing());
 
         // the backup page opens and says what to do (no 500)
-        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->get(admin_url('backup'))->assertOk();
-        $this->assertTrue(session()->has('error'));
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->get(admin_url('backup'))->assertOk()
+            ->assertSee(strval(exmtrans('backup.run.screen.no_table_title')), false);
 
         // the record is taken away; migrate makes the table again
         // with the later migrations that change only that table (its columns are made again too)
