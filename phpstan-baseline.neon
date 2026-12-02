@@ -1,6 +1,84 @@
 parameters:
 	ignoreErrors:
 		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with 0 and 0 will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ChildRowOrderTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with 1 and 1 will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/InsightsTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with 60 and 60 will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/DataArchiveTableTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with string and string will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/NameLocalesTest.php
+
+		-
+			message: '#^Offset ''columns'' on array\{name\: string, columns\: list\<string\>, type\: string, unique\: bool, primary\: bool\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: vendor/exceedone/exment/database/migrations/2026_12_13_000002_add_created_at_index_to_admin_operation_log.php
+
+		-
+			message: '#^Offset ''columns'' on array\{name\: string, columns\: list\<string\>, type\: string, unique\: bool, primary\: bool\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/InsightsTest.php
+
+		-
+			message: '#^Offset ''name'' on array\{name\: string, columns\: list\<string\>, type\: string, unique\: bool, primary\: bool\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: vendor/exceedone/exment/database/migrations/2026_12_11_000000_add_type_created_at_index_to_revisions.php
+
+		-
+			message: '#^Offset ''name'' on array\{name\: string, columns\: list\<string\>, type\: string, unique\: bool, primary\: bool\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: vendor/exceedone/exment/database/migrations/2026_12_13_000002_add_created_at_index_to_admin_operation_log.php
+
+		-
+			message: '#^Offset ''type'' on array\{name\: string, type\: string, type_name\: string, collation\: string\|null, nullable\: bool, default\: mixed, auto_increment\: bool, comment\: string\|null, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/LogPrivacyTest.php
+
+		-
+			message: '#^Parameter \#1 \$expression of method Illuminate\\Database\\Query\\Builder\:\:selectRaw\(\) expects literal\-string, non\-falsy\-string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/src/Services/Insights/Insights.php
+
+		-
+			message: '#^Parameter \#1 \$sql of method Illuminate\\Database\\Query\\Builder\:\:groupByRaw\(\) expects literal\-string, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/src/Services/Insights/Insights.php
+
+		-
+			message: '#^Parameter \#1 \$value of static method Illuminate\\Database\\Connection\:\:raw\(\) expects float\|int\|literal\-string, non\-falsy\-string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/src/Services/Trash.php
+
+		-
+			message: '#^Parameter \#1 \$value of static method Illuminate\\Database\\Connection\:\:raw\(\) expects float\|int\|literal\-string, non\-falsy\-string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/src/Services/UserApiKeys.php
+
+		-
 			message: '#^Offset 0 does not exist on array\{\}\.$#'
 			identifier: offsetAccess.notFound
 			count: 1
@@ -9,14 +87,8 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$value of function collect expects Illuminate\\Contracts\\Support\\Arrayable\<int\|string, mixed\>\|iterable\<int\|string, mixed\>\|null, Exceedone\\Exment\\Model\\Plugin\|Illuminate\\Support\\Collection\<int, Exceedone\\Exment\\Model\\Plugin\>\|null given\.$#'
 			identifier: argument.type
-			count: 1
+			count: 2
 			path: vendor/exceedone/exment/src/Services/Plugin/PluginBootGuard.php
-
-		-
-			message: '#^Call to an undefined static method Event\:\:listen\(\)\.$#'
-			identifier: staticMethod.notFound
-			count: 1
-			path: vendor/exceedone/exment/tests/Feature/PluginBootIsolationTest.php
 
 		-
 			message: '#^Cannot access offset ''auth'' on Illuminate\\Contracts\\Foundation\\Application\.$#'
@@ -1620,17 +1692,7 @@ parameters:
 			count: 1
 			path: vendor/exceedone/exment/src/Middleware/BootstrapPublicForm.php
 
-		-
-			message: '#^Unable to resolve the template type TKey in call to function collect$#'
-			identifier: argument.templateType
-			count: 1
-			path: vendor/exceedone/exment/src/Middleware/ExmentDebug.php
 
-		-
-			message: '#^Unable to resolve the template type TValue in call to function collect$#'
-			identifier: argument.templateType
-			count: 1
-			path: vendor/exceedone/exment/src/Middleware/ExmentDebug.php
 
 		-
 			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
@@ -1958,18 +2020,6 @@ parameters:
 
 		-
 			message: '#^Unable to resolve the template type TKey in call to function collect$#'
-			identifier: argument.templateType
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomTable.php
-
-		-
-			message: '#^Unable to resolve the template type TSetKey in call to method Illuminate\\Pagination\\AbstractPaginator\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:setCollection\(\)$#'
-			identifier: argument.templateType
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomTable.php
-
-		-
-			message: '#^Unable to resolve the template type TSetValue in call to method Illuminate\\Pagination\\AbstractPaginator\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:setCollection\(\)$#'
 			identifier: argument.templateType
 			count: 1
 			path: vendor/exceedone/exment/src/Model/CustomTable.php
@@ -2637,13 +2687,13 @@ parameters:
 		-
 			message: '#^Unable to resolve the template type TKey in call to function collect$#'
 			identifier: argument.templateType
-			count: 3
+			count: 2
 			path: vendor/exceedone/exment/src/Services/BackupRestore/Backup.php
 
 		-
 			message: '#^Unable to resolve the template type TValue in call to function collect$#'
 			identifier: argument.templateType
-			count: 3
+			count: 2
 			path: vendor/exceedone/exment/src/Services/BackupRestore/Backup.php
 
 		-

@@ -289,6 +289,17 @@
                 {
                     "column_name": "send_datetime",
                     "column_view_name": "Ngày giờ gửi"
+                },
+                {
+                    "column_name": "send_result",
+                    "column_view_name": "Kết quả gửi",
+                    "options": {
+                        "select_item_valtext": "sent,Đã gửi\nfailed,Thất bại"
+                    }
+                },
+                {
+                    "column_name": "send_error",
+                    "column_view_name": "Lỗi gửi"
                 }
             ]
         },
@@ -510,6 +521,11 @@
             "title": "Mẫu"
         },
         {
+            "menu_type": "system",
+            "menu_name": "trash",
+            "title": "Thùng rác"
+        },
+        {
             "menu_type": "parent_node",
             "menu_name": "admin_user",
             "title": "Cài đặt: Người dùng & quyền"
@@ -551,6 +567,16 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "safety_check_setting",
+            "title": "Cài đặt xác nhận an toàn"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "meili_setting",
+            "title": "Cài đặt tìm kiếm toàn văn"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "feature",
             "title": "Quản lý tính năng"
         },
@@ -578,6 +604,26 @@
             "menu_type": "system",
             "menu_name": "scheduled_jobs",
             "title": "Tác vụ theo lịch"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "sync",
+            "title": "Đồng bộ dữ liệu"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "log_management",
+            "title": "Quản lý log"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "mail_queue",
+            "title": "Email thất bại và hàng đợi"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "Thông tin chi tiết"
         },
         {
             "menu_type": "system",

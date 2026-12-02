@@ -90,7 +90,12 @@ abstract class CustomValue extends ModelBase
             return parent::castAttribute($key, $value);
         }
         if ($this->valueJson !== $value) {
-            $this->valueDecoded = parent::castAttribute($key, $value);
+            $decoded = parent::castAttribute($key, $value);
+            // the encrypted columns are read as their plain values (ISS00148)
+            if (is_array($decoded) && str_contains($value, \Exceedone\Exment\Services\Encryption\EncryptedValue::PREFIX)) {
+                $decoded = \Exceedone\Exment\Services\Encryption\EncryptedColumns::decryptValues($decoded, $this->custom_table);
+            }
+            $this->valueDecoded = $decoded;
             $this->valueJson = $value;
         }
         return $this->valueDecoded;
@@ -620,6 +625,8 @@ abstract class CustomValue extends ModelBase
             $model->rememberPreviousCommentText();
 
             if ($model->disable_saving_event) {
+                // the encrypted columns are written encrypted, whatever saves the row (ISS00148)
+                \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptForSave($model);
                 return;
             }
 
@@ -634,9 +641,15 @@ abstract class CustomValue extends ModelBase
                     'custom_value' => $model,
                 ]);
 
+                // the number and the due date of a sales document saved with them empty (ISS02990)
+                \Exceedone\Exment\Services\Document\DocumentAutoValues::fill($model);
+
                 // re-get field data --------------------------------------------------
                 $model->prepareValue();
             }
+
+            // the encrypted columns are written encrypted (ISS00148), the revision too
+            \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptForSave($model);
 
             // prepare revision
             $model->preSave();
@@ -650,6 +663,9 @@ abstract class CustomValue extends ModelBase
         static::saved(function ($model) {
             // the kept dashboard aggregations of the table are aggregated again
             SummaryCache::touch($model->custom_table);
+
+            // a line of a sales document: the totals of its document again (ISS02990)
+            \Exceedone\Exment\Services\Document\DocumentAutoValues::afterLine($model);
 
             // The mention notifier is not always reached: savedEvent() bails out
             // when disable_saved_event is set, and a save with nothing dirty
@@ -692,6 +708,9 @@ abstract class CustomValue extends ModelBase
             // a hard delete does not save the row first
             SummaryCache::touch($model->custom_table);
 
+            // a line of a sales document deleted: the totals of its document again (ISS02990)
+            \Exceedone\Exment\Services\Document\DocumentAutoValues::afterLine($model);
+
             // call deleted event plugins
             Plugin::pluginExecuteEvent(PluginEventType::DELETED, $model->custom_table, [
                 'custom_table' => $model->custom_table,
@@ -706,6 +725,8 @@ abstract class CustomValue extends ModelBase
                     $model->notify(NotifySavedType::DELETE);
                 }
                 $model->postForceDelete();
+                // for the plugins and the applications (ISS00334): every way a row is deleted for good
+                event(new \Exceedone\Exment\Events\CustomValueForceDeleted($model));
                 return;
             }
 
@@ -728,6 +749,9 @@ abstract class CustomValue extends ModelBase
             $model->saved_notify = $saved_notify;
 
             $model->postRestore();
+
+            // for the plugins and the applications (ISS00334): every way a row comes back from the trash
+            event(new \Exceedone\Exment\Events\CustomValueRestored($model));
         });
 
         static::addGlobalScope(new CustomValueModelScope());

@@ -21,6 +21,12 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
     // @phpstan-ignore-next-line
     protected static $isContainsColumnStatistics = null;
 
+    /** @var bool|null */
+    protected static $isContainsSetGtidPurged = null;
+
+    /** The error output of the last dumpDatabase() (dumpErrorDetail()), told when it failed */
+    protected string $lastDumpError = '';
+
     /**
      * Tables of the Laravel skeleton that Exment shares or may also create: never Exment's own,
      * so a restore keeps them even when the backup does not have them.
@@ -89,7 +95,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
      *
      * @param string $tempDir backup target table (default:null)
      * @param string $table
-     * @return void
+     * @return int the exit code of mysqldump (0: done)
      */
     protected function dumpDatabase($tempDir, $table = null)
     {
@@ -106,12 +112,8 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         $column_statistics = static::isContainsColumnStatistics() ? '--column-statistics=0' : '';
 
         $mysqldump = static::getMysqlDumpPath();
-        $ls_output = strval(shell_exec($mysqldump . ' --help'));
-        if (strpos($ls_output, '--set-gtid-purged') !== false) {
-            $set_gtid = ' --set-gtid-purged=OFF';
-        } else {
-            $set_gtid = '';
-        }
+        // asked once, not for each table (each asked mysqldump --help again, ISS02943)
+        $set_gtid = static::isContainsSetGtidPurged() ? ' --set-gtid-purged=OFF' : '';
         $command = sprintf(
             '%s %s %s %s --no-tablespaces --default-character-set=%s -h %s -u %s --password=%s -P %s',
             $mysqldump,
@@ -142,14 +144,26 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
             $command = sprintf('%s -t %s %s', $command, escapeshellarg($database), escapeshellarg($table));
         }
 
-        // the errors of mysqldump (e.g. a TLS error of the connection) are kept to be told
-        $return_var = static::execClient($command, '> ' . escapeshellarg($file), $errors, strval($password));
+        // the command holds the password: it is never written to a log.
+        // The errors of mysqldump (e.g. a TLS error of the connection) are kept to be told (assertDumped()).
+        $exitCode = static::execClient($command, '> ' . escapeshellarg($file), $errors, strval($password));
+        $this->lastDumpError = strval($errors);
 
-        if ($return_var !== 0) {
+        return $exitCode;
+    }
+
+    /**
+     * A dump that failed or wrote no file is not a backup: stop it.
+     *
+     * @throws BackupFailedException
+     */
+    protected function assertDumped(int $exitCode, string $file): void
+    {
+        if ($exitCode !== 0) {
             throw new BackupFailedException(static::withTlsHint(strval(exmtrans('backup.message.dump_failed', [
-                'code' => $return_var,
-                'detail' => $errors,
-            ])), strval($errors)));
+                'code' => $exitCode,
+                'detail' => $this->lastDumpError,
+            ])), $this->lastDumpError));
         }
         clearstatcache(true, $file);
         if (!is_file($file) || filesize($file) === 0) {
@@ -157,6 +171,21 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                 'file' => basename($file),
             ]));
         }
+    }
+
+    /**
+     * Is Contains "set-gtid-purged" option (asked once)
+     *
+     * @return bool
+     */
+    protected static function isContainsSetGtidPurged(): bool
+    {
+        if (!is_null(static::$isContainsSetGtidPurged)) {
+            return static::$isContainsSetGtidPurged;
+        }
+        $output = shell_exec(static::getMysqlDumpPath() . ' --help');
+
+        return static::$isContainsSetGtidPurged = is_string($output) && strpos($output, '--set-gtid-purged') !== false;
     }
 
     /**
@@ -243,27 +272,54 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
 
 
     /**
-     * Restore database
+     * Backup database
      *
      * @param string $tempDir dir path
+     * @param callable|null $progress fn (array $info): void, after each table (ISS02943)
      * @return void
      */
-    public function backupDatabase($tempDir)
+    public function backupDatabase($tempDir, ?callable $progress = null)
     {
-        // export table definition
-        $this->dumpDatabase($tempDir);
-
         // get all table list
         $tables = \Schema::getTableListing();
+        $total = count($tables) + 1;
+
+        // the number of tables first: the screen counts them from the start
+        if (isset($progress)) {
+            $progress(['total' => $total, 'start' => true]);
+        }
+
+        // export table definition
+        $exitCode = $this->dumpDatabase($tempDir);
+        $path = path_join($tempDir, config('exment.backup_info.def_file', 'table_definition.sql'));
+        if (isset($progress)) {
+            $progress(['total' => $total, 'table' => null, 'exit_code' => $exitCode, 'path' => $path]);
+        }
+        $this->assertDumped($exitCode, $path);
 
         // backup each table
         foreach ($tables as $name) {
+            // the rows of the data imported again from elsewhere are left out (the definition is in it)
+            if (!\Exceedone\Exment\Services\BackupRestore\Backup::backsUpData(strval($name))) {
+                if (isset($progress)) {
+                    $progress(['total' => $total, 'table' => $name, 'exit_code' => 0, 'rows' => 0, 'path' => null]);
+                }
+                continue;
+            }
             if (stripos($name, 'exm__') === 0) {
                 // backup table data which has virtual column
-                $this->backupTable($tempDir, $name);
+                $rows = $this->backupTable($tempDir, $name);
+                $info = ['total' => $total, 'table' => $name, 'exit_code' => 0, 'rows' => $rows, 'path' => path_join($tempDir, $name . '.tsv')];
             } else {
                 // backup table data with mysqldump
-                $this->dumpDatabase($tempDir, $name);
+                $exitCode = $this->dumpDatabase($tempDir, $name);
+                $info = ['total' => $total, 'table' => $name, 'exit_code' => $exitCode, 'path' => sprintf('%s.sql', path_join($tempDir, $name))];
+            }
+            if (isset($progress)) {
+                $progress($info);
+            }
+            if (stripos($name, 'exm__') !== 0) {
+                $this->assertDumped(intval($info['exit_code']), strval($info['path']));
             }
         }
     }
@@ -273,7 +329,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
      *
      * @param $tempDir
      * @param $table
-     * @return void
+     * @return int the rows written
      */
     // @phpstan-ignore-next-line
     protected function backupTable($tempDir, $table)
@@ -295,9 +351,12 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         // write column header
         $file->fputcsv($outcols);
 
-        // execute backup. contains soft deleted table
-        \DB::table($table)->orderBy('id')->chunk(1000, function ($rows) use ($file, $outcols) {
+        $count = 0;
+        // execute backup. contains soft deleted table. By the id (not an offset), so a large table is
+        // not read again from its start for each part (ISS02943)
+        \DB::table($table)->chunkById(1000, function ($rows) use ($file, $outcols, &$count) {
             foreach ($rows as $row) {
+                $count++;
                 $array = (array)$row;
                 $row = array_map(function ($key) use ($array) {
                     return $array[$key];
@@ -305,22 +364,20 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                 // write detail data
                 $file->fputcsv($row);
             }
-        });
+        }, 'id');
+
+        return $count;
     }
 
 
     /**
      * Restore database
      *
-     * Checked first (checkRestore()): an empty .sql file, or a mysql client that cannot connect,
-     * stops the restore before the database is changed. An import that fails afterwards stops it
-     * midway, and says so.
-     *
      * @param string $dirFullPath contains dir path
+     * @param callable|null $progress fn (array $info): void, after each file (ISS02943)
      * @return void
-     * @throws \Exceedone\Exment\Exceptions\RestoreFailedException
      */
-    public function restoreDatabase($dirFullPath)
+    public function restoreDatabase($dirFullPath, ?callable $progress = null)
     {
         // nothing is changed when the files or the client are not right
         $this->checkRestore($dirFullPath);
@@ -328,7 +385,8 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         try {
             \DB::statement('SET FOREIGN_KEY_CHECKS=0;');
 
-            // the mysql command, with the options of .env (EXMENT_DB_RESTORE_OPTIONS)
+            // the mysql command, with the options of .env (EXMENT_DB_RESTORE_OPTIONS).
+            // The command holds the password: it is never written to a log
             [$mysqlcmd, $password] = static::restoreClientCommand();
 
             // restore table definition
@@ -339,10 +397,20 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                 $this->removeViewDefiners($def);
 
                 // a definition that did not load leaves the database half replaced: stopped here
-                static::importSqlFile($mysqlcmd, $def, $password);
+                try {
+                    static::importSqlFile($mysqlcmd, $def, $password);
+                } catch (RestoreFailedException $e) {
+                    if (isset($progress)) {
+                        $progress(['table' => null, 'exit_code' => 1]);
+                    }
+                    throw $e;
+                }
                 \File::delete($def);
 
                 $this->dropTablesNotInBackup($backupTables, $complete);
+                if (isset($progress)) {
+                    $progress(['table' => null, 'exit_code' => 0]);
+                }
             }
 
             // get insert sql file for each tables
@@ -358,7 +426,18 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                     \DB::table($table)->truncate();
                 }
 
-                static::importSqlFile($mysqlcmd, strval($file->getRealPath()), $password);
+                $size = intval($file->getSize());
+                $exitCode = 0;
+                try {
+                    static::importSqlFile($mysqlcmd, strval($file->getRealPath()), $password);
+                } catch (RestoreFailedException $e) {
+                    $exitCode = 1;
+                    throw $e;
+                } finally {
+                    if (isset($progress)) {
+                        $progress(['total' => count($files), 'table' => $table, 'exit_code' => $exitCode, 'bytes' => $size]);
+                    }
+                }
             }
         } finally {
             \DB::statement('SET FOREIGN_KEY_CHECKS=1;');
@@ -721,9 +800,10 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
      * insert table data from backup tsv files.
      *
      * @param string $dirFullPath restore file path
+     * @param callable|null $progress fn (array $info): void, after each file (ISS02943)
      */
     // @phpstan-ignore-next-line
-    public function importTsv($dirFullPath)
+    public function importTsv($dirFullPath, ?callable $progress = null)
     {
         // get tsv files in target folder
         /** @phpstan-ignore-next-line */
@@ -768,7 +848,9 @@ __EOT__;
                 // a failure (e.g. local_infile is off) after the table was emptied: stopped midway
                 $cnt = $this->loadTsvFile($query, $file->getPathName());
 
-                //return $cnt;
+                if (isset($progress)) {
+                    $progress(['total' => count($files), 'table' => $table, 'rows' => intval($cnt), 'bytes' => intval($file->getSize())]);
+                }
             }
         } finally {
             \DB::statement('SET FOREIGN_KEY_CHECKS=1;');

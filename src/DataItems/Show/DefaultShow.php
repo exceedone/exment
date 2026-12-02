@@ -249,6 +249,9 @@ class DefaultShow extends ShowBase
                             ));
                         }
 
+                        // the documents of the active layouts of the table (forms without templates)
+                        $tools->append(new Tools\DocumentLayoutButton($this->custom_value, \Exceedone\Exment\Services\Document\DocumentIssues::buttonsOf($this->custom_value)));
+
                         foreach ($copyButtons as $copyButton) {
                             $b = new Tools\CopyMenuButton($copyButton, $this->custom_table, $this->custom_value->id);
 
@@ -422,6 +425,11 @@ class DefaultShow extends ShowBase
                         ->where("$table_name.parent_type", $this->custom_table->table_name);
                     if ($trashed) {
                         $grid->model()->withTrashed();
+                    }
+                    // in the order of the rows in the form, when the block keeps one (#1595)
+                    $sortColumn = $custom_form_block->getSortColumn();
+                    if (isset($sortColumn)) {
+                        $grid->model()->orderBy("$table_name." . $sortColumn->getQueryKey());
                     }
                 }
                 // many to many

@@ -16,9 +16,26 @@
 /* the save button stays in sight on a long page (as at the bottom of a form) */
 .exm-feature .exm-feature-save { position: sticky; bottom: 0; z-index: 5; margin-bottom: 0; }
 .exm-feature .exm-feature-save .box-footer { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+/* a row with a change not saved yet: a line at its left; the count by the save buttons */
+.exm-feature tr.exm-feature-changed > td:first-child { box-shadow: inset 4px 0 0 #c77700; }
+.exm-feature .exm-feature-changes { color: #9a5b00; font-weight: 600; margin-right: 8px; }
+/* with changes not saved: a save button that stays at the bottom right while the bar of the page
+   is out of sight (the bar cannot stick: the page scrolls in the body, not in the wrapper) */
+.exm-feature .exm-feature-float { position: fixed; right: 16px; bottom: 16px; z-index: 1030; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #fff; border: 1px solid rgba(0, 0, 0, .15); border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, .15); max-width: calc(100vw - 32px); }
+.exm-feature .exm-feature-float[hidden] { display: none; }
+.exm-feature .exm-feature-float .exm-feature-changes { margin-right: 0; }
+/* a phone: each row is a card, its cells one under the other with their header above them
+   (the columns were too narrow: the text broke after each letter) */
 @media (max-width: 767px) {
-    .exm-feature table { table-layout: auto; }
-    .exm-feature .exm-feature-col { width: auto !important; }
+    .exm-feature table, .exm-feature tbody, .exm-feature tr, .exm-feature td { display: block; width: 100% !important; }
+    .exm-feature thead { display: none; }
+    .exm-feature tbody tr { border: 1px solid rgba(0, 0, 0, .125); border-radius: 6px; margin-bottom: 10px; padding: 8px 10px; }
+    .exm-feature tbody td { border: 0 !important; padding: 4px 0 !important; overflow-wrap: break-word; }
+    .exm-feature td[data-label]::before { content: attr(data-label); display: block; font-size: .8em; font-weight: 600; opacity: .7; margin-bottom: 2px; }
+    .exm-feature .exm-feature-child { margin-left: 12px; width: calc(100% - 12px) !important; }
+    .exm-feature .exm-feature-child td:first-child { padding-left: 0 !important; }
+    .exm-feature .exm-feature-groups { max-height: none; }
+    .exm-feature .table-responsive { overflow-x: visible; }
 }
 </style>
 <form method="post" action="{{ $action }}" class="exm-feature" id="exm-feature-form">
@@ -32,6 +49,7 @@
     @else
         {{-- a save button at the top too: the page is long, and the one at the bottom may not stay in sight --}}
         <div class="text-right" style="margin-bottom:10px">
+            <span class="exm-feature-changes" aria-live="polite" hidden></span>
             <button type="submit" class="btn btn-primary">{{ exmtrans('common.save') }}</button>
         </div>
     @endif
@@ -70,9 +88,9 @@
                             <td><strong>{{ $p['label'] }}</strong> <span class="exm-feature-help">{{ $p['name'] }} {{ $p['version'] }}</span>
                                 <input type="hidden" name="plugins[{{ $p['name'] }}][present]" value="1">
                                 <input type="hidden" name="plugins[{{ $p['name'] }}][shown]" value="{{ json_encode($p['role_groups']) }}"></td>
-                            <td>{{ $p['enabled'] ? exmtrans('feature.state_on') : exmtrans('feature.state_plugin_off') }}
+                            <td data-label="{{ exmtrans('feature.status') }}">{{ $p['enabled'] ? exmtrans('feature.state_on') : exmtrans('feature.state_plugin_off') }}
                                 <p class="exm-feature-help"><a href="{{ $p['edit_url'] }}">{{ exmtrans('feature.plugin_setting_link') }}</a></p></td>
-                            <td>
+                            <td data-label="{{ exmtrans('feature.who') }}">
                                 @if ($p['everyone'])
                                     {{ exmtrans('feature.who_all') }}<p class="exm-feature-help">{{ $p['everyone_reason'] }}</p>
                                 @else
@@ -86,7 +104,7 @@
                                     <p class="exm-feature-help">{{ exmtrans('feature.who_admin_help') }}</p>
                                 @endif
                             </td>
-                            <td><label style="font-weight:normal"><input type="checkbox" name="plugins[{{ $p['name'] }}][menu]" value="1" @checked($p['menu'])> {{ exmtrans('feature.show') }}</label></td>
+                            <td data-label="{{ exmtrans('feature.menu') }}"><label style="font-weight:normal"><input type="checkbox" name="plugins[{{ $p['name'] }}][menu]" value="1" @checked($p['menu'])> {{ exmtrans('feature.show') }}</label></td>
                         </tr>
                         @foreach ($p['features'] as $f)
                             @include('exment::feature._row', ['f' => $f, 'role_groups' => $role_groups, 'menu_url' => $menu_url, 'child' => true, 'muted' => !$p['enabled']])
@@ -100,8 +118,16 @@
     </div>
 
     @if (!$read_only)
+        <div class="exm-feature-float" hidden>
+            <span class="exm-feature-changes" aria-live="polite" hidden></span>
+            <button type="submit" class="btn btn-primary">{{ exmtrans('common.save') }}</button>
+        </div>
+    @endif
+    @if (!$read_only)
         <div class="box card exm-feature-save">
             <div class="box-footer">
+                {{-- how many settings are changed and not saved yet (the script below) --}}
+                <span class="exm-feature-changes" aria-live="polite" hidden></span>
                 <button type="submit" class="btn btn-primary">{{ exmtrans('common.save') }}</button>
             </div>
         </div>
@@ -127,6 +153,43 @@
         var groups = row ? row.querySelector('[data-feature-groups]') : null;
         if (groups) { groups.hidden = e.target.value === '1'; }
     });
+    // the changes not saved yet: the rows marked, their count by the save buttons
+    var counters = form.querySelectorAll('.exm-feature-changes');
+    var countText = @json(exmtrans('feature.changes'));
+    function showChanges() {
+        var count = 0;
+        form.querySelectorAll('tbody > tr').forEach(function (row) {
+            var changed = Array.prototype.some.call(row.querySelectorAll('input[type=checkbox], input[type=radio]'), function (el) {
+                return el.checked !== el.defaultChecked;
+            });
+            row.classList.toggle('exm-feature-changed', changed);
+            if (changed) { count++; }
+        });
+        counters.forEach(function (el) {
+            el.textContent = countText.replace(':count', String(count));
+            el.hidden = count === 0;
+        });
+        changes = count;
+        showFloat();
+    }
+    // the floating save button: with changes, while the bar at the bottom is out of sight
+    var changes = 0;
+    var barInSight = false;
+    var floating = form.querySelector('.exm-feature-float');
+    var bar = form.querySelector('.exm-feature-save');
+    function showFloat() {
+        if (floating) { floating.hidden = changes === 0 || barInSight; }
+    }
+    if (bar && floating && 'IntersectionObserver' in window) {
+        new IntersectionObserver(function (entries) {
+            barInSight = entries[0].isIntersecting;
+            showFloat();
+        }).observe(bar);
+    }
+    form.addEventListener('change', showChanges);
+    // the switches tell their change on their own (jQuery)
+    if (window.jQuery) { window.jQuery(form).on('switchChange.bootstrapSwitch', function () { setTimeout(showChanges, 0); }); }
+
     // before saving: what stops (a feature turned off, a role group taken off)
     form.addEventListener('submit', function (e) {
         // a button of a bundled plugin: its own question only
@@ -145,6 +208,16 @@
         if (stops.length > 0 && !confirm(@json(exmtrans('feature.confirm_stop')) + '\n\n- ' + stops.join('\n- '))) {
             e.preventDefault();
         }
+    });
+    // sent once: a second press while it is sent is not sent again (two saves at once installed a
+    // pack twice). The buttons are turned off after the browser took the pressed one's value.
+    form.addEventListener('submit', function (e) {
+        if (e.defaultPrevented) { return; }
+        if (form.dataset.sending) { e.preventDefault(); return; }
+        form.dataset.sending = '1';
+        setTimeout(function () {
+            form.querySelectorAll('button[type="submit"], input[type="submit"], button:not([type])').forEach(function (b) { b.disabled = true; });
+        }, 0);
     });
 })();
 </script>

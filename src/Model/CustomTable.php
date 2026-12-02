@@ -4,6 +4,8 @@ namespace Exceedone\Exment\Model;
 
 use Exceedone\Exment\Database\Eloquent\ExtendedBuilder;
 use Exceedone\Exment\Enums\Permission;
+use Exceedone\Exment\Enums\ValidateCalledType;
+use Exceedone\Exment\Services\Lookup\InvoiceCheck;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\RoleType;
@@ -74,14 +76,45 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     use Traits\AutoSUuidTrait;
     use Traits\TemplateTrait;
     use Traits\ColumnOptionQueryTrait;
+    use Traits\NameLocalesTrait;
+
+    /** the names in the other languages, read only for the API (ISS02859) */
+    protected $appends = ['name_locales'];
 
     protected $casts = ['options' => 'json'];
+
+    /**
+     * The name in the language of the user, when one is given for it (ISS02859): the
+     * stored name otherwise, and always on the pages and in the code that edit or export it
+     * (NameLocales).
+     *
+     * @param mixed $value the stored name
+     * @return mixed
+     */
+    public function getTableViewNameAttribute($value)
+    {
+        $options = $this->getAttributeValue('options');
+        return \Exceedone\Exment\Services\NameLocales::pick(is_array($options) ? $options : null, $value);
+    }
+
+    /**
+     * The description in the language of the user, when a template gave it (TemplateNames): the
+     * stored one otherwise, and always on the pages and in the code that edit or export it.
+     *
+     * @param mixed $value the stored description
+     * @return mixed
+     */
+    public function getDescriptionAttribute($value)
+    {
+        $options = $this->getAttributeValue('options');
+        return \Exceedone\Exment\Services\NameLocales::pickField(is_array($options) ? $options : null, 'description', $value);
+    }
     protected $guarded = ['id', 'suuid', 'system_flg'];
 
 
     // @phpstan-ignore-next-line
     public static $templateItems = [
-        'excepts' => ['suuid'],
+        'excepts' => ['suuid', 'name_locales'],
         'uniqueKeys' => ['table_name'],
         'langs' => [
             'keys' => ['table_name'],
@@ -738,6 +771,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             'appendErrorAllColumn' => false, // if error, append error message for all column
             'validateLock' => true, // whether validate update lock
             'calledType' => null, // Whether this validation is called.
+            'batch' => false, // one of many records saved together (an import, a save of many by the API)
         ], $options);
         $systemColumn = $options['systemColumn'];
         $column_name_prefix = $options['column_name_prefix'];
@@ -752,8 +786,14 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         // set required column's name for validation.
         $this->setColumnsName($value, $custom_value, $options);
 
-        // get rules for validation
-        $rules = $this->getValidateRules($value, $custom_value, $options);
+        // get rules for validation (in a batch save, the rules do not ask the Web-APIs for each record)
+        if (boolval($options['batch']) || $options['calledType'] === ValidateCalledType::IMPORT) {
+            $rules = InvoiceCheck::batch(function () use ($value, $custom_value, $options) {
+                return $this->getValidateRules($value, $custom_value, $options);
+            });
+        } else {
+            $rules = $this->getValidateRules($value, $custom_value, $options);
+        }
 
         // get custom attributes
         $customAttributes = $this->getValidateCustomAttributes($systemColumn, $column_name_prefix, $appendKeyName);
@@ -782,6 +822,12 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         // demo mode: the login ID of a user who can log in stays
         $errors = array_merge(
             DemoMode::userLoginErrors($this, $value, $custom_value, $options),
+            $errors
+        );
+
+        // an encrypted column given a masked value that is not the one it has (ISS00148)
+        $errors = array_merge(
+            \Exceedone\Exment\Services\Encryption\EncryptedColumns::maskErrors($this, $value, $custom_value, $options),
             $errors
         );
 
@@ -1687,6 +1733,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                 'isLike' => true, // search as "like"
                 'maxCount' => 5, // result max count
                 'paginate' => false, // if return as paginate, set true.
+                'simplePaginate' => false, // with paginate: without counting all (no total)
                 'makeHidden' => false,
                 'searchColumns' => null, // if select search columns, set them. If null search for index_enabled columns.
                 'relation' => false, // if relation search, set true
@@ -1729,7 +1776,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             }
 
             // get data(only id)
-            $paginates = $mainQuery->select("$dbTableName.id")->paginate($maxCount);
+            $mainQuery->select("$dbTableName.id");
+            $paginates = boolval($options['simplePaginate']) ? $mainQuery->simplePaginate($maxCount) : $mainQuery->paginate($maxCount);
 
             // set eloquent data using ids
             $ids = collect($paginates->items())->map(function ($item) {
@@ -1847,7 +1895,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             $this->setQueryWithRelation($query, $options['withChildren']);
         }
 
-        $paginates = $query->paginate($options['maxCount']);
+        $paginates = boolval($options['simplePaginate'] ?? false) ? $query->simplePaginate($options['maxCount']) : $query->paginate($options['maxCount']);
 
         if (boolval($options['makeHidden'])) {
             $data = $paginates->makeHidden($this->getMakeHiddenArray());

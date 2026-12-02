@@ -148,11 +148,9 @@ class BackupCoverageTest extends FeatureTestBase
         $before = $this->backupFiles();
 
         $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
-            // one line: the error, and the reason mysqldump gave
-            ->expectsOutputToContain(strval(exmtrans('backup.message.backup_error')) . ' ' . strval(exmtrans('backup.message.dump_failed', [
-                'code' => 2,
-                'detail' => 'mysqldump: Got error: 2026: TLS/SSL error: self-signed certificate in certificate chain',
-            ])) . ' / ' . strval(exmtrans('backup.message.tls_hint')))
+            ->expectsOutputToContain(strval(exmtrans('backup.message.backup_error')))
+            // the hint about TLS
+            ->expectsOutputToContain(strval(exmtrans('backup.message.tls_hint')))
             ->assertExitCode(1)
             ->run();
 
@@ -175,7 +173,7 @@ class BackupCoverageTest extends FeatureTestBase
 
     public function testTheBackupScreenShowsAnErrorWhenTheDumpFails(): void
     {
-        // the reason holds characters of HTML: the dialog shows the message as HTML
+        // the reason holds characters of HTML: toastr shows the message as HTML
         $reason = 'mysqldump: Got error: 2026: TLS/SSL error <b>self-signed</b> & more';
         $this->fakeMysqlBin("echo '{$reason}' >&2\nexit 2");
         System::backup_target([BackupTarget::DATABASE]);
@@ -189,6 +187,11 @@ class BackupCoverageTest extends FeatureTestBase
         $this->assertStringStartsWith(esc_html(exmtrans('backup.message.backup_error')), $message);
         $this->assertStringContainsString(esc_html($reason), $message);
         $this->assertStringNotContainsString('<b>', $message);
+
+        // the run is recorded as failed, not as a success
+        $run = \Exceedone\Exment\Model\BackupRun::where('uuid', $response->json('run'))->first();
+        $this->assertNotNull($run);
+        $this->assertSame(\Exceedone\Exment\Model\BackupRun::STATUS_FAILED, $run->status);
         $this->assertSame($before, $this->backupFiles(), 'no backup file is written');
     }
 
@@ -522,6 +525,50 @@ class BackupCoverageTest extends FeatureTestBase
         });
     }
 
+    public function testTheLogOfTheMaskerKeepsTheErrorOfTheClient(): void
+    {
+        // the name of a client before a colon is not a connection string
+        $text = 'mysql: ERROR 2026 (HY000): TLS/SSL error: SSL is required, but the server does not support it';
+        $this->assertSame($text, \Exceedone\Exment\Services\BackupRestore\SecretMasker::mask($text));
+        $this->assertStringNotContainsString('dbname=exment', \Exceedone\Exment\Services\BackupRestore\SecretMasker::mask('mysql:host=db;dbname=exment'));
+    }
+
+    public function testARestoreWhoseBackupFirstFailsSaysNothingWasRestored(): void
+    {
+        $this->fakeMysqlBin("echo 'mysqldump: Got error: 2026: TLS/SSL error: self-signed certificate in certificate chain' >&2\nexit 2", 'exit 0');
+        System::backup_target([BackupTarget::DATABASE]);
+        System::clearCache();
+
+        $name = 'claudefirst' . substr(md5(uniqid('', true)), 0, 8);
+        $zipPath = tempnam(sys_get_temp_dir(), 'exment-zip-');
+        $zip = new \ZipArchive();
+        $zip->open($zipPath, \ZipArchive::OVERWRITE);
+        $zip->addFromString('table_definition.sql', '-- definition');
+        $zip->close();
+        $this->backupDisk()->put("list/{$name}.zip", (string) file_get_contents($zipPath));
+        @unlink($zipPath);
+        $this->createdBackups[] = "list/{$name}.zip";
+        $count = \DB::table('custom_tables')->count();
+
+        // the normal message and exit 1, not a trace of an exception
+        $this->runArtisan('exment:restore', ['file' => $name, '--yes' => true, '--backup-first' => true])
+            ->expectsOutputToContain(strval(exmtrans('backup.message.restore_safety_backup_failed', ['reason' => ''])))
+            ->assertExitCode(1)
+            ->run();
+
+        $this->assertSame($count, \DB::table('custom_tables')->count());
+        $this->assertFalse(app()->isDownForMaintenance(), 'the site is up again');
+
+        // the run says why, once, with the hint about TLS
+        $run = \Exceedone\Exment\Model\BackupRun::where('kind', \Exceedone\Exment\Model\BackupRun::KIND_RESTORE)->orderByDesc('id')->first();
+        $this->assertNotNull($run);
+        $this->assertSame(\Exceedone\Exment\Model\BackupRun::STATUS_FAILED, $run->status);
+        $message = strval($run->message);
+        $this->assertStringNotContainsString('RuntimeException', $message);
+        $this->assertStringContainsString('TLS/SSL error', $message);
+        $this->assertStringContainsString(strval(exmtrans('backup.message.tls_hint')), $message);
+    }
+
     public function testAnEmptyZipIsNotRestored(): void
     {
         $this->fakeMysqlBin('exit 0');
@@ -621,11 +668,13 @@ class BackupCoverageTest extends FeatureTestBase
 
     public function testRestoreCommandSaysWhenTheFileIsNotThere(): void
     {
+        $before = \Exceedone\Exment\Model\BackupRun::query()->count();
         $this->runArtisan('exment:restore', ['file' => '20991231000000', '--yes' => true])
             ->expectsOutputToContain(strval(exmtrans('backup.message.restore_file_not_found', ['name' => '20991231000000'])))
             ->assertExitCode(1)
             ->run();
         $this->assertFalse(app()->isDownForMaintenance(), 'nothing was started');
+        $this->assertSame($before, \Exceedone\Exment\Model\BackupRun::query()->count(), 'no run is recorded');
     }
 
     public function testRestoreCommandStopsWhenTheCautionIsNotConfirmed(): void

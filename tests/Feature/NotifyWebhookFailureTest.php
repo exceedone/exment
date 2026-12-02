@@ -14,6 +14,7 @@ use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Workflow;
+use Exceedone\Exment\Notifications\Mail\MailChannel;
 use Exceedone\Exment\Model\WorkflowAction;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
@@ -150,9 +151,21 @@ class NotifyWebhookFailureTest extends FeatureTestBase
         return NotifyNavbar::withoutGlobalScopes()->where('notify_id', $notify->id)->where('target_user_id', $this->user1->id)->count();
     }
 
-    private function mailLogCount(): int
+    /**
+     * @param bool|null $failed null: all the mail send logs, true: the mails that failed, false: the others.
+     * From 7.3 a mail that failed is kept in the log too, with send_result "failed" (ISS00161).
+     */
+    private function mailLogCount(?bool $failed = null): int
     {
-        return CustomTable::getEloquent(SystemTableName::MAIL_SEND_LOG)->getValueModel()->query()->count();
+        $query = CustomTable::getEloquent(SystemTableName::MAIL_SEND_LOG)->getValueModel()->query();
+        if ($failed === true) {
+            $query->where('value->send_result', MailChannel::RESULT_FAILED);
+        } elseif ($failed === false) {
+            $query->where(function ($query) {
+                $query->whereNull('value->send_result')->orWhere('value->send_result', '<>', MailChannel::RESULT_FAILED);
+            });
+        }
+        return $query->count();
     }
 
     /**
@@ -280,13 +293,15 @@ class NotifyWebhookFailureTest extends FeatureTestBase
             $this->toUser1(NotifyAction::SHOW_PAGE),
             $this->chat(NotifyAction::SLACK, self::URL_OK_SLACK),
         ]);
-        $mails = $this->mailLogCount();
+        $sent = $this->mailLogCount(false);
+        $failed = $this->mailLogCount(true);
         $this->log = Log::spy();
 
         $value = $this->saveInTransaction('mail down');
 
         $this->assertTrue($value->exists);
-        $this->assertSame($mails, $this->mailLogCount(), 'no mail history for a mail not sent');
+        $this->assertSame($sent, $this->mailLogCount(false), 'no history of a sent mail for a mail not sent');
+        $this->assertSame($failed + 1, $this->mailLogCount(true), 'the mail not sent is kept as failed (ISS00161)');
         $this->assertSame(1, $this->navbarCount($notify));
         $this->assertSame(['/ok/slack'], $this->postedPaths());
         $this->log->shouldHaveReceived('error')->once()->withArgs(function ($ex) {

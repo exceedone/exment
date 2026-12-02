@@ -289,6 +289,17 @@
                 {
                     "column_name": "send_datetime",
                     "column_view_name": "Versanddatum"
+                },
+                {
+                    "column_name": "send_result",
+                    "column_view_name": "Sendeergebnis",
+                    "options": {
+                        "select_item_valtext": "sent,Gesendet\nfailed,Fehlgeschlagen"
+                    }
+                },
+                {
+                    "column_name": "send_error",
+                    "column_view_name": "Sendefehler"
                 }
             ]
         },
@@ -510,6 +521,11 @@
             "title": "Vorlage"
         },
         {
+            "menu_type": "system",
+            "menu_name": "trash",
+            "title": "Papierkorb"
+        },
+        {
             "menu_type": "parent_node",
             "menu_name": "admin_user",
             "title": "Einstellungen: Benutzer & Berechtigungen"
@@ -551,6 +567,16 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "safety_check_setting",
+            "title": "Einstellungen zur Sicherheitsabfrage"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "meili_setting",
+            "title": "Einstellungen der Volltextsuche"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "feature",
             "title": "Funktionsverwaltung"
         },
@@ -578,6 +604,26 @@
             "menu_type": "system",
             "menu_name": "scheduled_jobs",
             "title": "Geplante Aufgaben"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "sync",
+            "title": "Datensynchronisierung"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "log_management",
+            "title": "Protokollverwaltung"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "mail_queue",
+            "title": "Fehlgeschlagene Mails und Warteschlange"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "Einblicke"
         },
         {
             "menu_type": "system",

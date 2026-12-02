@@ -8,6 +8,9 @@ use Exceedone\Exment\Services\BackupRestore;
 use Exceedone\Exment\Services\Installer\EnvTrait;
 use Exceedone\Exment\Exceptions\BackupRestoreCheckException;
 use Exceedone\Exment\Exceptions\BackupFailedException;
+use Exceedone\Exment\Exceptions\BackupRunLockedException;
+use Exceedone\Exment\Model\BackupRun;
+use Exceedone\Exment\Services\BackupRestore\BackupRuns;
 
 class BackupCommand extends Command
 {
@@ -54,6 +57,7 @@ class BackupCommand extends Command
      */
     public function handle()
     {
+        $run = null;
         try {
             $target = $this->option("target") ?? BackupTarget::arrays();
             // @phpstan-ignore-next-line
@@ -68,34 +72,39 @@ class BackupCommand extends Command
 
             $this->backup->initBackupRestore();
 
-            $result = $this->backup->execute($target, $schedule);
+            // the run is recorded as the ones of the screen (ISS02943): the history, the lock, the log
+            $run = BackupRuns::start(BackupRun::KIND_BACKUP, $schedule ? BackupRun::TRIGGER_SCHEDULE : BackupRun::TRIGGER_COMMAND, [
+                'targets' => is_array($target) ? $target : [$target],
+            ]);
+            $this->info(strval(exmtrans('backup.run.message.cli_started', ['kind' => exmtrans('backup.run.kinds.backup'), 'uuid' => $run->uuid])));
+
+            $result = BackupRuns::runBackup($run, $target, $schedule, function (string $line) {
+                $this->line($line);
+            });
+            $this->line(strval(exmtrans('backup.run.message.cli_log', ['path' => BackupRuns::logRelativePath($run)])));
+
             if ($result !== 0) {
-                $this->logFailure(strval(exmtrans('backup.message.backup_error')));
+                $this->error(strval(exmtrans('backup.message.backup_error')));
                 return 1;
             }
             return 0;
         } catch (BackupFailedException $e) {
             // the database dump failed, or no backup file was made: not a success
-            $this->logFailure(strval(exmtrans('backup.message.backup_error')) . ' ' . $e->getMessage());
+            $this->error(strval(exmtrans('backup.message.backup_error')) . ' ' . $e->getMessage());
+            if (!is_null($run)) {
+                $this->line(strval(exmtrans('backup.run.message.cli_log', ['path' => BackupRuns::logRelativePath($run)])));
+            }
+            return 1;
+        } catch (BackupRunLockedException $e) {
+            $this->error($e->getMessage());
             return 1;
         } catch (BackupRestoreCheckException $e) {
-            $this->logFailure($e->getMessage());
+            $this->error($e->getMessage());
             return 1;
         } catch (\Exception $e) {
             throw $e;
         } finally {
-            $this->backup->diskService()->deleteTmpDirectory();
+            $this->backup->diskService()?->deleteTmpDirectory();
         }
-    }
-
-    /**
-     * A backup that failed: told, and kept in the log (a scheduled backup has no one to read
-     * its output). The message has no password: the output of the client is masked when it is
-     * read (MySqlClientTrait::dumpErrorDetail()).
-     */
-    protected function logFailure(string $message): void
-    {
-        $this->error($message);
-        \Log::error('[Exment] backup failed: ' . $message);
     }
 }
