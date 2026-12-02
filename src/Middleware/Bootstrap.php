@@ -124,6 +124,11 @@ class Bootstrap
             static::setCssJsList([
                 'vendor/exment/css/modern.css',
             ], true, true);
+            // the colors of the theme of the site (ISS03011): its CSS variables over modern.css
+            $themeCss = \Exceedone\Exment\Services\Site\Theme::variablesCss();
+            if ($themeCss !== '') {
+                Ad::style($themeCss);
+            }
         }
 
         static::setCssJsList([
