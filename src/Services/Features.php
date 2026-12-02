@@ -175,6 +175,8 @@ class Features
             'label' => 'exment::exment.feature.features.mcp',
             'description' => 'exment::exment.feature.features.mcp_help',
             'api' => ['mcp'],
+            // an AI (a client of MCP) reads and writes the data
+            'ai' => true,
         ]);
         // the safety check: its page, the answer page (SafetyCheckAnswerController),
         // the automatic sending (exment:safetywatch) and its LINE answers. Every
@@ -449,6 +451,48 @@ class Features
     }
 
     /**
+     * The page of the AI data policy, in the language of the user (Japanese, else English).
+     */
+    public static function aiPolicyUrl(?string $locale = null): string
+    {
+        $urls = (array)config('exment.ai_data_policy_urls', []);
+        $locale = $locale ?? strval(app()->getLocale());
+        return strval($urls[$locale] ?? $urls['en'] ?? 'https://exment.net/en/ai-data-policy/');
+    }
+
+    /**
+     * Whether a feature sends data to an AI (its definition says "ai"): the first time it is turned
+     * on, the person reads the AI data policy and agrees (ISS00136).
+     */
+    public static function isAi(string $key): bool
+    {
+        return boolval(static::definitions()[$key]['ai'] ?? false);
+    }
+
+    /**
+     * Who agreed to the AI data policy for a feature, and when (null: not yet).
+     *
+     * @return array{user_id: mixed, at: string, url: string}|null
+     */
+    public static function aiConsent(string $key): ?array
+    {
+        $consents = \Exceedone\Exment\Model\System::ai_policy_consents();
+        $consent = is_array($consents) ? ($consents[$key] ?? null) : null;
+        return is_array($consent) ? $consent : null;
+    }
+
+    /**
+     * Keep who agreed to the AI data policy for a feature, and when.
+     */
+    public static function keepAiConsent(string $key, $userId): void
+    {
+        $consents = \Exceedone\Exment\Model\System::ai_policy_consents();
+        $consents = is_array($consents) ? $consents : [];
+        $consents[$key] = ['user_id' => $userId, 'at' => date('Y-m-d H:i:s'), 'url' => static::aiPolicyUrl()];
+        \Exceedone\Exment\Model\System::ai_policy_consents($consents);
+    }
+
+    /**
      * @param array<string, mixed> $definition
      * @return array<string, mixed>
      */
@@ -475,6 +519,8 @@ class Features
             'action' => static::actionOf(array_get($definition, 'action')),
             // a template of Exment (templates/<pack>) installed when the feature is turned on (FeaturePacks)
             'pack' => static::packOf(array_get($definition, 'pack')),
+            // the feature sends data to an AI: the AI data policy is agreed to the first time (ISS00136)
+            'ai' => boolval(array_get($definition, 'ai', false)),
         ];
     }
 
