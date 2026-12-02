@@ -73,7 +73,9 @@ class SchemaCheck
 
     /**
      * Take away the record of the migrations whose tables are all missing (so that `migrate`
-     * runs them again). A migration that made other tables still there is left as it is.
+     * runs them again), and of the later migrations that change only those tables (a column
+     * added to it: the table made again needs it too). A migration that made other tables still
+     * there, or that changes other tables too, is left as it is.
      *
      * @param array<string, array<int, string>> $missing as missing()
      * @return array<int, string> the migrations forgotten
@@ -82,14 +84,44 @@ class SchemaCheck
     {
         $tables = static::migrationTables();
         $forgotten = [];
+        $remade = [];
         foreach ($missing as $name => $gone) {
             if (count(array_diff($tables[$name] ?? [], $gone)) > 0) {
                 continue;
             }
-            \DB::table('migrations')->where('migration', $name)->delete();
             $forgotten[] = $name;
+            $remade = array_merge($remade, $gone);
         }
+        if (count($forgotten) === 0) {
+            return [];
+        }
+        $first = min($forgotten);
+        foreach (static::migrationChanges() as $name => $changed) {
+            if ($name > $first && count($changed) > 0 && count(array_diff($changed, $remade)) === 0) {
+                $forgotten[] = $name;
+            }
+        }
+        $forgotten = array_values(array_unique($forgotten));
+        sort($forgotten);
+        \DB::table('migrations')->whereIn('migration', $forgotten)->delete();
         return $forgotten;
+    }
+
+    /**
+     * The tables each migration of Exment changes in up() (Schema::table), lower-cased.
+     *
+     * @return array<string, array<int, string>> migration name => tables
+     */
+    public static function migrationChanges(): array
+    {
+        $out = [];
+        foreach (\File::glob(path_join(exment_package_path(), 'database', 'migrations', '*.php')) ?: [] as $file) {
+            $up = static::upBody(strval(\File::get($file)));
+            $tables = static::namesIn('/(?:Schema::|->)table\(\s*(?:[\'"]([A-Za-z0-9_]+)[\'"]|SystemTableName::([A-Za-z0-9_]+))/', $up);
+            $out[basename($file, '.php')] = array_values(array_unique($tables));
+        }
+        ksort($out);
+        return $out;
     }
 
     /**

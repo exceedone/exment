@@ -68,9 +68,15 @@ class RestoreMissingTablesTest extends FeatureTestBase
         $this->assertTrue(session()->has('error'));
 
         // the record is taken away; migrate makes the table again
-        $this->assertSame([$name], SchemaCheck::forget(SchemaCheck::missing()));
+        // with the later migrations that change only that table (its columns are made again too)
+        $forgotten = SchemaCheck::forget(SchemaCheck::missing());
+        $this->assertSame($name, $forgotten[0]);
+        foreach (array_slice($forgotten, 1) as $later) {
+            $this->assertSame([BackupRun::TABLE], SchemaCheck::migrationChanges()[$later]);
+        }
         $this->assertSame(0, \Artisan::call('migrate', ['--force' => true]));
         $this->assertTrue(BackupRuns::tableReady());
+        $this->assertTrue(\Schema::hasColumn(BackupRun::TABLE, 'sha256'));
         $this->assertSame([], SchemaCheck::missing());
     }
 
