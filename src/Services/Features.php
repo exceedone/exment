@@ -476,9 +476,20 @@ class Features
      */
     public static function aiConsent(string $key): ?array
     {
-        $consents = \Exceedone\Exment\Model\System::ai_policy_consents();
-        $consent = is_array($consents) ? ($consents[$key] ?? null) : null;
+        $consents = static::aiConsents();
+        $consent = $consents[$key] ?? null;
         return is_array($consent) ? $consent : null;
+    }
+
+    /**
+     * The agreements kept, as arrays (the setting is read back as objects).
+     *
+     * @return array<string, mixed>
+     */
+    protected static function aiConsents(): array
+    {
+        $consents = json_decode(strval(json_encode(\Exceedone\Exment\Model\System::ai_policy_consents())), true);
+        return is_array($consents) ? $consents : [];
     }
 
     /**
@@ -486,8 +497,7 @@ class Features
      */
     public static function keepAiConsent(string $key, $userId): void
     {
-        $consents = \Exceedone\Exment\Model\System::ai_policy_consents();
-        $consents = is_array($consents) ? $consents : [];
+        $consents = static::aiConsents();
         $consents[$key] = ['user_id' => $userId, 'at' => date('Y-m-d H:i:s'), 'url' => static::aiPolicyUrl()];
         \Exceedone\Exment\Model\System::ai_policy_consents($consents);
     }
