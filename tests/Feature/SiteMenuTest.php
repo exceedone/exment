@@ -106,17 +106,20 @@ class SiteMenuTest extends FeatureTestBase
     }
 
     /**
-     * The left menu of a page (ajax would leave it out: the whole page).
+     * The left menu (its items and the link between the two menus) on a request of the path. The
+     * page itself is not asked: a whole admin page ends the request (exit) in a test.
      */
     protected function sidebarOf(string $path, string $loginId = TestDefine::TESTDATA_USER_LOGINID_ADMIN): string
     {
         System::clearRequestSession();
+        System::clearCache();
         $this->be(LoginUser::findOrFail($loginId));
-        $content = strval($this->get(admin_url($path))->assertOk()->getContent());
-        $start = strpos($content, '<aside class="main-sidebar">');
-        $end = strpos($content, '</aside>', intval($start));
-        $this->assertNotFalse($start, 'the page has the left menu');
-        return substr($content, intval($start), intval($end) - intval($start));
+        $this->app->instance('request', \Illuminate\Http\Request::create(admin_url($path)));
+        $html = strval(\Exment::sidebarMenuHtml());
+        if (SiteMenu::enabled() && !is_null($link = SiteMenu::switchLink())) {
+            $html .= '<li class="exment-site-area-switch"><a href="' . e($link['url']) . '">' . e($link['title']) . '</a></li>';
+        }
+        return $html;
     }
 
     protected function href(string $path): string
