@@ -93,9 +93,9 @@ class SiteMenuTest extends FeatureTestBase
         $this->assertSame(AreaMap::SITE, SiteMenu::areaOfItem(['uri' => 'auth/setting']));
         $this->assertSame(AreaMap::NONE, AreaMap::areaOfPath('auth/login'));
 
-        // a folder stays while one of its items is there
+        // a folder stays while one of its items is there (a folder Exment made: by the addresses)
         $tree = [
-            ['title' => 'folder', 'children' => [['uri' => 'table'], ['uri' => 'data/a']]],
+            ['title' => 'folder', 'menu_name' => 'admin_data', 'children' => [['uri' => 'table'], ['uri' => 'data/a']]],
             ['title' => 'only settings', 'children' => [['uri' => 'system']]],
         ];
         $site = SiteMenu::filter($tree, AreaMap::SITE);
