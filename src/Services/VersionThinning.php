@@ -809,7 +809,7 @@ class VersionThinning
         if (is_null($adapter)) {
             return false;
         }
-        $adapter->setStorageClass($path, static::IA_CLASS);
+        $adapter->moveToInfrequentAccess($path);
         return true;
     }
 
