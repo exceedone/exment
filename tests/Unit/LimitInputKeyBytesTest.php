@@ -81,7 +81,11 @@ class LimitInputKeyBytesTest extends UnitTestBase
 
     public function testItRunsBeforeTrimStrings(): void
     {
-        $middleware = app(\Illuminate\Contracts\Http\Kernel::class)->getGlobalMiddleware();
+        // the global middleware of the kernel (Laravel 10 has no getGlobalMiddleware())
+        $kernel = app(\Illuminate\Contracts\Http\Kernel::class);
+        $property = new \ReflectionProperty($kernel, 'middleware');
+        $property->setAccessible(true);
+        $middleware = array_values((array) $property->getValue($kernel));
         $mine = array_search(LimitInputKeyBytes::class, $middleware, true);
         $this->assertNotFalse($mine, 'registered as a global middleware');
         foreach ($middleware as $index => $class) {
