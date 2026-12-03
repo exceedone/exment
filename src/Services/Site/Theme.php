@@ -312,7 +312,11 @@ class Theme
         foreach ($values as $name => $value) {
             $lines[] = '  ' . $name . ': ' . $value . ';';
         }
-        return ":root, :root body:not(.exm-dark) {\n" . implode("\n", $lines) . "\n}";
+        $block = implode("\n", $lines);
+        // the dark mode keeps its own values: chosen (body.exm-dark), or following a dark OS
+        // (body.exm-dark-auto: the theme's values only while the OS is light)
+        return ":root, :root body:not(.exm-dark):not(.exm-dark-auto) {\n" . $block . "\n}\n"
+            . "@media (prefers-color-scheme: light) {\n:root body.exm-dark-auto {\n" . $block . "\n}\n}";
     }
 
     /**
