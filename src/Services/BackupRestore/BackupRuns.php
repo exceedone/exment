@@ -759,7 +759,14 @@ class BackupRuns
         } catch (\Throwable $e) {
             \Log::error('[Exment] the table of the runs of the backups is missing and could not be made: ' . $e->getMessage());
         }
-        if (!static::tableReady()) {
+        // asked again: the migrations above may have made it
+        $made = false;
+        try {
+            $made = \Schema::hasTable(BackupRun::TABLE);
+        } catch (\Throwable $e) {
+            $made = false;
+        }
+        if (!$made) {
             throw new BackupRunLockedException(strval(exmtrans('backup.run.screen.no_table')));
         }
     }
