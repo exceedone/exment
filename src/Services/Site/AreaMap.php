@@ -65,7 +65,7 @@ class AreaMap
         '_handle_action_', '_handle_form_', '_handle_renderable_', '_handle_selectable_', '_ignition',
         'api', 'app', 'assign-jan-code', 'auth', 'auth-2factor', 'dav', 'favicon', 'files',
         'initialize', 'install', 'jan-code', 'line', 'oauth', 'publicform', 'publicformapi',
-        'qr-code', 'receive', 'sanctum', 'share', 'tmpfiles', 'tmpimages', 'webapi',
+        'qr-code', 'receive', 'sanctum', 'share', 'theme-assets', 'tmpfiles', 'tmpimages', 'webapi',
         '{legacy_admin_path?}',
     ];
 

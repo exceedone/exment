@@ -218,10 +218,6 @@ class SiteThemeTest extends FeatureTestBase
         return $files;
     }
 
-    /**
-     * @param array<string, string> $views path under views/ => content
-     * @param array<string, string> $variables the CSS variables of theme.json
-     */
     public function testTheFilesOfTheThemeAreServedToAnyone(): void
     {
         $this->makeTheme('testassets', Theme::STANDARD, []);
@@ -261,6 +257,10 @@ class SiteThemeTest extends FeatureTestBase
         return $m[1];
     }
 
+    /**
+     * @param array<string, string> $views path under views/ => content
+     * @param array<string, string> $variables the CSS variables of theme.json
+     */
     protected function makeTheme(string $name, ?string $parent, array $views, array $variables = []): void
     {
         if (is_null($this->dir)) {

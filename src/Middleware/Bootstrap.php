@@ -131,6 +131,7 @@ class Bootstrap
             }
             // its stylesheets (theme.json "css"): after modern.css (the same selectors: the later wins)
             foreach (\Exceedone\Exment\Services\Site\Theme::cssUrls() as $themeCssUrl) {
+                // @phpstan-ignore-next-line the docblock of csslast() says null; it takes a URL
                 Ad::csslast($themeCssUrl);
             }
         }
