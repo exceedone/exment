@@ -35,6 +35,13 @@ class SyncCommand extends Command
     {
         $runs = SyncEngine::due();
         $this->line('Started: ' . count($runs));
+        // the values sent are kept only for their days
+        if (SyncEngine::enabled()) {
+            $forgot = \Exceedone\Exment\Services\Sync\SyncExport::forgetValues();
+            if ($forgot['links'] + $forgot['notes'] > 0) {
+                $this->line('Values sent forgotten: ' . $forgot['links'] . ' links, ' . $forgot['notes'] . ' notes');
+            }
+        }
         return 0;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Carbon\Carbon;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
@@ -18,6 +19,7 @@ use Exceedone\Exment\Services\Sync\RemoteObject;
 use Exceedone\Exment\Services\Sync\SyncConnector;
 use Exceedone\Exment\Services\Sync\SyncConnectors;
 use Exceedone\Exment\Services\Sync\SyncEngine;
+use Exceedone\Exment\Services\Sync\SyncExport;
 use Exceedone\Exment\Services\Sync\SyncExporter;
 use Exceedone\Exment\Services\Sync\SyncExportResult;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -275,6 +277,117 @@ class SyncExportTest extends FeatureTestBase
         $this->assertSame(0, $import->count('errors'));
         $this->assertSame($count, $this->table()->getValueModel()->query()->count());
         $this->assertSame(1, SyncLink::query()->where('sync_mapping_id', $mapping->id)->count());
+    }
+
+    public function testTheFieldsBeforeAndAfterOnThePageAndInTheLog(): void
+    {
+        $mapping = $this->mapping();
+        $record = $this->record('ExportNote before');
+
+        // the first time: every field is new
+        $page = (string) $this->get($this->url($mapping, $record))->assertOk()->getContent();
+        $this->assertStringContainsString('id="sync-export-changes"', $page);
+        $this->assertStringContainsString('data-state="added"', $page);
+        $this->post($this->url($mapping, $record));
+        /** @var SyncLink $link */
+        $link = SyncLink::query()->where('sync_mapping_id', $mapping->id)->firstOrFail();
+        $this->assertSame(['title' => 'ExportNote before'], $link->export_values, 'what was sent is kept for the next time');
+
+        // changed: the page shows the field before and after
+        $record->setValue('text', 'ExportNote after');
+        $record->saved_notify(false);
+        $record->save();
+        $page = (string) $this->get($this->url($mapping, $record))->assertOk()->getContent();
+        $this->assertStringContainsString('data-state="changed"', $page);
+        $this->assertStringContainsString('ExportNote before', $page);
+        $this->assertStringContainsString('ExportNote after', $page);
+
+        // sent: the log of the run names the field with its values
+        $this->post($this->url($mapping, $record));
+        $run = SyncRun::query()->where('sync_mapping_id', $mapping->id)->where('dry_run', false)->orderByDesc('id')->firstOrFail();
+        $notes = \Exceedone\Exment\Model\SyncRunError::query()->where('sync_run_id', $run->id)->pluck('message')->implode("\n");
+        $this->assertStringContainsString('title: ExportNote before -> ExportNote after', $notes);
+        $this->assertSame(['title' => 'ExportNote after'], $link->refresh()->export_values);
+
+        // the same again: nothing sent, no fields in the log
+        $this->post($this->url($mapping, $record));
+        $run = SyncRun::query()->where('sync_mapping_id', $mapping->id)->where('dry_run', false)->orderByDesc('id')->firstOrFail();
+        $notes = \Exceedone\Exment\Model\SyncRunError::query()->where('sync_run_id', $run->id)->pluck('message')->implode("\n");
+        $this->assertStringNotContainsString(' -> ', $notes);
+    }
+
+    public function testTheValuesSentAreForgottenAfterTheirDays(): void
+    {
+        config(['exment.sync_export_values_days' => 30]);
+        $mapping = $this->mapping();
+        $record = $this->record('ExportNote first');
+        $this->post($this->url($mapping, $record));
+        $record->setValue('text', 'ExportNote second');
+        $record->saved_notify(false);
+        $record->save();
+        $this->post($this->url($mapping, $record));
+        /** @var SyncLink $link */
+        $link = SyncLink::query()->where('sync_mapping_id', $mapping->id)->firstOrFail();
+        $run = SyncRun::query()->where('sync_mapping_id', $mapping->id)->where('dry_run', false)->orderByDesc('id')->firstOrFail();
+        $note = fn () => \Exceedone\Exment\Model\SyncRunError::query()->where('sync_run_id', $run->id)->pluck('message')->implode("
+");
+        $this->assertStringContainsString('title: ExportNote first -> ExportNote second', $note());
+
+        // within the days: kept
+        $this->assertSame(['links' => 0, 'notes' => 0], SyncExport::forgetValues(Carbon::now()->addDays(29)));
+        // past them: the values go, the names of the fields stay, the hash stays
+        $forgot = SyncExport::forgetValues(Carbon::now()->addDays(31));
+        $this->assertGreaterThanOrEqual(1, $forgot['links']);
+        $this->assertGreaterThanOrEqual(1, $forgot['notes']);
+        $this->assertNull($link->refresh()->export_values);
+        $this->assertNotNull($link->export_hash);
+        $this->assertStringNotContainsString(' -> ', $note());
+        $this->assertStringNotContainsString('ExportNote', $note());
+        $this->assertStringContainsString('title', $note());
+
+        // the page: sent before, its values not kept
+        $page = (string) $this->get($this->url($mapping, $record))->assertOk()->getContent();
+        $this->assertStringContainsString('data-state="unknown"', $page);
+    }
+
+    public function testNoDaysKeepsNoValue(): void
+    {
+        config(['exment.sync_export_values_days' => 0]);
+        $mapping = $this->mapping();
+        $record = $this->record('ExportNote none');
+        $this->post($this->url($mapping, $record));
+        /** @var SyncLink $link */
+        $link = SyncLink::query()->where('sync_mapping_id', $mapping->id)->firstOrFail();
+        $this->assertNull($link->export_values);
+        $this->assertNotNull($link->export_hash);
+        $run = SyncRun::query()->where('sync_mapping_id', $mapping->id)->where('dry_run', false)->orderByDesc('id')->firstOrFail();
+        $notes = \Exceedone\Exment\Model\SyncRunError::query()->where('sync_run_id', $run->id)->pluck('message')->implode("
+");
+        $this->assertStringContainsString('title', $notes);
+        $this->assertStringNotContainsString('ExportNote', $notes);
+    }
+
+    public function testTheValuesOfSecretsAreMasked(): void
+    {
+        $mapping = $this->mapping();
+        $mapping->field_map = [
+            ['remote' => 'title', 'column' => 'text'],
+            ['remote' => 'api_token', 'column' => 'text'],
+            ['remote' => 'note', 'column' => 'login_password'],
+        ];
+        $shown = SyncExport::shown($mapping, ['title' => 'Plain', 'api_token' => 'tok-123', 'note' => 'pw-456', 'list' => ['a', 'b']]);
+        $this->assertSame('Plain', $shown['title']);
+        $this->assertSame(SyncExport::MASK, $shown['api_token'], 'the name in the service tells a secret');
+        $this->assertSame(SyncExport::MASK, $shown['note'], 'the name of the column tells a secret');
+        $this->assertSame('a, b', $shown['list']);
+        $this->assertStringNotContainsString('tok-123', strval(json_encode($shown)));
+
+        // compared: masked values are the same each time
+        $link = new SyncLink(['export_values' => ['title' => 'Plain', 'api_token' => SyncExport::MASK]]);
+        $rows = collect(SyncExport::changes($mapping, $shown, $link))->keyBy('field');
+        $this->assertSame('same', $rows['title']['state']);
+        $this->assertSame('same', $rows['api_token']['state']);
+        $this->assertSame('added', $rows['note']['state']);
     }
 
     public function testTheButtonOnThePageOfTheRecord(): void
