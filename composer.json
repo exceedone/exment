@@ -24,7 +24,7 @@
     ],
     "require": {
         "php": "^8.3",
-        "laravel/framework": "^13.0",
+        "laravel/framework": "^13.38.0",
         "laravel/helpers": "^1.7",
         "laravel/ui": "^4.2",
         "webpatser/laravel-uuid": "^4.0",
@@ -55,7 +55,7 @@
     "require-dev": {
         "fzaninotto/faker": "~1.4",
         "intervention/image": "~2.3",
-        "laravel/browser-kit-testing": "^6.0",
+        "laravel/browser-kit-testing": "^7.2.7",
         "spatie/phpunit-watcher": "^1.22.0",
         "meilisearch/meilisearch-php": "^1.10"
     },
