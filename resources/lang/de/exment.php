@@ -7674,7 +7674,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
     ],
     'version_thinning' => [
         'header' => 'Ausdünnen der Versionen',
-        'description' => 'Ältere Versionen von Anhängen und der Dateiablage nach einer Richtlinie automatisch ausdünnen, um Speicher zu sparen.',
+        'description' => 'Ältere Versionen von Anhängen und des Dateiservers nach einer Richtlinie automatisch ausdünnen, um Speicher zu sparen.',
         'policy' => 'Richtlinie',
         'policy_help' => 'Jede Nacht kommen die älteren Versionen, die die Richtlinie nicht behält, in den Papierkorb. Die neueste ältere Version und mit „Behalten“ markierte Versionen werden nie entfernt; mehr als das Maximum wird nicht behalten.',
         'mode' => 'Art',
