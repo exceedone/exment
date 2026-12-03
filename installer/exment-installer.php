@@ -265,7 +265,7 @@ function exi_texts()
             'key_label' => 'キー', 'key_button' => '次へ', 'key_wrong' => 'キーが違います。', 'key_locked' => '何度も違うキーが入力されたので、10 分ほど止めています。',
             'key_cannot_write' => 'このフォルダーにファイルを作れません。フォルダーの書き込みの権限を確かめてください。',
             'check_lead' => 'サーバーを確かめました。',
-            'check_php' => 'PHP の版', 'check_php_need' => '%s 以上 %s 未満が要ります（いまは %s）', 'check_php_min' => 'このリリースには PHP %s 以上が要ります（いまは %s）。',
+            'check_php' => 'PHP の版', 'check_php_need' => '%s 以上 %s 未満が要ります（いまは %s）', 'check_php_support' => 'PHP の安全のためのサポート', 'check_php_support_ends' => 'PHP %s の安全のためのサポートは %s に終わります', 'check_php_support_fix' => 'このまま入れられますが、PHP 8.3 以上をおすすめします。サーバーの管理の画面で PHP の版を上げてください。', 'check_php_min' => 'このリリースには PHP %s 以上が要ります（いまは %s）。',
             'check_ext' => 'PHP の拡張', 'check_ext_missing' => '足りない拡張：%s',
             'check_ext_recommended' => 'あるとよい拡張', 'check_ext_recommended_help' => 'なくても入れられますが、一部の機能（多言語・計算・暗号化など）に使います。サーバーの管理画面で有効にできるときは有効にしてください。',
             'check_memory' => 'メモリー（memory_limit）', 'check_memory_need' => '256M 以上をおすすめします（いまは %s）',
@@ -312,7 +312,7 @@ function exi_texts()
             'key_label' => 'Key', 'key_button' => 'Next', 'key_wrong' => 'The key is wrong.', 'key_locked' => 'Too many wrong keys: stopped for about 10 minutes.',
             'key_cannot_write' => 'The installer cannot make files in this folder. Check the write permission of the folder.',
             'check_lead' => 'The server was checked.',
-            'check_php' => 'PHP version', 'check_php_need' => '%s or later and before %s is needed (now %s)', 'check_php_min' => 'This release needs PHP %s or later (now %s).',
+            'check_php' => 'PHP version', 'check_php_need' => '%s or later and before %s is needed (now %s)', 'check_php_support' => 'PHP security support', 'check_php_support_ends' => 'The security support of PHP %s ends on %s', 'check_php_support_fix' => 'You can install it as it is, but PHP 8.3 or later is recommended. Raise the PHP version in the control panel of the server.', 'check_php_min' => 'This release needs PHP %s or later (now %s).',
             'check_ext' => 'PHP extensions', 'check_ext_missing' => 'Missing: %s',
             'check_ext_recommended' => 'Recommended extensions', 'check_ext_recommended_help' => 'Exment installs without them, but some features (languages, numbers, encryption) use them. Turn them on in the control panel of the server when you can.',
             'check_memory' => 'Memory (memory_limit)', 'check_memory_need' => '256M or more is recommended (now %s)',
@@ -368,7 +368,7 @@ function exi_texts()
             'key_cannot_write' => 'Der Installer kann in diesem Ordner keine Dateien anlegen. Prüfen Sie die Schreibrechte des Ordners.',
             'check_lead' => 'Der Server wurde geprüft.',
             'check_php' => 'PHP-Version',
-            'check_php_need' => '%s oder neuer und älter als %s ist nötig (jetzt %s)',
+            'check_php_need' => '%s oder neuer und älter als %s ist nötig (jetzt %s)', 'check_php_support' => 'Sicherheitsunterstützung von PHP', 'check_php_support_ends' => 'Die Sicherheitsunterstützung von PHP %s endet am %s', 'check_php_support_fix' => 'Sie können so installieren, aber PHP 8.3 oder neuer wird empfohlen. Erhöhen Sie die PHP-Version in der Verwaltung des Servers.',
             'check_php_min' => 'Diese Version braucht PHP %s oder neuer (jetzt %s).',
             'check_ext' => 'PHP-Erweiterungen',
             'check_ext_missing' => 'Fehlt: %s',
@@ -450,7 +450,7 @@ function exi_texts()
             'key_cannot_write' => 'El instalador no puede crear archivos en esta carpeta. Compruebe los permisos de escritura de la carpeta.',
             'check_lead' => 'Se comprobó el servidor.',
             'check_php' => 'Versión de PHP',
-            'check_php_need' => 'Se necesita %s o posterior y anterior a %s (ahora %s)',
+            'check_php_need' => 'Se necesita %s o posterior y anterior a %s (ahora %s)', 'check_php_support' => 'Soporte de seguridad de PHP', 'check_php_support_ends' => 'El soporte de seguridad de PHP %s termina el %s', 'check_php_support_fix' => 'Puede instalarlo así, pero se recomienda PHP 8.3 o posterior. Suba la versión de PHP en el panel del servidor.',
             'check_php_min' => 'Esta versión necesita PHP %s o posterior (ahora %s).',
             'check_ext' => 'Extensiones de PHP',
             'check_ext_missing' => 'Faltan: %s',
@@ -532,7 +532,7 @@ function exi_texts()
             'key_cannot_write' => '이 폴더에 파일을 만들 수 없습니다. 폴더의 쓰기 권한을 확인하십시오.',
             'check_lead' => '서버를 확인했습니다.',
             'check_php' => 'PHP 버전',
-            'check_php_need' => '%s 이상 %s 미만이 필요합니다(현재 %s)',
+            'check_php_need' => '%s 이상 %s 미만이 필요합니다(현재 %s)', 'check_php_support' => 'PHP 보안 지원', 'check_php_support_ends' => 'PHP %s의 보안 지원은 %s에 끝납니다', 'check_php_support_fix' => '이대로 설치할 수 있지만 PHP 8.3 이상을 권장합니다. 서버 관리 화면에서 PHP 버전을 올려 주세요.',
             'check_php_min' => '이 릴리스에는 PHP %s 이상이 필요합니다(현재 %s).',
             'check_ext' => 'PHP 확장',
             'check_ext_missing' => '부족한 확장: %s',
@@ -614,7 +614,7 @@ function exi_texts()
             'key_cannot_write' => 'Trình cài đặt không tạo được tệp trong thư mục này. Hãy kiểm tra quyền ghi của thư mục.',
             'check_lead' => 'Đã kiểm tra máy chủ.',
             'check_php' => 'Phiên bản PHP',
-            'check_php_need' => 'Cần từ %s trở lên và dưới %s (hiện tại %s)',
+            'check_php_need' => 'Cần từ %s trở lên và dưới %s (hiện tại %s)', 'check_php_support' => 'Hỗ trợ bảo mật của PHP', 'check_php_support_ends' => 'Hỗ trợ bảo mật của PHP %s kết thúc vào %s', 'check_php_support_fix' => 'Vẫn có thể cài đặt, nhưng khuyến nghị PHP 8.3 trở lên. Hãy nâng phiên bản PHP trong trang quản lý máy chủ.',
             'check_php_min' => 'Bản phát hành này cần PHP %s trở lên (hiện tại %s).',
             'check_ext' => 'Phần mở rộng PHP',
             'check_ext_missing' => 'Còn thiếu: %s',
@@ -696,7 +696,7 @@ function exi_texts()
             'key_cannot_write' => '无法在此文件夹中创建文件。请确认文件夹的写入权限。',
             'check_lead' => '已检查服务器。',
             'check_php' => 'PHP 版本',
-            'check_php_need' => '需要 %s 以上且低于 %s（当前 %s）',
+            'check_php_need' => '需要 %s 以上且低于 %s（当前 %s）', 'check_php_support' => 'PHP 安全支持', 'check_php_support_ends' => 'PHP %s 的安全支持于 %s 结束', 'check_php_support_fix' => '可以直接安装，但建议使用 PHP 8.3 或更高版本。请在服务器的管理画面中提高 PHP 版本。',
             'check_php_min' => '此版本需要 PHP %s 以上（当前 %s）。',
             'check_ext' => 'PHP 扩展',
             'check_ext_missing' => '缺少的扩展：%s',
@@ -881,6 +881,29 @@ function exi_accept_lang($header, array $langs)
         }
     }
     return 'en';
+}
+
+/**
+ * The day the security support of a PHP (its "major.minor") ends, from php.net; null when not known.
+ * The same as Exment's security check (SupportedVersionSecurity::PHP_SECURITY_SUPPORT).
+ */
+function exi_php_support_ends($version)
+{
+    $ends = array('7.4' => '2022-11-28', '8.0' => '2023-11-26', '8.1' => '2025-12-31', '8.2' => '2026-12-31',
+        '8.3' => '2027-12-31', '8.4' => '2028-12-31', '8.5' => '2029-12-31');
+    $parts = explode('.', (string)$version);
+    $minor = count($parts) >= 2 ? $parts[0] . '.' . $parts[1] : '';
+    return isset($ends[$minor]) ? $ends[$minor] : null;
+}
+
+/**
+ * Whether a day of the end of the support is within 120 days, or past (the same days as the
+ * security check of Exment).
+ */
+function exi_php_support_ending($ends, $today = null)
+{
+    $today = $today === null ? date('Y-m-d') : $today;
+    return strtotime($ends) - strtotime($today) <= 120 * 86400;
 }
 
 function exi_t($key)
@@ -1099,6 +1122,11 @@ function exi_checks($dir, &$state)
     list($min, $max) = exi_php_range(isset($manifest['version']) ? $manifest['version'] : '', $manifest);
     $phpOk = version_compare(PHP_VERSION, $min, '>=') && version_compare(PHP_VERSION, $max, '<');
     $checks[] = array(exi_t('check_php'), $phpOk, $phpOk ? PHP_VERSION : exi_t('check_php_need', $min, $max, PHP_VERSION), $phpOk ? '' : exi_t('php_fix_' . $host, $min));
+    // the security support of this PHP ends soon or has ended: a warning, the install goes on
+    $supportEnds = exi_php_support_ends(PHP_VERSION);
+    if ($phpOk && $supportEnds !== null && exi_php_support_ending($supportEnds)) {
+        $checks[] = array(exi_t('check_php_support'), false, exi_t('check_php_support_ends', implode('.', array_slice(explode('.', PHP_VERSION), 0, 2)), $supportEnds), exi_t('check_php_support_fix'), 'warn');
+    }
     // needed: Exment does not run without them; recommended: some features need them
     $missing = array_values(array_filter(array('pdo_mysql', 'mbstring', 'openssl', 'zip', 'gd', 'fileinfo', 'dom', 'xml', 'tokenizer', 'ctype', 'json'), function ($ext) {
         return !extension_loaded($ext);

@@ -55,7 +55,11 @@ class DocumentLayoutController extends AdminControllerBase
                 . '<td>' . esc_html(strval($layout->updated_at)) . '</td>'
                 . '<td class="text-right">' . static::stateButton($layout) . '</td></tr>';
         }
-        $html = '<p>' . esc_html(exmtrans('document_layout.manage.help')) . '</p>'
+        // the sales pack of an older form (its feature off): turned on, the missing tables and columns come
+        $outdated = \Exceedone\Exment\Services\FeaturePacks::outdated(\Exceedone\Exment\Services\Features::SALES)
+            ? '<div class="alert alert-warning" id="document-layout-pack-outdated">' . esc_html(exmtrans('feature.pack_outdated_sales')) . '</div>'
+            : '';
+        $html = $outdated . '<p>' . esc_html(exmtrans('document_layout.manage.help')) . '</p>'
             . '<p><a class="btn btn-sm btn-primary" href="' . esc_html(admin_urls(static::URI, 'create')) . '"><i class="fa fa-plus"></i> '
             . esc_html(exmtrans('document_layout.manage.new')) . '</a>'
             . (DocumentPresets::salesPackWithoutDrafts()
@@ -288,17 +292,43 @@ class DocumentLayoutController extends AdminControllerBase
             }
         }
 
+        // a table of the sales pack: its kind and the columns of the same names chosen first (the
+        // values sent again after an error stay as they were)
+        $default = ['kind' => 'invoice'];
+        if (!array_key_exists('_token', $old)) {
+            foreach (DocumentPresets::SALES_PACK as $packKind => [$packTable, $packMap]) {
+                if ($packTable !== $table->table_name) {
+                    continue;
+                }
+                $default['kind'] = $packKind;
+                $lines = is_string($packMap['lines'] ?? null) && array_key_exists($packMap['lines'], $children) ? $packMap['lines'] : null;
+                $default['lines'] = $lines;
+                foreach (DocumentPresets::VALUE_ROLES as $role) {
+                    $value = $packMap[$role] ?? null;
+                    if (is_string($value) && array_key_exists($value, $columns)) {
+                        $default['map'][$role] = $value;
+                    }
+                }
+                $packLines = array_map('strval', array_filter($packMap, 'is_string'));
+                foreach (DocumentPresets::LINE_ROLES as $role) {
+                    $value = isset($lines, $packLines[$role]) ? $lines . ':' . strval($packLines[$role]) : null;
+                    if (isset($value) && array_key_exists($value, $lineColumns)) {
+                        $default['map'][$role] = $value;
+                    }
+                }
+            }
+        }
         $html = '<form method="post" action="' . esc_html(admin_urls(static::URI, 'create')) . '" id="document-layout-preset">'
             . '<input type="hidden" name="_token" value="' . esc_html(csrf_token()) . '">'
             . '<input type="hidden" name="table" value="' . esc_html($table->table_name) . '">'
             . '<p>' . esc_html(exmtrans('document_layout.manage.preset_help', ['table' => $table->table_view_name])) . '</p>'
-            . $row(exmtrans('document_layout.manage.kind'), $select('kind', $kinds, array_get($old, 'kind', 'invoice'), 'preset-kind'), 'preset-kind');
+            . $row(exmtrans('document_layout.manage.kind'), $select('kind', $kinds, array_get($old, 'kind', $default['kind']), 'preset-kind'), 'preset-kind');
         foreach (DocumentPresets::VALUE_ROLES as $role) {
-            $html .= $row(exmtrans("document_layout.manage.roles.{$role}"), $select("map[{$role}]", $columns, array_get($old, "map.{$role}"), "preset-{$role}"), "preset-{$role}");
+            $html .= $row(exmtrans("document_layout.manage.roles.{$role}"), $select("map[{$role}]", $columns, array_get($old, "map.{$role}", $default['map'][$role] ?? null), "preset-{$role}"), "preset-{$role}");
         }
-        $html .= $row(exmtrans('document_layout.manage.roles.lines'), $select('lines', $children, array_get($old, 'lines'), 'preset-lines'), 'preset-lines');
+        $html .= $row(exmtrans('document_layout.manage.roles.lines'), $select('lines', $children, array_get($old, 'lines', $default['lines'] ?? null), 'preset-lines'), 'preset-lines');
         foreach (DocumentPresets::LINE_ROLES as $role) {
-            $html .= $row(exmtrans("document_layout.manage.roles.{$role}"), $select("map[{$role}]", $lineColumns, array_get($old, "map.{$role}"), "preset-{$role}"), "preset-{$role}");
+            $html .= $row(exmtrans("document_layout.manage.roles.{$role}"), $select("map[{$role}]", $lineColumns, array_get($old, "map.{$role}", $default['map'][$role] ?? null), "preset-{$role}"), "preset-{$role}");
         }
         $html .= $row(exmtrans('document_layout.issuer.seal'), '<input type="checkbox" name="seal" value="1"' . (array_key_exists('_token', $old) && !array_get($old, 'seal') ? '' : ' checked') . '>', 'preset-seal');
         return $html . '<p class="text-muted">' . esc_html(exmtrans('document_layout.manage.preset_note')) . '</p>'

@@ -25,6 +25,7 @@ use Illuminate\Support\Str;
  * @property mixed $base_user
  * @property mixed $created_at
  * @property mixed $updated_at
+ * @property mixed $suspended_at
  * @method static \Illuminate\Database\Query\Builder whereNull($columns, $boolean = 'and', $not = false)
  */
 class LoginUser extends ModelBase implements \Illuminate\Contracts\Auth\Authenticatable, \Illuminate\Contracts\Auth\CanResetPassword
@@ -329,6 +330,14 @@ class LoginUser extends ModelBase implements \Illuminate\Contracts\Auth\Authenti
     protected static function boot()
     {
         parent::boot();
+
+        // a login made for a person who has others (SSO, LDAP, OAuth): what the person is goes with
+        // it (a guest, ISS02980)
+        static::creating(function ($model) {
+            \Exceedone\Exment\Services\Guest\GuestPolicy::inheritPerson($model);
+            // a stopped person (ISS00151)
+            \Exceedone\Exment\Services\AccountSuspensions::inheritPerson($model);
+        });
 
         static::saving(function ($model) {
             $model->setBcryptPassword();

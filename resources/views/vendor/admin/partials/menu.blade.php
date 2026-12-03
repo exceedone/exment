@@ -1,6 +1,6 @@
 @if(Admin::user()->visible($item))
     @if(!isset($item['children']))
-        <li>
+        <li data-menu-id="{{ $item['id'] ?? '' }}">
             @if(admin_is_valid_url($item['uri']))
                 <a href="{{ $item['uri'] }}" target="_blank">
             @else
@@ -11,7 +11,7 @@
             </a>
         </li>
     @else
-        <li class="treeview">
+        <li class="treeview" data-menu-id="{{ $item['id'] ?? '' }}">
             <a href="#">
                 <i class="fa {{$item['icon']}}"></i>
                 <span>{{$item['title']}}</span>

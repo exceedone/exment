@@ -3248,6 +3248,557 @@
                     }
                 }
             ]
+        },
+        {
+            "table_name": "sales_invoice_schedule",
+            "table_view_name": "請求書の自動作成",
+            "description": "毎月の請求書を自動で作る予約です。作った請求書は下書きで、送るのは人が押したときだけです。",
+            "system_flg": "0",
+            "showlist_flg": "1",
+            "order": "0",
+            "options": {
+                "icon": "fa-calendar-check-o",
+                "comment_flg": "1",
+                "revision_flg": "1",
+                "attachment_flg": "1",
+                "one_record_flg": "0",
+                "revision_count": "100",
+                "search_enabled": "1",
+                "use_label_id_flg": "0",
+                "all_user_editable_flg": "0",
+                "all_user_viewable_flg": "0",
+                "all_user_accessable_flg": "0"
+            },
+            "custom_column_multisettings": [],
+            "custom_columns": [
+                {
+                    "column_name": "schedule_name",
+                    "column_view_name": "予約の名前",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "1",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "string_length": "256",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "顧客",
+                    "column_type": "select_table",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "2",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_target_table_name": "sales_customer",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "contract",
+                    "column_view_name": "契約",
+                    "column_type": "select_table",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "3",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_target_table_name": "sales_contract",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "請求書の件名",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "4",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "string_length": "256",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "開始日",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "5",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "終了日",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "6",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "invoice_day",
+                    "column_view_name": "請求日",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "7",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_item_valtext": "1,1日\n2,2日\n3,3日\n4,4日\n5,5日\n6,6日\n7,7日\n8,8日\n9,9日\n10,10日\n11,11日\n12,12日\n13,13日\n14,14日\n15,15日\n16,16日\n17,17日\n18,18日\n19,19日\n20,20日\n21,21日\n22,22日\n23,23日\n24,24日\n25,25日\n26,26日\n27,27日\n28,28日\nend,末日",
+                        "default": "end",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "interval_months",
+                    "column_view_name": "何か月ごと",
+                    "column_type": "integer",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "8",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null,
+                        "default": "1",
+                        "number_min": "1",
+                        "number_max": "12"
+                    }
+                },
+                {
+                    "column_name": "due_months",
+                    "column_view_name": "お支払い期限（何か月後）",
+                    "column_type": "integer",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "9",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null,
+                        "default": "1",
+                        "number_min": "0",
+                        "number_max": "12"
+                    }
+                },
+                {
+                    "column_name": "due_day",
+                    "column_view_name": "お支払い期限（日）",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "10",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_item_valtext": "1,1日\n2,2日\n3,3日\n4,4日\n5,5日\n6,6日\n7,7日\n8,8日\n9,9日\n10,10日\n11,11日\n12,12日\n13,13日\n14,14日\n15,15日\n16,16日\n17,17日\n18,18日\n19,19日\n20,20日\n21,21日\n22,22日\n23,23日\n24,24日\n25,25日\n26,26日\n27,27日\n28,28日\nend,末日",
+                        "default": "end",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "create_days_before",
+                    "column_view_name": "何日前に作るか",
+                    "column_type": "integer",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "11",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null,
+                        "default": "0",
+                        "number_min": "0",
+                        "number_max": "60"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "次回の請求日",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "12",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "使う",
+                    "column_type": "yesno",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "13",
+                    "options": {
+                        "default": "1",
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "税の計算",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "14",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_item_valtext": "exclusive,税別\ninclusive,税込",
+                        "default": "exclusive",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "備考",
+                    "column_type": "textarea",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "15",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "last_invoice",
+                    "column_view_name": "最後に作った請求書",
+                    "column_type": "select_table",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "16",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_target_table_name": "sales_invoice",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "last_created_at",
+                    "column_type": "datetime",
+                    "column_view_name": "最後に作った日時",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    },
+                    "order": "17",
+                    "description": null
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_schedule_detail",
+            "table_view_name": "請求書の自動作成の明細",
+            "description": "自動で作る請求書の明細です。",
+            "system_flg": "0",
+            "showlist_flg": "1",
+            "order": "0",
+            "options": {
+                "icon": "fa-list",
+                "comment_flg": "1",
+                "revision_flg": "1",
+                "attachment_flg": "1",
+                "one_record_flg": "0",
+                "revision_count": "100",
+                "search_enabled": "1",
+                "use_label_id_flg": "0",
+                "all_user_editable_flg": "0",
+                "all_user_viewable_flg": "0",
+                "all_user_accessable_flg": "0"
+            },
+            "custom_column_multisettings": [],
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "並び",
+                    "column_type": "integer",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "1",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "行の種類",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "2",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_item_valtext": "normal,通常\ntext,テキスト\ndiscount,値引き",
+                        "default": "normal",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "品目",
+                    "column_type": "select_table",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "3",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_target_table_name": "sales_item",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "品番",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "4",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "string_length": "256",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "品名",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "5",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "string_length": "256",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "数量",
+                    "column_type": "decimal",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "6",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "decimal_digit": "2",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "単位",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "7",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "string_length": "256",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "単価",
+                    "column_type": "currency",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "8",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "currency_symbol": "JPY1",
+                        "number_format": "1"
+                    }
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "金額",
+                    "column_type": "currency",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "9",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "currency_symbol": "JPY1",
+                        "number_format": "1",
+                        "calc_formula": "${value:quantity} * ${value:unit_price}"
+                    }
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "税率",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "10",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_item_valtext": "10,10%\n8,8%（軽減税率）\n0,0%（対象外）",
+                        "default": "10",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "備考",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "11",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "string_length": "256",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                }
+            ]
         }
     ],
     "custom_relations": [
@@ -3305,6 +3856,17 @@
             },
             "parent_custom_table_name": "sales_invoice",
             "child_custom_table_name": "sales_invoice_detail"
+        },
+        {
+            "relation_type": "1",
+            "options": {
+                "parent_import_table_name": null,
+                "parent_import_column_name": null,
+                "parent_export_table_name": null,
+                "parent_export_column_name": null
+            },
+            "parent_custom_table_name": "sales_invoice_schedule",
+            "child_custom_table_name": "sales_invoice_schedule_detail"
         }
     ],
     "custom_forms": [
@@ -6106,6 +6668,17 @@
             "menu_target_name": "sales_invoice"
         },
         {
+            "order": "7",
+            "title": "請求書の自動作成",
+            "icon": "fa-calendar-check-o",
+            "uri": "sales_invoice_schedule",
+            "options": null,
+            "menu_type": "table",
+            "menu_name": "sales_invoice_schedule",
+            "parent_name": "sales",
+            "menu_target_name": "sales_invoice_schedule"
+        },
+        {
             "order": "8",
             "title": "領収書",
             "icon": "fa-check-square-o",
@@ -6239,6 +6812,20 @@
                         "custom_value_edit_all"
                     ],
                     "role_group_target_name": "sales_invoice_detail"
+                },
+                {
+                    "role_group_permission_type": "1",
+                    "permissions": [
+                        "custom_value_edit_all"
+                    ],
+                    "role_group_target_name": "sales_invoice_schedule"
+                },
+                {
+                    "role_group_permission_type": "1",
+                    "permissions": [
+                        "custom_value_edit_all"
+                    ],
+                    "role_group_target_name": "sales_invoice_schedule_detail"
                 }
             ]
         }
@@ -6269,6 +6856,887 @@
                 }
             ],
             "mail_key_name": "time_notify"
+        }
+    ],
+    "custom_copies": [
+        {
+            "suuid": "a7c31e0b5d2f4e6a9b10",
+            "from_custom_table_name": "sales_quote_detail",
+            "to_custom_table_name": "sales_order_detail",
+            "options": {
+                "label": "明細を写す",
+                "icon": "fa-copy",
+                "button_class": null,
+                "use_on_create": "0"
+            },
+            "custom_copy_columns": [
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "sort_no",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "sort_no",
+                    "to_column_table_name": "sales_order_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "line_type",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "line_type",
+                    "to_column_table_name": "sales_order_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item",
+                    "to_column_table_name": "sales_order_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item_code",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item_code",
+                    "to_column_table_name": "sales_order_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item_name",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item_name",
+                    "to_column_table_name": "sales_order_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "quantity",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "quantity",
+                    "to_column_table_name": "sales_order_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "unit",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "unit",
+                    "to_column_table_name": "sales_order_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "unit_price",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "unit_price",
+                    "to_column_table_name": "sales_order_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "amount",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "amount",
+                    "to_column_table_name": "sales_order_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "tax_rate",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "tax_rate",
+                    "to_column_table_name": "sales_order_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "note",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "note",
+                    "to_column_table_name": "sales_order_detail",
+                    "copy_column_type": "0"
+                }
+            ],
+            "custom_copy_input_columns": []
+        },
+        {
+            "suuid": "b8d42f1c6e3a5f7b0c21",
+            "from_custom_table_name": "sales_quote_detail",
+            "to_custom_table_name": "sales_invoice_detail",
+            "options": {
+                "label": "明細を写す",
+                "icon": "fa-copy",
+                "button_class": null,
+                "use_on_create": "0"
+            },
+            "custom_copy_columns": [
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "sort_no",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "sort_no",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "line_type",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "line_type",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item_code",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item_code",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item_name",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item_name",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "quantity",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "quantity",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "unit",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "unit",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "unit_price",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "unit_price",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "amount",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "amount",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "tax_rate",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "tax_rate",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "note",
+                    "from_column_table_name": "sales_quote_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "note",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                }
+            ],
+            "custom_copy_input_columns": []
+        },
+        {
+            "suuid": "c9e5301d7f4b6a8c1d32",
+            "from_custom_table_name": "sales_order_detail",
+            "to_custom_table_name": "sales_delivery_detail",
+            "options": {
+                "label": "明細を写す",
+                "icon": "fa-copy",
+                "button_class": null,
+                "use_on_create": "0"
+            },
+            "custom_copy_columns": [
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "sort_no",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "sort_no",
+                    "to_column_table_name": "sales_delivery_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "line_type",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "line_type",
+                    "to_column_table_name": "sales_delivery_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item",
+                    "to_column_table_name": "sales_delivery_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item_code",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item_code",
+                    "to_column_table_name": "sales_delivery_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item_name",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item_name",
+                    "to_column_table_name": "sales_delivery_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "quantity",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "quantity",
+                    "to_column_table_name": "sales_delivery_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "unit",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "unit",
+                    "to_column_table_name": "sales_delivery_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "unit_price",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "unit_price",
+                    "to_column_table_name": "sales_delivery_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "amount",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "amount",
+                    "to_column_table_name": "sales_delivery_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "tax_rate",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "tax_rate",
+                    "to_column_table_name": "sales_delivery_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "note",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "note",
+                    "to_column_table_name": "sales_delivery_detail",
+                    "copy_column_type": "0"
+                }
+            ],
+            "custom_copy_input_columns": []
+        },
+        {
+            "suuid": "d0f6412e8a5c7b9d2e43",
+            "from_custom_table_name": "sales_order_detail",
+            "to_custom_table_name": "sales_invoice_detail",
+            "options": {
+                "label": "明細を写す",
+                "icon": "fa-copy",
+                "button_class": null,
+                "use_on_create": "0"
+            },
+            "custom_copy_columns": [
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "sort_no",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "sort_no",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "line_type",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "line_type",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item_code",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item_code",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item_name",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item_name",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "quantity",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "quantity",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "unit",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "unit",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "unit_price",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "unit_price",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "amount",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "amount",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "tax_rate",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "tax_rate",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "note",
+                    "from_column_table_name": "sales_order_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "note",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                }
+            ],
+            "custom_copy_input_columns": []
+        },
+        {
+            "suuid": "e1a7523f9b6d8c0e3f54",
+            "from_custom_table_name": "sales_delivery_detail",
+            "to_custom_table_name": "sales_invoice_detail",
+            "options": {
+                "label": "明細を写す",
+                "icon": "fa-copy",
+                "button_class": null,
+                "use_on_create": "0"
+            },
+            "custom_copy_columns": [
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "sort_no",
+                    "from_column_table_name": "sales_delivery_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "sort_no",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "line_type",
+                    "from_column_table_name": "sales_delivery_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "line_type",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item",
+                    "from_column_table_name": "sales_delivery_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item_code",
+                    "from_column_table_name": "sales_delivery_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item_code",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "item_name",
+                    "from_column_table_name": "sales_delivery_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "item_name",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "quantity",
+                    "from_column_table_name": "sales_delivery_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "quantity",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "unit",
+                    "from_column_table_name": "sales_delivery_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "unit",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "unit_price",
+                    "from_column_table_name": "sales_delivery_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "unit_price",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "amount",
+                    "from_column_table_name": "sales_delivery_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "amount",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "tax_rate",
+                    "from_column_table_name": "sales_delivery_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "tax_rate",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "note",
+                    "from_column_table_name": "sales_delivery_detail",
+                    "to_column_type": "0",
+                    "to_column_target_name": "note",
+                    "to_column_table_name": "sales_invoice_detail",
+                    "copy_column_type": "0"
+                }
+            ],
+            "custom_copy_input_columns": []
+        },
+        {
+            "suuid": "f2b8634a0c7e9d1f4a65",
+            "from_custom_table_name": "sales_quote",
+            "to_custom_table_name": "sales_order",
+            "options": {
+                "label": "受注にする",
+                "icon": "fa-check-square-o",
+                "button_class": null,
+                "use_on_create": "0",
+                "child_copy_suuid": "a7c31e0b5d2f4e6a9b10"
+            },
+            "custom_copy_columns": [
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "customer",
+                    "from_column_table_name": "sales_quote",
+                    "to_column_type": "0",
+                    "to_column_target_name": "customer",
+                    "to_column_table_name": "sales_order",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "deal",
+                    "from_column_table_name": "sales_quote",
+                    "to_column_type": "0",
+                    "to_column_target_name": "deal",
+                    "to_column_table_name": "sales_order",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "1",
+                    "from_column_target_name": "id",
+                    "from_column_table_name": "sales_quote",
+                    "to_column_type": "0",
+                    "to_column_target_name": "quote_ref",
+                    "to_column_table_name": "sales_order",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "quote_title",
+                    "from_column_table_name": "sales_quote",
+                    "to_column_type": "0",
+                    "to_column_target_name": "subject",
+                    "to_column_table_name": "sales_order",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "note",
+                    "from_column_table_name": "sales_quote",
+                    "to_column_type": "0",
+                    "to_column_target_name": "note",
+                    "to_column_table_name": "sales_order",
+                    "copy_column_type": "0"
+                }
+            ],
+            "custom_copy_input_columns": []
+        },
+        {
+            "suuid": "a3c9745b1d8f0e2a5b76",
+            "from_custom_table_name": "sales_quote",
+            "to_custom_table_name": "sales_invoice",
+            "options": {
+                "label": "請求書にする",
+                "icon": "fa-file-text",
+                "button_class": null,
+                "use_on_create": "0",
+                "child_copy_suuid": "b8d42f1c6e3a5f7b0c21"
+            },
+            "custom_copy_columns": [
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "customer",
+                    "from_column_table_name": "sales_quote",
+                    "to_column_type": "0",
+                    "to_column_target_name": "customer",
+                    "to_column_table_name": "sales_invoice",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "quote_title",
+                    "from_column_table_name": "sales_quote",
+                    "to_column_type": "0",
+                    "to_column_target_name": "subject",
+                    "to_column_table_name": "sales_invoice",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "note",
+                    "from_column_table_name": "sales_quote",
+                    "to_column_type": "0",
+                    "to_column_target_name": "note",
+                    "to_column_table_name": "sales_invoice",
+                    "copy_column_type": "0"
+                }
+            ],
+            "custom_copy_input_columns": []
+        },
+        {
+            "suuid": "b4d0856c2e9a1f3b6c87",
+            "from_custom_table_name": "sales_order",
+            "to_custom_table_name": "sales_delivery",
+            "options": {
+                "label": "納品書にする",
+                "icon": "fa-truck",
+                "button_class": null,
+                "use_on_create": "0",
+                "child_copy_suuid": "c9e5301d7f4b6a8c1d32"
+            },
+            "custom_copy_columns": [
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "customer",
+                    "from_column_table_name": "sales_order",
+                    "to_column_type": "0",
+                    "to_column_target_name": "customer",
+                    "to_column_table_name": "sales_delivery",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "1",
+                    "from_column_target_name": "id",
+                    "from_column_table_name": "sales_order",
+                    "to_column_type": "0",
+                    "to_column_target_name": "order_ref",
+                    "to_column_table_name": "sales_delivery",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "subject",
+                    "from_column_table_name": "sales_order",
+                    "to_column_type": "0",
+                    "to_column_target_name": "subject",
+                    "to_column_table_name": "sales_delivery",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "note",
+                    "from_column_table_name": "sales_order",
+                    "to_column_type": "0",
+                    "to_column_target_name": "note",
+                    "to_column_table_name": "sales_delivery",
+                    "copy_column_type": "0"
+                }
+            ],
+            "custom_copy_input_columns": []
+        },
+        {
+            "suuid": "c5e1967d3f0b2a4c7d98",
+            "from_custom_table_name": "sales_order",
+            "to_custom_table_name": "sales_invoice",
+            "options": {
+                "label": "請求書にする",
+                "icon": "fa-file-text",
+                "button_class": null,
+                "use_on_create": "0",
+                "child_copy_suuid": "d0f6412e8a5c7b9d2e43"
+            },
+            "custom_copy_columns": [
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "customer",
+                    "from_column_table_name": "sales_order",
+                    "to_column_type": "0",
+                    "to_column_target_name": "customer",
+                    "to_column_table_name": "sales_invoice",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "1",
+                    "from_column_target_name": "id",
+                    "from_column_table_name": "sales_order",
+                    "to_column_type": "0",
+                    "to_column_target_name": "order_ref",
+                    "to_column_table_name": "sales_invoice",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "subject",
+                    "from_column_table_name": "sales_order",
+                    "to_column_type": "0",
+                    "to_column_target_name": "subject",
+                    "to_column_table_name": "sales_invoice",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "note",
+                    "from_column_table_name": "sales_order",
+                    "to_column_type": "0",
+                    "to_column_target_name": "note",
+                    "to_column_table_name": "sales_invoice",
+                    "copy_column_type": "0"
+                }
+            ],
+            "custom_copy_input_columns": []
+        },
+        {
+            "suuid": "d6f2a78e4a1c3b5d8e09",
+            "from_custom_table_name": "sales_delivery",
+            "to_custom_table_name": "sales_invoice",
+            "options": {
+                "label": "請求書にする",
+                "icon": "fa-file-text",
+                "button_class": null,
+                "use_on_create": "0",
+                "child_copy_suuid": "e1a7523f9b6d8c0e3f54"
+            },
+            "custom_copy_columns": [
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "customer",
+                    "from_column_table_name": "sales_delivery",
+                    "to_column_type": "0",
+                    "to_column_target_name": "customer",
+                    "to_column_table_name": "sales_invoice",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "1",
+                    "from_column_target_name": "id",
+                    "from_column_table_name": "sales_delivery",
+                    "to_column_type": "0",
+                    "to_column_target_name": "delivery_ref",
+                    "to_column_table_name": "sales_invoice",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "order_ref",
+                    "from_column_table_name": "sales_delivery",
+                    "to_column_type": "0",
+                    "to_column_target_name": "order_ref",
+                    "to_column_table_name": "sales_invoice",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "subject",
+                    "from_column_table_name": "sales_delivery",
+                    "to_column_type": "0",
+                    "to_column_target_name": "subject",
+                    "to_column_table_name": "sales_invoice",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "note",
+                    "from_column_table_name": "sales_delivery",
+                    "to_column_type": "0",
+                    "to_column_target_name": "note",
+                    "to_column_table_name": "sales_invoice",
+                    "copy_column_type": "0"
+                }
+            ],
+            "custom_copy_input_columns": []
+        },
+        {
+            "suuid": "e7a3b89f5b2d4c6e9f1a",
+            "from_custom_table_name": "sales_invoice",
+            "to_custom_table_name": "sales_receipt",
+            "options": {
+                "label": "領収書にする",
+                "icon": "fa-check-circle",
+                "button_class": null,
+                "use_on_create": "0"
+            },
+            "custom_copy_columns": [
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "customer",
+                    "from_column_table_name": "sales_invoice",
+                    "to_column_type": "0",
+                    "to_column_target_name": "customer",
+                    "to_column_table_name": "sales_receipt",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "1",
+                    "from_column_target_name": "id",
+                    "from_column_table_name": "sales_invoice",
+                    "to_column_type": "0",
+                    "to_column_target_name": "invoice_ref",
+                    "to_column_table_name": "sales_receipt",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "total",
+                    "from_column_table_name": "sales_invoice",
+                    "to_column_type": "0",
+                    "to_column_target_name": "amount",
+                    "to_column_table_name": "sales_receipt",
+                    "copy_column_type": "0"
+                },
+                {
+                    "from_column_type": "0",
+                    "from_column_target_name": "subject",
+                    "from_column_table_name": "sales_invoice",
+                    "to_column_type": "0",
+                    "to_column_target_name": "receipt_for",
+                    "to_column_table_name": "sales_receipt",
+                    "copy_column_type": "0"
+                }
+            ],
+            "custom_copy_input_columns": []
         }
     ]
 }
