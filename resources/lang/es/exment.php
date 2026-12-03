@@ -7030,6 +7030,7 @@ Para mantenerlo, amplíe la fecha de fin en la página "Invitados".',
                 'added' => 'Nuevo',
                 'changed' => 'Cambiado',
                 'same' => 'Igual',
+                'unknown' => 'Los valores enviados antes no se conservan',
             ],
             'kind' => [
                 'created' => 'Se crea uno nuevo',

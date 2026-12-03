@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Carbon\Carbon;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
@@ -313,6 +314,57 @@ class SyncExportTest extends FeatureTestBase
         $run = SyncRun::query()->where('sync_mapping_id', $mapping->id)->where('dry_run', false)->orderByDesc('id')->firstOrFail();
         $notes = \Exceedone\Exment\Model\SyncRunError::query()->where('sync_run_id', $run->id)->pluck('message')->implode("\n");
         $this->assertStringNotContainsString(' -> ', $notes);
+    }
+
+    public function testTheValuesSentAreForgottenAfterTheirDays(): void
+    {
+        config(['exment.sync_export_values_days' => 30]);
+        $mapping = $this->mapping();
+        $record = $this->record('ExportNote first');
+        $this->post($this->url($mapping, $record));
+        $record->setValue('text', 'ExportNote second');
+        $record->saved_notify(false);
+        $record->save();
+        $this->post($this->url($mapping, $record));
+        /** @var SyncLink $link */
+        $link = SyncLink::query()->where('sync_mapping_id', $mapping->id)->firstOrFail();
+        $run = SyncRun::query()->where('sync_mapping_id', $mapping->id)->where('dry_run', false)->orderByDesc('id')->firstOrFail();
+        $note = fn () => \Exceedone\Exment\Model\SyncRunError::query()->where('sync_run_id', $run->id)->pluck('message')->implode("
+");
+        $this->assertStringContainsString('title: ExportNote first -> ExportNote second', $note());
+
+        // within the days: kept
+        $this->assertSame(['links' => 0, 'notes' => 0], SyncExport::forgetValues(Carbon::now()->addDays(29)));
+        // past them: the values go, the names of the fields stay, the hash stays
+        $forgot = SyncExport::forgetValues(Carbon::now()->addDays(31));
+        $this->assertGreaterThanOrEqual(1, $forgot['links']);
+        $this->assertGreaterThanOrEqual(1, $forgot['notes']);
+        $this->assertNull($link->refresh()->export_values);
+        $this->assertNotNull($link->export_hash);
+        $this->assertStringNotContainsString(' -> ', $note());
+        $this->assertStringNotContainsString('ExportNote', $note());
+        $this->assertStringContainsString('title', $note());
+
+        // the page: sent before, its values not kept
+        $page = (string) $this->get($this->url($mapping, $record))->assertOk()->getContent();
+        $this->assertStringContainsString('data-state="unknown"', $page);
+    }
+
+    public function testNoDaysKeepsNoValue(): void
+    {
+        config(['exment.sync_export_values_days' => 0]);
+        $mapping = $this->mapping();
+        $record = $this->record('ExportNote none');
+        $this->post($this->url($mapping, $record));
+        /** @var SyncLink $link */
+        $link = SyncLink::query()->where('sync_mapping_id', $mapping->id)->firstOrFail();
+        $this->assertNull($link->export_values);
+        $this->assertNotNull($link->export_hash);
+        $run = SyncRun::query()->where('sync_mapping_id', $mapping->id)->where('dry_run', false)->orderByDesc('id')->firstOrFail();
+        $notes = \Exceedone\Exment\Model\SyncRunError::query()->where('sync_run_id', $run->id)->pluck('message')->implode("
+");
+        $this->assertStringContainsString('title', $notes);
+        $this->assertStringNotContainsString('ExportNote', $notes);
     }
 
     public function testTheValuesOfSecretsAreMasked(): void

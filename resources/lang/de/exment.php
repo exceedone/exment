@@ -7030,6 +7030,7 @@ Um ihn zu behalten, verlängern Sie das Enddatum auf der Seite „Gäste“.',
                 'added' => 'Neu',
                 'changed' => 'Geändert',
                 'same' => 'Gleich',
+                'unknown' => 'Die zuvor gesendeten Werte werden nicht aufbewahrt',
             ],
             'kind' => [
                 'created' => 'Wird neu angelegt',

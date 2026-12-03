@@ -7030,6 +7030,7 @@ IP 地址: :ip
                 'added' => '新的',
                 'changed' => '有变化',
                 'same' => '相同',
+                'unknown' => '未保留之前发送的值',
             ],
             'kind' => [
                 'created' => '新建',

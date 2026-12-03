@@ -7058,6 +7058,7 @@ To keep them, extend the end date on the "Guests" page.',
                 'added' => 'New',
                 'changed' => 'Changed',
                 'same' => 'Same',
+                'unknown' => 'The values sent before are not kept',
             ],
             'kind' => [
                 'created' => 'Creates a new one',
