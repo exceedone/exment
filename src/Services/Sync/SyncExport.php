@@ -267,7 +267,8 @@ class SyncExport
     }
 
     /** What starts the values in a note of the fields (the line after the names). */
-    public const VALUES_LINE = "\n";
+    // only these notes are cut (another note may have a line break of its own)
+    public const VALUES_LINE = "\n↳ ";
 
     /**
      * The days the values sent are kept (config exment.sync_export_values_days; 0: none).
