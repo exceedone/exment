@@ -168,6 +168,14 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $inInner = $file($inner->refresh(), 'draft.txt');
         $this->assertSame(['mode' => 'keep_all'], VersionThinning::folderPolicy($inOuter));
         $this->assertSame('count', VersionThinning::folderPolicy($inInner)['mode'] ?? null);
+        // the night's map of the folders: a file of a folder already read costs no query
+        $known = [];
+        $this->assertSame(['mode' => 'keep_all'], VersionThinning::folderPolicy($inOuter, $known));
+        \Illuminate\Support\Facades\DB::flushQueryLog();
+        \Illuminate\Support\Facades\DB::enableQueryLog();
+        $this->assertSame(['mode' => 'keep_all'], VersionThinning::folderPolicy($inOuter, $known));
+        $this->assertCount(0, \Illuminate\Support\Facades\DB::getQueryLog(), 'no query for a known folder');
+        \Illuminate\Support\Facades\DB::disableQueryLog();
 
         VersionThinning::run();
         $count = fn (FileNode $n) => FileNodeVersion::query()->where('node_id', $n->id)->whereNull('trashed_at')->count();
