@@ -46,7 +46,8 @@ abstract class PhpSpreadSheet extends FormatBase
                 $highestColumnIndex = Cell\Coordinate::columnIndexFromString($highestColumn);
                 for ($row = 1; $row <= $highestRow; ++$row) {
                     for ($col = 1; $col <= $highestColumnIndex; ++$col) {
-                        $cell = $sheet->getCellByColumnAndRow($col, $row);
+                        // [column, row]: works with PhpSpreadsheet 1.29 and 2.x (getCellByColumnAndRow was removed in 2.0)
+                        $cell = $sheet->getCell([$col, $row]);
                         if (strpos_ex($cell->getValue(), '=') === 0) {
                             $cell->setDataType(Cell\DataType::TYPE_STRING);
                         }
