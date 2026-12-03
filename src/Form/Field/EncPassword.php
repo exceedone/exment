@@ -27,6 +27,9 @@ class EncPassword extends Password
             return $this->original;
         }
 
+        // still with APP_KEY as before in 7.3.1 (ISS00152): plugins of others may read their options
+        // with decrypt() themselves. Read with trydecrypt(), which reads the forms of now too: the
+        // plugins should use it (exment:app-key migrate leaves these values as they are)
         return encrypt($value);
     }
 

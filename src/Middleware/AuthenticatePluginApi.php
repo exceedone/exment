@@ -31,6 +31,10 @@ class AuthenticatePluginApi extends \ExmentAdminCore\Admin\Middleware\Authentica
         } else {
             return abortJson(401, ErrorCode::ACCESS_DENIED());
         }
+        // a guest who has ended: a token got before stops (ISS02980)
+        if (\Exceedone\Exment\Services\AccountGate::refusesApi()) {
+            return abortJson(401, ErrorCode::ACCESS_DENIED());
+        }
 
         if (!AuthenticateApi::allowedUser()) {
             return AuthenticateApi::refuseUser();

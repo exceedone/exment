@@ -612,6 +612,21 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "ゲスト"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "使っていないアカウント"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "権限の見直し"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "ログの管理"
         },

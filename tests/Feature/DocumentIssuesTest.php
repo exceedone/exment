@@ -129,6 +129,45 @@ class DocumentIssuesTest extends FeatureTestBase
             ->where('parent_id', $record->id)->where('parent_type', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE)->get();
     }
 
+    /**
+     * The fixed words of the PDF (the headers of the table of the tax by rate, the note of the
+     * reduced rate) are in the language of the document, not of the person who prints it: a user
+     * of an English page gets the Japanese words in a Japanese invoice, and the same PDF as a user
+     * of a Japanese page.
+     */
+    public function testTheFixedWordsAreInTheLanguageOfTheDocument(): void
+    {
+        $record = $this->record();
+        $layout = $this->layout();
+        $before = app()->getLocale();
+        try {
+            $html = [];
+            foreach (['en', 'ja', 'vi'] as $viewer) {
+                app()->setLocale($viewer);
+                $html[$viewer] = \Exceedone\Exment\Services\Document\DocumentPrinter::html($layout, $record, true);
+                // the page of the person is in their language again after
+                $this->assertSame($viewer, app()->getLocale());
+            }
+            foreach (['rate', 'amount_excluded', 'tax', 'reduced_note'] as $word) {
+                $this->assertStringContainsString(e(trans('exment::exment.document_layout.pdf.' . $word, [], 'ja')), $html['en'], $word);
+            }
+            $this->assertStringNotContainsString(e(trans('exment::exment.document_layout.pdf.reduced_note', [], 'en')), $html['en']);
+            $this->assertSame($html['ja'], $html['en']);
+            $this->assertSame($html['ja'], $html['vi']);
+
+            // a layout in English: its words in English, whoever prints it
+            $definition = $layout->definitionArray();
+            $definition['locale'] = 'en';
+            $english = DocumentLayouts::activate(DocumentLayouts::saveDraft(['name' => 'Invoice', 'button_label' => 'Invoice', 'definition' => $definition]), \Exment::user());
+            app()->setLocale('ja');
+            $html = \Exceedone\Exment\Services\Document\DocumentPrinter::html($english, $record, true);
+            $this->assertStringContainsString(e(trans('exment::exment.document_layout.pdf.reduced_note', [], 'en')), $html);
+            $this->assertStringNotContainsString(e(trans('exment::exment.document_layout.pdf.reduced_note', [], 'ja')), $html);
+        } finally {
+            app()->setLocale($before);
+        }
+    }
+
     public function testThePreviewIsNotKept(): void
     {
         $layout = $this->layout();

@@ -145,3 +145,39 @@
     </form>
     @endif
 </div>
+@if(isset($reviews) && count($reviews) > 0)
+<div class="box box-default" id="sync-reviews">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('sync.review.title') }} ({{ count($reviews) }})</h3></div>
+    <form method="post" action="{{ admin_urls('sync', 'mappings', $mapping->id, 'reviews') }}">
+        <input type="hidden" name="_token" value="{{ csrf_token() }}">
+        <div class="box-body">
+            <p class="help-block">{{ exmtrans('sync.review.help') }}</p>
+            <table class="table table-condensed">
+                <thead><tr><th>{{ exmtrans('sync.review.item') }}</th><th>{{ exmtrans('sync.review.choose') }}</th></tr></thead>
+                <tbody>
+                @foreach($reviews as $review)
+                    <tr data-sync-review="{{ $review->id }}">
+                        <td>{{ $review->remote_label ?? $review->remote_id }}</td>
+                        <td>
+                            @if(isset($review->decision))
+                                <span class="label label-info">{{ exmtrans('sync.review.decided') }}</span>
+                                {{ $review->decision === \Exceedone\Exment\Model\SyncReview::NEW ? exmtrans('sync.review.new') : collect($review->candidates)->firstWhere('id', $review->decision)['label'] ?? $review->decision }}
+                            @else
+                                <select class="form-control input-sm" name="decision[{{ $review->id }}]">
+                                    <option value="later">{{ exmtrans('sync.review.later') }}</option>
+                                    @foreach((array) $review->candidates as $candidate)
+                                        <option value="{{ $candidate['id'] }}">#{{ $candidate['id'] }} {{ $candidate['label'] }}</option>
+                                    @endforeach
+                                    <option value="new">{{ exmtrans('sync.review.new') }}</option>
+                                </select>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+        <div class="box-footer"><button type="submit" class="btn btn-primary pull-right">{{ exmtrans('sync.review.save') }}</button></div>
+    </form>
+</div>
+@endif

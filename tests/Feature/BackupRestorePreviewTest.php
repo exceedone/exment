@@ -30,6 +30,9 @@ class BackupRestorePreviewTest extends FeatureTestBase
 
     private string $key = '';
 
+    /** @var array<int, int> */
+    private array $runsBefore = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -39,6 +42,7 @@ class BackupRestorePreviewTest extends FeatureTestBase
         config(['exment.backup.save_interval' => 0]);
         $this->backupsBefore = Storage::disk(Define::DISKNAME_BACKUP_SYNC)->files('list');
         $this->key = 'claudepreview' . substr(md5(uniqid('', true)), 0, 8);
+        $this->runsBefore = BackupRun::query()->pluck('id')->all();
     }
 
     protected function tearDown(): void
@@ -58,6 +62,8 @@ class BackupRestorePreviewTest extends FeatureTestBase
                 }
             }
         }
+        // and the rows of the runs (not in a transaction: a later test counting the runs would see them)
+        BackupRun::query()->whereIn('id', $runs->pluck('id')->diff($this->runsBefore)->all())->delete();
         System::clearCache();
         parent::tearDown();
     }
@@ -118,6 +124,87 @@ class BackupRestorePreviewTest extends FeatureTestBase
         ));
         $this->assertCount(1, $safety);
         $this->assertStringContainsString('the backup before the restore', strval(BackupRuns::readLog($run)));
+    }
+
+    public function testARestoreWithValuesThatMayNotBeReadEndsAsAWarning(): void
+    {
+        // a restore whose data was encrypted with another APP_KEY (the restore itself stubbed)
+        $restore = new class () extends Restore {
+            /**
+             * @param string|null $file
+             * @return int
+             */
+            public function execute($file = null, ?bool $tmp = null)
+            {
+                $this->keyWarnings[] = strval(exmtrans('backup.message.restore_app_key_differs'));
+                return 0;
+            }
+        };
+        $run = BackupRuns::start(BackupRun::KIND_RESTORE, BackupRun::TRIGGER_COMMAND, ['file_name' => $this->key]);
+        BackupRuns::runRestore($run, $restore, "{$this->key}.zip", true);
+        $run->refresh();
+        // never "succeeded": the end screen and the history say what it is
+        $this->assertSame(BackupRun::STATUS_WARNING, $run->status);
+        $this->assertStringContainsString(strval(exmtrans('backup.run.screen.key_warning')), strval($run->message));
+        $this->assertStringContainsString(strval(exmtrans('backup.message.restore_app_key_differs')), strval($run->message));
+        // the end of the state (read without a session): yes or no only, never the names
+        $file = BackupRuns::readStatusFile($run->uuid);
+        $this->assertNotNull($file);
+        $state = BackupRuns::endedStateFields($file);
+        $this->assertTrue($state['key_warning']);
+        $this->assertSame(['status', 'progress', 'key_warning'], array_keys($state));
+        // another warning (a folder not copied): not this one, in any language
+        $this->assertFalse(BackupRuns::endedStateFields(['status' => BackupRun::STATUS_WARNING, 'message' => strval(exmtrans('backup.run.screen.key_warning'))])['key_warning']);
+        // the end screen shows it, and its script is valid JavaScript
+        $html = view('exment::backup.restoring_run', [
+            'progress' => 100, 'stageLabel' => '', 'loginUrl' => '#', 'uuid' => $run->uuid, 'stateUrl' => '#',
+        ])->render();
+        $this->assertStringContainsString('id="warning"', $html);
+        $this->assertStringContainsString('id="title"', $html);
+        $this->assertScriptsAreValid($html);
+    }
+
+    /**
+     * Every inline script of a page: "node --check" when node is there; else at least no line break
+     * inside a quoted string (the error that stops a whole script).
+     */
+    protected function assertScriptsAreValid(string $html): void
+    {
+        preg_match_all('#<script>(.*?)</script>#s', $html, $m);
+        $this->assertNotEmpty($m[1]);
+        foreach ($m[1] as $script) {
+            $node = trim(strval(@shell_exec('command -v node 2>/dev/null')));
+            if ($node !== '') {
+                $file = tempnam(sys_get_temp_dir(), 'exm-js') . '.js';
+                file_put_contents($file, $script);
+                exec(escapeshellarg($node) . ' --check ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+                @unlink($file);
+                $this->assertSame(0, $code, implode("\n", $out));
+                continue;
+            }
+            $quote = null;
+            $len = strlen($script);
+            for ($i = 0; $i < $len; $i++) {
+                $c = $script[$i];
+                if ($quote === null) {
+                    if ($c === '/' && ($script[$i + 1] ?? '') === '/') {
+                        $i = strpos($script, "\n", $i) ?: $len;
+                    } elseif ($c === '/' && ($script[$i + 1] ?? '') === '*') {
+                        $i = (strpos($script, '*/', $i + 2) ?: $len) + 1;
+                    } elseif ($c === "'" || $c === '"') {
+                        $quote = $c;
+                    }
+                    continue;
+                }
+                if ($c === '\\') {
+                    $i++;
+                } elseif ($c === $quote) {
+                    $quote = null;
+                } elseif ($c === "\n") {
+                    $this->fail('a line break inside a string of the script: ' . substr($script, max(0, $i - 60), 80));
+                }
+            }
+        }
     }
 
     public function testAStageNotRunIsSkippedOnceTheRunEnded(): void

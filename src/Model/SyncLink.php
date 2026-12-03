@@ -28,5 +28,6 @@ class SyncLink extends Model
         'remote_updated_at' => 'datetime',
         'local_updated_at' => 'datetime',
         'remote_deleted_at' => 'datetime',
+        'exported_at' => 'datetime',
     ];
 }

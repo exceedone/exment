@@ -76,7 +76,8 @@ class News
         // get table items
         $headers = [
             exmtrans('common.published_date'),
-            trans('admin.title'),
+            // Exment's own word (the one of open-admin has no Vietnamese)
+            exmtrans('common.news_title'),
         ];
         $bodies = [];
 
