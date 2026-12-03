@@ -7747,6 +7747,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'table' => 'Tabelle',
         'folder_policy' => 'Ältere Versionen der Dateien in diesem Ordner',
         'folder_policy_help' => 'Gilt auch für die Ordner darin (der nächste Ordner gewinnt). „Alle behalten“ entfernt nichts.',
+        'folder_policy_admin_only' => 'Nur Systemadministratoren ändern diese Richtlinie (sie entfernt die Versionen der Dateien aller Personen in den Ordnern darunter).',
         'policy_modes' => [
             'inherit' => 'Wie die Website',
             'keep_all' => 'Alle behalten',

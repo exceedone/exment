@@ -149,9 +149,10 @@ class VersionThinning
         $site = static::settings();
         return [
             'mode' => strval($value['mode']),
-            'count' => max(1, min(10000, intval($value['count'] ?? $site['count']))),
-            'days' => max(0, min(36500, intval($value['days'] ?? $site['days']))),
-            'max' => max(1, min(10000, intval($value['max'] ?? $site['max']))),
+            // a value that is not a number is the site's (not 0, which would be the strongest)
+            'count' => max(1, min(10000, intval(is_numeric($value['count'] ?? null) ? $value['count'] : $site['count']))),
+            'days' => max(0, min(36500, intval(is_numeric($value['days'] ?? null) ? $value['days'] : $site['days']))),
+            'max' => max(1, min(10000, intval(is_numeric($value['max'] ?? null) ? $value['max'] : $site['max']))),
         ];
     }
 
@@ -213,22 +214,37 @@ class VersionThinning
      * The policy of the nearest folder above a file of the file server (or of the folder itself)
      * that has one, null for "inherit" (the policy of the site).
      *
+     * @param array<int, array<string, mixed>|null>|null $known folder id => its policy as found: the
+     *        night passes one, so the folders above the files of one folder are read once, not once a file
      * @return array<string, mixed>|null
      */
-    public static function folderPolicy(FileNode $node): ?array
+    public static function folderPolicy(FileNode $node, ?array &$known = null): ?array
     {
         if (!static::folderPoliciesReady()) {
             return null;
         }
         $current = $node->isFolder() ? $node : $node->parent;
+        $seen = [];
+        $found = null;
         for ($i = 0; $i < 64 && isset($current); $i++) {
-            $policy = static::normalizePolicy($current->version_policy);
-            if (!is_null($policy)) {
-                return $policy;
+            $id = intval($current->id);
+            if (is_array($known) && array_key_exists($id, $known)) {
+                $found = $known[$id];
+                break;
+            }
+            $seen[] = $id;
+            $found = static::normalizePolicy($current->version_policy);
+            if (!is_null($found)) {
+                break;
             }
             $current = $current->parent;
         }
-        return null;
+        if (is_array($known)) {
+            foreach ($seen as $id) {
+                $known[$id] = $found;
+            }
+        }
+        return $found;
     }
 
     /**
@@ -328,13 +344,6 @@ class VersionThinning
     }
 
     /**
-     * The versions the policy would remove now (at most $limit): id => file uuid.
-     *
-     * @param array<string, mixed>|null $settings
-     * @param array<string, mixed>|null $tablePolicies table name => policy, to count before they are saved
-     * @return array<int, string>
-     */
-    /**
      * How many versions the last candidates()/fileCandidates() took by whose policy: "site",
      * "table:<table name>" or "folder" (stage 2a: the record says which policy removed them).
      *
@@ -349,6 +358,13 @@ class VersionThinning
         static::$sources[$key] = (static::$sources[$key] ?? 0) + 1;
     }
 
+    /**
+     * The versions the policy would remove now (at most $limit): id => file uuid.
+     *
+     * @param array<string, mixed>|null $settings
+     * @param array<string, mixed>|null $tablePolicies table name => policy, to count before they are saved
+     * @return array<int, string>
+     */
     public static function candidates(?array $settings = null, ?int $limit = null, ?Carbon $now = null, ?array $tablePolicies = null): array
     {
         $settings = $settings ?? static::settings();
@@ -423,6 +439,7 @@ class VersionThinning
         }
         $settings = $settings ?? static::settings();
         $out = [];
+        $known = [];
         // the current one and the newest older one always stay: a file with 3 versions or more
         $nodeIds = FileNodeVersion::query()->whereNull('trashed_at')
             ->groupBy('node_id')->havingRaw('COUNT(*) > 2')->orderBy('node_id')->pluck('node_id');
@@ -438,7 +455,7 @@ class VersionThinning
                     continue;
                 }
                 // the policy of the nearest folder above (stage 2a)
-                $folderPolicy = static::folderPolicy($node);
+                $folderPolicy = static::folderPolicy($node, $known);
                 $effective = static::effective($settings, $folderPolicy);
                 if (is_null($effective)) {
                     continue;
@@ -882,9 +899,6 @@ class VersionThinning
     }
 
     /**
-     * @return array<int, array<string, mixed>> the newest first
-     */
-    /**
      * The words of the "sources" of a row of the record: "site 12, Contracts 3, folders 2".
      *
      * @param array<string, mixed> $row
@@ -905,6 +919,9 @@ class VersionThinning
         return implode(', ', $parts);
     }
 
+    /**
+     * @return array<int, array<string, mixed>> the newest first
+     */
     public static function log(): array
     {
         $value = System::version_thinning_log();

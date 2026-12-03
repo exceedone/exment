@@ -7747,6 +7747,7 @@ ${document_summary}
         'table' => '表',
         'folder_policy' => '此文件夹中文件的旧版本',
         'folder_policy_help' => '也适用于其中的子文件夹（最近的文件夹优先）。“全部保留”不删除任何版本。',
+        'folder_policy_admin_only' => '只有系统管理员可以更改此策略（因为会删除下方文件夹中所有人文件的版本）。',
         'policy_modes' => [
             'inherit' => '与整体相同',
             'keep_all' => '全部保留',
