@@ -257,7 +257,9 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->assertSame(3, VersionThinning::normalizePolicy($folder->refresh()->version_policy)['count'] ?? null);
         $log = \Exceedone\Exment\Model\FileAuditLog::query()->where('node_id', $folder->id)->where('action', \Exceedone\Exment\Services\FileServer\Audit::SETTINGS)->latest('id')->first();
         $this->assertNotNull($log, 'the change is in the audit log');
-        $this->assertStringContainsString('"was":"inherit"', json_encode($log->detail ?? $log->toArray()) ?: '');
+        $detail = json_decode(strval($log->detail), true);
+        $this->assertSame('inherit', $detail['was'] ?? null);
+        $this->assertSame(3, $detail['version_policy']['count'] ?? null);
 
         // the same policy again: no second line
         $this->post($url, ['version_policy_mode' => 'count', 'version_policy_count' => '3', 'version_policy_days' => '0', 'version_policy_max' => '50'])->assertOk();
