@@ -65,8 +65,11 @@ class FeatureCategoriesTest extends FeatureTestBase
         foreach (['core', 'integration', 'ai', 'plugin'] as $category) {
             $this->assertStringContainsString('data-feature-tab="' . $category . '"', $html);
         }
-        $pane = substr($html, strpos($html, 'data-feature-pane="ai"'));
-        $pane = substr($pane, 0, strpos($pane, 'data-feature-pane="plugin"') ?: strlen($pane));
+        $start = strpos($html, 'data-feature-pane="ai"');
+        $this->assertNotFalse($start);
+        $pane = substr($html, intval($start));
+        $end = strpos($pane, 'data-feature-pane="plugin"');
+        $pane = $end === false ? $pane : substr($pane, 0, $end);
         $this->assertStringContainsString('name="features[chatbot]', $pane);
         $this->assertStringContainsString('name="features[mcp]', $pane);
         // one form: every tab is saved together
