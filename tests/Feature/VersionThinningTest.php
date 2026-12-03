@@ -178,7 +178,9 @@ class VersionThinningTest extends FeatureTestBase
         $this->versions([1, 2, 3, 4, 5]);
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
         $this->get(admin_url('version_thinning'))->assertOk()->assertSee('version-thinning-settings', false);
-        $this->get(admin_url('version_thinning') . '?preview=1')->assertOk()->assertSee('data-preview-versions="0"', false);
+        $this->get(admin_url('version_thinning') . '?preview=1')->assertOk()->assertSee('data-preview-versions="0"', false)
+            // nothing to remove: said so, not "0 versions of 0 files ... (0 nights)"
+            ->assertSee(exmtrans('version_thinning.preview_none'))->assertDontSee(exmtrans('version_thinning.preview_result', ['versions' => 0, 'documents' => 0, 'size' => bytesToHuman(0), 'nights' => 0]));
 
         $form = ['mode' => 'count', 'count' => 2, 'days' => 365, 'max' => 500, 'batch' => 100, 'trash_days' => 30];
         $this->post(admin_url('version_thinning/settings'), $form)->assertRedirect();

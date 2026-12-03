@@ -7674,7 +7674,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
     ],
     'version_thinning' => [
         'header' => 'Ausdünnen der Versionen',
-        'description' => 'Dünnt die älteren Versionen der Anhänge nach einer Richtlinie aus, um Speicher zu sparen.',
+        'description' => 'Ältere Versionen von Anhängen und der Dateiablage nach einer Richtlinie automatisch ausdünnen, um Speicher zu sparen.',
         'policy' => 'Richtlinie',
         'policy_help' => 'Jede Nacht kommen die älteren Versionen, die die Richtlinie nicht behält, in den Papierkorb. Die neueste ältere Version und mit „Behalten“ markierte Versionen werden nie entfernt; mehr als das Maximum wird nicht behalten.',
         'mode' => 'Art',
@@ -7705,6 +7705,8 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'preview_help' => 'Zeigt vorab, wie viele Versionen und wie viel Speicher die Richtlinie entfernen würde. Es wird nichts geändert.',
         'preview_button' => 'Vorschau',
         'preview_result' => ':versions Versionen von :documents Dateien, etwa :size, würden entfernt (:nights Nächte).',
+        'creator_unknown' => 'Unbekannt',
+        'preview_none' => 'Es würde keine Version entfernt.',
         'estimated' => '(viele: aus den Größen eines Teils geschätzt)',
         'preview_files' => 'Auf dem Dateiserver würden :versions Versionen von :files Dateien, :size, entfernt.',
         'run' => 'Jetzt ausführen',

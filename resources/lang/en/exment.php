@@ -7703,7 +7703,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
     ],
     'version_thinning' => [
         'header' => 'Thinning of versions',
-        'description' => 'Thins out the older versions of the attachments by a policy, to make the files smaller.',
+        'description' => 'Thin out the older versions of attachments and of the file server by a policy, to save storage.',
         'policy' => 'Policy',
         'policy_help' => 'Every night, the older versions the policy does not keep go to the trash. The newest older version and the versions marked "keep" are never removed, and no more than the maximum are kept.',
         'mode' => 'How',
@@ -7734,6 +7734,8 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'preview_help' => 'See first how many versions and how much space the policy would remove. Nothing is changed.',
         'preview_button' => 'Preview',
         'preview_result' => ':versions versions of :documents files, about :size, would go (:nights nights).',
+        'creator_unknown' => 'Unknown',
+        'preview_none' => 'No version would be removed.',
         'estimated' => '(many: estimated from the sizes of a part)',
         'preview_files' => 'On the file server, :versions versions of :files files, :size, would go.',
         'run' => 'Run now',

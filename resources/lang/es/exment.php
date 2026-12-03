@@ -7674,7 +7674,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
     ],
     'version_thinning' => [
         'header' => 'Depuración de versiones',
-        'description' => 'Depura las versiones anteriores de los adjuntos según una política para reducir el espacio.',
+        'description' => 'Reduce automáticamente las versiones anteriores de los adjuntos y del servidor de archivos según una política, para ahorrar espacio.',
         'policy' => 'Política',
         'policy_help' => 'Cada noche, las versiones anteriores que la política no conserva van a la papelera. La versión anterior más reciente y las marcadas «Conservar» nunca se eliminan, y no se conservan más que el máximo.',
         'mode' => 'Modo',
@@ -7705,6 +7705,8 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'preview_help' => 'Muestra antes cuántas versiones y cuánto espacio eliminaría la política. No se cambia nada.',
         'preview_button' => 'Vista previa',
         'preview_result' => 'Se eliminarían :versions versiones de :documents archivos, unos :size (:nights noches).',
+        'creator_unknown' => 'Desconocido',
+        'preview_none' => 'No se eliminaría ninguna versión.',
         'estimated' => '(muchas: estimado a partir del tamaño de una parte)',
         'preview_files' => 'En el servidor de archivos se eliminarían :versions versiones de :files archivos, :size.',
         'run' => 'Ejecutar ahora',

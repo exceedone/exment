@@ -7702,7 +7702,7 @@ ${document_summary}
     ],
     'version_thinning' => [
         'header' => '版の間引き',
-        'description' => '添付ファイルの前の版を、ポリシーで自動で間引いて容量を減らします。',
+        'description' => '添付ファイルとファイル共有の前の版を、ポリシーで自動で間引いて容量を減らします。',
         'policy' => 'ポリシー',
         'policy_help' => '毎晩、ポリシーで要らなくなった前の版をゴミ箱へ移します。いちばん新しい前の版と「消さない」印の版は消さず、「上限」より多くは残しません。',
         'mode' => 'やり方',
@@ -7733,6 +7733,8 @@ ${document_summary}
         'preview_help' => '今のポリシーで、何版・どれだけの容量が減るかを先に見ます。何も変えません。',
         'preview_button' => '試す',
         'preview_result' => ':documents 個のファイルの :versions 版、約 :size が減ります（1 晩 :nights 回ぶん）。',
+        'creator_unknown' => '不明',
+        'preview_none' => '減る版はありません。',
         'estimated' => '（多いので、一部の大きさから見積もりました）',
         'preview_files' => 'ファイル共有では、:files 個のファイルの :versions 版、:size が減ります。',
         'run' => '今すぐ実行',
