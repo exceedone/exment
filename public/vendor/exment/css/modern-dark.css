@@ -1,0 +1,342 @@
+/*
+ * The dark mode of the modern design (ISS00357, stage 2; Feature management "dark_mode").
+ *
+ * The values of the variables of modern.css (and of Bootstrap's tables and forms) are changed,
+ * with the few places that write a color themselves. <body> gets "exm-dark" (the user chose dark)
+ * or "exm-dark-auto" (the user follows the OS: dark only when the OS is dark). Text keeps the
+ * contrast of WCAG AA (4.5:1 or more). Pictures, charts, the A4 previews and the PDFs are not darkened.
+ * Written by a script from one list of rules, for the two modes alike.
+ */
+
+body.exm-dark {
+  --exm-ui-accent: #60a5fa;
+  --exm-ui-accent-strong: #93c5fd;
+  --exm-ui-accent-soft: #172554;
+  --exm-ui-accent-ring: rgba(96, 165, 250, .35);
+  --exm-ui-text: #e6e8eb;
+  --exm-ui-text-sub: #a3adb9;
+  --exm-ui-text-faint: #8c96a3;
+  --exm-ui-bg: #16181c;
+  --exm-ui-bg-sub: #1d2025;
+  --exm-ui-bg-hover: #252a31;
+  --exm-ui-line: #3a414a;
+  --exm-ui-line-soft: #2a3038;
+  --exm-ui-danger: #f87171;
+  --exm-dark-plate: #0f1114;
+  /* the tables and the forms of Bootstrap read these */
+  --bs-body-color: var(--exm-ui-text);
+  --bs-body-bg: var(--exm-ui-bg);
+  --bs-border-color: var(--exm-ui-line);
+  --bs-table-color: var(--exm-ui-text);
+  --bs-table-bg: transparent;
+  --bs-table-border-color: var(--exm-ui-line);
+  --bs-table-striped-color: var(--exm-ui-text);
+  --bs-table-striped-bg: var(--exm-ui-bg-sub);
+  --bs-table-hover-color: var(--exm-ui-text);
+  --bs-table-hover-bg: var(--exm-ui-bg-hover);
+  --bs-secondary-color: var(--exm-ui-text-sub);
+  --bs-emphasis-color: var(--exm-ui-text);
+  color-scheme: dark;
+}
+body.exm-dark[class*="skin-yellow"] { --exm-ui-accent: #fbbf24; --exm-ui-accent-strong: #fcd34d; --exm-ui-accent-soft: #3b2a06; }
+body.exm-dark[class*="skin-green"] { --exm-ui-accent: #34d399; --exm-ui-accent-strong: #6ee7b7; --exm-ui-accent-soft: #062e22; }
+body.exm-dark[class*="skin-purple"] { --exm-ui-accent: #a5a1e6; --exm-ui-accent-strong: #c4c1f0; --exm-ui-accent-soft: #24223f; }
+body.exm-dark[class*="skin-red"] { --exm-ui-accent: #f87171; --exm-ui-accent-strong: #fca5a5; --exm-ui-accent-soft: #3a1414; }
+body.exm-dark[class*="skin-black"] { --exm-ui-accent: #cbd5e1; --exm-ui-accent-strong: #e2e8f0; --exm-ui-accent-soft: #1e2632; }
+body.exm-dark .content-wrapper { background-color: var(--exm-dark-plate); }
+body.exm-dark .main-footer, body.exm-dark .main-header, body.exm-dark .main-sidebar, body.exm-dark .box, body.exm-dark .modal-content, body.exm-dark .dropdown-menu, body.exm-dark .popover, body.exm-dark .card {
+  background-color: var(--exm-ui-bg); color: var(--exm-ui-text); border-color: var(--exm-ui-line);
+}
+
+/* 1. the tables: the text of the rows, the lines (a list, the notices, the version of the system) */
+body.exm-dark .table, body.exm-dark table, body.exm-dark .table > :not(caption) > * > *, body.exm-dark table > tbody > tr > td, body.exm-dark table > tbody > tr > th,
+body.exm-dark table > thead > tr > th, body.exm-dark table > tfoot > tr > td {
+  color: var(--exm-ui-text) !important;
+  background-color: transparent;
+  border-color: var(--exm-ui-line) !important;
+}
+body.exm-dark .table-striped > tbody > tr:nth-of-type(odd) > * { background-color: var(--exm-ui-bg-sub); }
+body.exm-dark .table-hover > tbody > tr:hover > * { background-color: var(--exm-ui-bg-hover); }
+body.exm-dark .table-bordered, body.exm-dark .table-bordered > * > * > *, body.exm-dark table[border] td, body.exm-dark table[border] th { border-width: 1px !important; border-color: var(--exm-ui-line) !important; }
+body.exm-dark .text-muted, body.exm-dark .help-block, body.exm-dark small, body.exm-dark .small { color: var(--exm-ui-text-sub) !important; }
+
+/* 2. the boxes of select2 (the filters: the users, the customers, the states...) */
+body.exm-dark .select2-container--default .select2-selection--single,
+body.exm-dark .select2-container--default .select2-selection--multiple,
+body.exm-dark .select2-container--default.select2-container--focus .select2-selection--multiple,
+body.exm-dark .select2-container--default .select2-search--inline .select2-search__field,
+body.exm-dark .select2-dropdown, body.exm-dark .select2-search--dropdown .select2-search__field {
+  background-color: var(--exm-ui-bg) !important;
+  color: var(--exm-ui-text) !important;
+  border-color: var(--exm-ui-line) !important;
+}
+/* 3. the text chosen in a box (the skin, the design, the color mode...) */
+body.exm-dark .select2-container--default .select2-selection--single .select2-selection__rendered,
+body.exm-dark .select2-container--default .select2-selection--multiple .select2-selection__rendered,
+body.exm-dark select.form-control, body.exm-dark select.form-select, body.exm-dark select option {
+  color: var(--exm-ui-text) !important;
+}
+body.exm-dark .select2-container--default .select2-selection--single .select2-selection__placeholder,
+body.exm-dark .form-control::placeholder { color: var(--exm-ui-text-faint) !important; }
+body.exm-dark .select2-container--default .select2-results__option { color: var(--exm-ui-text); }
+body.exm-dark .select2-container--default .select2-results__option--highlighted[aria-selected],
+body.exm-dark .select2-container--default .select2-results__option--highlighted.select2-results__option--selectable {
+  background-color: var(--exm-ui-accent-soft) !important; color: var(--exm-ui-text) !important;
+}
+body.exm-dark .select2-container--default .select2-results__option[aria-selected=true],
+body.exm-dark .select2-container--default .select2-results__option--selected { background-color: var(--exm-ui-bg-hover) !important; }
+body.exm-dark .select2-container--default .select2-selection--multiple .select2-selection__choice {
+  background-color: var(--exm-ui-bg-hover) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+}
+body.exm-dark .select2-container--default .select2-selection--single .select2-selection__arrow b { border-top-color: var(--exm-ui-text-sub); }
+
+/* the fields */
+body.exm-dark .form-control, body.exm-dark .form-select, body.exm-dark .input-group-text, body.exm-dark .input-group-addon, body.exm-dark .bootstrap-touchspin .form-control {
+  background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+}
+body.exm-dark .form-control[readonly], body.exm-dark .form-control:disabled { background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text-sub) !important; }
+body.exm-dark label, body.exm-dark .control-label, body.exm-dark .form-label, body.exm-dark dt, body.exm-dark dd, body.exm-dark th { color: var(--exm-ui-text); }
+
+/* the few places of modern.css with a fixed color */
+body.exm-dark[class*="skin-"] .sidebar-menu > li:hover > a,
+body.exm-dark[class*="skin-"] .sidebar-menu > li.active > a,
+body.exm-dark[class*="skin-"] .sidebar-menu > li.treeview.active:hover > a { background: var(--exm-ui-bg-hover); }
+body.exm-dark[class*="skin-"] .box-header .btn.btn-danger:hover,
+body.exm-dark[class*="skin-"] .box-header .btn.btn-danger:focus { background-color: #3a1414; }
+body.exm-dark[class*="skin-"] .file-drop-zone,
+body.exm-dark[class*="skin-"] .box.box-dashboard:not(.box-success) { border-color: var(--exm-ui-line); }
+body.exm-dark .btn-default, body.exm-dark .btn-secondary, body.exm-dark .btn-light { background-color: var(--exm-ui-bg-sub); color: var(--exm-ui-text); border-color: var(--exm-ui-line); }
+body.exm-dark a { color: var(--exm-ui-link); }
+body.exm-dark .nav-tabs .nav-link, body.exm-dark .nav-tabs > li > a { color: var(--exm-ui-text-sub); }
+body.exm-dark .nav-tabs .nav-link.active, body.exm-dark .nav-tabs > li.active > a { color: var(--exm-ui-text); background-color: var(--exm-ui-bg); border-color: var(--exm-ui-line); }
+
+/* the search box of the header: a line around it, on the dark bar */
+body.exm-dark[class*="skin-"] .main-header .search-form input[type="text"],
+body.exm-dark[class*="skin-"] .main-header .search-form .btn {
+  background-color: var(--exm-ui-bg-sub); border: 1px solid #4b5563 !important;
+}
+body.exm-dark[class*="skin-"] .main-header .search-form input[type="text"] { border-right: 0 !important; }
+body.exm-dark[class*="skin-"] .main-header .search-form .btn { border-left: 0 !important; color: var(--exm-ui-text-sub); }
+
+/* the YES / NO switch: the side not chosen and the handle in the middle, dark */
+body.exm-dark .bootstrap-switch { background-color: var(--exm-ui-bg); border-color: #4b5563; }
+body.exm-dark .bootstrap-switch .bootstrap-switch-label,
+body.exm-dark .bootstrap-switch .bootstrap-switch-handle-off.bootstrap-switch-default,
+body.exm-dark .bootstrap-switch .bootstrap-switch-handle-on.bootstrap-switch-default {
+  background: var(--exm-ui-bg-hover) !important; color: var(--exm-ui-text) !important;
+}
+
+/* the pages of a list */
+body.exm-dark .page-link { background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text-sub) !important; border-color: var(--exm-ui-line) !important; }
+body.exm-dark .page-item.active .page-link { background-color: var(--exm-ui-accent) !important; color: var(--exm-dark-plate) !important; border-color: var(--exm-ui-accent) !important; }
+body.exm-dark .page-item.disabled .page-link { color: var(--exm-ui-text-faint) !important; }
+body.exm-dark .select2-container { background-color: transparent !important; }
+
+/* the menu tree, the labels, the callouts, the tiles of the templates */
+body.exm-dark .dd-handle { background: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important; }
+body.exm-dark .dd-handle:hover { background: var(--exm-ui-bg-hover) !important; }
+body.exm-dark .label-default, body.exm-dark .badge.bg-secondary { background-color: var(--exm-ui-bg-hover) !important; color: var(--exm-ui-text) !important; }
+body.exm-dark .callout, body.exm-dark .content-wrapper .callout.callout-info, body.exm-dark .content-wrapper .callout.callout-warning,
+body.exm-dark .content-wrapper .callout.callout-danger, body.exm-dark .content-wrapper .callout.callout-success {
+  background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important;
+}
+body.exm-dark .tile { background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important; }
+
+/* the form builder (the columns to drag, the button to add) */
+body.exm-dark .custom_form_column_item, body.exm-dark .ui-state-default, body.exm-dark .addbutton_button {
+  background: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+}
+
+/* the lists to move between (the organizations, the role groups of a user) */
+body.exm-dark .btn-outline-secondary, body.exm-dark .bootstrap-duallistbox-container .btn {
+  background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+}
+body.exm-dark .bootstrap-duallistbox-container select, body.exm-dark select[multiple] { background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important; }
+
+/* the files to send (the logo of the site, the avatar...) */
+body.exm-dark input[type="file"], body.exm-dark .file-caption, body.exm-dark .file-preview, body.exm-dark .file-preview-frame {
+  background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+}
+
+/* the toolbar of the editor (TinyMCE); the text being written stays on white (its iframe) */
+body.exm-dark .tox .tox-editor-header, body.exm-dark .tox .tox-toolbar, body.exm-dark .tox .tox-toolbar__primary, body.exm-dark .tox .tox-toolbar-overlord,
+body.exm-dark .tox .tox-statusbar, body.exm-dark .tox .tox-menubar, body.exm-dark .tox .tox-tbtn, body.exm-dark .tox .tox-split-button {
+  background: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+}
+body.exm-dark .tox .tox-tbtn svg, body.exm-dark .tox .tox-split-button svg { fill: var(--exm-ui-text) !important; }
+body.exm-dark .tox .tox-tbtn:hover, body.exm-dark .tox .tox-tbtn--enabled { background: var(--exm-ui-bg-hover) !important; }
+body.exm-dark .tox.tox-tinymce { border-color: var(--exm-ui-line) !important; }
+
+/* the logo for a dark ground */
+body.exm-dark .exment-default-logo { content: url("../../../images/exment_logo_dark.svg"); }
+
+/* not darkened: the pictures, the charts, the A4 previews, the PDFs */
+body.exm-dark img:not(.exment-default-logo), body.exm-dark canvas, body.exm-dark iframe, body.exm-dark .document-a4, body.exm-dark #sales-preview { color-scheme: light; }
+
+/* ---------------------------------------------- following the OS --- */
+@media (prefers-color-scheme: dark) {
+  body.exm-dark-auto {
+    --exm-ui-accent: #60a5fa;
+    --exm-ui-accent-strong: #93c5fd;
+    --exm-ui-accent-soft: #172554;
+    --exm-ui-accent-ring: rgba(96, 165, 250, .35);
+    --exm-ui-text: #e6e8eb;
+    --exm-ui-text-sub: #a3adb9;
+    --exm-ui-text-faint: #8c96a3;
+    --exm-ui-bg: #16181c;
+    --exm-ui-bg-sub: #1d2025;
+    --exm-ui-bg-hover: #252a31;
+    --exm-ui-line: #3a414a;
+    --exm-ui-line-soft: #2a3038;
+    --exm-ui-danger: #f87171;
+    --exm-dark-plate: #0f1114;
+    /* the tables and the forms of Bootstrap read these */
+    --bs-body-color: var(--exm-ui-text);
+    --bs-body-bg: var(--exm-ui-bg);
+    --bs-border-color: var(--exm-ui-line);
+    --bs-table-color: var(--exm-ui-text);
+    --bs-table-bg: transparent;
+    --bs-table-border-color: var(--exm-ui-line);
+    --bs-table-striped-color: var(--exm-ui-text);
+    --bs-table-striped-bg: var(--exm-ui-bg-sub);
+    --bs-table-hover-color: var(--exm-ui-text);
+    --bs-table-hover-bg: var(--exm-ui-bg-hover);
+    --bs-secondary-color: var(--exm-ui-text-sub);
+    --bs-emphasis-color: var(--exm-ui-text);
+    color-scheme: dark;
+  }
+  body.exm-dark-auto[class*="skin-yellow"] { --exm-ui-accent: #fbbf24; --exm-ui-accent-strong: #fcd34d; --exm-ui-accent-soft: #3b2a06; }
+  body.exm-dark-auto[class*="skin-green"] { --exm-ui-accent: #34d399; --exm-ui-accent-strong: #6ee7b7; --exm-ui-accent-soft: #062e22; }
+  body.exm-dark-auto[class*="skin-purple"] { --exm-ui-accent: #a5a1e6; --exm-ui-accent-strong: #c4c1f0; --exm-ui-accent-soft: #24223f; }
+  body.exm-dark-auto[class*="skin-red"] { --exm-ui-accent: #f87171; --exm-ui-accent-strong: #fca5a5; --exm-ui-accent-soft: #3a1414; }
+  body.exm-dark-auto[class*="skin-black"] { --exm-ui-accent: #cbd5e1; --exm-ui-accent-strong: #e2e8f0; --exm-ui-accent-soft: #1e2632; }
+  body.exm-dark-auto .content-wrapper { background-color: var(--exm-dark-plate); }
+  body.exm-dark-auto .main-footer, body.exm-dark-auto .main-header, body.exm-dark-auto .main-sidebar, body.exm-dark-auto .box, body.exm-dark-auto .modal-content, body.exm-dark-auto .dropdown-menu, body.exm-dark-auto .popover, body.exm-dark-auto .card {
+    background-color: var(--exm-ui-bg); color: var(--exm-ui-text); border-color: var(--exm-ui-line);
+  }
+
+  /* 1. the tables: the text of the rows, the lines (a list, the notices, the version of the system) */
+  body.exm-dark-auto .table, body.exm-dark-auto table, body.exm-dark-auto .table > :not(caption) > * > *, body.exm-dark-auto table > tbody > tr > td, body.exm-dark-auto table > tbody > tr > th,
+  body.exm-dark-auto table > thead > tr > th, body.exm-dark-auto table > tfoot > tr > td {
+    color: var(--exm-ui-text) !important;
+    background-color: transparent;
+    border-color: var(--exm-ui-line) !important;
+  }
+  body.exm-dark-auto .table-striped > tbody > tr:nth-of-type(odd) > * { background-color: var(--exm-ui-bg-sub); }
+  body.exm-dark-auto .table-hover > tbody > tr:hover > * { background-color: var(--exm-ui-bg-hover); }
+  body.exm-dark-auto .table-bordered, body.exm-dark-auto .table-bordered > * > * > *, body.exm-dark-auto table[border] td, body.exm-dark-auto table[border] th { border-width: 1px !important; border-color: var(--exm-ui-line) !important; }
+  body.exm-dark-auto .text-muted, body.exm-dark-auto .help-block, body.exm-dark-auto small, body.exm-dark-auto .small { color: var(--exm-ui-text-sub) !important; }
+
+  /* 2. the boxes of select2 (the filters: the users, the customers, the states...) */
+  body.exm-dark-auto .select2-container--default .select2-selection--single,
+  body.exm-dark-auto .select2-container--default .select2-selection--multiple,
+  body.exm-dark-auto .select2-container--default.select2-container--focus .select2-selection--multiple,
+  body.exm-dark-auto .select2-container--default .select2-search--inline .select2-search__field,
+  body.exm-dark-auto .select2-dropdown, body.exm-dark-auto .select2-search--dropdown .select2-search__field {
+    background-color: var(--exm-ui-bg) !important;
+    color: var(--exm-ui-text) !important;
+    border-color: var(--exm-ui-line) !important;
+  }
+  /* 3. the text chosen in a box (the skin, the design, the color mode...) */
+  body.exm-dark-auto .select2-container--default .select2-selection--single .select2-selection__rendered,
+  body.exm-dark-auto .select2-container--default .select2-selection--multiple .select2-selection__rendered,
+  body.exm-dark-auto select.form-control, body.exm-dark-auto select.form-select, body.exm-dark-auto select option {
+    color: var(--exm-ui-text) !important;
+  }
+  body.exm-dark-auto .select2-container--default .select2-selection--single .select2-selection__placeholder,
+  body.exm-dark-auto .form-control::placeholder { color: var(--exm-ui-text-faint) !important; }
+  body.exm-dark-auto .select2-container--default .select2-results__option { color: var(--exm-ui-text); }
+  body.exm-dark-auto .select2-container--default .select2-results__option--highlighted[aria-selected],
+  body.exm-dark-auto .select2-container--default .select2-results__option--highlighted.select2-results__option--selectable {
+    background-color: var(--exm-ui-accent-soft) !important; color: var(--exm-ui-text) !important;
+  }
+  body.exm-dark-auto .select2-container--default .select2-results__option[aria-selected=true],
+  body.exm-dark-auto .select2-container--default .select2-results__option--selected { background-color: var(--exm-ui-bg-hover) !important; }
+  body.exm-dark-auto .select2-container--default .select2-selection--multiple .select2-selection__choice {
+    background-color: var(--exm-ui-bg-hover) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+  }
+  body.exm-dark-auto .select2-container--default .select2-selection--single .select2-selection__arrow b { border-top-color: var(--exm-ui-text-sub); }
+
+  /* the fields */
+  body.exm-dark-auto .form-control, body.exm-dark-auto .form-select, body.exm-dark-auto .input-group-text, body.exm-dark-auto .input-group-addon, body.exm-dark-auto .bootstrap-touchspin .form-control {
+    background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+  }
+  body.exm-dark-auto .form-control[readonly], body.exm-dark-auto .form-control:disabled { background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text-sub) !important; }
+  body.exm-dark-auto label, body.exm-dark-auto .control-label, body.exm-dark-auto .form-label, body.exm-dark-auto dt, body.exm-dark-auto dd, body.exm-dark-auto th { color: var(--exm-ui-text); }
+
+  /* the few places of modern.css with a fixed color */
+  body.exm-dark-auto[class*="skin-"] .sidebar-menu > li:hover > a,
+  body.exm-dark-auto[class*="skin-"] .sidebar-menu > li.active > a,
+  body.exm-dark-auto[class*="skin-"] .sidebar-menu > li.treeview.active:hover > a { background: var(--exm-ui-bg-hover); }
+  body.exm-dark-auto[class*="skin-"] .box-header .btn.btn-danger:hover,
+  body.exm-dark-auto[class*="skin-"] .box-header .btn.btn-danger:focus { background-color: #3a1414; }
+  body.exm-dark-auto[class*="skin-"] .file-drop-zone,
+  body.exm-dark-auto[class*="skin-"] .box.box-dashboard:not(.box-success) { border-color: var(--exm-ui-line); }
+  body.exm-dark-auto .btn-default, body.exm-dark-auto .btn-secondary, body.exm-dark-auto .btn-light { background-color: var(--exm-ui-bg-sub); color: var(--exm-ui-text); border-color: var(--exm-ui-line); }
+  body.exm-dark-auto a { color: var(--exm-ui-link); }
+  body.exm-dark-auto .nav-tabs .nav-link, body.exm-dark-auto .nav-tabs > li > a { color: var(--exm-ui-text-sub); }
+  body.exm-dark-auto .nav-tabs .nav-link.active, body.exm-dark-auto .nav-tabs > li.active > a { color: var(--exm-ui-text); background-color: var(--exm-ui-bg); border-color: var(--exm-ui-line); }
+
+  /* the search box of the header: a line around it, on the dark bar */
+  body.exm-dark-auto[class*="skin-"] .main-header .search-form input[type="text"],
+  body.exm-dark-auto[class*="skin-"] .main-header .search-form .btn {
+    background-color: var(--exm-ui-bg-sub); border: 1px solid #4b5563 !important;
+  }
+  body.exm-dark-auto[class*="skin-"] .main-header .search-form input[type="text"] { border-right: 0 !important; }
+  body.exm-dark-auto[class*="skin-"] .main-header .search-form .btn { border-left: 0 !important; color: var(--exm-ui-text-sub); }
+
+  /* the YES / NO switch: the side not chosen and the handle in the middle, dark */
+  body.exm-dark-auto .bootstrap-switch { background-color: var(--exm-ui-bg); border-color: #4b5563; }
+  body.exm-dark-auto .bootstrap-switch .bootstrap-switch-label,
+  body.exm-dark-auto .bootstrap-switch .bootstrap-switch-handle-off.bootstrap-switch-default,
+  body.exm-dark-auto .bootstrap-switch .bootstrap-switch-handle-on.bootstrap-switch-default {
+    background: var(--exm-ui-bg-hover) !important; color: var(--exm-ui-text) !important;
+  }
+
+  /* the pages of a list */
+  body.exm-dark-auto .page-link { background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text-sub) !important; border-color: var(--exm-ui-line) !important; }
+  body.exm-dark-auto .page-item.active .page-link { background-color: var(--exm-ui-accent) !important; color: var(--exm-dark-plate) !important; border-color: var(--exm-ui-accent) !important; }
+  body.exm-dark-auto .page-item.disabled .page-link { color: var(--exm-ui-text-faint) !important; }
+  body.exm-dark-auto .select2-container { background-color: transparent !important; }
+
+  /* the menu tree, the labels, the callouts, the tiles of the templates */
+  body.exm-dark-auto .dd-handle { background: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important; }
+  body.exm-dark-auto .dd-handle:hover { background: var(--exm-ui-bg-hover) !important; }
+  body.exm-dark-auto .label-default, body.exm-dark-auto .badge.bg-secondary { background-color: var(--exm-ui-bg-hover) !important; color: var(--exm-ui-text) !important; }
+  body.exm-dark-auto .callout, body.exm-dark-auto .content-wrapper .callout.callout-info, body.exm-dark-auto .content-wrapper .callout.callout-warning,
+  body.exm-dark-auto .content-wrapper .callout.callout-danger, body.exm-dark-auto .content-wrapper .callout.callout-success {
+    background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important;
+  }
+  body.exm-dark-auto .tile { background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important; }
+
+  /* the form builder (the columns to drag, the button to add) */
+  body.exm-dark-auto .custom_form_column_item, body.exm-dark-auto .ui-state-default, body.exm-dark-auto .addbutton_button {
+    background: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+  }
+
+  /* the lists to move between (the organizations, the role groups of a user) */
+  body.exm-dark-auto .btn-outline-secondary, body.exm-dark-auto .bootstrap-duallistbox-container .btn {
+    background-color: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+  }
+  body.exm-dark-auto .bootstrap-duallistbox-container select, body.exm-dark-auto select[multiple] { background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important; }
+
+  /* the files to send (the logo of the site, the avatar...) */
+  body.exm-dark-auto input[type="file"], body.exm-dark-auto .file-caption, body.exm-dark-auto .file-preview, body.exm-dark-auto .file-preview-frame {
+    background-color: var(--exm-ui-bg) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+  }
+
+  /* the toolbar of the editor (TinyMCE); the text being written stays on white (its iframe) */
+  body.exm-dark-auto .tox .tox-editor-header, body.exm-dark-auto .tox .tox-toolbar, body.exm-dark-auto .tox .tox-toolbar__primary, body.exm-dark-auto .tox .tox-toolbar-overlord,
+  body.exm-dark-auto .tox .tox-statusbar, body.exm-dark-auto .tox .tox-menubar, body.exm-dark-auto .tox .tox-tbtn, body.exm-dark-auto .tox .tox-split-button {
+    background: var(--exm-ui-bg-sub) !important; color: var(--exm-ui-text) !important; border-color: var(--exm-ui-line) !important;
+  }
+  body.exm-dark-auto .tox .tox-tbtn svg, body.exm-dark-auto .tox .tox-split-button svg { fill: var(--exm-ui-text) !important; }
+  body.exm-dark-auto .tox .tox-tbtn:hover, body.exm-dark-auto .tox .tox-tbtn--enabled { background: var(--exm-ui-bg-hover) !important; }
+  body.exm-dark-auto .tox.tox-tinymce { border-color: var(--exm-ui-line) !important; }
+
+  /* the logo for a dark ground */
+  body.exm-dark-auto .exment-default-logo { content: url("../../../images/exment_logo_dark.svg"); }
+
+  /* not darkened: the pictures, the charts, the A4 previews, the PDFs */
+  body.exm-dark-auto img:not(.exment-default-logo), body.exm-dark-auto canvas, body.exm-dark-auto iframe, body.exm-dark-auto .document-a4, body.exm-dark-auto #sales-preview { color-scheme: light; }
+}

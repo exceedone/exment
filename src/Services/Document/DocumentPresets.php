@@ -81,15 +81,23 @@ class DocumentPresets
     {
         $columns ??= new ExmentLayoutColumns();
         $made = [];
-        foreach (self::SALES_PACK as $kind => [$table, $map]) {
-            if (!$columns->tableExists($table)) {
-                continue;
+        // in the language of the site (APP_LOCALE), not of the person who pressed the button: the
+        // names of the layouts and the words printed are the site's
+        $before = app()->getLocale();
+        app()->setLocale(\Exceedone\Exment\Model\Menu::siteLocale());
+        try {
+            foreach (self::SALES_PACK as $kind => [$table, $map]) {
+                if (!$columns->tableExists($table)) {
+                    continue;
+                }
+                $tableId = \Exceedone\Exment\Model\CustomTable::getEloquent($table)?->id;
+                if ($tableId === null || DocumentLayout::query()->where('custom_table_id', $tableId)->exists()) {
+                    continue;
+                }
+                $made[] = static::createDraft($kind, $table, $map, null, [], $columns);
             }
-            $tableId = \Exceedone\Exment\Model\CustomTable::getEloquent($table)?->id;
-            if ($tableId === null || DocumentLayout::query()->where('custom_table_id', $tableId)->exists()) {
-                continue;
-            }
-            $made[] = static::createDraft($kind, $table, $map, null, [], $columns);
+        } finally {
+            app()->setLocale($before);
         }
         return $made;
     }
@@ -243,6 +251,8 @@ class DocumentPresets
             'schema' => DocumentLayoutSchema::VERSION,
             'table' => $table,
             'paper' => ['size' => 'A4', 'orientation' => 'P', 'margin_mm' => 15],
+            // the language its words were written in: the fixed words follow it (ISS02999)
+            'locale' => in_array(app()->getLocale(), DocumentLayoutSchema::LOCALES, true) ? app()->getLocale() : 'ja',
             'file_name' => $title . '_{' . ($value('number') ?? '@value.id') . '}',
             'blocks' => $blocks,
         ];

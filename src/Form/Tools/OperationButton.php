@@ -50,15 +50,20 @@ class OperationButton
         $label = esc_html($label);
         $text = sprintf(exmtrans('common.message.confirm_execute'), ($label ?? exmtrans('change_page_menu.custom_operation')));
         $operation_type = arrayToString($this->operation_type);
+        // the words as JavaScript strings: a quote in a translation or a name must not end the string
+        $labelJs = esc_js_string($label);
+        $textJs = esc_js_string($text);
+        $confirmJs = esc_js_string($confirm);
+        $cancelJs = esc_js_string($cancel);
         return <<<EOT
 
         $('#menu_button_$suuid').off('click').on('click', function(){
             let select_ids = $('.column-__row_selector__').length > 0 ? $.admin.grid.selected() : null;
             Exment.CommonEvent.ShowSwal("$url", {
-                title: "$label",
-                text: "$text",
-                confirm:"$confirm",
-                cancel:"$cancel",
+                title: {$labelJs},
+                text: {$textJs},
+                confirm:{$confirmJs},
+                cancel:{$cancelJs},
                 data: {
                     suuid:"$suuid",
                     operation_type: '$operation_type',

@@ -30,6 +30,21 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
     public const CREATE_LABEL_TABLE = 'table';
     public const CREATE_LABEL_LABEL = 'label';
 
+    /**
+     * The label of the button in the language of the user, when one is given for it
+     * (label_locale_<locale> in the options: the templates give them, TemplateNames); the stored
+     * label otherwise, and always on the pages that edit or export it (NameLocales). Null when
+     * there is no label.
+     */
+    public function label(): ?string
+    {
+        $options = $this->options;
+        $options = is_array($options) ? $options : null;
+        $stored = array_get($options ?? [], 'label');
+        $label = \Exceedone\Exment\Services\NameLocales::pickField($options, 'label', $stored);
+        return is_string($label) ? $label : null;
+    }
+
 
     // @phpstan-ignore-next-line
     public static $templateItems = [
@@ -69,6 +84,69 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
         ],
     ];
 
+
+    /**
+     * The copy of the children (options.child_copy: its id; a template names it by its suuid,
+     * options.child_copy_suuid, as an id is not the same on another site).
+     */
+    public function childCopy(): ?CustomCopy
+    {
+        $id = $this->getOption('child_copy');
+        if (!is_nullorempty($id)) {
+            /** @var CustomCopy|null $copy */
+            $copy = static::query()->find($id);
+            if (isset($copy)) {
+                return $copy;
+            }
+        }
+        $suuid = $this->getOption('child_copy_suuid');
+        if (!is_nullorempty($suuid)) {
+            /** @var CustomCopy|null $copy */
+            $copy = static::query()->where('suuid', $suuid)->first();
+            return $copy;
+        }
+        return null;
+    }
+
+    /**
+     * A template names the copy of the children by its suuid (not its id).
+     *
+     * @param array<mixed> $array
+     * @param-out array<mixed> $array
+     * @return void
+     */
+    protected static function exportReplaceJson(&$array)
+    {
+        $id = array_get($array, 'options.child_copy');
+        if (!is_nullorempty($id)) {
+            /** @var CustomCopy|null $child */
+            $child = static::query()->find($id);
+            if (isset($child)) {
+                $array['options']['child_copy_suuid'] = $child->suuid;
+            }
+            array_forget($array, 'options.child_copy');
+        }
+    }
+
+    /**
+     * The copy of the children named by its suuid: its id on this site (when it is there already;
+     * otherwise it is found by its suuid when the copy runs).
+     *
+     * @param array<string, mixed> $json
+     * @param array<string, mixed> $options
+     * @return string
+     */
+    protected static function importReplaceJson(&$json, $options = [])
+    {
+        $suuid = array_get($json, 'options.child_copy_suuid');
+        if (!is_nullorempty($suuid)) {
+            $child = static::query()->where('suuid', $suuid)->first();
+            if (isset($child)) {
+                $json['options']['child_copy'] = $child->id;
+            }
+        }
+        return \Exceedone\Exment\Enums\TemplateImportResult::SUCCESS;
+    }
 
     /**
      * @return BelongsTo<CustomTable, $this>
@@ -134,10 +212,8 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
                 $inputs
             );
 
-            $child_copy_id = $this->getOption('child_copy');
-            if (isset($child_copy_id)) {
-                /** @var CustomCopy $child_copy */
-                $child_copy = static::find($child_copy_id);
+            $child_copy = $this->childCopy();
+            if (isset($child_copy)) {
 
                 // get from-children values
                 $from_child_custom_values = $from_custom_value->getChildrenValues($child_copy->from_custom_table_id) ?? [];
@@ -227,7 +303,7 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
                     $same++;
                 }
             }
-            $button = $copy->getOption('label');
+            $button = $copy->label();
             if ($same > 1 && is_string($button) && trim($button) !== '' && trim($button) !== exmtrans('common.copy')) {
                 return strval(exmtrans('custom_copy.copy_from.button_table', trim($button)));
             }
@@ -370,5 +446,37 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
         static::deleting(function ($model) {
             $model->deletingChildren();
         });
+        static::saving(function ($model) {
+            $model->forgetOldLabels();
+        });
+    }
+
+    /**
+     * When the label is changed (the settings of the copy), its labels in the other languages
+     * were for the old one: they are removed, so every language shows the new label (as a name
+     * changed on a settings page, NameLocales: the stored one is shown when there is none).
+     */
+    protected function forgetOldLabels(): void
+    {
+        if (!$this->exists) {
+            return;
+        }
+        $old = $this->getOriginal('options');
+        $old = is_string($old) ? json_decode($old, true) : $old;
+        $new = $this->options;
+        if (!is_array($new)) {
+            return;
+        }
+        $before = is_array($old) ? array_get($old, 'label') : null;
+        if (strval($before) === strval(array_get($new, 'label'))) {
+            return;
+        }
+        // those given with the new label (a template imported again) are kept
+        $prefix = 'label_locale_';
+        $old = is_array($old) ? $old : [];
+        $kept = array_filter($new, fn ($value, $key) => !str_starts_with(strval($key), $prefix) || ($old[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH);
+        if (count($kept) !== count($new)) {
+            $this->options = $kept;
+        }
     }
 }

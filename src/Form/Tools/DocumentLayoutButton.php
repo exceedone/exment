@@ -44,6 +44,11 @@ class DocumentLayoutButton implements Renderable
                     . '<i class="fa fa-fw fa-file-pdf-o" style="margin-right:4px;"></i>' . esc_html(exmtrans('document_layout.issue.issue')) . '</button></form></li>';
             }
         }
+        if ($mayIssue && \Exceedone\Exment\Services\Document\DocumentDeliveries::enabled() && DocumentIssues::ofValue($this->value)->isNotEmpty()) {
+            $items .= '<li role="separator" class="dropdown-divider"></li><li><a class="dropdown-item" style="padding:3px 20px;color:inherit;" id="document-delivery-link" href="'
+                . esc_html(admin_urls('data', $table->table_name, $this->value->id, 'document_delivery')) . '">'
+                . '<i class="fa fa-fw fa-envelope-o" style="margin-right:4px;"></i>' . esc_html(exmtrans('document_delivery.menu')) . '</a></li>';
+        }
         return '<div class="btn-group pull-right" style="margin-right: 5px">'
             . '<button type="button" class="btn btn-sm btn-default dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" id="document-layout-button">'
             . '<i class="fa fa-file-pdf-o"></i>&nbsp;<span class="d-none d-md-inline">' . esc_html(exmtrans('document_layout.issue.button')) . '&nbsp;</span> <span class="caret"></span></button>'

@@ -67,6 +67,7 @@ class RouteServiceProvider extends ServiceProvider
         $this->mapExmentBackupRunStateRoute();
         $this->mapExmentWebRotes();
         $this->mapExmentAnonymousWebRotes();
+        $this->mapExmentFileServerDavRoute();
         $this->mapExmentLineWebhookRoute();
         $this->mapExmentLineLinkRoute();
         $this->mapExmentSafetyCheckRoute();
@@ -106,6 +107,28 @@ class RouteServiceProvider extends ServiceProvider
         Route::get(url_join(config('admin.route.prefix'), 'backup/runs/{uuid}/state'), [\Exceedone\Exment\Controllers\BackupRunStateController::class, 'show'])
             ->where('uuid', '[0-9a-f\-]{36}')
             ->name('exment.backup_run_state');
+    }
+
+    /**
+     * @return void
+     */
+    /**
+     * The file server in WebDAV (ISS02981): every method of WebDAV to one action, which signs in
+     * by Basic authentication (an app password) and gives the request to Sabre. No session, no CSRF
+     * token (a WebDAV client has none); the filter of the addresses of the API and the maintenance.
+     *
+     * @return void
+     */
+    protected function mapExmentFileServerDavRoute()
+    {
+        Route::group([
+            'prefix' => config('admin.route.prefix'),
+            'namespace' => $this->namespace,
+            'middleware' => ['admin.api-ipfilter', 'exment.maintenance:api'],
+        ], function (Router $router) {
+            $methods = ['GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'PROPPATCH', 'PUT', 'DELETE', 'MKCOL', 'COPY', 'MOVE', 'LOCK', 'UNLOCK'];
+            $router->match($methods, 'dav/{path?}', 'FileServerDavController@handle')->where('path', '.*')->name('exment.file_server_dav');
+        });
     }
 
     /**
@@ -298,12 +321,25 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('insights/export.csv', 'InsightsController@csv');
             // the log management (ISS02839)
             $router->get('log_management', 'LogManagementController@index');
+            // the alerts of the logs (ISS00150)
+            $router->get('log_alerts', 'LogAlertController@index');
+            $router->post('log_alerts/settings', 'LogAlertController@settings');
+            // the chain of the logs (ISS00150, stage 2)
+            $router->get('log_integrity', 'LogIntegrityController@index');
+            $router->post('log_integrity/verify', 'LogIntegrityController@verify');
+            // the access by country (ISS00103)
+            $router->get('country_filter', 'CountryFilterController@index');
+            $router->post('country_filter', 'CountryFilterController@save');
+            $router->post('country_filter/update', 'CountryFilterController@update');
             $router->post('log_management/setting', 'LogManagementController@postSetting');
             $router->get('log_management/logins.csv', 'LogManagementController@loginsCsv');
             $router->get('log_management/browser', 'BrowserLogController@index');
             $router->post('log_management/browser/setting', 'BrowserLogController@postSetting');
             // the log of the MCP calls (ISS02915)
             $router->get('log_management/mcp', 'McpLogController@index');
+            // the reads and writes of the data, as sentences (ISS00150, stage 3)
+            $router->get('log_management/data_access', 'DataAccessLogController@index');
+            $router->get('log_management/data_access.csv', 'DataAccessLogController@csv');
             $router->post('log_management/mcp/setting', 'McpLogController@postSetting');
             $router->get('log_management/files/{name}', 'LogManagementController@file')->where('name', '[A-Za-z0-9._-]+');
             $router->get('log_management/archives/{kind}/{name}', 'LogManagementController@archive')->where(['kind' => '[a-z0-9_]+', 'name' => '[A-Za-z0-9._-]+']);
@@ -334,17 +370,47 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('api_rate_raises', 'ApiRateRaiseController@store');
             $router->post('api_rate_raises/{id}/delete', 'ApiRateRaiseController@delete');
             // the data sync (ISS00113)
+            $router->get('guests', 'GuestController@index');
+            // the periodic review of the permissions (ISS00151, stage 2)
+            $router->get('access_reviews', 'AccessReviewController@index');
+            $router->post('access_reviews/start', 'AccessReviewController@start');
+            $router->post('access_reviews/settings', 'AccessReviewController@settings');
+            $router->get('access_reviews/{id}', 'AccessReviewController@review');
+            $router->post('access_reviews/{id}/decide', 'AccessReviewController@decide');
+            $router->post('access_reviews/{id}/close', 'AccessReviewController@close');
+            $router->post('access_reviews/{id}/items/{item}/suspend', 'AccessReviewController@suspend');
+            // the accounts not used and stopped (ISS00151)
+            $router->get('account_inactivity', 'AccountInactivityController@index');
+            $router->post('account_inactivity/settings', 'AccountInactivityController@settings');
+            $router->post('account_inactivity/suspend', 'AccountInactivityController@suspend');
+            $router->post('account_inactivity/{id}/restore', 'AccountInactivityController@restore');
+            $router->post('guests/invite', 'GuestController@invite');
+            $router->post('guests/rules', 'GuestController@rules');
+            $router->post('guests/invitations/{id}/revoke', 'GuestController@revoke');
+            $router->post('guests/{id}/end', 'GuestController@end');
+            $router->post('guests/{id}/extend', 'GuestController@extend');
+            $router->post('guests/{id}/password-link', 'GuestController@passwordLink');
+            $router->get('guests/switch/to-guest', 'GuestSwitchController@toGuestForm');
+            $router->post('guests/switch/to-guest', 'GuestSwitchController@toGuest');
+            $router->get('guests/{id}/switch/to-user', 'GuestSwitchController@toUserForm');
+            $router->post('guests/{id}/switch/to-user', 'GuestSwitchController@toUser');
             $router->get('sync', 'SyncController@index');
             $router->get('sync/connections/create', 'SyncController@connection');
             $router->post('sync/connections', 'SyncController@saveConnection');
             $router->get('sync/connections/{id}/edit', 'SyncController@connection');
             $router->post('sync/connections/{id}', 'SyncController@saveConnection');
             $router->post('sync/connections/{id}/test', 'SyncController@testConnection');
+            // OAuth 2.0 for the connectors that use it (SyncOAuth): one way for all of them
+            $router->post('sync/connections/{id}/oauth', 'SyncController@oauthStart');
+            $router->get('sync/oauth/callback/{connector}', 'SyncController@oauthCallback');
             $router->get('sync/mappings/create', 'SyncController@mapping');
             $router->post('sync/mappings', 'SyncController@saveMapping');
             $router->get('sync/mappings/{id}/edit', 'SyncController@mapping');
             $router->post('sync/mappings/{id}', 'SyncController@saveMapping');
             $router->post('sync/mappings/{id}/run', 'SyncController@run');
+            $router->post('sync/mappings/{id}/reviews', 'SyncController@saveReviews');
+            $router->get('sync/mappings/{id}/export/{record}', 'SyncController@export');
+            $router->post('sync/mappings/{id}/export/{record}', 'SyncController@export');
             $router->get('sync/mappings/{id}/links', 'SyncController@links');
             $router->get('sync/runs/{id}', 'SyncController@showRun');
             // the trash: the deleted rows of all the tables (ISS00334)
@@ -593,6 +659,10 @@ class RouteServiceProvider extends ServiceProvider
             $router->post("data/{tableKey}/document_preview/{layoutUuid}", 'DocumentLayoutDataController@unsaved');
             $router->get("data/{tableKey}/{id}/document/{layoutUuid}", 'DocumentLayoutDataController@preview');
             $router->post("data/{tableKey}/{id}/document/{layoutUuid}/issue", 'DocumentLayoutDataController@issue');
+            // sending the issued documents by mail (ISS02990, S5)
+            $router->get("data/{tableKey}/{id}/document_delivery", 'DocumentDeliveryController@list');
+            $router->post("data/{tableKey}/{id}/document_delivery/{issueId}", 'DocumentDeliveryController@send')->where('issueId', '[0-9]+')->middleware('throttle:30,1');
+            $router->post("data/{tableKey}/{id}/document_delivery/{issueId}/{deliveryId}/revoke", 'DocumentDeliveryController@revoke')->where(['issueId' => '[0-9]+', 'deliveryId' => '[0-9]+']);
             $router->post("data/{tableKey}/{id}/operationClick", 'CustomValueController@operationClick');
             $router->get("data/{tableKey}/{id}/actionModal", 'CustomValueController@actionModal');
             $router->post("data/{tableKey}/{id}/actionClick", 'CustomValueController@actionClick');
@@ -699,6 +769,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('webapi/menu/menutargetview', 'MenuController@menutargetview');
 
             $router->get('webapi/mention/users', 'MentionController@users');
+            // the star of an item of the left menu (ISS00357)
+            $router->post('webapi/menu_favorites/toggle', 'MenuFavoriteController@toggle')->middleware('throttle:60,1');
             // the log of the browsers (ISS02904): at most a sending a second a user
             $router->post('webapi/browser_log', 'BrowserLogController@store')->middleware('throttle:60,1');
             // the postal code and the company search of the forms (Services\Lookup): a few a minute a user
@@ -755,6 +827,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('auth/reset/{token}', 'ResetPasswordController@reset')->name('password.request');
             $router->get('auth/change', 'ChangePasswordController@showChangeForm');
             $router->post('auth/change', 'ChangePasswordController@change');
+            // the link of an invitation of a guest (ISS02980)
+            $router->get('auth/guest/{token}', 'GuestInviteController@show')->middleware('throttle:30,1');
+            $router->post('auth/guest/{token}', 'GuestInviteController@accept')->middleware('throttle:10,1');
 
             // get config about login provider
             if (canConnection() && hasTable(SystemTableName::LOGIN_SETTINGS)) {

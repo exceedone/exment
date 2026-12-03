@@ -140,7 +140,7 @@ class LogWriter
         $table = $instance->getTable();
 
         if (static::mode() === self::MODE_SYNC) {
-            static::writeRows($connection, $table, [$row]);
+            static::writeRows($connection, $table, [static::resolveRow($row)]);
             return;
         }
         $key = strval($connection) . '|' . $table;
@@ -149,6 +149,26 @@ class LogWriter
         }
         static::$rows[$key][2][] = $row;
         static::pending();
+    }
+
+    /**
+     * The values of a row known only when it is written (closures) worked out.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    public static function resolveRow(array $row): array
+    {
+        foreach ($row as $column => $value) {
+            if ($value instanceof \Closure) {
+                try {
+                    $row[$column] = $value();
+                } catch (\Throwable $e) {
+                    $row[$column] = null;
+                }
+            }
+        }
+        return $row;
     }
 
     /**
@@ -179,7 +199,12 @@ class LogWriter
         static::$count = 0;
 
         if (count($rows) > 0) {
-            $batches = array_values($rows);
+            // a value known only now (a closure: the "via" of the operation log, ISS00150); never sent
+            // to the queue as a closure
+            $batches = array_map(function ($batch) {
+                $batch[2] = array_map([static::class, 'resolveRow'], $batch[2]);
+                return $batch;
+            }, array_values($rows));
             if (static::configuredMode() === self::MODE_QUEUE && static::hasQueue()) {
                 try {
                     WriteLogsJob::dispatch($batches);

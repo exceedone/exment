@@ -265,8 +265,9 @@ class SameOrganizationWorkflowNotify
      */
     private static function usersWithPermission(CustomTable $table, $permission): array|bool
     {
-        // a table every user may open: the builder would read the whole user table for it
-        if ($table->allUserAccessable()) {
+        // a table every user may open: the builder would read the whole user table for it (with
+        // guests, the builder: "all users" is the users, not the guests, ISS02980)
+        if ($table->allUserAccessable() && !\Exceedone\Exment\Services\Guest\GuestPolicy::hasGuests()) {
             return true;
         }
 

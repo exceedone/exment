@@ -77,9 +77,11 @@ class DataKeySecretsTest extends UnitTestBase
         $this->assertTrue(EncryptedValue::isEncrypted($this->raw('system_mail_oauth_client_secret')));
         $this->assertSame('old-secret', System::system_mail_oauth_client_secret());
 
-        // a setting without "data_key" is as before
+        // a setting without "data_key" too, since ISS00152 (every password setting)
         System::system_mail_password('mail-pass');
-        $this->assertFalse(EncryptedValue::isEncrypted($this->raw('system_mail_password')));
+        $this->assertTrue(EncryptedValue::isEncrypted($this->raw('system_mail_password')));
+        System::clearCache();
+        $this->assertSame('mail-pass', System::system_mail_password());
     }
 
     public function testTheServiceNotReachedReadsNothingAndSavesNothing(): void

@@ -26,7 +26,7 @@ class SyncRun extends Model
     public const STATUS_PARTIAL = 'partial';
     public const STATUS_FAILED = 'failed';
 
-    public const COUNTS = ['created', 'updated', 'unchanged', 'skipped', 'marked', 'deleted', 'errors'];
+    public const COUNTS = ['created', 'updated', 'unchanged', 'skipped', 'review', 'marked', 'deleted', 'errors'];
 
     public $timestamps = false;
 
