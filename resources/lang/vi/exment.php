@@ -7674,7 +7674,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
     ],
     'version_thinning' => [
         'header' => 'Tinh giản phiên bản',
-        'description' => 'Tự động tỉa bớt các phiên bản cũ của tệp đính kèm và máy chủ tệp theo chính sách để giảm dung lượng.',
+        'description' => 'Tự động tinh giản các phiên bản cũ của tệp đính kèm và của chia sẻ tệp theo chính sách để giảm dung lượng.',
         'policy' => 'Chính sách',
         'policy_help' => 'Mỗi đêm, các phiên bản cũ mà chính sách không giữ sẽ vào thùng rác. Phiên bản cũ mới nhất và phiên bản đánh dấu "Giữ lại" không bao giờ bị xóa, và không giữ nhiều hơn "Tối đa".',
         'mode' => 'Cách',
