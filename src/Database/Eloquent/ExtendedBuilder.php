@@ -31,6 +31,11 @@ class ExtendedBuilder extends Builder
     {
         $page = $page ?: Paginator::resolveCurrentPage($pageName);
 
+        // a grouped query (a summary view): its groups read once (ISS00064)
+        if (is_null($total) && !is_null($paginator = $this->paginateGroupsOnce($perPage, $columns, $pageName, $page))) {
+            return $paginator;
+        }
+
         $total = value($total) ?? $this->toBase()->getCountForPagination();
 
         $perPage = value($perPage, $total) ?: $this->model->getPerPage();
@@ -40,6 +45,38 @@ class ExtendedBuilder extends Builder
             : $this->model->newCollection();
 
         return $this->paginator($results, $total, $perPage, $page, [
+            'path' => Paginator::resolveCurrentPath(),
+            'pageName' => $pageName,
+        ]);
+    }
+
+    /**
+     * The page of a grouped query (a summary view) from one read of its groups, instead of a count of
+     * the groups (`select count(*) from (... group by ...)`) and then the page: both read every row,
+     * and the count was half the time of a summary (ISS00064, a million rows: the same GROUP BY twice).
+     * The groups are few as a rule (a status, a month); up to `exment.summary_fetch_all_max`
+     * (10,000) of them are read and the page is taken from them. More than that, or not a grouped
+     * query: null, and paginate() counts as before.
+     *
+     * @param  int|null|\Closure  $perPage
+     * @param  array|string  $columns
+     */
+    protected function paginateGroupsOnce($perPage, $columns, string $pageName, int $page): ?\Illuminate\Pagination\LengthAwarePaginator
+    {
+        if (!isset($this->query->groups) || count($this->query->groups) === 0 || !is_null($this->query->limit) || !is_null($this->query->offset)) {
+            return null;
+        }
+        $max = intval(config('exment.summary_fetch_all_max', 10000));
+        if ($max < 1) {
+            return null;
+        }
+        $all = (clone $this)->limit($max + 1)->get($columns);
+        if ($all->count() > $max) {
+            return null;
+        }
+        $total = $all->count();
+        $perPage = intval(value($perPage, $total) ?: $this->model->getPerPage());
+        return $this->paginator($all->forPage($page, $perPage)->values(), $total, $perPage, $page, [
             'path' => Paginator::resolveCurrentPath(),
             'pageName' => $pageName,
         ]);
@@ -97,20 +134,30 @@ class ExtendedBuilder extends Builder
     /**
      * The rows of the data are sorted by id last (ISS02977): without it, the rows with the same
      * value of the sorted column (or all of them, when nothing is sorted) come in the order MySQL
-     * reads them, which a page and the next one do not share. Ascending, as MySQL mostly gave them
-     * (the list nobody sorted gets its order from ListOrder before this).
+     * reads them, which a page and the next one do not share. In the direction of the last sort
+     * (ascending when nothing is sorted): "order by a desc, id asc" keeps MySQL from walking an index
+     * of the sorted column backwards, and it sorts every row instead (ISS00064: a million rows, 1.4 s
+     * against 0.5 ms with "id desc"). The list nobody sorted gets its order from ListOrder before this.
      */
     protected function orderByIdLast(string $table): void
     {
         if (!($this->model instanceof \Exceedone\Exment\Model\CustomValue)) {
             return;
         }
+        $direction = 'asc';
         foreach ((array)($this->query->orders ?? []) as $order) {
             $column = strval($order['column'] ?? '');
             if (in_array(str_replace('`', '', $column), [$table . '.id', 'id'], true)) {
                 return;
             }
+            if (isset($order['direction'])) {
+                $direction = strtolower(strval($order['direction'])) === 'desc' ? 'desc' : 'asc';
+            } elseif (($order['type'] ?? '') === 'Raw') {
+                // orderByRaw(): the sorts of a view, of a header of the list, of a column cast
+                // ("... desc"); the direction is the last word of its SQL
+                $direction = preg_match('/\bdesc\s*$/i', strval($order['sql'] ?? '')) ? 'desc' : 'asc';
+            }
         }
-        $this->orderBy($table . '.id', 'asc');
+        $this->orderBy($table . '.id', $direction);
     }
 }
