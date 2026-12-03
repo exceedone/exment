@@ -51,6 +51,30 @@ class Audit
         self::METADATA, self::COMMENT, self::APPROVE, self::REJECT, self::HOLD, self::SETTINGS, self::RETENTION_DELETE,
     ];
 
+    /** @var array<string, mixed> what every line of this request adds to its detail (the way it came: WebDAV) */
+    protected static array $context = [];
+
+    /**
+     * Run with a detail added to every line written meanwhile (the WebDAV way and the name of the
+     * app password, ISS02981): what Library writes for an upload, a rename or a move says it came
+     * by WebDAV too.
+     *
+     * @template T
+     * @param array<string, mixed> $detail
+     * @param callable(): T $callback
+     * @return T
+     */
+    public static function within(array $detail, callable $callback)
+    {
+        $before = static::$context;
+        static::$context = $detail + $before;
+        try {
+            return $callback();
+        } finally {
+            static::$context = $before;
+        }
+    }
+
     public static function enabled(): bool
     {
         return boolval(config('exment.file_server_audit', true));
@@ -66,6 +90,7 @@ class Audit
         if (!static::enabled()) {
             return;
         }
+        $detail = $detail + static::$context;
         try {
             $request = app()->runningInConsole() ? null : request();
             FileAuditLog::query()->insert([

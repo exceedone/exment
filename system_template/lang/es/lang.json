@@ -612,6 +612,21 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "Invitados"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "Cuentas sin uso"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "Revisión de permisos"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "Gestión de registros"
         },

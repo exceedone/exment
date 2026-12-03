@@ -44,11 +44,8 @@ class MailFailedContent extends Model
         if (is_nullorempty($this->content)) {
             return null;
         }
-        try {
-            $mail = json_decode(\Crypt::decryptString(strval($this->content)), true);
-        } catch (\Throwable $e) {
-            return null;
-        }
+        // every form (Crypt::encryptString before, ISS00152)
+        $mail = json_decode(strval(\Exceedone\Exment\Services\Encryption\Secrets::decrypt(strval($this->content))), true);
         return is_array($mail) ? $mail : null;
     }
 }

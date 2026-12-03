@@ -236,7 +236,7 @@
             "custom_columns": [
                 {
                     "column_name": "item_name",
-                    "column_view_name": "품목"
+                    "column_view_name": "품명"
                 },
                 {
                     "column_name": "quantity",
@@ -798,6 +798,147 @@
                     "column_view_name": "비고"
                 }
             ]
+        },
+        {
+            "table_name": "sales_invoice_schedule",
+            "table_view_name": "청구서 자동 작성",
+            "description": "매월 청구서를 자동으로 작성하는 예약입니다. 작성된 청구서는 초안이며, 사람이 보내기를 눌렀을 때만 보냅니다.",
+            "custom_columns": [
+                {
+                    "column_name": "schedule_name",
+                    "column_view_name": "예약 이름"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "고객"
+                },
+                {
+                    "column_name": "contract",
+                    "column_view_name": "계약"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "청구서 제목"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "시작일"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "종료일"
+                },
+                {
+                    "column_name": "invoice_day",
+                    "column_view_name": "청구일",
+                    "options": {
+                        "select_item_valtext": "1,1일\n2,2일\n3,3일\n4,4일\n5,5일\n6,6일\n7,7일\n8,8일\n9,9일\n10,10일\n11,11일\n12,12일\n13,13일\n14,14일\n15,15일\n16,16일\n17,17일\n18,18일\n19,19일\n20,20일\n21,21일\n22,22일\n23,23일\n24,24일\n25,25일\n26,26일\n27,27일\n28,28일\nend,말일"
+                    }
+                },
+                {
+                    "column_name": "interval_months",
+                    "column_view_name": "몇 개월마다"
+                },
+                {
+                    "column_name": "due_months",
+                    "column_view_name": "지불 기한(몇 개월 후)"
+                },
+                {
+                    "column_name": "due_day",
+                    "column_view_name": "지불 기한(일)",
+                    "options": {
+                        "select_item_valtext": "1,1일\n2,2일\n3,3일\n4,4일\n5,5일\n6,6일\n7,7일\n8,8일\n9,9일\n10,10일\n11,11일\n12,12일\n13,13일\n14,14일\n15,15일\n16,16일\n17,17일\n18,18일\n19,19일\n20,20일\n21,21일\n22,22일\n23,23일\n24,24일\n25,25일\n26,26일\n27,27일\n28,28일\nend,말일"
+                    }
+                },
+                {
+                    "column_name": "create_days_before",
+                    "column_view_name": "며칠 전에 작성"
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "다음 청구일"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "사용"
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "세금 계산",
+                    "options": {
+                        "select_item_valtext": "exclusive,세금 별도\ninclusive,세금 포함"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                },
+                {
+                    "column_name": "last_invoice",
+                    "column_view_name": "마지막으로 작성한 청구서"
+                },
+                {
+                    "column_name": "last_created_at",
+                    "column_view_name": "마지막 작성 일시"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_schedule_detail",
+            "table_view_name": "청구서 자동 작성 명세",
+            "description": "자동으로 작성하는 청구서의 명세입니다.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "순서"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "행 종류",
+                    "options": {
+                        "select_item_valtext": "normal,일반\ntext,텍스트\ndiscount,할인"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "품목"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "품번"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "품명"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "수량"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "단위"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "단가"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "금액"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "세율",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8%(경감 세율)\n0,0%(대상 외)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                }
+            ]
         }
     ],
     "custom_forms": [
@@ -807,7 +948,13 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
-            "form_view_name": "폼"
+            "form_view_name": "폼",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_quote_detail",
+                    "form_block_view_name": "견적 명세"
+                }
+            ]
         },
         {
             "suuid": "f0ae00967e983f28887f",
@@ -978,6 +1125,11 @@
             "menu_name": "sales_invoice"
         },
         {
+            "title": "청구서 자동 작성",
+            "menu_type": "table",
+            "menu_name": "sales_invoice_schedule"
+        },
+        {
             "title": "영수증",
             "menu_type": "table",
             "menu_name": "sales_receipt"
@@ -999,6 +1151,74 @@
         {
             "suuid": "e5967aaf67c9ae4b4398",
             "notify_view_name": "계약 만료 임박 (30일 전)"
+        }
+    ],
+    "custom_copies": [
+        {
+            "suuid": "a7c31e0b5d2f4e6a9b10",
+            "options": {
+                "label": "명세 복사"
+            }
+        },
+        {
+            "suuid": "b8d42f1c6e3a5f7b0c21",
+            "options": {
+                "label": "명세 복사"
+            }
+        },
+        {
+            "suuid": "c9e5301d7f4b6a8c1d32",
+            "options": {
+                "label": "명세 복사"
+            }
+        },
+        {
+            "suuid": "d0f6412e8a5c7b9d2e43",
+            "options": {
+                "label": "명세 복사"
+            }
+        },
+        {
+            "suuid": "e1a7523f9b6d8c0e3f54",
+            "options": {
+                "label": "명세 복사"
+            }
+        },
+        {
+            "suuid": "f2b8634a0c7e9d1f4a65",
+            "options": {
+                "label": "수주로 만들기"
+            }
+        },
+        {
+            "suuid": "a3c9745b1d8f0e2a5b76",
+            "options": {
+                "label": "청구서로 만들기"
+            }
+        },
+        {
+            "suuid": "b4d0856c2e9a1f3b6c87",
+            "options": {
+                "label": "납품서로 만들기"
+            }
+        },
+        {
+            "suuid": "c5e1967d3f0b2a4c7d98",
+            "options": {
+                "label": "청구서로 만들기"
+            }
+        },
+        {
+            "suuid": "d6f2a78e4a1c3b5d8e09",
+            "options": {
+                "label": "청구서로 만들기"
+            }
+        },
+        {
+            "suuid": "e7a3b89f5b2d4c6e9f1a",
+            "options": {
+                "label": "영수증으로 만들기"
+            }
         }
     ]
 }

@@ -84,9 +84,15 @@ class BackupController extends AdminControllerBase
 
         $rows = $this->restore->list();
 
-        // the run going on, and the history (ISS02943)
-        BackupRuns::markStalled();
-        $active = BackupRuns::active();
+        // the run going on, and the history (ISS02943). Without the table of the runs (a restore
+        // left the database without it): the status files, and what to do
+        $ready = BackupRuns::tableReady();
+        if ($ready) {
+            BackupRuns::markStalled();
+        } else {
+            admin_error(exmtrans('backup.run.screen.no_table_title'), exmtrans('backup.run.screen.no_table'));
+        }
+        $active = $ready ? BackupRuns::active() : null;
         $content->row(view('exment::backup.progress', [
             'active' => isset($active) ? $active->toStatusArray() : null,
             'statusUrl' => admin_urls('backup', 'runs'),
@@ -166,7 +172,9 @@ class BackupController extends AdminControllerBase
     {
         $limit = max(1, min(500, intval(config('exment.backup.history_rows', 50))));
         // by the time it was made (a restore puts the runs back with new ids)
-        $runs = BackupRun::query()->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get();
+        $runs = BackupRuns::tableReady()
+            ? BackupRun::query()->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get()
+            : BackupRuns::runsOfStatusFiles($limit);
         $names = [];
         $rows = [];
         foreach ($runs as $run) {
@@ -294,7 +302,7 @@ class BackupController extends AdminControllerBase
             abort(404);
         }
         /** @var BackupRun|null $run */
-        $run = BackupRun::query()->where('uuid', $uuid)->first();
+        $run = BackupRuns::tableReady() ? BackupRun::query()->where('uuid', $uuid)->first() : BackupRuns::fromStatusFile($uuid);
         if (!isset($run)) {
             abort(404);
         }

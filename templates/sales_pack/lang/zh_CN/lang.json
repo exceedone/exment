@@ -236,7 +236,7 @@
             "custom_columns": [
                 {
                     "column_name": "item_name",
-                    "column_view_name": "项目"
+                    "column_view_name": "品名"
                 },
                 {
                     "column_name": "quantity",
@@ -798,6 +798,147 @@
                     "column_view_name": "备注"
                 }
             ]
+        },
+        {
+            "table_name": "sales_invoice_schedule",
+            "table_view_name": "请款单自动生成",
+            "description": "每月自动生成请款单的计划。生成的请款单为草稿，只有在有人点击发送时才会发送。",
+            "custom_columns": [
+                {
+                    "column_name": "schedule_name",
+                    "column_view_name": "计划名称"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "客户"
+                },
+                {
+                    "column_name": "contract",
+                    "column_view_name": "合同"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "请款单主题"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "开始日期"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "结束日期"
+                },
+                {
+                    "column_name": "invoice_day",
+                    "column_view_name": "请款日",
+                    "options": {
+                        "select_item_valtext": "1,1日\n2,2日\n3,3日\n4,4日\n5,5日\n6,6日\n7,7日\n8,8日\n9,9日\n10,10日\n11,11日\n12,12日\n13,13日\n14,14日\n15,15日\n16,16日\n17,17日\n18,18日\n19,19日\n20,20日\n21,21日\n22,22日\n23,23日\n24,24日\n25,25日\n26,26日\n27,27日\n28,28日\nend,月末"
+                    }
+                },
+                {
+                    "column_name": "interval_months",
+                    "column_view_name": "每几个月"
+                },
+                {
+                    "column_name": "due_months",
+                    "column_view_name": "付款期限（几个月后）"
+                },
+                {
+                    "column_name": "due_day",
+                    "column_view_name": "付款期限（日）",
+                    "options": {
+                        "select_item_valtext": "1,1日\n2,2日\n3,3日\n4,4日\n5,5日\n6,6日\n7,7日\n8,8日\n9,9日\n10,10日\n11,11日\n12,12日\n13,13日\n14,14日\n15,15日\n16,16日\n17,17日\n18,18日\n19,19日\n20,20日\n21,21日\n22,22日\n23,23日\n24,24日\n25,25日\n26,26日\n27,27日\n28,28日\nend,月末"
+                    }
+                },
+                {
+                    "column_name": "create_days_before",
+                    "column_view_name": "提前几天生成"
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "下次请款日"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "使用"
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "税的计算",
+                    "options": {
+                        "select_item_valtext": "exclusive,不含税\ninclusive,含税"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "备注"
+                },
+                {
+                    "column_name": "last_invoice",
+                    "column_view_name": "最后生成的请款单"
+                },
+                {
+                    "column_name": "last_created_at",
+                    "column_view_name": "最后生成时间"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_schedule_detail",
+            "table_view_name": "请款单自动生成明细",
+            "description": "自动生成的请款单的明细。",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "顺序"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "行类型",
+                    "options": {
+                        "select_item_valtext": "normal,普通\ntext,文本\ndiscount,折扣"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "品目"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "品号"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "品名"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "数量"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "单位"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "单价"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "金额"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "税率",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8%（轻减税率）\n0,0%（不征税）"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "备注"
+                }
+            ]
         }
     ],
     "custom_forms": [
@@ -807,7 +948,13 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
-            "form_view_name": "表单"
+            "form_view_name": "表单",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_quote_detail",
+                    "form_block_view_name": "报价明细"
+                }
+            ]
         },
         {
             "suuid": "f0ae00967e983f28887f",
@@ -978,6 +1125,11 @@
             "menu_name": "sales_invoice"
         },
         {
+            "title": "请款单自动生成",
+            "menu_type": "table",
+            "menu_name": "sales_invoice_schedule"
+        },
+        {
             "title": "收据",
             "menu_type": "table",
             "menu_name": "sales_receipt"
@@ -999,6 +1151,74 @@
         {
             "suuid": "e5967aaf67c9ae4b4398",
             "notify_view_name": "合同即将到期（30 天前）"
+        }
+    ],
+    "custom_copies": [
+        {
+            "suuid": "a7c31e0b5d2f4e6a9b10",
+            "options": {
+                "label": "复制明细"
+            }
+        },
+        {
+            "suuid": "b8d42f1c6e3a5f7b0c21",
+            "options": {
+                "label": "复制明细"
+            }
+        },
+        {
+            "suuid": "c9e5301d7f4b6a8c1d32",
+            "options": {
+                "label": "复制明细"
+            }
+        },
+        {
+            "suuid": "d0f6412e8a5c7b9d2e43",
+            "options": {
+                "label": "复制明细"
+            }
+        },
+        {
+            "suuid": "e1a7523f9b6d8c0e3f54",
+            "options": {
+                "label": "复制明细"
+            }
+        },
+        {
+            "suuid": "f2b8634a0c7e9d1f4a65",
+            "options": {
+                "label": "生成订单"
+            }
+        },
+        {
+            "suuid": "a3c9745b1d8f0e2a5b76",
+            "options": {
+                "label": "生成请款单"
+            }
+        },
+        {
+            "suuid": "b4d0856c2e9a1f3b6c87",
+            "options": {
+                "label": "生成送货单"
+            }
+        },
+        {
+            "suuid": "c5e1967d3f0b2a4c7d98",
+            "options": {
+                "label": "生成请款单"
+            }
+        },
+        {
+            "suuid": "d6f2a78e4a1c3b5d8e09",
+            "options": {
+                "label": "生成请款单"
+            }
+        },
+        {
+            "suuid": "e7a3b89f5b2d4c6e9f1a",
+            "options": {
+                "label": "生成收据"
+            }
         }
     ]
 }

@@ -65,19 +65,25 @@ class SwalInputButton
         $confirm = trans('admin.confirm');
         $cancel = trans('admin.cancel');
 
+        // the words as JavaScript strings: a quote in a translation or a name must not end the string
+        $titleJs = esc_js_string($title);
+        $textJs = esc_js_string($text);
+        $htmlJs = esc_js_string($html);
+        $confirmJs = esc_js_string($confirm);
+        $cancelJs = esc_js_string($cancel);
         $script = <<<SCRIPT
 
         $('.btn-{$suuid}').unbind('click').click(function() {
             let select_ids = $('.column-__row_selector__').length > 0 ? $.admin.grid.selected() : null;
             Exment.CommonEvent.ShowSwal("$url", {
                 type: "{$type}",
-                title: "{$title}",
-                text: "{$text}",
-                html: "{$html}",
+                title: {$titleJs},
+                text: {$textJs},
+                html: {$htmlJs},
                 input: "{$input}",
                 method: '{$method}',
-                confirm:"{$confirm}",
-                cancel:"{$cancel}",
+                confirm:{$confirmJs},
+                cancel:{$cancelJs},
                 showCancelButton: "{$showCancelButton}",
                 redirect: "{$redirectUrl}",
                 preConfirmValidate: function(input){

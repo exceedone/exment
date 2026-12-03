@@ -172,12 +172,22 @@ class SyncEngine
             static::error($run, $item->id, strval($note), false);
         }
         $run->add($result->kind);
+        // waiting for a person: kept (not in a dry run), no link
+        if ($result->kind === SyncWriteResult::REVIEW) {
+            if (!$run->dry_run) {
+                \Exceedone\Exment\Model\SyncReview::keep(intval($mapping->id), $item->id, $result->reviewLabel ?? $item->id, $result->candidates);
+            }
+            return;
+        }
+        if (!$run->dry_run && in_array($result->kind, [SyncWriteResult::CREATED, SyncWriteResult::UPDATED], true)) {
+            \Exceedone\Exment\Model\SyncReview::resolve(intval($mapping->id), $item->id);
+        }
         if ($run->dry_run || !isset($result->customValueId) || $result->kind === SyncWriteResult::SKIPPED) {
             return;
         }
         $link = $link ?? new SyncLink(['sync_mapping_id' => $mapping->id, 'remote_id' => $item->id]);
         $link->custom_value_id = $result->customValueId;
-        $link->remote_url = $item->url;
+        $link->remote_url = SyncUrls::safe($item->url);
         $link->remote_updated_at = $item->updatedAt;
         $link->local_updated_at = Carbon::now();
         $link->hash = $hash;
@@ -248,7 +258,7 @@ class SyncEngine
 
         $link = $link ?? new SyncLink(['sync_mapping_id' => $mapping->id, 'remote_id' => $item->id]);
         $link->custom_value_id = intval($model->id);
-        $link->remote_url = $item->url;
+        $link->remote_url = SyncUrls::safe($item->url);
         $link->remote_updated_at = $item->updatedAt;
         $fresh = $table->getValueModel()->query()->withTrashed()->find($model->id);
         $link->local_updated_at = $fresh instanceof CustomValue ? $fresh->updated_at : Carbon::now();
