@@ -191,7 +191,8 @@ class DocumentVersionService
     protected static function prune(int $document_id): void
     {
         // while the thinning is used, its maximum (the night thins out the rest, ISS02982)
-        $limit = max(0, intval(VersionThinning::replaceLimit() ?? config('exment.document_version_limit', 10)));
+        $type = getModelName(\Exceedone\Exment\Enums\SystemTableName::DOCUMENT)::query()->withoutGlobalScopes()->where('id', $document_id)->value('parent_type');
+        $limit = max(0, intval(VersionThinning::replaceLimit(VersionThinning::tablePolicy(is_null($type) ? null : strval($type))) ?? config('exment.document_version_limit', 10)));
         // the versions beyond the limit (an offset needs a limit in MySQL); a version marked "keep" stays
         $query = DocumentVersion::query()->where('document_id', $document_id);
         if (VersionThinning::ready()) {

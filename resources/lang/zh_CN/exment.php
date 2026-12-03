@@ -7722,6 +7722,19 @@ ${document_summary}
         'log_purged' => '彻底删除',
         'log_by' => '执行者',
         'night' => '每晚处理',
+        'table_policies' => '按表的策略',
+        'table_policies_help' => '每个表可以有自己的策略来覆盖整体策略（例如：合同表保留全部版本）。“与整体相同”遵循上面的设置。',
+        'no_tables' => '没有表。',
+        'table' => '表',
+        'folder_policy' => '此文件夹中文件的旧版本',
+        'folder_policy_help' => '也适用于其中的子文件夹（最近的文件夹优先）。“全部保留”不删除任何版本。',
+        'policy_modes' => [
+            'inherit' => '与整体相同',
+            'keep_all' => '全部保留',
+            'auto' => '自动',
+            'count' => '按数量',
+            'days' => '按期限',
+        ],
     ],
 
     'account_inactivity' => [

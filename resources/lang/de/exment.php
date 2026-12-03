@@ -7722,6 +7722,19 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'log_purged' => 'Endgültig gelöscht',
         'log_by' => 'Von',
         'night' => 'Jede Nacht',
+        'table_policies' => 'Richtlinien der Tabellen',
+        'table_policies_help' => 'Eine Tabelle kann eine eigene Richtlinie über der der Website haben (z. B. alle Versionen von Verträgen behalten). „Wie die Website“ folgt der Einstellung oben.',
+        'no_tables' => 'Es gibt keine Tabelle.',
+        'table' => 'Tabelle',
+        'folder_policy' => 'Ältere Versionen der Dateien in diesem Ordner',
+        'folder_policy_help' => 'Gilt auch für die Ordner darin (der nächste Ordner gewinnt). „Alle behalten“ entfernt nichts.',
+        'policy_modes' => [
+            'inherit' => 'Wie die Website',
+            'keep_all' => 'Alle behalten',
+            'auto' => 'Automatisch',
+            'count' => 'Nach Anzahl',
+            'days' => 'Nach Alter',
+        ],
     ],
 
     'account_inactivity' => [

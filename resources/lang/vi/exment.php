@@ -7722,6 +7722,19 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'log_purged' => 'Đã xóa hẳn',
         'log_by' => 'Người thực hiện',
         'night' => 'Xử lý mỗi đêm',
+        'table_policies' => 'Chính sách theo bảng',
+        'table_policies_help' => 'Mỗi bảng có thể có chính sách riêng thay cho chính sách chung (ví dụ: giữ lại tất cả phiên bản của hợp đồng). "Giống toàn bộ" theo cài đặt ở trên.',
+        'no_tables' => 'Không có bảng nào.',
+        'table' => 'Bảng',
+        'folder_policy' => 'Phiên bản cũ của các tệp trong thư mục này',
+        'folder_policy_help' => 'Cũng áp dụng cho các thư mục bên trong (thư mục gần nhất được ưu tiên). "Giữ lại tất cả" không xóa gì.',
+        'policy_modes' => [
+            'inherit' => 'Giống toàn bộ',
+            'keep_all' => 'Giữ lại tất cả',
+            'auto' => 'Tự động',
+            'count' => 'Theo số lượng',
+            'days' => 'Theo thời gian',
+        ],
     ],
 
     'account_inactivity' => [

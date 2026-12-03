@@ -7751,6 +7751,19 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'log_purged' => 'Deleted for good',
         'log_by' => 'By',
         'night' => 'Every night',
+        'table_policies' => 'Policies of the tables',
+        'table_policies_help' => 'A table can have its own policy over the one of the site (for example, keep all the versions of contracts). "As the site" follows the setting above.',
+        'no_tables' => 'There is no table.',
+        'table' => 'Table',
+        'folder_policy' => 'Older versions of the files in this folder',
+        'folder_policy_help' => 'It also applies to the folders inside (the nearest folder wins). "Keep all" removes none.',
+        'policy_modes' => [
+            'inherit' => 'As the site',
+            'keep_all' => 'Keep all',
+            'auto' => 'Automatic',
+            'count' => 'By count',
+            'days' => 'By age',
+        ],
     ],
 
     'account_inactivity' => [

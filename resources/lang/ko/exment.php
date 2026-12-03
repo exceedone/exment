@@ -7722,6 +7722,19 @@ ${document_summary}
         'log_purged' => '완전히 삭제',
         'log_by' => '누가',
         'night' => '매일 밤 처리',
+        'table_policies' => '테이블별 정책',
+        'table_policies_help' => '테이블마다 전체 정책을 덮어쓸 수 있습니다(예: 계약서 테이블은 모두 남김). "전체와 같음"은 위 설정을 따릅니다.',
+        'no_tables' => '테이블이 없습니다.',
+        'table' => '테이블',
+        'folder_policy' => '이 폴더 파일의 이전 버전',
+        'folder_policy_help' => '하위 폴더에도 적용됩니다(가까운 폴더의 설정이 우선). "모두 남김"은 삭제하지 않습니다.',
+        'policy_modes' => [
+            'inherit' => '전체와 같음',
+            'keep_all' => '모두 남김',
+            'auto' => '자동',
+            'count' => '개수로',
+            'days' => '기간으로',
+        ],
     ],
 
     'account_inactivity' => [

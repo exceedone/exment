@@ -7750,6 +7750,19 @@ ${document_summary}
         'log_purged' => '本当に消した',
         'log_by' => 'だれが',
         'night' => '毎晩の処理',
+        'table_policies' => 'テーブルごとのポリシー',
+        'table_policies_help' => 'テーブルごとに、全体のポリシーを上書きできます（例：契約書のテーブルは全部残す）。「全体と同じ」は上の設定に従います。',
+        'no_tables' => 'テーブルがありません。',
+        'table' => 'テーブル',
+        'folder_policy' => 'このフォルダーのファイルの前の版',
+        'folder_policy_help' => '下のフォルダーにも効きます（近いフォルダーの設定が勝ちます）。「全部残す」は消しません。',
+        'policy_modes' => [
+            'inherit' => '全体と同じ',
+            'keep_all' => '全部残す',
+            'auto' => '自動',
+            'count' => '数で',
+            'days' => '期間で',
+        ],
     ],
 
     'account_inactivity' => [

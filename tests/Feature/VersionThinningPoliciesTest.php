@@ -1,0 +1,183 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Carbon\Carbon;
+use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Model\DocumentVersion;
+use Exceedone\Exment\Model\FileNode;
+use Exceedone\Exment\Model\FileNodeVersion;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\FileServer\Access;
+use Exceedone\Exment\Services\FileServer\Governance;
+use Exceedone\Exment\Services\FileServer\Library;
+use Exceedone\Exment\Services\VersionThinning;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * The policies of the tables and of the folders (ISS02982, stage 2a): over the one of the site,
+ * "keep all" or their own; the nearest folder above a file decides; replacing a file keeps up to
+ * the maximum of its policy; the page saves the policies of the tables, the count confirmed first.
+ */
+class VersionThinningPoliciesTest extends FeatureTestBase
+{
+    use DatabaseTransactions;
+
+    /** @var string[] */
+    protected array $locals = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        Storage::fake(Define::DISKNAME_ADMIN);
+        config(['exment.features_locked' => '', 'exment.file_server_meili' => false, 'exment.file_server_notify_mail' => false, 'exment.file_server_workspace_create' => 'all']);
+        VersionThinning::reset();
+        System::version_thinning([]);
+        System::version_thinning_log([]);
+        $this->turn(true);
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->locals as $local) {
+            @unlink($local);
+        }
+        System::version_thinning([]);
+        System::version_thinning_log([]);
+        $this->turn(false);
+        parent::tearDown();
+    }
+
+    protected function turn(bool $on): void
+    {
+        Features::save([VersionThinning::FEATURE => ['enabled' => $on, 'role_groups' => null]]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+    }
+
+    /**
+     * An attachment of a table with older versions made the hours before (the newest first).
+     *
+     * @param array<int, int> $hoursAgo
+     */
+    protected function attachment(string $table, array $hoursAgo): int
+    {
+        $document = CustomTable::getEloquent(SystemTableName::DOCUMENT)->getValueModel();
+        $document->parent_id = 1;
+        $document->parent_type = $table;
+        $document->setValue(['document_name' => 'a.txt', 'file_uuid' => 'vtp-' . uniqid()]);
+        $document->save();
+        $no = count($hoursAgo);
+        foreach ($hoursAgo as $hours) {
+            $version = new DocumentVersion(['document_id' => $document->id, 'version_no' => $no--, 'file_uuid' => 'vtp-' . uniqid(), 'document_name' => 'a.txt']);
+            $version->created_at = Carbon::now()->subHours($hours);
+            $version->save();
+        }
+        return intval($document->id);
+    }
+
+    protected function versionsOf(int $documentId): int
+    {
+        return DocumentVersion::query()->where('document_id', $documentId)->whereNull('trashed_at')->count();
+    }
+
+    public function testTheRulesOfAPolicy(): void
+    {
+        $this->assertNull(VersionThinning::normalizePolicy(null));
+        $this->assertNull(VersionThinning::normalizePolicy(['mode' => 'inherit', 'count' => 3]));
+        $this->assertNull(VersionThinning::normalizePolicy(['mode' => 'something']));
+        $this->assertSame(['mode' => 'keep_all'], VersionThinning::normalizePolicy(['mode' => 'keep_all', 'count' => 3]));
+        $this->assertSame(['mode' => 'count', 'count' => 3, 'days' => 365, 'max' => 500], VersionThinning::normalizePolicy(['mode' => 'count', 'count' => '3']));
+        $site = VersionThinning::settings();
+        $this->assertSame($site, VersionThinning::effective($site, null));
+        $this->assertNull(VersionThinning::effective($site, ['mode' => 'keep_all']));
+        $this->assertSame('count', VersionThinning::effective($site, ['mode' => 'count', 'count' => 2, 'days' => 0, 'max' => 9])['mode']);
+    }
+
+    public function testATableKeepsAllOrHasItsOwnPolicy(): void
+    {
+        VersionThinning::save(['mode' => 'count', 'count' => 1, 'batch' => 100]);
+        $kept = $this->attachment(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, [1, 2, 3, 4]);
+        $own = $this->attachment(TestDefine::TESTDATA_TABLE_NAME_EDIT, [1, 2, 3, 4]);
+        $site = $this->attachment(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, [1, 2, 3, 4]);
+        VersionThinning::saveTablePolicies([
+            TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL => ['mode' => 'keep_all'],
+            TestDefine::TESTDATA_TABLE_NAME_EDIT => ['mode' => 'count', 'count' => 3],
+        ]);
+        $this->assertSame(['mode' => 'keep_all'], VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL));
+
+        VersionThinning::run();
+        $this->assertSame(4, $this->versionsOf($kept));
+        $this->assertSame(3, $this->versionsOf($own));
+        $this->assertSame(1, $this->versionsOf($site));
+
+        // replacing a file: no maximum for "keep all", its own maximum otherwise
+        $this->assertSame(PHP_INT_MAX, VersionThinning::replaceLimit(VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)));
+        $this->assertSame(500, VersionThinning::replaceLimit(VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT)));
+
+        // back to the site
+        VersionThinning::saveTablePolicies([TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL => ['mode' => 'inherit']]);
+        $this->assertNull(VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL));
+    }
+
+    public function testTheNearestFolderDecides(): void
+    {
+        VersionThinning::save(['mode' => 'count', 'count' => 1, 'batch' => 100]);
+        $library = new Library(new Access(intval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->base_user_id), true));
+        $ws = $library->createWorkspace(['name' => 'VTP ' . uniqid(), 'version_limit' => 50]);
+        $outer = $library->createFolder($ws, null, 'Contracts');
+        $inner = $library->createFolder($ws, $outer, 'Drafts');
+        $file = function ($parent, string $name) use ($library, $ws) {
+            $local = Library::tempPath('test_');
+            file_put_contents($local, 'v1');
+            $this->locals[] = $local;
+            $node = $library->storeFile($ws, $parent, $name, $local);
+            for ($i = 2; $i <= 4; $i++) {
+                $local = Library::tempPath('test_');
+                file_put_contents($local, 'v' . $i);
+                $this->locals[] = $local;
+                $node = $library->addVersion($ws, $node, $local);
+            }
+            return $node->refresh();
+        };
+        Governance::setRules($library, $ws, $outer, ['version_policy' => ['mode' => 'keep_all']]);
+        Governance::setRules($library, $ws, $inner->refresh(), ['version_policy' => ['mode' => 'count', 'count' => 2]]);
+        $inOuter = $file($outer->refresh(), 'contract.txt');
+        $inInner = $file($inner->refresh(), 'draft.txt');
+        $this->assertSame(['mode' => 'keep_all'], VersionThinning::folderPolicy($inOuter));
+        $this->assertSame('count', VersionThinning::folderPolicy($inInner)['mode']);
+
+        VersionThinning::run();
+        $count = fn (FileNode $n) => FileNodeVersion::query()->where('node_id', $n->id)->whereNull('trashed_at')->count();
+        // 4 versions: the current one and 3 older; keep all / the 2 newest older + the current one
+        $this->assertSame(4, $count($inOuter));
+        $this->assertSame(3, $count($inInner));
+    }
+
+    public function testThePageSavesThePoliciesOfTheTables(): void
+    {
+        VersionThinning::save(['mode' => 'auto']);
+        $this->attachment(TestDefine::TESTDATA_TABLE_NAME_EDIT, [1, 2, 3, 4]);
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->get(admin_url('version_thinning'))->assertOk()->assertSee('data-table-policy="' . TestDefine::TESTDATA_TABLE_NAME_EDIT . '"', false);
+
+        // a policy that removes more: confirmed first
+        $form = ['policies' => [TestDefine::TESTDATA_TABLE_NAME_EDIT => ['mode' => 'count', 'count' => 1, 'days' => 365, 'max' => 500]]];
+        $this->post(admin_url('version_thinning/policies'), $form)->assertRedirect();
+        $this->assertNull(VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT));
+        $this->post(admin_url('version_thinning/policies'), $form + ['confirm' => '3'])->assertRedirect();
+        $this->assertSame('count', VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT)['mode']);
+        // fewer: saved at once
+        $this->post(admin_url('version_thinning/policies'), ['policies' => [TestDefine::TESTDATA_TABLE_NAME_EDIT => ['mode' => 'keep_all']]])->assertRedirect();
+        $this->assertSame(['mode' => 'keep_all'], VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT));
+    }
+}

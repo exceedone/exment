@@ -387,6 +387,7 @@ class RouteServiceProvider extends ServiceProvider
             // the thinning of the older versions of the attachments (ISS02982)
             $router->get('version_thinning', 'VersionThinningController@index');
             $router->post('version_thinning/settings', 'VersionThinningController@settings');
+            $router->post('version_thinning/policies', 'VersionThinningController@policies');
             $router->post('version_thinning/run', 'VersionThinningController@run');
             $router->post('version_thinning/restore', 'VersionThinningController@restore');
             $router->post('guests/invite', 'GuestController@invite');

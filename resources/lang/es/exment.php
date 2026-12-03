@@ -7722,6 +7722,19 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'log_purged' => 'Borradas definitivamente',
         'log_by' => 'Por',
         'night' => 'Cada noche',
+        'table_policies' => 'Políticas de las tablas',
+        'table_policies_help' => 'Una tabla puede tener su propia política sobre la del sitio (por ejemplo, conservar todas las versiones de los contratos). «Como el sitio» sigue la configuración de arriba.',
+        'no_tables' => 'No hay tablas.',
+        'table' => 'Tabla',
+        'folder_policy' => 'Versiones anteriores de los archivos de esta carpeta',
+        'folder_policy_help' => 'También se aplica a las carpetas de dentro (gana la carpeta más cercana). «Conservar todo» no elimina nada.',
+        'policy_modes' => [
+            'inherit' => 'Como el sitio',
+            'keep_all' => 'Conservar todo',
+            'auto' => 'Automático',
+            'count' => 'Por cantidad',
+            'days' => 'Por antigüedad',
+        ],
     ],
 
     'account_inactivity' => [

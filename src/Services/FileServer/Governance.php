@@ -188,7 +188,7 @@ class Governance
      * The rules of a folder or file (those who manage it): the legal hold (the
      * system administrators), and (a folder) whether the files put in it need an approval.
      *
-     * @param array<string, mixed> $input legal_hold, requires_approval
+     * @param array<string, mixed> $input legal_hold, requires_approval, version_policy (a folder)
      */
     public static function setRules(Library $library, FileWorkspace $workspace, FileNode $node, array $input): FileNode
     {
@@ -207,6 +207,10 @@ class Governance
         }
         if (array_key_exists('requires_approval', $input) && $node->isFolder()) {
             $node->requires_approval = boolval($input['requires_approval']);
+        }
+        // the policy of the thinning of the versions of a folder (ISS02982): inherit, keep all, its own
+        if (array_key_exists('version_policy', $input) && $node->isFolder() && \Exceedone\Exment\Services\VersionThinning::folderPoliciesReady()) {
+            $node->version_policy = \Exceedone\Exment\Services\VersionThinning::normalizePolicy($input['version_policy']);
         }
         $node->save();
         return $node;
