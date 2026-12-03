@@ -7674,7 +7674,7 @@ ${document_summary}
     ],
     'version_thinning' => [
         'header' => '버전 정리',
-        'description' => '첨부 파일의 이전 버전을 정책에 따라 자동으로 정리해 용량을 줄입니다.',
+        'description' => '첨부 파일과 파일 공유의 이전 버전을 정책에 따라 자동으로 줄여 저장 용량을 줄입니다.',
         'policy' => '정책',
         'policy_help' => '매일 밤 정책에서 남기지 않는 이전 버전을 휴지통으로 옮깁니다. 가장 새로운 이전 버전과 "보존" 표시된 버전은 삭제하지 않으며, "상한"보다 많이 남기지 않습니다.',
         'mode' => '방식',
@@ -7703,6 +7703,7 @@ ${document_summary}
         'preview_help' => '지금 정책으로 몇 버전, 얼마의 용량이 줄어드는지 먼저 봅니다. 아무것도 바꾸지 않습니다.',
         'preview_button' => '미리 보기',
         'preview_result' => ':documents 개 파일의 :versions 버전, 약 :size가 줄어듭니다(:nights 밤).',
+        'preview_none' => '줄어드는 버전이 없습니다.',
         'estimated' => '(많아서 일부의 크기로 추정했습니다)',
         'preview_files' => '파일 공유에서는 :files 개 파일의 :versions 버전, :size가 줄어듭니다.',
         'run' => '지금 실행',
