@@ -308,6 +308,9 @@ class ExmentServiceProvider extends ServiceProvider
 
         // register global middleware.
         $kernel = $this->app->make(Kernel::class);
+        // first of all: the size of the keys of the input, before TrimStrings and
+        // ConvertEmptyStringsToNull walk them (CVE-2026-142612; Laravel 10 has no fix)
+        $kernel->prependMiddleware(\Exceedone\Exment\Middleware\LimitInputKeyBytes::class);
         foreach ($this->middleware as $middleware) {
             $kernel->pushMiddleware($middleware);
         }
