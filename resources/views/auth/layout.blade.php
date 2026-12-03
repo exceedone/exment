@@ -39,7 +39,9 @@
   @if($modern_ui)
   <link rel="stylesheet" href="{{ admin_asset("vendor/exment/css/modern.css") }}">
   {{-- the theme of the site (ISS03011): its variables and its stylesheets, as on the other pages --}}
-  @php($login_theme_css = \Exceedone\Exment\Services\Site\Theme::variablesCss())
+  @php
+    $login_theme_css = \Exceedone\Exment\Services\Site\Theme::variablesCss();
+  @endphp
   @if($login_theme_css !== '')
   <style>{!! $login_theme_css !!}</style>
   @endif
