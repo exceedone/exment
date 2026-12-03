@@ -42,7 +42,11 @@
     <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('version_thinning.preview') }}</h3></div>
     <div class="box-body">
         @if(isset($preview))
+            @if(intval($preview['versions']) === 0 && intval($preview['file_versions'] ?? 0) === 0)
+            <p data-preview-versions="0">{{ exmtrans('version_thinning.preview_none') }}</p>
+            @elseif(intval($preview['versions']) > 0)
             <p data-preview-versions="{{ $preview['versions'] }}">{{ exmtrans('version_thinning.preview_result', ['versions' => $preview['versions'], 'documents' => $preview['documents'], 'size' => bytesToHuman($preview['bytes']), 'nights' => $preview['nights']]) }}@if($preview['estimated']) {{ exmtrans('version_thinning.estimated') }}@endif</p>
+            @endif
             @if(($preview['file_versions'] ?? 0) > 0)
             <p data-preview-file-versions="{{ $preview['file_versions'] }}">{{ exmtrans('version_thinning.preview_files', ['versions' => $preview['file_versions'], 'files' => $preview['files'], 'size' => bytesToHuman($preview['file_bytes'])]) }}</p>
             @endif
