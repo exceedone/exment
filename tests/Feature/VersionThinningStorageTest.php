@@ -85,13 +85,13 @@ class VersionThinningStorageTest extends FeatureTestBase
         $this->assertSame(0, DocumentVersion::query()->whereNull('size')->count());
 
         $stats = VersionThinning::makeStats();
-        $tables = collect($stats['tables'])->keyBy('name');
+        $tables = array_column($stats['tables'], null, 'name');
         $this->assertSame(3, $tables[TestDefine::TESTDATA_TABLE_NAME_EDIT]['versions']);
         $this->assertSame(600, $tables[TestDefine::TESTDATA_TABLE_NAME_EDIT]['bytes']);
         $this->assertSame(1000, $tables[TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL]['bytes']);
         // the largest first
         $this->assertSame(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $stats['tables'][0]['name']);
-        $users = collect($stats['users'])->keyBy('id');
+        $users = array_column($stats['users'], null, 'id');
         $this->assertSame(600, $users[$user]['bytes']);
         $this->assertSame($stats, VersionThinning::stats());
     }
