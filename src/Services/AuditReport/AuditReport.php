@@ -41,7 +41,7 @@ use Illuminate\Support\Facades\Schema;
  */
 class AuditReport
 {
-    public const SECTIONS = ['users', 'inactive', 'administrators', 'role_group_permissions', 'role_group_members', 'permission_changes', 'user_table_access', 'table_access', 'administrator_changes', 'logins', 'login_failures', 'lockouts', 'new_ips', 'ip_exemptions', 'ip_exempt_access', 'api_keys', 'file_shares', 'public_forms', 'data_access', 'data_access_heavy', 'mcp_calls', 'security', 'log_retention'];
+    public const SECTIONS = ['users', 'inactive', 'administrators', 'role_group_permissions', 'role_group_members', 'permission_changes', 'user_table_access', 'table_access', 'administrator_changes', 'logins', 'login_failures', 'lockouts', 'new_ips', 'ip_exemptions', 'ip_exempt_access', 'api_keys', 'file_shares', 'public_forms', 'data_access', 'data_access_heavy', 'mcp_calls', 'access_reviews', 'security', 'log_retention'];
 
     /** The sections shown only while their log is kept: the MCP calls (ISS02915). */
     public const OPTIONAL_SECTIONS = ['mcp_calls'];
@@ -239,6 +239,8 @@ class AuditReport
                 return ['user_code', 'user_name', 'reads', 'median', 'times'];
             case 'mcp_calls':
                 return ['user_code', 'user_name', 'mcp_calls', 'mcp_errors', 'mcp_refused', 'mcp_tools', 'first_call', 'last_call'];
+            case 'access_reviews':
+                return ['review_name', 'closed_at', 'user_code', 'user_name', 'decision', 'reviewer', 'comment'];
             case 'security':
                 return ['item', 'result', 'detail'];
             case 'log_retention':
@@ -1075,6 +1077,41 @@ class AuditReport
      * The state of the site: the version, the security check (its items of the site, and of the
      * server when they are shown), the last backup.
      *
+     * @return array<int, array<int, string>>
+     */
+    protected function rowsAccessReviews(): array
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('access_reviews')) {
+            return [];
+        }
+        $reviews = \Exceedone\Exment\Model\AccessReview::query()->where('status', \Exceedone\Exment\Model\AccessReview::CLOSED)
+            ->where('closed_at', '>=', $this->from)->where('closed_at', '<', $this->until)->orderBy('closed_at')->get();
+        if ($reviews->isEmpty()) {
+            return [];
+        }
+        $items = \Exceedone\Exment\Model\AccessReviewItem::query()->whereIn('access_review_id', $reviews->pluck('id'))->orderBy('id')->get();
+        $ids = $items->pluck('base_user_id')->merge($items->pluck('decided_user_id'))->filter()->unique()->values();
+        $users = getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->whereIn('id', $ids)->get()->keyBy('id');
+        $rows = [];
+        foreach ($reviews as $review) {
+            foreach ($items->where('access_review_id', $review->id) as $item) {
+                $user = $users[$item->base_user_id] ?? null;
+                $by = isset($item->decided_user_id) ? ($users[$item->decided_user_id] ?? null) : null;
+                $rows[] = [
+                    $review->name,
+                    $this->date($review->closed_at),
+                    isset($user) ? strval(array_get($user->value ?? [], 'user_code')) : '#' . $item->base_user_id,
+                    isset($user) ? strval(array_get($user->value ?? [], 'user_name')) : '',
+                    isset($item->decision) ? strval(exmtrans('access_review.decisions.' . $item->decision)) : strval(exmtrans('access_review.undecided')),
+                    isset($by) ? strval(array_get($by->value ?? [], 'user_name')) : '',
+                    strval($item->comment ?? ''),
+                ];
+            }
+        }
+        return $rows;
+    }
+
+    /**
      * @return array<int, array<int, string>>
      */
     protected function rowsSecurity(): array

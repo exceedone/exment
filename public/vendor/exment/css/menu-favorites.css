@@ -1,0 +1,61 @@
+/* The favorites and the search of the left menu (ISS00357, Feature management "menu_favorites"). */
+.exm-menu-search {
+    padding: 8px 10px 4px;
+}
+.exm-menu-search .form-control {
+    height: 30px;
+    font-size: 13px;
+}
+.sidebar-collapse .exm-menu-search,
+.sidebar-collapse #exm-menu-favorites .header,
+.sidebar-collapse .exm-menu-favorites-none {
+    display: none;
+}
+#exm-menu-favorites .exm-menu-favorites-none span {
+    display: block;
+    padding: 6px 15px 6px 20px;
+    font-size: 12px;
+    opacity: .7;
+}
+
+/* the star, on hover or focus (always on a touch screen) */
+.sidebar-menu li.exm-has-star {
+    position: relative;
+}
+.exm-menu-star {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    opacity: 0;
+    padding: 4px 6px;
+    line-height: 1;
+    cursor: pointer;
+}
+.sidebar-menu li.exm-has-star:hover > .exm-menu-star,
+.exm-menu-star:focus,
+.exm-menu-star.is-on {
+    opacity: .85;
+}
+.exm-menu-star.is-on {
+    color: #f5b301;
+}
+@media (hover: none) {
+    .exm-menu-star {
+        opacity: .6;
+    }
+}
+.sidebar-collapse .exm-menu-star {
+    display: none;
+}
+
+/* the search */
+.exm-menu-searching li.exm-menu-hidden {
+    display: none !important;
+}
+.exm-menu-searching li.treeview.exm-menu-found > ul.treeview-menu {
+    display: block !important;
+}

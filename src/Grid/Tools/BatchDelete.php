@@ -33,6 +33,9 @@ class BatchDelete extends BatchDeleteBase
             'confirm'        => trans('admin.confirm'),
             'cancel'         => trans('admin.cancel'),
         ];
+        // the words go into the script as JavaScript strings: a translation may hold a double quote,
+        // which would end the string and stop the script of the page (as #2440)
+        $js = array_map(fn ($text) => json_encode(strval($text), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), $trans + ['url' => $url]);
 
         return <<<EOT
 
@@ -40,20 +43,20 @@ $('{$this->getElementClass()}').on('click', function() {
     event.preventDefault(); 
 
     swal({
-        title: "{$trans['delete_confirm']}",
+        title: {$js['delete_confirm']},
         type: "warning",
         showCancelButton: true,
         confirmButtonColor: "#DD6B55",
-        confirmButtonText: "{$trans['confirm']}",
+        confirmButtonText: {$js['confirm']},
         showLoaderOnConfirm: true,
         allowOutsideClick: false,
-        cancelButtonText: "{$trans['cancel']}",
+        cancelButtonText: {$js['cancel']},
         preConfirm: function() {
             $('.swal2-cancel').hide();
             return new Promise(function(resolve) {
                 $.ajax({
                     method: 'post',
-                    url: '{$url}/' + $.admin.grid.selected().join(),
+                    url: {$js['url']} + '/' + $.admin.grid.selected().join(),
                     data: {
                         _method:'delete',
                         _token:'{$this->getToken()}'
