@@ -1243,12 +1243,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Facades/ExmentDBFacade.php
 
 		-
-			message: '#^Class ExmentAdminCore\\Admin\\Form\\Field\\DatetimeRange referenced with incorrect case\: ExmentAdminCore\\Admin\\Form\\Field\\DateTimeRange\.$#'
-			identifier: class.nameCase
-			count: 1
-			path: vendor/exceedone/exment/src/Form/EmbeddedForm.php
-
-		-
 			message: '#^PHPDoc tag @method for method Exceedone\\Exment\\Form\\EmbeddedForm\:\:divider\(\) return type contains unknown class ExmentAdminCore\\Admin\\Form\\Field\\Divide\.$#'
 			identifier: class.notFound
 			count: 1

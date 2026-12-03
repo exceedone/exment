@@ -185,7 +185,7 @@ jobs:
         run: |
           set -o pipefail
           docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php composer run exment:test:${{ matrix.test }} 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
-          if ! grep -qE '^(OK \(|Tests: [0-9]+)' "$RUNNER_TEMP/phpunit.log"; then
+          if ! sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/phpunit.log" | grep -qE '^(OK \(|Tests: [0-9]+)'; then
             echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
             tail -20 "$RUNNER_TEMP/phpunit.log"
             exit 1
@@ -200,7 +200,7 @@ jobs:
           set -o pipefail
           docker compose -f docker-compose.yml exec -T php composer run exment:test:init
           docker compose -f docker-compose.yml exec -T php ./vendor/bin/phpunit --filter '(AdminScreensSmokeTest|PublishOnWebTest)' ./vendor/exceedone/exment/tests/Feature 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
-          if ! grep -qE '^(OK \(|Tests: [0-9]+)' "$RUNNER_TEMP/phpunit.log"; then
+          if ! sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/phpunit.log" | grep -qE '^(OK \(|Tests: [0-9]+)'; then
             echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
             tail -20 "$RUNNER_TEMP/phpunit.log"
             exit 1
