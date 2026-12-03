@@ -7773,6 +7773,7 @@ ${document_summary}
         'table' => 'テーブル',
         'folder_policy' => 'このフォルダーのファイルの前の版',
         'folder_policy_help' => '下のフォルダーにも効きます（近いフォルダーの設定が勝ちます）。「全部残す」は消しません。',
+        'folder_policy_admin_only' => 'このポリシーを変えられるのは、システム管理者だけです（下のフォルダーの、ほかの人のファイルの版も消えるため）。',
         'policy_modes' => [
             'inherit' => '全体と同じ',
             'keep_all' => '全部残す',

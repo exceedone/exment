@@ -7745,6 +7745,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'table' => 'Bảng',
         'folder_policy' => 'Phiên bản cũ của các tệp trong thư mục này',
         'folder_policy_help' => 'Cũng áp dụng cho các thư mục bên trong (thư mục gần nhất được ưu tiên). "Giữ lại tất cả" không xóa gì.',
+        'folder_policy_admin_only' => 'Chỉ quản trị viên hệ thống mới thay đổi được chính sách này (vì nó xóa phiên bản tệp của mọi người trong các thư mục bên dưới).',
         'policy_modes' => [
             'inherit' => 'Giống toàn bộ',
             'keep_all' => 'Giữ lại tất cả',

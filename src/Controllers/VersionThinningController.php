@@ -115,9 +115,12 @@ class VersionThinningController extends AdminControllerBase
         ]);
         $tables = static::tables();
         $policies = array_intersect_key((array)$request->get('policies', []), $tables);
-        $now = count(VersionThinning::candidates());
+        // a version the new policies remove and the ones of now do not: a table made stricter asks
+        // first, even when another one is made looser in the same save (the total may not grow)
+        $nowIds = array_keys(VersionThinning::candidates());
+        $newIds = array_diff(array_keys(VersionThinning::candidates(null, null, null, $policies)), $nowIds);
         $after = VersionThinning::preview(null, null, $policies);
-        if ($after['versions'] > $now && strval($request->get('confirm', '')) !== strval($after['versions'])) {
+        if (count($newIds) > 0 && strval($request->get('confirm', '')) !== strval($after['versions'])) {
             admin_toastr(exmtrans('version_thinning.confirm_needed', ['count' => $after['versions']]), 'warning');
             return redirect()->to(admin_url('version_thinning') . '#version-thinning-tables')->withInput()
                 ->with('version_thinning_tables_confirm', $after)->with('version_thinning_preview', $after);

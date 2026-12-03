@@ -59,17 +59,18 @@
                         @endphp
                         <div class="form-group" style="margin:8px 0" data-version-policy>
                             <label style="font-weight:normal">{{ exmtrans('version_thinning.folder_policy') }}</label>
-                            <select name="version_policy_mode" class="form-control input-sm">
+                            <select name="version_policy_mode" class="form-control input-sm" @disabled(!$gCanHold)>
                                 @foreach (\Exceedone\Exment\Services\VersionThinning::POLICY_MODES as $vtMode)
                                     <option value="{{ $vtMode }}" @selected(($vtPolicy['mode'] ?? 'inherit') === $vtMode)>{{ exmtrans('version_thinning.policy_modes.' . $vtMode) }}</option>
                                 @endforeach
                             </select>
                             <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
-                                <label style="font-weight:normal">{{ exmtrans('version_thinning.count') }} <input type="number" name="version_policy_count" min="1" max="10000" class="form-control input-sm" style="width:90px" value="{{ $vtPolicy['count'] ?? $vtSite['count'] }}"></label>
-                                <label style="font-weight:normal">{{ exmtrans('version_thinning.days') }} <input type="number" name="version_policy_days" min="0" max="36500" class="form-control input-sm" style="width:90px" value="{{ $vtPolicy['days'] ?? $vtSite['days'] }}"></label>
-                                <label style="font-weight:normal">{{ exmtrans('version_thinning.max') }} <input type="number" name="version_policy_max" min="1" max="10000" class="form-control input-sm" style="width:90px" value="{{ $vtPolicy['max'] ?? $vtSite['max'] }}"></label>
+                                <label style="font-weight:normal">{{ exmtrans('version_thinning.count') }} <input type="number" name="version_policy_count" @disabled(!$gCanHold) min="1" max="10000" class="form-control input-sm" style="width:90px" value="{{ $vtPolicy['count'] ?? $vtSite['count'] }}"></label>
+                                <label style="font-weight:normal">{{ exmtrans('version_thinning.days') }} <input type="number" name="version_policy_days" @disabled(!$gCanHold) min="0" max="36500" class="form-control input-sm" style="width:90px" value="{{ $vtPolicy['days'] ?? $vtSite['days'] }}"></label>
+                                <label style="font-weight:normal">{{ exmtrans('version_thinning.max') }} <input type="number" name="version_policy_max" @disabled(!$gCanHold) min="1" max="10000" class="form-control input-sm" style="width:90px" value="{{ $vtPolicy['max'] ?? $vtSite['max'] }}"></label>
                             </div>
                             <p class="exm-fs-muted" style="margin:2px 0 0">{{ exmtrans('version_thinning.folder_policy_help') }}</p>
+                            @if (!$gCanHold)<p class="exm-fs-muted" style="margin:2px 0 0">{{ exmtrans('version_thinning.folder_policy_admin_only') }}</p>@endif
                         </div>
                     @endif
                     <button type="submit" class="btn btn-sm btn-default">{{ exmtrans('common.save') }}</button>
