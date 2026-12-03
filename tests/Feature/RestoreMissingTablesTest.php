@@ -80,6 +80,21 @@ class RestoreMissingTablesTest extends FeatureTestBase
         $this->assertSame([], SchemaCheck::missing());
     }
 
+    public function testARunMakesTheTableAgainBeforeItStarts(): void
+    {
+        \Schema::rename(BackupRun::TABLE, static::AWAY);
+        $this->assertFalse(BackupRuns::tableReady());
+        // the way back (a restore, a backup) still starts: the table is made again first
+        $run = BackupRuns::start(BackupRun::KIND_BACKUP, BackupRun::TRIGGER_COMMAND);
+        $this->assertTrue(BackupRuns::tableReady());
+        $this->assertTrue(\Schema::hasColumn(BackupRun::TABLE, 'sha256'));
+        $this->assertTrue(BackupRun::query()->where('uuid', $run->uuid)->exists());
+        // not left running for the tests after
+        BackupRun::query()->where('uuid', $run->uuid)->delete();
+        @unlink(BackupRuns::statusPath($run->uuid));
+        @unlink(BackupRuns::logFullPath($run));
+    }
+
     public function testARunIsReadFromItsStatusFileWithoutTheTable(): void
     {
         $run = new BackupRun();

@@ -57,6 +57,7 @@ class BackupRuns
      */
     public static function start(string $kind, string $trigger, array $attributes = [], bool $queued = false): BackupRun
     {
+        static::ensureTable();
         static::markStalled();
 
         if (static::processLocked()) {
@@ -735,6 +736,31 @@ class BackupRuns
             return \Schema::hasTable(BackupRun::TABLE);
         } catch (\Throwable $e) {
             return false;
+        }
+    }
+
+    /**
+     * The table of the runs, before a run starts: a site left without it (a restore of a backup
+     * that had the record of its migration, not the table) makes it again by its migrations, so
+     * that a backup and a restore, the way back, still run. When it cannot be made, the run does
+     * not start and says what to do (not an error of SQL).
+     *
+     * @throws BackupRunLockedException
+     */
+    public static function ensureTable(): void
+    {
+        if (static::tableReady()) {
+            return;
+        }
+        try {
+            $forgotten = SchemaCheck::forget(SchemaCheck::missing());
+            \Artisan::call('migrate', ['--force' => true]);
+            \Log::warning('[Exment] the table of the runs of the backups was missing: made again by its migrations', ['migrations' => $forgotten]);
+        } catch (\Throwable $e) {
+            \Log::error('[Exment] the table of the runs of the backups is missing and could not be made: ' . $e->getMessage());
+        }
+        if (!static::tableReady()) {
+            throw new BackupRunLockedException(strval(exmtrans('backup.run.screen.no_table')));
         }
     }
 
