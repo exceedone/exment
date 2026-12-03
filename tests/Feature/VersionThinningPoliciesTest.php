@@ -120,6 +120,19 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->assertSame(3, $this->versionsOf($own));
         $this->assertSame(1, $this->versionsOf($site));
 
+        // the record says by whose policy: one by the table's own, three by the site's
+        $row = VersionThinning::log()[0];
+        $sources = (array)($row['sources'] ?? []);
+        ksort($sources);
+        $this->assertSame(['site' => 3, 'table:' . TestDefine::TESTDATA_TABLE_NAME_EDIT => 1], $sources);
+        $text = VersionThinning::sourcesText($row);
+        $this->assertStringContainsString(strval(\Exceedone\Exment\Model\CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT)->table_view_name) . ' 1', $text);
+        $this->assertStringContainsString(exmtrans('version_thinning.source_site') . ' 3', $text);
+
+        // a template of the table carries its policy (it is in the options of the table)
+        $exported = \Exceedone\Exment\Model\CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, true)->getTemplateExportItems();
+        $this->assertSame(['mode' => 'keep_all'], array_get($exported, 'options.version_policy'));
+
         // replacing a file: no maximum for "keep all", its own maximum otherwise
         $this->assertSame(PHP_INT_MAX, VersionThinning::replaceLimit(VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)));
         $this->assertSame(500, VersionThinning::replaceLimit(VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT)));
