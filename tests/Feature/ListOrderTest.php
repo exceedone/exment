@@ -144,11 +144,11 @@ class ListOrderTest extends FeatureTestBase
         return $column;
     }
 
-    public function testTheSortOfAViewPutsTheIdInItsDirection(): void
+    /**
+     * A view of the table with the column (and its sort, when $sort is given).
+     */
+    protected function viewWith(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column, ?int $sort): \Exceedone\Exment\Model\CustomView
     {
-        $table = $this->table();
-        $db = getDBTableName($table);
-        $column = $this->indexedColumn($table);
         $view = \Exceedone\Exment\Model\CustomView::create([
             'custom_table_id' => $table->id, 'view_view_name' => 'sort desc ' . uniqid(),
             'view_type' => \Exceedone\Exment\Enums\ViewType::SYSTEM, 'view_kind_type' => \Exceedone\Exment\Enums\ViewKindType::DEFAULT, 'options' => [],
@@ -160,15 +160,25 @@ class ListOrderTest extends FeatureTestBase
         $viewColumn->view_column_target_id = $column->id;
         $viewColumn->order = 1;
         $viewColumn->save();
-        $sort = new \Exceedone\Exment\Model\CustomViewSort();
-        $sort->custom_view_id = $view->id;
-        $sort->view_column_type = \Exceedone\Exment\Enums\ConditionType::COLUMN;
-        $sort->view_column_table_id = $table->id;
-        $sort->view_column_target_id = $column->id;
-        $sort->sort = -1;
-        $sort->priority = 1;
-        $sort->save();
+        if (!is_null($sort)) {
+            $viewSort = new \Exceedone\Exment\Model\CustomViewSort();
+            $viewSort->custom_view_id = $view->id;
+            $viewSort->view_column_type = \Exceedone\Exment\Enums\ConditionType::COLUMN;
+            $viewSort->view_column_table_id = $table->id;
+            $viewSort->view_column_target_id = $column->id;
+            $viewSort->sort = $sort;
+            $viewSort->priority = 1;
+            $viewSort->save();
+        }
         System::clearCache();
+        return $view;
+    }
+
+    public function testTheSortOfAViewPutsTheIdInItsDirection(): void
+    {
+        $table = $this->table();
+        $db = getDBTableName($table);
+        $view = $this->viewWith($table, $this->indexedColumn($table), -1);
 
         // the sort of the view is an orderByRaw("... desc"): the id goes desc after it
         $sql = $this->pageSql(admin_url('data/' . $table->table_name) . '?view=' . $view->suuid);
@@ -181,10 +191,14 @@ class ListOrderTest extends FeatureTestBase
         $table = $this->table();
         $db = getDBTableName($table);
         $column = $this->indexedColumn($table);
+        // a view with the column and no sort: its header has DefaultGrid's sortCallback, which sorts
+        // through orderByCustomViewColumn() (orderByRaw), not the plain orderBy() of the grid
+        $view = $this->viewWith($table, $column, null);
+        $this->assertSame([$column->id], $view->custom_view_columns()->pluck('view_column_target_id')->map(fn ($id) => intval($id))->all(), 'the column is a column of the view');
         // the name the header of the column sends (DefaultGrid: sortName = the item's getSortName())
         $sortName = \Exceedone\Exment\ColumnItems\CustomItem::getItem($column)->getSortName();
         foreach ([-1 => 'desc', 1 => 'asc'] as $type => $direction) {
-            $sql = $this->pageSql(admin_url('data/' . $table->table_name) . '?' . http_build_query(['_sort' => ['column' => $sortName, 'type' => $type]]));
+            $sql = $this->pageSql(admin_url('data/' . $table->table_name) . '?' . http_build_query(['view' => $view->suuid, '_sort' => ['column' => $sortName, 'type' => $type]]));
             $this->assertMatchesRegularExpression('/ ' . $direction . ', ' . preg_quote($db . '.id', '/') . ' ' . $direction . '/', $sql, $direction);
         }
     }
