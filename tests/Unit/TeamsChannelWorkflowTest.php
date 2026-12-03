@@ -38,7 +38,9 @@ class TeamsChannelWorkflowTest extends UnitTestBase
     {
         $json = MicrosoftTeamsChannel::payload('https://prod-1.japaneast.logic.azure.com/workflows/x', 'T', '<p>Hello <b>world</b></p><p>Bye</p>');
         $texts = array_column(array_slice($json['attachments'][0]['content']['body'], 1), 'text');
-        $this->assertSame(['Hello world', 'Bye'], $texts);
+        $this->assertSame(["Hello world
+
+Bye"], $texts);
     }
 
     public function testAConnectorKeepsTheOldForm(): void
