@@ -89,7 +89,7 @@ class SyncExport
     {
         $columns = [];
         foreach ((array)$mapping->field_map as $pair) {
-            $columns[strval($pair['remote'] ?? '')] = strval($pair['column'] ?? '');
+            $columns[$pair['remote']] = $pair['column'];
         }
         $table = $mapping->customTable();
         $shown = [];
@@ -132,7 +132,7 @@ class SyncExport
     {
         $columns = [];
         foreach ((array)$mapping->field_map as $pair) {
-            $columns[strval($pair['remote'] ?? '')] = strval($pair['column'] ?? '');
+            $columns[$pair['remote']] = $pair['column'];
         }
         $before = isset($link) && is_array($link->export_values) ? $link->export_values : null;
         // sent before, its values not kept (past their days, or 0 days): not known, not "new"
