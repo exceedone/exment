@@ -40,15 +40,20 @@ class BatchRestore extends BatchAction
         $label = exmtrans('custom_value.restore');
         $text = exmtrans('custom_value.message.restore');
 
+        // the words as JavaScript strings: a quote in a translation or a name must not end the string
+        $labelJs = esc_js_string($label);
+        $confirmJs = esc_js_string($confirm);
+        $cancelJs = esc_js_string($cancel);
+        $textJs = esc_js_string($text);
         return <<<EOT
 
 $('{$this->getElementClass()}').on('click', function() {
     var url = '{$url}/rowRestore';
     Exment.CommonEvent.ShowSwal(url, {
-        title: "$label",
-        confirm:"$confirm",
-        cancel:"$cancel",
-        text:"$text",
+        title: {$labelJs},
+        confirm:{$confirmJs},
+        cancel:{$cancelJs},
+        text:{$textJs},
         data: {
             _method:'post',
             _token:'{$this->getToken()}',
