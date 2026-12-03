@@ -352,7 +352,7 @@ class VersionThinning
         $own = [];
         // the policy of the table of an attachment (stage 2a); $tablePolicies: to count before saving
         $policies = [];
-        $policyOf = function (?string $table) use (&$policies, $tablePolicies, $settings) {
+        $policyOf = function (?string $table) use (&$policies, &$own, $tablePolicies, $settings) {
             $table = strval($table);
             if (!array_key_exists($table, $policies)) {
                 $policy = !is_null($tablePolicies) && array_key_exists($table, $tablePolicies) ? static::normalizePolicy($tablePolicies[$table]) : static::tablePolicy($table);
