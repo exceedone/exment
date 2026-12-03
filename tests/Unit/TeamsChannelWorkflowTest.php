@@ -31,16 +31,15 @@ class TeamsChannelWorkflowTest extends UnitTestBase
         $this->assertSame('AdaptiveCard', $card['type']);
         $this->assertSame('The title', $card['body'][0]['text']);
         $this->assertSame('Bolder', $card['body'][0]['weight']);
-        $this->assertSame(["First line\nsecond line", 'Next paragraph'], array_column(array_slice($card['body'], 1), 'text'));
+        // the same paragraphs as the personal Teams card: a line of the text is a line in Teams
+        $this->assertSame(["First line\n\nsecond line", 'Next paragraph'], array_column(array_slice($card['body'], 1), 'text'));
     }
 
     public function testAnHtmlBodyLosesItsTags(): void
     {
         $json = MicrosoftTeamsChannel::payload('https://prod-1.japaneast.logic.azure.com/workflows/x', 'T', '<p>Hello <b>world</b></p><p>Bye</p>');
         $texts = array_column(array_slice($json['attachments'][0]['content']['body'], 1), 'text');
-        $this->assertSame(["Hello world
-
-Bye"], $texts);
+        $this->assertSame(["Hello world\n\nBye"], $texts);
     }
 
     public function testAConnectorKeepsTheOldForm(): void
