@@ -59,10 +59,13 @@ class SummaryGroupsOnceTest extends FeatureTestBase
         $this->assertCount(1, $page->items());
         $this->assertSame($query()->get()->values()[1]->created_user_id, $page->items()[0]->created_user_id, 'the second group on page 2');
 
-        // more groups than the setting: counted, then the page, as before
+        // more groups than the setting: the read of up to max + 1 groups, then counted and the
+        // page, as before (a summary of that many groups is rare; the setting can be raised)
         config(['exment.summary_fetch_all_max' => 1]);
         [$page, $sqls] = $this->groupedQueries($db, fn () => $query()->paginate(1, ['*'], 'page', 2));
-        $this->assertCount(2, $sqls);
+        $this->assertCount(3, $sqls);
+        $this->assertStringContainsString('limit 2', $sqls[0]);
+        $this->assertStringContainsString('aggregate', $sqls[1]);
         $this->assertSame($groups, $page->total());
         $this->assertSame($query()->get()->values()[1]->created_user_id, $page->items()[0]->created_user_id);
     }
