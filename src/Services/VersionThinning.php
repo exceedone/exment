@@ -244,6 +244,8 @@ class VersionThinning
      * The older versions kept by the policy while the feature is used: replacing a file removes
      * only those beyond "max" (the night does the rest); the setting of the server otherwise. With
      * the policy of a table or a folder ($policy, normalizePolicy()), its maximum.
+     *
+     * @param array<string, mixed>|null $policy
      */
     public static function replaceLimit(?array $policy = null): ?int
     {
@@ -324,6 +326,7 @@ class VersionThinning
      * The versions the policy would remove now (at most $limit): id => file uuid.
      *
      * @param array<string, mixed>|null $settings
+     * @param array<string, mixed>|null $tablePolicies table name => policy, to count before they are saved
      * @return array<int, string>
      */
     public static function candidates(?array $settings = null, ?int $limit = null, ?Carbon $now = null, ?array $tablePolicies = null): array
@@ -448,6 +451,7 @@ class VersionThinning
      * files); the versions of the file server apart (their sizes are kept, nothing estimated).
      *
      * @param array<string, mixed>|null $settings
+     * @param array<string, mixed>|null $tablePolicies table name => policy, to count before they are saved
      * @return array{versions: int, documents: int, bytes: int, estimated: bool, nights: int, file_versions: int, files: int, file_bytes: int}
      */
     public static function preview(?array $settings = null, ?Carbon $now = null, ?array $tablePolicies = null): array

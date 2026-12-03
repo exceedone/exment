@@ -154,7 +154,7 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $inOuter = $file($outer->refresh(), 'contract.txt');
         $inInner = $file($inner->refresh(), 'draft.txt');
         $this->assertSame(['mode' => 'keep_all'], VersionThinning::folderPolicy($inOuter));
-        $this->assertSame('count', VersionThinning::folderPolicy($inInner)['mode']);
+        $this->assertSame('count', VersionThinning::folderPolicy($inInner)['mode'] ?? null);
 
         VersionThinning::run();
         $count = fn (FileNode $n) => FileNodeVersion::query()->where('node_id', $n->id)->whereNull('trashed_at')->count();
@@ -175,7 +175,7 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->post(admin_url('version_thinning/policies'), $form)->assertRedirect();
         $this->assertNull(VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT));
         $this->post(admin_url('version_thinning/policies'), $form + ['confirm' => '3'])->assertRedirect();
-        $this->assertSame('count', VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT)['mode']);
+        $this->assertSame('count', VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT)['mode'] ?? null);
         // fewer: saved at once
         $this->post(admin_url('version_thinning/policies'), ['policies' => [TestDefine::TESTDATA_TABLE_NAME_EDIT => ['mode' => 'keep_all']]])->assertRedirect();
         $this->assertSame(['mode' => 'keep_all'], VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT));
