@@ -127,6 +127,9 @@ class Define
         // the thinning of the older versions of the attachments (ISS02982): Services\VersionThinning::settings, and the record of the nights
         'version_thinning' => ['type' => 'json', 'default' => []],
         'version_thinning_log' => ['type' => 'json', 'default' => []],
+        // the storage of the older versions (counted every night) and what went by month (ISS02982, stage 2b)
+        'version_thinning_stats' => ['type' => 'json', 'default' => []],
+        'version_thinning_monthly' => ['type' => 'json', 'default' => []],
         // the menu before "Arrange in the standard order" (Services\MenuArranger), for undoing it
         'menu_arrange_backup' => ['type' => 'json', 'default' => []],
         // maintenance mode of the site (Services\MaintenanceMode)

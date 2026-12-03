@@ -112,6 +112,53 @@
     </div>
 </div>
 
+<div class="box box-default" id="version-thinning-storage">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('version_thinning.storage') }}</h3></div>
+    <div class="box-body">
+        @if(count($stats) === 0)
+            <p class="help-block" data-storage-empty>{{ exmtrans('version_thinning.storage_none') }}</p>
+        @else
+            <p class="help-block">{{ exmtrans('version_thinning.storage_at', ['at' => \Exceedone\Exment\Services\UserTimezone::display(strval($stats['at'] ?? ''))]) }}@if(($stats['documents']['unknown'] ?? 0) > 0) {{ exmtrans('version_thinning.storage_unknown', ['count' => $stats['documents']['unknown']]) }}@endif</p>
+            <table class="table table-condensed" data-storage-totals>
+                <thead><tr><th></th><th>{{ exmtrans('version_thinning.storage_versions') }}</th><th>{{ exmtrans('version_thinning.storage_size') }}</th><th>{{ exmtrans('version_thinning.trash') }}</th></tr></thead>
+                <tbody>
+                    <tr><th>{{ exmtrans('version_thinning.storage_documents') }}</th><td>{{ $stats['documents']['versions'] ?? 0 }}</td><td>{{ bytesToHuman($stats['documents']['bytes'] ?? 0) }}</td><td>{{ $stats['documents']['trash'] ?? 0 }} ({{ bytesToHuman($stats['documents']['trash_bytes'] ?? 0) }})</td></tr>
+                    <tr><th>{{ exmtrans('version_thinning.storage_files') }}</th><td>{{ $stats['files']['versions'] ?? 0 }}</td><td>{{ bytesToHuman($stats['files']['bytes'] ?? 0) }}</td><td>{{ $stats['files']['trash'] ?? 0 }} ({{ bytesToHuman($stats['files']['trash_bytes'] ?? 0) }})</td></tr>
+                </tbody>
+            </table>
+            @foreach(['tables' => 'storage_by_table', 'workspaces' => 'storage_by_workspace', 'users' => 'storage_by_user'] as $part => $title)
+                @if(count($stats[$part] ?? []) > 0)
+                <h4 style="font-size:1em;margin-top:16px">{{ exmtrans('version_thinning.' . $title) }}</h4>
+                <table class="table table-condensed" data-storage-part="{{ $part }}">
+                    <thead><tr><th>{{ exmtrans('version_thinning.' . $title) }}</th><th style="width:120px">{{ exmtrans('version_thinning.storage_versions') }}</th><th style="width:120px">{{ exmtrans('version_thinning.storage_size') }}</th></tr></thead>
+                    <tbody>
+                    @foreach(array_slice($stats[$part], 0, 20) as $row)
+                        @php($storageUser = $part === 'users' && !empty($row['id']) ? getModelName(\Exceedone\Exment\Enums\SystemTableName::USER)::find($row['id']) : null)
+                        <tr><td>{{ $part === 'users' ? (isset($storageUser) ? $storageUser->getLabel() : '#' . intval($row['id'] ?? 0)) : ($row['label'] ?? '') }}</td><td>{{ intval($row['versions'] ?? 0) }}</td><td>{{ bytesToHuman(intval($row['bytes'] ?? 0)) }}</td></tr>
+                    @endforeach
+                    </tbody>
+                </table>
+                @endif
+            @endforeach
+        @endif
+        @if(count($monthly) > 0)
+            <h4 style="font-size:1em;margin-top:16px">{{ exmtrans('version_thinning.storage_monthly') }}</h4>
+            <table class="table table-condensed" data-storage-monthly>
+                <thead><tr><th>{{ exmtrans('version_thinning.storage_month') }}</th><th>{{ exmtrans('version_thinning.log_trashed') }}</th><th>{{ exmtrans('version_thinning.log_purged') }}</th></tr></thead>
+                <tbody>
+                @foreach($monthly as $month => $row)
+                    <tr><td>{{ $month }}</td><td>{{ intval($row['trashed'] ?? 0) }} ({{ bytesToHuman(intval($row['bytes'] ?? 0)) }})</td><td>{{ intval($row['purged'] ?? 0) }}</td></tr>
+                @endforeach
+                </tbody>
+            </table>
+        @endif
+        <form method="post" action="{{ $url }}/stats" style="margin-top:8px">
+            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-default btn-sm"><i class="fa fa-refresh"></i> {{ exmtrans('version_thinning.storage_count') }}</button>
+        </form>
+    </div>
+</div>
+
 <div class="box box-default" id="version-thinning-log">
     <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('version_thinning.log') }}</h3></div>
     <div class="box-body table-responsive no-padding">
