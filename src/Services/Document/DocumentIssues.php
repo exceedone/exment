@@ -38,11 +38,13 @@ class DocumentIssues
         }
         // the checks of the printer: the layout active, the table, the record seen, the seal
         $pdf = DocumentPrinter::pdf($layout, $value);
+        // what the PDF shows, kept with it: a mail that sends it shows the same (ISS02990, S5)
+        $summary = DocumentPrinter::summary($layout, $value);
         $table = $value->custom_table;
 
         $file = null;
         try {
-            return DB::transaction(function () use ($layout, $value, $table, $pdf, &$file): DocumentIssue {
+            return DB::transaction(function () use ($layout, $value, $table, $pdf, $summary, &$file): DocumentIssue {
                 $file = ExmentFile::storeAs(FileType::CUSTOM_VALUE_DOCUMENT, $pdf->content, $table->table_name, $pdf->fileName)
                     ->saveCustomValue($value->id, null, $table);
                 $file->saveDocumentModel($value, $pdf->fileName);
@@ -57,6 +59,7 @@ class DocumentIssues
                     'size' => $pdf->size(),
                     'pages' => $pdf->pages,
                     'issued_user_id' => is_numeric($userId) ? (int)$userId : null,
+                    'summary' => $summary,
                 ]);
             });
         } catch (\Throwable $e) {

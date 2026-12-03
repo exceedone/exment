@@ -81,6 +81,21 @@ if (!function_exists('esc_html')) {
     }
 }
 
+if (!function_exists('esc_js_string')) {
+    /**
+     * A text as a JavaScript string literal (with its quotes), to put into a script: a translation or
+     * a name may hold a quote, which would end a string written between quotes and stop the script of
+     * the page; "<", ">", "&" and the quotes are written as \u escapes.
+     *
+     * @param mixed $text
+     */
+    function esc_js_string($text): string
+    {
+        $json = json_encode(strval($text), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+        return $json === false ? '""' : $json;
+    }
+}
+
 if (!function_exists('admin_html_message')) {
     /**
      * A message of admin_info(), admin_success(), admin_warning(), admin_error() (and their *_once())
@@ -306,6 +321,11 @@ if (!function_exists('trydecrypt')) {
     // @phpstan-ignore-next-line
     function trydecrypt($value)
     {
+        // the forms of the secrets of now (the keys of the columns, "app:", ISS00152)
+        if (is_string($value) && (\Exceedone\Exment\Services\Encryption\EncryptedValue::isEncrypted($value)
+            || str_starts_with($value, \Exceedone\Exment\Services\Encryption\Secrets::APP_PREFIX))) {
+            return \Exceedone\Exment\Services\Encryption\Secrets::decrypt($value);
+        }
         try {
             return isset($value) ? decrypt($value) : null;
         } catch (\Exception $ex) {

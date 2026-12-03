@@ -612,6 +612,21 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "访客"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "未使用的账户"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "权限审查"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "日志管理"
         },

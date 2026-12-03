@@ -206,12 +206,14 @@ window.ExmFs = window.ExmFs || (function () {
 // Outlook or Word is a link with the name) and the address as text, as the copy
 // button of the issues of ExmentPM. Plain text where the browser has no ClipboardItem.
 if (!window.ExmFsCopyLink) {
-    window.ExmFsCopyLink = function (url, name) {
-        var copied = @json(exmtrans('file_server.link_copied'));
+    window.ExmFsCopyLink = function (url, name, message, plainOnly) {
+        var copied = message || @json(exmtrans('file_server.link_copied'));
         var ok = function () { window.ExmFs.notify(copied, true); };
         var plain = function () {
             window.ExmFs.copy(url).then(function (copied) { if (copied) { ok(); } });
         };
+        // an address to type into another program (WebDAV): the text only, not a link with a name
+        if (plainOnly) { plain(); return; }
         var html = '<a href="' + window.ExmFs.escape(url) + '">' + window.ExmFs.escape(name || url) + '</a>';
         try {
             if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write && window.isSecureContext) {
@@ -228,7 +230,7 @@ if (!window.ExmFsCopyLink) {
         var b = e.target && e.target.closest ? e.target.closest('[data-fs-copy-link]') : null;
         if (!b) { return; }
         e.preventDefault();
-        window.ExmFsCopyLink(b.getAttribute('data-fs-copy-link'), b.getAttribute('data-fs-copy-name'));
+        window.ExmFsCopyLink(b.getAttribute('data-fs-copy-link'), b.getAttribute('data-fs-copy-name'), b.getAttribute('data-fs-copy-message'), b.hasAttribute('data-fs-copy-plain'));
     });
 }
 </script>

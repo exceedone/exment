@@ -46,6 +46,7 @@ class Features
     public const SETTING = 'features';
 
     public const FILE_SERVER = 'file_server';
+    public const FILE_SERVER_DAV = 'file_server_dav';
     public const STUDIO = 'studio';
     public const TUNING = 'tuning';
     public const API_KEYS = 'api_keys';
@@ -140,6 +141,12 @@ class Features
                 'menu' => 'file_server',
                 'manual' => 'file_server',
             ]);
+            // the file server in WebDAV (ISS02981): off until it is turned on (a site, a tenant)
+            $core[static::FILE_SERVER_DAV] = static::definition([
+                'label' => 'exment::exment.feature.features.file_server_dav',
+                'description' => 'exment::exment.feature.features.file_server_dav_help',
+                'manual' => 'file_server',
+            ]);
         }
         $core[static::STUDIO] = static::definition([
             'label' => 'exment::exment.feature.features.studio',
@@ -185,6 +192,12 @@ class Features
             'description' => 'exment::exment.feature.features.safety_check_help',
             'endpoints' => ['safety_check'],
             'manual' => 'safety_check',
+        ]);
+        // phones and tablets with the modern design (Services\MobileLayout, ISS00357): off until it is turned on
+        $core[MobileLayout::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.mobile_layout',
+            'description' => 'exment::exment.feature.features.mobile_layout_help',
+            'manual' => 'mobile',
         ]);
         // data maintenance of a table (#1829): delete the attachments of a table at once.
         // It deletes files for good, so it is off until an administrator turns it on; who may
@@ -247,6 +260,58 @@ class Features
             'menu' => 'trash',
             'who' => false,
         ]);
+        // the favorites and the search of the left menu (Services\MenuFavorites, ISS00357): off
+        // until it is turned on; for every user, or the role groups chosen
+        $core[MenuFavorites::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.menu_favorites',
+            'description' => 'exment::exment.feature.features.menu_favorites_help',
+            'endpoints' => ['menu_favorites'],
+            'manual' => 'menu',
+        ]);
+        // the dark mode of the modern design (Services\DarkMode, ISS00357): off until it is turned on;
+        // each user then chooses (follow the OS, light, dark)
+        $core[DarkMode::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.dark_mode',
+            'description' => 'exment::exment.feature.features.dark_mode_help',
+            'manual' => 'dark_mode',
+        ]);
+        // the alerts of the logs (Services\LogManagement\LogAlerts, ISS00150): off until it is turned on
+        $core[LogManagement\LogAlerts::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.log_alerts',
+            'description' => 'exment::exment.feature.features.log_alerts_help',
+            'endpoints' => ['log_alerts'],
+            'menu' => 'log_alerts',
+            'manual' => 'log_watch',
+            'who' => false,
+        ]);
+        // the chain of the logs (Services\LogManagement\LogChain, ISS00150): off until it is turned on;
+        // the key and the place of the copies are set on the server
+        $core[LogManagement\LogChain::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.log_integrity',
+            'description' => 'exment::exment.feature.features.log_integrity_help',
+            'endpoints' => ['log_integrity'],
+            'menu' => 'log_integrity',
+            'manual' => 'log_watch',
+            'who' => false,
+        ]);
+        // the access by country (Services\CountryFilter\CountryFilter, ISS00103): off until it is turned on;
+        // the system administrators then choose the countries
+        $core[CountryFilter\CountryFilter::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.country_filter',
+            'description' => 'exment::exment.feature.features.country_filter_help',
+            'endpoints' => ['country_filter'],
+            'menu' => 'country_filter',
+            'manual' => 'country_filter',
+            'who' => false,
+        ]);
+        // one set of icons for the modern design (Services\IconSet, ISS00357): off until it is turned on
+        // (Font Awesome as before); for the whole site
+        $core[IconSet::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.icon_set',
+            'description' => 'exment::exment.feature.features.icon_set_help',
+            'manual' => 'icon_set',
+            'who' => false,
+        ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is
         // turned on; the role groups whose users' browsers send it
         $core[\Exceedone\Exment\Services\LogManagement\BrowserLogs::FEATURE] = static::definition([
@@ -279,6 +344,36 @@ class Features
             'manual' => 'tuning',
             'who' => false,
         ]);
+        // guests (ISS02980): people from outside who see only what is given to them by name; off
+        // until it is turned on (a guest cannot sign in while it is off)
+        $core[\Exceedone\Exment\Services\Guest\GuestPolicy::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.guest',
+            'description' => 'exment::exment.feature.features.guest_help',
+            'endpoints' => ['guests'],
+            'menu' => 'guests',
+            'manual' => 'guest',
+            'who' => false,
+        ]);
+        // the accounts not used (Services\AccountInactivity, ISS00151): told, then stopped; off until it
+        // is turned on (the system administrators only)
+        $core[AccountInactivity::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.account_inactivity',
+            'description' => 'exment::exment.feature.features.account_inactivity_help',
+            'endpoints' => ['account_inactivity'],
+            'menu' => 'account_inactivity',
+            'manual' => 'account_inactivity',
+            'who' => false,
+        ]);
+        // the periodic review of the permissions (Services\AccessReviews, ISS00151): off until it is
+        // turned on; the system administrators start it, the reviewers chosen decide
+        $core[AccessReviews::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.access_review',
+            'description' => 'exment::exment.feature.features.access_review_help',
+            'endpoints' => ['access_reviews'],
+            'menu' => 'access_reviews',
+            'manual' => 'access_review',
+            'who' => false,
+        ]);
         // mail with OAuth 2.0 (ISS02913): Microsoft 365, Google; off until a system administrator
         // turns it on and sets the application
         $core[static::MAIL_OAUTH] = static::definition([
@@ -296,6 +391,13 @@ class Features
             'label' => 'exment::exment.feature.features.sales',
             'description' => 'exment::exment.feature.features.sales_help',
             'pack' => 'sales_pack',
+            'who' => false,
+        ]);
+        // the invoices made every month from the schedules of the sales pack (ISS02990, S6): off
+        // until it is turned on (the schedules can be written, nothing is made)
+        $core[Sales\InvoiceSchedules::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.invoice_schedule',
+            'description' => 'exment::exment.feature.features.invoice_schedule_help',
             'who' => false,
         ]);
         // the postal code to the address (Services\Lookup): the option of a text column, the data of
@@ -328,6 +430,16 @@ class Features
         $core[Document\DocumentLayouts::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.document_layout',
             'description' => 'exment::exment.feature.features.document_layout_help',
+            // two rows under the system settings: the layouts and the issuer
+            'menu' => ['document_layout', 'document_issuer'],
+            'manual' => 'document_layout',
+            'who' => false,
+        ]);
+        // sending the issued documents by mail, with a link to a page where they are received
+        // (ISS02990, S5); off until it is turned on, and only with the layouts
+        $core[Document\DocumentDeliveries::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.document_delivery',
+            'description' => 'exment::exment.feature.features.document_delivery_help',
             'who' => false,
         ]);
         // the advice is about the server (php.ini, .env): a SaaS keeps it from the tenants
@@ -1155,11 +1267,23 @@ class Features
             return false;
         }
         foreach (static::definitions() as $key => $definition) {
-            if ($definition['menu'] === $menuName) {
+            if (in_array($menuName, static::menusOf($definition), true)) {
                 return !static::allowed($key) || !static::setting($key)['menu'];
             }
         }
         return false;
+    }
+
+    /**
+     * The system menus of a feature (admin_menu.menu_name): one, a list (a feature with more than
+     * one page), or none.
+     *
+     * @param array<string, mixed> $definition
+     * @return array<int, string>
+     */
+    public static function menusOf(array $definition): array
+    {
+        return array_values(array_filter(array_map('strval', (array)($definition['menu'] ?? [])), fn ($menu) => $menu !== ''));
     }
 
     /**
@@ -1168,7 +1292,7 @@ class Features
     public static function forSystemMenu(?string $menuName): ?string
     {
         foreach (static::definitions() as $key => $definition) {
-            if (isset($menuName) && $definition['menu'] === $menuName) {
+            if (isset($menuName) && in_array($menuName, static::menusOf($definition), true)) {
                 return strval($key);
             }
         }

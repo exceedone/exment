@@ -207,9 +207,10 @@ class MenuVisibilityTest extends FeatureTestBase
         $response = $this->get(admin_url('data/' . TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL));
         $response->assertOk();
         $html = strval($response->getContent());
-        $start = strpos($html, '<ul class="sidebar-menu">');
+        // the menu itself (not the favorites above it)
+        $this->assertSame(1, preg_match('/<ul class="sidebar-menu"(?: id="exm-sidebar-menu")?>/', $html, $m, PREG_OFFSET_CAPTURE));
+        $start = intval($m[0][1] ?? 0);
         $end = strpos($html, '<!-- /.sidebar-menu -->');
-        $this->assertNotFalse($start);
         $this->assertNotFalse($end);
         return substr($html, intval($start), intval($end) - intval($start));
     }

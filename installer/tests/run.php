@@ -23,6 +23,17 @@ ok(exi_detect_host('/var/www/html', 'myhost') === 'other', 'another server');
 
 // --- PHP
 ok(exi_php_range('v7.3.0', null) === array('8.2', '8.5'), '7.3 needs PHP 8.2 to 8.4');
+// the security support of PHP: a warning from 120 days before its end
+ok(exi_php_support_ends('8.2.30') === '2026-12-31', 'PHP 8.2: its support ends on 2026-12-31');
+ok(exi_php_support_ends('8.4.1') === '2028-12-31', 'PHP 8.4: 2028-12-31');
+ok(exi_php_support_ends('9.0.0') === null, 'a PHP not known: nothing said');
+ok(exi_php_support_ending('2026-12-31', '2026-12-01') === true, 'a month before its end: warned');
+ok(exi_php_support_ending('2026-12-31', '2027-02-01') === true, 'after its end: warned');
+ok(exi_php_support_ending('2027-12-31', '2026-12-01') === false, 'a year before its end: not warned');
+foreach (array('ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN') as $l) {
+    $texts = exi_texts();
+    ok(isset($texts[$l]['check_php_support'], $texts[$l]['check_php_support_ends'], $texts[$l]['check_php_support_fix']), 'the words of the warning in ' . $l);
+}
 ok(exi_php_range('v7.2.8', null) === array('8.1', '8.5'), '7.2 needs PHP 8.1 to 8.4');
 ok(exi_php_range('v7.4.0', array('php' => array('8.3', '8.6'))) === array('8.3', '8.6'), 'the manifest may say it');
 ok(exi_php_range('v7.2.8', array('php_min' => '8.2')) === array('8.2', '8.5'), 'php_min of exment.json (the libraries of the zip)');

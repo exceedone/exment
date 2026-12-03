@@ -8,13 +8,14 @@ namespace Exceedone\Exment\Services;
 class EnvService
 {
     // @phpstan-ignore-next-line
-    public static function setEnv($data = [], $matchRemove = false)
+    public static function setEnv($data = [], $matchRemove = false, ?string $path = null)
     {
         if (empty($data)) {
             return false;
         }
 
-        $path = path_join(base_path(), '.env');
+        // another .env (the tests of exment:app-key)
+        $path = $path ?? path_join(base_path(), '.env');
         $env  = file($path, FILE_IGNORE_NEW_LINES);
 
         $newEnvs    = [];

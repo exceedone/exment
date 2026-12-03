@@ -300,7 +300,7 @@ class BackupRunScreenTest extends FeatureTestBase
 
         // its status and its percent, nothing else
         $response = $this->get($url, $header)->assertOk();
-        $this->assertSame(['status' => 'succeeded', 'progress' => 100], $response->json('run'));
+        $this->assertSame(['status' => 'succeeded', 'progress' => 100, 'key_warning' => false], $response->json('run'));
         $this->assertFileDoesNotExist(BackupRuns::tokenPath($run->uuid), 'the token is used up');
         $this->get($url, $header)->assertNotFound();
 
@@ -308,7 +308,7 @@ class BackupRunScreenTest extends FeatureTestBase
         [$run, $progress, $token, $url] = $this->restoreWithState();
         $progress->finish(BackupRun::STATUS_FAILED, 'why');
         $reached = intval($run->progress);
-        $this->assertSame(['status' => 'failed', 'progress' => $reached], $this->get($url, [BackupRunStateController::HEADER => $token])->assertOk()->json('run'));
+        $this->assertSame(['status' => 'failed', 'progress' => $reached, 'key_warning' => false], $this->get($url, [BackupRunStateController::HEADER => $token])->assertOk()->json('run'));
 
         // a token not read after the end expires all the same
         [$run, $progress, $token, $url] = $this->restoreWithState();
