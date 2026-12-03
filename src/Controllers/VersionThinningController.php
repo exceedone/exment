@@ -64,8 +64,9 @@ class VersionThinningController extends AdminControllerBase
             'max' => 'required|integer|min:1|max:10000',
             'batch' => 'required|integer|min:1|max:100000',
             'trash_days' => 'required|integer|min:1|max:3650',
+            'ia_days' => 'nullable|integer|min:0|max:3650',
         ]);
-        $values = $request->only(['mode', 'count', 'days', 'max', 'batch', 'trash_days']);
+        $values = $request->only(['mode', 'count', 'days', 'max', 'batch', 'trash_days', 'ia_days']);
         // a policy that removes more: how many first, saved once the count is confirmed
         $settings = array_merge(VersionThinning::settings(), array_map(fn ($v) => is_numeric($v) ? intval($v) : $v, $values));
         $now = count(VersionThinning::candidates());

@@ -82,6 +82,22 @@ class ExmentAdapterS3 extends AwsS3V3Adapter implements ExmentAdapterInterface
     }
 
     /**
+     * Change the storage class of an object, in place (a copy onto itself, its metadata kept): the
+     * older versions of files to STANDARD_IA (ISS02982, stage 2d).
+     */
+    public function setStorageClass(string $path, string $storageClass): void
+    {
+        $key = $this->s3Prefixer->prefixPath($path);
+        $this->s3Client->copyObject([
+            'Bucket' => $this->s3Bucket,
+            'Key' => $key,
+            'CopySource' => $this->s3Bucket . '/' . str_replace('%2F', '/', rawurlencode($key)),
+            'MetadataDirective' => 'COPY',
+            'StorageClass' => $storageClass,
+        ]);
+    }
+
+    /**
      * get adapter class
      */
     // @phpstan-ignore-next-line

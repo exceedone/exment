@@ -27,6 +27,12 @@
             <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('version_thinning.trash_days') }}</label>
                 <div class="col-sm-2"><input type="number" class="form-control" name="trash_days" min="1" max="3650" required value="{{ $old('trash_days') }}"></div>
                 <div class="col-sm-6"><p class="help-block">{{ exmtrans('version_thinning.trash_days_help') }}</p></div></div>
+            {{-- S3 only: the older versions to a cheaper storage class (ISS02982, stage 2d) --}}
+            @if(\Exceedone\Exment\Services\VersionThinning::onS3())
+            <div class="form-group row" data-ia-days><label class="col-sm-3 control-label">{{ exmtrans('version_thinning.ia_days') }}</label>
+                <div class="col-sm-2"><input type="number" class="form-control" name="ia_days" min="0" max="3650" value="{{ $old('ia_days') }}"></div>
+                <div class="col-sm-6"><p class="help-block">{{ exmtrans('version_thinning.ia_days_help') }}</p></div></div>
+            @endif
             @if(session()->has('version_thinning_confirm'))
             @php($confirm = session('version_thinning_confirm'))
             <div class="form-group row"><div class="col-sm-offset-3 col-sm-8"><div class="alert alert-warning" id="version-thinning-confirm">

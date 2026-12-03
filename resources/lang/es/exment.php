@@ -7697,6 +7697,8 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'batch_help' => 'Si son muchas, se reparten en varias noches.',
         'trash_days' => 'Días en la papelera',
         'trash_days_help' => 'Pasados estos días, las versiones se borran definitivamente con sus archivos. Hasta entonces se pueden recuperar.',
+        'ia_days' => 'Días antes de una clase de S3 más barata',
+        'ia_days_help' => 'Las versiones anteriores (128 KB o más) creadas hace estos días pasan a STANDARD_IA (acceso poco frecuente) en S3. 0 no mueve ninguna; se recomiendan 90 días. Se siguen abriendo como antes, con un pequeño cargo cada vez.',
         'confirm_needed' => 'Con esta política se eliminarán :count versiones. Compruebe el número y confirme antes de guardar.',
         'confirm_check' => 'He comprobado que se eliminarán :count versiones (unos :size)',
         'preview' => 'Vista previa (simulación)',

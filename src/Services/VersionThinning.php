@@ -49,6 +49,8 @@ class VersionThinning
         'max' => 500,
         'batch' => 2000,
         'trash_days' => 30,
+        // the older versions to STANDARD_IA on S3 after these days (0: never; 90 recommended)
+        'ia_days' => 0,
     ];
 
     /** The steps of the automatic policy: up to these days old, one version in a span of these seconds (0: all). */
@@ -93,7 +95,7 @@ class VersionThinning
     }
 
     /**
-     * @return array{mode: string, count: int, days: int, max: int, batch: int, trash_days: int}
+     * @return array{mode: string, count: int, days: int, max: int, batch: int, trash_days: int, ia_days: int}
      */
     public static function settings(): array
     {
@@ -107,6 +109,7 @@ class VersionThinning
             'max' => max(1, min(10000, intval($value['max'] ?? static::DEFAULTS['max']))),
             'batch' => max(1, min(100000, intval($value['batch'] ?? static::DEFAULTS['batch']))),
             'trash_days' => max(1, min(3650, intval($value['trash_days'] ?? static::DEFAULTS['trash_days']))),
+            'ia_days' => max(0, min(3650, intval($value['ia_days'] ?? static::DEFAULTS['ia_days']))),
         ];
     }
 
@@ -481,7 +484,7 @@ class VersionThinning
      * Thin out (to the trash, at most "batch" in all: the attachments first, then the file
      * server), then empty the trash of the days past.
      *
-     * @return array{trashed: int, bytes: int, purged: int, file_trashed: int, file_bytes: int, file_purged: int}
+     * @return array{trashed: int, bytes: int, purged: int, file_trashed: int, file_bytes: int, file_purged: int, ia: int}
      */
     public static function run(?int $by = null, ?Carbon $now = null): array
     {
@@ -500,11 +503,14 @@ class VersionThinning
         }
         $purged = static::purge($settings, $now);
         $filePurged = static::purgeFiles($settings, $now);
+        // the older versions to a cheaper storage class on S3 (stage 2d)
+        $ia = static::moveToIa($settings, $now);
         $result = [
             'trashed' => count($candidates), 'bytes' => $bytes, 'purged' => $purged,
             'file_trashed' => count($fileCandidates), 'file_bytes' => intval(array_sum($fileCandidates)), 'file_purged' => $filePurged,
+            'ia' => $ia,
         ];
-        if ($result['trashed'] > 0 || $purged > 0 || $result['file_trashed'] > 0 || $filePurged > 0 || isset($by)) {
+        if ($result['trashed'] > 0 || $purged > 0 || $result['file_trashed'] > 0 || $filePurged > 0 || $ia > 0 || isset($by)) {
             static::record(array_merge($result, ['at' => $at, 'mode' => $settings['mode'], 'by' => $by]));
         }
         // the storage page (stage 2b): the sizes not known yet, a part each night, then the count
@@ -751,6 +757,104 @@ class VersionThinning
         $months[$month] = $now;
         krsort($months);
         System::version_thinning_monthly(array_slice($months, 0, static::MONTHS, true));
+    }
+
+    /** The storage class of the older versions on S3 (stage 2d). */
+    public const IA_CLASS = 'STANDARD_IA';
+
+    /** Smaller objects are not moved: STANDARD_IA charges 128 KB for any object. */
+    public const IA_MIN_BYTES = 131072;
+
+    /** @var callable|null fn(string $disk, string $path): bool — moves an object (tests) */
+    protected static $mover = null;
+
+    /**
+     * Move the objects another way (a test), or back to S3 itself (null).
+     */
+    public static function useMover(?callable $mover): void
+    {
+        static::$mover = $mover;
+    }
+
+    /**
+     * The adapter of S3 of a disk, null when it is not S3.
+     */
+    protected static function s3Adapter(string $disk): ?\Exceedone\Exment\Storage\Adapter\ExmentAdapterS3
+    {
+        try {
+            $adapter = Storage::disk($disk)->getAdapter();
+            return $adapter instanceof \Exceedone\Exment\Storage\Adapter\ExmentAdapterS3 ? $adapter : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Whether the files of the attachments are on S3 (the setting of the storage class is shown).
+     */
+    public static function onS3(): bool
+    {
+        return !is_null(static::$mover) || !is_null(static::s3Adapter(strval(config('admin.upload.disk'))));
+    }
+
+    /**
+     * Move an object to the storage class (true when it was moved).
+     */
+    protected static function moveObject(string $disk, string $path): bool
+    {
+        if (!is_null(static::$mover)) {
+            return boolval(call_user_func(static::$mover, $disk, $path));
+        }
+        $adapter = static::s3Adapter($disk);
+        if (is_null($adapter)) {
+            return false;
+        }
+        $adapter->setStorageClass($path, static::IA_CLASS);
+        return true;
+    }
+
+    /**
+     * The older versions made more than "ia_days" days ago, of 128 KB or more, not in the trash,
+     * moved to STANDARD_IA on S3 (at most $limit; 0 days: none). The current version of a file
+     * stays where it is. Each one is marked, so it is not moved again. The number moved.
+     *
+     * @param array<string, mixed>|null $settings
+     */
+    public static function moveToIa(?array $settings = null, ?Carbon $now = null, ?int $limit = null): int
+    {
+        $settings = $settings ?? static::settings();
+        $days = intval($settings['ia_days'] ?? 0);
+        if ($days <= 0 || !static::onS3() || !Schema::hasColumn('document_versions', 'storage_class')) {
+            return 0;
+        }
+        $limit = $limit ?? intval($settings['batch']);
+        $before = ($now ?? Carbon::now())->copy()->subDays($days)->format('Y-m-d H:i:s');
+        $moved = 0;
+        $disk = strval(config('admin.upload.disk'));
+        $versions = DocumentVersion::query()->whereNull('trashed_at')->whereNull('storage_class')->where('created_at', '<', $before)
+            ->where('size', '>=', static::IA_MIN_BYTES)->orderBy('id')->limit($limit)->get(['id', 'file_uuid']);
+        foreach ($versions as $version) {
+            $file = ExmentFile::getData(strval($version->file_uuid));
+            if (isset($file) && static::moveObject($disk, strval($file->path))) {
+                DocumentVersion::query()->whereKey($version->id)->update(['storage_class' => static::IA_CLASS]);
+                $moved++;
+            }
+        }
+        if (static::fileServerReady() && Schema::hasColumn('file_node_versions', 'storage_class') && $moved < $limit) {
+            $fileDisk = \Exceedone\Exment\Model\Define::DISKNAME_ADMIN;
+            $rows = FileNodeVersion::query()->join('file_nodes', 'file_nodes.id', '=', 'file_node_versions.node_id')
+                ->whereColumn('file_nodes.current_version_id', '<>', 'file_node_versions.id')
+                ->whereNull('file_node_versions.trashed_at')->whereNull('file_node_versions.storage_class')
+                ->where('file_node_versions.created_at', '<', $before)->where('file_node_versions.size', '>=', static::IA_MIN_BYTES)
+                ->orderBy('file_node_versions.id')->limit($limit - $moved)->get(['file_node_versions.id', 'file_node_versions.path']);
+            foreach ($rows as $row) {
+                if (static::moveObject($fileDisk, strval($row->path))) {
+                    FileNodeVersion::query()->whereKey($row->id)->update(['storage_class' => static::IA_CLASS]);
+                    $moved++;
+                }
+            }
+        }
+        return $moved;
     }
 
     /**
