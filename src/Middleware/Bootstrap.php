@@ -129,9 +129,9 @@ class Bootstrap
             if ($themeCss !== '') {
                 Ad::style($themeCss);
             }
-            // its stylesheets (theme.json "css"), after the variables
+            // its stylesheets (theme.json "css"): after modern.css (the same selectors: the later wins)
             foreach (\Exceedone\Exment\Services\Site\Theme::cssUrls() as $themeCssUrl) {
-                Ad::css($themeCssUrl, false);
+                Ad::csslast($themeCssUrl);
             }
         }
 
