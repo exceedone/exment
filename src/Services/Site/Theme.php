@@ -253,11 +253,12 @@ class Theme
      * them), only the variables of the modern design (--exm-ui-*, --exm-grid-*) and only values
      * that cannot leave the declaration. Empty when no theme is applied on this request.
      *
+     * @param bool $login for the login page (an area of its own, with the look of the site)
      * @return array<string, string>
      */
-    public static function variables(): array
+    public static function variables(bool $login = false): array
     {
-        if (!SiteMenu::enabled() || AreaMap::current() !== AreaMap::SITE) {
+        if (!SiteMenu::enabled() || (!$login && AreaMap::current() !== AreaMap::SITE)) {
             return [];
         }
         $values = [];
@@ -301,9 +302,9 @@ class Theme
      * selector is stronger than the accents of the skins (.skin-red etc. on <body>), and leaves the
      * dark mode (body.exm-dark) its own values.
      */
-    public static function variablesCss(): string
+    public static function variablesCss(bool $login = false): string
     {
-        $values = static::variables();
+        $values = static::variables($login);
         if (count($values) === 0) {
             return '';
         }
@@ -466,11 +467,12 @@ class Theme
      * The stylesheets of the theme (theme.json "css": paths under assets/), the parents first,
      * after its variables: on the screens of the site and on the login page, with the feature on.
      *
+     * @param bool $login for the login page (an area of its own, with the look of the site)
      * @return array<int, string>
      */
-    public static function cssUrls(): array
+    public static function cssUrls(bool $login = false): array
     {
-        if (!SiteMenu::enabled() || AreaMap::current() !== AreaMap::SITE) {
+        if (!SiteMenu::enabled() || (!$login && AreaMap::current() !== AreaMap::SITE)) {
             return [];
         }
         $urls = [];
