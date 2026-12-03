@@ -175,7 +175,8 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->post(admin_url('version_thinning/policies'), $form)->assertRedirect();
         $this->assertNull(VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT));
         $this->post(admin_url('version_thinning/policies'), $form + ['confirm' => '3'])->assertRedirect();
-        $this->assertSame('count', VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT)['mode'] ?? null);
+        $saved = VersionThinning::normalizePolicy(\Exceedone\Exment\Model\CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT)->getOption('version_policy'));
+        $this->assertSame('count', is_array($saved) ? $saved['mode'] : null);
         // fewer: saved at once
         $this->post(admin_url('version_thinning/policies'), ['policies' => [TestDefine::TESTDATA_TABLE_NAME_EDIT => ['mode' => 'keep_all']]])->assertRedirect();
         $this->assertSame(['mode' => 'keep_all'], VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT));
