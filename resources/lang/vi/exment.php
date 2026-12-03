@@ -6694,6 +6694,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
                 'added' => 'Mới',
                 'changed' => 'Thay đổi',
                 'same' => 'Giống',
+                'unknown' => 'Không lưu giá trị đã gửi trước',
             ],
             'kind' => [
                 'created' => 'Tạo mới',

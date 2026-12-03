@@ -6694,6 +6694,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
                 'added' => 'Nuevo',
                 'changed' => 'Cambiado',
                 'same' => 'Igual',
+                'unknown' => 'Los valores enviados antes no se conservan',
             ],
             'kind' => [
                 'created' => 'Se crea uno nuevo',

@@ -6694,6 +6694,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
                 'added' => 'Neu',
                 'changed' => 'Geändert',
                 'same' => 'Gleich',
+                'unknown' => 'Die zuvor gesendeten Werte werden nicht aufbewahrt',
             ],
             'kind' => [
                 'created' => 'Wird neu angelegt',

@@ -135,10 +135,12 @@ class SyncExport
             $columns[strval($pair['remote'] ?? '')] = strval($pair['column'] ?? '');
         }
         $before = isset($link) && is_array($link->export_values) ? $link->export_values : null;
+        // sent before, its values not kept (past their days, or 0 days): not known, not "new"
+        $sent = isset($link) && isset($link->exported_at);
         $rows = [];
         foreach ($shown as $field => $after) {
             $old = is_null($before) ? null : (array_key_exists($field, $before) ? strval($before[$field]) : null);
-            $state = is_null($before) || is_null($old) ? 'added' : ($old === $after ? 'same' : 'changed');
+            $state = is_null($before) ? ($sent ? 'unknown' : 'added') : (is_null($old) ? 'added' : ($old === $after ? 'same' : 'changed'));
             $rows[] = ['field' => strval($field), 'column' => $columns[$field] ?? '', 'before' => $old, 'after' => $after, 'state' => $state];
         }
         return $rows;
@@ -219,10 +221,15 @@ class SyncExport
             // the fields in the log of the run: added and changed ones with their values (masked)
             $changed = array_values(array_filter($result->changes, fn ($row) => $row['state'] !== 'same'));
             if (count($changed) > 0 && $result->kind !== SyncExportResult::UNCHANGED) {
-                $lines = array_map(function ($row) {
-                    return $row['field'] . ': ' . ($row['before'] ?? '-') . ' -> ' . $row['after'];
-                }, $changed);
-                static::note($run, $result->remoteId, strval(exmtrans('sync.export.log_fields', ['kind' => exmtrans('sync.export.kind.' . $result->kind), 'fields' => implode(' / ', $lines)])));
+                // the names of the fields on the first line; their values on the next one, kept for
+                // the days of the setting (forgetValues() cuts the note at its first line)
+                $message = strval(exmtrans('sync.export.log_fields', ['kind' => exmtrans('sync.export.kind.' . $result->kind), 'fields' => implode(' / ', array_column($changed, 'field'))]));
+                if (static::valuesDays() > 0) {
+                    $message .= static::VALUES_LINE . implode(' / ', array_map(function ($row) {
+                        return $row['field'] . ': ' . ($row['before'] ?? '-') . ' -> ' . $row['after'];
+                    }, $changed));
+                }
+                static::note($run, $result->remoteId, $message);
             }
             $run->status = SyncRun::STATUS_SUCCEEDED;
             $run->finished_at = Carbon::now();
@@ -252,10 +259,49 @@ class SyncExport
         // http(s) only: a link of the service is shown as a link (SyncUrls)
         $link->remote_url = SyncUrls::safe($result->url) ?? SyncUrls::safe($link->remote_url);
         $link->export_hash = $hash;
-        $link->export_values = $shown;
+        // the values as shown, kept for the days of the setting (0: none, the hash tells what changed)
+        $link->export_values = static::valuesDays() > 0 ? $shown : null;
         $link->exported_at = Carbon::now();
         $link->local_updated_at = Carbon::now();
         $link->save();
+    }
+
+    /** What starts the values in a note of the fields (the line after the names). */
+    public const VALUES_LINE = "\n";
+
+    /**
+     * The days the values sent are kept (config exment.sync_export_values_days; 0: none).
+     */
+    public static function valuesDays(): int
+    {
+        return max(0, intval(config('exment.sync_export_values_days', 30)));
+    }
+
+    /**
+     * Remove the values sent older than the days of the setting: from the links (the hash stays)
+     * and from the notes of the runs (their first line, the names of the fields, stays). With 0
+     * days, all of them. Run with the data sync (every few minutes while it is used).
+     *
+     * @return array{links: int, notes: int}
+     */
+    public static function forgetValues(?Carbon $now = null): array
+    {
+        $before = ($now ?? Carbon::now())->copy()->subDays(static::valuesDays());
+        $links = SyncLink::query()->whereNotNull('export_values')
+            ->where(function ($query) use ($before) {
+                $query->whereNull('exported_at')->orWhere('exported_at', '<', $before);
+            })->update(['export_values' => null]);
+        $notes = 0;
+        SyncRunError::query()->where('created_at', '<', $before)->where('message', 'like', '%' . static::VALUES_LINE . '%')
+            ->orderBy('id')->chunkById(500, function ($rows) use (&$notes) {
+                foreach ($rows as $row) {
+                    /** @var SyncRunError $row */
+                    $row->message = strstr(strval($row->message), static::VALUES_LINE, true) ?: strval($row->message);
+                    $row->save();
+                    $notes++;
+                }
+            });
+        return ['links' => intval($links), 'notes' => $notes];
     }
 
     protected static function note(SyncRun $run, ?string $remoteId, string $message): void

@@ -6722,6 +6722,7 @@ If it was not you, change your password and tell the administrators.",
                 'added' => 'New',
                 'changed' => 'Changed',
                 'same' => 'Same',
+                'unknown' => 'The values sent before are not kept',
             ],
             'kind' => [
                 'created' => 'Creates a new one',
