@@ -18,6 +18,8 @@ namespace Exceedone\Exment\Model;
  * @property string|null $rendition_status
  * @property int|null $created_user_id
  * @property \Carbon\Carbon|null $created_at
+ * @property bool $keep never removed by the thinning of the versions (ISS02982)
+ * @property \Carbon\Carbon|string|null $trashed_at put in the trash by the thinning (ISS02982)
  * @property FileNode|null $node
  */
 class FileNodeVersion extends ModelBase
@@ -34,6 +36,7 @@ class FileNodeVersion extends ModelBase
         'created_user_id' => 'integer',
         'size' => 'integer',
         'version_no' => 'integer',
+        'keep' => 'boolean',
     ];
 
     /**

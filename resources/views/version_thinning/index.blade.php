@@ -43,6 +43,9 @@
     <div class="box-body">
         @if(isset($preview))
             <p data-preview-versions="{{ $preview['versions'] }}">{{ exmtrans('version_thinning.preview_result', ['versions' => $preview['versions'], 'documents' => $preview['documents'], 'size' => bytesToHuman($preview['bytes']), 'nights' => $preview['nights']]) }}@if($preview['estimated']) {{ exmtrans('version_thinning.estimated') }}@endif</p>
+            @if(($preview['file_versions'] ?? 0) > 0)
+            <p data-preview-file-versions="{{ $preview['file_versions'] }}">{{ exmtrans('version_thinning.preview_files', ['versions' => $preview['file_versions'], 'files' => $preview['files'], 'size' => bytesToHuman($preview['file_bytes'])]) }}</p>
+            @endif
         @else
             <p class="help-block">{{ exmtrans('version_thinning.preview_help') }}</p>
         @endif
@@ -57,9 +60,9 @@
 <div class="box box-default" id="version-thinning-trash">
     <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('version_thinning.trash') }}</h3></div>
     <div class="box-body">
-        <p data-trash-count="{{ $trash['count'] }}">{{ exmtrans('version_thinning.trash_count', ['count' => $trash['count']]) }}@if(isset($trash['next_purge'])) {{ exmtrans('version_thinning.next_purge', ['date' => $trash['next_purge']]) }}@endif</p>
-        @if($trash['count'] > 0)
-        <form method="post" action="{{ $url }}/restore" data-exment-confirm="{{ exmtrans('version_thinning.restore_confirm', ['count' => $trash['count']]) }}">
+        <p data-trash-count="{{ $trash['count'] }}" data-trash-file-count="{{ $trash['file_count'] }}">{{ exmtrans('version_thinning.trash_count', ['count' => $trash['count']]) }}@if($trash['file_count'] > 0) {{ exmtrans('version_thinning.trash_files', ['count' => $trash['file_count']]) }}@endif @if(isset($trash['next_purge'])) {{ exmtrans('version_thinning.next_purge', ['date' => $trash['next_purge']]) }}@endif</p>
+        @if($trash['count'] + $trash['file_count'] > 0)
+        <form method="post" action="{{ $url }}/restore" data-exment-confirm="{{ exmtrans('version_thinning.restore_confirm', ['count' => $trash['count'] + $trash['file_count']]) }}">
             <input type="hidden" name="_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-default btn-sm"><i class="fa fa-undo"></i> {{ exmtrans('version_thinning.restore') }}</button>
         </form>
@@ -81,8 +84,8 @@
                 <tr>
                     <td>{{ \Exceedone\Exment\Services\UserTimezone::display(strval($row['at'] ?? '')) }}</td>
                     <td>{{ ($row['mode'] ?? '') === 'restore' ? exmtrans('version_thinning.restored', ['count' => intval($row['restored'] ?? 0)]) : exmtrans('version_thinning.modes.' . (in_array($row['mode'] ?? null, \Exceedone\Exment\Services\VersionThinning::MODES, true) ? $row['mode'] : 'auto')) }}</td>
-                    <td>{{ intval($row['trashed'] ?? 0) }} ({{ bytesToHuman(intval($row['bytes'] ?? 0)) }})</td>
-                    <td>{{ intval($row['purged'] ?? 0) }}</td>
+                    <td>{{ intval($row['trashed'] ?? 0) + intval($row['file_trashed'] ?? 0) }} ({{ bytesToHuman(intval($row['bytes'] ?? 0) + intval($row['file_bytes'] ?? 0)) }})</td>
+                    <td>{{ intval($row['purged'] ?? 0) + intval($row['file_purged'] ?? 0) }}</td>
                     <td>{{ isset($row['by']) ? (isset($user) ? $user->getLabel() : '#' . intval($row['by'])) : exmtrans('version_thinning.night') }}</td>
                 </tr>
             @endforeach
