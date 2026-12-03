@@ -101,8 +101,15 @@ class ListOrderTest extends FeatureTestBase
         $this->get(admin_url('data/' . $table->table_name) . '?' . http_build_query(['_sort' => ['column' => 'created_at', 'type' => -1]]), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
         $this->assertNotEmpty($sqls);
         $sql = str_replace('`', '', $sqls[0]);
-        $this->assertStringContainsString('order by created_at desc, ' . $db . '.id asc', $sql);
-        $this->assertStringNotContainsString($db . '.id desc', $sql);
+        // the id in the direction of the sort: MySQL can then read an index of the column backwards
+        $this->assertStringContainsString('order by created_at desc, ' . $db . '.id desc', $sql);
+        $this->assertStringNotContainsString($db . '.id asc', $sql);
+
+        // ascending: the id ascending
+        $sqls = [];
+        $this->get(admin_url('data/' . $table->table_name) . '?' . http_build_query(['_sort' => ['column' => 'created_at', 'type' => 1]]), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
+        $this->assertNotEmpty($sqls);
+        $this->assertStringContainsString('order by created_at asc, ' . $db . '.id asc', str_replace('`', '', $sqls[0]));
     }
 
     public function testTheSettingIsOnThePageOfTheSystem(): void
