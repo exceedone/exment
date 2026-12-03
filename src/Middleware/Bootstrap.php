@@ -131,7 +131,7 @@ class Bootstrap
             }
             // its stylesheets (theme.json "css"), after the variables
             foreach (\Exceedone\Exment\Services\Site\Theme::cssUrls() as $themeCssUrl) {
-                Ad::css([$themeCssUrl], false);
+                Ad::css($themeCssUrl, false);
             }
         }
 
