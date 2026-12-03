@@ -219,13 +219,19 @@ class VersionThinning
         if (!static::folderPoliciesReady()) {
             return null;
         }
-        $current = $node->isFolder() ? $node : $node->parent;
+        // by the id first: a folder already known is not read again (a file of a known folder costs
+        // no query at all)
+        $id = $node->isFolder() ? intval($node->id) : intval($node->parent_id);
+        $current = $node->isFolder() ? $node : null;
         $seen = [];
         $found = null;
-        for ($i = 0; $i < 64 && isset($current); $i++) {
-            $id = intval($current->id);
+        for ($i = 0; $i < 64 && $id > 0; $i++) {
             if (is_array($known) && array_key_exists($id, $known)) {
                 $found = $known[$id];
+                break;
+            }
+            $current = (isset($current) && intval($current->id) === $id) ? $current : FileNode::query()->find($id);
+            if (!isset($current)) {
                 break;
             }
             $seen[] = $id;
@@ -233,7 +239,8 @@ class VersionThinning
             if (!is_null($found)) {
                 break;
             }
-            $current = $current->parent;
+            $id = intval($current->parent_id);
+            $current = null;
         }
         if (is_array($known)) {
             foreach ($seen as $id) {
