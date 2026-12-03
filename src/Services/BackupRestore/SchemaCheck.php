@@ -125,6 +125,71 @@ class SchemaCheck
     }
 
     /**
+     * Before migrate, after a restore: the migrations of the application, not of Exment (the
+     * default ones of the Laravel skeleton: users, cache, jobs...), not recorded as run while the
+     * tables they make are there already. A backup of an older Exment (v6) has its own record of
+     * those tables under other names (2014_10_12_000000_create_users_table), so `migrate` would
+     * stop at "Base table or view already exists" (0001_01_01_000000_create_users_table).
+     *
+     * - all its tables there: recorded as run (what it makes is there);
+     * - only empty tables in its way: they are dropped, and the migration makes them again (the
+     *   "users" of Laravel is not used by Exment, and is empty);
+     * - a table with rows in its way: nothing is done, and the table is told (a person decides).
+     *
+     * @return array{recorded: array<int, string>, dropped: array<int, string>, conflicts: array<string, array<int, string>>}
+     */
+    public static function settleAppMigrations(): array
+    {
+        $out = ['recorded' => [], 'dropped' => [], 'conflicts' => []];
+        if (!\Schema::hasTable('migrations')) {
+            return $out;
+        }
+        $ran = array_flip(\DB::table('migrations')->pluck('migration')->map(fn ($m) => strval($m))->all());
+        $existing = array_flip(array_map('strtolower', \Schema::getTableListing()));
+        $package = rtrim(str_replace('\\', '/', strval(realpath(path_join(exment_package_path(), 'database', 'migrations')))), '/');
+        $batch = intval(\DB::table('migrations')->max('batch')) + 1;
+        foreach (static::appMigrationFiles() as $name => $file) {
+            if (isset($ran[$name]) || str_starts_with(str_replace('\\', '/', strval(realpath($file))), $package . '/')) {
+                continue;
+            }
+            $up = static::upBody(strval(\File::get($file)));
+            $made = array_values(array_unique(static::namesIn('/(?:Schema::|->)create\(\s*(?:[\'"]([A-Za-z0-9_]+)[\'"]|SystemTableName::([A-Za-z0-9_]+))/', $up)));
+            $there = array_values(array_filter($made, fn ($t) => isset($existing[$t])));
+            if (count($there) === 0) {
+                continue;
+            }
+            if (count($there) === count($made)) {
+                \DB::table('migrations')->insert(['migration' => $name, 'batch' => $batch]);
+                $out['recorded'][] = $name;
+                continue;
+            }
+            $full = array_values(array_filter($there, fn ($t) => \DB::table($t)->limit(1)->count() > 0));
+            if (count($full) > 0) {
+                $out['conflicts'][$name] = $full;
+                continue;
+            }
+            foreach ($there as $table) {
+                \Schema::dropIfExists($table);
+                $out['dropped'][] = $table;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The migration files `migrate` runs: the folder of the application and the paths registered
+     * (packages), name => file.
+     *
+     * @return array<string, string>
+     */
+    protected static function appMigrationFiles(): array
+    {
+        $migrator = app('migrator');
+        $paths = array_merge([database_path('migrations')], $migrator->paths());
+        return $migrator->getMigrationFiles($paths);
+    }
+
+    /**
      * The text of up() (else the whole file).
      */
     protected static function upBody(string $source): string

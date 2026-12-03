@@ -1609,6 +1609,7 @@ return [
             'restore_app_key_differs' => 'APP_KEY 与生成备份的站点不同。用 APP_KEY 加密的值（两步验证的密钥、SSO 和 LDAP 的机密、密码列、共享链接等）无法读取。请在 .env 中设置该站点的 APP_KEY。',
             'restore_definition_incomplete' => '此备份不完整：其表定义没有到结尾。未定义的表已保留，其数据已原样载入这些表。请检查数据。',
             'restore_tables_missing' => '恢复后缺少 Exment 的表（:tables）。请不要直接使用站点：执行 php artisan migrate 并查看日志。',
+            'restore_app_migration_conflict' => '恢复后的数据库中已存在带有数据的表（:tables），这些表由尚未执行的迁移（:migrations）创建。请检查数据，然后将这些迁移记录为已执行，或修正表后执行 php artisan migrate。',
             'restore_definition_cut' => '此备份不完整：其表定义没有到结尾，且 :table 的数据与数据库中现有的表不符（表不存在，或列不同）。',
             'restore_converted' => '已将备份转换为适合此版本（:count 处）。转换的内容记录在本次运行的日志中（可以下载）。',
             'edit_filename_confirm' => '编辑文件名',

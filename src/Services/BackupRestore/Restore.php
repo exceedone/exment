@@ -199,7 +199,10 @@ class Restore
             System::clearCache();
             $progress->advance(1);
 
-            if (!$this->migrateToCurrentSchema()) {
+            if (!$this->settleAppMigrations($progress)) {
+                // a table with rows in the way of a migration of the application: a person decides
+                $result = -1;
+            } elseif (!$this->migrateToCurrentSchema()) {
                 $progress->error('migrate failed after the database was restored: the schema is still at the version of the backup');
                 $result = -1;
             } elseif (!$this->checkTables($progress)) {
@@ -425,6 +428,32 @@ class Restore
             ]);
             return false;
         }
+    }
+
+    /**
+     * Before migrate: the migrations of the application (the default ones of the Laravel skeleton)
+     * whose tables the backup of an older Exment has under other records (SchemaCheck). In the log;
+     * false when a table with rows is in the way.
+     */
+    protected function settleAppMigrations(RunProgress $progress): bool
+    {
+        try {
+            $settled = SchemaCheck::settleAppMigrations();
+        } catch (\Throwable $e) {
+            $progress->error('the migrations of the application could not be checked: ' . $e->getMessage());
+            return false;
+        }
+        if (count($settled['recorded']) > 0 || count($settled['dropped']) > 0) {
+            $progress->info('migrations of the application whose tables the backup has: recorded as run, or their empty tables made again', $settled);
+            $this->conversions++;
+        }
+        if (count($settled['conflicts']) > 0) {
+            $tables = implode(', ', array_unique(array_merge(...array_values($settled['conflicts']))));
+            $progress->error(strval(exmtrans('backup.message.restore_app_migration_conflict', ['tables' => $tables, 'migrations' => implode(', ', array_keys($settled['conflicts']))])));
+            \Log::error('Restore: migrations of the application in the way of tables with rows.', $settled['conflicts']);
+            return false;
+        }
+        return true;
     }
 
     /**
