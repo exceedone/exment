@@ -2426,7 +2426,7 @@ IPアドレス: :ip
             'margin_top' => 'Margin top',
             'column_per_page' => 'Column per page',
             'row_per_page' => 'Row per page',
-            'column_spacing' => 'Columnn spacing',
+            'column_spacing' => 'Column spacing',
             'row_spacing' => 'Row spacing',
             'form_after_read' => '二次元バーコード読込後のフォーム',
             'action_after_read' => 'データ登録後のアクション',
