@@ -7732,6 +7732,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'preview_help' => 'See first how many versions and how much space the policy would remove. Nothing is changed.',
         'preview_button' => 'Preview',
         'preview_result' => ':versions versions of :documents files, about :size, would go (:nights nights).',
+        'creator_unknown' => 'Unknown',
         'preview_none' => 'No version would be removed.',
         'estimated' => '(many: estimated from the sizes of a part)',
         'preview_files' => 'On the file server, :versions versions of :files files, :size, would go.',

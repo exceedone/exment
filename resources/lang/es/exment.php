@@ -7703,6 +7703,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'preview_help' => 'Muestra antes cuántas versiones y cuánto espacio eliminaría la política. No se cambia nada.',
         'preview_button' => 'Vista previa',
         'preview_result' => 'Se eliminarían :versions versiones de :documents archivos, unos :size (:nights noches).',
+        'creator_unknown' => 'Desconocido',
         'preview_none' => 'No se eliminaría ninguna versión.',
         'estimated' => '(muchas: estimado a partir del tamaño de una parte)',
         'preview_files' => 'En el servidor de archivos se eliminarían :versions versiones de :files archivos, :size.',

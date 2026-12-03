@@ -7703,6 +7703,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'preview_help' => 'Zeigt vorab, wie viele Versionen und wie viel Speicher die Richtlinie entfernen würde. Es wird nichts geändert.',
         'preview_button' => 'Vorschau',
         'preview_result' => ':versions Versionen von :documents Dateien, etwa :size, würden entfernt (:nights Nächte).',
+        'creator_unknown' => 'Unbekannt',
         'preview_none' => 'Es würde keine Version entfernt.',
         'estimated' => '(viele: aus den Größen eines Teils geschätzt)',
         'preview_files' => 'Auf dem Dateiserver würden :versions Versionen von :files Dateien, :size, entfernt.',

@@ -7731,6 +7731,7 @@ ${document_summary}
         'preview_help' => '今のポリシーで、何版・どれだけの容量が減るかを先に見ます。何も変えません。',
         'preview_button' => '試す',
         'preview_result' => ':documents 個のファイルの :versions 版、約 :size が減ります（1 晩 :nights 回ぶん）。',
+        'creator_unknown' => '不明',
         'preview_none' => '減る版はありません。',
         'estimated' => '（多いので、一部の大きさから見積もりました）',
         'preview_files' => 'ファイル共有では、:files 個のファイルの :versions 版、:size が減ります。',

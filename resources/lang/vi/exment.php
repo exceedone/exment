@@ -7703,6 +7703,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'preview_help' => 'Xem trước chính sách hiện tại sẽ giảm bao nhiêu phiên bản và dung lượng. Không thay đổi gì.',
         'preview_button' => 'Xem trước',
         'preview_result' => 'Sẽ giảm :versions phiên bản của :documents tệp, khoảng :size (:nights đêm).',
+        'creator_unknown' => 'Không rõ',
         'preview_none' => 'Không có phiên bản nào bị giảm.',
         'estimated' => '(nhiều nên ước tính từ kích thước của một phần)',
         'preview_files' => 'Trên chia sẻ tệp sẽ giảm :versions phiên bản của :files tệp, :size.',

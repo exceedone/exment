@@ -7703,6 +7703,7 @@ ${document_summary}
         'preview_help' => '지금 정책으로 몇 버전, 얼마의 용량이 줄어드는지 먼저 봅니다. 아무것도 바꾸지 않습니다.',
         'preview_button' => '미리 보기',
         'preview_result' => ':documents 개 파일의 :versions 버전, 약 :size가 줄어듭니다(:nights 밤).',
+        'creator_unknown' => '알 수 없음',
         'preview_none' => '줄어드는 버전이 없습니다.',
         'estimated' => '(많아서 일부의 크기로 추정했습니다)',
         'preview_files' => '파일 공유에서는 :files 개 파일의 :versions 버전, :size가 줄어듭니다.',

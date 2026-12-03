@@ -7703,6 +7703,7 @@ ${document_summary}
         'preview_help' => '先查看当前策略会减少多少版本和容量。不做任何更改。',
         'preview_button' => '预览',
         'preview_result' => '将减少 :documents 个文件的 :versions 个版本，约 :size（:nights 晚）。',
+        'creator_unknown' => '未知',
         'preview_none' => '没有会减少的版本。',
         'estimated' => '（数量多，按部分文件的大小估算）',
         'preview_files' => '文件共享中将减少 :files 个文件的 :versions 个版本，:size。',
