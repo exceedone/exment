@@ -244,7 +244,6 @@ class SiteThemeTest extends FeatureTestBase
         $this->assertNull(Theme::assetFile('testassets', '../theme.json'));
 
         // the stylesheet is put on the login page, after the variables
-        \Request::server('REQUEST_URI');
         $this->assertCount(1, $this->cssOnLogin());
     }
 
