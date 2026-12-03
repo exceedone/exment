@@ -5561,6 +5561,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'ai' => 'Funktionen, die Daten an eine KI geben oder eine KI Daten lesen und schreiben lassen.',
             'plugin' => 'Die Plugins und ihre Funktionen.',
         ],
+        'categories_note' => 'Die Auswahl aller Reiter wird zusammen gespeichert. Die Suche oben sucht in den Funktionen aller Reiter.',
+        'manual_link' => 'Handbuch: Funktionsverwaltung',
         'plugin_header' => 'Plugins',
         'plugin_help' => 'Ein Plugin wird in seinen Plugin-Einstellungen aktiviert oder deaktiviert. „Wer darf es nutzen“ entspricht der Plugin-Berechtigung „Zugriff“ der Rollengruppen; eine Änderung hier ändert auch diese Berechtigung.',
         'role_group_link' => 'Rollengruppen',

@@ -5561,6 +5561,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'ai' => 'Các chức năng đưa dữ liệu cho AI hoặc cho AI đọc và ghi dữ liệu.',
             'plugin' => 'Các plugin và chức năng của chúng.',
         ],
+        'categories_note' => 'Lựa chọn ở mọi tab được lưu cùng nhau. Ô tìm kiếm phía trên tìm trong chức năng của mọi tab.',
+        'manual_link' => 'Hướng dẫn: Quản lý chức năng',
         'plugin_header' => 'Plugin',
         'plugin_help' => 'Việc bật/tắt plugin được thay đổi trong cài đặt plugin. "Người được sử dụng" chính là quyền "Sử dụng/Truy cập" plugin của nhóm vai trò; thay đổi tại đây cũng sẽ thay đổi quyền đó.',
         'role_group_link' => 'Nhóm vai trò',

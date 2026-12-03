@@ -62,7 +62,7 @@
 <form method="post" action="{{ $action }}" class="exm-feature" id="exm-feature-form">
     {{ csrf_field() }}
     <div class="callout callout-info">
-        <p>{{ exmtrans('feature.help') }}</p>
+        <p>{{ exmtrans('feature.help') }} <a href="{{ getManualUrl('feature') }}" target="_blank" rel="noopener">{{ exmtrans('feature.manual_link') }} <i class="fa fa-external-link"></i></a></p>
         <p>{{ exmtrans('feature.other_settings') }} <a href="{{ $system_url }}">{{ exmtrans('feature.system_link') }}</a></p>
     </div>
     @if ($read_only)
@@ -107,7 +107,7 @@
         <div class="box card" role="tabpanel" id="exm-feature-pane-{{ $exmCategory }}" aria-labelledby="exm-feature-tab-{{ $exmCategory }}" data-feature-pane="{{ $exmCategory }}" @if (array_key_first($exmFeatureTabs) !== $exmCategory) hidden @endif>
             <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('feature.categories.' . $exmCategory) }}</h3></div>
             <div class="box-body table-responsive">
-                <p class="help-block">{{ exmtrans('feature.categories_help.' . $exmCategory) }}</p>
+                <p class="help-block">{{ exmtrans('feature.categories_help.' . $exmCategory) }} {{ exmtrans('feature.categories_note') }}</p>
                 <table class="table table-condensed">
                     <thead><tr>
                         <th>{{ exmtrans('feature.name') }}</th><th class="exm-feature-col" style="width:130px">{{ exmtrans('feature.status') }}</th>
