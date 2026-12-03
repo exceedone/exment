@@ -142,6 +142,20 @@ class VersionThinningFileServerTest extends FeatureTestBase
         $this->assertSame(2, FileNodeVersion::query()->where('node_id', $node->id)->count());
     }
 
+    public function testThePreviewOfOnlyTheFileServerSaysNoAttachmentLine(): void
+    {
+        VersionThinning::save(['mode' => 'count', 'count' => 1, 'batch' => 100, 'trash_days' => 30]);
+        $this->fileWithVersions(5);
+        $this->assertSame(0, VersionThinning::preview()['versions'], 'no attachment to remove in the test data');
+        // only the file server: its line, and neither "nothing to remove" nor "0 versions of 0 files"
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(admin_url('version_thinning') . '?preview=1')->assertOk()
+            ->assertSee('data-preview-file-versions="3"', false)
+            ->assertDontSee('data-preview-versions=', false)
+            ->assertDontSee(exmtrans('version_thinning.preview_none'))
+            ->assertDontSee(exmtrans('version_thinning.preview_result', ['versions' => 0, 'documents' => 0, 'size' => bytesToHuman(0), 'nights' => 0]));
+    }
+
     public function testAMarkedVersionStays(): void
     {
         VersionThinning::save(['mode' => 'count', 'count' => 1]);

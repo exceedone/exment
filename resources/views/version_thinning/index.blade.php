@@ -143,8 +143,10 @@
                     <thead><tr><th>{{ exmtrans('version_thinning.' . $title) }}</th><th style="width:120px">{{ exmtrans('version_thinning.storage_versions') }}</th><th style="width:120px">{{ exmtrans('version_thinning.storage_size') }}</th></tr></thead>
                     <tbody>
                     @foreach(array_slice($stats[$part], 0, 20) as $row)
-                        @php($storageUser = $part === 'users' && !empty($row['id']) ? getModelName(\Exceedone\Exment\Enums\SystemTableName::USER)::find($row['id']) : null)
-                        <tr><td>{{ $part === 'users' ? (isset($storageUser) ? $storageUser->getLabel() : (intval($row['id'] ?? 0) > 0 ? '#' . intval($row['id']) : exmtrans('version_thinning.creator_unknown'))) : ($row['label'] ?? '') }}</td><td>{{ intval($row['versions'] ?? 0) }}</td><td>{{ bytesToHuman(intval($row['bytes'] ?? 0)) }}</td></tr>
+                        {{-- by creator: a user in the trash still by name; none recorded, or deleted for good: "Unknown" (a number tells nobody who it was) --}}
+                        @php($storageUser = $part === 'users' && intval($row['id'] ?? 0) > 0 ? getModelName(\Exceedone\Exment\Enums\SystemTableName::USER)::withTrashed()->find($row['id']) : null)
+                        @php($storageLabel = $part === 'users' ? (isset($storageUser) ? $storageUser->getLabel() : exmtrans('version_thinning.creator_unknown')) : ($row['label'] ?? ''))
+                        <tr><td>{{ $storageLabel }}</td><td>{{ intval($row['versions'] ?? 0) }}</td><td>{{ bytesToHuman(intval($row['bytes'] ?? 0)) }}</td></tr>
                     @endforeach
                     </tbody>
                 </table>

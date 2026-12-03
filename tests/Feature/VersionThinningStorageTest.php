@@ -120,4 +120,24 @@ class VersionThinningStorageTest extends FeatureTestBase
             // the versions above have no creator: "Unknown", not "#0"
             ->assertSee(exmtrans('version_thinning.creator_unknown'))->assertDontSee('<td>#0</td>', false);
     }
+
+    public function testADeletedCreatorIsByNameInTheTrashAndUnknownWhenGone(): void
+    {
+        // a user in the trash: still by name
+        $user = CustomTable::getEloquent(SystemTableName::USER)->getValueModel();
+        $user->setValue(['user_code' => 'vts' . uniqid(), 'user_name' => 'VT Trashed User', 'email' => 'vts' . uniqid() . '@test.com.test']);
+        $user->save();
+        $this->attachment(TestDefine::TESTDATA_TABLE_NAME_EDIT, [100, 200], intval($user->id));
+        $user->delete();
+        // a user deleted for good (no row any more): "Unknown", not the number
+        $gone = intval(CustomTable::getEloquent(SystemTableName::USER)->getValueModel()->query()->withTrashed()->max('id')) + 1000;
+        $this->attachment(TestDefine::TESTDATA_TABLE_NAME_EDIT, [300, 400], $gone);
+
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->post(admin_url('version_thinning/stats'))->assertRedirect();
+        $this->get(admin_url('version_thinning'))->assertOk()
+            ->assertSee('VT Trashed User')
+            ->assertSee(exmtrans('version_thinning.creator_unknown'))
+            ->assertDontSee('<td>#' . $gone . '</td>', false);
+    }
 }
