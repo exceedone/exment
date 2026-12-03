@@ -4,6 +4,10 @@
     $texts = [
         'no_token' => exmtrans('backup.run.screen.restoring_no_token'),
         'signin_again' => exmtrans('backup.run.screen.signin_again'),
+        // joined here: a JSON string (a line break inside a quoted string of the script would stop it)
+        'done' => exmtrans('backup.run.screen.restoring_done'),
+        'done_warning' => exmtrans('backup.run.screen.restoring_done_warning'),
+        'key_warning' => exmtrans('backup.run.screen.key_warning') . "\n" . exmtrans('backup.run.screen.key_warning_more'),
         'statuses' => collect(\Exceedone\Exment\Model\BackupRun::STATUSES)->mapWithKeys(fn ($status) => [$status => exmtrans("backup.run.statuses.{$status}")])->all(),
         'reasons' => [
             'warning' => exmtrans('backup.run.screen.reasons.warning'),
@@ -28,16 +32,18 @@
         .bar.done span { background: #00a65a; }
         .bar.bad span { background: #dd4b39; }
         p { line-height: 1.7; margin: 12px 0 0; }
+        #warning { white-space: pre-line; padding: 12px 14px; border: 1px solid #f39c12; border-left-width: 4px; background: #fff8e6; color: #7a4d00; font-weight: 600; }
         a { color: #3c8dbc; }
         @media (max-width: 680px) { main { margin: 6vh 16px 0; } }
     </style>
 </head>
 <body>
     <main role="status" aria-live="polite">
-        <h1>{{ exmtrans('backup.run.screen.restoring_title') }}</h1>
+        <h1 id="title">{{ exmtrans('backup.run.screen.restoring_title') }}</h1>
         <div class="bar" id="bar"><span id="bar-value" style="width: {{ $progress }}%;">{{ $progress }}%</span></div>
         <p id="stage">{{ $stageLabel }}</p>
         <p id="message">{{ exmtrans('backup.run.screen.restoring_text') }}</p>
+        <p id="warning" role="alert" hidden></p>
         <p id="login" hidden><a href="{{ $loginUrl }}">{{ exmtrans('backup.run.screen.signin') }}</a></p>
     </main>
     <script>
@@ -65,12 +71,24 @@
         function end(run) {
             try { window.sessionStorage.removeItem(key); } catch (e) {}
             var ok = !run || run.status === 'succeeded' || run.status === 'warning';
+            // over: the heading says so (with a warning: that there is one)
+            if (run && (run.status === 'succeeded' || run.status === 'warning')) {
+                var title = run.status === 'warning' ? texts.done_warning : texts.done;
+                document.getElementById('title').textContent = title;
+                document.title = title;
+            }
             var percent = run ? Math.max(0, Math.min(100, parseInt(run.progress, 10) || 0)) : 100;
             value.style.width = percent + '%';
             value.textContent = percent + '%';
             bar.className = 'bar ' + (ok ? 'done' : 'bad');
             stage.textContent = run && texts.statuses[run.status] ? texts.statuses[run.status] : '';
             message.textContent = (run && texts.reasons[run.status]) || texts.signin_again;
+            // finished with a warning: what it is, plainly (some values may not be read)
+            var warning = document.getElementById('warning');
+            if (run && run.key_warning) {
+                warning.textContent = texts.key_warning;
+                warning.hidden = false;
+            }
             login.hidden = false;
         }
         if (!token) {

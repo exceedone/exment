@@ -531,9 +531,14 @@ class Dashboard extends ModelBase implements Interfaces\TemplateImporterInterfac
     // @phpstan-ignore-next-line
     protected static function showableDashboards($query)
     {
-        $query->where('dashboard_type', DashboardType::SYSTEM);
-
         $user = \Exment::user();
+        // a guest sees only the dashboards shared with them, not the system ones (ISS02980)
+        if (\Exceedone\Exment\Services\Guest\GuestPolicy::is($user)) {
+            $query->whereRaw('1 = 0');
+        } else {
+            $query->where('dashboard_type', DashboardType::SYSTEM);
+        }
+
         if (!isset($user)) {
             return;
         }

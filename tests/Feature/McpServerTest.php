@@ -329,6 +329,10 @@ class McpServerTest extends ApiTestBase
         $this->tool($key, 'list_tables', ['padding' => str_repeat('x', 10000)]);
         $log = OperationLog::where('method', 'MCP')->where('path', 'mcp/list_tables')->orderByDesc('id')->firstOrFail();
         $this->assertLessThan(McpServer::MAX_LOG_INPUT + 200, strlen((string)$log->input));
+        // the row of the call is marked as come through the MCP server
+        if (\Exceedone\Exment\Services\AiVia::tableHasColumn($log->getTable())) {
+            $this->assertSame(\Exceedone\Exment\Services\AiVia::MCP, $log->via);
+        }
     }
 
     /**

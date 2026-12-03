@@ -251,6 +251,8 @@ class DefaultShow extends ShowBase
 
                         // the documents of the active layouts of the table (forms without templates)
                         $tools->append(new Tools\DocumentLayoutButton($this->custom_value, \Exceedone\Exment\Services\Document\DocumentIssues::buttonsOf($this->custom_value)));
+                        // the export of the data sync: "Send to ..." (system administrators, while it is on)
+                        $tools->append(new Tools\SyncExportButton($this->custom_value));
 
                         foreach ($copyButtons as $copyButton) {
                             $b = new Tools\CopyMenuButton($copyButton, $this->custom_table, $this->custom_value->id);

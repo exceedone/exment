@@ -194,6 +194,8 @@ class LogCatalog
                                 });
                             }
                             $deleted += LoginLog::query()->whereIn('id', $ids)->delete();
+                            // the chain goes on from here (ISS00150)
+                            LogChain::cut('login_logs', intval(max($ids)));
                         }
                     } while (count($ids) === 1000);
                     return $deleted;
@@ -237,6 +239,8 @@ class LogCatalog
                                 });
                             }
                             $deleted += PermissionChangeLog::query()->whereIn('id', $ids)->delete();
+                            // the chain goes on from here (ISS00150)
+                            LogChain::cut('permission_change_logs', intval(max($ids)));
                         }
                     } while (count($ids) === 1000);
                     return $deleted;
@@ -288,6 +292,8 @@ class LogCatalog
                                 });
                             }
                             $deleted += DataAccessLog::query()->whereIn('id', $ids)->delete();
+                            // the chain goes on from here (ISS00150)
+                            LogChain::cut('data_access_logs', intval(max($ids)));
                         }
                     } while (count($ids) === 1000);
                     return $deleted;
@@ -313,8 +319,63 @@ class LogCatalog
                     return DataAccessLog::tableExists() ? DataAccessDaily::query()->count() : 0;
                 },
             ],
+            // the alerts of the logs (LogAlerts), kept a year at first. The cuts of the tamper
+            // detection (log_chain_cuts) are not a log kind: never deleted
+            'log_alerts' => [
+                'label' => 'exment::exment.log_management.types.log_alerts',
+                'location' => 'database',
+                'size' => function () {
+                    return LogSize::logTable('log_alerts');
+                },
+                'retention' => function () {
+                    return static::days(System::log_retention_log_alerts(), LogAlerts::DEFAULT_DAYS);
+                },
+                'prune' => function (Carbon $before) {
+                    return LogConnection::schema()->hasTable('log_alerts') ? \Exceedone\Exment\Model\LogAlert::query()->where('created_at', '<', $before)->delete() : 0;
+                },
+                'count' => function () {
+                    return LogConnection::schema()->hasTable('log_alerts') ? \Exceedone\Exment\Model\LogAlert::query()->count() : 0;
+                },
+            ],
             // the files of the application log, one a day (laravel-YYYY-MM-DD.log of Laravel's
             // daily channel). A single laravel.log is not deleted: it is the one being written
+            // the system performance log (the table system_logs, ISS00155): kept until deleted unless
+            // its days are set (as before); the old rows are deleted each night with the other logs
+            'performance_log' => [
+                'archive' => function () {
+                    return false;
+                },
+                'compress' => function () {
+                    return false;
+                },
+                'label' => 'exment::exment.log_management.types.performance_log',
+                'location' => 'database',
+                'size' => function () {
+                    $table = static::performanceLogTable();
+                    return isset($table) ? LogSize::logTable($table) : null;
+                },
+                'retention' => function () {
+                    $days = intval(System::log_retention_performance_log());
+                    return $days > 0 ? $days : null;
+                },
+                'prune' => function (Carbon $before) {
+                    $table = static::performanceLogTable();
+                    if (!isset($table)) {
+                        return 0;
+                    }
+                    $deleted = 0;
+                    do {
+                        // the rows themselves (also the ones in the trash): a log, not data of a person
+                        $count = \DB::table($table)->where('created_at', '<', $before)->orderBy('id')->limit(1000)->delete();
+                        $deleted += $count;
+                    } while ($count === 1000);
+                    return $deleted;
+                },
+                'count' => function () {
+                    $table = static::performanceLogTable();
+                    return isset($table) ? intval(\DB::table($table)->count()) : 0;
+                },
+            ],
             'app_log' => [
                 'archive' => function () {
                     return LogArchiver::enabled();
@@ -457,6 +518,24 @@ class LogCatalog
             }
         }
         return $files;
+    }
+
+    /**
+     * The database table of the system performance log, or null when the site has none (it is made
+     * when the log is turned on).
+     */
+    public static function performanceLogTable(): ?string
+    {
+        try {
+            $custom = \Exceedone\Exment\Model\CustomTable::getEloquent(\Exceedone\Exment\Enums\SystemTableName::SYSTEM_LOGS);
+            if (!isset($custom)) {
+                return null;
+            }
+            $table = getDBTableName($custom);
+            return \Schema::hasTable($table) ? $table : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**
