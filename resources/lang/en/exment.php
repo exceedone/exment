@@ -1656,6 +1656,7 @@ return [
             'restore_app_key_differs' => 'The APP_KEY is not the one of the site the backup was taken on. Values encrypted with APP_KEY (the keys of the 2-step verification, the secrets of SSO and LDAP, the password columns, the shared links...) cannot be read. Set the APP_KEY of that site in .env.',
             'restore_definition_incomplete' => 'This backup is cut short: its table definition does not reach the end. The tables it does not define were kept, and their data was loaded into them as they are. Check the data.',
             'restore_tables_missing' => 'After the restore, tables of Exment are missing (:tables). Do not use the site as it is: run php artisan migrate and read the log.',
+            'restore_app_migration_conflict' => 'The restored database already has, with rows in them, the tables (:tables) that migrations not run yet (:migrations) make. Check the data, then either record those migrations as run, or fix the tables and run php artisan migrate.',
             'restore_definition_cut' => 'This backup is cut short: its table definition does not reach the end, and the data of :table does not fit the table in the database (the table is missing, or its columns differ).',
             'restore_converted' => 'The backup was converted to fit this version (:count changes). What was converted is in the log of this run (it can be downloaded).',
             'edit_filename_confirm' => 'Edit File Name',

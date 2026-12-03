@@ -1656,6 +1656,7 @@ return [
             'restore_app_key_differs' => 'APP_KEY がバックアップを取ったサイトのものと違います。APP_KEY で暗号にしている値（二段階認証の鍵・SSO や LDAP の秘密・パスワードの欄・共有リンクなど）が読めません。バックアップを取ったサイトの APP_KEY を .env に入れてください。',
             'restore_definition_incomplete' => 'このバックアップは途中までです（テーブルの定義が最後までありません）。定義のないテーブルは消さずに残し、そのデータをいまのテーブルにそのまま入れました。データを確かめてください。',
             'restore_tables_missing' => 'リストアのあと、Exment の表がそろっていません（:tables）。サイトをこのまま使わず、php artisan migrate を実行して、ログを確かめてください。',
+            'restore_app_migration_conflict' => 'リストアしたデータベースに、まだ流していないマイグレーション（:migrations）が作る表（:tables）が、データの入った形ですでにあります。データを確かめてから、マイグレーションを流したことにするか、表を直してから php artisan migrate を実行してください。',
             'restore_definition_cut' => 'このバックアップは途中までです（テーブルの定義が最後までありません）。:table のデータが、データベースのいまのテーブルに合いません（テーブルがないか、列が違います）。',
             'restore_converted' => 'バックアップを、この版に合わせて変換しました（:count か所）。変換したことは、この実行のログ（ダウンロードできます）に書いています。',
             'edit_filename_confirm' => 'ファイル名編集',

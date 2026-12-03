@@ -1609,6 +1609,7 @@ return [
             'restore_app_key_differs' => 'APP_KEY가 백업을 만든 사이트의 것과 다릅니다. APP_KEY로 암호화한 값(2단계 인증 키, SSO·LDAP 비밀, 비밀번호 열, 공유 링크 등)을 읽을 수 없습니다. 그 사이트의 APP_KEY를 .env에 넣어 주세요.',
             'restore_definition_incomplete' => '이 백업은 중간까지만 있습니다(테이블 정의가 끝까지 없습니다). 정의가 없는 테이블은 지우지 않고 남겼으며, 그 데이터를 현재 테이블에 그대로 넣었습니다. 데이터를 확인해 주세요.',
             'restore_tables_missing' => '복원 후 Exment 테이블이 다 갖춰지지 않았습니다(:tables). 사이트를 이대로 쓰지 말고 php artisan migrate를 실행한 뒤 로그를 확인하세요.',
+            'restore_app_migration_conflict' => '복원한 데이터베이스에, 아직 실행하지 않은 마이그레이션(:migrations)이 만드는 테이블(:tables)이 데이터가 들어 있는 상태로 이미 있습니다. 데이터를 확인한 뒤 그 마이그레이션을 실행한 것으로 기록하거나, 테이블을 고친 뒤 php artisan migrate를 실행하세요.',
             'restore_definition_cut' => '이 백업은 중간까지만 있습니다(테이블 정의가 끝까지 없습니다). :table 의 데이터가 데이터베이스의 현재 테이블과 맞지 않습니다(테이블이 없거나 열이 다릅니다).',
             'restore_converted' => '백업을 이 버전에 맞게 변환했습니다(:count곳). 변환한 내용은 이 실행의 로그(다운로드할 수 있습니다)에 있습니다.',
             'edit_filename_confirm' => '파일 이름 편집',
