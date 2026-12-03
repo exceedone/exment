@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services;
 
 use Carbon\Carbon;
+use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\DocumentVersion;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\FileNode;
@@ -330,17 +331,34 @@ class VersionThinning
      * @param array<string, mixed>|null $tablePolicies table name => policy, to count before they are saved
      * @return array<int, string>
      */
+    /**
+     * How many versions the last candidates()/fileCandidates() took by whose policy: "site",
+     * "table:<table name>" or "folder" (stage 2a: the record says which policy removed them).
+     *
+     * @var array<string, int>
+     */
+    protected static array $sources = [];
+
+    /** @param array<string, mixed>|null $policy the policy of the table or the folder, if any */
+    protected static function countSource(string $key, ?array $policy): void
+    {
+        $key = is_null($policy) ? 'site' : $key;
+        static::$sources[$key] = (static::$sources[$key] ?? 0) + 1;
+    }
+
     public static function candidates(?array $settings = null, ?int $limit = null, ?Carbon $now = null, ?array $tablePolicies = null): array
     {
         $settings = $settings ?? static::settings();
         $out = [];
+        $own = [];
         // the policy of the table of an attachment (stage 2a); $tablePolicies: to count before saving
         $policies = [];
-        $policyOf = function (?string $table) use (&$policies, $tablePolicies, $settings) {
+        $policyOf = function (?string $table) use (&$policies, &$own, $tablePolicies, $settings) {
             $table = strval($table);
             if (!array_key_exists($table, $policies)) {
                 $policy = !is_null($tablePolicies) && array_key_exists($table, $tablePolicies) ? static::normalizePolicy($tablePolicies[$table]) : static::tablePolicy($table);
                 $policies[$table] = static::effective($settings, $policy);
+                $own[$table] = $policy;
             }
             return $policies[$table];
         };
@@ -351,7 +369,8 @@ class VersionThinning
                 ->orderBy('document_id')->orderByDesc('version_no')->get(['id', 'document_id', 'file_uuid', 'created_at', 'keep']);
             $tables = static::tablesOfDocuments($chunk->all());
             foreach ($rows->groupBy('document_id') as $documentId => $versions) {
-                $effective = $policyOf($tables[intval($documentId)] ?? null);
+                $table = $tables[intval($documentId)] ?? null;
+                $effective = $policyOf($table);
                 if (is_null($effective)) {
                     continue;
                 }
@@ -359,6 +378,7 @@ class VersionThinning
                 $uuids = $versions->pluck('file_uuid', 'id');
                 foreach (static::plan($list, $effective, $now) as $id) {
                     $out[$id] = strval($uuids[$id]);
+                    static::countSource('table:' . strval($table), $own[strval($table)] ?? null);
                     if (isset($limit) && count($out) >= $limit) {
                         return $out;
                     }
@@ -415,7 +435,8 @@ class VersionThinning
                     continue;
                 }
                 // the policy of the nearest folder above (stage 2a)
-                $effective = static::effective($settings, static::folderPolicy($node));
+                $folderPolicy = static::folderPolicy($node);
+                $effective = static::effective($settings, $folderPolicy);
                 if (is_null($effective)) {
                     continue;
                 }
@@ -424,6 +445,7 @@ class VersionThinning
                 $sizes = $older->pluck('size', 'id');
                 foreach (static::plan($list, $effective, $now) as $id) {
                     $out[$id] = intval($sizes[$id]);
+                    static::countSource('folder', $folderPolicy);
                     if (isset($limit) && count($out) >= $limit) {
                         return $out;
                     }
@@ -488,6 +510,7 @@ class VersionThinning
         $now = $now ?? Carbon::now();
         $at = $now->format('Y-m-d H:i:s');
         $settings = static::settings();
+        static::$sources = [];
         $candidates = static::candidates($settings, $settings['batch'], $now);
         $bytes = static::bytes(array_values($candidates));
         foreach (array_chunk(array_keys($candidates), 500) as $ids) {
@@ -505,7 +528,8 @@ class VersionThinning
             'file_trashed' => count($fileCandidates), 'file_bytes' => intval(array_sum($fileCandidates)), 'file_purged' => $filePurged,
         ];
         if ($result['trashed'] > 0 || $purged > 0 || $result['file_trashed'] > 0 || $filePurged > 0 || isset($by)) {
-            static::record(array_merge($result, ['at' => $at, 'mode' => $settings['mode'], 'by' => $by]));
+            // by whose policy (stage 2a): the site's, a table's, a folder's
+            static::record(array_merge($result, ['at' => $at, 'mode' => $settings['mode'], 'by' => $by, 'sources' => static::$sources]));
         }
         // the storage page (stage 2b): the sizes not known yet, a part each night, then the count
         static::fillSizes();
@@ -756,6 +780,27 @@ class VersionThinning
     /**
      * @return array<int, array<string, mixed>> the newest first
      */
+    /**
+     * The words of the "sources" of a row of the record: "site 12, Contracts 3, folders 2".
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function sourcesText(array $row): string
+    {
+        $parts = [];
+        foreach ((array)($row['sources'] ?? []) as $key => $count) {
+            $key = strval($key);
+            if (str_starts_with($key, 'table:')) {
+                $table = CustomTable::getEloquent(substr($key, 6));
+                $label = isset($table) ? strval($table->table_view_name) : substr($key, 6);
+            } else {
+                $label = exmtrans('version_thinning.source_' . ($key === 'folder' ? 'folder' : 'site'));
+            }
+            $parts[] = $label . ' ' . intval($count);
+        }
+        return implode(', ', $parts);
+    }
+
     public static function log(): array
     {
         $value = System::version_thinning_log();

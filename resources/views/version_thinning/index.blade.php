@@ -166,7 +166,7 @@
             <p class="help-block" style="padding:10px">{{ exmtrans('version_thinning.log_empty') }}</p>
         @else
         <table class="table table-hover">
-            <thead><tr><th>{{ exmtrans('version_thinning.log_at') }}</th><th>{{ exmtrans('version_thinning.mode') }}</th><th>{{ exmtrans('version_thinning.log_trashed') }}</th><th>{{ exmtrans('version_thinning.log_purged') }}</th><th>{{ exmtrans('version_thinning.log_by') }}</th></tr></thead>
+            <thead><tr><th>{{ exmtrans('version_thinning.log_at') }}</th><th>{{ exmtrans('version_thinning.mode') }}</th><th>{{ exmtrans('version_thinning.log_trashed') }}</th><th>{{ exmtrans('version_thinning.log_sources') }}</th><th>{{ exmtrans('version_thinning.log_purged') }}</th><th>{{ exmtrans('version_thinning.log_by') }}</th></tr></thead>
             <tbody>
             @foreach($log as $row)
                 @php($user = isset($row['by']) ? getModelName(\Exceedone\Exment\Enums\SystemTableName::USER)::find($row['by']) : null)
@@ -174,6 +174,7 @@
                     <td>{{ \Exceedone\Exment\Services\UserTimezone::display(strval($row['at'] ?? '')) }}</td>
                     <td>{{ ($row['mode'] ?? '') === 'restore' ? exmtrans('version_thinning.restored', ['count' => intval($row['restored'] ?? 0)]) : exmtrans('version_thinning.modes.' . (in_array($row['mode'] ?? null, \Exceedone\Exment\Services\VersionThinning::MODES, true) ? $row['mode'] : 'auto')) }}</td>
                     <td>{{ intval($row['trashed'] ?? 0) + intval($row['file_trashed'] ?? 0) }} ({{ bytesToHuman(intval($row['bytes'] ?? 0) + intval($row['file_bytes'] ?? 0)) }})</td>
+                    <td>{{ \Exceedone\Exment\Services\VersionThinning::sourcesText($row) }}</td>
                     <td>{{ intval($row['purged'] ?? 0) + intval($row['file_purged'] ?? 0) }}</td>
                     <td>{{ isset($row['by']) ? (isset($user) ? $user->getLabel() : '#' . intval($row['by'])) : exmtrans('version_thinning.night') }}</td>
                 </tr>
