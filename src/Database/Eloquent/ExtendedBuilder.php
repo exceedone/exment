@@ -115,6 +115,10 @@ class ExtendedBuilder extends Builder
             }
             if (isset($order['direction'])) {
                 $direction = strtolower(strval($order['direction'])) === 'desc' ? 'desc' : 'asc';
+            } elseif (($order['type'] ?? '') === 'Raw') {
+                // orderByRaw(): the sorts of a view, of a header of the list, of a column cast
+                // ("... desc"); the direction is the last word of its SQL
+                $direction = preg_match('/\bdesc\s*$/i', strval($order['sql'] ?? '')) ? 'desc' : 'asc';
             }
         }
         $this->orderBy($table . '.id', $direction);
