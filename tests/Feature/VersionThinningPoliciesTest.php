@@ -194,4 +194,73 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->post(admin_url('version_thinning/policies'), ['policies' => [TestDefine::TESTDATA_TABLE_NAME_EDIT => ['mode' => 'keep_all']]])->assertRedirect();
         $this->assertSame(['mode' => 'keep_all'], VersionThinning::tablePolicy(TestDefine::TESTDATA_TABLE_NAME_EDIT));
     }
+    public function testATableMadeStricterIsConfirmedEvenWhenAnotherIsMadeLooser(): void
+    {
+        VersionThinning::save(['mode' => 'count', 'count' => 3, 'batch' => 100]);
+        $loose = TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL;
+        $strict = TestDefine::TESTDATA_TABLE_NAME_EDIT;
+        $this->attachment($loose, [1, 2, 3, 4]);
+        $this->attachment($strict, [1, 2, 3, 4]);
+        VersionThinning::saveTablePolicies([$loose => ['mode' => 'count', 'count' => 1]]);
+        // now: 3 of the first and 1 of the second go; after: none of the first, 3 of the second
+        // (fewer in all, but 2 versions that stayed now go)
+        $form = ['policies' => [$loose => ['mode' => 'keep_all'], $strict => ['mode' => 'count', 'count' => 1, 'days' => 365, 'max' => 500]]];
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->post(admin_url('version_thinning/policies'), $form)->assertRedirect();
+        $this->assertSame('count', VersionThinning::tablePolicy($loose)['mode'] ?? null, 'not saved before the count is checked');
+        $this->assertNull(VersionThinning::tablePolicy($strict));
+        $this->post(admin_url('version_thinning/policies'), $form + ['confirm' => '3'])->assertRedirect();
+        $this->assertSame(['mode' => 'keep_all'], VersionThinning::tablePolicy($loose));
+        $this->assertSame('count', VersionThinning::tablePolicy($strict)['mode'] ?? null);
+    }
+
+    public function testReplacingAnAttachmentOfAKeepAllTableKeepsEveryVersion(): void
+    {
+        VersionThinning::save(['mode' => 'count', 'count' => 1, 'max' => 2, 'batch' => 100]);
+        config(['exment.document_version_limit' => 1]);
+        $kept = $this->attachment(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, [1, 2, 3, 4, 5]);
+        $site = $this->attachment(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, [1, 2, 3, 4, 5]);
+        VersionThinning::saveTablePolicies([TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL => ['mode' => 'keep_all']]);
+        // what replacing a file runs after keeping the old one (DocumentVersionService::prune)
+        $prune = new \ReflectionMethod(\Exceedone\Exment\Services\DocumentVersionService::class, 'prune');
+        $prune->setAccessible(true);
+        $prune->invoke(null, $kept);
+        $prune->invoke(null, $site);
+        $this->assertSame(5, $this->versionsOf($kept), 'keep all: no maximum');
+        $this->assertSame(2, $this->versionsOf($site), 'the site: its maximum (2), not the setting of the server (1)');
+    }
+
+    public function testOnlyTheSystemAdministratorsSetThePolicyOfAFolderAndItIsAudited(): void
+    {
+        VersionThinning::save(['mode' => 'auto']);
+        $managerId = intval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_DEV_USERB)->base_user_id);
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_DEV_USERB));
+        System::clearRequestSession();
+        $manager = new Library(new Access($managerId, false));
+        $ws = $manager->createWorkspace(['name' => 'VTP rules ' . uniqid()]);
+        $folder = $manager->createFolder($ws, null, 'Shared');
+
+        // the manager of the workspace: the policy stays as it is
+        Governance::setRules($manager, $ws, $folder, ['version_policy' => ['mode' => 'count', 'count' => 1]]);
+        $this->assertNull(VersionThinning::normalizePolicy($folder->refresh()->version_policy));
+        $this->assertFalse(\Exceedone\Exment\Model\FileAuditLog::query()->where('node_id', $folder->id)->where('action', \Exceedone\Exment\Services\FileServer\Audit::SETTINGS)->exists());
+
+        // a system administrator, through the rules of the page
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        System::clearRequestSession();
+        $url = admin_urls('file_server', $ws->id, 'nodes', $folder->id, 'rules');
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
+        // a count that is not a number: refused, and nothing is saved
+        $this->post($url, ['version_policy_mode' => 'count', 'version_policy_count' => 'abc'])->assertStatus(422);
+        $this->assertNull(VersionThinning::normalizePolicy($folder->refresh()->version_policy));
+        $this->post($url, ['version_policy_mode' => 'count', 'version_policy_count' => '3', 'version_policy_days' => '0', 'version_policy_max' => '50'])->assertOk();
+        $this->assertSame(3, VersionThinning::normalizePolicy($folder->refresh()->version_policy)['count'] ?? null);
+        $log = \Exceedone\Exment\Model\FileAuditLog::query()->where('node_id', $folder->id)->where('action', \Exceedone\Exment\Services\FileServer\Audit::SETTINGS)->latest('id')->first();
+        $this->assertNotNull($log, 'the change is in the audit log');
+        $this->assertStringContainsString('"was":"inherit"', json_encode($log->detail ?? $log->toArray()) ?: '');
+
+        // the same policy again: no second line
+        $this->post($url, ['version_policy_mode' => 'count', 'version_policy_count' => '3', 'version_policy_days' => '0', 'version_policy_max' => '50'])->assertOk();
+        $this->assertSame(1, \Exceedone\Exment\Model\FileAuditLog::query()->where('node_id', $folder->id)->where('action', \Exceedone\Exment\Services\FileServer\Audit::SETTINGS)->count());
+    }
 }

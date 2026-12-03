@@ -7760,6 +7760,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'table' => 'Table',
         'folder_policy' => 'Older versions of the files in this folder',
         'folder_policy_help' => 'It also applies to the folders inside (the nearest folder wins). "Keep all" removes none.',
+        'folder_policy_admin_only' => 'Only the system administrators change this policy (it removes the versions of the files of everyone in the folders below).',
         'policy_modes' => [
             'inherit' => 'As the site',
             'keep_all' => 'Keep all',

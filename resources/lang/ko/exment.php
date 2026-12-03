@@ -7731,6 +7731,7 @@ ${document_summary}
         'table' => '테이블',
         'folder_policy' => '이 폴더 파일의 이전 버전',
         'folder_policy_help' => '하위 폴더에도 적용됩니다(가까운 폴더의 설정이 우선). "모두 남김"은 삭제하지 않습니다.',
+        'folder_policy_admin_only' => '이 정책은 시스템 관리자만 바꿀 수 있습니다(아래 폴더에 있는 모든 사람의 파일 버전이 삭제되기 때문입니다).',
         'policy_modes' => [
             'inherit' => '전체와 같음',
             'keep_all' => '모두 남김',
