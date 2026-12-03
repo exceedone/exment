@@ -116,6 +116,8 @@ class VersionThinningStorageTest extends FeatureTestBase
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
         $this->get(admin_url('version_thinning'))->assertOk()->assertSee('data-storage-empty', false);
         $this->post(admin_url('version_thinning/stats'))->assertRedirect();
-        $this->get(admin_url('version_thinning'))->assertOk()->assertSee('data-storage-totals', false)->assertSee('data-storage-part="tables"', false);
+        $this->get(admin_url('version_thinning'))->assertOk()->assertSee('data-storage-totals', false)->assertSee('data-storage-part="tables"', false)
+            // the versions above have no creator: "Unknown", not "#0"
+            ->assertSee(exmtrans('version_thinning.creator_unknown'))->assertDontSee('<td>#0</td>', false);
     }
 }
