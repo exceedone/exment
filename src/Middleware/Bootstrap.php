@@ -129,6 +129,10 @@ class Bootstrap
             if ($themeCss !== '') {
                 Ad::style($themeCss);
             }
+            // its stylesheets (theme.json "css"), after the variables
+            foreach (\Exceedone\Exment\Services\Site\Theme::cssUrls() as $themeCssUrl) {
+                Ad::css([$themeCssUrl], false);
+            }
         }
 
         static::setCssJsList([

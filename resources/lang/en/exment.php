@@ -5770,6 +5770,7 @@ If it was not you, change your password and tell the administrators.",
             'bad_name' => 'The name in theme.json is not a name (letters, digits, _ and - only, at most 64).',
             'bad_parent' => 'The parent in theme.json is not a name.',
             'bad_variables' => 'Variables or values that cannot be used: :names',
+            'bad_css' => 'The css of theme.json must be a list of .css files in assets/',
         ],
         'message' => [
             'forced' => 'The server decides the theme; it cannot be changed.',

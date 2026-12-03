@@ -38,6 +38,14 @@
   @endphp
   @if($modern_ui)
   <link rel="stylesheet" href="{{ admin_asset("vendor/exment/css/modern.css") }}">
+  {{-- the theme of the site (ISS03011): its variables and its stylesheets, as on the other pages --}}
+  @php($login_theme_css = \Exceedone\Exment\Services\Site\Theme::variablesCss())
+  @if($login_theme_css !== '')
+  <style>{!! $login_theme_css !!}</style>
+  @endif
+  @foreach(\Exceedone\Exment\Services\Site\Theme::cssUrls() as $login_theme_url)
+  <link rel="stylesheet" href="{{ $login_theme_url }}">
+  @endforeach
   @endif
   <style>
   .login-page{
@@ -107,7 +115,7 @@
   }
   </style>
 </head>
-<body class="hold-transition login-page"@if($modern_ui_skin) data-exm-skin="{{ $modern_ui_skin }}"@endif>
+<body class="hold-transition login-page"@if($modern_ui_skin) data-exm-skin="{{ $modern_ui_skin }}"@endif data-exm-theme="{{ \Exceedone\Exment\Services\Site\Theme::activeName() }}">
       <div class="login-box">
           @php
             $login_site_name = $site_name ?? \Exceedone\Exment\Model\System::site_name();

@@ -220,6 +220,46 @@ class SiteThemeTest extends FeatureTestBase
      * @param array<string, string> $views path under views/ => content
      * @param array<string, string> $variables the CSS variables of theme.json
      */
+    public function testTheFilesOfTheThemeAreServedToAnyone(): void
+    {
+        $this->makeTheme('testassets', Theme::STANDARD, []);
+        $folder = config('exment.site_theme_paths')['testassets'];
+        mkdir($folder . '/assets/img', 0700, true);
+        file_put_contents($folder . '/assets/site.css', 'body { --t: 1; }');
+        file_put_contents($folder . '/assets/img/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+        file_put_contents($folder . '/assets/run.js', 'alert(1)');
+        file_put_contents($folder . '/theme.json', json_encode(['name' => 'testassets', 'areas' => ['site'], 'parent' => Theme::STANDARD, 'css' => ['site.css']]));
+        $this->useFeature(true);
+        config(['exment.site_theme' => 'testassets']);
+
+        // without a sign-in (the login page uses them)
+        \Auth::guard('admin')->logout();
+        $this->get(admin_url('theme-assets/testassets/site.css'))->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $svg = $this->get(admin_url('theme-assets/testassets/img/logo.svg'))->assertOk();
+        $this->assertStringContainsString('sandbox', strval($svg->headers->get('Content-Security-Policy')));
+        // not a type of a theme, not a path, not a theme that is not active
+        $this->get(admin_url('theme-assets/testassets/run.js'))->assertNotFound();
+        $this->get(admin_url('theme-assets/testassets/..%2Ftheme.json'))->assertNotFound();
+        $this->get(admin_url('theme-assets/standard/site.css'))->assertNotFound();
+        $this->assertNull(Theme::assetFile('testassets', '../theme.json'));
+
+        // the stylesheet is put on the login page, after the variables
+        \Request::server('REQUEST_URI');
+        $this->assertCount(1, $this->cssOnLogin());
+    }
+
+    /**
+     * The stylesheets of the theme on the login page.
+     *
+     * @return array<int, string>
+     */
+    protected function cssOnLogin(): array
+    {
+        $html = strval($this->get(admin_url('auth/login'))->getContent());
+        preg_match_all('#href="([^"]*theme-assets/[^"]*)"#', $html, $m);
+        return $m[1];
+    }
+
     protected function makeTheme(string $name, ?string $parent, array $views, array $variables = []): void
     {
         if (is_null($this->dir)) {

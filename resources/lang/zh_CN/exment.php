@@ -5743,6 +5743,7 @@ IP 地址: :ip
             'bad_name' => 'theme.json 中的 name 不是有效名称（仅限字母、数字、_ 和 -，最多 64 个）。',
             'bad_parent' => 'theme.json 中的 parent 不是有效名称。',
             'bad_variables' => '有无法使用的变量或值：:names',
+            'bad_css' => 'theme.json 的 css 必须是 assets/ 中 .css 文件名的列表',
         ],
         'message' => [
             'forced' => '主题由服务器决定，无法更改。',

@@ -5743,6 +5743,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'bad_name' => 'Der Name in theme.json ist kein Name (nur Buchstaben, Ziffern, _ und -, höchstens 64).',
             'bad_parent' => 'Das übergeordnete Theme in theme.json ist kein Name.',
             'bad_variables' => 'Nicht verwendbare Variablen oder Werte: :names',
+            'bad_css' => 'css in theme.json muss eine Liste von .css-Dateien in assets/ sein',
         ],
         'message' => [
             'forced' => 'Der Server legt das Theme fest; es kann nicht geändert werden.',

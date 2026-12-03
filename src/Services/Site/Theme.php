@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\View;
  *
  * - theme.json: name, label, areas (only "site" in stage 1), parent (for a child theme), settings
  * - views/: the views it puts in place of Exment's, only those of ALLOWED_VIEWS
- * - assets/: its CSS, JavaScript and images
+ * - assets/: its stylesheets, images and fonts (served by ThemeAssetController; theme.json "css"
+ *   names the stylesheets put on the pages)
  *
  * The bundled theme "standard" is the look of Exment as it is: it puts no view in place. A theme
  * comes as a plugin of the type "theme", or from a folder of config('exment.site_theme_paths').
@@ -343,6 +344,10 @@ class Theme
         if (count($bad) > 0) {
             $problems[] = strval(exmtrans('appearance.theme.problems', ['views' => implode(', ', $bad)]));
         }
+        $css = $json['css'] ?? [];
+        if (!is_array($css) || count(array_filter($css, fn ($p) => !is_string($p) || !preg_match('#\A[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\.css\z#', $p))) > 0) {
+            $problems[] = strval(exmtrans('appearance.check.bad_css'));
+        }
         $variables = $json['variables'] ?? [];
         if (!is_array($variables)) {
             $problems[] = strval(exmtrans('appearance.check.bad_variables', ['names' => 'variables']));
@@ -391,12 +396,97 @@ class Theme
                 'areas' => ['site'],
                 'parent' => $parent,
                 'variables' => new \stdClass(),
+                'css' => ['style.css'],
                 'settings' => new \stdClass(),
             ], $flags)) . "\n",
             'views/admin/partials/.keep' => '',
-            'assets/.keep' => '',
+            'assets/style.css' => "/* the styles of " . $name . " (after the variables of the theme) */\n",
             'README.md' => $readme,
         ];
+    }
+
+    /**
+     * The files of assets/ a theme may serve, by extension: the type sent. Nothing that runs
+     * (no JavaScript, no HTML): a theme is the look of the site.
+     */
+    public const ASSET_TYPES = [
+        'css' => 'text/css; charset=UTF-8',
+        'png' => 'image/png',
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'svg' => 'image/svg+xml',
+        'woff2' => 'font/woff2',
+        'woff' => 'font/woff',
+    ];
+
+    /**
+     * The file of assets/ of the active theme (the child first, then its parents) for a path, or
+     * null: only the active theme and its parents, only the types of ASSET_TYPES, only a file
+     * inside assets/ (no "..", no hidden file).
+     */
+    public static function assetFile(string $theme, string $path): ?string
+    {
+        if ($theme !== static::activeName() || !preg_match('#\A[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\.[A-Za-z0-9]{1,5}\z#', $path)) {
+            return null;
+        }
+        if (!array_key_exists(strtolower(pathinfo($path, PATHINFO_EXTENSION)), static::ASSET_TYPES)) {
+            return null;
+        }
+        foreach (static::chain($theme) as $folder) {
+            if (count(static::disallowedViews($folder)) > 0) {
+                return null;
+            }
+            $base = realpath($folder . DIRECTORY_SEPARATOR . 'assets');
+            $file = $base === false ? false : realpath($base . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $path));
+            if ($base !== false && $file !== false && is_file($file) && str_starts_with($file, rtrim($base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
+                return $file;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The address of a file of assets/ of the active theme (anyone may read it: the login page
+     * uses it too), with the time of the file so that a new one is read again; null when there is
+     * no such file.
+     */
+    public static function assetUrl(string $path): ?string
+    {
+        $theme = static::activeName();
+        $file = static::assetFile($theme, $path);
+        if (is_null($file)) {
+            return null;
+        }
+        return admin_url('theme-assets/' . $theme . '/' . $path) . '?v=' . substr(md5(strval(@filemtime($file)) . $file), 0, 8);
+    }
+
+    /**
+     * The stylesheets of the theme (theme.json "css": paths under assets/), the parents first,
+     * after its variables: on the screens of the site and on the login page, with the feature on.
+     *
+     * @return array<int, string>
+     */
+    public static function cssUrls(): array
+    {
+        if (!SiteMenu::enabled() || AreaMap::current() !== AreaMap::SITE) {
+            return [];
+        }
+        $urls = [];
+        foreach (array_reverse(static::chain(static::activeName())) as $folder) {
+            if (count(static::disallowedViews($folder)) > 0) {
+                return [];
+            }
+            $css = static::definition($folder)['css'] ?? [];
+            foreach (is_array($css) ? $css : [] as $path) {
+                $url = is_string($path) && strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'css' ? static::assetUrl($path) : null;
+                if (!is_null($url) && !in_array($url, $urls, true)) {
+                    $urls[] = $url;
+                }
+            }
+        }
+        return $urls;
     }
 
     /** @var array<string, array<int, string>>|null the folders of the namespaces before a theme */
