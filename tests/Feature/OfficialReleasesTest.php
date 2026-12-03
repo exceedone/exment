@@ -27,6 +27,14 @@ class OfficialReleasesTest extends FeatureTestBase
         'ExmentGroupware' => ['version' => '0.4.1', 'uuid' => '9eef3996-557e-4a1e-990d-9d5302fa35a8'],
     ];
 
+    /**
+     * A plugin released later under another name (and uuid) in place of one of 7.2.0:
+     * a newer package in vendor has that one instead.
+     */
+    public const SUCCESSORS = [
+        'ExmentITSupport' => ['name' => 'ExmentSupportDesk', 'uuid' => 'ceff8ef5-fdda-471f-a30f-ab745c082d93'],
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -104,6 +112,13 @@ class OfficialReleasesTest extends FeatureTestBase
     {
         $releases = BundledPlugins::releases();
         foreach (static::RELEASES as $name => $release) {
+            if (!$exact && !array_key_exists($release['uuid'], $releases) && isset(static::SUCCESSORS[$name])) {
+                // replaced by its successor: that one is found, trusted and verified
+                $successor = static::SUCCESSORS[$name];
+                $this->assertArrayHasKey($successor['uuid'], $releases, $successor['name'] . ' (in place of ' . $name . ') is found and trusted');
+                ReleaseVerifier::verify($releases[$successor['uuid']]['record'], $releases[$successor['uuid']]['zip']);
+                continue;
+            }
             $this->assertArrayHasKey($release['uuid'], $releases, $name . ' is found and trusted');
             $found = $releases[$release['uuid']];
             // again without the cache of the check
