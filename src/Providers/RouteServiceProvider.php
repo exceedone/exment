@@ -37,8 +37,6 @@ class RouteServiceProvider extends ServiceProvider
                     return \Exceedone\Exment\Services\LogManagement\McpLogs::throttled($request, $userId, $headers);
                 };
             };
-            // an API key of a user: not through the OAuth guard (Passport empties the Authorization
-            // header of a bearer that is not its token, and the key would never sign in after it)
             // the whole site, all the users together (a SaaS: one tenant does not take the shared
             // server; ISS00441). Counted for every request of the API, over any raise.
             $site = [];
@@ -46,6 +44,8 @@ class RouteServiceProvider extends ServiceProvider
             if (!is_null($siteLimit)) {
                 $site[] = Limit::perMinute($siteLimit)->by('api-site:' . \Exceedone\Exment\Services\UserApiKeys::siteHash())->response($tooMany(null));
             }
+            // an API key of a user: not through the OAuth guard (Passport empties the Authorization
+            // header of a bearer that is not its token, and the key would never sign in after it)
             $bearer = $request->bearerToken();
             if (\Exceedone\Exment\Services\UserApiKeys::looksLikeKey($bearer)) {
                 // a temporary raise of the user of the key (ISS00442)
