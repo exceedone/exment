@@ -144,6 +144,11 @@ class Bootstrap
                     \Exceedone\Exment\Services\IconSet::STYLESHEET,
                 ], true, true);
             }
+            // the colors of the theme of the site (ISS03011): its CSS variables over modern.css
+            $themeCss = \Exceedone\Exment\Services\Site\Theme::variablesCss();
+            if ($themeCss !== '') {
+                Ad::style($themeCss);
+            }
         }
 
         // phones and tablets with the modern design (ISS00357, stage 4): below 768px only, after modern.css

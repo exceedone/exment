@@ -122,6 +122,54 @@ class SiteThemeTest extends FeatureTestBase
         $this->assertNull(Theme::folder('not-a-theme'));
     }
 
+    public function testTheColorsOfATheme(): void
+    {
+        // standard: no variables, nothing is added
+        $this->useFeature(true);
+        config(['exment.site_theme' => Theme::STANDARD]);
+        $this->onPath('data/user');
+        $this->assertSame('', Theme::variablesCss());
+
+        $this->makeTheme('testcolors', Theme::STANDARD, [], [
+            '--exm-ui-accent' => '#0f766e',
+            '--exm-ui-radius-md' => '4px',
+            '--exm-ui-font' => '"Noto Sans JP", sans-serif',
+            // not a variable of the design, or a value that leaves the declaration: left out
+            '--other' => 'red',
+            'color' => 'red',
+            '--exm-ui-bg' => 'red; } body { display: none',
+            '--exm-ui-text' => 'url(https://example.com/x)',
+            '--exm-ui-line' => '</style><script>',
+        ]);
+        config(['exment.site_theme' => 'testcolors']);
+        $this->onPath('data/user');
+        $this->assertSame(['--exm-ui-accent' => '#0f766e', '--exm-ui-radius-md' => '4px', '--exm-ui-font' => '"Noto Sans JP", sans-serif'], Theme::variables());
+        $css = Theme::variablesCss();
+        $this->assertStringStartsWith(':root, :root body:not(.exm-dark) {', $css);
+        $this->assertStringContainsString('--exm-ui-accent: #0f766e;', $css);
+        $this->assertStringNotContainsString('display', $css);
+        $this->assertStringNotContainsString('script', $css);
+
+        // a child over its parent
+        $this->makeTheme('testcolorschild', 'testcolors', [], ['--exm-ui-accent' => '#7c3aed']);
+        config(['exment.site_theme' => 'testcolorschild']);
+        $this->assertSame('#7c3aed', Theme::variables()['--exm-ui-accent']);
+        $this->assertSame('4px', Theme::variables()['--exm-ui-radius-md']);
+
+        // the settings, or the feature off: nothing
+        $this->onPath('system');
+        $this->assertSame('', Theme::variablesCss());
+        $this->onPath('data/user');
+        $this->useFeature(false);
+        $this->assertSame('', Theme::variablesCss());
+    }
+
+    protected function onPath(string $path): void
+    {
+        $this->app->instance('request', Request::create(admin_url($path)));
+        System::clearRequestSession();
+    }
+
     /**
      * The header and the footer of the frame on a request of the path (the theme applied as the
      * middleware does). Tokens that change on each request are removed.
@@ -164,8 +212,9 @@ class SiteThemeTest extends FeatureTestBase
 
     /**
      * @param array<string, string> $views path under views/ => content
+     * @param array<string, string> $variables the CSS variables of theme.json
      */
-    protected function makeTheme(string $name, ?string $parent, array $views): void
+    protected function makeTheme(string $name, ?string $parent, array $views, array $variables = []): void
     {
         if (is_null($this->dir)) {
             $this->dir = sys_get_temp_dir() . '/exment-themes-' . bin2hex(random_bytes(4));
@@ -173,7 +222,7 @@ class SiteThemeTest extends FeatureTestBase
         }
         $folder = $this->dir . '/' . $name;
         mkdir($folder, 0700, true);
-        file_put_contents($folder . '/theme.json', json_encode(['name' => $name, 'areas' => ['site'], 'parent' => $parent]));
+        file_put_contents($folder . '/theme.json', json_encode(['name' => $name, 'areas' => ['site'], 'parent' => $parent, 'variables' => $variables]));
         foreach ($views as $path => $content) {
             @mkdir(dirname($folder . '/views/' . $path), 0700, true);
             file_put_contents($folder . '/views/' . $path, $content);

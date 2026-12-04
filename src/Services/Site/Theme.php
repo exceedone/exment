@@ -175,6 +175,72 @@ class Theme
         }
     }
 
+    /**
+     * The CSS variables of the theme (theme.json "variables", the parents first, the child over
+     * them), only the variables of the modern design (--exm-ui-*, --exm-grid-*) and only values
+     * that cannot leave the declaration. Empty when no theme is applied on this request.
+     *
+     * @return array<string, string>
+     */
+    public static function variables(): array
+    {
+        if (!SiteMenu::enabled() || AreaMap::current() !== AreaMap::SITE) {
+            return [];
+        }
+        $values = [];
+        foreach (array_reverse(static::chain(static::activeName())) as $folder) {
+            if (count(static::disallowedViews($folder)) > 0) {
+                return [];
+            }
+            $variables = static::definition($folder)['variables'] ?? [];
+            if (!is_array($variables)) {
+                continue;
+            }
+            foreach ($variables as $name => $value) {
+                if (static::isVariable(strval($name), $value)) {
+                    $values[strval($name)] = trim(strval($value));
+                }
+            }
+        }
+        return $values;
+    }
+
+    /**
+     * Whether a pair can be written as a CSS variable of the theme.
+     *
+     * @param mixed $value
+     */
+    public static function isVariable(string $name, $value): bool
+    {
+        if (!preg_match('/\A--exm-(ui|grid)-[a-z0-9-]{1,40}\z/', $name)) {
+            return false;
+        }
+        if (!is_string($value) && !is_numeric($value)) {
+            return false;
+        }
+        $value = trim(strval($value));
+        // a color, a length, a font list: nothing that ends the declaration or the style element
+        return $value !== '' && strlen($value) <= 200 && !preg_match('/[;{}<>\\\\]|\/\*|url\s*\(|expression\s*\(/i', $value);
+    }
+
+    /**
+     * The style of the variables of the theme, after modern.css ('' when there are none). The
+     * selector is stronger than the accents of the skins (.skin-red etc. on <body>), and leaves the
+     * dark mode (body.exm-dark) its own values.
+     */
+    public static function variablesCss(): string
+    {
+        $values = static::variables();
+        if (count($values) === 0) {
+            return '';
+        }
+        $lines = [];
+        foreach ($values as $name => $value) {
+            $lines[] = '  ' . $name . ': ' . $value . ';';
+        }
+        return ":root, :root body:not(.exm-dark) {\n" . implode("\n", $lines) . "\n}";
+    }
+
     /** @var array<string, array<int, string>>|null the folders of the namespaces before a theme */
     protected static $originalHints = null;
 
