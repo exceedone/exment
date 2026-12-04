@@ -313,7 +313,7 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         VersionThinning::fileServerPolicy($inOwn, $known, $source);
         $this->assertSame('folder', $source);
         // replacing a file of the workspace: no limit, as "keep all"
-        $this->assertNull(VersionThinning::replaceLimit(VersionThinning::fileServerPolicy($inPlain)));
+        $this->assertSame(PHP_INT_MAX, VersionThinning::replaceLimit(VersionThinning::fileServerPolicy($inPlain)));
 
         VersionThinning::run();
         $count = fn (FileNode $n) => FileNodeVersion::query()->where('node_id', $n->id)->whereNull('trashed_at')->count();
@@ -349,10 +349,14 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         System::clearRequestSession();
         $url = admin_urls('file_server', $ws->id, 'settings');
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
-        $form = ['name' => $ws->name, 'trash_days' => 30, 'version_limit' => 50];
+        // the members as the page sends them (the one who made it stays its manager)
+        $form = ['name' => $ws->name, 'trash_days' => 30, 'version_limit' => 50, 'permissions' => [
+            ['target_type' => \Exceedone\Exment\Model\FilePermission::TARGET_USER, 'target_id' => $managerId, 'level' => \Exceedone\Exment\Services\FileServer\Level::MANAGE],
+        ]];
         $this->post($url, $form + ['version_policy_mode' => 'count', 'version_policy_count' => 'abc'])->assertStatus(422);
         $this->assertNull(VersionThinning::workspacePolicy($ws->refresh()));
-        $this->post($url, $form + ['version_policy_mode' => 'count', 'version_policy_count' => '3', 'version_policy_days' => '0', 'version_policy_max' => '50'])->assertOk();
+        $response = $this->post($url, $form + ['version_policy_mode' => 'count', 'version_policy_count' => '3', 'version_policy_days' => '0', 'version_policy_max' => '50']);
+        $this->assertSame(200, $response->getStatusCode(), strval($response->getContent()));
         $this->assertSame(3, VersionThinning::workspacePolicy($ws->refresh())['count'] ?? null);
         $log = \Exceedone\Exment\Model\FileAuditLog::query()->where('workspace_id', $ws->id)->whereNull('node_id')->where('action', \Exceedone\Exment\Services\FileServer\Audit::SETTINGS)->latest('id')->first();
         $this->assertNotNull($log, 'the change is in the audit log');
