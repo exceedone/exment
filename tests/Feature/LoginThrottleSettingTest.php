@@ -30,9 +30,8 @@ class LoginThrottleSettingTest extends FeatureTestBase
             }
         }
         config(['exment.throttle' => true, 'exment.max_attempts' => 5, 'exment.decay_minutes' => 60]);
-        System::login_throttle(null);
-        System::login_max_attempts(null);
-        System::login_decay_minutes(null);
+        // not set yet, as on a site before this version
+        System::query()->whereIn('system_name', ['login_throttle', 'login_max_attempts', 'login_decay_minutes'])->delete();
         System::clearCache();
     }
 
