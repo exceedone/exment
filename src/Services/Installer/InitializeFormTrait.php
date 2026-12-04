@@ -67,7 +67,7 @@ trait InitializeFormTrait
             } else {
                 $ceiling = \Exceedone\Exment\Services\ApiRateRaises::ceiling();
                 $form->number('api_max_rate_limit', exmtrans("system.api_max_rate_limit"))
-                    ->min(1)
+                    ->min(0)
                     ->max($ceiling ?? 100000)
                     ->attribute(['placeholder' => strval(\Exceedone\Exment\Services\ApiRateRaises::DEFAULT_RATE_LIMIT)])
                     ->help(exmtrans("system.help.api_max_rate_limit", getManualUrl('additional_429_too_many')));
@@ -351,6 +351,10 @@ trait InitializeFormTrait
                 array_forget($inputs, 'api_max_rate_limit');
             } else {
                 $rateLimit = trim(strval($inputs['api_max_rate_limit']));
+                // 0 (the number field shows 0 when nothing is set): the default, as empty
+                if ($rateLimit === '0') {
+                    $rateLimit = '';
+                }
                 $max = \Exceedone\Exment\Services\ApiRateRaises::ceiling() ?? 100000;
                 if ($rateLimit !== '' && (!ctype_digit($rateLimit) || intval($rateLimit) < 1 || intval($rateLimit) > $max)) {
                     return back()->withInput(get_flash_input())->withErrors(['api_max_rate_limit' => exmtrans('system.api_max_rate_limit_invalid', $max)]);
