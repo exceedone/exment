@@ -7307,6 +7307,7 @@ IPアドレス: :ip
         'error_value' => 'プラグインのバージョンの情報の :detail に使えない値があります。',
         'error_key' => '信用できない鍵（:detail）で署名されています。',
         'error_signature' => '署名が正しくありません。',
+        'error_market' => 'プラグインマーケットから読めませんでした（:detail）。時間をおいて、もう一度お試しください。',
         'error_zip' => 'プラグインのファイルが、バージョンの情報と合いません。',
         'error_config' => 'プラグインの config.json が、バージョンの情報と合いません。',
         'error_version' => 'このサイトの Exment または PHP のバージョンでは使えません。',

@@ -7280,6 +7280,7 @@ IP 주소: :ip
         'error_value' => '릴리스 정보의 :detail에 사용할 수 없는 값이 있습니다.',
         'error_key' => '신뢰할 수 없는 키(:detail)로 서명되어 있습니다.',
         'error_signature' => '서명이 올바르지 않습니다.',
+        'error_market' => '플러그인 마켓에서 읽을 수 없습니다(:detail). 잠시 후 다시 시도하세요.',
         'error_zip' => '플러그인 파일이 릴리스 정보와 일치하지 않습니다.',
         'error_config' => '플러그인의 config.json이 릴리스 정보와 일치하지 않습니다.',
         'error_version' => '이 사이트의 Exment 또는 PHP 버전에서는 사용할 수 없습니다.',

@@ -7280,6 +7280,7 @@ IP 地址: :ip
         'error_value' => '发布信息中的 :detail 含有无法使用的值。',
         'error_key' => '使用了不受信任的密钥签名（:detail）。',
         'error_signature' => '签名不正确。',
+        'error_market' => '无法读取插件市场（:detail）。请稍后再试。',
         'error_zip' => '插件文件与其发布信息不一致。',
         'error_config' => '插件的 config.json 与其发布信息不一致。',
         'error_version' => '无法在本站点的 Exment 或 PHP 版本下使用。',
