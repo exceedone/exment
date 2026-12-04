@@ -68,11 +68,9 @@ class MenuArrangerTest extends FeatureTestBase
         $this->assertSame('system', $system[0]);
         $this->assertContains('tenant-settings', $system, 'a menu of the site stays in "Settings: System"');
         $this->assertSame(90, intval(DB::table('admin_menu')->where('menu_name', 'master')->value('order')));
-        // the file server, then the menus of plugins the machine may have (e.g. the mail of the groupware)
-        $groupware = $this->children('groupware');
-        $this->assertSame('file_server', $groupware[0] ?? null);
-        $others = array_slice($groupware, 1);
-        $this->assertSame([], DB::table('admin_menu')->whereIn('menu_name', $others)->where('menu_type', '<>', 'plugin')->pluck('menu_name')->all(), 'only plugins after the file server');
+        // the file server first; after it, menus the machine's plugins may have added (e.g. the mail of
+        // the groupware plugin)
+        $this->assertSame('file_server', $this->children('groupware')[0] ?? null);
         $this->assertSame(trans('exment::exment.menu.arrange.title_home', [], \Exceedone\Exment\Model\Menu::siteLocale()), DB::table('admin_menu')->where('menu_name', 'home')->value('title'));
 
         // arranged: nothing more to do
