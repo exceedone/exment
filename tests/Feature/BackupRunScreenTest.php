@@ -210,6 +210,8 @@ class BackupRunScreenTest extends FeatureTestBase
 
     public function testOnlyTheSystemAdministrators(): void
     {
+        // the runs already in the database (a test machine keeps those of before) are not counted
+        $before = intval(BackupRun::query()->max('id'));
         $run = $this->finishedRun();
         BackupRuns::ensureLogDirectory();
         file_put_contents(BackupRuns::logFullPath($run), "log\n");
@@ -223,7 +225,7 @@ class BackupRunScreenTest extends FeatureTestBase
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $this->assertEveryRouteIsForbidden($run);
 
-        $this->assertSame(0, BackupRun::query()->where('id', '<>', $run->id)->count(), 'no run was started');
+        $this->assertSame(0, BackupRun::query()->where('id', '>', $before)->where('id', '<>', $run->id)->count(), 'no run was started');
     }
 
     public function testEveryRouteOfTheRunsIsForTheSystemAdministratorsOnly(): void
