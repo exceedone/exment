@@ -27,6 +27,7 @@ class PlainCacheTest extends UnitTestBase
             return ['count' => 2, 'items' => [['label' => 'a']]];
         };
         $this->assertSame(['count' => 2, 'items' => [['label' => 'a']]], PlainCache::remember('exment_test_plain_a', 60, $read));
+        // @phpstan-ignore method.alreadyNarrowedType (the second time, from the cache)
         $this->assertSame(['count' => 2, 'items' => [['label' => 'a']]], PlainCache::remember('exment_test_plain_a', 60, $read));
         $this->assertSame(1, $reads);
     }

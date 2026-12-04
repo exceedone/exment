@@ -173,6 +173,7 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->assertSame(['mode' => 'keep_all'], VersionThinning::folderPolicy($inOuter, $known));
         \Illuminate\Support\Facades\DB::flushQueryLog();
         \Illuminate\Support\Facades\DB::enableQueryLog();
+        // @phpstan-ignore method.alreadyNarrowedType (the second read, from what is known)
         $this->assertSame(['mode' => 'keep_all'], VersionThinning::folderPolicy($inOuter, $known));
         $this->assertCount(0, \Illuminate\Support\Facades\DB::getQueryLog(), 'no query for a known folder');
         \Illuminate\Support\Facades\DB::disableQueryLog();

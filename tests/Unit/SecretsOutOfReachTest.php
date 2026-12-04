@@ -95,8 +95,9 @@ class SecretsOutOfReachTest extends UnitTestBase
         $this->assertStringNotContainsString('p@ss', $args[1] ?? 'p@ss');
         // the file taken away after
         preg_match('/^FILE:(.*)$/m', $text, $file);
-        $this->assertNotEmpty($file[1] ?? '');
-        $this->assertFileDoesNotExist($file[1]);
+        $path = strval($file[1] ?? '');
+        $this->assertNotEmpty($path);
+        $this->assertFileDoesNotExist($path);
 
         // no password: no file
         $out = tempnam(sys_get_temp_dir(), 'exment-test-');

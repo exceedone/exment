@@ -303,7 +303,8 @@ class WorkflowTaskWiringTest extends TestCase
         // the endpoint answers from the cache, keyed by the service, for one poll interval
         $this->assertStringContainsString('WorkflowTaskService::navbarCacheKey()', $api);
         $this->assertStringContainsString(
-            '\Cache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\WorkflowTaskNav::interval()',
+            // PlainCache: as Cache::remember(), keeping no object (Laravel 13)
+            'PlainCache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\WorkflowTaskNav::interval()',
             $api
         );
 

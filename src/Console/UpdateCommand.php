@@ -199,8 +199,10 @@ class UpdateCommand extends Command
 
         // Passport 13 checks client secrets with Hash::check(), so the plain secrets stored by
         // Exment v7 or earlier must be hashed once, or those API clients get a 500 on /oauth/token.
-        // passport:hash skips secrets that are already hashed, so running it on every update is safe.
-        $this->call('passport:hash', ['--force' => true]);
+        // Only the secrets not hashed yet: passport:hash also "rehashes" a hash made with other
+        // settings (another BCRYPT_ROUNDS), which cannot be done without the plain secret and
+        // ends the update with "Could not verify the hashed value's configuration".
+        $this->hashPlainClientSecrets();
 
         // Remove template import if update
         // $importer = new TemplateImporter;
@@ -252,6 +254,32 @@ class UpdateCommand extends Command
 
         foreach ($reconciler->reconcile() as $migration => $created) {
             $this->info("$migration: kept the existing tables" . (empty($created) ? '' : ', created ' . implode(', ', $created)));
+        }
+    }
+
+    /**
+     * Hash the client secrets of Passport still stored as they were typed (Exment v7.3 or
+     * earlier); a secret already hashed is left as it is. An error is told, not the end of the
+     * update.
+     */
+    protected function hashPlainClientSecrets(): void
+    {
+        try {
+            $count = 0;
+            foreach (\Laravel\Passport\Passport::client()->newQuery()->whereNotNull('secret')->cursor() as $client) {
+                $secret = $client->getRawOriginal('secret');
+                if (!is_string($secret) || $secret === '' || \Illuminate\Support\Facades\Hash::isHashed($secret)) {
+                    continue;
+                }
+                $client->timestamps = false;
+                $client->forceFill(['secret' => $secret])->save();
+                $count++;
+            }
+            if ($count > 0) {
+                $this->info("the secrets of {$count} API client(s) were hashed");
+            }
+        } catch (\Throwable $e) {
+            $this->warn('the secrets of the API clients could not be hashed: ' . $e->getMessage());
         }
     }
 }

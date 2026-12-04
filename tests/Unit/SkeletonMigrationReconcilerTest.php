@@ -262,12 +262,17 @@ class SkeletonMigrationReconcilerTest extends UnitTestBase
             {
                 $this->calls[] = 'prepareSkeletonMigrations';
             }
+
+            protected function hashPlainClientSecrets(): void
+            {
+                $this->calls[] = 'hashPlainClientSecrets';
+            }
         };
         $command->setLaravel(app());
 
         $command->initDatabase();
 
-        $this->assertSame(['cache:clear', 'config:clear', 'route:clear', 'view:clear', 'prepareSkeletonMigrations', 'migrate', 'passport:hash'], $command->calls);
+        $this->assertSame(['cache:clear', 'config:clear', 'route:clear', 'view:clear', 'prepareSkeletonMigrations', 'migrate', 'hashPlainClientSecrets'], $command->calls);
     }
 
     protected function reconciler(): SkeletonMigrationReconciler
