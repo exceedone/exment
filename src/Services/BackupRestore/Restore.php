@@ -199,8 +199,14 @@ class Restore
             System::clearCache();
             $progress->advance(1);
 
-            if (!$this->migrateToCurrentSchema()) {
+            if (!$this->settleAppMigrations($progress)) {
+                // a table with rows in the way of a migration of the application: a person decides
+                $result = -1;
+            } elseif (!$this->migrateToCurrentSchema()) {
                 $progress->error('migrate failed after the database was restored: the schema is still at the version of the backup');
+                $result = -1;
+            } elseif (!$this->checkTables($progress)) {
+                // the tables of Exment are not all there: the site cannot be used as it is
                 $result = -1;
             } else {
                 // the tables made for an older backup: their index columns, as the settings say
@@ -420,6 +426,67 @@ class Restore
             \Log::error('Restore: migrate threw after restoring the database. The schema is still at the version of the backup.', [
                 'exception' => $e->getMessage(),
             ]);
+            return false;
+        }
+    }
+
+    /**
+     * Before migrate: the migrations of the application (the default ones of the Laravel skeleton)
+     * whose tables the backup of an older Exment has under other records (SchemaCheck). In the log;
+     * false when a table with rows is in the way.
+     */
+    protected function settleAppMigrations(RunProgress $progress): bool
+    {
+        try {
+            $settled = SchemaCheck::settleAppMigrations();
+        } catch (\Throwable $e) {
+            $progress->error('the migrations of the application could not be checked: ' . $e->getMessage());
+            return false;
+        }
+        if (count($settled['recorded']) > 0 || count($settled['dropped']) > 0) {
+            $progress->info('migrations of the application whose tables the backup has: recorded as run, or their empty tables made again', $settled);
+            $this->conversions++;
+        }
+        if (count($settled['conflicts']) > 0) {
+            $tables = implode(', ', array_unique(array_merge(...array_values($settled['conflicts']))));
+            $progress->error(strval(exmtrans('backup.message.restore_app_migration_conflict', ['tables' => $tables, 'migrations' => implode(', ', array_keys($settled['conflicts']))])));
+            \Log::error('Restore: migrations of the application in the way of tables with rows.', $settled['conflicts']);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * After migrate: the tables of Exment's migrations are all there. A migration recorded as run
+     * whose tables are missing (the backup had its record, not its table) is run again; a table
+     * still missing after that is an error, with the tables named (SchemaCheck).
+     */
+    protected function checkTables(RunProgress $progress): bool
+    {
+        try {
+            $missing = SchemaCheck::missing();
+            if (count($missing) === 0) {
+                return true;
+            }
+            $forgotten = SchemaCheck::forget($missing);
+            $progress->info('tables missing although their migrations are recorded: the migrations run again', ['missing' => $missing, 'run again' => $forgotten]);
+            if (count($forgotten) > 0) {
+                $this->conversions++;
+                if (!$this->migrateToCurrentSchema()) {
+                    $progress->error('migrate failed after the database was restored: the schema is still at the version of the backup');
+                    return false;
+                }
+                $missing = SchemaCheck::missing();
+            }
+            if (count($missing) === 0) {
+                return true;
+            }
+            $tables = implode(', ', array_unique(array_merge(...array_values($missing))));
+            $progress->error(strval(exmtrans('backup.message.restore_tables_missing', ['tables' => $tables])));
+            \Log::error('Restore: tables of Exment missing after migrate.', ['missing' => $missing]);
+            return false;
+        } catch (\Throwable $e) {
+            $progress->error('the tables could not be checked after the database was restored: ' . $e->getMessage());
             return false;
         }
     }
