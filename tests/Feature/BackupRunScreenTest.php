@@ -168,7 +168,7 @@ class BackupRunScreenTest extends FeatureTestBase
         BackupRuns::$logFileReader = function (string $path) {
             return false;
         };
-        \Log::spy();
+        $log = \Log::spy();
         try {
             $page = $this->get(admin_urls('backup', 'runs', $run->uuid))->assertOk();
             $page->assertSee(exmtrans('backup.run.screen.log_unreadable'));
@@ -180,7 +180,7 @@ class BackupRunScreenTest extends FeatureTestBase
             // the download is not there either (no error page)
             $this->get(admin_urls('backup', 'runs', $run->uuid, 'log'))->assertNotFound();
             // the path is in the log of the application
-            \Log::shouldHaveReceived('warning')->withArgs(function ($message) use ($run) {
+            $log->shouldHaveReceived('warning')->withArgs(function ($message) use ($run) {
                 return str_contains(strval($message), BackupRuns::logFullPath($run));
             });
         } finally {
