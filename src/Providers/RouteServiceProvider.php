@@ -365,6 +365,11 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('mail_queue/resend', 'MailQueueController@resend');
             $router->post('mail_queue/failed_jobs/retry', 'MailQueueController@retryJob');
             $router->post('mail_queue/failed_jobs/forget', 'MailQueueController@forgetJob');
+            // the plugin market (ISS00420): a page of confirmation before each change
+            $router->get('plugin_market', 'PluginMarketController@index');
+            $router->post('plugin_market/refresh', 'PluginMarketController@refresh');
+            $router->get('plugin_market/{uuid}/{action}', 'PluginMarketController@confirm')->where(['uuid' => '[0-9a-f-]{36}', 'action' => 'install|update|rollback']);
+            $router->post('plugin_market/{uuid}/{action}', 'PluginMarketController@run')->where(['uuid' => '[0-9a-f-]{36}', 'action' => 'install|update|rollback']);
             // temporary raises of the API rate limit (ISS00442)
             $router->get('api_rate_raises', 'ApiRateRaiseController@index');
             $router->post('api_rate_raises', 'ApiRateRaiseController@store');

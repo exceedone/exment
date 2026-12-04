@@ -542,6 +542,15 @@ class Features
             'manual' => 'api_rate_raise',
             'who' => false,
         ]);
+        // the plugin market (PluginDistribution\MarketClient, ISS00420): the free signed plugins.
+        // The system administrators only; off until it is turned on
+        $core[PluginDistribution\MarketClient::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.plugin_market',
+            'category' => static::CATEGORY_INTEGRATION,
+            'description' => 'exment::exment.feature.features.plugin_market_help',
+            'endpoints' => ['plugin_market'],
+            'who' => false,
+        ]);
         // the encrypted columns (Encryption\EncryptedColumns, ISS00148): the option of a column.
         // Off until it is turned on; a column already encrypted stays so when it is turned off
         $core[Encryption\EncryptedColumns::FEATURE] = static::definition([

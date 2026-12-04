@@ -349,6 +349,18 @@ class BundledPlugins
     }
 
     /**
+     * Install or update a plugin from a release of the plugin market (ISS00420): the zip is
+     * checked again, the version before is kept, as for a bundled plugin.
+     *
+     * @param array<string, mixed> $record
+     * @throws ReleaseException|\RuntimeException
+     */
+    public static function installFromMarket(array $record, string $zipPath): Plugin
+    {
+        return static::installRelease($record, $zipPath);
+    }
+
+    /**
      * Go back to the version kept before the last update.
      *
      * @throws ReleaseException|\RuntimeException

@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\Http;
  */
 class MarketClient
 {
+    /** The feature of the market (Features): off until a system administrator turns it on. */
+    public const FEATURE = 'plugin_market';
+
     /** Read again at most once a day (an administrator can ask now). */
     public const CACHE_SECONDS = 86400;
 
