@@ -1579,6 +1579,8 @@ return [
             'dump_failed' => '데이터베이스 덤프가 완료되지 않았습니다(종료 코드 :code). :detail',
             'dump_empty' => '데이터베이스 덤프 파일이 만들어지지 않았습니다(:file).',
             'dump_incomplete' => '데이터베이스 덤프가 도중에 멈췄습니다(:file 끝에 "-- Dump completed"가 없습니다). 연결이 끊겼거나 mysqldump가 멈췄습니다.',
+            'view_unreadable' => '뷰 ":view"를 읽을 수 없습니다(작성자 :definer 가 데이터베이스에 없거나, 참조하는 테이블이 없습니다). 백업은 뷰를 제외하고 계속합니다. 필요 없는 뷰라면 데이터베이스에서 삭제하세요.',
+            'view_unreadable_exment' => 'Exment 의 뷰 ":view"를 읽을 수 없습니다(작성자 :definer 가 데이터베이스에 없습니다). 백업은 계속하지만 워크플로 화면이 열리지 않을 수 있습니다. php artisan exment:update 로 현재 데이터베이스 사용자로 다시 만들 수 있습니다.',
             'zip_failed' => '백업 파일이 만들어지지 않았습니다.',
             'tls_hint' => 'mysqldump/mysql 과 데이터베이스 서버의 TLS 설정이 맞지 않습니다. 먼저 데이터베이스 서버의 CA 를 지정하십시오. .env 에 MYSQL_ATTR_SSL_CA 를 설정하면 Exment 가 mysqldump/mysql 에 --ssl-ca=/path/to/ca.pem 을 자동으로 전달합니다. EXMENT_DB_DUMP_OPTIONS / EXMENT_DB_RESTORE_OPTIONS 에 --ssl-ca=/path/to/ca.pem 을 추가할 수도 있습니다. 최후의 수단으로만 클라이언트에서 서버 인증서 검증을 끄십시오. MariaDB 클라이언트라면 my.cnf 의 [client] 에 ssl-verify-server-cert=0(또는 --skip-ssl-verify-server-cert), MySQL 클라이언트라면 --ssl-mode=REQUIRED 입니다. 이 경우 중간자 공격을 막을 수 없게 됩니다.',
             'restore_nothing_restored' => '복원하지 않았습니다. 데이터베이스는 변경되지 않았습니다. :reason',
