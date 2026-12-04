@@ -787,6 +787,7 @@ return [
             'dump_failed' => 'The backup failed. Writing out the database (mysqldump) failed (:file, exit code :code). :detail',
             'dump_empty' => 'The backup failed. Writing out the database (mysqldump) made only an empty file (:file).',
             'dump_incomplete' => 'The backup failed. Writing out the database (mysqldump) stopped before the end (no "-- Dump completed" in :file). Check the privileges of the database user (such as SHOW VIEW), and that no view or table is broken.',
+            'view_unreadable' => 'The view ":view" cannot be read (its definer :definer is not in the database, or a table it reads is gone). The backup went on without the views. A view of Exment (view_workflow_*) is made again after a restore. If you do not need the view, remove it from the database.',
             'log_file' => 'Log: :path',
             'download_error' => 'Download failed.',
             'restore_confirm' => 'Would you like to perform a restore? (Remove all current data.)',

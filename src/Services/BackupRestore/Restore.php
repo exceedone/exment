@@ -81,6 +81,10 @@ class Restore
             // import tsv file to table
             $this->importTsv();
 
+            // the views: a backup since 6.2.21 has the tables only (ISS03024); an older one had
+            // them with the user who made them. Made again as the user of this site
+            $this->rebuildViews();
+
             // copy directory to temporary folder
             if (!$this->copyFiles()) {
                 $result = -1;
@@ -100,6 +104,19 @@ class Restore
         }
     }
 
+
+    /**
+     * Make Exment's views (view_workflow_*) again, as the user of this site (ISS03024).
+     */
+    protected function rebuildViews(): void
+    {
+        try {
+            \ExmentDB::createView(\Exceedone\Exment\Enums\SystemTableName::VIEW_WORKFLOW_VALUE_UNION, \Exceedone\Exment\Database\View\WorkflowValueView::createWorkflowValueUnionView());
+            \ExmentDB::createView(\Exceedone\Exment\Enums\SystemTableName::VIEW_WORKFLOW_START, \Exceedone\Exment\Database\View\WorkflowStartView::createWorkflowStartView());
+        } catch (\Throwable $e) {
+            \Log::error('Restore: the views could not be made after restoring the database.', ['exception' => $e->getMessage()]);
+        }
+    }
 
     /**
      * insert table data from backup tsv files.
