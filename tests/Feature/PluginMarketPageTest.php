@@ -157,7 +157,7 @@ class PluginMarketPageTest extends FeatureTestBase
         } finally {
             @unlink($zip);
         }
-        $this->assertSame([], MarketClient::updates(), 'up to date');
+        $this->assertCount(0, MarketClient::updates(), 'up to date');
 
         $this->release('1.2.0', ['security' => true]);
         $key = 'market:' . static::UUID . ':1.2.0';
@@ -173,12 +173,14 @@ class PluginMarketPageTest extends FeatureTestBase
         $this->useFeature(false);
         $this->assertArrayNotHasKey($key, \Exceedone\Exment\Services\PluginDistribution\AdminNotices::pending());
 
-        // told once
+        // on again, told once
         $this->useFeature(true);
-        $before = \Exceedone\Exment\Model\NotifyNavbar::query()->where('notify_subject', 'like', '%' . static::NAME . '%')->orWhere('notify_subject', 'like', '%Exment Market Sample%')->count();
-        \Exceedone\Exment\Services\PluginDistribution\AdminNotices::deliver();
-        $after = \Exceedone\Exment\Model\NotifyNavbar::query()->where('notify_subject', 'like', '%' . static::NAME . '%')->orWhere('notify_subject', 'like', '%Exment Market Sample%')->count();
-        $this->assertGreaterThan($before, $after);
+        $this->assertArrayHasKey($key, \Exceedone\Exment\Services\PluginDistribution\AdminNotices::pending());
+        $this->assertGreaterThan(0, \Exceedone\Exment\Services\PluginDistribution\AdminNotices::deliver());
+        System::clearCache();
+        System::clearRequestSession();
+        $sent = json_decode(strval(json_encode(System::admin_notices_sent() ?? [])), true);
+        $this->assertContains($key, is_array($sent) ? $sent : []);
         $this->assertArrayNotHasKey($key, \Exceedone\Exment\Services\PluginDistribution\AdminNotices::pending());
     }
 
@@ -201,6 +203,7 @@ class PluginMarketPageTest extends FeatureTestBase
         $settings[MarketClient::FEATURE] = ['enabled' => $enabled, 'role_groups' => null, 'menu' => true];
         System::features($settings);
         System::clearRequestSession();
+        System::clearCache();
         Features::reset();
     }
 
