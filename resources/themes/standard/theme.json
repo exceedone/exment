@@ -1,0 +1,10 @@
+{
+    "name": "standard",
+    "label": "Standard",
+    "description": "The look of Exment as it is (classic and modern). It overrides no view.",
+    "areas": ["site"],
+    "parent": null,
+    "requires": {"exment": ">=7.3.3"},
+    "variables": {},
+    "settings": {}
+}

@@ -177,6 +177,9 @@ class AuthUserOrgHelper
         }
         if (!$all) {
             $builder->whereIn('id', $target_ids);
+        } elseif ($table_name == SystemTableName::USER && \Exceedone\Exment\Services\Guest\GuestPolicy::hasGuests()) {
+            // "all users" of a table is the users, not the guests (ISS02980)
+            $builder->whereNotIn('id', \Exceedone\Exment\Services\Guest\GuestPolicy::guestUserIds());
         }
 
         return $builder;

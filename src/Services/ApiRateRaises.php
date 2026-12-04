@@ -41,10 +41,44 @@ class ApiRateRaises
         return Features::enabled(static::FEATURE);
     }
 
-    /** The rate limit of the site (requests per minute). */
+    /** The rate limit of the site when nothing is set (requests per minute). */
+    public const DEFAULT_RATE_LIMIT = 60;
+
+    /**
+     * The rate limit of the site (requests per minute): EXMENT_API_MAX_RATE_LIMIT of .env when
+     * set (as before), else the system setting "API rate limit" when the page may change it
+     * (capped by the ceiling of a SaaS), else 60.
+     */
     public static function base(): int
     {
-        return max(1, intval(config('exment.api_max_rate_limit', 60)));
+        $env = static::envValue();
+        if (!is_null($env)) {
+            return max(1, $env);
+        }
+        if (static::settingEnabled()) {
+            $value = intval(\Exceedone\Exment\Model\System::api_max_rate_limit());
+            if ($value > 0) {
+                $ceiling = static::ceiling();
+                return max(1, is_null($ceiling) ? $value : min($value, $ceiling));
+            }
+        }
+        return static::DEFAULT_RATE_LIMIT;
+    }
+
+    /** EXMENT_API_MAX_RATE_LIMIT of .env (config exment.api_max_rate_limit); null when it is not set. */
+    public static function envValue(): ?int
+    {
+        $value = config('exment.api_max_rate_limit');
+        if (is_null($value) || $value === '' || intval($value) <= 0) {
+            return null;
+        }
+        return intval($value);
+    }
+
+    /** Whether system administrators may change the rate limit on the page of the system settings. */
+    public static function settingEnabled(): bool
+    {
+        return boolval(config('exment.api_max_rate_limit_setting', true));
     }
 
     /** The most requests per minute a raise may give; null: no ceiling (on premises). */

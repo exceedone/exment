@@ -188,7 +188,7 @@ class Governance
      * The rules of a folder or file (those who manage it): the legal hold (the
      * system administrators), and (a folder) whether the files put in it need an approval.
      *
-     * @param array<string, mixed> $input legal_hold, requires_approval
+     * @param array<string, mixed> $input legal_hold, requires_approval, version_policy (a folder)
      */
     public static function setRules(Library $library, FileWorkspace $workspace, FileNode $node, array $input): FileNode
     {
@@ -207,6 +207,18 @@ class Governance
         }
         if (array_key_exists('requires_approval', $input) && $node->isFolder()) {
             $node->requires_approval = boolval($input['requires_approval']);
+        }
+        // the policy of the thinning of the versions of a folder (ISS02982): inherit, keep all, its own.
+        // The system administrators, as the hold and the retention: it removes, the next night, the
+        // versions of everyone's files below the folder. Each change is in the audit log.
+        if (array_key_exists('version_policy', $input) && $node->isFolder() && static::canSetHold($access)
+            && \Exceedone\Exment\Services\VersionThinning::folderPoliciesReady()) {
+            $was = \Exceedone\Exment\Services\VersionThinning::normalizePolicy($node->version_policy);
+            $policy = \Exceedone\Exment\Services\VersionThinning::normalizePolicy($input['version_policy']);
+            if (json_encode($policy) !== json_encode($was)) {
+                $node->version_policy = $policy;
+                Audit::log(Audit::SETTINGS, $workspace, $node, $access->userId(), ['version_policy' => $policy ?? 'inherit', 'was' => $was ?? 'inherit']);
+            }
         }
         $node->save();
         return $node;

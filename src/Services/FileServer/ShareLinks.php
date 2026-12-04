@@ -142,7 +142,8 @@ class ShareLinks
 
         $link = new FileShareLink([
             'token' => FileShareLink::hashToken($token = Str::random(static::TOKEN_LENGTH)),
-            'token_encrypted' => \Illuminate\Support\Facades\Crypt::encryptString($token),
+            // with the keys of the columns when the site has them (ISS00152)
+            'token_encrypted' => \Exceedone\Exment\Services\Encryption\Secrets::encrypt($token),
             'workspace_id' => $workspace->id,
             'node_id' => $node->id,
             'created_user_id' => $access->userId(),
