@@ -5815,10 +5815,10 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'header' => 'Giao diện',
         'description' => 'Thiết lập giao diện của site tại một chỗ (theme, thiết kế màn hình và màu).',
         'theme' => [
-            'header' => 'Theme',
+            'header' => 'Chủ đề (theme)',
             'help' => 'Giao diện của các màn hình site (màn hình dùng hằng ngày). "Chuẩn" là giao diện hiện tại của Exment. Màn hình cài đặt luôn giữ giao diện của Exment dù theme là gì.',
             'forced' => 'Máy chủ đã quyết định theme (EXMENT_SITE_THEME): ":name". Không thể thay đổi ở đây.',
-            'name' => 'Theme',
+            'name' => 'Chủ đề',
             'about' => 'Mô tả',
             'parent' => 'Theme cha',
             'sources' => [
