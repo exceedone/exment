@@ -5,7 +5,11 @@ namespace Exceedone\Exment\Services;
 use Carbon\Carbon;
 use Exceedone\Exment\Model\DocumentVersion;
 use Exceedone\Exment\Model\File as ExmentFile;
+use Exceedone\Exment\Model\FileNode;
+use Exceedone\Exment\Model\FileNodeVersion;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\FileServer\Governance;
+use Exceedone\Exment\Services\FileServer\Library;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
@@ -25,7 +29,9 @@ use Illuminate\Support\Facades\Storage;
  * - A preview tells first how many versions and how many bytes would go.
  * - Each night is recorded (System "version_thinning_log": when, the policy, how many, how much).
  *
- * The versions of the file server have their own list (file_node_versions): a later stage.
+ * The versions of the files of the file server (file_node_versions) are thinned out by the same
+ * policy (stage 2c): never the current version, nor those of a file under a legal hold or kept by
+ * the retention of its workspace; their trash and their mark are the same.
  */
 class VersionThinning
 {
@@ -78,6 +84,7 @@ class VersionThinning
     public static function reset(): void
     {
         static::$ready = null;
+        static::$fileReady = null;
     }
 
     /**
@@ -212,10 +219,68 @@ class VersionThinning
     }
 
     /**
-     * What the policy would remove now: versions, attachments and bytes (an estimate past SIZE_SAMPLE files).
+     * The older versions of the files of the file server the policy would remove now (at most
+     * $limit): id => size (ISS02982, stage 2c). The current version of a file is never one, nor
+     * the versions of a file under a legal hold or still kept by the retention of its workspace.
      *
      * @param array<string, mixed>|null $settings
-     * @return array{versions: int, documents: int, bytes: int, estimated: bool, nights: int}
+     * @return array<int, int>
+     */
+    public static function fileCandidates(?array $settings = null, ?int $limit = null, ?Carbon $now = null): array
+    {
+        if (!static::fileServerReady()) {
+            return [];
+        }
+        $settings = $settings ?? static::settings();
+        $out = [];
+        // the current one and the newest older one always stay: a file with 3 versions or more
+        $nodeIds = FileNodeVersion::query()->whereNull('trashed_at')
+            ->groupBy('node_id')->havingRaw('COUNT(*) > 2')->orderBy('node_id')->pluck('node_id');
+        foreach ($nodeIds->chunk(200) as $chunk) {
+            $nodes = FileNode::query()->with('workspace')->whereIn('id', $chunk->all())->get()->keyBy('id');
+            $rows = FileNodeVersion::query()->whereNull('trashed_at')->whereIn('node_id', $chunk->all())
+                ->orderBy('node_id')->orderByDesc('version_no')->get(['id', 'node_id', 'size', 'created_at', 'keep']);
+            foreach ($rows->groupBy('node_id') as $nodeId => $versions) {
+                /** @var FileNode|null $node */
+                $node = $nodes->get($nodeId);
+                $workspace = isset($node) ? $node->workspace : null;
+                if (!isset($node, $workspace) || Governance::isHeld($workspace, $node) || Governance::retainedUntil($workspace, $node) !== null) {
+                    continue;
+                }
+                $older = $versions->filter(fn (FileNodeVersion $v) => intval($v->id) !== intval($node->current_version_id));
+                $list = $older->map(fn (FileNodeVersion $v) => ['id' => intval($v->id), 'created_at' => $v->created_at, 'keep' => boolval($v->keep)])->values()->all();
+                $sizes = $older->pluck('size', 'id');
+                foreach (static::plan($list, $settings, $now) as $id) {
+                    $out[$id] = intval($sizes[$id]);
+                    if (isset($limit) && count($out) >= $limit) {
+                        return $out;
+                    }
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The versions of the file server have the columns of the trash and of the mark (after the migration).
+     */
+    public static function fileServerReady(): bool
+    {
+        if (static::$fileReady === null) {
+            static::$fileReady = Schema::hasTable('file_node_versions') && Schema::hasColumn('file_node_versions', 'trashed_at');
+        }
+        return static::$fileReady;
+    }
+
+    /** @var bool|null per request */
+    protected static $fileReady = null;
+
+    /**
+     * What the policy would remove now: versions, attachments and bytes (an estimate past SIZE_SAMPLE
+     * files); the versions of the file server apart (their sizes are kept, nothing estimated).
+     *
+     * @param array<string, mixed>|null $settings
+     * @return array{versions: int, documents: int, bytes: int, estimated: bool, nights: int, file_versions: int, files: int, file_bytes: int}
      */
     public static function preview(?array $settings = null, ?Carbon $now = null): array
     {
@@ -225,33 +290,49 @@ class VersionThinning
         $sample = array_slice($candidates, 0, static::SIZE_SAMPLE, true);
         $bytes = static::bytes(array_values($sample));
         $documents = $count === 0 ? 0 : DocumentVersion::query()->whereIn('id', array_keys($candidates))->distinct()->count('document_id');
+        $fileCandidates = static::fileCandidates($settings, null, $now);
+        $files = count($fileCandidates) === 0 ? 0 : FileNodeVersion::query()->whereIn('id', array_keys($fileCandidates))->distinct()->count('node_id');
         return [
             'versions' => $count,
             'documents' => $documents,
             'bytes' => $count > count($sample) && count($sample) > 0 ? intval($bytes / count($sample) * $count) : $bytes,
             'estimated' => $count > count($sample),
-            'nights' => intval(ceil($count / max(1, intval($settings['batch'] ?? static::DEFAULTS['batch'])))),
+            'nights' => intval(ceil(($count + count($fileCandidates)) / max(1, intval($settings['batch'] ?? static::DEFAULTS['batch'])))),
+            'file_versions' => count($fileCandidates),
+            'files' => $files,
+            'file_bytes' => intval(array_sum($fileCandidates)),
         ];
     }
 
     /**
-     * Thin out (to the trash, at most "batch"), then empty the trash of the days past.
+     * Thin out (to the trash, at most "batch" in all: the attachments first, then the file
+     * server), then empty the trash of the days past.
      *
-     * @return array{trashed: int, bytes: int, purged: int}
+     * @return array{trashed: int, bytes: int, purged: int, file_trashed: int, file_bytes: int, file_purged: int}
      */
     public static function run(?int $by = null, ?Carbon $now = null): array
     {
         $now = $now ?? Carbon::now();
+        $at = $now->format('Y-m-d H:i:s');
         $settings = static::settings();
         $candidates = static::candidates($settings, $settings['batch'], $now);
         $bytes = static::bytes(array_values($candidates));
         foreach (array_chunk(array_keys($candidates), 500) as $ids) {
-            DocumentVersion::query()->whereIn('id', $ids)->whereNull('trashed_at')->update(['trashed_at' => $now->format('Y-m-d H:i:s')]);
+            DocumentVersion::query()->whereIn('id', $ids)->whereNull('trashed_at')->update(['trashed_at' => $at]);
+        }
+        $left = $settings['batch'] - count($candidates);
+        $fileCandidates = $left > 0 ? static::fileCandidates($settings, $left, $now) : [];
+        foreach (array_chunk(array_keys($fileCandidates), 500) as $ids) {
+            FileNodeVersion::query()->whereIn('id', $ids)->whereNull('trashed_at')->update(['trashed_at' => $at]);
         }
         $purged = static::purge($settings, $now);
-        $result = ['trashed' => count($candidates), 'bytes' => $bytes, 'purged' => $purged];
-        if ($result['trashed'] > 0 || $purged > 0 || isset($by)) {
-            static::record(array_merge($result, ['at' => $now->format('Y-m-d H:i:s'), 'mode' => $settings['mode'], 'by' => $by]));
+        $filePurged = static::purgeFiles($settings, $now);
+        $result = [
+            'trashed' => count($candidates), 'bytes' => $bytes, 'purged' => $purged,
+            'file_trashed' => count($fileCandidates), 'file_bytes' => intval(array_sum($fileCandidates)), 'file_purged' => $filePurged,
+        ];
+        if ($result['trashed'] > 0 || $purged > 0 || $result['file_trashed'] > 0 || $filePurged > 0 || isset($by)) {
+            static::record(array_merge($result, ['at' => $at, 'mode' => $settings['mode'], 'by' => $by]));
         }
         return $result;
     }
@@ -274,7 +355,28 @@ class VersionThinning
     }
 
     /**
-     * Bring the versions in the trash back (of one attachment, or all).
+     * The same for the versions of the file server: the bytes, the thumbnail and the preview go too.
+     *
+     * @param array<string, mixed>|null $settings
+     */
+    public static function purgeFiles(?array $settings = null, ?Carbon $now = null): int
+    {
+        if (!static::fileServerReady()) {
+            return 0;
+        }
+        $settings = $settings ?? static::settings();
+        $before = ($now ?? Carbon::now())->copy()->subDays(intval($settings['trash_days']));
+        $versions = FileNodeVersion::query()->whereNotNull('trashed_at')->where('trashed_at', '<', $before->format('Y-m-d H:i:s'))
+            ->orderBy('id')->limit(intval($settings['batch']))->get();
+        foreach ($versions as $version) {
+            Library::deleteVersionFiles($version);
+            $version->delete();
+        }
+        return $versions->count();
+    }
+
+    /**
+     * Bring the versions in the trash back (of one attachment, or all: the file server too).
      */
     public static function restore(?int $documentId = null, ?int $by = null): int
     {
@@ -283,6 +385,9 @@ class VersionThinning
             $query->where('document_id', $documentId);
         }
         $count = $query->update(['trashed_at' => null]);
+        if (!isset($documentId) && static::fileServerReady()) {
+            $count += FileNodeVersion::query()->whereNotNull('trashed_at')->update(['trashed_at' => null]);
+        }
         if ($count > 0) {
             static::record(['at' => Carbon::now()->format('Y-m-d H:i:s'), 'mode' => 'restore', 'trashed' => 0, 'bytes' => 0, 'purged' => 0, 'restored' => $count, 'by' => $by]);
         }
@@ -290,25 +395,39 @@ class VersionThinning
     }
 
     /**
-     * The versions in the trash now, and the day the oldest of them is deleted.
+     * The versions in the trash now (the attachments, the file server), and the day the oldest
+     * of them is deleted.
      *
-     * @return array{count: int, next_purge: string|null}
+     * @return array{count: int, file_count: int, next_purge: string|null}
      */
     public static function trash(): array
     {
         $query = DocumentVersion::query()->whereNotNull('trashed_at');
         $count = (clone $query)->count();
         $oldest = (clone $query)->min('trashed_at');
+        $fileCount = 0;
+        if (static::fileServerReady()) {
+            $files = FileNodeVersion::query()->whereNotNull('trashed_at');
+            $fileCount = (clone $files)->count();
+            $fileOldest = (clone $files)->min('trashed_at');
+            if (isset($fileOldest) && (!isset($oldest) || strval($fileOldest) < strval($oldest))) {
+                $oldest = $fileOldest;
+            }
+        }
         return [
             'count' => $count,
+            'file_count' => $fileCount,
             'next_purge' => isset($oldest) ? Carbon::parse(strval($oldest))->addDays(static::settings()['trash_days'])->toDateString() : null,
         ];
     }
 
     /**
-     * Mark a version "keep" (never removed by the policy) or not.
+     * Mark a version "keep" (never removed by the policy) or not: of an attachment, or of a file
+     * of the file server.
+     *
+     * @param DocumentVersion|FileNodeVersion $version
      */
-    public static function mark(DocumentVersion $version, bool $keep): void
+    public static function mark($version, bool $keep): void
     {
         $version->keep = $keep;
         $version->save();

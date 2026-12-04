@@ -133,7 +133,12 @@ class FileNode extends ModelBase
      */
     public function versions()
     {
-        return $this->hasMany(FileNodeVersion::class, 'node_id')->orderByDesc('version_no');
+        $relation = $this->hasMany(FileNodeVersion::class, 'node_id')->orderByDesc('version_no');
+        // not those in the trash of the thinning of the versions (ISS02982)
+        if (\Exceedone\Exment\Services\VersionThinning::fileServerReady()) {
+            $relation->whereNull('trashed_at');
+        }
+        return $relation;
     }
 
     /**

@@ -496,6 +496,7 @@ class RouteServiceProvider extends ServiceProvider
                     // the preview is asked while typing: limited for each user
                     $router->post('markdown', 'FileServerController@markdownPreview')->middleware(\Illuminate\Routing\Middleware\ThrottleRequests::class . ':120,1');
                     $router->post('versions/{version}/restore', 'FileServerController@restoreVersion')->where('version', '[0-9]+');
+                    $router->post('versions/{version}/keep', 'FileServerController@keepVersion')->where('version', '[0-9]+');
                     $router->post('preview', 'FileServerController@makePreview');
                     $router->post('checkout', 'FileServerController@checkout');
                     $router->post('checkin', 'FileServerController@checkin');

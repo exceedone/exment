@@ -839,8 +839,14 @@ class Library
         if (Governance::isHeld($workspace, $node) || Governance::retainedUntil($workspace, $node) !== null) {
             return;
         }
-        $limit = max(1, intval($workspace->version_limit));
-        $old = FileNodeVersion::query()->where('node_id', $node->id)->orderByDesc('version_no')->skip($limit)->take(PHP_INT_MAX)->get();
+        // while the thinning of the versions is used: only those beyond its maximum (the night
+        // thins out the rest, ISS02982); a version marked "keep" and those in its trash are not counted
+        $limit = max(1, intval(\Exceedone\Exment\Services\VersionThinning::replaceLimit() ?? $workspace->version_limit));
+        $query = FileNodeVersion::query()->where('node_id', $node->id);
+        if (\Exceedone\Exment\Services\VersionThinning::fileServerReady()) {
+            $query->where('keep', false)->whereNull('trashed_at');
+        }
+        $old = $query->orderByDesc('version_no')->skip($limit)->take(PHP_INT_MAX)->get();
         foreach ($old as $version) {
             if ($version->id === $node->current_version_id) {
                 continue;
@@ -1236,7 +1242,7 @@ class Library
         $this->assertFile($node);
         $this->access->authorize($workspace, $node, Level::VIEW);
         $version = isset($versionId)
-            ? FileNodeVersion::query()->where('node_id', $node->id)->find($versionId)
+            ? static::olderVersions($node)->find($versionId)
             : $node->current_version;
         if (!isset($version)) {
             throw FileServerException::notFound();
@@ -1515,6 +1521,29 @@ class Library
     }
 
     protected function deleteVersionObjects(FileNodeVersion $version): void
+    {
+        static::deleteVersionFiles($version);
+    }
+
+    /**
+     * The versions of a file that may be opened: not those in the trash of the thinning (ISS02982).
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<FileNodeVersion>
+     */
+    public static function olderVersions(FileNode $node)
+    {
+        $query = FileNodeVersion::query()->where('node_id', $node->id);
+        if (\Exceedone\Exment\Services\VersionThinning::fileServerReady()) {
+            $query->whereNull('trashed_at');
+        }
+        return $query;
+    }
+
+    /**
+     * Remove the objects of a version from the disk: its bytes, the thumbnail and the preview
+     * (also the thinning of the versions, when it empties its trash).
+     */
+    public static function deleteVersionFiles(FileNodeVersion $version): void
     {
         foreach ([$version->path, $version->thumbnail_path, $version->preview_path] as $path) {
             if (isset($path) && $path !== '') {
