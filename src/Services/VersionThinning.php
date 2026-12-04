@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\DocumentVersion;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\FileNode;
 use Exceedone\Exment\Model\FileNodeVersion;
+use Exceedone\Exment\Model\FileWorkspace;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\FileServer\Governance;
 use Exceedone\Exment\Services\FileServer\Library;
@@ -92,6 +93,7 @@ class VersionThinning
         static::$ready = null;
         static::$fileReady = null;
         static::$folderReady = null;
+        static::$workspaceReady = null;
         static::$sizeReady = null;
     }
 
@@ -271,6 +273,55 @@ class VersionThinning
     protected static $folderReady = null;
 
     /**
+     * The policy of a workspace of the file server (file_workspaces.version_policy), null for
+     * "inherit" (the site's) or before the column is there (ISS02982: the files at the top of a
+     * workspace, and those under folders with no policy).
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function workspacePolicy(?FileWorkspace $workspace): ?array
+    {
+        if (!isset($workspace) || !static::workspacePoliciesReady()) {
+            return null;
+        }
+        return static::normalizePolicy($workspace->getAttribute('version_policy'));
+    }
+
+    /**
+     * The policy for the versions of a file of the file server: the nearest folder above it that
+     * has one, then its workspace, then (null) the site. $source is set to "folder", "workspace"
+     * or "site".
+     *
+     * @param array<int, array<string, mixed>|null>|null $known as for folderPolicy()
+     * @return array<string, mixed>|null
+     */
+    public static function fileServerPolicy(FileNode $node, ?array &$known = null, ?string &$source = null): ?array
+    {
+        $policy = static::folderPolicy($node, $known);
+        if (!is_null($policy)) {
+            $source = 'folder';
+            return $policy;
+        }
+        $policy = static::workspacePolicy($node->workspace);
+        $source = is_null($policy) ? 'site' : 'workspace';
+        return $policy;
+    }
+
+    /**
+     * The workspaces of the file server have the column of the policy (after the migration).
+     */
+    public static function workspacePoliciesReady(): bool
+    {
+        if (static::$workspaceReady === null) {
+            static::$workspaceReady = Schema::hasTable('file_workspaces') && Schema::hasColumn('file_workspaces', 'version_policy');
+        }
+        return static::$workspaceReady;
+    }
+
+    /** @var bool|null per request */
+    protected static $workspaceReady = null;
+
+    /**
      * The older versions kept by the policy while the feature is used: replacing a file removes
      * only those beyond "max" (the night does the rest); the setting of the server otherwise. With
      * the policy of a table or a folder ($policy, normalizePolicy()), its maximum.
@@ -354,7 +405,7 @@ class VersionThinning
 
     /**
      * How many versions the last candidates()/fileCandidates() took by whose policy: "site",
-     * "table:<table name>" or "folder" (stage 2a: the record says which policy removed them).
+     * "table:<table name>", "folder" or "workspace" (stage 2a: the record says which policy removed them).
      *
      * @var array<string, int>
      */
@@ -463,8 +514,9 @@ class VersionThinning
                 if (!isset($node, $workspace) || Governance::isHeld($workspace, $node) || Governance::retainedUntil($workspace, $node) !== null) {
                     continue;
                 }
-                // the policy of the nearest folder above (stage 2a)
-                $folderPolicy = static::folderPolicy($node, $known);
+                // the policy of the nearest folder above (stage 2a), then of the workspace
+                $source = 'site';
+                $folderPolicy = static::fileServerPolicy($node, $known, $source);
                 $effective = static::effective($settings, $folderPolicy);
                 if (is_null($effective)) {
                     continue;
@@ -474,7 +526,7 @@ class VersionThinning
                 $sizes = $older->pluck('size', 'id');
                 foreach (static::plan($list, $effective, $now) as $id) {
                     $out[$id] = intval($sizes[$id]);
-                    static::countSource('folder', $folderPolicy);
+                    static::countSource($source, $folderPolicy);
                     if (isset($limit) && count($out) >= $limit) {
                         return $out;
                     }
@@ -921,7 +973,7 @@ class VersionThinning
                 $table = CustomTable::getEloquent(substr($key, 6));
                 $label = isset($table) ? strval($table->table_view_name) : substr($key, 6);
             } else {
-                $label = exmtrans('version_thinning.source_' . ($key === 'folder' ? 'folder' : 'site'));
+                $label = exmtrans('version_thinning.source_' . (in_array($key, ['folder', 'workspace'], true) ? $key : 'site'));
             }
             $parts[] = $label . ' ' . intval($count);
         }

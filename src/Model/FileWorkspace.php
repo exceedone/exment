@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property bool $legal_hold
  * @property bool $watermark
  * @property int $download_level
+ * @property array<string, mixed>|null $version_policy the policy of the thinning of the versions of the workspace (ISS02982)
  * @property int|null $created_user_id
  * @property \Carbon\Carbon|null $updated_at
  */
@@ -38,6 +39,7 @@ class FileWorkspace extends ModelBase
         'legal_hold' => 'boolean',
         'watermark' => 'boolean',
         'download_level' => 'integer',
+        'version_policy' => 'array',
     ];
 
     protected static function booted(): void

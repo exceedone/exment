@@ -7810,6 +7810,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'log_sources' => 'Nach welcher Richtlinie',
         'source_site' => 'Website',
         'source_folder' => 'Ordner',
+        'source_workspace' => 'Arbeitsbereich',
         'night' => 'Jede Nacht',
         'storage' => 'Speicher',
         'storage_none' => 'Noch nicht gezählt. Die Nacht zählt ihn, oder die Schaltfläche unten.',
@@ -7832,6 +7833,8 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'folder_policy' => 'Ältere Versionen der Dateien in diesem Ordner',
         'folder_policy_help' => 'Gilt auch für die Ordner darin (der nächste Ordner gewinnt). „Alle behalten“ entfernt nichts.',
         'folder_policy_admin_only' => 'Nur Systemadministratoren ändern diese Richtlinie (sie entfernt die Versionen der Dateien aller Personen in den Ordnern darunter).',
+        'workspace_policy' => 'Ältere Versionen der Dateien dieses Arbeitsbereichs',
+        'workspace_policy_help' => 'Für die Dateien oben im Arbeitsbereich und in Ordnern ohne eigene Richtlinie. Die Richtlinie eines Ordners hat Vorrang. „Alle behalten“ entfernt keine.',
         'policy_modes' => [
             'inherit' => 'Wie die Website',
             'keep_all' => 'Alle behalten',

@@ -559,13 +559,29 @@ class FileServerController extends AdminControllerBase
             $ws = $this->workspace($workspace);
             $library = $this->library();
             $library->updateWorkspace($ws, $this->workspaceInput($request));
-            Governance::setWorkspaceRules($library, $ws, [
+            $rules = [
                 'retention_days' => $request->input('retention_days'),
                 'retention_action' => $request->input('retention_action'),
                 'legal_hold' => $request->boolean('legal_hold'),
                 'watermark' => $request->boolean('watermark'),
                 'download_level' => $request->input('download_level', Level::VIEW),
-            ]);
+            ];
+            // the policy of the versions of the workspace, while the thinning is used (the form has it then)
+            if ($request->has('version_policy_mode')) {
+                $request->validate([
+                    'version_policy_mode' => 'required|in:' . implode(',', \Exceedone\Exment\Services\VersionThinning::POLICY_MODES),
+                    'version_policy_count' => 'nullable|integer|min:1|max:10000',
+                    'version_policy_days' => 'nullable|integer|min:0|max:36500',
+                    'version_policy_max' => 'nullable|integer|min:1|max:10000',
+                ]);
+                $rules['version_policy'] = [
+                    'mode' => strval($request->get('version_policy_mode')),
+                    'count' => $request->get('version_policy_count'),
+                    'days' => $request->get('version_policy_days'),
+                    'max' => $request->get('version_policy_max'),
+                ];
+            }
+            Governance::setWorkspaceRules($library, $ws, $rules);
             $library->setPermissions($ws, null, $this->permissionInput($request));
             return ['message' => exmtrans('common.message.success_execute'), 'redirect' => $this->url($ws)];
         });

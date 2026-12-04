@@ -7838,6 +7838,7 @@ ${document_summary}
         'log_sources' => 'どのポリシーで',
         'source_site' => '全体',
         'source_folder' => 'フォルダー',
+        'source_workspace' => 'ワークスペース',
         'night' => '毎晩の処理',
         'storage' => '容量',
         'storage_none' => 'まだ数えていません。毎晩の処理か、下のボタンで数えます。',
@@ -7860,6 +7861,8 @@ ${document_summary}
         'folder_policy' => 'このフォルダーのファイルの前の版',
         'folder_policy_help' => '下のフォルダーにも効きます（近いフォルダーの設定が勝ちます）。「全部残す」は消しません。',
         'folder_policy_admin_only' => 'このポリシーを変えられるのは、システム管理者だけです（下のフォルダーの、ほかの人のファイルの版も消えるため）。',
+        'workspace_policy' => 'このワークスペースのファイルの前の版',
+        'workspace_policy_help' => 'ワークスペースのいちばん上のファイルと、自分のポリシーのないフォルダーのファイルに効きます。フォルダーのポリシーがあれば、そちらが勝ちます。「全部残す」は消しません。',
         'policy_modes' => [
             'inherit' => '全体と同じ',
             'keep_all' => '全部残す',

@@ -7810,6 +7810,7 @@ ${document_summary}
         'log_sources' => '按哪项策略',
         'source_site' => '全站',
         'source_folder' => '文件夹',
+        'source_workspace' => '工作区',
         'night' => '每晚处理',
         'storage' => '容量',
         'storage_none' => '尚未统计。每晚的处理或下面的按钮会统计。',
@@ -7832,6 +7833,8 @@ ${document_summary}
         'folder_policy' => '此文件夹中文件的旧版本',
         'folder_policy_help' => '也适用于其中的子文件夹（最近的文件夹优先）。“全部保留”不删除任何版本。',
         'folder_policy_admin_only' => '只有系统管理员可以更改此策略（因为会删除下方文件夹中所有人文件的版本）。',
+        'workspace_policy' => '此工作区文件的旧版本',
+        'workspace_policy_help' => '适用于工作区顶层的文件，以及没有自己策略的文件夹中的文件。文件夹的策略优先。“全部保留”不会删除。',
         'policy_modes' => [
             'inherit' => '与整体相同',
             'keep_all' => '全部保留',

@@ -227,7 +227,8 @@ class Governance
     /**
      * The rules of a workspace (those who manage it).
      *
-     * @param array<string, mixed> $input retention_days, retention_action, legal_hold, watermark, download_level
+     * @param array<string, mixed> $input retention_days, retention_action, legal_hold, watermark, download_level,
+     *        version_policy (only when the form has it)
      */
     public static function setWorkspaceRules(Library $library, FileWorkspace $workspace, array $input): FileWorkspace
     {
@@ -244,6 +245,16 @@ class Governance
                 Audit::log(Audit::HOLD, $workspace, null, $access->userId(), ['hold' => $hold]);
             }
             $workspace->legal_hold = $hold;
+            // the policy of the thinning of the versions of the workspace (ISS02982): the files at
+            // its top and under folders with no policy of their own. Each change is in the audit log.
+            if (array_key_exists('version_policy', $input) && \Exceedone\Exment\Services\VersionThinning::workspacePoliciesReady()) {
+                $was = \Exceedone\Exment\Services\VersionThinning::normalizePolicy($workspace->version_policy);
+                $policy = \Exceedone\Exment\Services\VersionThinning::normalizePolicy($input['version_policy']);
+                if (json_encode($policy) !== json_encode($was)) {
+                    $workspace->version_policy = $policy;
+                    Audit::log(Audit::SETTINGS, $workspace, null, $access->userId(), ['version_policy' => $policy ?? 'inherit', 'was' => $was ?? 'inherit']);
+                }
+            }
         }
         $workspace->watermark = boolval(array_get($input, 'watermark', false));
         $level = intval(array_get($input, 'download_level', Level::VIEW));

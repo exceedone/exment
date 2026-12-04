@@ -280,4 +280,82 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->post($url, ['version_policy_mode' => 'count', 'version_policy_count' => '3', 'version_policy_days' => '0', 'version_policy_max' => '50'])->assertOk();
         $this->assertSame(1, \Exceedone\Exment\Model\FileAuditLog::query()->where('node_id', $folder->id)->where('action', \Exceedone\Exment\Services\FileServer\Audit::SETTINGS)->count());
     }
+
+    public function testTheWorkspaceDecidesWhenNoFolderHasAPolicy(): void
+    {
+        VersionThinning::save(['mode' => 'count', 'count' => 1, 'batch' => 100]);
+        $library = new Library(new Access(intval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->base_user_id), true));
+        $ws = $library->createWorkspace(['name' => 'VTP ws ' . uniqid(), 'version_limit' => 50]);
+        $plain = $library->createFolder($ws, null, 'Plain');
+        $own = $library->createFolder($ws, null, 'Own');
+        $file = function ($parent, string $name) use ($library, $ws) {
+            $local = Library::tempPath('test_');
+            file_put_contents($local, 'v1');
+            $this->locals[] = $local;
+            $node = $library->storeFile($ws, $parent, $name, $local);
+            for ($i = 2; $i <= 4; $i++) {
+                $local = Library::tempPath('test_');
+                file_put_contents($local, 'v' . $i);
+                $this->locals[] = $local;
+                $node = $library->addVersion($ws, $node, $local);
+            }
+            return $node->refresh();
+        };
+        Governance::setWorkspaceRules($library, $ws, ['version_policy' => ['mode' => 'keep_all']]);
+        Governance::setRules($library, $ws, $own, ['version_policy' => ['mode' => 'count', 'count' => 2]]);
+        $top = $file(null, 'top.txt');
+        $inPlain = $file($plain->refresh(), 'plain.txt');
+        $inOwn = $file($own->refresh(), 'own.txt');
+        $this->assertSame(['mode' => 'keep_all'], VersionThinning::workspacePolicy($ws->refresh()));
+        $source = null;
+        $this->assertSame(['mode' => 'keep_all'], VersionThinning::fileServerPolicy($top, $known, $source));
+        $this->assertSame('workspace', $source);
+        VersionThinning::fileServerPolicy($inOwn, $known, $source);
+        $this->assertSame('folder', $source);
+        // replacing a file of the workspace: no limit, as "keep all"
+        $this->assertNull(VersionThinning::replaceLimit(VersionThinning::fileServerPolicy($inPlain)));
+
+        VersionThinning::run();
+        $count = fn (FileNode $n) => FileNodeVersion::query()->where('node_id', $n->id)->whereNull('trashed_at')->count();
+        // the workspace keeps all (at its top and in a folder with no policy); the folder's own wins
+        $this->assertSame(4, $count($top));
+        $this->assertSame(4, $count($inPlain));
+        $this->assertSame(3, $count($inOwn));
+        $last = collect(VersionThinning::log())->first();
+        $this->assertSame(1, $last['sources']['folder'] ?? null);
+
+        // back to the site: the site's "count 1" removes the older ones but the newest
+        Governance::setWorkspaceRules($library, $ws->refresh(), ['version_policy' => ['mode' => 'inherit']]);
+        $this->assertNull(VersionThinning::workspacePolicy($ws->refresh()));
+        VersionThinning::run();
+        $this->assertSame(2, $count($top));
+        $this->assertSame(2, $count($inPlain));
+        $last = collect(VersionThinning::log())->first();
+        $this->assertSame(4, $last['sources']['site'] ?? null);
+    }
+
+    public function testOnlyTheSystemAdministratorsSetThePolicyOfAWorkspaceAndItIsAudited(): void
+    {
+        VersionThinning::save(['mode' => 'auto']);
+        $managerId = intval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_DEV_USERB)->base_user_id);
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_DEV_USERB));
+        System::clearRequestSession();
+        $manager = new Library(new Access($managerId, false));
+        $ws = $manager->createWorkspace(['name' => 'VTP ws rules ' . uniqid()]);
+        Governance::setWorkspaceRules($manager, $ws, ['version_policy' => ['mode' => 'count', 'count' => 1]]);
+        $this->assertNull(VersionThinning::workspacePolicy($ws->refresh()));
+
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        System::clearRequestSession();
+        $url = admin_urls('file_server', $ws->id, 'settings');
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
+        $form = ['name' => $ws->name, 'trash_days' => 30, 'version_limit' => 50];
+        $this->post($url, $form + ['version_policy_mode' => 'count', 'version_policy_count' => 'abc'])->assertStatus(422);
+        $this->assertNull(VersionThinning::workspacePolicy($ws->refresh()));
+        $this->post($url, $form + ['version_policy_mode' => 'count', 'version_policy_count' => '3', 'version_policy_days' => '0', 'version_policy_max' => '50'])->assertOk();
+        $this->assertSame(3, VersionThinning::workspacePolicy($ws->refresh())['count'] ?? null);
+        $log = \Exceedone\Exment\Model\FileAuditLog::query()->where('workspace_id', $ws->id)->whereNull('node_id')->where('action', \Exceedone\Exment\Services\FileServer\Audit::SETTINGS)->latest('id')->first();
+        $this->assertNotNull($log, 'the change is in the audit log');
+        $this->assertSame('inherit', json_decode(strval($log->detail), true)['was'] ?? null);
+    }
 }

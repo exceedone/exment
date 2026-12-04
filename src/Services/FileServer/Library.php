@@ -841,7 +841,7 @@ class Library
         }
         // while the thinning of the versions is used: only those beyond its maximum (the night
         // thins out the rest, ISS02982); a version marked "keep" and those in its trash are not counted
-        $limit = max(1, intval(\Exceedone\Exment\Services\VersionThinning::replaceLimit(\Exceedone\Exment\Services\VersionThinning::folderPolicy($node)) ?? $workspace->version_limit));
+        $limit = max(1, intval(\Exceedone\Exment\Services\VersionThinning::replaceLimit(\Exceedone\Exment\Services\VersionThinning::fileServerPolicy($node)) ?? $workspace->version_limit));
         $query = FileNodeVersion::query()->where('node_id', $node->id);
         if (\Exceedone\Exment\Services\VersionThinning::fileServerReady()) {
             $query->where('keep', false)->whereNull('trashed_at');

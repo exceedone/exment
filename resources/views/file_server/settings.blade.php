@@ -44,6 +44,31 @@
                             <p class="help-block">{{ exmtrans('file_server.retention_help') }}@if (!$canHold) {{ exmtrans('file_server.hold_admin_only') }}@endif</p>
                         </div>
                     </div>
+                    {{-- the policy of the thinning of the versions of the workspace (ISS02982) --}}
+                    @if (\Exceedone\Exment\Services\VersionThinning::enabled() && \Exceedone\Exment\Services\VersionThinning::workspacePoliciesReady())
+                        @php
+                            $vtPolicy = \Exceedone\Exment\Services\VersionThinning::workspacePolicy($workspace);
+                            $vtSite = \Exceedone\Exment\Services\VersionThinning::settings();
+                        @endphp
+                        <div class="form-group" data-version-policy>
+                            <label class="col-sm-2 control-label" for="exm-fs-vp">{{ exmtrans('version_thinning.workspace_policy') }}</label>
+                            <div class="col-sm-3">
+                                <select id="exm-fs-vp" name="version_policy_mode" class="form-control" @disabled(!$canHold)>
+                                    @foreach (\Exceedone\Exment\Services\VersionThinning::POLICY_MODES as $vtMode)
+                                        <option value="{{ $vtMode }}" @selected(($vtPolicy['mode'] ?? 'inherit') === $vtMode)>{{ exmtrans('version_thinning.policy_modes.' . $vtMode) }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-sm-5">
+                                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                                    <label style="font-weight:normal">{{ exmtrans('version_thinning.count') }} <input type="number" name="version_policy_count" @disabled(!$canHold) min="1" max="10000" class="form-control input-sm" style="width:90px" value="{{ $vtPolicy['count'] ?? $vtSite['count'] }}"></label>
+                                    <label style="font-weight:normal">{{ exmtrans('version_thinning.days') }} <input type="number" name="version_policy_days" @disabled(!$canHold) min="0" max="36500" class="form-control input-sm" style="width:90px" value="{{ $vtPolicy['days'] ?? $vtSite['days'] }}"></label>
+                                    <label style="font-weight:normal">{{ exmtrans('version_thinning.max') }} <input type="number" name="version_policy_max" @disabled(!$canHold) min="1" max="10000" class="form-control input-sm" style="width:90px" value="{{ $vtPolicy['max'] ?? $vtSite['max'] }}"></label>
+                                </div>
+                                <p class="help-block">{{ exmtrans('version_thinning.workspace_policy_help') }}@if (!$canHold) {{ exmtrans('version_thinning.folder_policy_admin_only') }}@endif</p>
+                            </div>
+                        </div>
+                    @endif
                     <div class="form-group">
                         <label class="col-sm-2 control-label" for="exm-fs-dl">{{ exmtrans('file_server.download_level') }}</label>
                         <div class="col-sm-3">
