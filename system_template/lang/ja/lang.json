@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "版の間引き"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "チューニング"
         },

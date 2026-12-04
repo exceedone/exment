@@ -364,6 +364,16 @@ class Features
             'manual' => 'account_inactivity',
             'who' => false,
         ]);
+        // the thinning of the older versions of the attachments (ISS02982): off until it is turned on
+        // (the system administrators only)
+        $core[\Exceedone\Exment\Services\VersionThinning::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.version_thinning',
+            'description' => 'exment::exment.feature.features.version_thinning_help',
+            'endpoints' => ['version_thinning'],
+            'menu' => 'version_thinning',
+            'manual' => 'version_thinning',
+            'who' => false,
+        ]);
         // the periodic review of the permissions (Services\AccessReviews, ISS00151): off until it is
         // turned on; the system administrators start it, the reviewers chosen decide
         $core[AccessReviews::FEATURE] = static::definition([

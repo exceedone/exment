@@ -1610,6 +1610,14 @@
             "menu_target_name": "backup"
         },
         {
+            "order": "6",
+            "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "Thinning of versions",
+            "parent_name": "admin",
+            "menu_target_name": "version_thinning"
+        },
+        {
             "order": "7",
             "menu_type": "system",
             "menu_name": "tuning",

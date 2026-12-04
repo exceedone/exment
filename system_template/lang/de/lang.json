@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "Ausdünnen der Versionen"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "Optimierung"
         },
