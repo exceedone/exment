@@ -16,7 +16,6 @@ use Exceedone\Exment\Enums\ErrorCode;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Webpatser\Uuid\Uuid;
 use Carbon\Carbon;
 use Mews\Purifier\Facades\Purifier;
 
@@ -1269,7 +1268,9 @@ if (!function_exists('make_uuid')) {
     // @phpstan-ignore-next-line
     function make_uuid()
     {
-        return Uuid::generate()->string;
+        // ordered by the time it is made, as the uuid (version 1) of webpatser/laravel-uuid was
+        // (ISS00170: the package is not needed any more)
+        return (string) \Illuminate\Support\Str::orderedUuid();
     }
 }
 
@@ -1288,7 +1289,9 @@ if (!function_exists('is_uuid')) {
     // @phpstan-ignore-next-line
     function is_uuid($uuid): bool
     {
-        return Uuid::validate($uuid);
+        // the same forms as webpatser/laravel-uuid accepted: with or without hyphens and braces,
+        // "urn:uuid:" before it (ISS00170)
+        return is_string($uuid) && preg_match('/^(urn:)?(uuid:)?(\{)?[0-9a-f]{8}\-?[0-9a-f]{4}\-?[0-9a-f]{4}\-?[0-9a-f]{4}\-?[0-9a-f]{12}(?(3)\}|)$/i', $uuid) === 1;
     }
 }
 

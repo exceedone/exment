@@ -35,7 +35,6 @@ use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Client;
-use Webpatser\Uuid\Uuid;
 
 class ExmentServiceProvider extends ServiceProvider
 {
@@ -981,7 +980,7 @@ class ExmentServiceProvider extends ServiceProvider
         // adding rule for laravel-passport
         Client::creating(function (Client $client) {
             $client->incrementing = false;
-            $client->id = Uuid::generate()->string;
+            $client->id = make_uuid();
         });
         Client::retrieved(function (Client $client) {
             $client->incrementing = false;
