@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+#
+# The checks of install.sh that change nothing: run inside a new container of each supported
+# distribution (CI: .github/workflows/installer.yml), as root.
+#
+#   docker run --rm -v "$PWD":/src:ro ubuntu:24.04 bash /src/installer/linux/tests/dry-run.sh
+#
+set -uo pipefail
+
+SCRIPT="$(cd "$(dirname "$0")/.." && pwd)/install.sh"
+FAILED=0
+OUT=''
+
+pass() {
+    printf 'ok   %s\n' "$1"
+}
+
+fail() {
+    printf 'FAIL %s\n' "$1"
+    printf '%s\n' "$OUT" | sed 's/^/     | /'
+    FAILED=1
+}
+
+# expect CODE "name" args...: install.sh exits with CODE
+expect() {
+    local want=$1 name=$2 code
+    shift 2
+    OUT=$(bash "$SCRIPT" "$@" </dev/null 2>&1)
+    code=$?
+    if [ "$code" = "$want" ]; then
+        pass "$name (exit $code)"
+    else
+        fail "$name: exit $code, not $want"
+    fi
+}
+
+# the last output has TEXT
+has() {
+    if grep -qF -- "$2" <<<"$OUT"; then
+        pass "$1"
+    else
+        fail "$1: no \"$2\""
+    fi
+}
+
+hasnt() {
+    if grep -qF -- "$2" <<<"$OUT"; then
+        fail "$1: \"$2\" is there"
+    else
+        pass "$1"
+    fi
+}
+
+# shellcheck disable=SC1091
+. /etc/os-release
+printf '== %s\n' "${PRETTY_NAME:-$ID}"
+
+# what is there before: a dry run must leave it so
+snapshot() {
+    {
+        ls -la /etc/nginx /etc/cron.d /var/www /root /etc/apt/sources.list.d 2>/dev/null
+        if command -v rpm >/dev/null 2>&1; then rpm -qa | sort; fi
+        if command -v dpkg-query >/dev/null 2>&1; then dpkg-query -W | sort; fi
+    } | md5sum
+}
+BEFORE=$(snapshot)
+
+expect 0 'help' --help
+has 'help lists --dry-run' '--dry-run'
+expect 0 'help in Japanese' --help --lang ja
+has 'help in Japanese' 'オプション'
+expect 0 'version' --version
+
+expect 0 'dry run, defaults' --dry-run --non-interactive
+has 'plan' 'The plan:'
+has 'steps are numbered' '==> [13/13]'
+has 'manifest read' 'exment.json'
+has 'sha256 checked' 'sha256'
+has 'own nginx file' 'exment.conf'
+has 'cron entry' 'schedule:run'
+has 'password file named' '/root/exment-db.txt'
+has 'no HTTPS said' 'no HTTPS'
+hasnt 'no password printed' 'DB_PASSWORD=x'
+case "$ID" in
+    ubuntu)
+        if [ "$VERSION_ID" = '22.04' ]; then
+            has 'PPA for PHP on 22.04' 'ppa.launchpadcontent.net/ondrej/php'
+            has 'MySQL by default on 22.04' 'mysql-server'
+        else
+            hasnt 'no PPA on 24.04' 'ondrej'
+            has 'MariaDB by default' 'mariadb-server'
+        fi
+        has 'PHP 8.3 packages' 'php8.3-fpm'
+        ;;
+    *)
+        has 'PHP module stream' 'module enable php:'
+        has 'MariaDB 10.11 stream' 'mariadb:10.11'
+        has 'php-fpm pool' '/etc/php-fpm.d/exment.conf'
+        ;;
+esac
+
+expect 0 'dry run, Japanese' --dry-run --non-interactive --lang ja
+has 'Japanese messages' 'すること:'
+has 'Japanese release' 'downloads/ja/exment.json'
+
+expect 0 'dry run, English release' --dry-run --non-interactive --lang en
+has 'English release' 'downloads/en/exment.json'
+
+expect 0 'dry run, HTTPS' --dry-run --non-interactive --domain example.com --email admin@example.com
+has 'certbot' 'certbot --nginx'
+has 'server_name is the domain' 'server_name example.com;'
+has 'steps with HTTPS' '==> [14/14]'
+
+expect 0 'dry run, MySQL' --dry-run --non-interactive --db mysql
+has 'MySQL server' 'mysql-server'
+
+expect 0 'dry run, external database' --dry-run --non-interactive --db external --db-host db.example.com --db-name exm --db-user exm_user
+has 'external database in the plan' 'exm_user@db.example.com:3306/exm'
+hasnt 'no database server installed' 'mariadb-server'
+has 'steps without a database' '==> [12/12]'
+has 'the client for the backups' 'the client for the backups (mysqldump, mysql): mysql'
+has 'external is MySQL by default' 'external (mysql)'
+
+expect 0 'dry run, external MariaDB' --dry-run --non-interactive --db external --db-host db.example.com --db-client mariadb
+has 'the MariaDB client' 'the client for the backups (mysqldump, mysql): mariadb'
+expect 1 'client without external' --dry-run --non-interactive --db-client mariadb
+expect 1 'bad client' --dry-run --non-interactive --db external --db-host db.example.com --db-client postgres
+
+expect 0 'dry run, other folder' --dry-run --non-interactive --dir /srv/exment --address 192.0.2.10
+has 'folder' '/srv/exment/public'
+has 'address' 'http://192.0.2.10/'
+
+# wrong options: exit 1, nothing done
+expect 1 'unknown option' --dry-run --bogus
+expect 1 'bad language' --dry-run --lang fr
+expect 1 'bad database' --dry-run --db postgres
+expect 1 'domain without e-mail' --dry-run --non-interactive --domain example.com
+expect 1 'e-mail without domain' --dry-run --non-interactive --email admin@example.com
+expect 1 'bad domain' --dry-run --non-interactive --domain 'exa mple' --email admin@example.com
+expect 1 'external without host' --dry-run --non-interactive --db external
+expect 1 'host without external' --dry-run --non-interactive --db-host db.example.com
+expect 1 'system folder' --dry-run --non-interactive --dir /etc/exment
+expect 1 'folder on the top' --dry-run --non-interactive --dir /exment
+expect 1 'folder with ..' --dry-run --non-interactive --dir /var/www/../etc
+expect 1 'bad database name' --dry-run --non-interactive --db-name 'a;b'
+expect 1 '--lock without an Exment' --lock --dry-run
+has '--lock: no Exment' 'There is no Exment'
+expect 1 'no terminal, no --non-interactive' --domain example.com --email admin@example.com
+has 'says how to run without a terminal' '--non-interactive'
+
+AFTER=$(snapshot)
+if [ "$BEFORE" = "$AFTER" ]; then
+    pass 'the dry runs changed nothing'
+else
+    OUT='(a listing of /etc/nginx, /etc/cron.d, /var/www, /root or the packages changed)'
+    fail 'the dry runs changed something'
+fi
+
+# an Exment that is there: refused, before anything
+mkdir -p /var/www/exment
+touch /var/www/exment/artisan
+expect 1 'Exment already there' --dry-run --non-interactive
+has 'refused: already there' 'already'
+rm -rf /var/www/exment
+
+mkdir -p /srv/other
+touch /srv/other/index.html
+expect 1 'folder not empty' --dry-run --non-interactive --dir /srv/other
+rm -rf /srv/other
+
+mkdir -p /etc/cron.d
+touch /etc/cron.d/exment
+expect 1 'cron entry already there' --dry-run --non-interactive
+rm -f /etc/cron.d/exment
+
+# a real run as another user than root: refused
+if id nobody >/dev/null 2>&1 && command -v runuser >/dev/null 2>&1; then
+    OUT=$(runuser -u nobody -- bash "$SCRIPT" --non-interactive 2>&1 </dev/null)
+    code=$?
+    if [ "$code" = 1 ] && grep -qF 'root' <<<"$OUT"; then
+        pass 'not root: refused'
+    else
+        fail "not root: exit $code"
+    fi
+fi
+
+if [ "$FAILED" = 0 ]; then
+    printf '\nall passed\n'
+fi
+exit "$FAILED"
