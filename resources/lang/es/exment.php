@@ -5831,10 +5831,16 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         ],
         'design' => [
             'header' => 'Diseño de pantalla y colores',
-            'help' => 'El diseño de pantalla (clásico, moderno) y los colores (skin) se cambian por ahora en la configuración del sistema.',
+            'help' => 'Cambie los logotipos, el favicon, los colores (skin), el diseño y el diseño de pantalla. Los valores son los mismos que en la configuración del sistema.',
             'ui_design' => 'Diseño de pantalla',
             'skin' => 'Colores (skin)',
             'open_system' => 'Abrir la configuración del sistema',
+            'moved' => 'Los logotipos, el favicon, los colores, el diseño y el diseño de pantalla se cambian en Apariencia.',
+        ],
+        'login' => [
+            'header' => 'Página de inicio de sesión',
+            'help' => 'El color y la imagen de fondo de la página de inicio de sesión se cambian en la configuración de inicio de sesión.',
+            'open' => 'Abrir la configuración de inicio de sesión',
         ],
         'message' => [
             'forced' => 'El servidor decide el tema; no se puede cambiar.',

@@ -23,7 +23,13 @@ class SiteMenuTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        // the settings as they are in the database, not as a test before left them in the cache
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
         $this->featuresBefore = Features::settings();
+        // a test before that stopped half way may have left the feature on: off at the start
+        unset($this->featuresBefore[Features::SITE_THEME]);
     }
 
     protected function tearDown(): void

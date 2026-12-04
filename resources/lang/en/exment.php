@@ -5858,10 +5858,16 @@ If it was not you, change your password and tell the administrators.",
         ],
         'design' => [
             'header' => 'Screen design and colors',
-            'help' => 'The screen design (classic, modern) and the colors (skin) are changed on the system settings for now.',
+            'help' => 'Change the logos, the favicon, the colors (skin), the layout and the screen design. The values are the same as on the system settings.',
             'ui_design' => 'Screen design',
             'skin' => 'Colors (skin)',
             'open_system' => 'Open the system settings',
+            'moved' => 'The logos, the favicon, the colors, the layout and the screen design are changed on Appearance.',
+        ],
+        'login' => [
+            'header' => 'Login page',
+            'help' => 'The background color and image of the login page are changed on the login settings.',
+            'open' => 'Open the login settings',
         ],
         'message' => [
             'forced' => 'The server decides the theme; it cannot be changed.',

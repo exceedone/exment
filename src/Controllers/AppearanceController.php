@@ -15,6 +15,11 @@ use Illuminate\Http\Request;
  */
 class AppearanceController extends AdminControllerBase
 {
+    use \Exceedone\Exment\Services\Installer\InitializeFormTrait;
+
+    /** The settings of the look of the site that Appearance saves (on the system settings without it). */
+    public const DESIGN_KEYS = ['site_logo', 'site_logo_mini', 'site_favicon', 'site_skin', 'site_layout', 'ui_design'];
+
     public function __construct()
     {
         $this->setPageInfo(exmtrans('appearance.header'), exmtrans('appearance.header'), exmtrans('appearance.description'), 'fa-paint-brush');
@@ -28,6 +33,13 @@ class AppearanceController extends AdminControllerBase
         static::onlyAdministrators();
         $this->AdminContent($content);
 
+        // the look of the site: the same fields as the system settings had, saved here
+        $form = new \ExmentAdminCore\Admin\Widgets\Form(System::get_system_values(['initialize']));
+        $form->disableReset();
+        $form->action(admin_urls('appearance', 'design'));
+        static::addDesignFields($form, false, admin_urls('system', 'filedelete'));
+        $designForm = (new \ExmentAdminCore\Admin\Widgets\Box(exmtrans('appearance.design.header'), $form))->style('default');
+
         $content->row(view('exment::appearance.index', [
             'themes' => Theme::available(),
             'active' => Theme::activeName(),
@@ -36,7 +48,9 @@ class AppearanceController extends AdminControllerBase
             'uiDesign' => \Exment::getUiDesign(),
             'skin' => strval(System::site_skin() ?: config('admin.skin')),
             'systemUrl' => admin_url('system'),
+            'loginSettingUrl' => admin_url('login_setting'),
         ]));
+        $content->row($designForm);
         return $content;
     }
 
@@ -61,6 +75,33 @@ class AppearanceController extends AdminControllerBase
         System::site_theme($name === Theme::STANDARD ? null : $name);
         System::clearCache();
         admin_toastr(exmtrans('appearance.message.chosen', ['name' => $themes[$name]['label']]));
+        return redirect(admin_url('appearance'));
+    }
+
+    /**
+     * Save the look of the site: only the fields of Appearance. A logo not sent stays as it is.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function design(Request $request)
+    {
+        static::onlyAdministrators();
+        foreach (['site_logo', 'site_logo_mini', 'site_favicon'] as $key) {
+            if ($request->hasFile($key)) {
+                System::{$key}($request->file($key));
+            }
+        }
+        if ($request->has('site_skin') && in_array($request->input('site_skin'), \Exceedone\Exment\Model\Define::SYSTEM_SKIN, true)) {
+            System::site_skin($request->input('site_skin'));
+        }
+        if ($request->has('site_layout') && array_key_exists(strval($request->input('site_layout')), \Exceedone\Exment\Model\Define::SYSTEM_LAYOUT)) {
+            System::site_layout($request->input('site_layout'));
+        }
+        if ($request->has('ui_design') && is_null(\Exment::getUiDesignForced()) && in_array($request->input('ui_design'), \Exceedone\Exment\Model\Define::SYSTEM_UI_DESIGN, true)) {
+            System::ui_design($request->input('ui_design'));
+        }
+        System::clearCache();
+        admin_toastr(trans('admin.save_succeeded'));
         return redirect(admin_url('appearance'));
     }
 

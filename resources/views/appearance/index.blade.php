@@ -51,14 +51,10 @@
 
 <div class="box box-default">
     <div class="box-header with-border">
-        <h3 class="box-title">{{ exmtrans('appearance.design.header') }}</h3>
+        <h3 class="box-title">{{ exmtrans('appearance.login.header') }}</h3>
     </div>
     <div class="box-body">
-        <p>{{ exmtrans('appearance.design.help') }}</p>
-        <dl class="dl-horizontal">
-            <dt>{{ exmtrans('appearance.design.ui_design') }}</dt><dd>{{ $uiDesign }}</dd>
-            <dt>{{ exmtrans('appearance.design.skin') }}</dt><dd>{{ $skin }}</dd>
-        </dl>
-        <a class="btn btn-default btn-sm" href="{{ $systemUrl }}"><i class="fa fa-cogs"></i> {{ exmtrans('appearance.design.open_system') }}</a>
+        <p>{{ exmtrans('appearance.login.help') }}</p>
+        <a class="btn btn-default btn-sm" href="{{ $loginSettingUrl }}"><i class="fa fa-sign-in"></i> {{ exmtrans('appearance.login.open') }}</a>
     </div>
 </div>

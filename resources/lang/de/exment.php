@@ -5831,10 +5831,16 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
         'design' => [
             'header' => 'Bildschirmdesign und Farben',
-            'help' => 'Das Bildschirmdesign (klassisch, modern) und die Farben (Skin) werden vorerst in den Systemeinstellungen geändert.',
+            'help' => 'Logos, Favicon, Farben (Skin), Layout und Bildschirmdesign ändern. Die Werte sind dieselben wie in den Systemeinstellungen.',
             'ui_design' => 'Bildschirmdesign',
             'skin' => 'Farben (Skin)',
             'open_system' => 'Systemeinstellungen öffnen',
+            'moved' => 'Logos, Favicon, Farben, Layout und Bildschirmdesign werden im Erscheinungsbild geändert.',
+        ],
+        'login' => [
+            'header' => 'Anmeldeseite',
+            'help' => 'Hintergrundfarbe und -bild der Anmeldeseite werden in den Anmeldeeinstellungen geändert.',
+            'open' => 'Anmeldeeinstellungen öffnen',
         ],
         'message' => [
             'forced' => 'Der Server legt das Theme fest; es kann nicht geändert werden.',

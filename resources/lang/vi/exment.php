@@ -5831,10 +5831,16 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
         'design' => [
             'header' => 'Thiết kế màn hình và màu',
-            'help' => 'Thiết kế màn hình (cổ điển, hiện đại) và màu (skin) hiện được thay đổi trong cài đặt hệ thống.',
+            'help' => 'Thay đổi logo, favicon, màu (skin), bố cục và thiết kế màn hình. Giá trị giống như trong cài đặt hệ thống.',
             'ui_design' => 'Thiết kế màn hình',
             'skin' => 'Màu (skin)',
             'open_system' => 'Mở cài đặt hệ thống',
+            'moved' => 'Logo, favicon, màu, bố cục và thiết kế màn hình được thay đổi ở "Giao diện".',
+        ],
+        'login' => [
+            'header' => 'Màn hình đăng nhập',
+            'help' => 'Màu nền và hình nền của màn hình đăng nhập được thay đổi trong cài đặt đăng nhập.',
+            'open' => 'Mở cài đặt đăng nhập',
         ],
         'message' => [
             'forced' => 'Theme do máy chủ quyết định nên không thể thay đổi.',

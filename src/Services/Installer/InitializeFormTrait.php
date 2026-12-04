@@ -43,66 +43,13 @@ trait InitializeFormTrait
             ->required()
             ->help(exmtrans("system.help.site_name_short"));
 
-        $fileOption = array_merge(
-            Define::FILE_OPTION(),
-            [
-                'showPreview' => true,
-                'deleteUrl' => admin_urls('system', 'filedelete'),
-                'deleteExtraData'      => [
-                    '_token'           => csrf_token(),
-                    '_method'          => 'PUT',
-                ]
-            ]
-        );
-        array_set($fileOption, 'deleteExtraData.delete_flg', 'site_logo');
-        $form->image('site_logo', exmtrans("system.site_logo"))
-            ->help(exmtrans("system.help.site_logo"))
-            ->options($fileOption)
-            ->removable()
-            ->attribute(['accept' => "image/*"])
-        ;
-
-        array_set($fileOption, 'deleteExtraData.delete_flg', 'site_logo_mini');
-        $form->image('site_logo_mini', exmtrans("system.site_logo_mini"))
-            ->help(exmtrans("system.help.site_logo_mini"))
-            ->options($fileOption)
-            ->removable()
-            ->attribute(['accept' => "image/*"])
-        ;
-        array_set($fileOption, 'deleteExtraData.delete_flg', 'site_favicon');
-        $form->favicon('site_favicon', exmtrans("system.site_favicon"))
-            ->help(exmtrans("system.help.site_favicon"))
-            ->options($fileOption)
-            ->removable()
-            ->attribute(['accept' => ".ico"])
-        ;
-
-        $form->select('site_skin', exmtrans("system.site_skin"))
-            ->options(getTransArray(Define::SYSTEM_SKIN, "system.site_skin_options"))
-            ->disableClear()
-            ->help(exmtrans("system.help.site_skin"));
-        $form->select('site_layout', exmtrans("system.site_layout"))
-            ->options(getTransArray(array_keys(Define::SYSTEM_LAYOUT), "system.site_layout_options"))
-            ->disableClear()
-            ->help(exmtrans("system.help.site_layout"));
-
-        // Screen design: on the system setting page only. The installer does
-        // not ask - a new installation starts with the default design.
-        // When the server fixes it (EXMENT_UI_DESIGN), a select would have no
-        // effect, so the design in effect is shown as text instead and
-        // nothing is posted.
-        if (!$isInitialize) {
-            $uiDesignForced = \Exment::getUiDesignForced();
-            if (is_null($uiDesignForced)) {
-                $form->select('ui_design', exmtrans("system.ui_design"))
-                    ->options(getTransArray(Define::SYSTEM_UI_DESIGN, "system.ui_design_options"))
-                    ->disableClear()
-                    ->help(exmtrans("system.help.ui_design"));
-            } else {
-                $form->display('ui_design_forced', exmtrans("system.ui_design"))
-                    ->displayText(exmtrans("system.ui_design_forced", exmtrans("system.ui_design_options.$uiDesignForced")))
-                    ->help(exmtrans("system.help.ui_design"));
-            }
+        // the look of the site: on Appearance when the site design is used (ISS03011), else here
+        if (!$isInitialize && \Exceedone\Exment\Services\Site\SiteMenu::enabled()) {
+            $form->display('appearance_link', exmtrans('appearance.header'))
+                ->displayText('<a href="' . esc_html(admin_url('appearance')) . '">' . esc_html(exmtrans('appearance.design.moved')) . '</a>')
+                ->escape(false);
+        } else {
+            static::addDesignFields($form, $isInitialize);
         }
 
         $form->switchbool('api_available', exmtrans("system.api_available"))
@@ -163,6 +110,78 @@ trait InitializeFormTrait
         return $form;
     }
 
+
+    /**
+     * The fields of the look of the site: the logos, the favicon, the skin, the layout and the
+     * screen design. On the system settings, or on Appearance when the site design is used.
+     *
+     * @param WidgetForm $form
+     */
+    public static function addDesignFields($form, bool $isInitialize = false, string $deleteUrl = ''): void
+    {
+        $fileOption = array_merge(
+            Define::FILE_OPTION(),
+            [
+                'showPreview' => true,
+                'deleteUrl' => $deleteUrl !== '' ? $deleteUrl : admin_urls('system', 'filedelete'),
+                'deleteExtraData'      => [
+                    '_token'           => csrf_token(),
+                    '_method'          => 'PUT',
+                ]
+            ]
+        );
+        array_set($fileOption, 'deleteExtraData.delete_flg', 'site_logo');
+        $form->image('site_logo', exmtrans("system.site_logo"))
+            ->help(exmtrans("system.help.site_logo"))
+            ->options($fileOption)
+            ->removable()
+            ->attribute(['accept' => "image/*"])
+        ;
+
+        array_set($fileOption, 'deleteExtraData.delete_flg', 'site_logo_mini');
+        $form->image('site_logo_mini', exmtrans("system.site_logo_mini"))
+            ->help(exmtrans("system.help.site_logo_mini"))
+            ->options($fileOption)
+            ->removable()
+            ->attribute(['accept' => "image/*"])
+        ;
+        array_set($fileOption, 'deleteExtraData.delete_flg', 'site_favicon');
+        $form->favicon('site_favicon', exmtrans("system.site_favicon"))
+            ->help(exmtrans("system.help.site_favicon"))
+            ->options($fileOption)
+            ->removable()
+            ->attribute(['accept' => ".ico"])
+        ;
+
+        $form->select('site_skin', exmtrans("system.site_skin"))
+            ->options(getTransArray(Define::SYSTEM_SKIN, "system.site_skin_options"))
+            ->disableClear()
+            ->help(exmtrans("system.help.site_skin"));
+        $form->select('site_layout', exmtrans("system.site_layout"))
+            ->options(getTransArray(array_keys(Define::SYSTEM_LAYOUT), "system.site_layout_options"))
+            ->disableClear()
+            ->help(exmtrans("system.help.site_layout"));
+
+        // Screen design: on the system setting page only. The installer does
+        // not ask - a new installation starts with the default design.
+        // When the server fixes it (EXMENT_UI_DESIGN), a select would have no
+        // effect, so the design in effect is shown as text instead and
+        // nothing is posted.
+        if (!$isInitialize) {
+            $uiDesignForced = \Exment::getUiDesignForced();
+            if (is_null($uiDesignForced)) {
+                $form->select('ui_design', exmtrans("system.ui_design"))
+                    ->options(getTransArray(Define::SYSTEM_UI_DESIGN, "system.ui_design_options"))
+                    ->disableClear()
+                    ->help(exmtrans("system.help.ui_design"));
+            } else {
+                $form->display('ui_design_forced', exmtrans("system.ui_design"))
+                    ->displayText(exmtrans("system.ui_design_forced", exmtrans("system.ui_design_options.$uiDesignForced")))
+                    ->help(exmtrans("system.help.ui_design"));
+            }
+        }
+
+    }
 
     /**
      * get sendmail test box.
@@ -318,6 +337,13 @@ trait InitializeFormTrait
 
         $inputs = $request->all(System::get_system_keys($group));
         array_forget($inputs, 'initialized');
+        // the look of the site is on Appearance while the site design is used (ISS03011): the
+        // system settings do not have the fields, and must not empty them
+        if (!$initialize && \Exceedone\Exment\Services\Site\SiteMenu::enabled()) {
+            foreach (\Exceedone\Exment\Controllers\AppearanceController::DESIGN_KEYS as $key) {
+                array_forget($inputs, $key);
+            }
+        }
         // the API rate limit: only from the page that shows it (not the installer, not when .env
         // or a SaaS decides), between 1 and the ceiling; empty = back to the default (60)
         if (array_key_exists('api_max_rate_limit', $inputs)) {

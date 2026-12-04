@@ -427,6 +427,7 @@ class RouteServiceProvider extends ServiceProvider
             // the site design (ISS03011): Appearance
             $router->get('appearance', 'AppearanceController@index');
             $router->post('appearance/theme', 'AppearanceController@theme');
+            $router->post('appearance/design', 'AppearanceController@design');
             $router->get('maintenance', 'MaintenanceController@index');
             $router->post('maintenance', 'MaintenanceController@store');
             $router->post('maintenance/start', 'MaintenanceController@start');
