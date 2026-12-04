@@ -713,6 +713,31 @@ class Theme
     }
 
     /**
+     * The values a view of a theme may use (ISS03027), the same on every request of every user:
+     * a view is put in front of Exment's own and may later be written out as a static page, so it
+     * reads nothing of the request or of the user from here (the user's name, the menu: the
+     * partials of Exment that the theme keeps, or JavaScript on the page). Write them escaped.
+     *
+     * - site_name, site_name_short: the system settings
+     * - logo, logo_mini: the URLs of the logos of the system settings ('' when not set)
+     * - year: this year (for a copyright)
+     * - settings: Theme::settings() of the active theme (theme.json "settings")
+     *
+     * @return array{site_name: string, site_name_short: string, logo: string, logo_mini: string, year: string, settings: array<string, mixed>}
+     */
+    public static function values(): array
+    {
+        return [
+            'site_name' => strval(System::site_name()),
+            'site_name_short' => strval(System::site_name_short()),
+            'logo' => strval(System::site_logo() ?? ''),
+            'logo_mini' => strval(System::site_logo_mini() ?? ''),
+            'year' => date('Y'),
+            'settings' => static::settings(),
+        ];
+    }
+
+    /**
      * Save the settings of a theme: only its keys, each cleaned for its type. A key not given keeps
      * its value.
      *

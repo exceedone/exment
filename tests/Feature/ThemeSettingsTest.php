@@ -160,6 +160,21 @@ class ThemeSettingsTest extends FeatureTestBase
         $page->assertDontSee('ACME <b>Co</b>', false);
     }
 
+    public function testTheValuesAViewMayUse(): void
+    {
+        $this->makeTheme('settings_values', Theme::STANDARD, [
+            'footer_links' => ['type' => 'links', 'default' => [['label' => 'Privacy', 'url' => '/privacy']]],
+        ]);
+        $this->useFeature(true);
+        System::site_theme('settings_values');
+        System::clearCache();
+        $values = Theme::values();
+        $this->assertSame(['site_name', 'site_name_short', 'logo', 'logo_mini', 'year', 'settings'], array_keys($values));
+        $this->assertSame(strval(System::site_name()), $values['site_name']);
+        $this->assertSame(date('Y'), $values['year']);
+        $this->assertSame([['label' => 'Privacy', 'url' => '/privacy']], $values['settings']['footer_links']);
+    }
+
     public function testOnlyTheSystemAdministratorsSave(): void
     {
         $this->makeTheme('settings_admin', Theme::STANDARD, ['company' => ['type' => 'text']]);
