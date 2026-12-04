@@ -106,10 +106,8 @@ class Restore
 
 
     /**
-     * insert table data from backup tsv files.
-     *
+     * Make Exment's views (view_workflow_*) again, as the user of this site (ISS03024).
      */
-    // @phpstan-ignore-next-line
     protected function rebuildViews(): void
     {
         try {
@@ -120,6 +118,11 @@ class Restore
         }
     }
 
+    /**
+     * insert table data from backup tsv files.
+     *
+     */
+    // @phpstan-ignore-next-line
     protected function importTsv()
     {
         \ExmentDB::importTsv($this->diskService->tmpDiskItem()->dirFullPath());

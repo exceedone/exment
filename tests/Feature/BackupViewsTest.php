@@ -119,8 +119,9 @@ class BackupViewsTest extends FeatureTestBase
         \DB::statement('CREATE OR REPLACE VIEW ' . static::VIEW . ' AS SELECT id FROM ' . static::TABLE);
         \DB::statement('DROP TABLE ' . static::TABLE);
 
-        $this->artisan('exment:backup', ['--target' => BackupTarget::DATABASE])
-            ->expectsOutputToContain(static::VIEW)
+        $pending = $this->artisan('exment:backup', ['--target' => BackupTarget::DATABASE]);
+        $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $pending);
+        $pending->expectsOutputToContain(static::VIEW)
             ->assertExitCode(0);
     }
 
