@@ -174,6 +174,7 @@ class VersionThinning
     /**
      * The policy of a table (custom_tables.options.version_policy), null for "inherit".
      *
+     * @phpstan-impure (it reads the table, which a save changes)
      * @return array<string, mixed>|null
      */
     public static function tablePolicy(?string $tableName): ?array
