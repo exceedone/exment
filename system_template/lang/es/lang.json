@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "Depuración de versiones"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "Optimización"
         },
@@ -609,6 +614,21 @@
             "menu_type": "system",
             "menu_name": "sync",
             "title": "Sincronización de datos"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "guests",
+            "title": "Invitados"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "Cuentas sin uso"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "Revisión de permisos"
         },
         {
             "menu_type": "system",

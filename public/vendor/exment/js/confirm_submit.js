@@ -44,7 +44,8 @@
         e.preventDefault();
         e.stopImmediatePropagation();
         var okLabel = (submitter && submitter.textContent.trim()) || 'OK';
-        var cancelLabel = attr(submitter, form, 'data-exment-confirm-cancel') || 'Cancel';
+        // the page's own word, else the user's language (Middleware\Bootstrap), else English
+        var cancelLabel = attr(submitter, form, 'data-exment-confirm-cancel') || window.exmentCancelLabel || 'Cancel';
         var danger = attr(submitter, form, 'data-exment-confirm-danger') === '1';
         ask(text, okLabel, cancelLabel, danger).then(function (ok) {
             if (!ok) {

@@ -258,8 +258,10 @@ class FeatureController extends AdminControllerBase
 
             // a feature turned on with its menu: its menu again when the row was removed
             foreach ($values as $key => $value) {
-                if (array_key_exists($key, $definitions) && boolval($value['enabled'] ?? false) && $value['menu'] && isset($definitions[$key]['menu'])) {
-                    $this->ensureSystemMenu(strval($definitions[$key]['menu']));
+                if (array_key_exists($key, $definitions) && boolval($value['enabled'] ?? false) && $value['menu']) {
+                    foreach (Features::menusOf($definitions[$key]) as $menuName) {
+                        $this->ensureSystemMenu($menuName);
+                    }
                 }
             }
         });
@@ -307,8 +309,8 @@ class FeatureController extends AdminControllerBase
             // (as Tuning), the system administrators (its page is an admin setting)
             'who_text' => $definition['who'] ? null : exmtrans(isset($definition['plugin']) ? 'feature.who_plugin' : (isset($definition['pack']) ? 'feature.who_pack' : 'feature.who_system_admin')),
             'requires' => isset($requires) && Features::exists($requires) ? Features::label($requires) : null,
-            'has_menu' => isset($definition['menu']),
-            'menu_exists' => isset($definition['menu']) && $this->systemMenuExists(strval($definition['menu'])),
+            'has_menu' => count(Features::menusOf($definition)) > 0,
+            'menu_exists' => count(Features::menusOf($definition)) > 0 && collect(Features::menusOf($definition))->every(fn ($menu) => $this->systemMenuExists($menu)),
             'note' => $key === Features::STUDIO ? exmtrans('feature.studio_note') : (isset($definition['pack']) ? $this->packNote($key) : null),
             'manual_url' => Features::manualUrl($key),
             // a feature that installs tables, menus... (FeaturePacks)
@@ -327,6 +329,8 @@ class FeatureController extends AdminControllerBase
         try {
             if (Features::setting($key)['enabled'] && FeaturePacks::incomplete($key)) {
                 $note .= ' ' . strval(exmtrans('feature.pack_incomplete'));
+            } elseif (FeaturePacks::outdated($key)) {
+                $note .= ' ' . strval(exmtrans('feature.pack_outdated'));
             }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the pack of ' . $key . ': ' . $e->getMessage());

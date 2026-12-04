@@ -28,6 +28,10 @@ trait HasPermissions
     // @phpstan-ignore-next-line
     public function isAdministrator()
     {
+        // a guest is never a system administrator (ISS02980)
+        if (\Exceedone\Exment\Services\Guest\GuestPolicy::is($this)) {
+            return false;
+        }
         return collect(System::system_admin_users())->contains($this->getUserId());
     }
 
@@ -123,8 +127,8 @@ trait HasPermissions
 
         $role_key = stringToArray($role_key);
 
-        // check all access
-        if (in_array(Permission::PLUGIN_ACCESS, $role_key)) {
+        // check all access ("all users" is for the users, not the guests: ISS02980)
+        if (in_array(Permission::PLUGIN_ACCESS, $role_key) && !\Exceedone\Exment\Services\Guest\GuestPolicy::is($this)) {
             if (boolval($plugin->getOption('all_user_enabled'))) {
                 return true;
             }
@@ -390,7 +394,12 @@ trait HasPermissions
             }
         }
 
+        // "all users may view / edit / access" is for the users, not the guests (ISS02980)
+        $guest = \Exceedone\Exment\Services\Guest\GuestPolicy::is($this);
         foreach ($tables as $table) {
+            if ($guest) {
+                break;
+            }
             $table_name = $table->table_name;
             if (boolval($table->getOption('all_user_editable_flg'))) {
                 $permissions[$table_name][Permission::CUSTOM_VALUE_EDIT_ALL] = "1";
@@ -458,6 +467,11 @@ trait HasPermissions
     // @phpstan-ignore-next-line
     protected function getSystemPermissions($roles = null)
     {
+        // a guest has no system permission, whatever role group it is in (ISS02980)
+        if (\Exceedone\Exment\Services\Guest\GuestPolicy::is($this)) {
+            return [];
+        }
+
         // get all permissons for system. --------------------------------------------------
         $roles = $roles ?? $this->getPermissionItems();
 
