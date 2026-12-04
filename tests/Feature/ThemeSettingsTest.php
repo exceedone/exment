@@ -63,6 +63,8 @@ class ThemeSettingsTest extends FeatureTestBase
             'footer_links' => ['type' => 'links', 'label' => 'Links'],
             'Bad-Key' => ['type' => 'text'],
             'unknown' => ['type' => 'color'],
+            // the form of the Corporate theme of 7.3.3: a list of values, not a definition
+            'old_links' => [['label' => 'Privacy', 'url' => '#']],
         ]);
         $this->makeTheme('settings_child', 'settings_parent', [
             'company' => ['type' => 'text', 'label' => 'Company name', 'default' => 'Child Inc.'],
@@ -88,6 +90,7 @@ class ThemeSettingsTest extends FeatureTestBase
 
         $this->assertSame('https://exment.net/', Theme::cleanSetting('url', 'https://exment.net/'));
         $this->assertSame('/admin/data', Theme::cleanSetting('url', '/admin/data'));
+        $this->assertSame('#top', Theme::cleanSetting('url', '#top'));
         foreach (['javascript:alert(1)', '//evil.example', '/\\evil.example', 'https://a b', 'https://x"onmouseover', 'ftp://x', 'data:text/html,x', 'http://'] as $bad) {
             $this->assertSame('', Theme::cleanSetting('url', $bad), $bad);
         }

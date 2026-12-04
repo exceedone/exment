@@ -651,7 +651,9 @@ class Theme
             }
             foreach ($settings as $key => $definition) {
                 $key = strval($key);
-                if (!preg_match('/\A[a-z][a-z0-9_]{0,39}\z/', $key) || !is_array($definition)) {
+                // a definition is an object ({"type": ...}); a plain value or a list (the Corporate
+                // theme of 7.3.3 wrote its footer links so) is not one
+                if (!preg_match('/\A[a-z][a-z0-9_]{0,39}\z/', $key) || !is_array($definition) || array_is_list($definition)) {
                     continue;
                 }
                 $type = strval($definition['type'] ?? 'text');
@@ -772,8 +774,8 @@ class Theme
     }
 
     /**
-     * A URL a theme may link to: http(s)://host... or a path of this site (/...), nothing else
-     * (no javascript:, no //host), no space or quote. Null when it is not one.
+     * A URL a theme may link to: http(s)://host..., a path of this site (/...) or a place on the
+     * page (#...), nothing else (no javascript:, no //host), no space or quote. Null when it is not one.
      *
      * @param mixed $value
      */
@@ -786,7 +788,7 @@ class Theme
         if ($url === '' || strlen($url) > static::SETTING_TYPES['url'] || preg_match('/[\s"\'<>\\\\`]/', $url)) {
             return null;
         }
-        if (preg_match('#\Ahttps?://[^/]#i', $url) || preg_match('#\A/(?![/\\\\])#', $url)) {
+        if (preg_match('#\Ahttps?://[^/]#i', $url) || preg_match('#\A/(?![/\\\\])#', $url) || str_starts_with($url, '#')) {
             return $url;
         }
         return null;
