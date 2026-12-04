@@ -169,7 +169,7 @@ class ApiRateRaiseTest extends FeatureTestBase
         // a year later: still used
         Carbon::setTestNow(Carbon::now()->addYear());
         ApiRateRaises::forget();
-        $this->assertSame(5, ApiRateRaises::perMinute(2, $userId));
+        $this->assertSame(5, ApiRateRaises::perMinute(2, $userId)); // @phpstan-ignore method.alreadyNarrowedType (read again a year later)
         Carbon::setTestNow();
 
         // the ceiling of a SaaS still caps it
