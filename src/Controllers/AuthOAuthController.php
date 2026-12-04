@@ -18,10 +18,11 @@ class AuthOAuthController extends \ExmentAdminCore\Admin\Controllers\AuthControl
 
     public function __construct()
     {
-        $this->maxAttempts = config("exment.max_attempts", 5);
-        $this->decayMinutes = config("exment.decay_minutes", 60);
+        // the login settings page, or .env (ISS00441)
+        $this->maxAttempts = \Exceedone\Exment\Services\LoginThrottle::maxAttempts();
+        $this->decayMinutes = \Exceedone\Exment\Services\LoginThrottle::decayMinutes();
 
-        $this->throttle = config("exment.throttle", true);
+        $this->throttle = \Exceedone\Exment\Services\LoginThrottle::enabled();
     }
 
     /**

@@ -351,6 +351,24 @@ trait InitializeFormTrait
         }
         // the API rate limit: only from the page that shows it (not the installer, not when .env
         // or a SaaS decides), between 1 and the ceiling; empty = back to the default (60)
+        // the limit of the wrong logins (ISS00441): only from the page that shows it, not when .env decides
+        foreach (['login_throttle' => null, 'login_max_attempts' => \Exceedone\Exment\Services\LoginThrottle::MAX_ATTEMPTS_RANGE, 'login_decay_minutes' => \Exceedone\Exment\Services\LoginThrottle::DECAY_MINUTES_RANGE] as $loginKey => $range) {
+            if (!array_key_exists($loginKey, $inputs)) {
+                continue;
+            }
+            if ($initialize || \Exceedone\Exment\Services\LoginThrottle::envDecides() || !$request->has($loginKey)) {
+                array_forget($inputs, $loginKey);
+                continue;
+            }
+            if (is_null($range)) {
+                continue;
+            }
+            $checked = \Exceedone\Exment\Services\LoginThrottle::check($inputs[$loginKey], $range);
+            if (is_null($checked)) {
+                return back()->withInput(get_flash_input())->withErrors([$loginKey => exmtrans('login.login_throttle_invalid', ['min' => $range[0], 'max' => $range[1]])]);
+            }
+            $inputs[$loginKey] = $checked;
+        }
         // the limit of the requests that write too (ISS00441): empty = counted with the reads
         foreach (['api_max_rate_limit', 'api_max_rate_limit_write'] as $rateKey) {
             if (!array_key_exists($rateKey, $inputs)) {

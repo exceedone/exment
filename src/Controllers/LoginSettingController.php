@@ -406,6 +406,29 @@ class LoginSettingController extends AdminControllerBase
             ->between(0, 20)
             ->help(exmtrans("system.help.password_history_cnt"));
 
+        // the limit of the wrong logins (ISS00441): here, unless .env decides
+        $form->exmheader(exmtrans('login.throttle_header'))->hr();
+        if (\Exceedone\Exment\Services\LoginThrottle::envDecides()) {
+            $form->display('login_throttle_env', exmtrans('login.login_throttle'))
+                ->displayText(exmtrans('login.login_throttle_env', [
+                    'state' => \Exceedone\Exment\Services\LoginThrottle::enabled() ? 'ON' : 'OFF',
+                    'max' => \Exceedone\Exment\Services\LoginThrottle::maxAttempts(),
+                    'minutes' => \Exceedone\Exment\Services\LoginThrottle::decayMinutes(),
+                ]));
+        } else {
+            $form->switchbool('login_throttle', exmtrans('login.login_throttle'))
+                ->help(exmtrans('login.help.login_throttle'))
+                ->attribute(['data-filtertrigger' => true]);
+            $form->number('login_max_attempts', exmtrans('login.login_max_attempts'))
+                ->between(\Exceedone\Exment\Services\LoginThrottle::MAX_ATTEMPTS_RANGE[0], \Exceedone\Exment\Services\LoginThrottle::MAX_ATTEMPTS_RANGE[1])
+                ->help(exmtrans('login.help.login_max_attempts'))
+                ->attribute(['data-filter' => json_encode(['key' => 'login_throttle', 'value' => '1'])]);
+            $form->number('login_decay_minutes', exmtrans('login.login_decay_minutes'))
+                ->between(\Exceedone\Exment\Services\LoginThrottle::DECAY_MINUTES_RANGE[0], \Exceedone\Exment\Services\LoginThrottle::DECAY_MINUTES_RANGE[1])
+                ->help(exmtrans('login.help.login_decay_minutes'))
+                ->attribute(['data-filter' => json_encode(['key' => 'login_throttle', 'value' => '1'])]);
+        }
+
         // a notice of a login from a new IP address (ISS00104)
         $form->exmheader(exmtrans('login.new_ip_header'))->hr();
 

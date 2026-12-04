@@ -38,12 +38,12 @@ class PasswordGrant extends PasswordGrantBase
     protected function validateUser(ServerRequestInterface $request, ClientEntityInterface $client): UserEntityInterface
     {
         // The token is a login: the wrong passwords are limited as on the login
-        // page (exment.throttle, max_attempts, decay_minutes), for the user name
+        // page (LoginThrottle: the login settings page or .env), for the user name
         // and the address that try.
-        $throttle = boolval(config('exment.throttle', true));
+        $throttle = \Exceedone\Exment\Services\LoginThrottle::enabled();
         $key = 'oauth-password|' . mb_strtolower(trim((string)$this->getRequestParameter('username', $request))) . '|' . \Exceedone\Exment\Services\IpAddress::limiterKey(request()->ip());
         $limiter = app(\Illuminate\Cache\RateLimiter::class);
-        $maxAttempts = (int)config('exment.max_attempts', 5);
+        $maxAttempts = \Exceedone\Exment\Services\LoginThrottle::maxAttempts();
         if ($throttle && $limiter->tooManyAttempts($key, $maxAttempts)) {
             throw new OAuthServerException(exmtrans('login.throttle', ceil($limiter->availableIn($key) / 60)), 6, 'too_many_attempts', 429);
         }
@@ -52,7 +52,7 @@ class PasswordGrant extends PasswordGrantBase
             $user = $this->validateUserOnce($request, $client);
         } catch (OAuthServerException $ex) {
             if ($throttle && $ex->getErrorType() == 'invalid_grant') {
-                $limiter->hit($key, (int)config('exment.decay_minutes', 60) * 60);
+                $limiter->hit($key, \Exceedone\Exment\Services\LoginThrottle::decayMinutes() * 60);
             }
             throw $ex;
         }

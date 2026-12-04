@@ -168,6 +168,10 @@ class Define
         'password_history_cnt' => ['type' => 'int', 'default' => '0', 'group' => 'login'],
         // a notice of a login from a new IP address (ISS00104)
         'login_notify_new_ip' => ['type' => 'boolean', 'default' => '0', 'group' => 'login'],
+        // the limit of the wrong logins (ISS00441); .env (EXMENT_THROTTLE etc.) decides instead when set
+        'login_throttle' => ['type' => 'boolean', 'default' => '1', 'group' => 'login'],
+        'login_max_attempts' => ['type' => 'int', 'default' => '5', 'group' => 'login'],
+        'login_decay_minutes' => ['type' => 'int', 'default' => '60', 'group' => 'login'],
         'login_notify_new_ip_mail' => ['type' => 'boolean', 'default' => '0', 'group' => 'login'],
 
         'login_background_color' => ['type' => 'string', 'default' => '#d2d6de', 'group' => 'login'],
