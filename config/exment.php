@@ -1544,6 +1544,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The features of the AI
+    |--------------------------------------------------------------------------
+    |
+    | ai_enable: false hides the features of the category "ai" (MCP, the log of MCP) on Feature
+    | management and keeps them off (what was set is kept). On by default: an Exment site has
+    | them as before. A SaaS can set EXMENT_AI_ENABLE=false for tenants without the AI.
+    */
+    'ai_enable' => env('EXMENT_AI_ENABLE', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | MCP server (api/mcp)
     |--------------------------------------------------------------------------
     |
@@ -1791,9 +1802,15 @@ return [
     |--------------------------------------------------------------------------
     | API rate limit per minute
     |--------------------------------------------------------------------------
-    |
+    | api_max_rate_limit: the requests (points) per minute of the API. When it is set here
+    |   (.env), it is used and the system setting is not (sites set up before keep theirs).
+    |   Empty: the system setting "API rate limit (per minute)", else 60 (ApiRateRaises::base).
+    | api_max_rate_limit_setting: whether system administrators may change it on the page of
+    |   the system settings. A SaaS turns it off (a raise of one tenant reaches the shared
+    |   server); api_max_rate_limit_ceiling below also caps the value of the page.
     */
-    'api_max_rate_limit' => env('EXMENT_API_MAX_RATE_LIMIT', 60),
+    'api_max_rate_limit' => env('EXMENT_API_MAX_RATE_LIMIT'),
+    'api_max_rate_limit_setting' => env('EXMENT_API_MAX_RATE_LIMIT_SETTING', true),
 
     /*
     |--------------------------------------------------------------------------
