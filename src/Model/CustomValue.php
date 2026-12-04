@@ -168,6 +168,10 @@ abstract class CustomValue extends ModelBase
         if (!($table instanceof CustomTable) || !\Exceedone\Exment\Services\Storage\TableStorage::installed()) {
             return parent::save($options);
         }
+        // the conversion cannot run here and the table is JSON: nothing to wait for (ISS00064 H-02)
+        if (\Exceedone\Exment\Services\Storage\StorageWriteGate::skipsGate($table)) {
+            return parent::save($options);
+        }
 
         return $this->getConnection()->transaction(function () use ($options, $table) {
             $storage = \Exceedone\Exment\Services\Storage\StorageWriteGate::lock($table);

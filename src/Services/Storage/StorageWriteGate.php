@@ -32,6 +32,28 @@ final class StorageWriteGate
     public const DUAL_WRITE = 'dual_write';
 
     /**
+     * Whether a model save of this table needs no gate at all: the conversion cannot run on this
+     * site (ConversionAvailability) and the table is plain JSON. Then no transition can start, so
+     * nothing is there to wait for or to wake: the save is the save of before the storage
+     * migration, with no transaction and no shared lock on the custom_tables row (that lock made
+     * the saving of a table's settings wait for every save of its data, and an error in a
+     * `saved` listener undid the row; ISS00064 H-02).
+     *
+     * The table is read as the model holds it (request/persistent cache): a table is JSON in the
+     * model unless it was converted, and only a site where the conversion is available converts
+     * (and clears that cache). A site where it was converted and then became unavailable has a
+     * table that is not JSON, and keeps the gate.
+     */
+    public static function skipsGate(CustomTable $table): bool
+    {
+        if (app(ConversionAvailability::class)->isAvailable()) {
+            return false;
+        }
+        $storage = TableStorage::fromModel($table);
+        return $storage->mode() === StorageMode::JSON && $storage->state() === StorageState::JSON;
+    }
+
+    /**
      * The locked storage state of a table for a write inside the current transaction.
      *
      * @return TableStorage|null null when storage is not installed or the table row is gone
