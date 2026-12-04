@@ -38,7 +38,7 @@ class VersionThinningCommand extends Command
     public function handle(): int
     {
         if (!VersionThinning::ready()) {
-            $this->error('Run the migration first (php artisan migrate).');
+            $this->error('Update the database first (php artisan exment:update).');
             return 1;
         }
         switch (strval($this->argument('action'))) {
