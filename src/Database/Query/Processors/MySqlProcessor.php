@@ -74,7 +74,9 @@ class MySqlProcessor extends BaseMySqlProcessor
                 'column_name' => $result->field,
                 'type' => $result->type,
                 'nullable' => boolval($result->null),
-                'virtual' => strtoupper($result->extra) == 'VIRTUAL GENERATED',
+                // any generated column (VIRTUAL, STORED; MariaDB: PERSISTENT): it is not written by
+                // an INSERT, so a backup and a restore leave it out (ISS00064: a stored index column)
+                'virtual' => strpos(strtoupper(strval($result->extra)), 'GENERATED') !== false,
             ];
         })->toArray();
     }

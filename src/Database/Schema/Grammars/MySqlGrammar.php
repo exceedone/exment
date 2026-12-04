@@ -71,8 +71,11 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
         if (!is_null($typed)) {
             [$type, $cast] = $typed;
             $as_value = static::typedValueExpression($as_value, $cast);
+            // stored, when asked (exment.typed_index_columns_stored): read from the row, not worked
+            // out again each time (a summary over many rows); the table is rewritten to make it
+            $kind = boolval(config('exment.typed_index_columns_stored', false)) ? 'stored' : 'virtual';
             return [
-                "alter table {$db_table_name} add {$db_column_name} {$type} generated always as ({$as_value}) virtual",
+                "alter table {$db_table_name} add {$db_column_name} {$type} generated always as ({$as_value}) {$kind}",
                 "alter table {$db_table_name} add index {$index_name}({$db_column_name})",
             ];
         }

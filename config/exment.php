@@ -1810,6 +1810,16 @@ return [
     'typed_index_columns' => env('EXMENT_TYPED_INDEX_COLUMNS', false),
 
     /*
+    | With typed_index_columns, true: the typed index column is STORED (its value is written with
+    | the row) instead of VIRTUAL (worked out each time a row is read). A query that reads the
+    | column from the rows (a summary: SUM by month) does not work it out again for each row; but
+    | the column takes room in the table, each save writes it, and making it rewrites the whole
+    | table (ALTER with a copy: long on a large table, saves wait). Only for an index made after it
+    | is turned on. (ISS00064, a trial for 7.4: off)
+    */
+    'typed_index_columns_stored' => env('EXMENT_TYPED_INDEX_COLUMNS_STORED', false),
+
+    /*
     |--------------------------------------------------------------------------
     | API rate limit per minute
     |--------------------------------------------------------------------------

@@ -31,7 +31,7 @@ class TypedIndexColumnsTest extends FeatureTestBase
     protected function tearDown(): void
     {
         // back as they were (an index of before made again as text)
-        config(['exment.typed_index_columns' => false]);
+        config(['exment.typed_index_columns' => false, 'exment.typed_index_columns_stored' => false]);
         foreach ($this->made as [$column, $before]) {
             $column->setOption('index_enabled', false);
             $column->save();
@@ -93,6 +93,36 @@ class TypedIndexColumnsTest extends FeatureTestBase
         $method = new \ReflectionMethod($item, 'getCastColumn');
         $method->setAccessible(true);
         $this->assertStringNotContainsString('CAST(', strval($method->invoke($item)));
+    }
+
+    public function testAStoredTypedColumnIsKeptWithTheRowsAndLeftOutOfABackup(): void
+    {
+        config(['exment.typed_index_columns_stored' => true]);
+        $integer = $this->indexOn('integer');
+        $this->assertSame('bigint', $this->dataType($integer));
+        $db = getDBTableName($integer->custom_table_cache);
+        $col = $integer->getIndexColumnName(false);
+        $row = \DB::selectOne('select EXTRA as e from information_schema.COLUMNS where TABLE_SCHEMA = database() and TABLE_NAME = ? and COLUMN_NAME = ?', [$db, $col]);
+        $this->assertMatchesRegularExpression('/(STORED|PERSISTENT) GENERATED/i', strval($row->e ?? ''));
+
+        // a generated column all the same: not written by an INSERT, so a backup leaves it out
+        $definition = collect(\Schema::getColumnDefinitions($db))->firstWhere('column_name', $col);
+        $this->assertNotNull($definition);
+        $this->assertTrue($definition['virtual']);
+
+        // the same values as the JSON, and a sort reads the column without CAST
+        $rows = \DB::table($db)->whereNotNull("value->integer")->limit(20)->get(['value', $col]);
+        foreach ($rows as $r) {
+            $raw = json_decode(strval($r->value), true)['integer'] ?? null;
+            if ($raw === null || $raw === '') {
+                $this->assertNull($r->{$col});
+                continue;
+            }
+            $this->assertSame(intval($raw), intval($r->{$col}));
+        }
+        $method = new \ReflectionMethod($integer->column_item, 'getCastColumn');
+        $method->setAccessible(true);
+        $this->assertStringNotContainsString('CAST(', strval($method->invoke($integer->column_item)));
     }
 
     public function testTurnedOffTheIndexStaysText(): void
