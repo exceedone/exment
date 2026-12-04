@@ -70,7 +70,7 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
         $typed = static::typedIndexColumn($custom_column);
         if (!is_null($typed)) {
             [$type, $cast] = $typed;
-            $as_value = "cast(nullif({$as_value}, '') as {$cast})";
+            $as_value = static::typedValueExpression($as_value, $cast);
             return [
                 "alter table {$db_table_name} add {$db_column_name} {$type} generated always as ({$as_value}) virtual",
                 "alter table {$db_table_name} add index {$index_name}({$db_column_name})",
@@ -81,6 +81,41 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
             "alter table {$db_table_name} add {$db_column_name} nvarchar(768) generated always as ({$as_value}) virtual",
             "alter table {$db_table_name} add index {$index_name}({$db_column_name})",
         ];
+    }
+
+    /**
+     * The value of a typed index column made from the text of the JSON (ISS00064): the cast only
+     * when the text has the form of the type, else NULL. MySQL's strict mode makes a cast that
+     * fails an error of the INSERT / UPDATE (the index of a virtual column is written then), so a
+     * value of the wrong form ("abc" in a number, "2026-02-30" in a date, "25:61" in a time, a JSON
+     * null) must not reach the cast: the record is saved, its index value is NULL. NULLIF is not
+     * used: on MySQL 8.4 cast(nullif(text, '') as date) is NULL (and an error in an INSERT) even for
+     * a right date.
+     */
+    public static function typedValueExpression(string $text, string $cast): string
+    {
+        $date = '[1-9][0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])';
+        $time = '([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?';
+        // the day is in its month (2026-02-30 has the form of a date, but is not one); read only
+        // inside the CASE of the form (an AND may read both sides, and last_day() of "abc" fails)
+        $inMonth = "cast(substr({$text}, 9, 2) as unsigned) <= day(last_day(concat(substr({$text}, 1, 7), '-01')))";
+        if ($cast === 'signed') {
+            return "case when {$text} regexp '^-?[0-9]{1,18}\$' then cast({$text} as signed) end";
+        }
+        if (preg_match('/^decimal\(38,(\d+)\)$/', $cast, $m) === 1) {
+            $whole = 38 - intval($m[1]);
+            return "case when {$text} regexp '^-?[0-9]{1,{$whole}}([.][0-9]+)?\$' then cast({$text} as {$cast}) end";
+        }
+        if ($cast === 'date') {
+            return "case when {$text} regexp '^{$date}\$' then case when {$inMonth} then cast({$text} as date) end end";
+        }
+        if ($cast === 'datetime') {
+            return "case when {$text} regexp '^{$date}[ T]{$time}\$' then case when {$inMonth} then cast(replace({$text}, 'T', ' ') as datetime) end end";
+        }
+        if ($cast === 'time') {
+            return "case when {$text} regexp '^{$time}\$' then cast({$text} as time) end";
+        }
+        return "cast({$text} as {$cast})";
     }
 
     /**

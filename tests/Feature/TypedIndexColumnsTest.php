@@ -105,4 +105,50 @@ class TypedIndexColumnsTest extends FeatureTestBase
         $method->setAccessible(true);
         $this->assertStringContainsString('CAST(', strval($method->invoke($item)));
     }
+
+    public function testAValueOfTheWrongFormIsSavedWithNoIndexValue(): void
+    {
+        // MySQL's strict mode: a cast that fails is an error of the INSERT / UPDATE; a value of the
+        // wrong form must not stop the save (its index value is NULL)
+        $integer = $this->indexOn('integer');
+        $date = $this->indexOn('date');
+        $this->assertSame('date', $this->dataType($date));
+        $db = getDBTableName($integer->custom_table_cache);
+        $intCol = $integer->getIndexColumnName(false);
+        $dateCol = $date->getIndexColumnName(false);
+        $table = CustomTable::getEloquent(static::TABLE);
+
+        $cases = [
+            ['abc', '2026-02-30', null, null],
+            ['12abc', '2026-13-40', null, null],
+            ['99999999999999999999999', 'abc', null, null],
+            ['', '', null, null],
+            ['42', '2026-12-05', 42, '2026-12-05'],
+            ['-7', '2024-02-29', -7, '2024-02-29'],
+        ];
+        $ids = [];
+        try {
+            foreach ($cases as $i => [$int, $day]) {
+                $id = \DB::table($db)->insertGetId(['suuid' => 'typedtest' . $i, 'value' => json_encode(['integer' => $int, 'date' => $day])]);
+                $ids[] = $id;
+                $row = \DB::table($db)->where('id', $id)->first([$intCol, $dateCol]);
+                $this->assertSame($cases[$i][2], is_null($row->{$intCol}) ? null : intval($row->{$intCol}), "integer {$int}");
+                $this->assertSame($cases[$i][3], $row->{$dateCol}, "date {$day}");
+            }
+            // a JSON null and a key that is not there
+            $id = \DB::table($db)->insertGetId(['suuid' => 'typedtestnull', 'value' => '{"integer": null}']);
+            $ids[] = $id;
+            $row = \DB::table($db)->where('id', $id)->first([$intCol, $dateCol]);
+            $this->assertNull($row->{$intCol});
+            $this->assertNull($row->{$dateCol});
+            // an update to a wrong value too
+            \DB::table($db)->where('id', $ids[4])->update(['value' => json_encode(['integer' => 'x', 'date' => '2026-04-31'])]);
+            $row = \DB::table($db)->where('id', $ids[4])->first([$intCol, $dateCol]);
+            $this->assertNull($row->{$intCol});
+            $this->assertNull($row->{$dateCol});
+        } finally {
+            \DB::table($db)->whereIn('id', $ids)->delete();
+        }
+        $this->assertNotNull($table);
+    }
 }
