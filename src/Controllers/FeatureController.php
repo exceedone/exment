@@ -55,7 +55,8 @@ class FeatureController extends AdminControllerBase
                 return ['id' => intval($group->id), 'name' => strval($group->role_group_view_name)];
             })->all();
 
-        $core = [];
+        // the features by their category (the tabs); those of a plugin under their plugin
+        $categories = array_fill_keys(array_diff(Features::CATEGORIES, [Features::CATEGORY_PLUGIN]), []);
         $byPlugin = [];
         foreach (Features::definitions() as $key => $definition) {
             $row = $this->featureRow(strval($key), $definition);
@@ -64,7 +65,7 @@ class FeatureController extends AdminControllerBase
                 $byPlugin[isset($plugin) ? $plugin->plugin_name : ''][] = $row;
                 continue;
             }
-            $core[] = $row;
+            $categories[strval($definition['category'] ?? Features::CATEGORY_CORE)][] = $row;
         }
 
         $plugins = [];
@@ -74,7 +75,7 @@ class FeatureController extends AdminControllerBase
 
         $this->AdminContent($content);
         $content->row(view('exment::feature.index', [
-            'features' => $core,
+            'categories' => $categories,
             'plugins' => $plugins,
             'role_groups' => $roleGroups,
             'action' => admin_url('feature'),
