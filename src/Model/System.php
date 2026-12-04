@@ -359,7 +359,7 @@ class System extends ModelBase
             }
 
             // one read of the store: has() reads the value too, and a null is not kept (ISS00413)
-            if (boolval(config('exment.use_cache', false)) && !is_null($val = static::store()->get(static::storeKey($key)))) {
+            if (boolval(config('exment.use_cache', false)) && !is_null($val = static::readStore($key))) {
                 static::setRequestSession($key, $val);
                 return $val;
             }
@@ -371,7 +371,7 @@ class System extends ModelBase
             }
 
             // one read of the store: has() reads the value too, and a null is not kept (ISS00413)
-            if (boolval(config('exment.use_cache', false)) && !is_null($val = static::store()->get(static::storeKey($key)))) {
+            if (boolval(config('exment.use_cache', false)) && !is_null($val = static::readStore($key))) {
                 static::setRequestSession($key, $val);
                 return $val;
             }
@@ -388,13 +388,148 @@ class System extends ModelBase
 
             // set cache
             if (boolval(config('exment.use_cache', false))) {
-                static::store()->put(static::storeKey($key), $val, Define::CACHE_CLEAR_MINUTE);
+                static::writeStore($key, $val);
             }
             return $val;
         }
 
         static::setRequestSession($key, $value);
-        static::store()->put(static::storeKey($key), $value, Define::CACHE_CLEAR_MINUTE);
+        static::writeStore($key, $value);
+    }
+
+    /** A value that the store does not keep (an object other than a model or a collection). */
+    protected const NOT_CACHEABLE = "\0exment-not-cacheable";
+
+    /** The marker of a model or a collection kept as an array in the store. */
+    public const CACHE_MARKER = '__exment_cache';
+
+    /**
+     * A value of the cache as the store reads it: the models and the collections made again from
+     * their arrays (toCacheValue()); an object the store could not make (a site whose
+     * config/cache.php has serializable_classes => false, Laravel 13's default, and a value kept
+     * as an object before) is not used.
+     *
+     * @param string $key
+     * @return mixed
+     */
+    protected static function readStore($key)
+    {
+        $val = static::store()->get(static::storeKey($key));
+        if (is_null($val)) {
+            return null;
+        }
+        $val = static::fromCacheValue($val);
+        return static::hasIncompleteObject($val) ? null : $val;
+    }
+
+    /**
+     * Keep a value in the store, as arrays and scalars only (toCacheValue()). A value with another
+     * object is not kept (it is read again on the next request).
+     *
+     * @param string $key
+     * @param mixed $value
+     */
+    protected static function writeStore($key, $value): void
+    {
+        $plain = static::toCacheValue($value);
+        if ($plain === static::NOT_CACHEABLE) {
+            return;
+        }
+        static::store()->put(static::storeKey($key), $plain, Define::CACHE_CLEAR_MINUTE);
+    }
+
+    /**
+     * A value of the cache as arrays and scalars (ISS00349): Laravel 13's config/cache.php does not
+     * let the cache make objects again (serializable_classes => false), so a model is kept as its
+     * class and attributes, a collection as its items.
+     *
+     * @param mixed $value
+     * @return mixed the plain value, or NOT_CACHEABLE
+     */
+    public static function toCacheValue($value)
+    {
+        if (is_null($value) || is_scalar($value)) {
+            return $value;
+        }
+        if ($value instanceof \Illuminate\Database\Eloquent\Model) {
+            return [static::CACHE_MARKER => 'model', 'class' => get_class($value), 'attributes' => $value->getAttributes(), 'exists' => $value->exists];
+        }
+        if ($value instanceof \Illuminate\Support\Collection) {
+            $items = static::toCacheValue($value->all());
+            if ($items === static::NOT_CACHEABLE) {
+                return static::NOT_CACHEABLE;
+            }
+            return [static::CACHE_MARKER => 'collection', 'class' => get_class($value), 'items' => $items];
+        }
+        if (is_array($value)) {
+            $result = [];
+            foreach ($value as $k => $item) {
+                $plain = static::toCacheValue($item);
+                if ($plain === static::NOT_CACHEABLE) {
+                    return static::NOT_CACHEABLE;
+                }
+                $result[$k] = $plain;
+            }
+            return $result;
+        }
+        return static::NOT_CACHEABLE;
+    }
+
+    /**
+     * The value of toCacheValue() made again: the models and the collections.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public static function fromCacheValue($value)
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        $kind = $value[static::CACHE_MARKER] ?? null;
+        if ($kind === 'model') {
+            $class = strval($value['class'] ?? '');
+            if (!is_subclass_of($class, \Illuminate\Database\Eloquent\Model::class)) {
+                return null;
+            }
+            /** @var \Illuminate\Database\Eloquent\Model $model */
+            $model = (new $class())->newFromBuilder((array) ($value['attributes'] ?? []));
+            $model->exists = boolval($value['exists'] ?? true);
+            return $model;
+        }
+        if ($kind === 'collection') {
+            $class = strval($value['class'] ?? '');
+            $items = static::fromCacheValue((array) ($value['items'] ?? []));
+            if ($class !== \Illuminate\Support\Collection::class && !is_subclass_of($class, \Illuminate\Support\Collection::class)) {
+                $class = \Illuminate\Support\Collection::class;
+            }
+            return new $class($items);
+        }
+        $result = [];
+        foreach ($value as $k => $item) {
+            $result[$k] = static::fromCacheValue($item);
+        }
+        return $result;
+    }
+
+    /**
+     * Whether a value of the store has an object it could not make (__PHP_Incomplete_Class).
+     *
+     * @param mixed $value
+     */
+    protected static function hasIncompleteObject($value): bool
+    {
+        if ($value instanceof \__PHP_Incomplete_Class) {
+            return true;
+        }
+        if (is_iterable($value)) {
+            foreach ($value as $item) {
+                if (static::hasIncompleteObject($item)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** @var string|null the generation of the cache last read from the database */
