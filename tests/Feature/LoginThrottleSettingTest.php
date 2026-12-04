@@ -24,7 +24,7 @@ class LoginThrottleSettingTest extends FeatureTestBase
         parent::setUp();
         $this->initAllTest();
         foreach (LoginThrottle::ENV_KEYS as $key) {
-            $value = env($key);
+            $value = env($key); // @phpstan-ignore larastan.noEnvCallsOutsideOfConfig (the test is skipped where .env sets it)
             if (!is_null($value) && $value !== '') {
                 $this->markTestSkipped($key . ' is set in this environment');
             }
@@ -106,6 +106,6 @@ class LoginThrottleSettingTest extends FeatureTestBase
         $this->post(admin_url('login_setting/postglobal'), ['login_max_attempts' => '9'], static::AJAX);
         config(['exment.decay_minutes' => 60]);
         System::clearCache();
-        $this->assertSame(7, LoginThrottle::maxAttempts());
+        $this->assertSame(7, LoginThrottle::maxAttempts()); // @phpstan-ignore method.alreadyNarrowedType (read again after the post)
     }
 }
