@@ -649,6 +649,11 @@
             "menu_type": "system",
             "menu_name": "maintenance",
             "title": "Chế độ bảo trì"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "Giao diện"
         }
     ]
 }
