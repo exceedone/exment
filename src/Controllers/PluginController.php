@@ -149,10 +149,44 @@ class PluginController extends AdminControllerBase
 
         //Check file existed in Request
         if ($request->hasfile('fileUpload')) {
+            // the signed record of the release, when given (a site off the internet, ISS00420):
+            // the zip is installed only when it is the release the record was signed for
+            if ($request->hasfile('releaseJson')) {
+                $error = static::checkRelease($request->file('fileUpload'), $request->file('releaseJson'));
+                if (isset($error)) {
+                    return back()->with('errorMess', $error);
+                }
+                admin_toastr(exmtrans('plugin.release_checked'));
+            }
             return PluginInstaller::uploadPlugin($request->file('fileUpload'));
         }
         // if not exists, return back and message
         return back()->with('errorMess', exmtrans("plugin.help.errorMess"));
+    }
+
+    /**
+     * Check an uploaded zip with the signed record of its release (ReleaseVerifier): the message
+     * of what is wrong, or null when it is the release the record was signed for, by a trusted
+     * key, and it fits this site.
+     *
+     * @param mixed $zip
+     * @param mixed $json
+     */
+    protected static function checkRelease($zip, $json): ?string
+    {
+        if (!$zip instanceof \Illuminate\Http\UploadedFile || !$json instanceof \Illuminate\Http\UploadedFile || !$zip->isValid() || !$json->isValid()) {
+            return strval(exmtrans('plugin_distribution.error_upload_files'));
+        }
+        $record = $json->getSize() > 65536 ? null : json_decode(strval(file_get_contents(strval($json->getRealPath()))), true);
+        if (!is_array($record)) {
+            return strval(exmtrans('plugin_distribution.error_format'));
+        }
+        try {
+            \Exceedone\Exment\Services\PluginDistribution\ReleaseVerifier::verify($record, strval($zip->getRealPath()));
+        } catch (\Exceedone\Exment\Services\PluginDistribution\ReleaseException $e) {
+            return $e->getMessage();
+        }
+        return null;
     }
 
     //Delete record from database (one or multi records)

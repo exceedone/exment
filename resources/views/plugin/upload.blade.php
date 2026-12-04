@@ -22,6 +22,14 @@
                         <i class="fa fa-info-circle"></i>&nbsp;{{ exmtrans('plugin.extension') }}
                     </span>
                 </div>
+                {{-- the signed record of a release (<name>-<version>.json), checked when given (ISS00420) --}}
+                <div class="form-group ps-2 pb-3 plugin-release-json">
+                    <label for="plugin-release-json">{{ exmtrans('plugin.release_json') }}</label>
+                    <input type="file" name="releaseJson" id="plugin-release-json" accept=".json,application/json"/>
+                    <span class="help-block">
+                        <i class="fa fa-info-circle"></i>&nbsp;{{ exmtrans('plugin.release_json_help') }}
+                    </span>
+                </div>
             </div>
             @if(session()->has('errorMess'))
                 <span class="font-weight-bold" style="color: red"><i class="fa fa-times-circle-o"></i> {{ session('errorMess') }}</span>
@@ -40,12 +48,12 @@
 
 <script>
 $(document).ready(function(){
-    if($('input[type=file]').val()==''){
+    if($('input[name=fileUpload]').val()==''){
         $('.btn-upload').attr('disabled',true)
     }; 
 
-    $('input[type=file]').change(function(){
-        if($('input[type=file]').val()==''){
+    $('input[name=fileUpload]').change(function(){
+        if($('input[name=fileUpload]').val()==''){
             $('.btn-upload').attr('disabled',true)
         } 
         else{
