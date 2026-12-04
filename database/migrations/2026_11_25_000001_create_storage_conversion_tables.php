@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -74,8 +75,29 @@ return new class extends Migration
 
     public function down(): void
     {
+        $this->assertEveryTableIsJson();
         foreach (['custom_table_storage_transitions', 'custom_table_storage_pending_rows', 'custom_table_storage_runs'] as $name) {
             Schema::dropIfExists($name);
+        }
+    }
+
+    /**
+     * A table that is not plain JSON keeps typed columns (pcol_*) and value_original that these
+     * migrations know nothing about: rolling back would leave them behind, and the metadata that says
+     * where the values are would be gone (ISS00064 H-10). Stops before anything is dropped.
+     */
+    private function assertEveryTableIsJson(): void
+    {
+        if (!Schema::hasTable('custom_tables') || !Schema::hasColumn('custom_tables', 'storage_state') || !Schema::hasColumn('custom_tables', 'storage_mode')) {
+            return;
+        }
+        $ids = DB::table('custom_tables')
+            ->where(function ($query) {
+                $query->where('storage_state', '<>', 'json')->orWhere('storage_mode', '<>', 'json');
+            })
+            ->pluck('id')->all();
+        if (count($ids) > 0) {
+            throw new \RuntimeException('rollback refused: tables in storage conversion (custom_tables.id ' . implode(', ', $ids) . '); return them to JSON first (storage_conversion screen: rollback, cancel, cleanup, deprovision)');
         }
     }
 };
