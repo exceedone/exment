@@ -84,6 +84,22 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
     }
 
     /**
+     * Whether the database is MariaDB (connected as "mariadb", or as "mysql" to a MariaDB server).
+     */
+    protected static function onMariaDB(): bool
+    {
+        $connection = \DB::connection();
+        if ($connection->getDriverName() === 'mariadb') {
+            return true;
+        }
+        try {
+            return method_exists($connection, 'isMariaDB') && boolval($connection->isMariaDB());
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
      * The value of a typed index column made from the text of the JSON (ISS00064): the cast only
      * when the text has the form of the type, else NULL. MySQL's strict mode makes a cast that
      * fails an error of the INSERT / UPDATE (the index of a virtual column is written then), so a
@@ -143,9 +159,13 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
             case \Exceedone\Exment\Enums\DatabaseDataType::TYPE_DATE:
                 return ['date', 'date'];
             case \Exceedone\Exment\Enums\DatabaseDataType::TYPE_DATETIME:
-                return ['datetime', 'datetime'];
             case \Exceedone\Exment\Enums\DatabaseDataType::TYPE_TIME:
-                return ['time', 'time'];
+                // MariaDB refuses a cast to datetime or time in a generated column (error 1901):
+                // those stay text there (a date, a number are typed on MariaDB too)
+                if (static::onMariaDB()) {
+                    return null;
+                }
+                return $type === \Exceedone\Exment\Enums\DatabaseDataType::TYPE_DATETIME ? ['datetime', 'datetime'] : ['time', 'time'];
         }
         return null;
     }
