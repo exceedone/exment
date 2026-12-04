@@ -119,7 +119,7 @@ class PluginMarketPageTest extends FeatureTestBase
 
         // an action that is not offered now: refused
         $this->post(admin_urls('plugin_market', static::UUID, 'install'), [], static::AJAX)->assertRedirect(admin_url('plugin_market'));
-        $this->assertSame('1.0.0', $this->installedVersion());  // @phpstan-ignore method.alreadyNarrowedType (read again after the refused post)
+        $this->assertSame('1.0.0', $this->installedVersion()); // @phpstan-ignore method.alreadyNarrowedType (read again after the refused post)
     }
 
     public function testNothingWhenTheServerTurnsOffTheUpload(): void
