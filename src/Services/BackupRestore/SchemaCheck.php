@@ -1,0 +1,226 @@
+<?php
+
+namespace Exceedone\Exment\Services\BackupRestore;
+
+use Exceedone\Exment\Enums\SystemTableName;
+
+/**
+ * After a restore: the tables of Exment's migrations that the migrations table says were made,
+ * but that the database does not have.
+ *
+ * It happens when a backup carries the record of a migration without its table (the database
+ * of the backup once had a newer version, then an older one was put on it), or when a migration
+ * stopped half way. `migrate` then skips the migration and the table stays missing: the backup
+ * page itself could not open (backup_runs). The record of such a migration is taken away so that
+ * `migrate` makes the table again; a table still missing after that ends the restore as failed.
+ */
+class SchemaCheck
+{
+    /**
+     * The tables each migration of Exment makes in up(), less the tables a migration drops or
+     * renames in up() (they are not expected to be there).
+     *
+     * @return array<string, array<int, string>> migration name => lower-cased tables
+     */
+    public static function migrationTables(): array
+    {
+        $made = [];
+        $gone = [];
+        foreach (\File::glob(path_join(exment_package_path(), 'database', 'migrations', '*.php')) ?: [] as $file) {
+            $up = static::upBody(strval(\File::get($file)));
+            $name = basename($file, '.php');
+            foreach (static::namesIn('/(?:Schema::|->)create\(\s*(?:[\'"]([A-Za-z0-9_]+)[\'"]|SystemTableName::([A-Za-z0-9_]+))/', $up) as $table) {
+                $made[$name][] = $table;
+            }
+            foreach (static::namesIn('/(?:Schema::|->)(?:dropIfExists|drop|rename)\(\s*(?:[\'"]([A-Za-z0-9_]+)[\'"]|SystemTableName::([A-Za-z0-9_]+))/', $up) as $table) {
+                $gone[] = $table;
+            }
+        }
+        $out = [];
+        foreach ($made as $name => $tables) {
+            $tables = array_values(array_diff(array_unique($tables), $gone, ['migrations', 'users', 'password_reset_tokens']));
+            if (count($tables) > 0) {
+                $out[$name] = $tables;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The migrations recorded as run whose tables are not in the database.
+     *
+     * @return array<string, array<int, string>> migration name => the missing tables
+     */
+    public static function missing(): array
+    {
+        if (!\Schema::hasTable('migrations')) {
+            return [];
+        }
+        $ran = array_flip(\DB::table('migrations')->pluck('migration')->map(fn ($m) => strval($m))->all());
+        $existing = array_flip(array_map('strtolower', \Schema::getTableListing()));
+        $out = [];
+        foreach (static::migrationTables() as $name => $tables) {
+            if (!isset($ran[$name])) {
+                continue;
+            }
+            $missing = array_values(array_filter($tables, fn ($t) => !isset($existing[$t])));
+            if (count($missing) > 0) {
+                $out[$name] = $missing;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Take away the record of the migrations whose tables are all missing (so that `migrate`
+     * runs them again), and of the later migrations that change only those tables (a column
+     * added to it: the table made again needs it too). A migration that made other tables still
+     * there, or that changes other tables too, is left as it is.
+     *
+     * @param array<string, array<int, string>> $missing as missing()
+     * @return array<int, string> the migrations forgotten
+     */
+    public static function forget(array $missing): array
+    {
+        $tables = static::migrationTables();
+        $forgotten = [];
+        $remade = [];
+        foreach ($missing as $name => $gone) {
+            if (count(array_diff($tables[$name] ?? [], $gone)) > 0) {
+                continue;
+            }
+            $forgotten[] = $name;
+            $remade = array_merge($remade, $gone);
+        }
+        if (count($forgotten) === 0) {
+            return [];
+        }
+        $first = min($forgotten);
+        foreach (static::migrationChanges() as $name => $changed) {
+            if ($name > $first && count($changed) > 0 && count(array_diff($changed, $remade)) === 0) {
+                $forgotten[] = $name;
+            }
+        }
+        $forgotten = array_values(array_unique($forgotten));
+        sort($forgotten);
+        \DB::table('migrations')->whereIn('migration', $forgotten)->delete();
+        return $forgotten;
+    }
+
+    /**
+     * The tables each migration of Exment changes in up() (Schema::table), lower-cased.
+     *
+     * @return array<string, array<int, string>> migration name => tables
+     */
+    public static function migrationChanges(): array
+    {
+        $out = [];
+        foreach (\File::glob(path_join(exment_package_path(), 'database', 'migrations', '*.php')) ?: [] as $file) {
+            $up = static::upBody(strval(\File::get($file)));
+            $tables = static::namesIn('/(?:Schema::|->)table\(\s*(?:[\'"]([A-Za-z0-9_]+)[\'"]|SystemTableName::([A-Za-z0-9_]+))/', $up);
+            $out[basename($file, '.php')] = array_values(array_unique($tables));
+        }
+        ksort($out);
+        return $out;
+    }
+
+    /**
+     * Before migrate, after a restore: the migrations of the application, not of Exment (the
+     * default ones of the Laravel skeleton: users, cache, jobs...), not recorded as run while the
+     * tables they make are there already. A backup of an older Exment (v6) has its own record of
+     * those tables under other names (2014_10_12_000000_create_users_table), so `migrate` would
+     * stop at "Base table or view already exists" (0001_01_01_000000_create_users_table).
+     *
+     * - all its tables there: recorded as run (what it makes is there);
+     * - only empty tables in its way: they are dropped, and the migration makes them again (the
+     *   "users" of Laravel is not used by Exment, and is empty);
+     * - a table with rows in its way: nothing is done, and the table is told (a person decides).
+     *
+     * @return array{recorded: array<int, string>, dropped: array<int, string>, conflicts: array<string, array<int, string>>}
+     */
+    public static function settleAppMigrations(): array
+    {
+        $out = ['recorded' => [], 'dropped' => [], 'conflicts' => []];
+        if (!\Schema::hasTable('migrations')) {
+            return $out;
+        }
+        $ran = array_flip(\DB::table('migrations')->pluck('migration')->map(fn ($m) => strval($m))->all());
+        $existing = array_flip(array_map('strtolower', \Schema::getTableListing()));
+        $package = rtrim(str_replace('\\', '/', strval(realpath(path_join(exment_package_path(), 'database', 'migrations')))), '/');
+        $batch = intval(\DB::table('migrations')->max('batch')) + 1;
+        foreach (static::appMigrationFiles() as $name => $file) {
+            if (isset($ran[$name]) || str_starts_with(str_replace('\\', '/', strval(realpath($file))), $package . '/')) {
+                continue;
+            }
+            $up = static::upBody(strval(\File::get($file)));
+            $made = array_values(array_unique(static::namesIn('/(?:Schema::|->)create\(\s*(?:[\'"]([A-Za-z0-9_]+)[\'"]|SystemTableName::([A-Za-z0-9_]+))/', $up)));
+            $there = array_values(array_filter($made, fn ($t) => isset($existing[$t])));
+            if (count($there) === 0) {
+                continue;
+            }
+            if (count($there) === count($made)) {
+                \DB::table('migrations')->insert(['migration' => $name, 'batch' => $batch]);
+                $out['recorded'][] = $name;
+                continue;
+            }
+            $full = array_values(array_filter($there, fn ($t) => \DB::table($t)->limit(1)->count() > 0));
+            if (count($full) > 0) {
+                $out['conflicts'][$name] = $full;
+                continue;
+            }
+            foreach ($there as $table) {
+                \Schema::dropIfExists($table);
+                $out['dropped'][] = $table;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The migration files `migrate` runs: the folder of the application and the paths registered
+     * (packages), name => file.
+     *
+     * @return array<string, string>
+     */
+    protected static function appMigrationFiles(): array
+    {
+        $migrator = app('migrator');
+        $paths = array_merge([database_path('migrations')], $migrator->paths());
+        return $migrator->getMigrationFiles($paths);
+    }
+
+    /**
+     * The text of up() (else the whole file).
+     */
+    protected static function upBody(string $source): string
+    {
+        $start = strpos($source, 'function up');
+        if ($start === false) {
+            return $source;
+        }
+        $end = strpos($source, 'function down', $start);
+        return $end === false ? substr($source, $start) : substr($source, $start, $end - $start);
+    }
+
+    /**
+     * @return array<int, string> lower-cased
+     */
+    protected static function namesIn(string $pattern, string $text): array
+    {
+        if (!preg_match_all($pattern, $text, $matches, PREG_SET_ORDER)) {
+            return [];
+        }
+        $out = [];
+        foreach ($matches as $match) {
+            $name = $match[1] ?? '';
+            if ($name === '') {
+                $constant = SystemTableName::class . '::' . ($match[2] ?? '');
+                $name = defined($constant) ? strval(constant($constant)) : '';
+            }
+            if ($name !== '') {
+                $out[] = strtolower($name);
+            }
+        }
+        return $out;
+    }
+}

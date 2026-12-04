@@ -219,7 +219,9 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->assertNull(VersionThinning::tablePolicy($strict));
         $this->post(admin_url('version_thinning/policies'), $form + ['confirm' => '3'])->assertRedirect();
         $this->assertSame(['mode' => 'keep_all'], VersionThinning::tablePolicy($loose));
-        $this->assertSame('count', VersionThinning::tablePolicy($strict)['mode'] ?? null);
+        $strictPolicy = VersionThinning::tablePolicy($strict);
+        $this->assertIsArray($strictPolicy);
+        $this->assertSame('count', $strictPolicy['mode']);
     }
 
     public function testReplacingAnAttachmentOfAKeepAllTableKeepsEveryVersion(): void
@@ -250,7 +252,8 @@ class VersionThinningPoliciesTest extends FeatureTestBase
 
         // the manager of the workspace: the policy stays as it is
         Governance::setRules($manager, $ws, $folder, ['version_policy' => ['mode' => 'count', 'count' => 1]]);
-        $this->assertNull(VersionThinning::normalizePolicy($folder->refresh()->version_policy));
+        $raw = $folder->refresh()->version_policy;
+        $this->assertNull(VersionThinning::normalizePolicy($raw));
         $this->assertFalse(\Exceedone\Exment\Model\FileAuditLog::query()->where('node_id', $folder->id)->where('action', \Exceedone\Exment\Services\FileServer\Audit::SETTINGS)->exists());
 
         // a system administrator, through the rules of the page
@@ -260,9 +263,13 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
         // a count that is not a number: refused, and nothing is saved
         $this->post($url, ['version_policy_mode' => 'count', 'version_policy_count' => 'abc'])->assertStatus(422);
-        $this->assertNull(VersionThinning::normalizePolicy($folder->refresh()->version_policy));
+        $raw = $folder->refresh()->version_policy;
+        $this->assertNull(VersionThinning::normalizePolicy($raw));
         $this->post($url, ['version_policy_mode' => 'count', 'version_policy_count' => '3', 'version_policy_days' => '0', 'version_policy_max' => '50'])->assertOk();
-        $this->assertSame(3, VersionThinning::normalizePolicy($folder->refresh()->version_policy)['count'] ?? null);
+        $raw = $folder->refresh()->version_policy;
+        $folderPolicy = VersionThinning::normalizePolicy($raw);
+        $this->assertIsArray($folderPolicy);
+        $this->assertSame(3, $folderPolicy['count'] ?? null);
         $log = \Exceedone\Exment\Model\FileAuditLog::query()->where('node_id', $folder->id)->where('action', \Exceedone\Exment\Services\FileServer\Audit::SETTINGS)->latest('id')->first();
         $this->assertNotNull($log, 'the change is in the audit log');
         $detail = json_decode(strval($log->detail), true);
