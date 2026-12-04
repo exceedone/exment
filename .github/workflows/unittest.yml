@@ -28,8 +28,6 @@ concurrency:
 jobs:
   exment-testing:
     runs-on: ubuntu-24.04
-    # PHP 8.5: tried, a failure does not block the pull request
-    continue-on-error: ${{ matrix.php == '8.5' }}
     strategy:
       fail-fast: false
       matrix:
@@ -48,12 +46,12 @@ jobs:
         include:
           - db: mysql
             test: skeleton
-          # newer PHP versions (ISS00171: PHP 8.2's support ends on 2026-12-31): unit and feature,
-          # MySQL only (fewer jobs). The other jobs run on the PHP of docker-exment's .env.
+          # PHP 8.4 too (ISS00171: PHP 8.2's support ends on 2026-12-31): unit and feature, MySQL
+          # only (fewer jobs). The other jobs run on the PHP of docker-exment's .env. Not PHP 8.5:
+          # 7.3.x cannot be installed on it (phpoffice/phpspreadsheet 1.30 and lcobucci/clock 3.3
+          # need PHP below 8.5); 8.5 comes with 7.4.
           - {php: "8.4", db: mysql, test: unit}
           - {php: "8.4", db: mysql, test: feature}
-          - {php: "8.5", db: mysql, test: unit}
-          - {php: "8.5", db: mysql, test: feature}
     steps:
       - uses: actions/checkout@v4
         with:
