@@ -42,13 +42,15 @@ class UpdateCommand extends Command
         try {
             \Exceedone\Exment\Database\View\SystemViews::rebuild();
             $message = 'the views of Exment were made again (' . implode(', ', \Exceedone\Exment\Database\View\SystemViews::NAMES) . ')';
-            if (isset($this->output)) {
-                $this->info($message);
-            }
+            $warn = false;
         } catch (\Throwable $e) {
-            if (isset($this->output)) {
-                $this->warn('the views of Exment could not be made again: ' . $e->getMessage());
-            }
+            $message = 'the views of Exment could not be made again: ' . $e->getMessage();
+            $warn = true;
+        }
+        try {
+            $warn ? $this->warn($message) : $this->info($message);
+        } catch (\Throwable $e) {
+            // no output (initDatabase() called alone)
         }
     }
 
