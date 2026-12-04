@@ -7295,6 +7295,7 @@ IPアドレス: :ip
             'installed' => '最新',
             'update' => '新しい版があります',
             'newer' => 'マーケットより新しい版',
+            'no_version' => 'マーケットに使える版がありません',
         ],
     ],
     'plugin_distribution' => [

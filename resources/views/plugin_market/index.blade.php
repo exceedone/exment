@@ -41,7 +41,7 @@
                 <tr data-uuid="{{ $row['uuid'] }}">
                     <td>{{ $row['name'] }}<div class="small text-muted">{{ $row['uuid'] }}</div></td>
                     <td>
-                        {{ $row['version'] }}
+                        {{ $row['version'] ?? '-' }}
                         @if($row['security'])
                             <span class="label label-danger"><i class="fa fa-shield"></i></span>
                         @endif

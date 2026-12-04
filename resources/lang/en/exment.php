@@ -7296,6 +7296,7 @@ To keep them, extend the end date on the "Guests" page.',
             'installed' => 'Up to date',
             'update' => 'A newer version',
             'newer' => 'Newer than the market',
+            'no_version' => 'No version in the market',
         ],
     ],
     'plugin_distribution' => [

@@ -7268,6 +7268,7 @@ Para mantenerlo, amplíe la fecha de fin en la página "Invitados".',
             'installed' => 'Al día',
             'update' => 'Hay una versión nueva',
             'newer' => 'Más nueva que el mercado',
+            'no_version' => 'Ninguna versión en el mercado',
         ],
     ],
     'plugin_distribution' => [

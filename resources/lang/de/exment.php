@@ -7268,6 +7268,7 @@ Um ihn zu behalten, verlängern Sie das Enddatum auf der Seite „Gäste“.',
             'installed' => 'Aktuell',
             'update' => 'Neuere Version',
             'newer' => 'Neuer als im Markt',
+            'no_version' => 'Keine Version im Markt',
         ],
     ],
     'plugin_distribution' => [

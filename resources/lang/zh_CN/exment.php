@@ -7268,6 +7268,7 @@ IP 地址: :ip
             'installed' => '最新',
             'update' => '有新版本',
             'newer' => '比市场更新',
+            'no_version' => '市场中没有可用的版本',
         ],
     ],
     'plugin_distribution' => [

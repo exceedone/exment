@@ -171,6 +171,32 @@ class PluginMarketController extends AdminControllerBase
                 },
             ];
         }
+        // an installed plugin an advisory is about, with no version offered now: shown too, to
+        // go back to the version before when there is one
+        $shown = array_column($rows, 'uuid');
+        foreach (MarketClient::affected() as $item) {
+            if (in_array($item['uuid'], $shown, true)) {
+                continue;
+            }
+            $shown[] = $item['uuid'];
+            $previous = BundledPlugins::previousVersion($item['uuid'], $item['installed']);
+            $uuid = $item['uuid'];
+            $rows[] = [
+                'uuid' => $uuid,
+                'name' => $item['name'],
+                'version' => null,
+                'installed' => $item['installed'],
+                'previous' => $previous,
+                'status' => 'no_version',
+                'security' => false,
+                'advisories' => MarketClient::advisoriesOf($uuid, $item['installed']),
+                'actions' => isset($previous) ? ['rollback'] : [],
+                'record' => null,
+                'confirmUrl' => function (string $action) use ($uuid): string {
+                    return admin_urls('plugin_market', $uuid, $action);
+                },
+            ];
+        }
         return $rows;
     }
 

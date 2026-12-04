@@ -7268,6 +7268,7 @@ IP 주소: :ip
             'installed' => '최신',
             'update' => '새 버전이 있습니다',
             'newer' => '마켓보다 새 버전',
+            'no_version' => '마켓에 쓸 수 있는 버전이 없습니다',
         ],
     ],
     'plugin_distribution' => [

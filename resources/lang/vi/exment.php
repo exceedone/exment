@@ -7268,6 +7268,7 @@ Nếu muốn tiếp tục, hãy gia hạn trên màn hình "Khách".',
             'installed' => 'Mới nhất',
             'update' => 'Có phiên bản mới',
             'newer' => 'Mới hơn trên chợ',
+            'no_version' => 'Không có phiên bản dùng được trên chợ',
         ],
     ],
     'plugin_distribution' => [

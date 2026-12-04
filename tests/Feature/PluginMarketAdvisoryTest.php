@@ -119,7 +119,7 @@ class PluginMarketAdvisoryTest extends FeatureTestBase
         $this->publish(['format' => AdvisoryVerifier::FORMAT, 'id' => 'EXA-2026-3'], 'EXA-2026-3.json');
         $result = MarketClient::releases(true);
         $this->assertCount(1, $result['advisories']);
-        $this->assertSame('format', $result['unusable']['EXA-2026-3.json'] ?? null);
+        $this->assertSame('field', $result['unusable']['EXA-2026-3.json'] ?? null);
         $this->assertSame('1.0.0', MarketClient::latest(static::UUID)['version'] ?? null);
     }
 
