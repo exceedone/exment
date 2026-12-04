@@ -5842,6 +5842,12 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'open_system' => 'Abrir la configuración del sistema',
             'moved' => 'Los logotipos, el favicon, los colores, el diseño y el diseño de pantalla se cambian en Apariencia.',
         ],
+        'settings' => [
+            'header' => 'Ajustes del tema',
+            'help' => 'Los valores que el tema en uso, «:name», permite ajustar (los enlaces del pie de página, etc.). Otro tema tiene sus propios valores.',
+            'links_help' => 'Un enlace por línea, como «nombre | URL» (hasta :count). Una URL empieza por https://, http:// o /.',
+            'url_help' => 'Una URL que empieza por https://, http:// o /.',
+        ],
         'login' => [
             'header' => 'Página de inicio de sesión',
             'help' => 'El color y la imagen de fondo de la página de inicio de sesión se cambian en la configuración de inicio de sesión.',

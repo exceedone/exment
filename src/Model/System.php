@@ -25,6 +25,7 @@ use Cache;
  * @method static boolean|void api_available($arg = null)
  * @method static int|null|void api_max_rate_limit($arg = null)
  * @method static string|null|void site_theme($arg = null)
+ * @method static array<string, mixed>|void site_theme_settings($arg = null)
  * @method static boolean|void outside_api($arg = null)
  * @method static boolean|void permission_available($arg = null)
  * @method static boolean|void organization_available($arg = null)

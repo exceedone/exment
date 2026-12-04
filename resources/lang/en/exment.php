@@ -5869,6 +5869,12 @@ If it was not you, change your password and tell the administrators.",
             'open_system' => 'Open the system settings',
             'moved' => 'The logos, the favicon, the colors, the layout and the screen design are changed on Appearance.',
         ],
+        'settings' => [
+            'header' => 'Theme settings',
+            'help' => 'The values the theme in use, ":name", lets you set (the links of the footer and so on). Another theme has its own values.',
+            'links_help' => 'One link on a line, as "name | URL" (up to :count). A URL starts with https://, http:// or /.',
+            'url_help' => 'A URL that starts with https://, http:// or /.',
+        ],
         'login' => [
             'header' => 'Login page',
             'help' => 'The background color and image of the login page are changed on the login settings.',

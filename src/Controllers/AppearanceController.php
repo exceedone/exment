@@ -45,6 +45,10 @@ class AppearanceController extends AdminControllerBase
             'active' => Theme::activeName(),
             'forced' => Theme::forcedName(),
             'themeUrl' => admin_urls('appearance', 'theme'),
+            // the values the active theme lets the administrators set (ISS03027)
+            'settingDefinitions' => Theme::settingDefinitions(),
+            'settingValues' => Theme::settings(),
+            'settingsUrl' => admin_urls('appearance', 'settings'),
             'uiDesign' => \Exment::getUiDesign(),
             'skin' => strval(System::site_skin() ?: config('admin.skin')),
             'systemUrl' => admin_url('system'),
@@ -100,6 +104,35 @@ class AppearanceController extends AdminControllerBase
         if ($request->has('ui_design') && is_null(\Exment::getUiDesignForced()) && in_array($request->input('ui_design'), \Exceedone\Exment\Model\Define::SYSTEM_UI_DESIGN, true)) {
             System::ui_design($request->input('ui_design'));
         }
+        System::clearCache();
+        admin_toastr(trans('admin.save_succeeded'));
+        return redirect(admin_url('appearance'));
+    }
+
+    /**
+     * Save the values the active theme lets the administrators set (theme.json "settings",
+     * ISS03027). Only the keys of the theme; each value is cleaned for its type (Theme::cleanSetting).
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function settings(Request $request)
+    {
+        static::onlyAdministrators();
+        $name = Theme::activeName();
+        $sent = $request->input('settings');
+        $sent = is_array($sent) ? $sent : [];
+        $input = [];
+        foreach (Theme::settingDefinitions($name) as $key => $definition) {
+            if (!array_key_exists($key, $sent)) {
+                continue;
+            }
+            $value = $sent[$key];
+            if ($definition['type'] === 'links') {
+                $value = Theme::parseLinks(is_string($value) ? $value : '');
+            }
+            $input[$key] = $value;
+        }
+        Theme::saveSettings($name, $input);
         System::clearCache();
         admin_toastr(trans('admin.save_succeeded'));
         return redirect(admin_url('appearance'));

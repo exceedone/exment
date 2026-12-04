@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Services\Site;
 
 use Exceedone\Exment\Enums\PluginType;
 use Exceedone\Exment\Model\Plugin;
+use Exceedone\Exment\Model\System;
 use Illuminate\Support\Facades\View;
 
 /**
@@ -624,6 +625,195 @@ class Theme
     public static function applied(): array
     {
         return static::$applied ?? [];
+    }
+
+    /**
+     * The kinds of the values a theme lets the administrators set (theme.json "settings", ISS03027),
+     * with their limit: the length of a text, the number of links.
+     */
+    public const SETTING_TYPES = ['text' => 200, 'textarea' => 2000, 'url' => 2000, 'links' => 10];
+
+    /**
+     * The values a theme lets the administrators set (theme.json "settings": a key, its "type",
+     * "label" / "label_<locale>", "help", "default"), its parents' first, the child's over them.
+     * A key is lower case letters, digits and _; an unknown type is left out.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function settingDefinitions(?string $name = null): array
+    {
+        $name = $name ?? static::activeName();
+        $definitions = [];
+        foreach (array_reverse(static::chain($name)) as $folder) {
+            $settings = static::definition($folder)['settings'] ?? [];
+            if (!is_array($settings)) {
+                continue;
+            }
+            foreach ($settings as $key => $definition) {
+                $key = strval($key);
+                if (!preg_match('/\A[a-z][a-z0-9_]{0,39}\z/', $key) || !is_array($definition)) {
+                    continue;
+                }
+                $type = strval($definition['type'] ?? 'text');
+                if (!array_key_exists($type, static::SETTING_TYPES)) {
+                    continue;
+                }
+                $definition['type'] = $type;
+                $definition['label'] = static::localized($definition, 'label', $key);
+                $definition['help'] = static::localized($definition, 'help', '');
+                $definitions[$key] = $definition;
+            }
+        }
+        return $definitions;
+    }
+
+    /**
+     * The values of the settings of a theme (the active one by default): what the administrators
+     * saved, else the default of theme.json, each cleaned for its type. A view of a theme reads them
+     * with Theme::setting('footer_links') and writes them escaped ({{ }}).
+     *
+     * @return array<string, mixed>
+     */
+    public static function settings(?string $name = null): array
+    {
+        $name = $name ?? static::activeName();
+        $stored = System::site_theme_settings();
+        $stored = is_array($stored) && is_array($stored[$name] ?? null) ? $stored[$name] : [];
+        $values = [];
+        foreach (static::settingDefinitions($name) as $key => $definition) {
+            $value = array_key_exists($key, $stored) ? $stored[$key] : ($definition['default'] ?? null);
+            $values[$key] = static::cleanSetting($definition['type'], $value);
+        }
+        return $values;
+    }
+
+    /**
+     * One value of the settings of the active theme, or $default when the theme has no such setting.
+     *
+     * @param mixed $default
+     * @return mixed
+     */
+    public static function setting(string $key, $default = null)
+    {
+        $values = static::settings();
+        return array_key_exists($key, $values) ? $values[$key] : $default;
+    }
+
+    /**
+     * Save the settings of a theme: only its keys, each cleaned for its type. A key not given keeps
+     * its value.
+     *
+     * @param array<string, mixed> $input
+     */
+    public static function saveSettings(string $name, array $input): void
+    {
+        $values = [];
+        foreach (static::settingDefinitions($name) as $key => $definition) {
+            if (array_key_exists($key, $input)) {
+                $values[$key] = static::cleanSetting($definition['type'], $input[$key]);
+            }
+        }
+        $all = System::site_theme_settings();
+        $all = is_array($all) ? $all : [];
+        $all[$name] = array_merge(is_array($all[$name] ?? null) ? $all[$name] : [], $values);
+        System::site_theme_settings($all);
+    }
+
+    /**
+     * A value made fit for its type: a text on one line, cut to its length; a URL of http(s) or of
+     * this site (else ''); links as a list of label and URL (a link without both is left out).
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public static function cleanSetting(string $type, $value)
+    {
+        if ($type === 'links') {
+            $links = [];
+            foreach (is_array($value) ? $value : [] as $link) {
+                if (!is_array($link)) {
+                    continue;
+                }
+                $label = static::cleanSetting('text', $link['label'] ?? '');
+                $url = static::cleanUrl($link['url'] ?? null);
+                if ($label === '' || is_null($url)) {
+                    continue;
+                }
+                $links[] = ['label' => $label, 'url' => $url];
+                if (count($links) >= static::SETTING_TYPES['links']) {
+                    break;
+                }
+            }
+            return $links;
+        }
+        if ($type === 'url') {
+            return static::cleanUrl($value) ?? '';
+        }
+        if (!is_string($value) && !is_numeric($value)) {
+            return '';
+        }
+        $text = strval($value);
+        if ($type === 'text') {
+            $text = str_replace(["\r\n", "\r", "\n"], ' ', $text);
+        } else {
+            $text = str_replace("\r\n", "\n", $text);
+        }
+        return mb_substr(trim($text), 0, static::SETTING_TYPES[$type] ?? 200);
+    }
+
+    /**
+     * A URL a theme may link to: http(s)://host... or a path of this site (/...), nothing else
+     * (no javascript:, no //host), no space or quote. Null when it is not one.
+     *
+     * @param mixed $value
+     */
+    public static function cleanUrl($value): ?string
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+        $url = trim($value);
+        if ($url === '' || strlen($url) > static::SETTING_TYPES['url'] || preg_match('/[\s"\'<>\\\\`]/', $url)) {
+            return null;
+        }
+        if (preg_match('#\Ahttps?://[^/]#i', $url) || preg_match('#\A/(?![/\\\\])#', $url)) {
+            return $url;
+        }
+        return null;
+    }
+
+    /**
+     * Links written one on a line as "label | URL" (the field of Appearance), as a list.
+     *
+     * @return array<int, array{label: string, url: string}>
+     */
+    public static function parseLinks(string $text): array
+    {
+        $links = [];
+        foreach (preg_split('/\r\n|\r|\n/', $text) ?: [] as $line) {
+            $at = strrpos($line, '|');
+            if ($at === false) {
+                continue;
+            }
+            $links[] = ['label' => trim(substr($line, 0, $at)), 'url' => trim(substr($line, $at + 1))];
+        }
+        return $links;
+    }
+
+    /**
+     * Links as the text of the field of Appearance ("label | URL", one on a line).
+     *
+     * @param mixed $links
+     */
+    public static function formatLinks($links): string
+    {
+        $lines = [];
+        foreach (is_array($links) ? $links : [] as $link) {
+            if (is_array($link)) {
+                $lines[] = strval($link['label'] ?? '') . ' | ' . strval($link['url'] ?? '');
+            }
+        }
+        return implode("\n", $lines);
     }
 
     /**

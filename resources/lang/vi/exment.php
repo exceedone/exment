@@ -5842,6 +5842,12 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'open_system' => 'Mở cài đặt hệ thống',
             'moved' => 'Logo, favicon, màu, bố cục và thiết kế màn hình được thay đổi ở "Giao diện".',
         ],
+        'settings' => [
+            'header' => 'Cài đặt của theme',
+            'help' => 'Các giá trị mà theme đang dùng ":name" cho phép thay đổi (các liên kết ở chân trang, v.v.). Theme khác có các giá trị riêng.',
+            'links_help' => 'Mỗi dòng một liên kết, dạng "tên | URL" (tối đa :count). URL bắt đầu bằng https://, http:// hoặc /.',
+            'url_help' => 'URL bắt đầu bằng https://, http:// hoặc /.',
+        ],
         'login' => [
             'header' => 'Màn hình đăng nhập',
             'help' => 'Màu nền và hình nền của màn hình đăng nhập được thay đổi trong cài đặt đăng nhập.',

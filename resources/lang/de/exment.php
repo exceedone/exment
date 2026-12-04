@@ -5842,6 +5842,12 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'open_system' => 'Systemeinstellungen öffnen',
             'moved' => 'Logos, Favicon, Farben, Layout und Bildschirmdesign werden im Erscheinungsbild geändert.',
         ],
+        'settings' => [
+            'header' => 'Theme-Einstellungen',
+            'help' => 'Die Werte, die das verwendete Theme „:name“ einstellen lässt (die Links der Fußzeile usw.). Ein anderes Theme hat eigene Werte.',
+            'links_help' => 'Ein Link pro Zeile, als „Name | URL“ (bis zu :count). Eine URL beginnt mit https://, http:// oder /.',
+            'url_help' => 'Eine URL, die mit https://, http:// oder / beginnt.',
+        ],
         'login' => [
             'header' => 'Anmeldeseite',
             'help' => 'Hintergrundfarbe und -bild der Anmeldeseite werden in den Anmeldeeinstellungen geändert.',
