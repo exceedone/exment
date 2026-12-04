@@ -601,17 +601,6 @@ class Features
     public const CATEGORIES = [self::CATEGORY_CORE, self::CATEGORY_INTEGRATION, self::CATEGORY_AI, self::CATEGORY_PLUGIN];
 
     /**
-     * Whether the site has the AI (config exment.ai_enable). Exment itself has not: the setting is
-     * not in its config, so it is off; the SaaS sets it (EXMENT_AI_ENABLE). Without it, the features
-     * of the category "ai" (MCP, the log of MCP, the AI of the SaaS) are kept off as locked
-     * (locked()) and are not on Feature management, nor is their tab; what was set is kept.
-     */
-    public static function aiEnabled(): bool
-    {
-        return boolval(config('exment.ai_enable', false));
-    }
-
-    /**
      * The category of a definition: the one it names (one of CATEGORIES), else "core"; a feature
      * of a plugin is always "plugin" (it is listed under its plugin).
      */
@@ -1109,11 +1098,7 @@ class Features
 
     public static function locked(string $key): bool
     {
-        if (in_array($key, static::lockedKeys(), true)) {
-            return true;
-        }
-        // a feature of the AI, on a site without the AI (aiEnabled)
-        return !static::aiEnabled() && static::exists($key) && static::category($key) === static::CATEGORY_AI;
+        return in_array($key, static::lockedKeys(), true);
     }
 
     /**

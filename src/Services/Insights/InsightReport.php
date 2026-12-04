@@ -531,11 +531,7 @@ class InsightReport
     {
         $features = [];
         foreach (Features::definitions() as $key => $definition) {
-            // the features of the AI: only on a site with the AI (as on Feature management)
-            if (($definition['category'] ?? null) === Features::CATEGORY_AI && !Features::aiEnabled()) {
-                continue;
-            }
-            $features[] =['key' => $key, 'label' => strval(trans($definition['label'])), 'enabled' => Features::enabled($key)];
+            $features[] = ['key' => $key, 'label' => strval(trans($definition['label'])), 'enabled' => Features::enabled($key)];
         }
         $uses = $this->byKey('plugin_use');
         $plugins = [];
