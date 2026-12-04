@@ -29,7 +29,8 @@ class RouteServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('api', function (Request $request) {
-            $rate_limit = ApiRateRaises::base();
+            // a write may have a limit of its own, counted apart (ISS00441)
+            [$rate_limit, $kind] = ApiRateRaises::baseFor($request);
             // too many: the answer as before, and an MCP call is kept in the MCP log (ISS02915)
             $tooMany = function (?int $userId) {
                 return function (Request $request, array $headers) use ($userId) {
@@ -44,8 +45,8 @@ class RouteServiceProvider extends ServiceProvider
                 $per_minute = ApiRateRaises::perMinute($rate_limit, ApiRateRaises::userOfApiKey((string)$bearer));
                 // by the IP (a new random key each time, or many keys, do not get more) and by the key
                 return [
-                    Limit::perMinute($per_minute)->by('apikey-ip:' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()))->response($tooMany(null)),
-                    Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::limiterKey((string)$bearer))->response($tooMany(null)),
+                    Limit::perMinute($per_minute)->by('apikey-ip:' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()) . $kind)->response($tooMany(null)),
+                    Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::limiterKey((string)$bearer) . $kind)->response($tooMany(null)),
                 ];
             }
             $login_user = \Exment::user()?? \Auth::guard(Define::AUTHENTICATE_KEY_API)->user();
@@ -53,7 +54,7 @@ class RouteServiceProvider extends ServiceProvider
             $token = $login_user instanceof \Exceedone\Exment\Model\LoginUser ? $login_user->token() : null;
             $client_id = $token instanceof \Laravel\Passport\Token ? $token->client_id : null;
             $per_minute = ApiRateRaises::perMinute($rate_limit, $login_user?->base_user_id, $client_id);
-            return Limit::perMinute($per_minute)->by($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()))
+            return Limit::perMinute($per_minute)->by(($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())) . $kind)
                 ->response($tooMany(isset($login_user->base_user_id) ? intval($login_user->base_user_id) : null));
         });
     }

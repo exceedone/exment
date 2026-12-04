@@ -71,6 +71,11 @@ trait InitializeFormTrait
                     ->max($ceiling ?? 100000)
                     ->attribute(['placeholder' => strval(\Exceedone\Exment\Services\ApiRateRaises::DEFAULT_RATE_LIMIT)])
                     ->help(exmtrans("system.help.api_max_rate_limit", getManualUrl('additional_429_too_many')));
+                // the requests that write, counted apart when set (ISS00441)
+                $form->number('api_max_rate_limit_write', exmtrans("system.api_max_rate_limit_write"))
+                    ->min(0)
+                    ->max($ceiling ?? 100000)
+                    ->help(exmtrans("system.help.api_max_rate_limit_write"));
             }
         }
 
@@ -346,21 +351,25 @@ trait InitializeFormTrait
         }
         // the API rate limit: only from the page that shows it (not the installer, not when .env
         // or a SaaS decides), between 1 and the ceiling; empty = back to the default (60)
-        if (array_key_exists('api_max_rate_limit', $inputs)) {
-            if ($initialize || !\Exceedone\Exment\Services\ApiRateRaises::settingEnabled() || !is_null(\Exceedone\Exment\Services\ApiRateRaises::envValue()) || !$request->has('api_max_rate_limit')) {
-                array_forget($inputs, 'api_max_rate_limit');
-            } else {
-                $rateLimit = trim(strval($inputs['api_max_rate_limit']));
-                // 0 (the number field shows 0 when nothing is set): the default, as empty
-                if ($rateLimit === '0') {
-                    $rateLimit = '';
-                }
-                $max = \Exceedone\Exment\Services\ApiRateRaises::ceiling() ?? 100000;
-                if ($rateLimit !== '' && (!ctype_digit($rateLimit) || intval($rateLimit) < 1 || intval($rateLimit) > $max)) {
-                    return back()->withInput(get_flash_input())->withErrors(['api_max_rate_limit' => exmtrans('system.api_max_rate_limit_invalid', $max)]);
-                }
-                $inputs['api_max_rate_limit'] = $rateLimit === '' ? null : intval($rateLimit);
+        // the limit of the requests that write too (ISS00441): empty = counted with the reads
+        foreach (['api_max_rate_limit', 'api_max_rate_limit_write'] as $rateKey) {
+            if (!array_key_exists($rateKey, $inputs)) {
+                continue;
             }
+            if ($initialize || !\Exceedone\Exment\Services\ApiRateRaises::settingEnabled() || !is_null(\Exceedone\Exment\Services\ApiRateRaises::envValue()) || !$request->has($rateKey)) {
+                array_forget($inputs, $rateKey);
+                continue;
+            }
+            $rateLimit = trim(strval($inputs[$rateKey]));
+            // 0 (the number field shows 0 when nothing is set): the default, as empty
+            if ($rateLimit === '0') {
+                $rateLimit = '';
+            }
+            $max = \Exceedone\Exment\Services\ApiRateRaises::ceiling() ?? 100000;
+            if ($rateLimit !== '' && (!ctype_digit($rateLimit) || intval($rateLimit) < 1 || intval($rateLimit) > $max)) {
+                return back()->withInput(get_flash_input())->withErrors([$rateKey => exmtrans('system.api_max_rate_limit_invalid', $max)]);
+            }
+            $inputs[$rateKey] = $rateLimit === '' ? null : intval($rateLimit);
         }
         // Screen design: save only one of the known designs. The installer
         // form, and the system setting page when the server fixes the design,

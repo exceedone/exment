@@ -65,6 +65,47 @@ class ApiRateRaises
         return static::DEFAULT_RATE_LIMIT;
     }
 
+    /**
+     * The rate limit of the requests that write (ISS00441): the system setting "API rate limit for
+     * writing" when set (capped by the ceiling of a SaaS), else null: a write is counted with the
+     * reads, under base(). .env (EXMENT_API_MAX_RATE_LIMIT) decides both, as before.
+     */
+    public static function writeBase(): ?int
+    {
+        if (!is_null(static::envValue()) || !static::settingEnabled()) {
+            return null;
+        }
+        $value = intval(\Exceedone\Exment\Model\System::api_max_rate_limit_write());
+        if ($value <= 0) {
+            return null;
+        }
+        $ceiling = static::ceiling();
+        return max(1, is_null($ceiling) ? $value : min($value, $ceiling));
+    }
+
+    /** Whether a request writes: anything but GET, HEAD and OPTIONS. */
+    public static function writes(\Illuminate\Http\Request $request): bool
+    {
+        return !in_array(strtoupper($request->getMethod()), ['GET', 'HEAD', 'OPTIONS'], true);
+    }
+
+    /**
+     * The rate limit of a request and the end of its limiter key: a write with its own limit
+     * (writeBase) is counted apart (":write"); else base(), one count for reads and writes.
+     *
+     * @return array{0: int, 1: string}
+     */
+    public static function baseFor(\Illuminate\Http\Request $request): array
+    {
+        if (static::writes($request)) {
+            $write = static::writeBase();
+            if (!is_null($write)) {
+                return [$write, ':write'];
+            }
+        }
+        return [static::base(), ''];
+    }
+
     /** EXMENT_API_MAX_RATE_LIMIT of .env (config exment.api_max_rate_limit); null when it is not set. */
     public static function envValue(): ?int
     {

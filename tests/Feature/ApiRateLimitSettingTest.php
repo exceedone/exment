@@ -27,7 +27,46 @@ class ApiRateLimitSettingTest extends FeatureTestBase
             'exment.api_max_rate_limit_ceiling' => null,
         ]);
         System::api_max_rate_limit(null);
+        System::api_max_rate_limit_write(null);
         System::clearCache();
+    }
+
+    public function testAWriteLimitIsCountedApart(): void
+    {
+        $get = \Illuminate\Http\Request::create('/admin/api/data/test', 'GET');
+        $post = \Illuminate\Http\Request::create('/admin/api/data/test', 'POST');
+        $this->assertFalse(ApiRateRaises::writes($get));
+        $this->assertTrue(ApiRateRaises::writes($post));
+        $this->assertTrue(ApiRateRaises::writes(\Illuminate\Http\Request::create('/x', 'DELETE')));
+
+        // not set: one count for reads and writes, as before
+        System::api_max_rate_limit(300);
+        System::clearCache();
+        $this->assertNull(ApiRateRaises::writeBase());
+        $this->assertSame([300, ''], ApiRateRaises::baseFor($post));
+
+        // set: the writes have their own limit and their own count; the reads stay
+        System::api_max_rate_limit_write(30);
+        System::clearCache();
+        $this->assertSame([30, ':write'], ApiRateRaises::baseFor($post));
+        $this->assertSame([300, ''], ApiRateRaises::baseFor($get));
+
+        // the limiter of the API: the limit and the key of a write
+        $limits = \Illuminate\Support\Facades\RateLimiter::limiter('api')($post);
+        $limit = is_array($limits) ? $limits[0] : $limits;
+        $this->assertSame(30, $limit->maxAttempts);
+        $this->assertStringEndsWith(':write', strval($limit->key));
+        $limits = \Illuminate\Support\Facades\RateLimiter::limiter('api')($get);
+        $limit = is_array($limits) ? $limits[0] : $limits;
+        $this->assertSame(300, $limit->maxAttempts);
+        $this->assertStringEndsNotWith(':write', strval($limit->key));
+
+        // the ceiling of a SaaS caps it; .env decides both (as before)
+        config(['exment.api_max_rate_limit_ceiling' => 20]);
+        $this->assertSame([20, ':write'], ApiRateRaises::baseFor($post));
+        config(['exment.api_max_rate_limit_ceiling' => null, 'exment.api_max_rate_limit' => 1000]);
+        $this->assertNull(ApiRateRaises::writeBase());
+        $this->assertSame([1000, ''], ApiRateRaises::baseFor($post));
     }
 
     public function testTheLimitIsEnvThenThePageThenSixty(): void
@@ -95,6 +134,19 @@ class ApiRateLimitSettingTest extends FeatureTestBase
             ->assertRedirect(admin_url('system'))->assertSessionHasNoErrors();
         System::clearCache();
         $this->assertSame(60, ApiRateRaises::base());
+
+        // the limit of the writes: shown, saved, checked as the other; empty is "counted together"
+        $this->get(admin_url('system'))->assertOk()->assertSee('name="api_max_rate_limit_write"', false);
+        $this->post(admin_url('system'), $this->basicSystemInput(['api_max_rate_limit_write' => '20']))
+            ->assertRedirect(admin_url('system'))->assertSessionHasNoErrors();
+        System::clearCache();
+        $this->assertSame(20, ApiRateRaises::writeBase());
+        $this->post(admin_url('system'), $this->basicSystemInput(['api_max_rate_limit_write' => '-1']))
+            ->assertSessionHasErrors('api_max_rate_limit_write');
+        $this->post(admin_url('system'), $this->basicSystemInput(['api_max_rate_limit_write' => '']))
+            ->assertRedirect(admin_url('system'))->assertSessionHasNoErrors();
+        System::clearCache();
+        $this->assertNull(ApiRateRaises::writeBase());
     }
 
     public function testWithEnvOrTurnedOffThePageDoesNotChangeIt(): void
