@@ -23,6 +23,9 @@ class Bootstrap
      */
     public function handle(Request $request, \Closure $next)
     {
+        // the theme of the site (ISS03011): its views in front of Exment's, on the screens of
+        // the site only, with the feature "site_theme"
+        \Exceedone\Exment\Services\Site\Theme::apply();
         $this->setCssJs($request, $next);
         $this->setBackButton($request);
         // phones and tablets (ISS00357, stage 4): the class of <body>

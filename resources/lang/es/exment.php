@@ -1528,6 +1528,7 @@ return [
             'button' => 'Botón',
             'view' => 'Vista',
             'crud' => 'Página CRUD',
+            'theme' => 'Tema',
         ],
     ],
     'plugincode' => [

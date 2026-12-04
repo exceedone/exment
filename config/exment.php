@@ -1036,6 +1036,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Site theme (ISS03011)
+    |--------------------------------------------------------------------------
+    |
+    | With the feature "site_theme", the theme of the screens of the site. "standard" (default)
+    | is the look of Exment as it is. A theme is a plugin of the type "theme", or a folder of
+    | site_theme_paths (name => folder with theme.json, views/ and assets/).
+    |
+    */
+    'site_theme' => env('EXMENT_SITE_THEME', 'standard'),
+    'site_theme_paths' => [],
+
+    /*
+    |--------------------------------------------------------------------------
     | Disabled ip filter
     |--------------------------------------------------------------------------
     |

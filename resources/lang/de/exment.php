@@ -1528,6 +1528,7 @@ return [
             'button' => 'Schaltfläche',
             'view' => 'Ansicht',
             'crud' => 'CRUD-Seite',
+            'theme' => 'Theme',
         ],
     ],
     'plugincode' => [

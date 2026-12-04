@@ -1,0 +1,218 @@
+<?php
+
+namespace Exceedone\Exment\Services\Site;
+
+use Exceedone\Exment\Enums\PluginType;
+use Exceedone\Exment\Model\Plugin;
+use Illuminate\Support\Facades\View;
+
+/**
+ * The themes of the site (ISS03011 stage 1). A theme is a folder with
+ *
+ * - theme.json: name, label, areas (only "site" in stage 1), parent (for a child theme), settings
+ * - views/: the views it puts in place of Exment's, only those of ALLOWED_VIEWS
+ * - assets/: its CSS, JavaScript and images
+ *
+ * The bundled theme "standard" is the look of Exment as it is: it puts no view in place. A theme
+ * comes as a plugin of the type "theme", or from a folder of config('exment.site_theme_paths').
+ *
+ * With the feature "site_theme", on the screens of the site (not the settings, not the API), the
+ * views are looked for in the child theme, then its parents, then Exment itself.
+ */
+class Theme
+{
+    public const STANDARD = 'standard';
+
+    /**
+     * The views a theme may put in place (the frame of the pages). The parts inside a page (the
+     * fields of a form, the grids) are not: an update of Exment would break a theme that has them.
+     * Paths under views/ of a theme.
+     */
+    public const ALLOWED_VIEWS = [
+        'admin/index.blade.php',
+        'admin/partials/header.blade.php',
+        'admin/partials/sidebar.blade.php',
+        'admin/partials/menu.blade.php',
+        'admin/partials/footer.blade.php',
+        'exment/auth/layout.blade.php',
+    ];
+
+    /** How many parents are followed at most (a loop of parents stops here). */
+    protected const MAX_DEPTH = 3;
+
+    /** @var array<int, string>|null the folders put in front of the views on this request */
+    protected static $applied = null;
+
+    /**
+     * The name of the theme of the site (EXMENT_SITE_THEME; the screen to choose it is a later PR).
+     */
+    public static function activeName(): string
+    {
+        $name = strval(config('exment.site_theme', static::STANDARD));
+        return $name === '' ? static::STANDARD : $name;
+    }
+
+    /**
+     * The folder of a theme, or null when there is no such theme.
+     */
+    public static function folder(string $name): ?string
+    {
+        if (!preg_match('/\A[a-z0-9_-]{1,64}\z/i', $name)) {
+            return null;
+        }
+        $bundled = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'resources' . DIRECTORY_SEPARATOR . 'themes' . DIRECTORY_SEPARATOR . $name;
+        if (is_file($bundled . DIRECTORY_SEPARATOR . 'theme.json')) {
+            return $bundled;
+        }
+        $paths = config('exment.site_theme_paths', []);
+        if (is_array($paths) && isset($paths[$name]) && is_file(strval($paths[$name]) . DIRECTORY_SEPARATOR . 'theme.json')) {
+            return strval($paths[$name]);
+        }
+        try {
+            $plugin = Plugin::getPluginByName($name);
+            if ($plugin instanceof Plugin && $plugin->active_flg && $plugin->matchPluginType(PluginType::THEME)) {
+                $dir = $plugin->getFullPath();
+                if (is_string($dir) && is_file($dir . DIRECTORY_SEPARATOR . 'theme.json')) {
+                    return $dir;
+                }
+            }
+        } catch (\Throwable $e) {
+            return null;
+        }
+        return null;
+    }
+
+    /**
+     * theme.json of a theme folder ([] when it cannot be read).
+     *
+     * @return array<string, mixed>
+     */
+    public static function definition(string $folder): array
+    {
+        $json = json_decode(strval(@file_get_contents($folder . DIRECTORY_SEPARATOR . 'theme.json')), true);
+        return is_array($json) ? $json : [];
+    }
+
+    /**
+     * The folders of a theme and its parents, the child first.
+     *
+     * @return array<int, string>
+     */
+    public static function chain(string $name): array
+    {
+        $folders = [];
+        for ($i = 0; $i < static::MAX_DEPTH && $name !== ''; $i++) {
+            $folder = static::folder($name);
+            if (is_null($folder) || in_array($folder, $folders, true)) {
+                break;
+            }
+            $folders[] = $folder;
+            $name = strval(static::definition($folder)['parent'] ?? '');
+        }
+        return $folders;
+    }
+
+    /**
+     * The views of a theme folder that are not allowed ([] when it is good).
+     *
+     * @return array<int, string>
+     */
+    public static function disallowedViews(string $folder): array
+    {
+        $views = $folder . DIRECTORY_SEPARATOR . 'views';
+        if (!is_dir($views)) {
+            return [];
+        }
+        $bad = [];
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($views, \FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $file) {
+            if (!$file->isFile()) {
+                continue;
+            }
+            $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($views) + 1));
+            if (!in_array($relative, static::ALLOWED_VIEWS, true)) {
+                $bad[] = $relative;
+            }
+        }
+        sort($bad);
+        return $bad;
+    }
+
+    /**
+     * Put the views of the theme in front of Exment's, on a screen of the site with the feature
+     * on. Nothing on the settings, the API, or with the feature off. A theme with a view that is
+     * not allowed is left out (told in the log).
+     */
+    public static function apply(): void
+    {
+        // the views as Exment has them, again (a process that answers many requests, e.g. the
+        // tests or Octane, keeps the view finder)
+        static::reset();
+        if (!SiteMenu::enabled() || AreaMap::current() !== AreaMap::SITE) {
+            return;
+        }
+        $chain = static::chain(static::activeName());
+        // the parents first, so that the child ends in front
+        foreach (array_reverse($chain) as $folder) {
+            $bad = static::disallowedViews($folder);
+            if (count($bad) > 0) {
+                \Log::warning('A theme has views that it may not put in place; the theme is not used.', ['theme' => basename($folder), 'views' => $bad]);
+                static::$applied = [];
+                return;
+            }
+            foreach (['admin', 'exment'] as $namespace) {
+                $dir = $folder . DIRECTORY_SEPARATOR . 'views' . DIRECTORY_SEPARATOR . $namespace;
+                if (is_dir($dir)) {
+                    View::prependNamespace($namespace, $dir);
+                    static::$applied[] = $dir;
+                }
+            }
+        }
+        // the views found before (the paths are kept by name) are looked for again
+        $finder = View::getFinder();
+        if ($finder instanceof \Illuminate\View\FileViewFinder) {
+            $finder->flush();
+        }
+    }
+
+    /** @var array<string, array<int, string>>|null the folders of the namespaces before a theme */
+    protected static $originalHints = null;
+
+    /**
+     * Put the folders of the views back as Exment has them.
+     */
+    public static function reset(): void
+    {
+        $finder = View::getFinder();
+        if (!$finder instanceof \Illuminate\View\FileViewFinder) {
+            static::$applied = [];
+            return;
+        }
+        $hints = $finder->getHints();
+        if (is_null(static::$originalHints)) {
+            static::$originalHints = [
+                'admin' => array_values($hints['admin'] ?? []),
+                'exment' => array_values($hints['exment'] ?? []),
+            ];
+        }
+        if (count(static::$applied ?? []) > 0) {
+            foreach (static::$originalHints as $namespace => $paths) {
+                if (count($paths) > 0) {
+                    $finder->replaceNamespace($namespace, $paths);
+                }
+            }
+            $finder->flush();
+        }
+        static::$applied = [];
+    }
+
+    /**
+     * The folders put in front of the views on this request (for the tests and the screen).
+     *
+     * @return array<int, string>
+     */
+    public static function applied(): array
+    {
+        return static::$applied ?? [];
+    }
+}

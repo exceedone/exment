@@ -1,0 +1,195 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\PluginType;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Site\Theme;
+use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Http\Request;
+
+/**
+ * ISS03011 stage 1 (3): themes. The bundled "standard" changes nothing; a theme's views are put in
+ * front of Exment's on the screens of the site only; a theme with a view it may not put in place
+ * is left out.
+ */
+class SiteThemeTest extends FeatureTestBase
+{
+    /** @var array<string, mixed> */
+    protected $featuresBefore = [];
+
+    /** @var string|null a folder of test themes, removed afterwards */
+    protected $dir = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->featuresBefore = Features::settings();
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+    }
+
+    protected function tearDown(): void
+    {
+        Theme::reset();
+        System::features($this->featuresBefore);
+        System::clearRequestSession();
+        System::clearCache();
+        Features::reset();
+        if (!is_null($this->dir)) {
+            \File::deleteDirectory($this->dir);
+        }
+        parent::tearDown();
+    }
+
+    public function testTheTypeOfThePlugin(): void
+    {
+        $this->assertSame('15', PluginType::THEME);
+        $this->assertSame('theme', PluginType::getEnum('15')->lowerKey());
+    }
+
+    public function testStandardChangesNothing(): void
+    {
+        $this->useFeature(false);
+        $before = $this->viewFilesOf('data/user');
+        $footerBefore = $this->frameOf('data/user')['footer'];
+
+        $this->useFeature(true);
+        config(['exment.site_theme' => Theme::STANDARD]);
+        $after = $this->viewFilesOf('data/user');
+
+        $this->assertSame([], Theme::applied(), 'standard puts no view in place');
+        // the same files of the frame are used (the header is not compared as HTML: each render
+        // adds the buttons of the navbar again in one process)
+        $this->assertSame($before, $after);
+        $this->assertSame($footerBefore, $this->frameOf('data/user')['footer']);
+    }
+
+    public function testAThemeIsUsedOnTheSiteOnly(): void
+    {
+        $this->makeTheme('testchild', Theme::STANDARD, ['admin/partials/footer.blade.php' => '<footer>THEME FOOTER</footer>']);
+        $this->useFeature(true);
+        config(['exment.site_theme' => 'testchild']);
+
+        $this->assertStringContainsString('THEME FOOTER', $this->frameOf('data/user')['footer']);
+        $this->assertCount(1, Theme::applied());
+
+        // the settings: Exment's own
+        $this->assertStringNotContainsString('THEME FOOTER', $this->frameOf('system')['footer']);
+        $this->assertSame([], Theme::applied());
+
+        // the feature off: Exment's own
+        $this->useFeature(false);
+        $this->assertStringNotContainsString('THEME FOOTER', $this->frameOf('data/user')['footer']);
+    }
+
+    public function testAChildThemeComesBeforeItsParent(): void
+    {
+        $this->makeTheme('testparent', Theme::STANDARD, [
+            'admin/partials/footer.blade.php' => '<footer>PARENT FOOTER</footer>',
+            'admin/partials/header.blade.php' => '<header>PARENT HEADER</header>',
+        ]);
+        $this->makeTheme('testchild', 'testparent', ['admin/partials/footer.blade.php' => '<footer>CHILD FOOTER</footer>']);
+        $this->useFeature(true);
+        config(['exment.site_theme' => 'testchild']);
+
+        $frame = $this->frameOf('data/user');
+        $this->assertStringContainsString('CHILD FOOTER', $frame['footer']);
+        $this->assertStringContainsString('PARENT HEADER', $frame['header'], 'what the child does not have comes from the parent');
+        $this->assertCount(3, Theme::chain('testchild'), 'child, parent, standard');
+    }
+
+    public function testAThemeWithAViewItMayNotPutInPlaceIsLeftOut(): void
+    {
+        $this->makeTheme('testbad', Theme::STANDARD, [
+            'admin/partials/footer.blade.php' => '<footer>BAD FOOTER</footer>',
+            'admin/form/text.blade.php' => 'a field of a form',
+        ]);
+        $this->assertSame(['admin/form/text.blade.php'], Theme::disallowedViews(strval(Theme::folder('testbad'))));
+        $this->useFeature(true);
+        config(['exment.site_theme' => 'testbad']);
+
+        $this->assertStringNotContainsString('BAD FOOTER', $this->frameOf('data/user')['footer']);
+        $this->assertSame([], Theme::applied());
+    }
+
+    public function testParentsThatLoopStop(): void
+    {
+        $this->makeTheme('testloop', 'testloop', []);
+        $this->assertCount(1, Theme::chain('testloop'));
+        $this->assertNull(Theme::folder('../etc'));
+        $this->assertNull(Theme::folder('not-a-theme'));
+    }
+
+    /**
+     * The header and the footer of the frame on a request of the path (the theme applied as the
+     * middleware does). Tokens that change on each request are removed.
+     *
+     * @return array{header: string, footer: string}
+     */
+    protected function frameOf(string $path): array
+    {
+        $this->app->instance('request', Request::create(admin_url($path)));
+        System::clearRequestSession();
+        Theme::apply();
+        $clean = function (string $html) {
+            return preg_replace(['/name="_token" value="[^"]*"/', '/content="[A-Za-z0-9]{40}"/', '/\?v=\d+/'], ['', '', ''], $html) ?? $html;
+        };
+        return [
+            'header' => $clean(view('admin::partials.header')->render()),
+            'footer' => $clean(view('admin::partials.footer')->render()),
+        ];
+    }
+
+    /**
+     * The file of each view a theme may put in place, on a request of the path.
+     *
+     * @return array<string, string>
+     */
+    protected function viewFilesOf(string $path): array
+    {
+        $this->app->instance('request', Request::create(admin_url($path)));
+        System::clearRequestSession();
+        Theme::apply();
+        $files = [];
+        foreach (Theme::ALLOWED_VIEWS as $relative) {
+            $name = preg_replace('/\.blade\.php\z/', '', $relative);
+            $parts = explode('/', strval($name), 2);
+            $view = $parts[0] . '::' . str_replace('/', '.', $parts[1]);
+            $files[$view] = view()->exists($view) ? view()->getFinder()->find($view) : '';
+        }
+        return $files;
+    }
+
+    /**
+     * @param array<string, string> $views path under views/ => content
+     */
+    protected function makeTheme(string $name, ?string $parent, array $views): void
+    {
+        if (is_null($this->dir)) {
+            $this->dir = sys_get_temp_dir() . '/exment-themes-' . bin2hex(random_bytes(4));
+            mkdir($this->dir, 0700);
+        }
+        $folder = $this->dir . '/' . $name;
+        mkdir($folder, 0700, true);
+        file_put_contents($folder . '/theme.json', json_encode(['name' => $name, 'areas' => ['site'], 'parent' => $parent]));
+        foreach ($views as $path => $content) {
+            @mkdir(dirname($folder . '/views/' . $path), 0700, true);
+            file_put_contents($folder . '/views/' . $path, $content);
+        }
+        $paths = config('exment.site_theme_paths', []);
+        $paths[$name] = $folder;
+        config(['exment.site_theme_paths' => $paths]);
+    }
+
+    protected function useFeature(bool $enabled): void
+    {
+        $settings = Features::settings();
+        $settings[Features::SITE_THEME] = ['enabled' => $enabled, 'role_groups' => null, 'menu' => true];
+        System::features($settings);
+        System::clearRequestSession();
+        System::clearCache();
+        Features::reset();
+    }
+}

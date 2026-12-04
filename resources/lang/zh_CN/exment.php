@@ -1528,6 +1528,7 @@ return [
             'button' => '按钮',
             'view' => '视图',
             'crud' => 'CRUD 页面',
+            'theme' => '主题',
         ],
     ],
     'plugincode' => [
