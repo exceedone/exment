@@ -219,7 +219,10 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->assertNull(VersionThinning::tablePolicy($strict));
         $this->post(admin_url('version_thinning/policies'), $form + ['confirm' => '3'])->assertRedirect();
         $this->assertSame(['mode' => 'keep_all'], VersionThinning::tablePolicy($loose));
-        $this->assertSame('count', VersionThinning::tablePolicy($strict)['mode'] ?? null);
+        // read again (PHPStan keeps the null of the assertion above for the same call)
+        $strictPolicy = VersionThinning::tablePolicy($strict);
+        $this->assertIsArray($strictPolicy);
+        $this->assertSame('count', $strictPolicy['mode']);
     }
 
     public function testReplacingAnAttachmentOfAKeepAllTableKeepsEveryVersion(): void
@@ -262,7 +265,9 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->post($url, ['version_policy_mode' => 'count', 'version_policy_count' => 'abc'])->assertStatus(422);
         $this->assertNull(VersionThinning::normalizePolicy($folder->refresh()->version_policy));
         $this->post($url, ['version_policy_mode' => 'count', 'version_policy_count' => '3', 'version_policy_days' => '0', 'version_policy_max' => '50'])->assertOk();
-        $this->assertSame(3, VersionThinning::normalizePolicy($folder->refresh()->version_policy)['count'] ?? null);
+        $folderPolicy = VersionThinning::normalizePolicy($folder->refresh()->version_policy);
+        $this->assertIsArray($folderPolicy);
+        $this->assertSame(3, $folderPolicy['count'] ?? null);
         $log = \Exceedone\Exment\Model\FileAuditLog::query()->where('node_id', $folder->id)->where('action', \Exceedone\Exment\Services\FileServer\Audit::SETTINGS)->latest('id')->first();
         $this->assertNotNull($log, 'the change is in the audit log');
         $detail = json_decode(strval($log->detail), true);
