@@ -185,6 +185,8 @@ use Cache;
  * @method static mixed access_review($arg = null)
  * @method static mixed version_thinning($arg = null)
  * @method static mixed version_thinning_log($arg = null)
+ * @method static mixed version_thinning_stats($arg = null)
+ * @method static mixed version_thinning_monthly($arg = null)
  * @method static mixed data_archive_policies($arg = null)
  * @method static string|null|void data_archive_driver($arg = null)
  * @method static mixed menu_arrange_backup($arg = null)

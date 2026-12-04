@@ -44,6 +44,9 @@ class VersionThinningController extends AdminControllerBase
             // the preview reads the sizes of the files: only when asked
             'preview' => $request->boolean('preview') ? VersionThinning::preview() : session('version_thinning_preview'),
             'trash' => VersionThinning::trash(),
+            // the storage (stage 2b)
+            'stats' => VersionThinning::stats(),
+            'monthly' => VersionThinning::monthly(),
             // the policies of the tables (stage 2a)
             'tables' => static::tables(),
             'log' => VersionThinning::log(),
@@ -126,6 +129,18 @@ class VersionThinningController extends AdminControllerBase
         VersionThinning::saveTablePolicies($policies);
         admin_toastr(trans('admin.save_succeeded'));
         return redirect()->to(admin_url('version_thinning') . '#version-thinning-tables')->with('version_thinning_preview', $after);
+    }
+
+    /**
+     * Count the storage now (the night counts it too), with a part of the sizes not known yet.
+     */
+    public function stats(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        static::guard();
+        VersionThinning::fillSizes();
+        VersionThinning::makeStats();
+        admin_toastr(exmtrans('common.message.success_execute'));
+        return redirect()->to(admin_url('version_thinning') . '#version-thinning-storage');
     }
 
     public function run(Request $request): \Illuminate\Http\RedirectResponse

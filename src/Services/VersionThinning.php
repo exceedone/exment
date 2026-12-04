@@ -90,6 +90,7 @@ class VersionThinning
         static::$ready = null;
         static::$fileReady = null;
         static::$folderReady = null;
+        static::$sizeReady = null;
     }
 
     /**
@@ -556,6 +557,9 @@ class VersionThinning
             // by whose policy (stage 2a): the site's, a table's, a folder's
             static::record(array_merge($result, ['at' => $at, 'mode' => $settings['mode'], 'by' => $by, 'sources' => static::$sources]));
         }
+        // the storage page (stage 2b): the sizes not known yet, a part each night, then the count
+        static::fillSizes();
+        static::makeStats($now);
         return $result;
     }
 
@@ -655,6 +659,150 @@ class VersionThinning
         $version->save();
     }
 
+    /** The sizes of the older versions read at most this many at a time (fillSizes()). */
+    public const SIZE_FILL = 5000;
+
+    /** The months kept in the record of what went (version_thinning_monthly). */
+    public const MONTHS = 24;
+
+    /**
+     * The older versions of the attachments have the column of their size (after the migration).
+     */
+    public static function sizeReady(): bool
+    {
+        if (static::$sizeReady === null) {
+            static::$sizeReady = Schema::hasTable('document_versions') && Schema::hasColumn('document_versions', 'size');
+        }
+        return static::$sizeReady;
+    }
+
+    /** @var bool|null per request */
+    protected static $sizeReady = null;
+
+    /**
+     * The size of the older versions not known yet (made before the column), a part at a time:
+     * read from the disk (a file not there: 0). The number filled.
+     */
+    public static function fillSizes(?int $limit = null): int
+    {
+        if (!static::sizeReady()) {
+            return 0;
+        }
+        $versions = DocumentVersion::query()->whereNull('size')->orderBy('id')->limit($limit ?? static::SIZE_FILL)->get(['id', 'file_uuid']);
+        foreach ($versions as $version) {
+            DocumentVersion::query()->whereKey($version->id)->update(['size' => static::bytes([strval($version->file_uuid)])]);
+        }
+        return $versions->count();
+    }
+
+    /**
+     * The storage the older versions take (stage 2b): in all, by table, by workspace of the file
+     * server and by user (who made the version, the 50 largest), and how many sizes are not known
+     * yet. Made every night after the thinning, or on the page; kept in version_thinning_stats.
+     *
+     * @return array<string, mixed>
+     */
+    public static function makeStats(?Carbon $now = null): array
+    {
+        $stats = ['at' => ($now ?? Carbon::now())->format('Y-m-d H:i:s'), 'documents' => ['versions' => 0, 'bytes' => 0, 'unknown' => 0, 'trash' => 0, 'trash_bytes' => 0], 'files' => ['versions' => 0, 'bytes' => 0, 'trash' => 0, 'trash_bytes' => 0], 'tables' => [], 'workspaces' => [], 'users' => []];
+        $users = [];
+        if (static::sizeReady()) {
+            $live = DocumentVersion::query()->whereNull('trashed_at');
+            $stats['documents']['versions'] = (clone $live)->count();
+            $stats['documents']['bytes'] = intval((clone $live)->sum('size'));
+            $stats['documents']['unknown'] = (clone $live)->whereNull('size')->count();
+            $trash = DocumentVersion::query()->whereNotNull('trashed_at');
+            $stats['documents']['trash'] = (clone $trash)->count();
+            $stats['documents']['trash_bytes'] = intval((clone $trash)->sum('size'));
+            $documentTable = (new (getModelName(\Exceedone\Exment\Enums\SystemTableName::DOCUMENT))())->getTable();
+            $rows = \DB::table('document_versions as v')->join($documentTable . ' as d', 'd.id', '=', 'v.document_id')
+                ->whereNull('v.trashed_at')->groupBy('d.parent_type')
+                ->selectRaw('d.parent_type as name, COUNT(*) as versions, COALESCE(SUM(v.size), 0) as bytes')->get();
+            foreach ($rows as $row) {
+                $table = \Exceedone\Exment\Model\CustomTable::getEloquent(strval($row->name));
+                $stats['tables'][] = ['name' => strval($row->name), 'label' => isset($table) ? strval($table->table_view_name) : strval($row->name), 'versions' => intval($row->versions), 'bytes' => intval($row->bytes)];
+            }
+            foreach (DocumentVersion::query()->whereNull('trashed_at')->groupBy('created_user_id')->selectRaw('created_user_id, COUNT(*) as versions, COALESCE(SUM(size), 0) as bytes')->get() as $row) {
+                $key = intval($row->created_user_id);
+                $users[$key] = ['versions' => intval($row->getAttribute('versions')), 'bytes' => intval($row->getAttribute('bytes'))];
+            }
+        }
+        if (static::fileServerReady()) {
+            // the older versions only: not the current one of a file
+            $older = FileNodeVersion::query()->join('file_nodes', 'file_nodes.id', '=', 'file_node_versions.node_id')
+                ->whereColumn('file_nodes.current_version_id', '<>', 'file_node_versions.id');
+            $live = (clone $older)->whereNull('file_node_versions.trashed_at');
+            $stats['files']['versions'] = (clone $live)->count();
+            $stats['files']['bytes'] = intval((clone $live)->sum('file_node_versions.size'));
+            $trash = (clone $older)->whereNotNull('file_node_versions.trashed_at');
+            $stats['files']['trash'] = (clone $trash)->count();
+            $stats['files']['trash_bytes'] = intval((clone $trash)->sum('file_node_versions.size'));
+            $rows = (clone $live)->groupBy('file_nodes.workspace_id')
+                ->selectRaw('file_nodes.workspace_id as workspace_id, COUNT(*) as versions, COALESCE(SUM(file_node_versions.size), 0) as bytes')->get();
+            $names = \Exceedone\Exment\Model\FileWorkspace::query()->whereIn('id', $rows->pluck('workspace_id')->all())->pluck('name', 'id');
+            foreach ($rows as $row) {
+                $stats['workspaces'][] = ['id' => intval($row->getAttribute('workspace_id')), 'label' => strval($names[$row->getAttribute('workspace_id')] ?? '#' . $row->getAttribute('workspace_id')), 'versions' => intval($row->getAttribute('versions')), 'bytes' => intval($row->getAttribute('bytes'))];
+            }
+            foreach ((clone $live)->groupBy('file_node_versions.created_user_id')->selectRaw('file_node_versions.created_user_id as created_user_id, COUNT(*) as versions, COALESCE(SUM(file_node_versions.size), 0) as bytes')->get() as $row) {
+                $key = intval($row->getAttribute('created_user_id'));
+                $users[$key] = ['versions' => ($users[$key]['versions'] ?? 0) + intval($row->getAttribute('versions')), 'bytes' => ($users[$key]['bytes'] ?? 0) + intval($row->getAttribute('bytes'))];
+            }
+        }
+        foreach (['tables', 'workspaces'] as $key) {
+            usort($stats[$key], fn ($a, $b) => $b['bytes'] <=> $a['bytes']);
+        }
+        uasort($users, fn ($a, $b) => $b['bytes'] <=> $a['bytes']);
+        foreach (array_slice($users, 0, 50, true) as $id => $row) {
+            $stats['users'][] = ['id' => $id, 'versions' => $row['versions'], 'bytes' => $row['bytes']];
+        }
+        System::version_thinning_stats($stats);
+        return $stats;
+    }
+
+    /**
+     * The storage of the last count ([] before the first).
+     *
+     * @return array<string, mixed>
+     */
+    public static function stats(): array
+    {
+        $value = System::version_thinning_stats();
+        $value = is_string($value) ? json_decode($value, true) : json_decode(json_encode($value) ?: '[]', true);
+        return is_array($value) ? $value : [];
+    }
+
+    /**
+     * What went by month: YYYY-MM => versions to the trash, their bytes, versions deleted for
+     * good, versions brought back (the newest first, at most MONTHS).
+     *
+     * @return array<string, array<string, int>>
+     */
+    public static function monthly(): array
+    {
+        $value = System::version_thinning_monthly();
+        $value = is_string($value) ? json_decode($value, true) : json_decode(json_encode($value) ?: '[]', true);
+        $value = is_array($value) ? array_filter($value, 'is_array') : [];
+        krsort($value);
+        return $value;
+    }
+
+    /**
+     * @param array<string, mixed> $row a row of the record
+     */
+    protected static function addToMonth(array $row): void
+    {
+        $month = substr(strval($row['at'] ?? date('Y-m-d')), 0, 7);
+        $months = static::monthly();
+        $now = $months[$month] ?? ['trashed' => 0, 'bytes' => 0, 'purged' => 0, 'restored' => 0];
+        $now['trashed'] += intval($row['trashed'] ?? 0) + intval($row['file_trashed'] ?? 0);
+        $now['bytes'] += intval($row['bytes'] ?? 0) + intval($row['file_bytes'] ?? 0);
+        $now['purged'] += intval($row['purged'] ?? 0) + intval($row['file_purged'] ?? 0);
+        $now['restored'] += intval($row['restored'] ?? 0);
+        $months[$month] = $now;
+        krsort($months);
+        System::version_thinning_monthly(array_slice($months, 0, static::MONTHS, true));
+    }
+
     /**
      * The words of the "sources" of a row of the record: "site 12, Contracts 3, folders 2".
      *
@@ -694,6 +842,7 @@ class VersionThinning
         $log = static::log();
         array_unshift($log, $row);
         System::version_thinning_log(array_slice($log, 0, static::LOG_ROWS));
+        static::addToMonth($row);
         \Log::info('version thinning', $row);
     }
 

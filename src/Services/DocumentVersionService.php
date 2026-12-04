@@ -68,6 +68,10 @@ class DocumentVersionService
             ]);
             // when the older file was put
             $version->created_at = $old_file->created_at ?? $document->created_at;
+            // its size, for the storage page of the thinning (ISS02982)
+            if (VersionThinning::sizeReady()) {
+                $version->size = VersionThinning::bytes([$old_uuid]);
+            }
             $version->save();
 
             $document->setValue([
@@ -104,6 +108,9 @@ class DocumentVersionService
                 'document_name' => strval($older->filename ?? $document->getValue('document_name')),
                 'created_user_id' => $created_user_id ?? $older->created_user_id,
             ]);
+            if (VersionThinning::sizeReady()) {
+                $version->size = VersionThinning::bytes([strval($older->uuid)]);
+            }
             $version->save();
             return $version;
         });
