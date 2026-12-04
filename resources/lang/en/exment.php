@@ -7863,7 +7863,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'folder_policy_help' => 'It also applies to the folders inside (the nearest folder wins). "Keep all" removes none.',
         'folder_policy_admin_only' => 'Only the system administrators change this policy (it removes the versions of the files of everyone in the folders below).',
         'workspace_policy' => 'Older versions of the files of this workspace',
-        'workspace_policy_help' => 'For the files at the top of the workspace and in folders with no policy of their own. A folder's policy comes first. "Keep all" removes none.',
+        'workspace_policy_help' => 'For the files at the top of the workspace and in folders with no policy of their own. The policy of a folder comes first. "Keep all" removes none.',
         'policy_modes' => [
             'inherit' => 'As the site',
             'keep_all' => 'Keep all',

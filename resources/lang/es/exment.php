@@ -7834,7 +7834,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'folder_policy_help' => 'También se aplica a las carpetas de dentro (gana la carpeta más cercana). «Conservar todo» no elimina nada.',
         'folder_policy_admin_only' => 'Solo los administradores del sistema cambian esta política (elimina las versiones de los archivos de todos en las carpetas de abajo).',
         'workspace_policy' => 'Versiones anteriores de los archivos de este espacio de trabajo',
-        'workspace_policy_help' => 'Para los archivos en la raíz del espacio de trabajo y en carpetas sin política propia. La política de una carpeta tiene prioridad. «Conservar todas» no elimina ninguna.',
+        'workspace_policy_help' => 'Para los archivos en la raíz del espacio de trabajo y en carpetas sin política propia. La política de una carpeta tiene prioridad. «Conservar todo» no elimina ninguna.',
         'policy_modes' => [
             'inherit' => 'Como el sitio',
             'keep_all' => 'Conservar todo',
