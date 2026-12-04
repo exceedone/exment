@@ -80,7 +80,7 @@ class SiteMenu
                 'icon' => 'fa-home',
             ];
         }
-        $admin = static::filter(is_array($tree) ? $tree : [], AreaMap::ADMIN);
+        $admin = static::filter($tree, AreaMap::ADMIN);
         $first = static::firstLeaf($admin);
         if (is_null($first)) {
             return null;
