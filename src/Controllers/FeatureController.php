@@ -65,7 +65,12 @@ class FeatureController extends AdminControllerBase
                 $byPlugin[isset($plugin) ? $plugin->plugin_name : ''][] = $row;
                 continue;
             }
-            $categories[strval($definition['category'] ?? Features::CATEGORY_CORE)][] = $row;
+            $category = strval($definition['category'] ?? Features::CATEGORY_CORE);
+            // the features of the AI: only on a site with the AI (without them, no tab of the AI)
+            if ($category === Features::CATEGORY_AI && !Features::aiEnabled()) {
+                continue;
+            }
+            $categories[$category][] = $row;
         }
 
         $plugins = [];

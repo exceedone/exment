@@ -51,6 +51,8 @@ class FeatureCategoriesTest extends FeatureTestBase
 
     public function testAFeatureOfTheSiteGoesToItsTab(): void
     {
+        // a site with the AI (the SaaS: EXMENT_AI_ENABLE)
+        config(['exment.ai_enable' => true]);
         Features::register('chatbot', ['label' => 'Chatbot', 'plugin' => false, 'category' => Features::CATEGORY_AI]);
         Features::register('exment_test.desk', ['label' => 'Desk', 'category' => Features::CATEGORY_AI]);
         $definitions = Features::definitions();
@@ -74,5 +76,44 @@ class FeatureCategoriesTest extends FeatureTestBase
         $this->assertStringContainsString('name="features[mcp]', $pane);
         // one form: every tab is saved together
         $this->assertSame(1, substr_count($html, 'id="exm-feature-form"'));
+    }
+
+    /**
+     * Exment without the AI (no exment.ai_enable): the features of the AI are kept off and are not
+     * shown, nor is the tab of the AI; a save does not change what was set for them.
+     */
+    public function testWithoutTheAiTheFeaturesOfTheAiAreNotThere(): void
+    {
+        config(['exment.ai_enable' => null]);
+        $this->assertFalse(Features::aiEnabled());
+        Features::save(['mcp' => ['enabled' => true, 'role_groups' => null, 'menu' => true]]);
+        \Exceedone\Exment\Model\System::clearCache();
+        Features::reset();
+
+        $this->assertTrue(Features::locked('mcp'));
+        $this->assertTrue(Features::locked(\Exceedone\Exment\Services\LogManagement\McpLogs::FEATURE));
+        $this->assertFalse(Features::enabled('mcp'));
+        $this->assertFalse(Features::locked('studio'));
+        $this->assertFalse(Features::locked('webhook_notify'));
+
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $html = strval($this->get(admin_url('feature'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->getContent());
+        $this->assertStringNotContainsString('data-feature-tab="ai"', $html);
+        $this->assertStringNotContainsString('data-feature-pane="ai"', $html);
+        $this->assertStringNotContainsString('name="features[mcp]', $html);
+        $this->assertStringContainsString('data-feature-tab="core"', $html);
+        $this->assertStringContainsString('data-feature-tab="integration"', $html);
+
+        // the card of the features of Insights: not there either
+        $report = new \Exceedone\Exment\Services\Insights\InsightReport(\Carbon\Carbon::now()->subDays(7), \Carbon\Carbon::now(), false);
+        $keys = array_column($report->features()['features'], 'key');
+        $this->assertNotContains('mcp', $keys);
+        $this->assertContains('studio', $keys);
+
+        // the AI turned on (the SaaS): what was set is there again
+        config(['exment.ai_enable' => true]);
+        $this->assertFalse(Features::locked('mcp'));
+        $this->assertTrue(Features::enabled('mcp'));
+        $this->assertContains('mcp', array_column($report->features()['features'], 'key'));
     }
 }
