@@ -21,7 +21,7 @@ class UnavailableConversion implements ConversionAvailability
             'raw_writer_enforcement',     // raw SQL / plugin value-> / old code: attestation only (§15.8)
             'unresolved_query_semantics', // D-3 empty, D-6 string collation, lookup, unique, contains (§15.15)
             'automatic_indexes',          // L4 / D-8
-            'operator_interface',         // no route/command/UI (L5 confirmation screen) by design
+            'operator_interface',         // the storage_conversion screen exists; what is open is its sign-off (L5 confirmation, attestations)
         ];
     }
 }

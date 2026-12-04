@@ -86,12 +86,9 @@ class Handler extends ExceptionHandler
             }
             // hybrid storage (02 §16): a refused change (column change on a table that cannot take it, ...) is
             // reported to the user, not as a server error. A refused READ of a page keeps the default error page.
-            if ($exception instanceof StorageConversionException && $request->method() !== 'GET') {
-                if ($request->expectsJson()) {
-                    return response()->json(['message' => $exception->reason()], 422);
-                }
-                admin_toastr(exmtrans('storage_conversion.message_refused') . ' ' . $exception->reason(), 'error');
-                return redirect()->back()->withInput();
+            // The answer is made in one place (Exment::storageRefusal, ISS00064 H-18).
+            if (!is_null($refusal = \Exment::storageRefusal($request, $exception))) {
+                return $refusal;
             }
             if ($request->expectsJson()) {
                 if ($exception instanceof TokenMismatchException) {

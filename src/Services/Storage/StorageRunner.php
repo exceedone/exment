@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Resumable, batched run over every row of a table's value table (backfill, verification).
- * Internal: requires ConversionAvailability (unavailable in production); no route/command/job.
+ * Run through StorageConversionJob (queued by the storage_conversion screen). Requires ConversionAvailability
+ * (unavailable in production), except a run that only goes back to JSON (requiresAvailability(): the cleanup).
  *
  * - Rows: the value table through the query builder - no Eloquent scope: soft-deleted rows and
  *   rows hidden by permissions are included.

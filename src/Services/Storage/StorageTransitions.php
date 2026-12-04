@@ -9,16 +9,19 @@ use Exceedone\Exment\Model\CustomTable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Internal coordinator of the storage state transitions of Stage B block 3 (02 §15.7, §15.14).
- * No route, command or screen calls it; every method requires ConversionAvailability, which is
- * unavailable in production (UnavailableConversion).
+ * Coordinator of the storage state transitions (02 §15.7, §15.14). The storage_conversion screen
+ * (StorageConversionController) and its jobs call it. While ConversionAvailability is unavailable (the
+ * production binding, UnavailableConversion) the steps forward are refused; the steps back to JSON
+ * (cancel, rollback) are not, so a table can always be brought back (ISS00064 H-08).
  *
  *   provisioned --startDualWrite (gen+1)--> dualwrite
  *   dualwrite   --startBackfill(attestation)--> backfilling
  *   backfilling --startVerification (backfill run completed, nothing pending)--> verifying
  *   verifying   --awaitConfirmation (verification passed)--> awaiting_confirmation
  *   dualwrite | backfilling | verifying | awaiting_confirmation --cancel (gen+1)--> provisioned
- * Not implemented here: awaiting_confirmation -> physical_read (cutover), cleanup, indexes.
+ *   awaiting_confirmation --cutover (gen+1)--> physical_read;  physical_read --rollback (gen+1)--> dualwrite
+ * Not here: the staging cleanup (StagingCleanup), the return to json (PhysicalSchemaManager::deprovision), the
+ * indexes (StorageAutoIndexer).
  *
  * Each transition: one transaction, EXCLUSIVE lock of the table's custom_tables row
  * (TableStorage::lockedForTransition - waits for every participating write holding the shared
