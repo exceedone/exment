@@ -399,6 +399,7 @@ class Restore
         try {
             // --force: this runs unattended (queue worker, cron applier, CLI restore), and
             // migrate refuses to touch a production database without it.
+            $before = static::ranMigrations();
             $exitCode = \Artisan::call('migrate', ['--force' => true]);
             $output = \Artisan::output();
 
@@ -412,7 +413,9 @@ class Restore
 
             \Log::info('Restore: migrate finished after restoring the database.', ['output' => $output]);
             // the migrations run for the version of the backup, in the log of the run
-            $ran = static::migrationsRan(strval($output));
+            // from the table of the migrations (the output of migrate differs between the versions
+            // of Laravel; it is read too, for a migration the table does not show)
+            $ran = array_values(array_unique(array_merge(array_values(array_diff(static::ranMigrations(), $before)), static::migrationsRan(strval($output)))));
             if (count($ran) > 0) {
                 $this->progress()->info('migrate: the database brought to this version', ['migrations' => $ran]);
                 $this->conversions++;
@@ -914,6 +917,23 @@ class Restore
      *
      * @return array<int, string>
      */
+    /**
+     * The migrations recorded as run ([] when the table is not there).
+     *
+     * @return array<int, string>
+     */
+    protected static function ranMigrations(): array
+    {
+        try {
+            if (!\Schema::hasTable('migrations')) {
+                return [];
+            }
+            return array_map('strval', \DB::table('migrations')->pluck('migration')->all());
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
     protected static function migrationsRan(string $output): array
     {
         preg_match_all('/^\s*(\d{4}_\d{2}_\d{2}_\d{6}_[A-Za-z0-9_]+)/m', $output, $m);
