@@ -109,6 +109,24 @@ trait InitializeFormTrait
             ->default(0)
             ->help(exmtrans("system.help.api_available", getManualUrl('system_setting?id=')));
 
+        // the API rate limit per minute (not on the install screen; not when a SaaS turns it off)
+        if (!$isInitialize && \Exceedone\Exment\Services\ApiRateRaises::settingEnabled()) {
+            $envRateLimit = \Exceedone\Exment\Services\ApiRateRaises::envValue();
+            if (!is_null($envRateLimit)) {
+                // .env decides: shown, not changed here
+                $form->display('api_max_rate_limit_env', exmtrans("system.api_max_rate_limit"))
+                    ->displayText(exmtrans("system.api_max_rate_limit_env", $envRateLimit))
+                    ->help(exmtrans("system.help.api_max_rate_limit", getManualUrl('additional_429_too_many')));
+            } else {
+                $ceiling = \Exceedone\Exment\Services\ApiRateRaises::ceiling();
+                $form->number('api_max_rate_limit', exmtrans("system.api_max_rate_limit"))
+                    ->min(1)
+                    ->max($ceiling ?? 100000)
+                    ->attribute(['placeholder' => strval(\Exceedone\Exment\Services\ApiRateRaises::DEFAULT_RATE_LIMIT)])
+                    ->help(exmtrans("system.help.api_max_rate_limit", getManualUrl('additional_429_too_many')));
+            }
+        }
+
         $form->switchbool('outside_api', exmtrans("system.outside_api"))
             ->default(!config('exment.outside_api') ? 1 : 0)
             ->help(exmtrans("system.help.outside_api"));
@@ -300,6 +318,20 @@ trait InitializeFormTrait
 
         $inputs = $request->all(System::get_system_keys($group));
         array_forget($inputs, 'initialized');
+        // the API rate limit: only from the page that shows it (not the installer, not when .env
+        // or a SaaS decides), between 1 and the ceiling; empty = back to the default (60)
+        if (array_key_exists('api_max_rate_limit', $inputs)) {
+            if ($initialize || !\Exceedone\Exment\Services\ApiRateRaises::settingEnabled() || !is_null(\Exceedone\Exment\Services\ApiRateRaises::envValue()) || !$request->has('api_max_rate_limit')) {
+                array_forget($inputs, 'api_max_rate_limit');
+            } else {
+                $rateLimit = trim(strval($inputs['api_max_rate_limit']));
+                $max = \Exceedone\Exment\Services\ApiRateRaises::ceiling() ?? 100000;
+                if ($rateLimit !== '' && (!ctype_digit($rateLimit) || intval($rateLimit) < 1 || intval($rateLimit) > $max)) {
+                    return back()->withInput(get_flash_input())->withErrors(['api_max_rate_limit' => exmtrans('system.api_max_rate_limit_invalid', $max)]);
+                }
+                $inputs['api_max_rate_limit'] = $rateLimit === '' ? null : intval($rateLimit);
+            }
+        }
         // Screen design: save only one of the known designs. The installer
         // form, and the system setting page when the server fixes the design,
         // have no select; a missing or unknown value must not replace the
