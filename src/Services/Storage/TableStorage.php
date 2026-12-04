@@ -91,14 +91,10 @@ final class TableStorage
         if (DB::transactionLevel() < 1) {
             throw new \LogicException('TableStorage::lockedForWrite() needs an open transaction');
         }
-        $query = DB::table('custom_tables')->where('id', $tableId);
-        if (PhysicalSchemaManager::driverFamily() === 'mysql') {
-            // MySQL 8: FOR SHARE (LOCK IN SHARE MODE is deprecated there); MariaDB keeps the
-            // query builder's LOCK IN SHARE MODE; SQL Server: WITH (ROWLOCK, HOLDLOCK)
-            $query->lock('for share');
-        } else {
-            $query->sharedLock();
-        }
+        // the query builder's shared lock on every driver: LOCK IN SHARE MODE on MySQL (5.7 and 8;
+        // FOR SHARE only exists from MySQL 8.0.1, and Exment still takes 5.7.8) and MariaDB,
+        // WITH (ROWLOCK, HOLDLOCK) on SQL Server
+        $query = DB::table('custom_tables')->where('id', $tableId)->sharedLock();
         $row = $query->first(['storage_mode', 'storage_state', 'storage_generation']);
         if (!$row) {
             return null;
