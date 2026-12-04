@@ -739,7 +739,7 @@ return [
             'locale_from_browser' => 'When YES, a user who has not chosen a language sees the pages in the language of the browser (among the languages the users can choose). When NO, in the language of the site.',
             'grid_inline_edit_available' => 'If YES, a value can be changed in place in the data list, by double-clicking a cell or clicking the pencil icon. If NO, inline edit is not used in any data list. Bulk edit and the data edit page can be used as before.',
             'api_available' => 'Please create a Laravel key before selecting YES. Please refer to <a href="%suse-api" target="_blank">here<i class="fa fa-external-link"></i></a>. If set to YES, you can use the API.',
-            'api_max_rate_limit' => 'How many times the API may be called in a minute (a heavy call counts more). Over it, the API answers 429 (Too Many Requests). Empty: 60. See <a href="%s" target="_blank">here</a>.',
+            'api_max_rate_limit' => 'How many times the API may be called in a minute (a heavy call counts more). Over it, the API answers 429 (Too Many Requests). Empty or 0: 60. See <a href="%s" target="_blank">here</a>.',
             'outside_api' => 'When set to YES, you can perform processing that performs external server communication, such as notification of the latest version of Exment. It only receives data. * If you do not perform communication, such as when using in an environment where you can not connect to an external network, set this to NO.',
             'grid_pager_count' => 'This is the default number of items displayed on the list page. It is reflected in the whole system.',
             'datalist_pager_count' => 'It is the default number of display of data that is displayed in keyword search and data list of dashboard. It is reflected in the whole system.',
@@ -1754,6 +1754,7 @@ return [
                 'stages_header' => 'Stages',
                 'log_header' => 'Detailed log',
                 'log_none' => 'There is no log (it was deleted, or it is on another server).',
+                'log_unreadable' => 'The log file cannot be read (check the owner and the permissions of the file).',
                 'log_cut' => 'Only the last :count lines are shown. Download the log to see all of it.',
             ],
             'kinds' => [

@@ -1707,6 +1707,7 @@ return [
                 'stages_header' => 'Các giai đoạn',
                 'log_header' => 'Nhật ký chi tiết',
                 'log_none' => 'Không có nhật ký (đã bị xóa hoặc nằm trên máy chủ khác).',
+                'log_unreadable' => 'Không đọc được tệp nhật ký (hãy kiểm tra chủ sở hữu và quyền của tệp).',
                 'log_cut' => 'Chỉ hiển thị :count dòng cuối. Hãy tải xuống để xem toàn bộ.',
             ],
             'kinds' => [
@@ -5815,10 +5816,10 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'header' => 'Giao diện',
         'description' => 'Thiết lập giao diện của site tại một chỗ (theme, thiết kế màn hình và màu).',
         'theme' => [
-            'header' => 'Theme',
+            'header' => 'Chủ đề (theme)',
             'help' => 'Giao diện của các màn hình site (màn hình dùng hằng ngày). "Chuẩn" là giao diện hiện tại của Exment. Màn hình cài đặt luôn giữ giao diện của Exment dù theme là gì.',
             'forced' => 'Máy chủ đã quyết định theme (EXMENT_SITE_THEME): ":name". Không thể thay đổi ở đây.',
-            'name' => 'Theme',
+            'name' => 'Chủ đề',
             'about' => 'Mô tả',
             'parent' => 'Theme cha',
             'sources' => [

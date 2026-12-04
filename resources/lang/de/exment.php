@@ -1707,6 +1707,7 @@ return [
                 'stages_header' => 'Schritte',
                 'log_header' => 'Ausführliches Protokoll',
                 'log_none' => 'Es gibt kein Protokoll (es wurde gelöscht oder liegt auf einem anderen Server).',
+                'log_unreadable' => 'Die Protokolldatei kann nicht gelesen werden (prüfen Sie Besitzer und Berechtigungen der Datei).',
                 'log_cut' => 'Nur die letzten :count Zeilen werden angezeigt. Laden Sie das Protokoll herunter, um alles zu sehen.',
             ],
             'kinds' => [

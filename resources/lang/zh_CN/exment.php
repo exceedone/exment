@@ -1707,6 +1707,7 @@ return [
                 'stages_header' => '各阶段的记录',
                 'log_header' => '详细日志',
                 'log_none' => '没有日志（已被删除，或在其他服务器上）。',
+                'log_unreadable' => '无法读取日志文件（请检查文件的所有者和权限）。',
                 'log_cut' => '只显示最后 :count 行。请下载查看全部。',
             ],
             'kinds' => [
