@@ -559,9 +559,21 @@ trait ExtendedBuilderTrait
         $boolean = $isOr ? 'or' : 'and';
 
         if ($isDatetime) {
-            $date = (in_array($mark, ['<', '<=']) ? $value->copy()->addDays(1) : $value);
-            // the days of the user: from 00:00 of the user, in the time of the site (ISS02835)
-            return $this->where($column, $mark, UserTimezone::dayStartForQuery($date), $boolean);
+            // A day is [00:00 of the day, 00:00 of the next day), the days of the user, in the time of
+            // the site (ISS02835). The end of "on or before the day" is the start of the next day, and
+            // that instant is not in the day: "<", not "<=" (a row at exactly 00:00:00 of the next day
+            // was listed, ISS00064 H-04). The same for the others:
+            //   <=  before the start of the next day        >=  from the start of the day
+            //   <   before the start of the day             >   from the start of the next day
+            $next = $value->copy()->addDays(1);
+            switch ($mark) {
+                case '<=':
+                    return $this->where($column, '<', UserTimezone::dayStartForQuery($next), $boolean);
+                case '>':
+                    return $this->where($column, '>=', UserTimezone::dayStartForQuery($next), $boolean);
+                default:
+                    return $this->where($column, $mark, UserTimezone::dayStartForQuery($value), $boolean);
+            }
         }
 
         return $this->where($column, $mark, $value->format('Y-m-d'), $boolean);
