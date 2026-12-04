@@ -787,6 +787,7 @@ return [
             'dump_failed' => 'バックアップに失敗しました。データベースの書き出し（mysqldump）が失敗しました（:file、終了コード :code）。:detail',
             'dump_empty' => 'バックアップに失敗しました。データベースの書き出し（mysqldump）で、空のファイルしかできませんでした（:file）。',
             'dump_incomplete' => 'バックアップに失敗しました。データベースの書き出し（mysqldump）が途中で止まりました（:file に「-- Dump completed」がありません）。データベースのユーザーの権限（SHOW VIEW など）や、壊れたビュー・テーブルがないかを確かめてください。',
+            'view_unreadable' => 'ビュー「:view」が読めません（作り主 :definer がデータベースにいないか、中の表がありません）。バックアップはビューを入れずに続けました。Exment のビュー（view_workflow_*）なら、リストアのあとに作り直されます。いらないビューなら、データベースから消してください。',
             'log_file' => 'ログ：:path',
             'download_error' => 'ダウンロードに失敗しました。',
             'restore_confirm' => 'リストアを本当に実行しますか？',

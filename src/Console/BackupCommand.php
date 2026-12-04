@@ -68,6 +68,9 @@ class BackupCommand extends Command
             $this->backup->initBackupRestore();
 
             $result = $this->backup->execute($target, $schedule);
+            foreach ($this->backup->warnings() as $warning) {
+                $this->warn($warning);
+            }
             $log = $this->backup->log();
             if (isset($log)) {
                 $this->line(exmtrans('backup.message.log_file', ['path' => $log->relativePath()]));

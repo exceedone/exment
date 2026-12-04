@@ -227,9 +227,10 @@ class BackupController extends AdminControllerBase
         }
 
         if (isset($result) && $result === 0) {
+            $warnings = $this->backup->warnings();
             return response()->json([
                 'result'  => true,
-                'message' => trans('admin.save_succeeded'),
+                'message' => trans('admin.save_succeeded') . (count($warnings) > 0 ? ' ' . implode(' ', $warnings) : ''),
             ]);
         } else {
             return response()->json([

@@ -107,7 +107,13 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
 
         if ($table == null) {
             $file = path_join($tempDir, config('exment.backup_info.def_file', 'table_definition.sql'));
-            $command = sprintf('%s -d %s', $command, escapeshellarg(strval($database)));
+            // the tables only, not the views (as 7.2.9): a view whose definer is gone, or that the
+            // user may not SHOW, stopped mysqldump here (ISS03024). The views are made again after
+            // a restore (Restore::rebuildViews())
+            $ignore = array_map(function ($view) use ($database) {
+                return escapeshellarg('--ignore-table=' . $database . '.' . $view);
+            }, $this->getViewListing(strval($database)));
+            $command = sprintf('%s -d %s %s', $command, implode(' ', $ignore), escapeshellarg(strval($database)));
         } else {
             $file = sprintf('%s.sql', path_join($tempDir, $table));
             $command = sprintf('%s -t %s %s', $command, escapeshellarg(strval($database)), escapeshellarg(strval($table)));
@@ -158,6 +164,59 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
      * @param string $file
      * @return bool
      */
+    /**
+     * The views of the database, from information_schema.TABLES (listed without the SHOW VIEW
+     * privilege).
+     *
+     * @return array<int, string>
+     */
+    public function getViewListing(string $database): array
+    {
+        try {
+            $rows = $this->selectFromWriteConnection(
+                "select TABLE_NAME as view_name from information_schema.TABLES where TABLE_SCHEMA = ? and TABLE_TYPE = 'VIEW' order by TABLE_NAME",
+                [$database]
+            );
+        } catch (\Throwable $e) {
+            return [];
+        }
+        return array_map(function ($row) {
+            return strval(((array) $row)['view_name']);
+        }, $rows);
+    }
+
+    /**
+     * The views that cannot be read now: their DEFINER is not in the database, or a table they
+     * read is gone (ISS03024).
+     *
+     * @return array<int, array{view: string, definer: string}>
+     */
+    public function unreadableViews(): array
+    {
+        try {
+            $rows = $this->selectFromWriteConnection(
+                'select TABLE_NAME as view_name, DEFINER as definer from information_schema.VIEWS where TABLE_SCHEMA = ? order by TABLE_NAME',
+                [strval(config('database.connections.mysql.database', ''))]
+            );
+        } catch (\Throwable $e) {
+            return [];
+        }
+        $bad = [];
+        foreach ($rows as $row) {
+            $row = (array) $row;
+            $view = strval($row['view_name'] ?? '');
+            if ($view === '') {
+                continue;
+            }
+            try {
+                $this->select('select 1 from ' . $this->getQueryGrammar()->wrapTable($view) . ' limit 0');
+            } catch (\Throwable $e) {
+                $bad[] = ['view' => $view, 'definer' => strval($row['definer'] ?? '')];
+            }
+        }
+        return $bad;
+    }
+
     public static function isDumpCompleted(string $file): bool
     {
         $size = is_file($file) ? filesize($file) : false;
@@ -246,8 +305,9 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         // export table definition
         $this->dumpDatabase($tempDir);
 
-        // get all table list
-        $tables = \Schema::getTableListing();
+        // get all table list (not the views: their data is in their tables)
+        $views = $this->getViewListing(strval(config('database.connections.mysql.database', '')));
+        $tables = array_values(array_diff(\Schema::getTableListing(), $views));
 
         $log = BackupLog::current();
         if (isset($log)) {

@@ -22,6 +22,13 @@ class Backup
     /** @var BackupLog|null the log of the last run */
     protected $log = null;
 
+    /**
+     * The warnings of the last run (a view that cannot be read, ISS03024): the backup went on.
+     *
+     * @var array<int, string>
+     */
+    protected $warnings = [];
+
     public function __construct()
     {
     }
@@ -36,6 +43,14 @@ class Backup
     }
 
     /** The log of the last run (its file name is told when it fails). */
+    /**
+     * @return array<int, string>
+     */
+    public function warnings(): array
+    {
+        return $this->warnings;
+    }
+
     public function log(): ?BackupLog
     {
         return $this->log;
@@ -80,7 +95,18 @@ class Backup
             $this->initBackupRestore();
 
             // backup database tables
+            $this->warnings = [];
             if (in_array(BackupTarget::DATABASE, $target)) {
+                // a view that cannot be read (its definer is gone, ISS03024): told, and the backup
+                // goes on without the views
+                $connection = \DB::connection();
+                if ($connection instanceof \Exceedone\Exment\Database\MySqlConnection) {
+                    foreach ($connection->unreadableViews() as $bad) {
+                        $message = strval(exmtrans('backup.message.view_unreadable', ['view' => $bad['view'], 'definer' => $bad['definer']]));
+                        $this->warnings[] = $message;
+                        $this->log->warning('a view cannot be read', $bad);
+                    }
+                }
                 \ExmentDB::backupDatabase($this->diskService->tmpDiskItem()->dirFullPath());
             }
 

@@ -106,6 +106,14 @@ class BackupLog
     /**
      * @param array<string, mixed> $context
      */
+    public function warning(string $message, array $context = []): void
+    {
+        $this->write('WARNING', $message, $context);
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
     public function error(string $message, array $context = []): void
     {
         $this->write('ERROR', $message, $context);
