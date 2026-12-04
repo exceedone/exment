@@ -1531,6 +1531,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The features of the AI
+    |--------------------------------------------------------------------------
+    |
+    | ai_enable: false hides the features of the category "ai" (MCP, the log of MCP) on Feature
+    | management and keeps them off (what was set is kept). On by default: an Exment site has
+    | them as before. A SaaS can set EXMENT_AI_ENABLE=false for tenants without the AI.
+    */
+    'ai_enable' => env('EXMENT_AI_ENABLE', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | MCP server (api/mcp)
     |--------------------------------------------------------------------------
     |
