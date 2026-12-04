@@ -1707,6 +1707,7 @@ return [
                 'stages_header' => 'Etapas',
                 'log_header' => 'Registro detallado',
                 'log_none' => 'No hay registro (se eliminó o está en otro servidor).',
+                'log_unreadable' => 'No se puede leer el archivo de registro (compruebe el propietario y los permisos del archivo).',
                 'log_cut' => 'Solo se muestran las últimas :count líneas. Descargue el registro para verlo completo.',
             ],
             'kinds' => [

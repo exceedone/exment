@@ -1707,6 +1707,7 @@ return [
                 'stages_header' => 'Các giai đoạn',
                 'log_header' => 'Nhật ký chi tiết',
                 'log_none' => 'Không có nhật ký (đã bị xóa hoặc nằm trên máy chủ khác).',
+                'log_unreadable' => 'Không đọc được tệp nhật ký (hãy kiểm tra chủ sở hữu và quyền của tệp).',
                 'log_cut' => 'Chỉ hiển thị :count dòng cuối. Hãy tải xuống để xem toàn bộ.',
             ],
             'kinds' => [
