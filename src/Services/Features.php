@@ -163,6 +163,7 @@ class Features
         // turns it on and chooses the role groups whose users may make keys
         $core[static::API_KEYS] = static::definition([
             'label' => 'exment::exment.feature.features.api_keys',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.api_keys_help',
             'endpoints' => ['auth/api_keys'],
         ]);
@@ -173,6 +174,7 @@ class Features
         // tables user and organization (the cell style presets, the filters), which must not need it
         $core[\Exceedone\Exment\Controllers\ApiMemberController::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.api_members',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.api_members_help',
             'api' => ['organization/*/users', 'user/*/organizations', 'role_group'],
             'manual' => 'api_members',
@@ -182,6 +184,7 @@ class Features
         // chooses the role groups whose users may use it from an AI
         $core[static::MCP] = static::definition([
             'label' => 'exment::exment.feature.features.mcp',
+            'category' => static::CATEGORY_AI,
             'description' => 'exment::exment.feature.features.mcp_help',
             'api' => ['mcp'],
         ]);
@@ -215,6 +218,7 @@ class Features
         // system administrator turns it on (and sets the address of the workflow)
         $core[static::TEAMS_NOTIFY] = static::definition([
             'label' => 'exment::exment.feature.features.teams_notify',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.teams_notify_help',
             'manual' => 'notify_teams',
             'who' => false,
@@ -223,6 +227,7 @@ class Features
         // a system administrator turns it on
         $core[static::WEBHOOK_NOTIFY] = static::definition([
             'label' => 'exment::exment.feature.features.webhook_notify',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.webhook_notify_help',
             'manual' => 'notify_webhook',
             'who' => false,
@@ -231,6 +236,7 @@ class Features
         // it is turned on
         $core[Sync\SyncEngine::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.data_sync',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.data_sync_help',
             'endpoints' => ['sync'],
             'menu' => 'sync',
@@ -241,6 +247,7 @@ class Features
         // system administrator turns it on (and sets the app)
         $core[static::LINE_WORKS_NOTIFY] = static::definition([
             'label' => 'exment::exment.feature.features.lineworks_notify',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.lineworks_notify_help',
             'manual' => 'notify_lineworks',
             'who' => false,
@@ -249,6 +256,7 @@ class Features
         // administrator turns it on (and sets the API token)
         $core[static::CHATWORK_NOTIFY] = static::definition([
             'label' => 'exment::exment.feature.features.chatwork_notify',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.chatwork_notify_help',
             'manual' => 'notify_chatwork',
             'who' => false,
@@ -325,6 +333,7 @@ class Features
         // on; read by the system administrators and the role groups with "Audit"
         $core[\Exceedone\Exment\Services\LogManagement\McpLogs::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.mcp_log',
+            'category' => static::CATEGORY_AI,
             'description' => 'exment::exment.feature.features.mcp_log_help',
             'manual' => 'log_management',
             'who' => false,
@@ -366,6 +375,16 @@ class Features
             'manual' => 'account_inactivity',
             'who' => false,
         ]);
+        // the thinning of the older versions of the attachments (ISS02982): off until it is turned on
+        // (the system administrators only)
+        $core[\Exceedone\Exment\Services\VersionThinning::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.version_thinning',
+            'description' => 'exment::exment.feature.features.version_thinning_help',
+            'endpoints' => ['version_thinning'],
+            'menu' => 'version_thinning',
+            'manual' => 'version_thinning',
+            'who' => false,
+        ]);
         // the periodic review of the permissions (Services\AccessReviews, ISS00151): off until it is
         // turned on; the system administrators start it, the reviewers chosen decide
         $core[AccessReviews::FEATURE] = static::definition([
@@ -380,6 +399,7 @@ class Features
         // turns it on and sets the application
         $core[static::MAIL_OAUTH] = static::definition([
             'label' => 'exment::exment.feature.features.mail_oauth',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.mail_oauth_help',
             'endpoints' => ['mail_oauth_setting'],
             'manual' => 'system_setting',
@@ -515,6 +535,7 @@ class Features
         // administrators only. Off until it is turned on
         $core[ApiRateRaises::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.api_rate_raise',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.api_rate_raise_help',
             'endpoints' => ['api_rate_raises'],
             'manual' => 'api_rate_raise',
@@ -557,6 +578,9 @@ class Features
      *     the feature needs done before it can work (as "install the editor"). The URL is an
      *     http(s) URL or a path of the site; anything else drops the button. A plugin registers
      *     on every request, so it gives the button only while there is something to do.
+     *   - plugin => false: a feature of the site itself (the SaaS, CoreExtensions), not of a plugin.
+     *   - category: the tab of Feature management of such a feature (CATEGORY_CORE,
+     *     CATEGORY_INTEGRATION, CATEGORY_AI). A feature of a plugin is always under its plugin.
      */
     public static function register(string $key, array $definition): void
     {
@@ -564,12 +588,60 @@ class Features
         if ($key === '' || str_starts_with($key, '_') || array_key_exists($key, static::core()) || str_starts_with($key, static::PLUGIN_PREFIX)) {
             return;
         }
-        $definition['plugin'] = array_get($definition, 'plugin') ?? strtok($key, '.');
+        // 'plugin' => false: a feature of the site itself (the SaaS, CoreExtensions), not of a plugin:
+        // it is listed in the tab of its category (e.g. "ai"); else the plugin of the key's first part
+        $definition['plugin'] = array_key_exists('plugin', $definition) && $definition['plugin'] === false
+            ? null : (array_get($definition, 'plugin') ?? strtok($key, '.'));
         // on from the start is for Exment's own pages only: a new feature of a plugin starts off.
         // A pack is a template of Exment (FeaturePacks): not for a plugin either
         unset($definition['default'], $definition['pack']);
         static::$registered[$key] = static::definition($definition);
         static::$definitions = null;
+    }
+
+    /**
+     * The categories of the features: the tabs of Feature management, in their order.
+     * - core: the features of Exment itself
+     * - integration: the ways to and from other services (notices, webhooks, sync, API, mail)
+     * - ai: the features that give data to an AI or take it from one (MCP; the AI of the SaaS)
+     * - plugin: the plugins and their features
+     */
+    public const CATEGORY_CORE = 'core';
+    public const CATEGORY_INTEGRATION = 'integration';
+    public const CATEGORY_AI = 'ai';
+    public const CATEGORY_PLUGIN = 'plugin';
+    public const CATEGORIES = [self::CATEGORY_CORE, self::CATEGORY_INTEGRATION, self::CATEGORY_AI, self::CATEGORY_PLUGIN];
+
+    /**
+     * Whether the site has the AI (config exment.ai_enable, EXMENT_AI_ENABLE; on by default).
+     * Off, the features of the category "ai" (MCP, the log of MCP, the AI of the SaaS) are kept
+     * off as locked (locked()) and are not on Feature management, nor is their tab; what was set
+     * is kept.
+     */
+    public static function aiEnabled(): bool
+    {
+        return boolval(config('exment.ai_enable', true));
+    }
+
+    /**
+     * The category of a definition: the one it names (one of CATEGORIES), else "core"; a feature
+     * of a plugin is always "plugin" (it is listed under its plugin).
+     */
+    public static function categoryOf(mixed $category, mixed $plugin = null): string
+    {
+        if (!is_null($plugin) && $plugin !== '') {
+            return static::CATEGORY_PLUGIN;
+        }
+        return is_string($category) && in_array($category, static::CATEGORIES, true) && $category !== static::CATEGORY_PLUGIN
+            ? $category : static::CATEGORY_CORE;
+    }
+
+    /**
+     * The category of a feature ("core" for one that is not defined).
+     */
+    public static function category(string $key): string
+    {
+        return strval(static::definitions()[$key]['category'] ?? static::CATEGORY_CORE);
     }
 
     /**
@@ -599,6 +671,8 @@ class Features
             'action' => static::actionOf(array_get($definition, 'action')),
             // a template of Exment (templates/<pack>) installed when the feature is turned on (FeaturePacks)
             'pack' => static::packOf(array_get($definition, 'pack')),
+            // the tab of Feature management (a feature of a plugin is with its plugin)
+            'category' => static::categoryOf(array_get($definition, 'category'), array_get($definition, 'plugin')),
         ];
     }
 
@@ -1047,7 +1121,11 @@ class Features
 
     public static function locked(string $key): bool
     {
-        return in_array($key, static::lockedKeys(), true);
+        if (in_array($key, static::lockedKeys(), true)) {
+            return true;
+        }
+        // a feature of the AI, on a site without the AI (aiEnabled)
+        return !static::aiEnabled() && static::exists($key) && static::category($key) === static::CATEGORY_AI;
     }
 
     /**
