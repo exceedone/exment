@@ -113,10 +113,13 @@ class StorageTransitions
         });
     }
 
-    /** Stop dual-write: back to provisioned (gen+1). Typed data stays; JSON is still complete. */
+    /**
+     * Stop dual-write: back to provisioned (gen+1). Typed data stays; JSON is still complete.
+     * A step back to JSON: allowed while the conversion is unavailable too (a restore is refused
+     * until every table is JSON again, ISS00064 H-08).
+     */
     public function cancel(CustomTable $table, ?int $actorUserId = null): TableStorage
     {
-        $this->assertAvailable();
         return $this->transition($table, StorageState::dualWriteStates(), StorageMode::JSON, StorageState::PROVISIONED, StorageMode::JSON, true, $actorUserId, null);
     }
 
@@ -184,7 +187,8 @@ class StorageTransitions
      */
     public function rollback(CustomTable $table, DrainAttestation $rawWriterExclusion, bool $acceptJsonAsSource, ?int $actorUserId = null): TableStorage
     {
-        $this->assertAvailable();
+        // allowed while the conversion is unavailable too: a step back to JSON, which a restore needs
+        // (ISS00064 H-08). The attestation of the raw writers is still required.
         $rawWriterExclusion->assertComplete();
         return $this->transition($table, [StorageState::PHYSICAL_READ], StorageMode::PHYSICAL, StorageState::DUALWRITE, StorageMode::JSON, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'accept_json_as_source' => $acceptJsonAsSource],

@@ -6929,6 +6929,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'driver' => 'Datenbank',
         'execution_unavailable' => 'Die Konvertierung kann derzeit nicht ausgeführt werden.',
         'execution_unavailable_help' => 'Dieser Bildschirm zeigt nur den Status an. Jede Aktion wird abgelehnt, bis die folgenden Voraussetzungen erfüllt sind.',
+        'execution_unavailable_back_help' => 'Ausnahme: Die Schritte zurück zu JSON (Abbrechen, Rollback, Aufräumen, Spalten entfernen) sind auch jetzt möglich, da eine Wiederherstellung abgelehnt wird, solange eine Tabelle nicht JSON ist.',
         'missing_integration_verification' => 'Integrationstests und Treiberprüfung sind nicht abgeschlossen',
         'missing_raw_writer_enforcement' => 'Rohes SQL, Plugins und Prozesse mit älterem Code können technisch nicht verhindert werden (nur betriebliche Bestätigung)',
         'missing_unresolved_query_semantics' => 'Leerprüfungen, Zeichenfolgen-Sortierung (Collation) und Semantik von Lookup / Eindeutigkeit / Enthält sind nicht festgelegt',

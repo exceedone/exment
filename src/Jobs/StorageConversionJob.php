@@ -80,7 +80,8 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
     {
         $this->resetRequestSessionOnWorker();
         try {
-            if (!app(ConversionAvailability::class)->isAvailable()) {
+            // the cleanup goes back to JSON: it runs while the conversion is unavailable too (ISS00064 H-08)
+            if ($this->operation !== self::OP_CLEANUP && !app(ConversionAvailability::class)->isAvailable()) {
                 throw new StorageConversionException('conversion is not available', []);
             }
             $table = CustomTable::getEloquent($this->tableId);

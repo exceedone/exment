@@ -146,7 +146,7 @@ class StorageConversionController extends AdminControllerBase
         return $this->act($id, function (CustomTable $table) {
             app(StorageTransitions::class)->cancel($table, (int)\Exment::getUserId());
             return 'message_done';
-        });
+        }, true);
     }
 
     public function rollback(Request $request, $id)
@@ -154,7 +154,7 @@ class StorageConversionController extends AdminControllerBase
         return $this->act($id, function (CustomTable $table) use ($request) {
             app(StorageTransitions::class)->rollback($table, $this->attestation($request), $request->boolean('accept_json_as_source'), (int)\Exment::getUserId());
             return 'message_done';
-        });
+        }, true);
     }
 
     /** Staging cleanup after cancellation: typed table name as explicit intent. */
@@ -164,7 +164,7 @@ class StorageConversionController extends AdminControllerBase
             app(StagingCleanup::class)->startConfirmed($table, (string)$request->get('confirm_table_name'));
             $this->dispatchFor($table, StorageConversionJob::OP_CLEANUP);
             return 'message_queued';
-        });
+        }, true);
     }
 
     /** Queue the bounded automatic index job (physical_read; one index per job; budget required). */
@@ -191,7 +191,7 @@ class StorageConversionController extends AdminControllerBase
             }
             app(PhysicalSchemaManager::class)->deprovision($table);
             return 'message_done';
-        });
+        }, true);
     }
 
     /** Resume the initialization of a table created as physical (retry after a failed DDL step). */
@@ -229,12 +229,14 @@ class StorageConversionController extends AdminControllerBase
      * @param mixed $id
      * @return \Illuminate\Http\RedirectResponse
      */
-    protected function act($id, \Closure $action)
+    protected function act($id, \Closure $action, bool $stepBack = false)
     {
         $this->authorizeSystemAdmin();
         $table = $this->table($id);
         $back = redirect(admin_url('storage_conversion/' . $table->id));
-        if (!app(ConversionAvailability::class)->isAvailable()) {
+        // a step back to JSON (cancel, rollback, cleanup, deprovision) is allowed while the conversion is
+        // unavailable: a restore is refused until every table is JSON again (ISS00064 H-08)
+        if (!$stepBack && !app(ConversionAvailability::class)->isAvailable()) {
             admin_toastr(exmtrans('storage_conversion.message_unavailable'), 'error');
             return $back;
         }

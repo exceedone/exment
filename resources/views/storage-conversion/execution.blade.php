@@ -3,6 +3,7 @@
 <div class="alert alert-warning">
     <strong>{{ exmtrans('storage_conversion.execution_unavailable') }}</strong>
     <div>{{ exmtrans('storage_conversion.execution_unavailable_help') }}</div>
+    <div>{{ exmtrans('storage_conversion.execution_unavailable_back_help') }}</div>
     <ul class="mb-0">
         @foreach($execution['missing'] as $code)
             <li>{{ exmtrans('storage_conversion.missing_' . $code) }}</li>

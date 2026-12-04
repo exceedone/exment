@@ -273,9 +273,15 @@ abstract class StorageRunner
         ];
     }
 
+    /** Whether the run needs the conversion to be available: a run that only goes back to JSON does not. */
+    protected function requiresAvailability(): bool
+    {
+        return true;
+    }
+
     private function preconditions(): void
     {
-        if (!$this->availability->isAvailable()) {
+        if ($this->requiresAvailability() && !$this->availability->isAvailable()) {
             throw new StorageConversionException('conversion is not available', ['missing' => $this->availability->missing()]);
         }
         DriverSupport::require($this->capability());

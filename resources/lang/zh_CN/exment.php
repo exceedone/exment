@@ -6929,6 +6929,7 @@ IP 地址: :ip
         'driver' => '数据库',
         'execution_unavailable' => '当前无法执行转换。',
         'execution_unavailable_help' => '此画面仅显示状态。在满足以下条件之前，所有操作均会被拒绝。',
+        'execution_unavailable_back_help' => '例外:恢复为 JSON 的操作(取消、回滚、清理、删除列)现在也可以执行,因为只要有表不是 JSON,恢复就会被拒绝。',
         'missing_integration_verification' => '集成测试和驱动验证尚未完成',
         'missing_raw_writer_enforcement' => '无法从技术上阻止原始 SQL、插件及运行旧代码的进程（仅能通过运维确认）',
         'missing_unresolved_query_semantics' => '空值检查、字符串排序规则以及查找 / 唯一 / 包含的语义尚未确定',

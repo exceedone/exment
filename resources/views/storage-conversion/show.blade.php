@@ -2,6 +2,8 @@
     $storage = $status['storage'];
     $state = $storage['state'] ?? null;
     $disabled = !$execution['available'] ? 'disabled' : '';
+    // the steps back to JSON are offered while the conversion is unavailable too: a restore needs them (ISS00064 H-08)
+    $backDisabled = '';
     // a text of the language for a code of the service; the code or the service's own text when there is none
     $sc = function (string $group, $code, $fallback = null) {
         $key = 'storage_conversion.' . $group . '.' . $code;
@@ -156,12 +158,12 @@
             <form method="POST" action="{{ $actionBase }}/cleanup" class="mb-3 sc-action--warn sc-confirm-form">{{ csrf_field() }}
                 <p class="text-muted">{{ exmtrans('storage_conversion.cleanup_help') }}</p>
                 <input type="text" name="confirm_table_name" class="form-control mb-2" placeholder="{{ $table->table_name }}" data-confirm-value="{{ $table->table_name }}" autocomplete="off" required>
-                <button type="submit" class="btn btn-warning" {{ $disabled }}><i class="fa fa-eraser"></i> {{ exmtrans('storage_conversion.action_cleanup') }}</button>
+                <button type="submit" class="btn btn-warning" {{ $backDisabled }}><i class="fa fa-eraser"></i> {{ exmtrans('storage_conversion.action_cleanup') }}</button>
             </form>
             <form method="POST" action="{{ $actionBase }}/deprovision" class="mb-3 sc-action--danger sc-confirm-form">{{ csrf_field() }}
                 <p class="text-muted">{{ exmtrans('storage_conversion.deprovision_help') }}</p>
                 <input type="text" name="confirm_table_name" class="form-control mb-2" placeholder="{{ $table->table_name }}" data-confirm-value="{{ $table->table_name }}" autocomplete="off" required>
-                <button type="submit" class="btn btn-danger" {{ $disabled }}><i class="fa fa-trash"></i> {{ exmtrans('storage_conversion.action_deprovision') }}</button>
+                <button type="submit" class="btn btn-danger" {{ $backDisabled }}><i class="fa fa-trash"></i> {{ exmtrans('storage_conversion.action_deprovision') }}</button>
             </form>
             <script>
                 // The button stays locked until the exact table name is typed; the server still validates it.
@@ -214,7 +216,7 @@
         @endif
         @if(in_array($state, ['dualwrite', 'backfilling', 'verifying', 'awaiting_confirmation'], true))
             <form method="POST" action="{{ $actionBase }}/cancel" class="mb-3 sc-action--warn">{{ csrf_field() }}
-                <button type="submit" class="btn btn-warning" {{ $disabled }}>{{ exmtrans('storage_conversion.action_cancel') }}</button>
+                <button type="submit" class="btn btn-warning" {{ $backDisabled }}>{{ exmtrans('storage_conversion.action_cancel') }}</button>
             </form>
         @endif
         @if($state === 'initializing')
@@ -242,7 +244,7 @@
                     <label class="form-check-label" for="accept_json_as_source">{{ exmtrans('storage_conversion.accept_json_as_source') }}</label>
                 </div>
                 @include('exment::storage-conversion.attestation', ['codes' => $attestationCodes])
-                <button type="submit" class="btn btn-warning" {{ $disabled }}>{{ exmtrans('storage_conversion.action_rollback') }}</button>
+                <button type="submit" class="btn btn-warning" {{ $backDisabled }}>{{ exmtrans('storage_conversion.action_rollback') }}</button>
             </form>
         @endif
     </div>

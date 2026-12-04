@@ -6956,6 +6956,7 @@ IPアドレス: :ip
         'driver' => 'データベース',
         'execution_unavailable' => '変換の実行は現在利用できません。',
         'execution_unavailable_help' => 'この画面では状況の確認のみ可能です。次の条件が満たされるまで、操作はすべて拒否されます。',
+        'execution_unavailable_back_help' => '例外: JSON に戻す操作(キャンセル、ロールバック、後始末、列の削除)は、現在でも実行できます。JSON でないテーブルがあるとリストアが拒否されるためです。',
         'missing_integration_verification' => '結合テスト・ドライバー検証が未完了',
         'missing_raw_writer_enforcement' => 'SQL直接書き込み・プラグイン・旧バージョンのプロセスは技術的に防止できません（運用上の確認のみ）',
         'missing_unresolved_query_semantics' => '空判定・文字列照合順序・検索（lookup / unique / contains）の仕様が未決定',

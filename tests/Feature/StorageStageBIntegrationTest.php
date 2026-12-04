@@ -470,10 +470,10 @@ class StorageStageBIntegrationTest extends FeatureTestBase
         $this->assertSame([StorageState::DUALWRITE, StorageMode::JSON, 3], [$after->state(), $after->mode(), $after->generation()]);
         $this->assertTrue(Schema::hasColumn($db, $num), 'rollback does not drop columns');
 
-        // availability denied: nothing runs
+        // availability denied: no forward step runs (the steps back to JSON do: StorageStepBackWhenUnavailableTest, ISS00064 H-08)
         $this->app->instance(ConversionAvailability::class, new UnavailableConversion());
         $this->refused(function () use ($table) {
-            app(StorageTransitions::class)->cancel($table);
+            app(StorageTransitions::class)->startBackfill($table, $this->attestation());
         }, 'not available');
         $this->enableExecution();
 

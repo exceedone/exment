@@ -36,7 +36,7 @@ class StorageStateBulkLoadPreflight implements BulkLoadPreflight
         if ($context->operation() === BulkLoadContext::OPERATION_RESTORE) {
             $ids = TableStorage::nonJsonTableIds();
             if (!empty($ids)) {
-                throw new BulkLoadRejectedException('restore refused: tables in storage conversion (custom_tables.id ' . implode(', ', $ids) . '); return them to JSON first');
+                throw new BulkLoadRejectedException('restore refused: tables in storage conversion (custom_tables.id ' . implode(', ', $ids) . '); return them to JSON first (screen storage_conversion: rollback, cancel, cleanup, deprovision; these steps run even when the conversion is unavailable)');
             }
         }
     }

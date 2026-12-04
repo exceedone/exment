@@ -6929,6 +6929,7 @@ IP 주소: :ip
         'driver' => '데이터베이스',
         'execution_unavailable' => '현재 변환을 실행할 수 없습니다.',
         'execution_unavailable_help' => '이 화면에서는 상태만 확인할 수 있습니다. 다음 조건이 갖춰질 때까지 모든 작업이 거부됩니다.',
+        'execution_unavailable_back_help' => '예외: JSON으로 되돌리는 작업(취소, 롤백, 정리, 열 삭제)은 지금도 실행할 수 있습니다. JSON이 아닌 테이블이 있으면 복원이 거부되기 때문입니다.',
         'missing_integration_verification' => '통합 테스트 및 드라이버 검증이 완료되지 않았습니다',
         'missing_raw_writer_enforcement' => 'SQL 직접 쓰기, 플러그인, 이전 코드로 실행 중인 프로세스는 기술적으로 차단할 수 없습니다(운영상 확인만 가능)',
         'missing_unresolved_query_semantics' => '빈 값 판정, 문자열 정렬 순서(collation), 조회(lookup) / 고유(unique) / 포함(contains) 검색 사양이 확정되지 않았습니다',

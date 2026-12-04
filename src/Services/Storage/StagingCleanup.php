@@ -43,6 +43,12 @@ class StagingCleanup extends StorageRunner
         return StorageState::PROVISIONED;
     }
 
+    /** A step back to JSON (empties the staging columns): runs while the conversion is unavailable too (ISS00064 H-08). */
+    protected function requiresAvailability(): bool
+    {
+        return false;
+    }
+
     protected function capability(): string
     {
         return DriverSupport::BACKFILL;

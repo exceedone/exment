@@ -732,9 +732,8 @@ class PhysicalSchemaManager
      */
     public function deprovision(CustomTable $table): array
     {
-        if (!$this->availability->isAvailable()) {
-            throw new StorageConversionException('conversion is not available', ['missing' => $this->availability->missing()]);
-        }
+        // allowed while the conversion is unavailable too: it only drops empty columns and returns the
+        // table to json (ISS00064 H-08)
         $storage = TableStorage::fresh($table);
         if ($storage->state() !== StorageState::PROVISIONED || $storage->mode() !== StorageMode::JSON) {
             throw new StorageConversionException('deprovision needs state provisioned', ['storage' => $storage->toArray()]);
