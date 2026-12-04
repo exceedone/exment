@@ -5388,7 +5388,7 @@ IP 주소: :ip
         'message_close_succeeded' => '안부 확인을 마감했습니다.',
         'message_title_required' => '제목을 입력해 주십시오.',
         'message_send_in_progress' => '이미 발송 처리 중입니다. 잠시 기다린 후 화면을 새로 고쳐 주십시오.',
-        'message_not_installed' => '안부 확인 테이블이 설치되지 않았거나 불완전합니다. "php artisan migrate"를 실행하고, 그래도 이 메시지가 표시되면 "php artisan exment:patchdata line_safety_check"를 실행해 주십시오.',
+        'message_not_installed' => '안부 확인 테이블이 설치되지 않았거나 불완전합니다. "php artisan exment:update"를 실행하고, 그래도 이 메시지가 표시되면 "php artisan exment:patchdata line_safety_check"를 실행해 주십시오.',
         'answer_intro' => '현재 상황을 선택하여 제출해 주십시오.',
         'answer_current' => '현재 응답',
         'answer_comment_label' => '추가 응답(선택 사항)',
@@ -6651,7 +6651,7 @@ IP 주소: :ip
     'insights' => [
         'header' => '인사이트',
         'description' => '로그로 보는 사이트의 이용 현황과 상태',
-        'no_table' => '인사이트 테이블이 아직 없습니다. php artisan migrate를 실행하십시오.',
+        'no_table' => '인사이트 테이블이 아직 없습니다. php artisan exment:update를 실행하십시오.',
         'last_days' => '최근 %s일',
         'from' => '시작일',
         'to' => '종료일',

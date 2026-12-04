@@ -5412,7 +5412,7 @@ IPアドレス: :ip
         'message_close_succeeded' => '安否確認を締め切りました。',
         'message_title_required' => 'タイトルを入力してください。',
         'message_send_in_progress' => '送信処理中です。しばらく待ってから画面を更新してください。',
-        'message_not_installed' => '安否確認のテーブルがインストールされていないか、不足しています。「php artisan migrate」を実行し、それでも表示される場合は「php artisan exment:patchdata line_safety_check」を実行してください。',
+        'message_not_installed' => '安否確認のテーブルがインストールされていないか、不足しています。「php artisan exment:update」を実行し、それでも表示される場合は「php artisan exment:patchdata line_safety_check」を実行してください。',
         'answer_intro' => '現在の状況を選択して送信してください。',
         'answer_current' => '現在の回答',
         'answer_comment_label' => '追加回答（任意）',
@@ -6678,7 +6678,7 @@ IPアドレス: :ip
     'insights' => [
         'header' => 'インサイト',
         'description' => 'ログから見る、サイトの使われ方と状態',
-        'no_table' => 'インサイトの表がまだありません。php artisan migrate を実行してください。',
+        'no_table' => 'インサイトの表がまだありません。php artisan exment:update を実行してください。',
         'last_days' => '直近 %s 日',
         'from' => '開始日',
         'to' => '終了日',
