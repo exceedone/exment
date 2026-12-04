@@ -80,7 +80,7 @@ class PluginMarketPageTest extends FeatureTestBase
         $this->assertNotSame(200, $this->get(admin_url('plugin_market'), static::AJAX)->getStatusCode());
         $this->release('1.0.0');
         $this->assertNotSame(302, $this->post(admin_urls('plugin_market', static::UUID, 'install'), [], static::AJAX)->getStatusCode());
-        $this->assertNull(BundledPlugins::installed(static::UUID));
+        $this->assertNull($this->installedVersion());
     }
 
     public function testInstallUpdateAndGoBackEachAfterAConfirmation(): void
@@ -97,29 +97,29 @@ class PluginMarketPageTest extends FeatureTestBase
         // the page of confirmation only shows; nothing is installed by a GET
         $this->get(admin_urls('plugin_market', static::UUID, 'install'), static::AJAX)->assertOk()
             ->assertSee('id="plugin-market-confirm"', false);
-        $this->assertNull(BundledPlugins::installed(static::UUID));
+        $this->assertNull($this->installedVersion());
 
         $this->post(admin_urls('plugin_market', static::UUID, 'install'), [], static::AJAX)->assertRedirect(admin_url('plugin_market'));
-        $this->assertSame('1.0.0', BundledPlugins::installed(static::UUID)->version ?? null);
+        $this->assertSame('1.0.0', $this->installedVersion());
 
         // a newer version: shown after "check now", installed only when confirmed
         $this->release('1.2.0');
         $this->post(admin_urls('plugin_market', 'refresh'), [], static::AJAX)->assertRedirect(admin_url('plugin_market'));
         $this->get(admin_url('plugin_market'), static::AJAX)->assertOk()
             ->assertSee(admin_urls('plugin_market', static::UUID, 'update'), false);
-        $this->assertSame('1.0.0', BundledPlugins::installed(static::UUID)->version ?? null);
+        $this->assertSame('1.0.0', $this->installedVersion());
         $this->post(admin_urls('plugin_market', static::UUID, 'update'), [], static::AJAX);
-        $this->assertSame('1.2.0', BundledPlugins::installed(static::UUID)->version ?? null);
+        $this->assertSame('1.2.0', $this->installedVersion());
 
         // back to the version before
         $this->get(admin_urls('plugin_market', static::UUID, 'rollback'), static::AJAX)->assertOk()
             ->assertSee('1.0.0');
         $this->post(admin_urls('plugin_market', static::UUID, 'rollback'), [], static::AJAX);
-        $this->assertSame('1.0.0', BundledPlugins::installed(static::UUID)->version ?? null);
+        $this->assertSame('1.0.0', $this->installedVersion());
 
         // an action that is not offered now: refused
         $this->post(admin_urls('plugin_market', static::UUID, 'install'), [], static::AJAX)->assertRedirect(admin_url('plugin_market'));
-        $this->assertSame('1.0.0', BundledPlugins::installed(static::UUID)->version ?? null);
+        $this->assertSame('1.0.0', $this->installedVersion());
     }
 
     public function testNothingWhenTheServerTurnsOffTheUpload(): void
@@ -132,7 +132,7 @@ class PluginMarketPageTest extends FeatureTestBase
             ->assertSee(exmtrans('plugin_market.upload_off'))
             ->assertDontSee(admin_urls('plugin_market', static::UUID, 'install'), false);
         $this->post(admin_urls('plugin_market', static::UUID, 'install'), [], static::AJAX);
-        $this->assertNull(BundledPlugins::installed(static::UUID));
+        $this->assertNull($this->installedVersion());
     }
 
     public function testAZipThatDoesNotMatchIsNotInstalled(): void
@@ -142,7 +142,14 @@ class PluginMarketPageTest extends FeatureTestBase
         $this->useFeature(true);
         $this->asAdmin();
         $this->post(admin_urls('plugin_market', static::UUID, 'install'), [], static::AJAX)->assertRedirect(admin_url('plugin_market'));
-        $this->assertNull(BundledPlugins::installed(static::UUID));
+        $this->assertNull($this->installedVersion());
+    }
+
+    /** The version installed now (read again each time). */
+    protected function installedVersion(): ?string
+    {
+        $plugin = BundledPlugins::installed(static::UUID);
+        return isset($plugin) ? strval($plugin->version) : null;
     }
 
     protected function asAdmin(): void
