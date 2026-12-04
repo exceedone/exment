@@ -22,7 +22,8 @@ class VersionThinningController extends AdminControllerBase
 
     protected static function guard(): void
     {
-        $user = \Exment::user();
+        // the class, not the alias \Exment: after the alias PHPStan read the facade wrongly (QrCodeAliasTest)
+        $user = app(\Exceedone\Exment\Exment::class)->user();
         if (!($user instanceof LoginUser) || !AccountSuspensions::isAdministratorLogin($user) || !VersionThinning::enabled()) {
             abort(403);
         }
@@ -30,7 +31,7 @@ class VersionThinningController extends AdminControllerBase
 
     protected static function me(): ?int
     {
-        $id = \Exment::getUserId();
+        $id = app(\Exceedone\Exment\Exment::class)->getUserId();
         return is_null($id) ? null : intval($id);
     }
 
