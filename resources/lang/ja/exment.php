@@ -5853,6 +5853,7 @@ IPアドレス: :ip
                 'plugin' => 'プラグイン',
             ],
             'problems' => '差しかえられないひな形があるので使えません：:views',
+            'outdated' => 'Exment の更新で、元のひな形が変わっています（テーマに取りこむか確かめてください）：:views',
             'in_use' => '使用中',
             'use' => '使う',
             'child' => '子テーマを作る',
@@ -5877,6 +5878,7 @@ IPアドレス: :ip
             'bad_name' => 'theme.json の name が名前になっていません（英数字と _ - だけ、64 文字まで）。',
             'bad_parent' => 'theme.json の parent が名前になっていません。',
             'bad_variables' => '使えない変数か値があります：:names',
+            'bad_css' => 'theme.json の css は、assets/ の中の .css のファイルの名前の一覧にしてください',
         ],
         'message' => [
             'forced' => 'テーマはサーバーの設定で決まっているので、変えられません。',

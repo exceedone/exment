@@ -5827,6 +5827,7 @@ IP 주소: :ip
                 'plugin' => '플러그인',
             ],
             'problems' => '바꿀 수 없는 템플릿이 있어 사용할 수 없습니다: :views',
+            'outdated' => 'Exment 업데이트로 이 테마의 원본 템플릿이 바뀌었습니다(테마에 반영할지 확인하세요): :views',
             'in_use' => '사용 중',
             'use' => '사용',
             'child' => '자식 테마 만들기',
@@ -5851,6 +5852,7 @@ IP 주소: :ip
             'bad_name' => 'theme.json의 name이 이름이 아닙니다(영문자·숫자·_·- 만, 64자까지).',
             'bad_parent' => 'theme.json의 parent가 이름이 아닙니다.',
             'bad_variables' => '쓸 수 없는 변수나 값이 있습니다: :names',
+            'bad_css' => 'theme.json의 css는 assets/ 안의 .css 파일 이름 목록이어야 합니다',
         ],
         'message' => [
             'forced' => '테마는 서버 설정으로 정해져 있어 바꿀 수 없습니다.',

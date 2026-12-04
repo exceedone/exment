@@ -120,6 +120,71 @@ class SiteThemeTest extends FeatureTestBase
         $this->assertSame([], Theme::applied());
     }
 
+    public function testAViewMadeFromAnOlderViewOfExmentIsTold(): void
+    {
+        $footer = 'admin/partials/footer.blade.php';
+        $original = Theme::originalView($footer);
+        $this->assertNotNull($original, 'the footer of Exment is found');
+        $hashes = Theme::originalHashes();
+        $this->assertSame(Theme::viewHash(strval($original)), $hashes[$footer]);
+
+        // made from the footer of this Exment: nothing to tell
+        $this->makeTheme('testcurrent', Theme::STANDARD, [$footer => '<footer>MINE</footer>']);
+        $this->setBasedOn('testcurrent', [$footer => $hashes[$footer]]);
+        $this->assertSame([], Theme::outdatedViews(strval(Theme::folder('testcurrent'))));
+
+        // made from an older footer: told (and on the appearance page); still usable
+        $this->makeTheme('testolder', Theme::STANDARD, [$footer => '<footer>MINE</footer>']);
+        $this->setBasedOn('testolder', [$footer => hash('sha256', 'an older footer'), 'admin/partials/header.blade.php' => hash('sha256', 'not in the theme')]);
+        $this->assertSame([$footer], Theme::outdatedViews(strval(Theme::folder('testolder'))), 'only the views the theme has');
+        $themes = Theme::available();
+        $this->assertSame([$footer], $themes['testolder']['outdated']);
+        $this->assertSame([], $themes['testolder']['problems'], 'a warning, not a problem');
+        $this->assertSame([], $themes['testcurrent']['outdated']);
+
+        // a list: one of them is enough
+        $this->setBasedOn('testolder', [$footer => [hash('sha256', 'an older footer'), $hashes[$footer]]]);
+        $this->assertSame([], Theme::outdatedViews(strval(Theme::folder('testolder'))));
+        $this->setBasedOn('testolder', [$footer => hash('sha256', 'an older footer')]);
+
+        // no based_on: nothing to compare with
+        $this->makeTheme('testnobase', Theme::STANDARD, [$footer => '<footer>MINE</footer>']);
+        $this->assertSame([], Theme::outdatedViews(strval(Theme::folder('testnobase'))));
+
+        // the same with the line ends of Windows
+        $this->assertSame(hash('sha256', "a
+b
+"), Theme::viewHash($this->writeTemp("a
+b
+")));
+
+        // a child theme downloaded has the hashes of this Exment
+        $child = json_decode(Theme::childFiles(Theme::STANDARD)['theme.json'], true);
+        $this->assertSame($hashes, $child['based_on']);
+
+        $this->useFeature(true);
+        $html = strval($this->get(admin_url('appearance'), ['X-Requested-With' => 'XMLHttpRequest'])->getContent());
+        $this->assertStringContainsString('exm-theme-outdated', $html);
+    }
+
+    /**
+     * @param array<string, string|array<int, string>> $basedOn
+     */
+    protected function setBasedOn(string $name, array $basedOn): void
+    {
+        $file = strval(Theme::folder($name)) . '/theme.json';
+        $json = json_decode(strval(file_get_contents($file)), true);
+        $json['based_on'] = $basedOn;
+        file_put_contents($file, json_encode($json));
+    }
+
+    protected function writeTemp(string $content): string
+    {
+        $file = $this->dir . '/hash-' . bin2hex(random_bytes(4)) . '.txt';
+        file_put_contents($file, $content);
+        return $file;
+    }
+
     public function testParentsThatLoopStop(): void
     {
         $this->makeTheme('testloop', 'testloop', []);
@@ -151,7 +216,9 @@ class SiteThemeTest extends FeatureTestBase
         $this->onPath('data/user');
         $this->assertSame(['--exm-ui-accent' => '#0f766e', '--exm-ui-radius-md' => '4px', '--exm-ui-font' => '"Noto Sans JP", sans-serif'], Theme::variables());
         $css = Theme::variablesCss();
-        $this->assertStringStartsWith(':root, :root body:not(.exm-dark) {', $css);
+        // the dark mode keeps its own: chosen, or following a dark OS (the theme only while it is light)
+        $this->assertStringStartsWith(':root, :root body:not(.exm-dark):not(.exm-dark-auto) {', $css);
+        $this->assertStringContainsString("@media (prefers-color-scheme: light) {\n:root body.exm-dark-auto {", $css);
         $this->assertStringContainsString('--exm-ui-accent: #0f766e;', $css);
         $this->assertStringNotContainsString('display', $css);
         $this->assertStringNotContainsString('script', $css);
@@ -214,6 +281,45 @@ class SiteThemeTest extends FeatureTestBase
             $files[$view] = view()->exists($view) ? view()->getFinder()->find($view) : '';
         }
         return $files;
+    }
+
+    public function testTheFilesOfTheThemeAreServedToAnyone(): void
+    {
+        $this->makeTheme('testassets', Theme::STANDARD, []);
+        $folder = config('exment.site_theme_paths')['testassets'];
+        mkdir($folder . '/assets/img', 0700, true);
+        file_put_contents($folder . '/assets/site.css', 'body { --t: 1; }');
+        file_put_contents($folder . '/assets/img/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+        file_put_contents($folder . '/assets/run.js', 'alert(1)');
+        file_put_contents($folder . '/theme.json', json_encode(['name' => 'testassets', 'areas' => ['site'], 'parent' => Theme::STANDARD, 'css' => ['site.css']]));
+        $this->useFeature(true);
+        config(['exment.site_theme' => 'testassets']);
+
+        // without a sign-in (the login page uses them)
+        \Auth::guard('admin')->logout();
+        $this->get(admin_url('theme-assets/testassets/site.css'))->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $svg = $this->get(admin_url('theme-assets/testassets/img/logo.svg'))->assertOk();
+        $this->assertStringContainsString('sandbox', strval($svg->headers->get('Content-Security-Policy')));
+        // not a type of a theme, not a path, not a theme that is not active
+        $this->get(admin_url('theme-assets/testassets/run.js'))->assertNotFound();
+        $this->get(admin_url('theme-assets/testassets/..%2Ftheme.json'))->assertNotFound();
+        $this->get(admin_url('theme-assets/standard/site.css'))->assertNotFound();
+        $this->assertNull(Theme::assetFile('testassets', '../theme.json'));
+
+        // the stylesheet is put on the login page, after the variables
+        $this->assertCount(1, $this->cssOnLogin());
+    }
+
+    /**
+     * The stylesheets of the theme on the login page.
+     *
+     * @return array<int, string>
+     */
+    protected function cssOnLogin(): array
+    {
+        $html = strval($this->get(admin_url('auth/login'))->getContent());
+        preg_match_all('#href="([^"]*theme-assets/[^"]*)"#', $html, $m);
+        return $m[1];
     }
 
     /**

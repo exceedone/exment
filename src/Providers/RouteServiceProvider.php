@@ -868,6 +868,8 @@ class RouteServiceProvider extends ServiceProvider
             'middleware'    => ['adminweb', 'admin_anonymous_simple'],
         ], function (Router $router) {
             $router->get('favicon', 'FileController@downloadFavicon');
+            // the files of the theme of the site (ISS03011): the login page uses them too
+            $router->get('theme-assets/{theme}/{path}', 'ThemeAssetController@show')->where(['theme' => '[A-Za-z0-9_-]+', 'path' => '[A-Za-z0-9_./-]+']);
             $router->get('auth/file/background', 'FileController@downloadLoginBackground');
             $router->get('auth/file/header', 'FileController@downloadLoginHeader');
         });

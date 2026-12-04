@@ -5827,6 +5827,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
                 'plugin' => 'Plugin',
             ],
             'problems' => 'Không dùng được: thay thế các template không được phép: :views',
+            'outdated' => 'Bản cập nhật Exment đã thay đổi các mẫu gốc của giao diện này (hãy kiểm tra xem giao diện có cần thay đổi đó không): :views',
             'in_use' => 'Đang dùng',
             'use' => 'Dùng',
             'child' => 'Tạo theme con',
@@ -5851,6 +5852,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'bad_name' => 'name trong theme.json không phải là tên (chỉ chữ, số, _ và -, tối đa 64).',
             'bad_parent' => 'parent trong theme.json không phải là tên.',
             'bad_variables' => 'Có biến hoặc giá trị không dùng được: :names',
+            'bad_css' => 'css trong theme.json phải là danh sách tệp .css trong assets/',
         ],
         'message' => [
             'forced' => 'Theme do máy chủ quyết định nên không thể thay đổi.',

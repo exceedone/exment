@@ -5827,6 +5827,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
                 'plugin' => 'Plugin',
             ],
             'problems' => 'Nicht verwendbar: es ersetzt Ansichten, die es nicht ersetzen darf: :views',
+            'outdated' => 'Ein Update von Exment hat die Vorlagen geändert, aus denen dieses Theme erstellt wurde (prüfen Sie, ob das Theme die Änderung braucht): :views',
             'in_use' => 'In Verwendung',
             'use' => 'Verwenden',
             'child' => 'Child-Theme erstellen',
@@ -5851,6 +5852,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'bad_name' => 'Der Name in theme.json ist kein Name (nur Buchstaben, Ziffern, _ und -, höchstens 64).',
             'bad_parent' => 'Das übergeordnete Theme in theme.json ist kein Name.',
             'bad_variables' => 'Nicht verwendbare Variablen oder Werte: :names',
+            'bad_css' => 'css in theme.json muss eine Liste von .css-Dateien in assets/ sein',
         ],
         'message' => [
             'forced' => 'Der Server legt das Theme fest; es kann nicht geändert werden.',

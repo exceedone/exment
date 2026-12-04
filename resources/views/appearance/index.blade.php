@@ -29,6 +29,9 @@
                         @if(count($theme['problems']) > 0)
                         <div class="text-danger small">{{ exmtrans('appearance.theme.problems', ['views' => implode(', ', $theme['problems'])]) }}</div>
                         @endif
+                        @if(count($theme['outdated'] ?? []) > 0)
+                        <div class="text-warning small exm-theme-outdated"><i class="fa fa-exclamation-triangle"></i> {{ exmtrans('appearance.theme.outdated', ['views' => implode(', ', $theme['outdated'])]) }}</div>
+                        @endif
                     </td>
                     <td>{{ $theme['parent'] ?? '-' }}</td>
                     <td class="text-right">

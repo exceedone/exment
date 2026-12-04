@@ -5827,6 +5827,7 @@ IP 地址: :ip
                 'plugin' => '插件',
             ],
             'problems' => '无法使用：含有不允许替换的模板：:views',
+            'outdated' => 'Exment 更新后，此主题所依据的模板已更改（请确认主题是否需要同步更改）：:views',
             'in_use' => '使用中',
             'use' => '使用',
             'child' => '创建子主题',
@@ -5851,6 +5852,7 @@ IP 地址: :ip
             'bad_name' => 'theme.json 中的 name 不是有效名称（仅限字母、数字、_ 和 -，最多 64 个）。',
             'bad_parent' => 'theme.json 中的 parent 不是有效名称。',
             'bad_variables' => '有无法使用的变量或值：:names',
+            'bad_css' => 'theme.json 的 css 必须是 assets/ 中 .css 文件名的列表',
         ],
         'message' => [
             'forced' => '主题由服务器决定，无法更改。',

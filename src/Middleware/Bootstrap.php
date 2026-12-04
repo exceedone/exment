@@ -149,6 +149,11 @@ class Bootstrap
             if ($themeCss !== '') {
                 Ad::style($themeCss);
             }
+            // its stylesheets (theme.json "css"): after modern.css (the same selectors: the later wins)
+            foreach (\Exceedone\Exment\Services\Site\Theme::cssUrls() as $themeCssUrl) {
+                // @phpstan-ignore-next-line the docblock of csslast() says null; it takes a URL
+                Ad::csslast($themeCssUrl);
+            }
         }
 
         // phones and tablets with the modern design (ISS00357, stage 4): below 768px only, after modern.css
