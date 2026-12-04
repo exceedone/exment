@@ -44,6 +44,8 @@ class VersionThinningController extends AdminControllerBase
             // the preview reads the sizes of the files: only when asked
             'preview' => $request->boolean('preview') ? VersionThinning::preview() : session('version_thinning_preview'),
             'trash' => VersionThinning::trash(),
+            // the policies of the tables (stage 2a)
+            'tables' => static::tables(),
             'log' => VersionThinning::log(),
             'url' => admin_url('version_thinning'),
         ]));
@@ -73,6 +75,57 @@ class VersionThinningController extends AdminControllerBase
         VersionThinning::save($values);
         admin_toastr(trans('admin.save_succeeded'));
         return redirect()->to(admin_url('version_thinning'))->with('version_thinning_preview', $after);
+    }
+
+    /**
+     * The tables of the site (not the system tables) with their policies: name => [label, policy].
+     *
+     * @return array<string, array{label: string, policy: array<string, mixed>|null}>
+     */
+    protected static function tables(): array
+    {
+        $out = [];
+        foreach (\Exceedone\Exment\Model\CustomTable::allRecords() as $table) {
+            if (boolval($table->system_flg)) {
+                continue;
+            }
+            $out[strval($table->table_name)] = [
+                'label' => strval($table->table_view_name),
+                'policy' => VersionThinning::normalizePolicy($table->getOption('version_policy')),
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * The policies of the tables (stage 2a). Policies that remove more than now: how many first,
+     * saved once the count is confirmed (as the policy of the site).
+     */
+    public function policies(Request $request): \Illuminate\Http\RedirectResponse
+    {
+        static::guard();
+        $request->validate([
+            'policies' => 'array',
+            'policies.*.mode' => 'required|in:' . implode(',', VersionThinning::POLICY_MODES),
+            'policies.*.count' => 'nullable|integer|min:1|max:10000',
+            'policies.*.days' => 'nullable|integer|min:0|max:36500',
+            'policies.*.max' => 'nullable|integer|min:1|max:10000',
+        ]);
+        $tables = static::tables();
+        $policies = array_intersect_key((array)$request->get('policies', []), $tables);
+        // a version the new policies remove and the ones of now do not: a table made stricter asks
+        // first, even when another one is made looser in the same save (the total may not grow)
+        $nowIds = array_keys(VersionThinning::candidates());
+        $newIds = array_diff(array_keys(VersionThinning::candidates(null, null, null, $policies)), $nowIds);
+        $after = VersionThinning::preview(null, null, $policies);
+        if (count($newIds) > 0 && strval($request->get('confirm', '')) !== strval($after['versions'])) {
+            admin_toastr(exmtrans('version_thinning.confirm_needed', ['count' => $after['versions']]), 'warning');
+            return redirect()->to(admin_url('version_thinning') . '#version-thinning-tables')->withInput()
+                ->with('version_thinning_tables_confirm', $after)->with('version_thinning_preview', $after);
+        }
+        VersionThinning::saveTablePolicies($policies);
+        admin_toastr(trans('admin.save_succeeded'));
+        return redirect()->to(admin_url('version_thinning') . '#version-thinning-tables')->with('version_thinning_preview', $after);
     }
 
     public function run(Request $request): \Illuminate\Http\RedirectResponse

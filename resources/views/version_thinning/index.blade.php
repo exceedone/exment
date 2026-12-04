@@ -38,6 +38,48 @@
     </form>
 </div>
 
+<div class="box box-default" id="version-thinning-tables">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('version_thinning.table_policies') }}</h3></div>
+    <form method="post" action="{{ $url }}/policies">
+        <input type="hidden" name="_token" value="{{ csrf_token() }}">
+        <div class="box-body table-responsive">
+            <p class="help-block">{{ exmtrans('version_thinning.table_policies_help') }}</p>
+            @if(count($tables) === 0)
+                <p class="help-block">{{ exmtrans('version_thinning.no_tables') }}</p>
+            @else
+            <table class="table table-condensed">
+                <thead><tr><th>{{ exmtrans('version_thinning.table') }}</th><th style="width:220px">{{ exmtrans('version_thinning.mode') }}</th><th style="width:110px">{{ exmtrans('version_thinning.count') }}</th><th style="width:110px">{{ exmtrans('version_thinning.days') }}</th><th style="width:110px">{{ exmtrans('version_thinning.max') }}</th></tr></thead>
+                <tbody>
+                @foreach($tables as $tableName => $table)
+                    @php($tp = old('policies.' . $tableName, $table['policy'] ?? ['mode' => 'inherit']))
+                    <tr data-table-policy="{{ $tableName }}">
+                        <td>{{ $table['label'] }}<div class="help-block" style="margin:0">{{ $tableName }}</div></td>
+                        <td><select class="form-control input-sm" name="policies[{{ $tableName }}][mode]">
+                            @foreach(\Exceedone\Exment\Services\VersionThinning::POLICY_MODES as $mode)
+                                <option value="{{ $mode }}" @selected(($tp['mode'] ?? 'inherit') === $mode)>{{ exmtrans('version_thinning.policy_modes.' . $mode) }}</option>
+                            @endforeach
+                        </select></td>
+                        <td><input type="number" class="form-control input-sm" name="policies[{{ $tableName }}][count]" min="1" max="10000" value="{{ $tp['count'] ?? $settings['count'] }}"></td>
+                        <td><input type="number" class="form-control input-sm" name="policies[{{ $tableName }}][days]" min="0" max="36500" value="{{ $tp['days'] ?? $settings['days'] }}"></td>
+                        <td><input type="number" class="form-control input-sm" name="policies[{{ $tableName }}][max]" min="1" max="10000" value="{{ $tp['max'] ?? $settings['max'] }}"></td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+            @endif
+            @if(session()->has('version_thinning_tables_confirm'))
+            @php($tconfirm = session('version_thinning_tables_confirm'))
+            <div class="alert alert-warning" id="version-thinning-tables-confirm">
+                <label><input type="checkbox" name="confirm" value="{{ $tconfirm['versions'] }}"> {{ exmtrans('version_thinning.confirm_check', ['count' => $tconfirm['versions'], 'size' => bytesToHuman($tconfirm['bytes'])]) }}</label>
+            </div>
+            @endif
+        </div>
+        @if(count($tables) > 0)
+        <div class="box-footer"><button type="submit" class="btn btn-default pull-right">{{ trans('admin.save') }}</button></div>
+        @endif
+    </form>
+</div>
+
 <div class="box box-default" id="version-thinning-preview">
     <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('version_thinning.preview') }}</h3></div>
     <div class="box-body">
@@ -81,7 +123,7 @@
             <p class="help-block" style="padding:10px">{{ exmtrans('version_thinning.log_empty') }}</p>
         @else
         <table class="table table-hover">
-            <thead><tr><th>{{ exmtrans('version_thinning.log_at') }}</th><th>{{ exmtrans('version_thinning.mode') }}</th><th>{{ exmtrans('version_thinning.log_trashed') }}</th><th>{{ exmtrans('version_thinning.log_purged') }}</th><th>{{ exmtrans('version_thinning.log_by') }}</th></tr></thead>
+            <thead><tr><th>{{ exmtrans('version_thinning.log_at') }}</th><th>{{ exmtrans('version_thinning.mode') }}</th><th>{{ exmtrans('version_thinning.log_trashed') }}</th><th>{{ exmtrans('version_thinning.log_sources') }}</th><th>{{ exmtrans('version_thinning.log_purged') }}</th><th>{{ exmtrans('version_thinning.log_by') }}</th></tr></thead>
             <tbody>
             @foreach($log as $row)
                 @php($user = isset($row['by']) ? getModelName(\Exceedone\Exment\Enums\SystemTableName::USER)::find($row['by']) : null)
@@ -89,6 +131,7 @@
                     <td>{{ \Exceedone\Exment\Services\UserTimezone::display(strval($row['at'] ?? '')) }}</td>
                     <td>{{ ($row['mode'] ?? '') === 'restore' ? exmtrans('version_thinning.restored', ['count' => intval($row['restored'] ?? 0)]) : exmtrans('version_thinning.modes.' . (in_array($row['mode'] ?? null, \Exceedone\Exment\Services\VersionThinning::MODES, true) ? $row['mode'] : 'auto')) }}</td>
                     <td>{{ intval($row['trashed'] ?? 0) + intval($row['file_trashed'] ?? 0) }} ({{ bytesToHuman(intval($row['bytes'] ?? 0) + intval($row['file_bytes'] ?? 0)) }})</td>
+                    <td>{{ \Exceedone\Exment\Services\VersionThinning::sourcesText($row) }}</td>
                     <td>{{ intval($row['purged'] ?? 0) + intval($row['file_purged'] ?? 0) }}</td>
                     <td>{{ isset($row['by']) ? (isset($user) ? $user->getLabel() : '#' . intval($row['by'])) : exmtrans('version_thinning.night') }}</td>
                 </tr>

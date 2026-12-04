@@ -9,6 +9,7 @@ namespace Exceedone\Exment\Model;
  * @property string $suuid
  * @property int $workspace_id
  * @property int|null $parent_id
+ * @property array<string, mixed>|null $version_policy the policy of the thinning of the versions of a folder (ISS02982)
  * @property string $node_type
  * @property string $name
  * @property bool $has_unique_permissions
@@ -45,6 +46,7 @@ class FileNode extends ModelBase
         'id' => 'integer',
         'workspace_id' => 'integer',
         'parent_id' => 'integer',
+        'version_policy' => 'array',
         'current_version_id' => 'integer',
         'checked_out_user_id' => 'integer',
         'trashed_user_id' => 'integer',

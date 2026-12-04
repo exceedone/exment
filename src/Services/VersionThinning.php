@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services;
 
 use Carbon\Carbon;
+use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\DocumentVersion;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\FileNode;
@@ -28,6 +29,9 @@ use Illuminate\Support\Facades\Storage;
  *   versions, can be brought back), then deleted with their files after "trash_days".
  * - A preview tells first how many versions and how many bytes would go.
  * - Each night is recorded (System "version_thinning_log": when, the policy, how many, how much).
+ *
+ * A table (its option version_policy) and a folder of the file server (the nearest above a file)
+ * may have their own policy over the one of the site: keep all, or auto / count / days (stage 2a).
  *
  * The versions of the files of the file server (file_node_versions) are thinned out by the same
  * policy (stage 2c): never the current version, nor those of a file under a legal hold or kept by
@@ -85,6 +89,7 @@ class VersionThinning
     {
         static::$ready = null;
         static::$fileReady = null;
+        static::$folderReady = null;
     }
 
     /**
@@ -116,12 +121,166 @@ class VersionThinning
     }
 
     /**
-     * The older versions kept by the policy while the feature is used: replacing a file removes
-     * only those beyond "max" (the night does the rest); the setting of the server otherwise.
+     * The policy of a table or a folder (ISS02982, stage 2a) over the one of the site:
+     * - inherit: the policy of the site (kept as no policy at all)
+     * - keep_all: none of its versions is removed (no maximum either)
+     * - auto, count, days: its own policy, with its own count, days and maximum
      */
-    public static function replaceLimit(): ?int
+    public const POLICY_MODES = ['inherit', 'keep_all', 'auto', 'count', 'days'];
+
+    /**
+     * A policy as it may be kept: null for "inherit" (or nothing that reads as a policy).
+     *
+     * @return array{mode: string, count?: int, days?: int, max?: int}|null
+     */
+    public static function normalizePolicy(mixed $value): ?array
     {
-        return static::enabled() ? static::settings()['max'] : null;
+        $value = is_string($value) ? json_decode($value, true) : json_decode(json_encode($value) ?: 'null', true);
+        if (!is_array($value) || !in_array($value['mode'] ?? null, static::POLICY_MODES, true) || $value['mode'] === 'inherit') {
+            return null;
+        }
+        if ($value['mode'] === 'keep_all') {
+            return ['mode' => 'keep_all'];
+        }
+        $site = static::settings();
+        return [
+            'mode' => strval($value['mode']),
+            // a value that is not a number is the site's (not 0, which would be the strongest)
+            'count' => max(1, min(10000, intval(is_numeric($value['count'] ?? null) ? $value['count'] : $site['count']))),
+            'days' => max(0, min(36500, intval(is_numeric($value['days'] ?? null) ? $value['days'] : $site['days']))),
+            'max' => max(1, min(10000, intval(is_numeric($value['max'] ?? null) ? $value['max'] : $site['max']))),
+        ];
+    }
+
+    /**
+     * The policy that applies: the one of the site with that of a table or a folder over it;
+     * null when nothing may be removed (keep_all).
+     *
+     * @param array<string, mixed> $settings the policy of the site (settings())
+     * @param array<string, mixed>|null $policy normalizePolicy()
+     * @return array<string, mixed>|null
+     */
+    public static function effective(array $settings, ?array $policy): ?array
+    {
+        if (is_null($policy)) {
+            return $settings;
+        }
+        if ($policy['mode'] === 'keep_all') {
+            return null;
+        }
+        return array_merge($settings, $policy);
+    }
+
+    /**
+     * The policy of a table (custom_tables.options.version_policy), null for "inherit".
+     *
+     * It reads the table each time (a save changes it):
+     * @phpstan-impure
+     * @return array<string, mixed>|null
+     */
+    public static function tablePolicy(?string $tableName): ?array
+    {
+        if (is_null($tableName) || $tableName === '') {
+            return null;
+        }
+        $table = \Exceedone\Exment\Model\CustomTable::getEloquent($tableName);
+        return isset($table) ? static::normalizePolicy($table->getOption('version_policy')) : null;
+    }
+
+    /**
+     * Keep the policies of tables: table name => policy ("inherit" removes it).
+     *
+     * @param array<string, mixed> $policies
+     */
+    public static function saveTablePolicies(array $policies): void
+    {
+        foreach ($policies as $tableName => $value) {
+            $table = \Exceedone\Exment\Model\CustomTable::getEloquent(strval($tableName));
+            if (!isset($table)) {
+                continue;
+            }
+            $policy = static::normalizePolicy($value);
+            if (json_encode($policy) === json_encode(static::normalizePolicy($table->getOption('version_policy')))) {
+                continue;
+            }
+            $table->setOption('version_policy', $policy);
+            $table->save();
+        }
+    }
+
+    /**
+     * The policy of the nearest folder above a file of the file server (or of the folder itself)
+     * that has one, null for "inherit" (the policy of the site).
+     *
+     * @param array<int, array<string, mixed>|null>|null $known folder id => its policy as found: the
+     *        night passes one, so the folders above the files of one folder are read once, not once a file
+     * @return array<string, mixed>|null
+     */
+    public static function folderPolicy(FileNode $node, ?array &$known = null): ?array
+    {
+        if (!static::folderPoliciesReady()) {
+            return null;
+        }
+        // by the id first: a folder already known is not read again (a file of a known folder costs
+        // no query at all)
+        $id = $node->isFolder() ? intval($node->id) : intval($node->parent_id);
+        $current = $node->isFolder() ? $node : null;
+        $seen = [];
+        $found = null;
+        for ($i = 0; $i < 64 && $id > 0; $i++) {
+            if (is_array($known) && array_key_exists($id, $known)) {
+                $found = $known[$id];
+                break;
+            }
+            $current = (isset($current) && intval($current->id) === $id) ? $current : FileNode::query()->find($id);
+            if (!isset($current)) {
+                break;
+            }
+            $seen[] = $id;
+            $found = static::normalizePolicy($current->version_policy);
+            if (!is_null($found)) {
+                break;
+            }
+            $id = intval($current->parent_id);
+            $current = null;
+        }
+        if (is_array($known)) {
+            foreach ($seen as $id) {
+                $known[$id] = $found;
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * The folders of the file server have the column of the policy (after the migration).
+     */
+    public static function folderPoliciesReady(): bool
+    {
+        if (static::$folderReady === null) {
+            static::$folderReady = Schema::hasTable('file_nodes') && Schema::hasColumn('file_nodes', 'version_policy');
+        }
+        return static::$folderReady;
+    }
+
+    /** @var bool|null per request */
+    protected static $folderReady = null;
+
+    /**
+     * The older versions kept by the policy while the feature is used: replacing a file removes
+     * only those beyond "max" (the night does the rest); the setting of the server otherwise. With
+     * the policy of a table or a folder ($policy, normalizePolicy()), its maximum.
+     *
+     * @param array<string, mixed>|null $policy
+     */
+    public static function replaceLimit(?array $policy = null): ?int
+    {
+        if (!static::enabled()) {
+            return null;
+        }
+        // the policy of a table or a folder over the one of the site; "keep all": no maximum
+        $effective = static::effective(static::settings(), $policy);
+        return is_null($effective) ? PHP_INT_MAX : intval($effective['max']);
     }
 
     /**
@@ -190,25 +349,60 @@ class VersionThinning
     }
 
     /**
+     * How many versions the last candidates()/fileCandidates() took by whose policy: "site",
+     * "table:<table name>" or "folder" (stage 2a: the record says which policy removed them).
+     *
+     * @var array<string, int>
+     */
+    protected static array $sources = [];
+
+    /** @param array<string, mixed>|null $policy the policy of the table or the folder, if any */
+    protected static function countSource(string $key, ?array $policy): void
+    {
+        $key = is_null($policy) ? 'site' : $key;
+        static::$sources[$key] = (static::$sources[$key] ?? 0) + 1;
+    }
+
+    /**
      * The versions the policy would remove now (at most $limit): id => file uuid.
      *
      * @param array<string, mixed>|null $settings
+     * @param array<string, mixed>|null $tablePolicies table name => policy, to count before they are saved
      * @return array<int, string>
      */
-    public static function candidates(?array $settings = null, ?int $limit = null, ?Carbon $now = null): array
+    public static function candidates(?array $settings = null, ?int $limit = null, ?Carbon $now = null, ?array $tablePolicies = null): array
     {
         $settings = $settings ?? static::settings();
         $out = [];
+        $own = [];
+        // the policy of the table of an attachment (stage 2a); $tablePolicies: to count before saving
+        $policies = [];
+        $policyOf = function (?string $table) use (&$policies, &$own, $tablePolicies, $settings) {
+            $table = strval($table);
+            if (!array_key_exists($table, $policies)) {
+                $policy = !is_null($tablePolicies) && array_key_exists($table, $tablePolicies) ? static::normalizePolicy($tablePolicies[$table]) : static::tablePolicy($table);
+                $policies[$table] = static::effective($settings, $policy);
+                $own[$table] = $policy;
+            }
+            return $policies[$table];
+        };
         $documentIds = DocumentVersion::query()->whereNull('trashed_at')
             ->groupBy('document_id')->havingRaw('COUNT(*) > 1')->orderBy('document_id')->pluck('document_id');
         foreach ($documentIds->chunk(200) as $chunk) {
             $rows = DocumentVersion::query()->whereNull('trashed_at')->whereIn('document_id', $chunk->all())
                 ->orderBy('document_id')->orderByDesc('version_no')->get(['id', 'document_id', 'file_uuid', 'created_at', 'keep']);
-            foreach ($rows->groupBy('document_id') as $versions) {
+            $tables = static::tablesOfDocuments($chunk->all());
+            foreach ($rows->groupBy('document_id') as $documentId => $versions) {
+                $table = $tables[intval($documentId)] ?? null;
+                $effective = $policyOf($table);
+                if (is_null($effective)) {
+                    continue;
+                }
                 $list = $versions->map(fn (DocumentVersion $v) => ['id' => intval($v->id), 'created_at' => $v->created_at, 'keep' => boolval($v->keep)])->values()->all();
                 $uuids = $versions->pluck('file_uuid', 'id');
-                foreach (static::plan($list, $settings, $now) as $id) {
+                foreach (static::plan($list, $effective, $now) as $id) {
                     $out[$id] = strval($uuids[$id]);
+                    static::countSource('table:' . strval($table), $own[strval($table)] ?? null);
                     if (isset($limit) && count($out) >= $limit) {
                         return $out;
                     }
@@ -216,6 +410,23 @@ class VersionThinning
             }
         }
         return $out;
+    }
+
+    /**
+     * The tables of attachments: document id => table name (an attachment no longer there: none).
+     *
+     * @param array<int, mixed> $documentIds
+     * @return array<int, string>
+     */
+    protected static function tablesOfDocuments(array $documentIds): array
+    {
+        try {
+            $model = getModelName(\Exceedone\Exment\Enums\SystemTableName::DOCUMENT);
+            return $model::query()->withoutGlobalScopes()->whereIn('id', $documentIds)->pluck('parent_type', 'id')
+                ->mapWithKeys(fn ($type, $id) => [intval($id) => strval($type)])->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     /**
@@ -233,6 +444,7 @@ class VersionThinning
         }
         $settings = $settings ?? static::settings();
         $out = [];
+        $known = [];
         // the current one and the newest older one always stay: a file with 3 versions or more
         $nodeIds = FileNodeVersion::query()->whereNull('trashed_at')
             ->groupBy('node_id')->havingRaw('COUNT(*) > 2')->orderBy('node_id')->pluck('node_id');
@@ -247,11 +459,18 @@ class VersionThinning
                 if (!isset($node, $workspace) || Governance::isHeld($workspace, $node) || Governance::retainedUntil($workspace, $node) !== null) {
                     continue;
                 }
+                // the policy of the nearest folder above (stage 2a)
+                $folderPolicy = static::folderPolicy($node, $known);
+                $effective = static::effective($settings, $folderPolicy);
+                if (is_null($effective)) {
+                    continue;
+                }
                 $older = $versions->filter(fn (FileNodeVersion $v) => intval($v->id) !== intval($node->current_version_id));
                 $list = $older->map(fn (FileNodeVersion $v) => ['id' => intval($v->id), 'created_at' => $v->created_at, 'keep' => boolval($v->keep)])->values()->all();
                 $sizes = $older->pluck('size', 'id');
-                foreach (static::plan($list, $settings, $now) as $id) {
+                foreach (static::plan($list, $effective, $now) as $id) {
                     $out[$id] = intval($sizes[$id]);
+                    static::countSource('folder', $folderPolicy);
                     if (isset($limit) && count($out) >= $limit) {
                         return $out;
                     }
@@ -280,12 +499,13 @@ class VersionThinning
      * files); the versions of the file server apart (their sizes are kept, nothing estimated).
      *
      * @param array<string, mixed>|null $settings
+     * @param array<string, mixed>|null $tablePolicies table name => policy, to count before they are saved
      * @return array{versions: int, documents: int, bytes: int, estimated: bool, nights: int, file_versions: int, files: int, file_bytes: int}
      */
-    public static function preview(?array $settings = null, ?Carbon $now = null): array
+    public static function preview(?array $settings = null, ?Carbon $now = null, ?array $tablePolicies = null): array
     {
         $settings = $settings ?? static::settings();
-        $candidates = static::candidates($settings, null, $now);
+        $candidates = static::candidates($settings, null, $now, $tablePolicies);
         $count = count($candidates);
         $sample = array_slice($candidates, 0, static::SIZE_SAMPLE, true);
         $bytes = static::bytes(array_values($sample));
@@ -315,6 +535,7 @@ class VersionThinning
         $now = $now ?? Carbon::now();
         $at = $now->format('Y-m-d H:i:s');
         $settings = static::settings();
+        static::$sources = [];
         $candidates = static::candidates($settings, $settings['batch'], $now);
         $bytes = static::bytes(array_values($candidates));
         foreach (array_chunk(array_keys($candidates), 500) as $ids) {
@@ -332,7 +553,8 @@ class VersionThinning
             'file_trashed' => count($fileCandidates), 'file_bytes' => intval(array_sum($fileCandidates)), 'file_purged' => $filePurged,
         ];
         if ($result['trashed'] > 0 || $purged > 0 || $result['file_trashed'] > 0 || $filePurged > 0 || isset($by)) {
-            static::record(array_merge($result, ['at' => $at, 'mode' => $settings['mode'], 'by' => $by]));
+            // by whose policy (stage 2a): the site's, a table's, a folder's
+            static::record(array_merge($result, ['at' => $at, 'mode' => $settings['mode'], 'by' => $by, 'sources' => static::$sources]));
         }
         return $result;
     }
@@ -431,6 +653,27 @@ class VersionThinning
     {
         $version->keep = $keep;
         $version->save();
+    }
+
+    /**
+     * The words of the "sources" of a row of the record: "site 12, Contracts 3, folders 2".
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function sourcesText(array $row): string
+    {
+        $parts = [];
+        foreach ((array)($row['sources'] ?? []) as $key => $count) {
+            $key = strval($key);
+            if (str_starts_with($key, 'table:')) {
+                $table = CustomTable::getEloquent(substr($key, 6));
+                $label = isset($table) ? strval($table->table_view_name) : substr($key, 6);
+            } else {
+                $label = exmtrans('version_thinning.source_' . ($key === 'folder' ? 'folder' : 'site'));
+            }
+            $parts[] = $label . ' ' . intval($count);
+        }
+        return implode(', ', $parts);
     }
 
     /**
