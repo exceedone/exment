@@ -5797,6 +5797,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
                 'plugin' => 'Plugin',
             ],
             'problems' => 'Không dùng được: thay thế các template không được phép: :views',
+            'outdated' => 'Bản cập nhật Exment đã thay đổi các mẫu gốc của giao diện này (hãy kiểm tra xem giao diện có cần thay đổi đó không): :views',
             'in_use' => 'Đang dùng',
             'use' => 'Dùng',
             'child' => 'Tạo theme con',

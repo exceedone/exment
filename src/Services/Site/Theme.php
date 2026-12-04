@@ -104,6 +104,7 @@ class Theme
             }
             $definition = static::definition($folder);
             $problems = static::disallowedViews($folder);
+            $outdated = count($problems) === 0 ? static::outdatedViews($folder) : [];
             $themes[strval($name)] = [
                 'name' => strval($name),
                 'label' => strval($definition['label'] ?? $name),
@@ -112,6 +113,7 @@ class Theme
                 'folder' => $folder,
                 'source' => $source,
                 'problems' => $problems,
+                'outdated' => $outdated,
             ];
         }
         // standard first, then by name
@@ -209,6 +211,87 @@ class Theme
         }
         sort($bad);
         return $bad;
+    }
+
+    /**
+     * The file of Exment (or of the host, resources/views/vendor/admin) that a view of a theme puts
+     * in place, without any theme in front ("admin/partials/footer.blade.php" => its path), or null.
+     */
+    public static function originalView(string $relative): ?string
+    {
+        $relative = str_replace('\\', '/', $relative);
+        if (!in_array($relative, static::ALLOWED_VIEWS, true)) {
+            return null;
+        }
+        [$namespace, $rest] = explode('/', $relative, 2);
+        $finder = View::getFinder();
+        if (!$finder instanceof \Illuminate\View\FileViewFinder) {
+            return null;
+        }
+        $paths = static::$originalHints[$namespace] ?? array_values($finder->getHints()[$namespace] ?? []);
+        foreach ($paths as $path) {
+            // only the folders of Exment and the host, not a theme's (when one is applied now)
+            if (in_array(rtrim(strval($path), '/\\'), array_map(fn ($a) => rtrim($a, '/\\'), static::$applied ?? []), true)) {
+                continue;
+            }
+            $file = rtrim(strval($path), '/\\') . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rest);
+            if (is_file($file)) {
+                return $file;
+            }
+        }
+        return null;
+    }
+
+    /** The sha256 of a view (the line ends made \n, so a checkout on Windows gives the same). */
+    public static function viewHash(string $file): string
+    {
+        return hash('sha256', str_replace("\r\n", "\n", strval(@file_get_contents($file))));
+    }
+
+    /**
+     * The sha256 of the views of the frame as this Exment has them (relative path => sha256), for
+     * theme.json "based_on" of a theme: what its views were made from.
+     *
+     * @return array<string, string>
+     */
+    public static function originalHashes(): array
+    {
+        $hashes = [];
+        foreach (static::ALLOWED_VIEWS as $relative) {
+            $file = static::originalView($relative);
+            if (!is_null($file)) {
+                $hashes[$relative] = static::viewHash($file);
+            }
+        }
+        return $hashes;
+    }
+
+    /**
+     * The views of a theme folder made from a view of Exment that has changed since (theme.json
+     * "based_on" has the sha256 of the view it was made from, and Exment's is another now): after
+     * an update of Exment, the theme may need to take the change. Views without "based_on" are not
+     * told (nothing to compare with).
+     *
+     * @return array<int, string>
+     */
+    public static function outdatedViews(string $folder): array
+    {
+        $basedOn = static::definition($folder)['based_on'] ?? [];
+        if (!is_array($basedOn) || count($basedOn) === 0) {
+            return [];
+        }
+        $outdated = [];
+        foreach (static::ALLOWED_VIEWS as $relative) {
+            $mine = $folder . DIRECTORY_SEPARATOR . 'views' . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
+            if (!is_file($mine) || !is_string($basedOn[$relative] ?? null)) {
+                continue;
+            }
+            $original = static::originalView($relative);
+            if (!is_null($original) && !hash_equals(strtolower($basedOn[$relative]), static::viewHash($original))) {
+                $outdated[] = $relative;
+            }
+        }
+        return $outdated;
     }
 
     /**
@@ -384,6 +467,7 @@ class Theme
         $readme = '# ' . $name . "\n\n"
             . 'A child theme of `' . $parent . '`. Put in `views/` only the views of the frame that you change ('
             . implode(', ', static::ALLOWED_VIEWS) . "), and set colors with `variables` in theme.json (the CSS variables --exm-ui-* of the modern design).\n"
+            . "`based_on` in theme.json has the sha256 of Exment's views when this was made: when an update of Exment changes a view you copied, the appearance page tells you (take the change, then put the new sha256 there).\n"
             . "Zip this folder and add it on the plugins page.\n";
         return [
             'config.json' => strval(json_encode([
@@ -403,6 +487,9 @@ class Theme
                 'variables' => new \stdClass(),
                 'css' => ['style.css'],
                 'settings' => new \stdClass(),
+                // the views of the frame of this Exment: a view copied into views/ is told on the
+                // appearance page when Exment's changes in an update
+                'based_on' => static::originalHashes() ?: new \stdClass(),
             ], $flags)) . "\n",
             'views/admin/partials/.keep' => '',
             'assets/style.css' => "/* the styles of " . $name . " (after the variables of the theme) */\n",

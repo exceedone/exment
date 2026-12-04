@@ -5797,6 +5797,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
                 'plugin' => 'Plugin',
             ],
             'problems' => 'Nicht verwendbar: es ersetzt Ansichten, die es nicht ersetzen darf: :views',
+            'outdated' => 'Ein Update von Exment hat die Vorlagen geändert, aus denen dieses Theme erstellt wurde (prüfen Sie, ob das Theme die Änderung braucht): :views',
             'in_use' => 'In Verwendung',
             'use' => 'Verwenden',
             'child' => 'Child-Theme erstellen',

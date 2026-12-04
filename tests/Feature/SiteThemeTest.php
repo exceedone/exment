@@ -120,6 +120,66 @@ class SiteThemeTest extends FeatureTestBase
         $this->assertSame([], Theme::applied());
     }
 
+    public function testAViewMadeFromAnOlderViewOfExmentIsTold(): void
+    {
+        $footer = 'admin/partials/footer.blade.php';
+        $original = Theme::originalView($footer);
+        $this->assertNotNull($original, 'the footer of Exment is found');
+        $hashes = Theme::originalHashes();
+        $this->assertSame(Theme::viewHash(strval($original)), $hashes[$footer]);
+
+        // made from the footer of this Exment: nothing to tell
+        $this->makeTheme('testcurrent', Theme::STANDARD, [$footer => '<footer>MINE</footer>']);
+        $this->setBasedOn('testcurrent', [$footer => $hashes[$footer]]);
+        $this->assertSame([], Theme::outdatedViews(strval(Theme::folder('testcurrent'))));
+
+        // made from an older footer: told (and on the appearance page); still usable
+        $this->makeTheme('testolder', Theme::STANDARD, [$footer => '<footer>MINE</footer>']);
+        $this->setBasedOn('testolder', [$footer => hash('sha256', 'an older footer'), 'admin/partials/header.blade.php' => hash('sha256', 'not in the theme')]);
+        $this->assertSame([$footer], Theme::outdatedViews(strval(Theme::folder('testolder'))), 'only the views the theme has');
+        $themes = Theme::available();
+        $this->assertSame([$footer], $themes['testolder']['outdated']);
+        $this->assertSame([], $themes['testolder']['problems'], 'a warning, not a problem');
+        $this->assertSame([], $themes['testcurrent']['outdated']);
+
+        // no based_on: nothing to compare with
+        $this->makeTheme('testnobase', Theme::STANDARD, [$footer => '<footer>MINE</footer>']);
+        $this->assertSame([], Theme::outdatedViews(strval(Theme::folder('testnobase'))));
+
+        // the same with the line ends of Windows
+        $this->assertSame(hash('sha256', "a
+b
+"), Theme::viewHash($this->writeTemp("a
+b
+")));
+
+        // a child theme downloaded has the hashes of this Exment
+        $child = json_decode(Theme::childFiles(Theme::STANDARD)['theme.json'], true);
+        $this->assertSame($hashes, $child['based_on']);
+
+        $this->useFeature(true);
+        $html = strval($this->get(admin_url('appearance'), ['X-Requested-With' => 'XMLHttpRequest'])->getContent());
+        $this->assertStringContainsString('exm-theme-outdated', $html);
+    }
+
+    /**
+     * @param array<string, string> $basedOn
+     */
+    protected function setBasedOn(string $name, array $basedOn): void
+    {
+        $file = strval(Theme::folder($name)) . '/theme.json';
+        $json = json_decode(strval(file_get_contents($file)), true);
+        $json['based_on'] = $basedOn;
+        file_put_contents($file, json_encode($json));
+    }
+
+    protected function writeTemp(string $content): string
+    {
+        $file = $this->dir . '/hash-' . bin2hex(random_bytes(4)) . '.txt';
+        file_put_contents($file, $content);
+        return $file;
+    }
+
     public function testParentsThatLoopStop(): void
     {
         $this->makeTheme('testloop', 'testloop', []);
