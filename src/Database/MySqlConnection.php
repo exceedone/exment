@@ -1077,8 +1077,10 @@ __EOT__;
     public function createView($viewName, $query)
     {
         $viewName = $this->getQueryGrammar()->wrapTable($viewName);
+        // SQL SECURITY INVOKER: read with the rights of the reader, so the view does not break
+        // when the database user who made it (its DEFINER) is gone (ISS03001, View\SystemViews)
         \DB::statement("
-            CREATE OR REPLACE VIEW $viewName
+            CREATE OR REPLACE SQL SECURITY INVOKER VIEW $viewName
             AS " . $query->toSql(), $query->getBindings());
     }
 
