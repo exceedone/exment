@@ -268,7 +268,8 @@ class Theme
 
     /**
      * The views of a theme folder made from a view of Exment that has changed since (theme.json
-     * "based_on" has the sha256 of the view it was made from, and Exment's is another now): after
+     * "based_on" has the sha256 of the view it was made from, or a list of them, and Exment's is
+     * none of them now): after
      * an update of Exment, the theme may need to take the change. Views without "based_on" are not
      * told (nothing to compare with).
      *
@@ -283,11 +284,13 @@ class Theme
         $outdated = [];
         foreach (static::ALLOWED_VIEWS as $relative) {
             $mine = $folder . DIRECTORY_SEPARATOR . 'views' . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
-            if (!is_file($mine) || !is_string($basedOn[$relative] ?? null)) {
+            // one sha256, or several (the view of Exment and the one of the host, both fine)
+            $known = array_values(array_filter((array) ($basedOn[$relative] ?? []), 'is_string'));
+            if (!is_file($mine) || count($known) === 0) {
                 continue;
             }
             $original = static::originalView($relative);
-            if (!is_null($original) && !hash_equals(strtolower($basedOn[$relative]), static::viewHash($original))) {
+            if (!is_null($original) && !in_array(static::viewHash($original), array_map('strtolower', $known), true)) {
                 $outdated[] = $relative;
             }
         }

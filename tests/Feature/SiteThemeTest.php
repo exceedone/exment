@@ -142,6 +142,11 @@ class SiteThemeTest extends FeatureTestBase
         $this->assertSame([], $themes['testolder']['problems'], 'a warning, not a problem');
         $this->assertSame([], $themes['testcurrent']['outdated']);
 
+        // a list: one of them is enough
+        $this->setBasedOn('testolder', [$footer => [hash('sha256', 'an older footer'), $hashes[$footer]]]);
+        $this->assertSame([], Theme::outdatedViews(strval(Theme::folder('testolder'))));
+        $this->setBasedOn('testolder', [$footer => hash('sha256', 'an older footer')]);
+
         // no based_on: nothing to compare with
         $this->makeTheme('testnobase', Theme::STANDARD, [$footer => '<footer>MINE</footer>']);
         $this->assertSame([], Theme::outdatedViews(strval(Theme::folder('testnobase'))));
