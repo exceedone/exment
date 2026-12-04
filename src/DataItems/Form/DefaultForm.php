@@ -620,7 +620,7 @@ EOT;
                     continue;
                 }
                 $name = $column->column_name;
-                if (isset($model) && $model->exists) {
+                if ($model->exists) {
                     $value = array_get($model->value, $name);
                 } else {
                     $item = $column->column_item;
