@@ -146,7 +146,7 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
             return null;
         }
         $item = $custom_column->column_item;
-        if (is_null($item) || !method_exists($item, 'getTypedIndexCast')) {
+        if (!($item instanceof \Exceedone\Exment\ColumnItems\CustomItem)) {
             return null;
         }
         $type = $item->getTypedIndexCast();
