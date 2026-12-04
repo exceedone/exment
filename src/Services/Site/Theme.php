@@ -48,8 +48,76 @@ class Theme
      */
     public static function activeName(): string
     {
-        $name = strval(config('exment.site_theme', static::STANDARD));
-        return $name === '' ? static::STANDARD : $name;
+        $forced = static::forcedName();
+        if (!is_null($forced)) {
+            return $forced;
+        }
+        try {
+            $chosen = strval(\Exceedone\Exment\Model\System::site_theme());
+        } catch (\Throwable $e) {
+            $chosen = '';
+        }
+        return $chosen !== '' && !is_null(static::folder($chosen)) ? $chosen : static::STANDARD;
+    }
+
+    /**
+     * The theme the server decides (EXMENT_SITE_THEME), or null: Appearance shows it read-only.
+     */
+    public static function forcedName(): ?string
+    {
+        $name = config('exment.site_theme');
+        return is_string($name) && trim($name) !== '' ? trim($name) : null;
+    }
+
+    /**
+     * The themes that can be chosen: the bundled ones, the folders of site_theme_paths and the
+     * active plugins of the type theme.
+     *
+     * @return array<string, array{name: string, label: string, description: string, parent: ?string, folder: string, source: string, problems: array<int, string>}>
+     */
+    public static function available(): array
+    {
+        $names = [];
+        foreach (glob(dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'resources' . DIRECTORY_SEPARATOR . 'themes' . DIRECTORY_SEPARATOR . '*', GLOB_ONLYDIR) ?: [] as $dir) {
+            $names[basename($dir)] = 'bundled';
+        }
+        $paths = config('exment.site_theme_paths', []);
+        foreach (is_array($paths) ? $paths : [] as $name => $dir) {
+            $names[strval($name)] = $names[strval($name)] ?? 'folder';
+        }
+        try {
+            foreach (Plugin::getByPluginTypes(PluginType::THEME) as $plugin) {
+                if ($plugin instanceof Plugin) {
+                    $names[strval($plugin->plugin_name)] = $names[strval($plugin->plugin_name)] ?? 'plugin';
+                }
+            }
+        } catch (\Throwable $e) {
+            // no plugins table (the installer)
+        }
+
+        $themes = [];
+        foreach ($names as $name => $source) {
+            $folder = static::folder(strval($name));
+            if (is_null($folder)) {
+                continue;
+            }
+            $definition = static::definition($folder);
+            $problems = static::disallowedViews($folder);
+            $themes[strval($name)] = [
+                'name' => strval($name),
+                'label' => strval($definition['label'] ?? $name),
+                'description' => strval($definition['description'] ?? ''),
+                'parent' => isset($definition['parent']) && $definition['parent'] !== '' ? strval($definition['parent']) : null,
+                'folder' => $folder,
+                'source' => $source,
+                'problems' => $problems,
+            ];
+        }
+        // standard first, then by name
+        uksort($themes, function ($a, $b) {
+            return [$a !== static::STANDARD, $a] <=> [$b !== static::STANDARD, $b];
+        });
+        return $themes;
     }
 
     /**

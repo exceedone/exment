@@ -483,7 +483,8 @@ class Features
         $core[static::SITE_THEME] = static::definition([
             'label' => 'exment::exment.feature.features.site_theme',
             'description' => 'exment::exment.feature.features.site_theme_help',
-            'endpoints' => [],
+            'endpoints' => ['appearance'],
+            'menu' => 'appearance',
             'manual' => 'site_theme',
             // the whole site: not given to some of the users
             'who' => false,

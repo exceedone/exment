@@ -328,6 +328,7 @@ class Permission
             case "security_check":
             case "api_keys":
             case "maintenance":
+            case "appearance":
             case "scheduled_jobs":
             case "mail_queue":
             case "api_rate_raises":

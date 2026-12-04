@@ -424,6 +424,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('trash', 'TrashController@index');
             $router->post('trash/restore', 'TrashController@restore');
             $router->post('trash/delete', 'TrashController@delete');
+            // the site design (ISS03011): Appearance
+            $router->get('appearance', 'AppearanceController@index');
+            $router->post('appearance/theme', 'AppearanceController@theme');
             $router->get('maintenance', 'MaintenanceController@index');
             $router->post('maintenance', 'MaintenanceController@store');
             $router->post('maintenance/start', 'MaintenanceController@start');
