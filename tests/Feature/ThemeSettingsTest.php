@@ -125,7 +125,7 @@ class ThemeSettingsTest extends FeatureTestBase
         $page->assertSee('Example Inc.');
 
         $this->post(admin_urls('appearance', 'settings'), ['settings' => [
-            'company' => 'ACME <b>Co</b>',
+            'company' => 'ACME & Sons',
             'footer_links' => "Home | /\nBad | javascript:alert(1)\nExment | https://exment.net/",
             'site' => 'javascript:alert(1)',
             'not_a_setting' => 'x',
@@ -133,7 +133,7 @@ class ThemeSettingsTest extends FeatureTestBase
         System::clearCache();
         System::clearRequestSession();
 
-        $this->assertSame('ACME <b>Co</b>', Theme::setting('company'), 'kept as text: the view escapes it');
+        $this->assertSame('ACME & Sons', Theme::setting('company'));
         $this->assertSame([['label' => 'Home', 'url' => '/'], ['label' => 'Exment', 'url' => 'https://exment.net/']], Theme::setting('footer_links'));
         $this->assertSame('', Theme::setting('site'));
         $this->assertSame('fallback', Theme::setting('not_a_setting', 'fallback'));
@@ -144,8 +144,14 @@ class ThemeSettingsTest extends FeatureTestBase
         $this->post(admin_urls('appearance', 'settings'), ['settings' => ['site' => 'https://example.com/']], static::AJAX);
         System::clearCache();
         System::clearRequestSession();
-        $this->assertSame('ACME <b>Co</b>', Theme::setting('company'));
+        $this->assertSame('ACME & Sons', Theme::setting('company'));
         $this->assertSame('https://example.com/', Theme::setting('site'));
+
+        // a value with markup (saved by a plugin, say) is kept as text and written escaped
+        Theme::saveSettings('settings_saved', ['company' => 'ACME <b>Co</b>']);
+        System::clearCache();
+        System::clearRequestSession();
+        $this->assertSame('ACME <b>Co</b>', Theme::setting('company'));
         $page = $this->get(admin_url('appearance'), static::AJAX);
         $page->assertSee('ACME &lt;b&gt;Co&lt;/b&gt;', false);
         $page->assertDontSee('ACME <b>Co</b>', false);
