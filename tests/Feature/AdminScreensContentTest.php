@@ -119,6 +119,7 @@ class AdminScreensContentTest extends FeatureTestBase
 
     public function testANewJanCodeOpensTheCreateFormOfTheOnlyJanTable(): void
     {
+        $this->noOtherJanTables();
         $table = $this->table('custom_value_edit_all');
         $this->activateJanCode($table);
 
@@ -135,6 +136,7 @@ class AdminScreensContentTest extends FeatureTestBase
 
     public function testANewJanCodeListsTheJanTablesWhenThereAreSeveral(): void
     {
+        $this->noOtherJanTables();
         $tables = [$this->table('custom_value_edit_all'), $this->table('custom_value_view_all')];
         foreach ($tables as $table) {
             $this->activateJanCode($table);
@@ -906,6 +908,21 @@ class AdminScreensContentTest extends FeatureTestBase
         $record->setValue(['text' => $text])->save();
 
         return $record;
+    }
+
+    /**
+     * JAN codes only on the tables of the test: a table of the machine's database may have them
+     * too (the transaction of the test puts it back).
+     */
+    private function noOtherJanTables(): void
+    {
+        foreach (CustomTable::query()->get() as $other) {
+            if (boolval($other->getOption('active_jan_flg'))) {
+                $other->setOption('active_jan_flg', false);
+                $other->save();
+            }
+        }
+        System::clearCache();
     }
 
     private function activateJanCode(CustomTable $table): void
