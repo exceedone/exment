@@ -14,6 +14,9 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class ThemeSettingsTest extends FeatureTestBase
 {
+    /** as the screens send it: a page that refuses answers without ending the process */
+    protected const AJAX = ['X-Requested-With' => 'XMLHttpRequest'];
+
     /** @var array<string, mixed> */
     protected $featuresBefore = [];
 
@@ -116,7 +119,7 @@ class ThemeSettingsTest extends FeatureTestBase
         System::clearCache();
         $this->asAdmin();
 
-        $page = $this->get(admin_url('appearance'));
+        $page = $this->get(admin_url('appearance'), static::AJAX);
         $page->assertStatus(200);
         $page->assertSee('name="settings[company]"', false);
         $page->assertSee('Example Inc.');
@@ -126,7 +129,7 @@ class ThemeSettingsTest extends FeatureTestBase
             'footer_links' => "Home | /\nBad | javascript:alert(1)\nExment | https://exment.net/",
             'site' => 'javascript:alert(1)',
             'not_a_setting' => 'x',
-        ]])->assertRedirect(admin_url('appearance'));
+        ]], static::AJAX)->assertRedirect(admin_url('appearance'));
         System::clearCache();
         System::clearRequestSession();
 
@@ -138,12 +141,12 @@ class ThemeSettingsTest extends FeatureTestBase
         $this->assertArrayNotHasKey('not_a_setting', $stored['settings_saved']);
 
         // a field not sent keeps its value; the page writes the values escaped
-        $this->post(admin_urls('appearance', 'settings'), ['settings' => ['site' => 'https://example.com/']]);
+        $this->post(admin_urls('appearance', 'settings'), ['settings' => ['site' => 'https://example.com/']], static::AJAX);
         System::clearCache();
         System::clearRequestSession();
         $this->assertSame('ACME <b>Co</b>', Theme::setting('company'));
         $this->assertSame('https://example.com/', Theme::setting('site'));
-        $page = $this->get(admin_url('appearance'));
+        $page = $this->get(admin_url('appearance'), static::AJAX);
         $page->assertSee('ACME &lt;b&gt;Co&lt;/b&gt;', false);
         $page->assertDontSee('ACME <b>Co</b>', false);
     }
@@ -156,7 +159,7 @@ class ThemeSettingsTest extends FeatureTestBase
         System::clearCache();
         System::clearRequestSession();
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
-        $response = $this->post(admin_urls('appearance', 'settings'), ['settings' => ['company' => 'x']]);
+        $response = $this->post(admin_urls('appearance', 'settings'), ['settings' => ['company' => 'x']], static::AJAX);
         $this->assertNotSame(302, $response->getStatusCode());
         System::clearCache();
         $this->assertSame('', Theme::settings('settings_admin')['company']);
@@ -169,7 +172,7 @@ class ThemeSettingsTest extends FeatureTestBase
         System::clearCache();
         $this->asAdmin();
         $this->assertSame([], Theme::settingDefinitions(Theme::STANDARD));
-        $this->get(admin_url('appearance'))->assertStatus(200)->assertDontSee('exment-appearance-settings', false);
+        $this->get(admin_url('appearance'), static::AJAX)->assertStatus(200)->assertDontSee('exment-appearance-settings', false);
     }
 
     protected function asAdmin(): void
