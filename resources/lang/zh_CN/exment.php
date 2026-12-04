@@ -5828,6 +5828,8 @@ IP 地址: :ip
             'problems' => '无法使用：含有不允许替换的模板：:views',
             'in_use' => '使用中',
             'use' => '使用',
+            'child' => '创建子主题',
+            'child_help' => '将此主题的子主题下载为 zip。修改后在插件界面中添加。',
         ],
         'design' => [
             'header' => '界面设计和颜色',
@@ -5841,6 +5843,13 @@ IP 地址: :ip
             'header' => '登录界面',
             'help' => '登录界面的背景颜色和图片在登录设置中更改。',
             'open' => '打开登录设置',
+        ],
+        'check' => [
+            'no_json' => '缺少 theme.json。',
+            'bad_json' => '无法读取 theme.json（不是 JSON）。',
+            'bad_name' => 'theme.json 中的 name 不是有效名称（仅限字母、数字、_ 和 -，最多 64 个）。',
+            'bad_parent' => 'theme.json 中的 parent 不是有效名称。',
+            'bad_variables' => '有无法使用的变量或值：:names',
         ],
         'message' => [
             'forced' => '主题由服务器决定，无法更改。',

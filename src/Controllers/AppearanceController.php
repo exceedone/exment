@@ -105,6 +105,33 @@ class AppearanceController extends AdminControllerBase
         return redirect(admin_url('appearance'));
     }
 
+    /**
+     * Download a child theme of a theme (a zip of a plugin of the type theme). Nothing is written
+     * on the server: the administrator changes it and adds it on the plugins page.
+     *
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function child(Request $request, string $name)
+    {
+        static::onlyAdministrators();
+        $themes = Theme::available();
+        if (!isset($themes[$name])) {
+            abort(404);
+        }
+        $zipPath = tempnam(sys_get_temp_dir(), 'exment-theme-');
+        $zip = new \ZipArchive();
+        if ($zipPath === false || $zip->open($zipPath, \ZipArchive::OVERWRITE) !== true) {
+            abort(500);
+        }
+        $files = Theme::childFiles($name);
+        $folder = strval(json_decode($files['theme.json'], true)['name'] ?? $name . '_child');
+        foreach ($files as $path => $content) {
+            $zip->addFromString($folder . '/' . $path, $content);
+        }
+        $zip->close();
+        return response()->download($zipPath, $folder . '.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend(true);
+    }
+
     protected static function onlyAdministrators(): void
     {
         $user = \Exment::user();

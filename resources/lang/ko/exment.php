@@ -5828,6 +5828,8 @@ IP 주소: :ip
             'problems' => '바꿀 수 없는 템플릿이 있어 사용할 수 없습니다: :views',
             'in_use' => '사용 중',
             'use' => '사용',
+            'child' => '자식 테마 만들기',
+            'child_help' => '이 테마의 자식 테마를 zip으로 내려받습니다. 고친 뒤 플러그인 화면에서 넣습니다.',
         ],
         'design' => [
             'header' => '화면 디자인과 색',
@@ -5841,6 +5843,13 @@ IP 주소: :ip
             'header' => '로그인 화면',
             'help' => '로그인 화면의 배경색과 이미지는 로그인 설정에서 바꿉니다.',
             'open' => '로그인 설정 열기',
+        ],
+        'check' => [
+            'no_json' => 'theme.json이 없습니다.',
+            'bad_json' => 'theme.json을 읽을 수 없습니다(JSON이 아닙니다).',
+            'bad_name' => 'theme.json의 name이 이름이 아닙니다(영문자·숫자·_·- 만, 64자까지).',
+            'bad_parent' => 'theme.json의 parent가 이름이 아닙니다.',
+            'bad_variables' => '쓸 수 없는 변수나 값이 있습니다: :names',
         ],
         'message' => [
             'forced' => '테마는 서버 설정으로 정해져 있어 바꿀 수 없습니다.',

@@ -5828,6 +5828,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'problems' => 'Nicht verwendbar: es ersetzt Ansichten, die es nicht ersetzen darf: :views',
             'in_use' => 'In Verwendung',
             'use' => 'Verwenden',
+            'child' => 'Child-Theme erstellen',
+            'child_help' => 'Ein Child-Theme dieses Themes als ZIP herunterladen. Ändern und dann auf der Plugin-Seite hinzufügen.',
         ],
         'design' => [
             'header' => 'Bildschirmdesign und Farben',
@@ -5841,6 +5843,13 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'header' => 'Anmeldeseite',
             'help' => 'Hintergrundfarbe und -bild der Anmeldeseite werden in den Anmeldeeinstellungen geändert.',
             'open' => 'Anmeldeeinstellungen öffnen',
+        ],
+        'check' => [
+            'no_json' => 'theme.json fehlt.',
+            'bad_json' => 'theme.json kann nicht gelesen werden (kein JSON).',
+            'bad_name' => 'Der Name in theme.json ist kein Name (nur Buchstaben, Ziffern, _ und -, höchstens 64).',
+            'bad_parent' => 'Das übergeordnete Theme in theme.json ist kein Name.',
+            'bad_variables' => 'Nicht verwendbare Variablen oder Werte: :names',
         ],
         'message' => [
             'forced' => 'Der Server legt das Theme fest; es kann nicht geändert werden.',

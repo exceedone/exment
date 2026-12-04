@@ -5828,6 +5828,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'problems' => 'Không dùng được: thay thế các template không được phép: :views',
             'in_use' => 'Đang dùng',
             'use' => 'Dùng',
+            'child' => 'Tạo theme con',
+            'child_help' => 'Tải theme con của theme này dưới dạng zip. Sửa rồi thêm ở màn hình plugin.',
         ],
         'design' => [
             'header' => 'Thiết kế màn hình và màu',
@@ -5841,6 +5843,13 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'header' => 'Màn hình đăng nhập',
             'help' => 'Màu nền và hình nền của màn hình đăng nhập được thay đổi trong cài đặt đăng nhập.',
             'open' => 'Mở cài đặt đăng nhập',
+        ],
+        'check' => [
+            'no_json' => 'Thiếu theme.json.',
+            'bad_json' => 'Không đọc được theme.json (không phải JSON).',
+            'bad_name' => 'name trong theme.json không phải là tên (chỉ chữ, số, _ và -, tối đa 64).',
+            'bad_parent' => 'parent trong theme.json không phải là tên.',
+            'bad_variables' => 'Có biến hoặc giá trị không dùng được: :names',
         ],
         'message' => [
             'forced' => 'Theme do máy chủ quyết định nên không thể thay đổi.',

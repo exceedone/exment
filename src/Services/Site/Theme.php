@@ -198,6 +198,10 @@ class Theme
                 continue;
             }
             $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($views) + 1));
+            // a hidden file (.keep, .gitkeep) keeps a folder: not a view
+            if (str_starts_with($file->getFilename(), '.')) {
+                continue;
+            }
             if (!in_array($relative, static::ALLOWED_VIEWS, true)) {
                 $bad[] = $relative;
             }
@@ -307,6 +311,92 @@ class Theme
             $lines[] = '  ' . $name . ': ' . $value . ';';
         }
         return ":root, :root body:not(.exm-dark) {\n" . implode("\n", $lines) . "\n}";
+    }
+
+    /**
+     * The problems of a theme folder before it is installed (a plugin of the type theme), or []:
+     * theme.json is there and is JSON, its name is a name, it has only the views it may put in
+     * place, and its variables are variables of the design with safe values.
+     *
+     * @return array<int, string>
+     */
+    public static function checkFolder(string $folder): array
+    {
+        $file = $folder . DIRECTORY_SEPARATOR . 'theme.json';
+        if (!is_file($file)) {
+            return [strval(exmtrans('appearance.check.no_json'))];
+        }
+        $json = json_decode(strval(@file_get_contents($file)), true);
+        if (!is_array($json)) {
+            return [strval(exmtrans('appearance.check.bad_json'))];
+        }
+        $problems = [];
+        $name = strval($json['name'] ?? '');
+        if (!preg_match('/\A[a-z0-9_-]{1,64}\z/i', $name)) {
+            $problems[] = strval(exmtrans('appearance.check.bad_name'));
+        }
+        $parent = $json['parent'] ?? null;
+        if (!is_null($parent) && (!is_string($parent) || !preg_match('/\A[a-z0-9_-]{1,64}\z/i', $parent))) {
+            $problems[] = strval(exmtrans('appearance.check.bad_parent'));
+        }
+        $bad = static::disallowedViews($folder);
+        if (count($bad) > 0) {
+            $problems[] = strval(exmtrans('appearance.theme.problems', ['views' => implode(', ', $bad)]));
+        }
+        $variables = $json['variables'] ?? [];
+        if (!is_array($variables)) {
+            $problems[] = strval(exmtrans('appearance.check.bad_variables', ['names' => 'variables']));
+        } else {
+            $badVariables = [];
+            foreach ($variables as $key => $value) {
+                if (!static::isVariable(strval($key), $value)) {
+                    $badVariables[] = strval($key);
+                }
+            }
+            if (count($badVariables) > 0) {
+                $problems[] = strval(exmtrans('appearance.check.bad_variables', ['names' => implode(', ', $badVariables)]));
+            }
+        }
+        return $problems;
+    }
+
+    /**
+     * A child theme of a theme, as the files of a plugin of the type theme (path => content), to
+     * be zipped and downloaded. Nothing is written on the server.
+     *
+     * @return array<string, string>
+     */
+    public static function childFiles(string $parent): array
+    {
+        $name = substr($parent . '_child', 0, 64);
+        $label = strval(static::definition(strval(static::folder($parent)))['label'] ?? $parent);
+        $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+        $readme = '# ' . $name . "\n\n"
+            . 'A child theme of `' . $parent . '`. Put in `views/` only the views of the frame that you change ('
+            . implode(', ', static::ALLOWED_VIEWS) . "), and set colors with `variables` in theme.json (the CSS variables --exm-ui-* of the modern design).\n"
+            . "Zip this folder and add it on the plugins page.\n";
+        return [
+            'config.json' => strval(json_encode([
+                'plugin_name' => $name,
+                'plugin_view_name' => $label . ' (child)',
+                'description' => 'A child theme of ' . $parent,
+                'uuid' => (string) \Illuminate\Support\Str::uuid(),
+                'version' => '1.0.0',
+                'plugin_type' => 'theme',
+            ], $flags)) . "\n",
+            'theme.json' => strval(json_encode([
+                'name' => $name,
+                'label' => $label . ' (child)',
+                'description' => '',
+                'areas' => ['site'],
+                'parent' => $parent,
+                'variables' => new \stdClass(),
+                'settings' => new \stdClass(),
+            ], $flags)) . "\n",
+            'views/admin/partials/.keep' => '',
+            'assets/.keep' => '',
+            'README.md' => $readme,
+        ];
     }
 
     /** @var array<string, array<int, string>>|null the folders of the namespaces before a theme */
