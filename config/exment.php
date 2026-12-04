@@ -1050,6 +1050,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | AI data policy (ISS00136)
+    |--------------------------------------------------------------------------
+    |
+    | The page of the AI data policy by language, shown when a feature of AI (MCP, and the AI
+    | features of plugins) is turned on the first time. The other languages get the English one.
+    |
+    */
+    'ai_data_policy_urls' => [
+        'ja' => 'https://exment.net/ai-data-policy/',
+        'en' => 'https://exment.net/en/ai-data-policy/',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Disabled ip filter
     |--------------------------------------------------------------------------
     |

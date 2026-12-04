@@ -745,4 +745,54 @@ class FeatureManagementTest extends FeatureTestBase
         $this->assertSame([], \Exceedone\Exment\Services\PluginDistribution\AdminNotices::newFeatures());
         $this->assertFalse(Features::enabled(Features::STUDIO));
     }
+
+    public function testAFeatureOfAiNeedsTheAgreementToTheAiDataPolicyTheFirstTime(): void
+    {
+        $this->setFeatures([Features::MCP => ['enabled' => false, 'role_groups' => null, 'menu' => false]]);
+        System::ai_policy_consents([]);
+        System::clearCache();
+        $user = $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertTrue(Features::isAi(Features::MCP));
+        $this->assertFalse(Features::isAi(Features::STUDIO));
+
+        // the page shows the policy and the check box
+        $page = strval($this->get(admin_url('feature'))->assertOk()->getContent());
+        $this->assertStringContainsString(Features::aiPolicyUrl(), $page);
+        $this->assertStringContainsString('name="features[' . Features::MCP . '][ai_consent]"', $page);
+
+        // turned on without the agreement: nothing saved
+        $this->post(admin_url('feature'), ['features' => [Features::MCP => ['present' => '1', 'enabled' => '1', 'all' => '1']], 'complete' => '1'])->assertRedirect();
+        System::clearRequestSession();
+        Features::reset();
+        $this->assertFalse(Features::setting(Features::MCP)['enabled']);
+        $this->assertNull(Features::aiConsent(Features::MCP));
+
+        // with it: saved, and who agreed and when kept
+        $this->post(admin_url('feature'), ['features' => [Features::MCP => ['present' => '1', 'enabled' => '1', 'all' => '1', 'ai_consent' => '1']], 'complete' => '1'])->assertRedirect();
+        System::clearRequestSession();
+        System::clearCache();
+        Features::reset();
+        $this->assertTrue(Features::setting(Features::MCP)['enabled']);
+        $consent = Features::aiConsent(Features::MCP);
+        $this->assertNotNull($consent);
+        $this->assertSame(intval($user->getUserId()), intval($consent['user_id']));
+        $this->assertSame(Features::aiPolicyUrl(), $consent['url']);
+
+        // off and on again: agreed once, not asked again
+        $this->post(admin_url('feature'), ['features' => [Features::MCP => ['present' => '1', 'all' => '1']], 'complete' => '1'])->assertRedirect();
+        $this->post(admin_url('feature'), ['features' => [Features::MCP => ['present' => '1', 'enabled' => '1', 'all' => '1']], 'complete' => '1'])->assertRedirect();
+        System::clearRequestSession();
+        Features::reset();
+        $this->assertTrue(Features::setting(Features::MCP)['enabled']);
+        $page = strval($this->get(admin_url('feature'))->assertOk()->getContent());
+        $this->assertStringNotContainsString('name="features[' . Features::MCP . '][ai_consent]"', $page);
+    }
+
+    public function testThePolicyInTheLanguageOfTheUser(): void
+    {
+        $this->assertSame('https://exment.net/ai-data-policy/', Features::aiPolicyUrl('ja'));
+        $this->assertSame('https://exment.net/en/ai-data-policy/', Features::aiPolicyUrl('en'));
+        // a language without its page: the English one
+        $this->assertSame('https://exment.net/en/ai-data-policy/', Features::aiPolicyUrl('vi'));
+    }
 }
