@@ -125,6 +125,17 @@ class TypedIndexColumnsTest extends FeatureTestBase
         $this->assertStringNotContainsString('CAST(', strval($method->invoke($integer->column_item)));
     }
 
+    public function testWithTheCheckOfTheFormTheSameValuesAndNoErrorForAWrongForm(): void
+    {
+        // the way of MariaDB and an older MySQL, and of a site that turns JSON_VALUE off
+        config(['exment.typed_index_columns_json_value' => false]);
+        $this->assertFalse(\Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::useJsonValue());
+        $integer = $this->indexOn('integer');
+        $row = \DB::selectOne('select GENERATION_EXPRESSION as g from information_schema.COLUMNS where TABLE_SCHEMA = database() and TABLE_NAME = ? and COLUMN_NAME = ?', [getDBTableName($integer->custom_table_cache), $integer->getIndexColumnName(false)]);
+        $this->assertStringNotContainsStringIgnoringCase('json_value', strval($row->g ?? ''));
+        $this->testAValueOfTheWrongFormIsSavedWithNoIndexValue();
+    }
+
     public function testWithJsonValueTheSameValuesAndNoErrorForAWrongForm(): void
     {
         config(['exment.typed_index_columns_json_value' => true]);

@@ -105,13 +105,16 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
     }
 
     /**
-     * Whether the typed value is read with JSON_VALUE ... RETURNING (config
-     * exment.typed_index_columns_json_value, ISS00064): asked for, and the server has it (MySQL
-     * 8.0.21 or later; not MariaDB, whose JSON_VALUE has no RETURNING).
+     * Whether the typed value is read with JSON_VALUE ... RETURNING (ISS00064): by default, when
+     * the server has it (MySQL 8.0.21 or later; not MariaDB, whose JSON_VALUE has no RETURNING,
+     * nor an older MySQL: the check of the form and the cast there). Off with the config
+     * exment.typed_index_columns_json_value = false.
      */
     public static function useJsonValue(): bool
     {
-        if (!boolval(config('exment.typed_index_columns_json_value', false)) || static::onMariaDB()) {
+        // on by default where the server has it (ISS00064: A15 measured the summaries 2x faster
+        // than the check of the form); config exment.typed_index_columns_json_value = false turns it off
+        if (!boolval(config('exment.typed_index_columns_json_value', true)) || static::onMariaDB()) {
             return false;
         }
         try {
