@@ -357,7 +357,9 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->assertNull(VersionThinning::workspacePolicy($ws->refresh()));
         $response = $this->post($url, $form + ['version_policy_mode' => 'count', 'version_policy_count' => '3', 'version_policy_days' => '0', 'version_policy_max' => '50']);
         $this->assertSame(200, $response->getStatusCode(), strval($response->getContent()));
-        $this->assertSame(3, VersionThinning::workspacePolicy($ws->refresh())['count'] ?? null);
+        $saved = VersionThinning::workspacePolicy($ws->refresh());
+        $this->assertIsArray($saved);
+        $this->assertSame(3, $saved['count'] ?? null);
         $log = \Exceedone\Exment\Model\FileAuditLog::query()->where('workspace_id', $ws->id)->whereNull('node_id')->where('action', \Exceedone\Exment\Services\FileServer\Audit::SETTINGS)->latest('id')->first();
         $this->assertNotNull($log, 'the change is in the audit log');
         $this->assertSame('inherit', json_decode(strval($log->detail), true)['was'] ?? null);
