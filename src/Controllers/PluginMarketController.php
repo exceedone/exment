@@ -162,6 +162,8 @@ class PluginMarketController extends AdminControllerBase
                 'previous' => $previous,
                 'status' => $status,
                 'security' => boolval($record['security'] ?? false),
+                // the installed version taken back or with a hole in its safety (a signed advisory)
+                'advisories' => isset($installed) ? MarketClient::advisoriesOf(strval($uuid), $installed) : [],
                 'actions' => $actions,
                 'record' => $record,
                 'confirmUrl' => function (string $action) use ($uuid): string {

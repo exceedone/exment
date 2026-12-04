@@ -49,6 +49,9 @@
                     <td>
                         {{ $row['installed'] ?? '-' }}
                         <div class="small text-muted">{{ exmtrans('plugin_market.status.' . $row['status']) }}</div>
+                        @foreach($row['advisories'] as $advisory)
+                            <div class="small text-danger plugin-market-advisory"><i class="fa fa-exclamation-triangle"></i> {{ exmtrans('plugin_market.advisory_' . $advisory['kind'], ['id' => $advisory['id'], 'fixed' => $advisory['fixed'] ?? '-']) }}</div>
+                        @endforeach
                     </td>
                     <td class="text-right">
                         @if(!$uploadOff)

@@ -7285,6 +7285,11 @@ IPアドレス: :ip
         'notice_update_subject' => 'プラグインの新しい版（:name :version）',
         'notice_update' => '「:name」の新しい版 :version が、プラグインマーケットにあります（今は :installed）。プラグインマーケットの画面で、確かめてから新しくしてください。',
         'notice_security' => 'この版には、セキュリティの修正が入っています。',
+        'notice_advisory_subject' => 'プラグインの重要なお知らせ（:name、:id）',
+        'notice_advisory_security' => '「:name」の :installed には、セキュリティの問題があります。:fixed 以降に新しくしてください。',
+        'notice_advisory_yanked' => '「:name」の :installed は、取り下げられた版です。別の版に新しくするか、前の版に戻してください。',
+        'advisory_security' => ':id：セキュリティの問題があります（:fixed 以降で直っています）',
+        'advisory_yanked' => ':id：取り下げられた版です',
         'status' => [
             'not_installed' => '未インストール',
             'installed' => '最新',

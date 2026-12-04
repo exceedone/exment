@@ -169,6 +169,20 @@ class AdminNotices
             ];
         }
 
+        // an installed version taken back or with a hole in its safety (ISS00420, a signed advisory)
+        try {
+            foreach (MarketClient::affected() as $item) {
+                $advisory = $item['advisory'];
+                $notices['advisory:' . strval($advisory['id']) . ':' . $item['uuid'] . ':' . $item['installed']] = [
+                    'subject' => strval(exmtrans('plugin_market.notice_advisory_subject', ['name' => $item['name'], 'id' => strval($advisory['id'])])),
+                    'body' => strval(exmtrans('plugin_market.notice_advisory_' . strval($advisory['kind']), ['name' => $item['name'], 'installed' => $item['installed'], 'fixed' => strval($advisory['fixed'] ?? '-')]))
+                        . (strval($advisory['note'] ?? '') !== '' ? "\n\n" . strval($advisory['note']) : '') . "\n\n" . admin_url('plugin_market'),
+                    'mail' => true,
+                ];
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('[Exment] the plugin market (advisories): ' . $e->getMessage());
+        }
         // a newer version in the plugin market of an installed plugin (ISS00420): once a version
         try {
             foreach (MarketClient::updates() as $update) {

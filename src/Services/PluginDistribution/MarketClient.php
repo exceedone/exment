@@ -41,7 +41,7 @@ class MarketClient
     /**
      * The releases of the market, read from the place or from the cache.
      *
-     * @return array{releases: array<int, array<string, mixed>>, unusable: array<string, string>, checked_at: int, error: string|null}
+     * @return array{releases: array<int, array<string, mixed>>, advisories: array<int, array<string, mixed>>, unusable: array<string, string>, checked_at: int, error: string|null}
      */
     public static function releases(bool $refresh = false): array
     {
@@ -52,6 +52,7 @@ class MarketClient
         if (is_array($cached) && is_array($cached['releases'] ?? null) && is_array($cached['unusable'] ?? null)) {
             return [
                 'releases' => array_values($cached['releases']),
+                'advisories' => array_values(is_array($cached['advisories'] ?? null) ? $cached['advisories'] : []),
                 'unusable' => array_map('strval', $cached['unusable']),
                 'checked_at' => intval($cached['checked_at'] ?? 0),
                 'error' => isset($cached['error']) ? strval($cached['error']) : null,
@@ -76,8 +77,13 @@ class MarketClient
     public static function available(bool $refresh = false, ?string $exmentVersion = null): array
     {
         $plugins = [];
-        foreach (static::releases($refresh)['releases'] as $record) {
+        $market = static::releases($refresh);
+        foreach ($market['releases'] as $record) {
             if (!ReleaseVerifier::fits($record, $exmentVersion)) {
+                continue;
+            }
+            // a version taken back, or with a hole in its safety, is not offered (PR 4)
+            if (count(static::advisoriesOf(strval($record['uuid']), strval($record['version']), $market['advisories'])) > 0) {
                 continue;
             }
             $plugins[strval($record['uuid'])][] = $record;
@@ -100,6 +106,44 @@ class MarketClient
     public static function latest(string $uuid, ?string $exmentVersion = null): ?array
     {
         return static::available(false, $exmentVersion)[strtolower($uuid)][0] ?? null;
+    }
+
+    /**
+     * The advisories (signed, AdvisoryVerifier) about a version of a plugin.
+     *
+     * @param array<int, array<string, mixed>>|null $advisories null: those of the market
+     * @return array<int, array<string, mixed>>
+     */
+    public static function advisoriesOf(string $uuid, string $version, ?array $advisories = null): array
+    {
+        $found = [];
+        foreach ($advisories ?? static::releases()['advisories'] as $advisory) {
+            if (AdvisoryVerifier::covers($advisory, $uuid, $version)) {
+                $found[] = $advisory;
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * The installed plugins whose version an advisory is about (told to the system
+     * administrators, PR 4). Nothing while the feature is off.
+     *
+     * @return array<int, array{uuid: string, name: string, installed: string, advisory: array<string, mixed>}>
+     */
+    public static function affected(): array
+    {
+        if (!\Exceedone\Exment\Services\Features::enabled(static::FEATURE)) {
+            return [];
+        }
+        $affected = [];
+        foreach (static::releases()['advisories'] as $advisory) {
+            $plugin = BundledPlugins::installed(strval($advisory['uuid']));
+            if (isset($plugin) && AdvisoryVerifier::covers($advisory, strval($advisory['uuid']), strval($plugin->version))) {
+                $affected[] = ['uuid' => strval($advisory['uuid']), 'name' => strval($plugin->plugin_view_name), 'installed' => strval($plugin->version), 'advisory' => $advisory];
+            }
+        }
+        return $affected;
     }
 
     /**
@@ -165,17 +209,18 @@ class MarketClient
     /**
      * Read the list and every record of it, and check them.
      *
-     * @return array{releases: array<int, array<string, mixed>>, unusable: array<string, string>, checked_at: int, error: string|null}
+     * @return array{releases: array<int, array<string, mixed>>, advisories: array<int, array<string, mixed>>, unusable: array<string, string>, checked_at: int, error: string|null}
      */
     protected static function read(): array
     {
-        $result = ['releases' => [], 'unusable' => [], 'checked_at' => time(), 'error' => null];
+        $result = ['releases' => [], 'advisories' => [], 'unusable' => [], 'checked_at' => time(), 'error' => null];
         try {
             $list = json_decode(static::get(MarketSource::listUrl(), static::MAX_LIST_BYTES), true);
         } catch (ReleaseException $e) {
             $result['error'] = $e->getMessage();
             return $result;
         }
+        $result['advisories'] = static::readAdvisories($result['unusable']);
         $names = array_slice(MarketSource::recordNames($list), 0, static::MAX_RECORDS);
         foreach ($names as $name) {
             try {
@@ -198,6 +243,40 @@ class MarketClient
             }
         }
         return $result;
+    }
+
+    /**
+     * Read the advisories and check them (a place without advisories: none).
+     *
+     * @param array<string, string> $unusable the advisories that could not be checked, added
+     * @return array<int, array<string, mixed>>
+     */
+    protected static function readAdvisories(array &$unusable): array
+    {
+        try {
+            $list = json_decode(static::get(MarketSource::advisoryListUrl(), static::MAX_LIST_BYTES), true);
+        } catch (ReleaseException $e) {
+            // no advisory yet (the folder is not there): nothing taken back
+            return [];
+        }
+        $advisories = [];
+        foreach (array_slice(MarketSource::advisoryNames($list), 0, static::MAX_RECORDS) as $name) {
+            try {
+                $url = MarketSource::advisoryFileUrl($name);
+                $advisory = is_null($url) ? null : json_decode(static::get($url, static::MAX_RECORD_BYTES), true);
+                if (!is_array($advisory)) {
+                    throw new ReleaseException('format');
+                }
+                AdvisoryVerifier::verify($advisory);
+                if ($name !== strval($advisory['id']) . '.json') {
+                    throw new ReleaseException('field', 'id');
+                }
+                $advisories[] = $advisory;
+            } catch (ReleaseException $e) {
+                $unusable[$name] = $e->reason();
+            }
+        }
+        return $advisories;
     }
 
     /**

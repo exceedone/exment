@@ -7258,6 +7258,11 @@ IP 주소: :ip
         'notice_update_subject' => '플러그인의 새 버전(:name :version)',
         'notice_update' => '플러그인 마켓에 ":name"의 새 버전 :version 이(가) 있습니다(현재: :installed). 플러그인 마켓 화면에서 확인한 뒤 업데이트하세요.',
         'notice_security' => '이 버전에는 보안 수정이 들어 있습니다.',
+        'notice_advisory_subject' => '플러그인의 중요한 알림(:name, :id)',
+        'notice_advisory_security' => '":name" :installed 에 보안 문제가 있습니다. :fixed 이후 버전으로 업데이트하세요.',
+        'notice_advisory_yanked' => '":name" :installed 은(는) 철회된 버전입니다. 다른 버전으로 업데이트하거나 이전 버전으로 되돌리세요.',
+        'advisory_security' => ':id: 보안 문제가 있습니다(:fixed 이후에서 수정됨)',
+        'advisory_yanked' => ':id: 철회된 버전입니다',
         'status' => [
             'not_installed' => '설치 안 됨',
             'installed' => '최신',

@@ -31,11 +31,15 @@ class MarketSource
         self::GITHUB => [
             'list' => 'https://api.github.com/repos/exceedone/exment-plugins-release/contents/releases?ref=main',
             'file' => 'https://raw.githubusercontent.com/exceedone/exment-plugins-release/main/releases/',
+            'advisory_list' => 'https://api.github.com/repos/exceedone/exment-plugins-release/contents/advisories?ref=main',
+            'advisory_file' => 'https://raw.githubusercontent.com/exceedone/exment-plugins-release/main/advisories/',
         ],
         // /api/v2 of ISS00421 (not there yet): the catalog, then a record and a zip by name
         self::EXMENTS => [
             'list' => 'https://exments.com/api/v2/catalog',
             'file' => 'https://exments.com/api/v2/releases/',
+            'advisory_list' => 'https://exments.com/api/v2/advisories',
+            'advisory_file' => 'https://exments.com/api/v2/advisories/',
         ],
     ];
 
@@ -75,6 +79,42 @@ class MarketSource
         foreach (is_array($items) ? $items : [] as $item) {
             $name = is_array($item) ? strval($item['name'] ?? $item['file'] ?? '') : '';
             if (preg_match(static::FILE_PATTERN, $name, $m) === 1 && $m[3] === 'json') {
+                $names[] = $name;
+            }
+        }
+        sort($names, SORT_STRING);
+        return array_values(array_unique($names));
+    }
+
+    /** The name of the file of an advisory (AdvisoryVerifier): EXA-<year>-<n>.json */
+    public const ADVISORY_PATTERN = '/\AEXA-\d{4}-\d{1,6}\.json\z/';
+
+    public static function advisoryListUrl(?string $source = null): string
+    {
+        return static::SOURCES[$source ?? static::ACTIVE]['advisory_list'];
+    }
+
+    public static function advisoryFileUrl(string $fileName, ?string $source = null): ?string
+    {
+        if (preg_match(static::ADVISORY_PATTERN, $fileName) !== 1) {
+            return null;
+        }
+        return static::SOURCES[$source ?? static::ACTIVE]['advisory_file'] . rawurlencode($fileName);
+    }
+
+    /**
+     * The names of the advisories in an answer of their list (as recordNames()).
+     *
+     * @param mixed $answer
+     * @return array<int, string>
+     */
+    public static function advisoryNames($answer, ?string $source = null): array
+    {
+        $names = [];
+        $items = ($source ?? static::ACTIVE) === static::GITHUB ? $answer : ($answer['advisories'] ?? []);
+        foreach (is_array($items) ? $items : [] as $item) {
+            $name = is_array($item) ? strval($item['name'] ?? $item['file'] ?? '') : '';
+            if (preg_match(static::ADVISORY_PATTERN, $name) === 1) {
                 $names[] = $name;
             }
         }

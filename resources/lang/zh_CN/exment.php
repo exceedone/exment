@@ -7258,6 +7258,11 @@ IP 地址: :ip
         'notice_update_subject' => '插件的新版本（:name :version）',
         'notice_update' => '插件市场中有“:name”的新版本 :version（当前：:installed）。请在插件市场画面确认后更新。',
         'notice_security' => '此版本包含安全修复。',
+        'notice_advisory_subject' => '插件的重要通知（:name，:id）',
+        'notice_advisory_security' => '“:name” :installed 存在安全问题。请更新到 :fixed 或更高版本。',
+        'notice_advisory_yanked' => '“:name” :installed 是已撤回的版本。请更新到其他版本，或恢复到之前的版本。',
+        'advisory_security' => ':id：存在安全问题（:fixed 及以后已修复）',
+        'advisory_yanked' => ':id：已撤回的版本',
         'status' => [
             'not_installed' => '未安装',
             'installed' => '最新',
