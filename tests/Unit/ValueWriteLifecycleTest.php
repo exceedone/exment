@@ -34,6 +34,11 @@ class ValueWriteLifecycleTest extends UnitTestBase
         parent::setUp();
         $this->initAllTest();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        // inittest installs TestPluginValidator on this table: it refuses an integer lower than the old one, and
+        // compares the raw input '1,234' as a string. The writes tested here are not about that plugin (the change
+        // is rolled back with the transaction of the test).
+        \DB::table('plugins')->where('plugin_name', 'TestPluginValidator')->update(['active_flg' => 0]);
+        System::clearCache();
         System::clearRequestSession();
     }
 

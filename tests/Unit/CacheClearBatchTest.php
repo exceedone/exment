@@ -23,7 +23,8 @@ class CacheClearBatchTest extends UnitTestBase
         config(['exment.use_cache' => true, 'cache.default' => 'array']);
         $this->clears = 0;
         DB::listen(function ($query) {
-            if (in_array(Define::SYSTEM_KEY_CACHE_GENERATION, $query->bindings, true) && stripos($query->sql, 'update') === 0) {
+            // updateOrInsert(): an update when the generation row exists, an insert the first time (a new database)
+            if (in_array(Define::SYSTEM_KEY_CACHE_GENERATION, $query->bindings, true) && preg_match('/^(update|insert)\b/i', $query->sql)) {
                 $this->clears++;
             }
         });

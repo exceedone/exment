@@ -74,14 +74,14 @@ class StorageAutoIndexViewsTest extends FeatureTestBase
         };
 
         $list = $this->makeView($table, ViewKindType::DEFAULT);
-        DB::table('custom_view_sorts')->insert(['custom_view_id' => $list, 'view_column_type' => 0, 'view_column_target_id' => $col('sorted')->id, 'sort' => 1, 'priority' => 1]);
-        DB::table('custom_view_sorts')->insert(['custom_view_id' => $list, 'view_column_type' => 0, 'view_column_target_id' => $col('text')->id, 'sort' => 1, 'priority' => 2]);
-        DB::table('custom_view_filters')->insert(['custom_view_id' => $list, 'view_column_type' => 0, 'view_column_target_id' => $col('filtered')->id, 'view_filter_condition' => 1]);
+        DB::table('custom_view_sorts')->insert(['custom_view_id' => $list, 'view_column_type' => 0, 'view_column_table_id' => $table->id, 'view_column_target_id' => $col('sorted')->id, 'sort' => 1, 'priority' => 1]);
+        DB::table('custom_view_sorts')->insert(['custom_view_id' => $list, 'view_column_type' => 0, 'view_column_table_id' => $table->id, 'view_column_target_id' => $col('text')->id, 'sort' => 1, 'priority' => 2]);
+        DB::table('custom_view_filters')->insert(['custom_view_id' => $list, 'view_column_type' => 0, 'view_column_table_id' => $table->id, 'view_column_target_id' => $col('filtered')->id, 'view_filter_condition' => 1]);
         // a column of a list view is only displayed: not a reason for an index
-        DB::table('custom_view_columns')->insert(['suuid' => short_uuid(), 'custom_view_id' => $list, 'view_column_type' => 0, 'view_column_target_id' => $col('unused')->id, 'order' => 1, 'options' => '{}']);
+        DB::table('custom_view_columns')->insert(['suuid' => short_uuid(), 'custom_view_id' => $list, 'view_column_type' => 0, 'view_column_table_id' => $table->id, 'view_column_target_id' => $col('unused')->id, 'order' => 1, 'options' => '{}']);
         $aggregate = $this->makeView($table, ViewKindType::AGGREGATE);
-        DB::table('custom_view_columns')->insert(['suuid' => short_uuid(), 'custom_view_id' => $aggregate, 'view_column_type' => 0, 'view_column_target_id' => $col('grouped')->id, 'order' => 1, 'options' => '{}']);
-        DB::table('custom_view_summaries')->insert(['suuid' => short_uuid(), 'custom_view_id' => $aggregate, 'view_column_type' => 0, 'view_column_target_id' => $col('summed')->id, 'view_summary_condition' => SummaryCondition::SUM, 'options' => '{}']);
+        DB::table('custom_view_columns')->insert(['suuid' => short_uuid(), 'custom_view_id' => $aggregate, 'view_column_type' => 0, 'view_column_table_id' => $table->id, 'view_column_target_id' => $col('grouped')->id, 'order' => 1, 'options' => '{}']);
+        DB::table('custom_view_summaries')->insert(['suuid' => short_uuid(), 'custom_view_id' => $aggregate, 'view_column_type' => 0, 'view_column_table_id' => $table->id, 'view_column_target_id' => $col('summed')->id, 'view_summary_condition' => SummaryCondition::SUM, 'options' => '{}']);
         System::clearCache();
 
         $this->toPhysicalRead($table);
@@ -133,7 +133,7 @@ class StorageAutoIndexViewsTest extends FeatureTestBase
             return CustomColumn::getEloquent($name, CustomTable::getEloquent($table->table_name));
         };
         $list = $this->makeView($table, ViewKindType::DEFAULT);
-        DB::table('custom_view_sorts')->insert(['custom_view_id' => $list, 'view_column_type' => 0, 'view_column_target_id' => $col('sorted')->id, 'sort' => 1, 'priority' => 1]);
+        DB::table('custom_view_sorts')->insert(['custom_view_id' => $list, 'view_column_type' => 0, 'view_column_table_id' => $table->id, 'view_column_target_id' => $col('sorted')->id, 'sort' => 1, 'priority' => 1]);
         System::clearCache();
 
         $this->toPhysicalRead($table);

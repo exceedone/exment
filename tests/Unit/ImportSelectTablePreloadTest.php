@@ -33,10 +33,19 @@ class ImportSelectTablePreloadTest extends UnitTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        // what the requests of the tests before kept in memory (the metadata, the permission of a user) belongs to the process:
+        // a test run after another one must not read it
+        System::clearRequestSession();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         DB::listen(function () {
             $this->queries++;
         });
+    }
+
+    protected function tearDown(): void
+    {
+        System::clearRequestSession();
+        parent::tearDown();
     }
 
     protected function table(string $name = TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST): CustomTable
@@ -65,6 +74,16 @@ class ImportSelectTablePreloadTest extends UnitTestBase
     protected function clearModelCache(): void
     {
         $this->forgetCustomValueModels();
+    }
+
+    /**
+     * Load the metadata a preload reads (columns, select target tables, relations) into the request cache, then forget
+     * the models: the query counts of a test are the lookups of the preload, whatever tests ran before it.
+     */
+    protected function warmMetadata(CustomTable $table): void
+    {
+        ImportSelectTablePreload::preload($table, $this->rowsFor($table));
+        $this->clearModelCache();
     }
 
     /**
@@ -203,6 +222,7 @@ class ImportSelectTablePreloadTest extends UnitTestBase
         $table = $this->table();
         $row = fn($v) => ['data' => ['value.select_table' => $v], 'model' => $table->getValueModel()];
 
+        $this->warmMetadata($table);
         $this->queries = 0;
         $this->clearModelCache();
         // " 5" is trimmed by stringToArray() exactly like the rule does, so it is the plain id 5 (the only id requested here)
@@ -283,6 +303,8 @@ class ImportSelectTablePreloadTest extends UnitTestBase
         foreach ([$viewAll, $edit, $users] as $list) {
             $this->assertGreaterThan($cap + 1, count($list));
         }
+
+        $this->warmMetadata($table);
 
         // [distinct ids per target table] => [ids requested per target table]
         foreach ([

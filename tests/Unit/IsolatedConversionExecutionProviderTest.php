@@ -94,6 +94,35 @@ class IsolatedConversionExecutionProviderTest extends UnitTestBase
         }
     }
 
+    /** The host of a CI database (a docker service) passes only when it is named, by its exact name; the other guards still apply. */
+    public function testANamedHostPassesAndNothingElse(): void
+    {
+        $connection = config('database.default');
+        putenv(P::ENV_PORT);
+        $saved = getenv(P::ENV_HOSTS);
+        try {
+            config(["database.connections.$connection.host" => 'mysql']);
+            $this->assertFalse(P::guardsPass($this->app), 'a host that is not named');
+
+            putenv(P::ENV_HOSTS . '=mariadb, MySQL');
+            $this->assertTrue(P::guardsPass($this->app), 'named (case and spaces do not matter)');
+
+            config(["database.connections.$connection.host" => 'mysql.example.com']);
+            $this->assertFalse(P::guardsPass($this->app), 'a name is exact, not a prefix');
+            config(["database.connections.$connection.host" => 'mysql']);
+
+            putenv(P::ENV_HOSTS . '=,');
+            $this->assertFalse(P::guardsPass($this->app), 'an empty list names nothing');
+
+            putenv(P::ENV_HOSTS . '=mysql');
+            putenv(P::ENV_DATABASE . '=exment_database');
+            config(["database.connections.$connection.database" => 'exment_database']);
+            $this->assertFalse(P::guardsPass($this->app), 'a named host still needs a database whose name has "test"');
+        } finally {
+            putenv($saved === false ? P::ENV_HOSTS : P::ENV_HOSTS . '=' . $saved);
+        }
+    }
+
     public function testBootBindsOnlyWhenGuardsPass(): void
     {
         $this->app->instance(ConversionAvailability::class, new UnavailableConversion());

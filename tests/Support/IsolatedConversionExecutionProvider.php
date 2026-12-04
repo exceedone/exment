@@ -15,7 +15,9 @@ use Illuminate\Support\ServiceProvider;
  *  - it binds execution only when EVERY guard passes, otherwise it does nothing:
  *      1. EXMENT_TEST_ENABLE_CONVERSION=1 in the process environment;
  *      2. the application environment is `testing` (never `production`);
- *      3. the default connection's host is a loopback address (or a SQL Server LocalDB pipe host);
+ *      3. the default connection's host is a loopback address (or a SQL Server LocalDB pipe host), or is
+ *         named in EXMENT_TEST_CONVERSION_HOSTS (comma separated, exact names, empty by default): the
+ *         database of a CI job is a docker service ("mysql", "mariadb"), never a loopback address;
  *      4. the default connection's database equals EXMENT_TEST_CONVERSION_DATABASE, and that
  *         name contains "test";
  *      5. when EXMENT_TEST_CONVERSION_PORT is set, the connection's port equals it.
@@ -28,6 +30,7 @@ class IsolatedConversionExecutionProvider extends ServiceProvider
     public const ENV_ENABLE = 'EXMENT_TEST_ENABLE_CONVERSION';
     public const ENV_DATABASE = 'EXMENT_TEST_CONVERSION_DATABASE';
     public const ENV_PORT = 'EXMENT_TEST_CONVERSION_PORT';
+    public const ENV_HOSTS = 'EXMENT_TEST_CONVERSION_HOSTS';
 
     public function boot(): void
     {
@@ -56,7 +59,12 @@ class IsolatedConversionExecutionProvider extends ServiceProvider
         $host = strtolower((string)($connection['host'] ?? ''));
         // SQL Server LocalDB is reached over a local named pipe: host "(localdb)\<instance>" (this machine only)
         $isLocalDb = (bool)preg_match('/^\(localdb\)\\\\[A-Za-z0-9_#\-]+$/', $host);
-        if (!$isLocalDb && !in_array($host, ['127.0.0.1', 'localhost', '::1'], true)) {
+        $named = array_filter(array_map(function ($name) {
+            return strtolower(trim($name));
+        }, explode(',', (string)getenv(self::ENV_HOSTS))), function ($name) {
+            return $name !== '';
+        });
+        if (!$isLocalDb && !in_array($host, ['127.0.0.1', 'localhost', '::1'], true) && !in_array($host, $named, true)) {
             return false;
         }
         $expected = (string)getenv(self::ENV_DATABASE);

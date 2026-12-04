@@ -42,10 +42,44 @@ class BulkLoadPreflightTest extends FeatureTestBase
         $this->initAllTest();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         config(['exment.backup_info.mysql_dir' => env('W4_MYSQL_DIR', 'C:\\xampp\\mysql\\bin')]);
+        // the restore of a screen starts in a process of its own where PHP can start one: the queries and the rejection of the
+        // preflight would then be in that process, not in this one that watches them
+        config(['exment.backup.detach_restore' => false]);
+        if (!static::sqlServer() && !\Schema::hasTable($this->probeTable())) {
+            \Schema::createValueTable($this->probeTable());
+        }
+    }
+
+    /**
+     * The table whose data the backups of these tests hold. A restore refuses the data of a table the database does not
+     * have (or with other columns), so on MySQL and MariaDB it is a real, empty value table of the test; SQL Server has no
+     * restore (the screens refuse before anything is read).
+     */
+    private function probeTable(): string
+    {
+        return static::sqlServer() ? 'w4_no_such_table' : 'exm__w4probe';
+    }
+
+    /** The tsv of the probe table as a backup writes it: the header of its columns (not the virtual ones), and no row. */
+    private function probeTsv(): string
+    {
+        if (static::sqlServer()) {
+            return "id\n";
+        }
+        $columns = [];
+        foreach (\Schema::getColumnDefinitions($this->probeTable()) as $column) {
+            if (!boolval($column['virtual'])) {
+                $columns[] = strtolower($column['column_name']);
+            }
+        }
+        return implode("\t", $columns) . "\n";
     }
 
     protected function tearDown(): void
     {
+        if (!static::sqlServer()) {
+            \Schema::dropIfExists($this->probeTable());
+        }
         foreach ($this->zips as $zip) {
             Storage::disk(Define::DISKNAME_BACKUP_SYNC)->delete($zip);
             Storage::disk(Define::DISKNAME_ADMIN_TMP)->delete(basename($zip));
@@ -93,7 +127,9 @@ class BulkLoadPreflightTest extends FeatureTestBase
         $path = tempnam(sys_get_temp_dir(), 'w4zip');
         $zip = new \ZipArchive();
         $zip->open($path, \ZipArchive::OVERWRITE);
-        $zip->addFromString('w4_no_such_table.tsv', "id\n");
+        $zip->addFromString($this->probeTable() . '.tsv', $this->probeTsv());
+        // a restore wants the definition of the tables; one that is cut short (no end of a dump) keeps every table of the site
+        $zip->addFromString('table_definition.sql', "-- w4: no table is defined\n");
         $zip->close();
         Storage::disk(Define::DISKNAME_BACKUP_SYNC)->put('list/' . $name, file_get_contents($path));
         unlink($path);
@@ -161,7 +197,7 @@ class BulkLoadPreflightTest extends FeatureTestBase
         $this->assertSame(BulkLoadContext::OPERATION_RESTORE, $context->operation());
         $this->assertSame(['scope' => BulkLoadContext::TARGET_DATABASE, 'connection' => \DB::getDefaultConnection()], $context->target());
         $this->assertSame($file, $context->source()['file']);
-        $this->assertSame(['tables' => ['w4_no_such_table'], 'has_definition' => false], $context->backup(), 'backup metadata, apart from the target');
+        $this->assertSame(['tables' => [$this->probeTable()], 'has_definition' => true], $context->backup(), 'backup metadata, apart from the target');
     }
 
     // ----------------------------------------------------------------- restore
@@ -263,7 +299,8 @@ class BulkLoadPreflightTest extends FeatureTestBase
             $upload = tempnam(sys_get_temp_dir(), 'w4up');
             $zip = new \ZipArchive();
             $zip->open($upload, \ZipArchive::OVERWRITE);
-            $zip->addFromString('w4_no_such_table.tsv', "id\n");
+            $zip->addFromString($this->probeTable() . '.tsv', $this->probeTsv());
+            $zip->addFromString('table_definition.sql', "-- w4: no table is defined\n");
             $zip->close();
             $uploadName = 'w4_up_' . uniqid() . '.zip';
             $this->zips[] = 'list/' . $uploadName;
@@ -305,7 +342,9 @@ class BulkLoadPreflightTest extends FeatureTestBase
         $upload = tempnam(sys_get_temp_dir(), 'w4up');
         $zip = new \ZipArchive();
         $zip->open($upload, \ZipArchive::OVERWRITE);
-        $zip->addFromString('w4_no_such_table.tsv', "id\n");
+        $zip->addFromString($this->probeTable() . '.tsv', $this->probeTsv());
+        // a restore wants the definition of the tables; one that is cut short (no end of a dump) keeps every table of the site
+        $zip->addFromString('table_definition.sql', "-- w4: no table is defined\n");
         $zip->close();
         $uploadName = 'w4_up_' . uniqid() . '.zip';
         $this->zips[] = 'list/' . $uploadName;

@@ -1,0 +1,98 @@
+#!/bin/sh
+# Runs the tests of the hybrid storage that convert real tables (Feature and Unit "Storage*Test"), one
+# file per PHP process, each on a freshly initialised database. They are not transactional (they run
+# DDL, and leave their tables), so a file is never run on what an earlier file left.
+#
+# Run it from the root of the host application, on a database that may be wiped:
+#
+#   EXMENT_TEST_CONVERSION_DATABASE=exment_test sh vendor/exceedone/exment/tests/Support/run-storage-tests.sh
+#
+# EXMENT_TEST_CONVERSION_DATABASE   the database to wipe and use; its name must contain "test" (it is also the guard)
+# EXMENT_TEST_CONVERSION_HOSTS      host names to accept besides loopback (a CI database is a docker service: "mysql")
+# EXMENT_TEST_CONVERSION_PORT       optional, the port the connection must have
+# STORAGE_TEST_FILTER               only the files whose name contains this text
+# STORAGE_TEST_SKIP                 names (space separated) to leave out; default: StorageRestoreRoundTripTest
+#                                   (it runs the real backup and restore, which need the client of the same version as the server)
+# STORAGE_TEST_ALLOW_ALL_SKIPPED    files that may skip every test; default: StorageConversionHttpTest (it skips itself when the
+#                                   host binds conversion execution) and StorageLargeScaleTest (opt-in, large data)
+# EXMENT_TESTS_DIR                the folder tests of exment (default vendor/exceedone/exment/tests)
+#
+# Exit code 0 only when every file ended with its PHPUnit summary and without a failure, an error or a risky
+# test, and the guards passed. Never run two engines at the same time on one machine (the files and the
+# maintenance mode are shared).
+set -u
+
+: "${EXMENT_TEST_CONVERSION_DATABASE:?set EXMENT_TEST_CONVERSION_DATABASE to the database to wipe (its name must contain test)}"
+case "$EXMENT_TEST_CONVERSION_DATABASE" in
+    *test*) ;;
+    *) echo "::error::EXMENT_TEST_CONVERSION_DATABASE must contain 'test': $EXMENT_TEST_CONVERSION_DATABASE"; exit 2 ;;
+esac
+
+TESTS=${EXMENT_TESTS_DIR:-vendor/exceedone/exment/tests}
+FILTER=${STORAGE_TEST_FILTER:-}
+SKIP=${STORAGE_TEST_SKIP-StorageRestoreRoundTripTest}
+ALLOW_ALL_SKIPPED=${STORAGE_TEST_ALLOW_ALL_SKIPPED-StorageConversionHttpTest StorageLargeScaleTest}
+LOG=${TMPDIR:-/tmp}/storage-tests.$$
+mkdir -p "$LOG"
+
+export APP_ENV=testing
+export EXMENT_TEST_ENABLE_CONVERSION=1
+export DB_DATABASE="$EXMENT_TEST_CONVERSION_DATABASE"
+
+if ! php "$TESTS/Support/storage-guard-check.php"; then
+    echo "::error::the guards of the conversion tests do not pass: every test would skip itself"
+    exit 1
+fi
+
+failed=0
+ran=0
+for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php; do
+    [ -f "$file" ] || continue
+    name=$(basename "$file" .php)
+    case " $SKIP " in *" $name "*) echo "skip   $name (STORAGE_TEST_SKIP)"; continue ;; esac
+    if [ -n "$FILTER" ]; then
+        case "$name" in *"$FILTER"*) ;; *) continue ;; esac
+    fi
+
+    if ! php artisan db:wipe --force > "$LOG/$name.init" 2>&1 \
+        || ! CACHE_STORE=file CACHE_DRIVER=file php artisan exment:inittest --yes >> "$LOG/$name.init" 2>&1; then
+        echo "::error::the test database could not be initialised for $name"
+        tail -20 "$LOG/$name.init"
+        failed=$((failed + 1))
+        continue
+    fi
+
+    ran=$((ran + 1))
+    php -d memory_limit=3G vendor/bin/phpunit "$file" --no-progress --colors=never >"$LOG/$name.out" 2>&1
+    # PHPUnit 11 prints "OK (n tests, ...)", or "OK, but ..." / "Tests: ..." with FAILURES!, ERRORS! or warnings.
+    # A test that ends the process leaves no summary at all: that is a failure too.
+    if ! grep -qE '^(OK|Tests: [0-9]+)' "$LOG/$name.out"; then
+        echo "FAIL   $name: PHPUnit ended without its summary (a test ended the process?)"
+        tail -15 "$LOG/$name.out"
+        failed=$((failed + 1))
+    elif grep -qE '^(FAILURES!|ERRORS!)' "$LOG/$name.out" || grep -qE '^(There w(as|ere) [0-9]+ (failure|error|risky))' "$LOG/$name.out"; then
+        echo "FAIL   $name: $(grep -E '^Tests: ' "$LOG/$name.out" | tail -1)"
+        grep -E '^[0-9]+\) ' "$LOG/$name.out" | head -10
+        failed=$((failed + 1))
+    else
+        summary=$(grep -E '^(OK|Tests: )' "$LOG/$name.out" | tail -1)
+        total=$(echo "$summary" | sed -n 's/^Tests: \([0-9][0-9]*\),.*/\1/p')
+        skipped=$(echo "$summary" | sed -n 's/.*Skipped: \([0-9][0-9]*\).*/\1/p')
+        # a file whose tests all skip proves nothing (the way a failing guard looks): only the files named here may
+        if [ -n "$total" ] && [ "$total" = "$skipped" ]; then
+            case " $ALLOW_ALL_SKIPPED " in
+                *" $name "*) echo "ok     $name: every test skipped (allowed): $summary" ;;
+                *) echo "FAIL   $name: every test skipped: $summary"; failed=$((failed + 1)) ;;
+            esac
+        else
+            echo "ok     $name: $summary"
+        fi
+    fi
+done
+
+echo "files run: $ran, failed: $failed (logs: $LOG)"
+if [ "$ran" -eq 0 ]; then
+    echo "::error::no test file was run (the filter, or the folder $TESTS)"
+    exit 1
+fi
+[ "$failed" -eq 0 ]

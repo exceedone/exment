@@ -41,6 +41,10 @@ class StorageRestoreRoundTripTest extends FeatureTestBase
             $this->markTestSkipped('backup and restore need the mysql client');
         }
         config(['exment.backup_info.mysql_dir' => env('W4_MYSQL_DIR', 'C:\\xampp\\mysql\\bin')]);
+        // a restore is refused while a table is converted (by design): another test of the run may have left some
+        if (!empty(\Exceedone\Exment\Services\Storage\TableStorage::nonJsonTableIds())) {
+            $this->markTestSkipped('tables are converted in this database (left by other tests): run this test on a freshly initialised database');
+        }
     }
 
     protected function tearDown(): void

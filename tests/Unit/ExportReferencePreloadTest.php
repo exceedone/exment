@@ -38,10 +38,19 @@ class ExportReferencePreloadTest extends UnitTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        // the models kept for the request (a relation that enableParentExport() changed, and the transaction rolled back)
+        // are of the process, not of the test: a test that runs after another one read them stale
+        System::clearRequestSession();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         DB::listen(function () {
             $this->queries++;
         });
+    }
+
+    protected function tearDown(): void
+    {
+        System::clearRequestSession();
+        parent::tearDown();
     }
 
     /**
