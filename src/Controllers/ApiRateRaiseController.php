@@ -83,7 +83,7 @@ class ApiRateRaiseController extends AdminControllerBase
     public function store(Request $request)
     {
         static::onlyAdministrators();
-        $input = $request->only(['target_type', 'target_id', 'per_minute', 'hours', 'reason']);
+        $input = $request->only(['target_type', 'target_id', 'per_minute', 'hours', 'permanent', 'reason']);
         // the user or the client, from the select of its type
         $type = strval($input['target_type'] ?? '');
         $input['target_id'] = $type === ApiRateRaise::TARGET_CLIENT ? $request->get('client_id') : $request->get('user_id');

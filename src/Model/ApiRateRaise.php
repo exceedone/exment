@@ -37,6 +37,18 @@ class ApiRateRaise extends Model
         'created_user_id' => 'integer',
     ];
 
+    /**
+     * The time of a limit of its own without an end (ISS00441): the column of the time is not
+     * empty in the table, so "no end" is this far date (the table is not changed).
+     */
+    public const PERMANENT_UNTIL = '2099-12-31 23:59:59';
+
+    /** Whether it has no end (a limit of its own for the user or the client, not a raise for a while). */
+    public function isPermanent(): bool
+    {
+        return $this->expires_at->format('Y') === '2099';
+    }
+
     public function isActive(): bool
     {
         return $this->expires_at->isFuture();

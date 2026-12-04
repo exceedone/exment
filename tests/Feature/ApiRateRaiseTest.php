@@ -149,6 +149,39 @@ class ApiRateRaiseTest extends FeatureTestBase
         }
     }
 
+    public function testALimitOfItsOwnWithoutAnEnd(): void
+    {
+        $userId = $this->userId(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        // no hours: only with "no end"
+        $this->assertNotNull(ApiRateRaises::validate(['target_type' => 'user', 'target_id' => $userId, 'per_minute' => 5]));
+        $this->assertNull(ApiRateRaises::validate(['target_type' => 'user', 'target_id' => $userId, 'per_minute' => 5, 'permanent' => '1']));
+
+        $this->post(admin_url('api_rate_raises'), [
+            'target_type' => 'user', 'user_id' => $userId, 'per_minute' => 5, 'permanent' => '1', 'reason' => 'daily link',
+        ])->assertRedirect(admin_url('api_rate_raises'));
+        /** @var ApiRateRaise $raise */
+        $raise = ApiRateRaise::query()->firstOrFail();
+        $this->assertTrue($raise->isPermanent());
+        $this->assertSame(5, ApiRateRaises::perMinute(2, $userId));
+        $this->get(admin_url('api_rate_raises'))->assertOk()->assertSee(exmtrans('api_rate_raise.permanent_short'));
+
+        // a year later: still used
+        Carbon::setTestNow(Carbon::now()->addYear());
+        ApiRateRaises::forget();
+        $this->assertSame(5, ApiRateRaises::perMinute(2, $userId));
+        Carbon::setTestNow();
+
+        // the ceiling of a SaaS still caps it
+        config(['exment.api_max_rate_limit_ceiling' => 4]);
+        ApiRateRaises::forget();
+        $this->assertSame(4, ApiRateRaises::perMinute(2, $userId));
+        $this->assertNotNull(ApiRateRaises::validate(['target_type' => 'user', 'target_id' => $userId, 'per_minute' => 5, 'permanent' => '1']));
+
+        // a raise for a while is not "no end"
+        $this->assertFalse($this->raise('user', $userId, 3)->isPermanent());
+    }
+
     public function testTheRaisedLimitUntilItsTime(): void
     {
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);

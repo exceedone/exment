@@ -271,6 +271,10 @@ class ApiRateRaises
         if (isset($ceiling) && intval($perMinute) > $ceiling) {
             return strval(exmtrans('api_rate_raise.errors.ceiling', ['ceiling' => $ceiling]));
         }
+        // a limit of its own without an end (ISS00441): no hours; the ceiling of a SaaS still caps it
+        if (boolval($input['permanent'] ?? false)) {
+            return null;
+        }
         $hours = $input['hours'] ?? null;
         if (!is_numeric($hours) || intval($hours) != $hours || intval($hours) < 1 || intval($hours) > static::maxHours()) {
             return strval(exmtrans('api_rate_raise.errors.hours', ['max' => static::maxHours()]));
@@ -289,7 +293,7 @@ class ApiRateRaises
     /**
      * Make a raise (checked with validate() first).
      *
-     * @param array<string, mixed> $input target_type, target_id, per_minute, hours, reason
+     * @param array<string, mixed> $input target_type, target_id, per_minute, hours (or permanent), reason
      */
     public static function add(array $input, ?int $byUserId): ApiRateRaise
     {
@@ -297,7 +301,7 @@ class ApiRateRaises
             'target_type' => strval($input['target_type']),
             'target_id' => strval($input['target_id']),
             'per_minute' => intval($input['per_minute']),
-            'expires_at' => Carbon::now()->addHours(intval($input['hours'])),
+            'expires_at' => boolval($input['permanent'] ?? false) ? Carbon::parse(ApiRateRaise::PERMANENT_UNTIL) : Carbon::now()->addHours(intval($input['hours'])),
             'reason' => mb_substr(trim(strval($input['reason'] ?? '')), 0, 1000) ?: null,
             'created_user_id' => $byUserId,
         ]);

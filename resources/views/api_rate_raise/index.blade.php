@@ -54,9 +54,18 @@
             <div class="form-group">
                 <label class="col-sm-2 control-label" for="api-rate-raise-hours">{{ exmtrans('api_rate_raise.hours') }}</label>
                 <div class="col-sm-3">
-                    <input type="number" class="form-control" name="hours" id="api-rate-raise-hours" min="1" max="{{ $maxHours }}" required value="{{ array_get($old, 'hours', min(8, $maxHours)) }}">
+                    <input type="number" class="form-control" name="hours" id="api-rate-raise-hours" min="1" max="{{ $maxHours }}" @if(!array_get($old, 'permanent')) required @else disabled @endif value="{{ array_get($old, 'hours', min(8, $maxHours)) }}">
                 </div>
                 <div class="col-sm-5"><p class="form-control-static text-muted">{{ exmtrans('api_rate_raise.hours_help', ['max' => $maxHours]) }}</p></div>
+            </div>
+            {{-- a limit of its own without an end (ISS00441) --}}
+            <div class="form-group">
+                <div class="col-sm-offset-2 col-sm-8">
+                    <label class="checkbox-inline">
+                        <input type="checkbox" name="permanent" value="1" id="api-rate-raise-permanent" @if(array_get($old, 'permanent')) checked @endif onchange="var h=document.getElementById('api-rate-raise-hours');h.disabled=this.checked;h.required=!this.checked;"> {{ exmtrans('api_rate_raise.permanent') }}
+                    </label>
+                    <p class="help-block">{{ exmtrans('api_rate_raise.permanent_help') }}</p>
+                </div>
             </div>
             <div class="form-group">
                 <label class="col-sm-2 control-label" for="api-rate-raise-reason">{{ exmtrans('api_rate_raise.reason') }}</label>
@@ -108,7 +117,7 @@
                         {{ $targetName }}
                     </td>
                     <td>{{ $raise->per_minute }}</td>
-                    <td>{{ $local($raise->expires_at) }}</td>
+                    <td>{{ $raise->isPermanent() ? exmtrans('api_rate_raise.permanent_short') : $local($raise->expires_at) }}</td>
                     <td>
                         @if($active)
                             <span class="label label-success">{{ exmtrans('api_rate_raise.state.active') }}</span>
