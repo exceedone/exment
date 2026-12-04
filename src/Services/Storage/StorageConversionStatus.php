@@ -26,11 +26,22 @@ final class StorageConversionStatus
         $this->availability = $availability;
     }
 
-    /** @return array{available: bool, missing: array<int, string>, driver: string, installed: bool} */
+    /**
+     * Whether a queued job runs inside the request that dispatches it (QUEUE_CONNECTION=sync): the
+     * backfill and the verification dispatch their next part from the job, so on this driver the
+     * whole run would be one HTTP request (ISS00064 H-09).
+     */
+    public static function queueRunsInline(): bool
+    {
+        return strval(config('queue.default')) === 'sync';
+    }
+
+    /** @return array{available: bool, missing: array<int, string>, driver: string, installed: bool, queue_inline: bool} */
     public function execution(): array
     {
         return [
             'available' => $this->availability->isAvailable(),
+            'queue_inline' => static::queueRunsInline(),
             'missing' => $this->availability->missing(),
             'driver' => PhysicalSchemaManager::driverFamily(),
             'installed' => TableStorage::installed() && DB::connection()->getSchemaBuilder()->hasTable(StorageRunRepository::RUNS),

@@ -94,6 +94,7 @@ class StorageConversionController extends AdminControllerBase
     public function backfill(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) use ($request) {
+            $this->assertQueueWorker();
             if (TableStorage::fresh($table)->state() === StorageState::DUALWRITE) {
                 app(StorageTransitions::class)->startBackfill($table, $this->attestation($request), (int)\Exment::getUserId());
             }
@@ -106,6 +107,7 @@ class StorageConversionController extends AdminControllerBase
     public function verify(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) {
+            $this->assertQueueWorker();
             if (TableStorage::fresh($table)->state() === StorageState::BACKFILLING) {
                 app(StorageTransitions::class)->startVerification($table, (int)\Exment::getUserId());
             }
@@ -264,6 +266,20 @@ class StorageConversionController extends AdminControllerBase
             $confirmations,
             trim((string)$request->get('attest_measures'))
         );
+    }
+
+    /**
+     * The backfill and the verification go on through the queue, a part at a time. On the sync driver
+     * the job runs inside this request and dispatches the next part from inside itself: one request for
+     * the whole table, which times out on a large one. Refused before anything changes (ISS00064 H-09).
+     *
+     * @throws StorageConversionException
+     */
+    protected function assertQueueWorker(): void
+    {
+        if (StorageConversionStatus::queueRunsInline()) {
+            throw new StorageConversionException('the queue runs jobs inside the request (QUEUE_CONNECTION=sync): set a queue driver and run a worker (php artisan queue:work) for the backfill and the verification', []);
+        }
     }
 
     protected function dispatchFor(CustomTable $table, string $operation): void

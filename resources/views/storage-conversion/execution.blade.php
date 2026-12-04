@@ -15,3 +15,8 @@
 <div class="alert alert-info">{{ exmtrans('storage_conversion.not_installed') }}</div>
 @endif
 <p class="text-muted">{{ exmtrans('storage_conversion.driver') }}: {{ $execution['driver'] }}</p>
+@if(!empty($execution['queue_inline']))
+<div class="alert alert-warning">
+    <div>{{ exmtrans('storage_conversion.execution_queue_inline') }}</div>
+</div>
+@endif

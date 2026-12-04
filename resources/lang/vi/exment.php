@@ -6930,6 +6930,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'execution_unavailable' => 'Hiện chưa thể thực hiện chuyển đổi.',
         'execution_unavailable_help' => 'Màn hình này chỉ hiển thị trạng thái. Mọi thao tác đều bị từ chối cho đến khi các điều kiện sau được đáp ứng.',
         'execution_unavailable_back_help' => 'Ngoại lệ: các bước quay về JSON (hủy, rollback, dọn dẹp, xóa cột) vẫn thực hiện được ngay cả bây giờ, vì khôi phục sẽ bị từ chối khi còn bảng không ở dạng JSON.',
+        'execution_queue_inline' => 'Hàng đợi chạy job ngay trong request (QUEUE_CONNECTION=sync). Hãy đặt driver hàng đợi và chạy worker (php artisan queue:work) trước khi backfill và xác minh.',
         'missing_integration_verification' => 'Chưa hoàn tất kiểm thử tích hợp và xác minh driver',
         'missing_raw_writer_enforcement' => 'Không thể ngăn chặn về mặt kỹ thuật đối với SQL trực tiếp, plugin và tiến trình đang chạy mã cũ (chỉ có thể xác nhận bằng vận hành)',
         'missing_unresolved_query_semantics' => 'Chưa quyết định kiểm tra rỗng, collation chuỗi và ngữ nghĩa lookup / unique / contains',
