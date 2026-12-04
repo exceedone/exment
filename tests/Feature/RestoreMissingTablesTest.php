@@ -111,4 +111,56 @@ class RestoreMissingTablesTest extends FeatureTestBase
             @unlink(BackupRuns::statusPath($run->uuid));
         }
     }
+    /**
+     * The table made empty (exment:update after the restore of a backup of v6, which has no table
+     * of the runs): the history is read from the status files, not "No runs yet" (ISS03010 rc5).
+     */
+    public function testAnEmptyTableShowsTheRunsOfTheStatusFiles(): void
+    {
+        $run = new BackupRun();
+        $run->forceFill(['uuid' => '00000000-0000-4000-8000-000000000002', 'kind' => BackupRun::KIND_RESTORE, 'triggered_by' => BackupRun::TRIGGER_COMMAND, 'status' => BackupRun::STATUS_SUCCEEDED, 'progress' => 100, 'stage_done' => 0, 'stage_total' => 0, 'warnings' => 0, 'errors' => 0]);
+        BackupRuns::writeStatusFile($run);
+        \Schema::rename(BackupRun::TABLE, static::AWAY);
+        try {
+            // the table made again, empty, as exment:update makes it
+            $made = BackupRuns::start(BackupRun::KIND_BACKUP, BackupRun::TRIGGER_COMMAND);
+            BackupRun::query()->where('uuid', $made->uuid)->delete();
+            @unlink(BackupRuns::statusPath($made->uuid));
+            @unlink(BackupRuns::logFullPath($made));
+            $this->assertTrue(BackupRuns::tableReady());
+            $this->assertSame(0, BackupRun::query()->count());
+
+            $html = strval($this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->get(admin_url('backup'))->assertOk()->getContent());
+            $this->assertStringNotContainsString(strval(exmtrans('backup.run.screen.no_runs')), $html);
+            $this->assertStringContainsString($run->uuid, $html);
+            // and its page opens
+            $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->get(admin_urls('backup', 'runs', $run->uuid))->assertOk();
+        } finally {
+            @unlink(BackupRuns::statusPath($run->uuid));
+        }
+    }
+
+    /**
+     * The banner without the table points to exment:update, not migrate (ISS03010 rc5).
+     */
+    public function testTheBannerPointsToExmentUpdate(): void
+    {
+        $text = strval(exmtrans('backup.run.screen.no_table'));
+        $this->assertStringContainsString('php artisan exment:update', $text);
+        $this->assertStringNotContainsString('php artisan migrate', $text);
+    }
+
+    /**
+     * The migrations a restore ran are found from the table of the migrations (the output of
+     * migrate is not read alone: it differs between the versions of Laravel).
+     */
+    public function testTheMigrationsRunAreFoundFromTheTable(): void
+    {
+        $method = new \ReflectionMethod(\Exceedone\Exment\Services\BackupRestore\Restore::class, 'ranMigrations');
+        $method->setAccessible(true);
+        $ran = $method->invoke(null);
+        $this->assertIsArray($ran);
+        $this->assertNotEmpty($ran);
+        $this->assertContains(strval(\DB::table('migrations')->orderBy('id')->value('migration')), $ran);
+    }
 }

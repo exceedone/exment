@@ -1704,6 +1704,14 @@
             "title": "Maintenance Mode",
             "parent_name": "admin",
             "menu_target_name": "maintenance"
+        },
+        {
+            "order": "15",
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "Appearance",
+            "parent_name": "admin",
+            "menu_target_name": "appearance"
         }
     ],
     "thumbnail": "thumbnail.png"

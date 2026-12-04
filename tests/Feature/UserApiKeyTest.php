@@ -526,7 +526,7 @@ class UserApiKeyTest extends ApiTestBase
     public function testTheRateLimitOfKeysIsAlsoByAddress(): void
     {
         $this->withMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
-        $rate = intval(config('exment.api_max_rate_limit', 60));
+        $rate = \Exceedone\Exment\Services\ApiRateRaises::base();
         $statuses = [];
         for ($i = 0; $i <= $rate; $i++) {
             \Auth::forgetGuards();

@@ -424,6 +424,11 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('trash', 'TrashController@index');
             $router->post('trash/restore', 'TrashController@restore');
             $router->post('trash/delete', 'TrashController@delete');
+            // the site design (ISS03011): Appearance
+            $router->get('appearance', 'AppearanceController@index');
+            $router->post('appearance/theme', 'AppearanceController@theme');
+            $router->post('appearance/design', 'AppearanceController@design');
+            $router->get('appearance/child/{name}', 'AppearanceController@child')->where('name', '[A-Za-z0-9_-]+');
             $router->get('maintenance', 'MaintenanceController@index');
             $router->post('maintenance', 'MaintenanceController@store');
             $router->post('maintenance/start', 'MaintenanceController@start');
@@ -863,6 +868,8 @@ class RouteServiceProvider extends ServiceProvider
             'middleware'    => ['adminweb', 'admin_anonymous_simple'],
         ], function (Router $router) {
             $router->get('favicon', 'FileController@downloadFavicon');
+            // the files of the theme of the site (ISS03011): the login page uses them too
+            $router->get('theme-assets/{theme}/{path}', 'ThemeAssetController@show')->where(['theme' => '[A-Za-z0-9_-]+', 'path' => '[A-Za-z0-9_./-]+']);
             $router->get('auth/file/background', 'FileController@downloadLoginBackground');
             $router->get('auth/file/header', 'FileController@downloadLoginHeader');
         });

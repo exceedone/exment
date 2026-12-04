@@ -23,6 +23,9 @@ class Bootstrap
      */
     public function handle(Request $request, \Closure $next)
     {
+        // the theme of the site (ISS03011): its views in front of Exment's, on the screens of
+        // the site only, with the feature "site_theme"
+        \Exceedone\Exment\Services\Site\Theme::apply();
         $this->setCssJs($request, $next);
         $this->setBackButton($request);
         // phones and tablets (ISS00357, stage 4): the class of <body>
@@ -140,6 +143,16 @@ class Bootstrap
                 static::setCssJsList([
                     \Exceedone\Exment\Services\IconSet::STYLESHEET,
                 ], true, true);
+            }
+            // the colors of the theme of the site (ISS03011): its CSS variables over modern.css
+            $themeCss = \Exceedone\Exment\Services\Site\Theme::variablesCss();
+            if ($themeCss !== '') {
+                Ad::style($themeCss);
+            }
+            // its stylesheets (theme.json "css"): after modern.css (the same selectors: the later wins)
+            foreach (\Exceedone\Exment\Services\Site\Theme::cssUrls() as $themeCssUrl) {
+                // @phpstan-ignore-next-line the docblock of csslast() says null; it takes a URL
+                Ad::csslast($themeCssUrl);
             }
         }
 

@@ -34,6 +34,13 @@ class BackupController extends AdminControllerBase
     // @phpstan-ignore-next-line
     protected $restore;
 
+    /**
+     * The run of the last restore of the screen (its message and page when it ends with errors).
+     *
+     * @var BackupRun|null
+     */
+    protected $lastRestoreRun = null;
+
     public function __construct()
     {
         $this->setPageInfo(exmtrans("backup.header"), exmtrans("backup.header"), exmtrans("backup.description"), 'fa-database');
@@ -175,6 +182,11 @@ class BackupController extends AdminControllerBase
         $runs = BackupRuns::tableReady()
             ? BackupRun::query()->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get()
             : BackupRuns::runsOfStatusFiles($limit);
+        // the table made by exment:update after the restore of a backup without it (a backup of
+        // v6): empty, while the runs before are in the status files
+        if (count($runs) === 0 && BackupRuns::tableReady()) {
+            $runs = BackupRuns::runsOfStatusFiles($limit);
+        }
         $names = [];
         $rows = [];
         foreach ($runs as $run) {
@@ -303,6 +315,8 @@ class BackupController extends AdminControllerBase
         }
         /** @var BackupRun|null $run */
         $run = BackupRuns::tableReady() ? BackupRun::query()->where('uuid', $uuid)->first() : BackupRuns::fromStatusFile($uuid);
+        // a run of before the table was made (shown from its status file)
+        $run = $run ?? BackupRuns::fromStatusFile($uuid);
         if (!isset($run)) {
             abort(404);
         }
@@ -695,11 +709,10 @@ class BackupController extends AdminControllerBase
                 'redirect' => admin_url(''),
             ]);
         } else {
-            $response = [
+            $response = array_merge([
                 'result' => false,
-                'toastr' => exmtrans('backup.message.restore_file_error'),
                 'errors' => [],
-            ];
+            ], $this->restoreFailedResponse('backup.message.restore_file_error'));
         }
         return getAjaxResponse($response);
     }
@@ -757,11 +770,31 @@ class BackupController extends AdminControllerBase
                 'redirect' => admin_url(''),
             ]);
         } else {
-            return response()->json([
+            return response()->json(array_merge([
                 'result'  => false,
-                'toastr' => exmtrans("backup.message.restore_error"),
-            ]);
+            ], $this->restoreFailedResponse('backup.message.restore_error')));
         }
+    }
+
+    /**
+     * A restore that ran and ended with errors (the data restored, a later step failed): its
+     * message (e.g. the tables missing, run php artisan exment:update) and its page, not the
+     * message of a wrong file. Without a run (the file was refused before): $fallback.
+     *
+     * @return array<string, string>
+     */
+    protected function restoreFailedResponse(string $fallback): array
+    {
+        $run = $this->lastRestoreRun;
+        if (!($run instanceof BackupRun) || !$run->exists) {
+            return ['toastr' => strval(exmtrans($fallback))];
+        }
+        $run->refresh();
+        $message = trim(strval($run->message));
+        return [
+            'toastr' => esc_html($message !== '' ? $message : strval(exmtrans('backup.message.restore_ended_with_errors'))),
+            'redirect' => $this->restorePageUrl($run),
+        ];
     }
 
     /**
@@ -788,6 +821,7 @@ class BackupController extends AdminControllerBase
         // the token of its state before it starts: the restore lets the pages of the backup through
         // its maintenance only for a restore of the screen (Restore::lettingBackupPagesThrough)
         $this->stateToken = BackupRuns::issueStateToken($run);
+        $this->lastRestoreRun = $run;
         if ($detach && BackupRuns::launchRestore($run)) {
             return $run;
         }

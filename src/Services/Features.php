@@ -59,6 +59,8 @@ class Features
     public const CHATWORK_NOTIFY = 'chatwork_notify';
     public const MAIL_OAUTH = 'mail_oauth';
     public const SALES = 'sales';
+    /** The site design: the settings and the screens of every day apart, themes (ISS03011). */
+    public const SITE_THEME = 'site_theme';
 
     /** The key of the menu flag of a plugin in the setting. */
     public const PLUGIN_PREFIX = 'plugin:';
@@ -475,6 +477,17 @@ class Features
             'who' => false,
             // it was there before Feature management: on until it is turned off
             'default' => true,
+        ]);
+        // the site design (ISS03011 stage 1): the left menu split into the settings (admin) and
+        // the screens of every day (site). Off at first: the menu stays one as before
+        $core[static::SITE_THEME] = static::definition([
+            'label' => 'exment::exment.feature.features.site_theme',
+            'description' => 'exment::exment.feature.features.site_theme_help',
+            'endpoints' => ['appearance'],
+            'menu' => 'appearance',
+            'manual' => 'site_theme',
+            // the whole site: not given to some of the users
+            'who' => false,
         ]);
         // maintenance mode (Services\MaintenanceMode): the system administrators only
         $core[MaintenanceMode::FEATURE] = static::definition([

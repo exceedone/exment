@@ -1036,6 +1036,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Site theme (ISS03011)
+    |--------------------------------------------------------------------------
+    |
+    | With the feature "site_theme", the theme of the screens of the site. Not set (default): the
+    | theme chosen on Appearance decides ("standard", the look of Exment as it is, at first). Set:
+    | the server decides, and Appearance shows it read-only. A theme is a plugin of the type "theme", or a folder of
+    | site_theme_paths (name => folder with theme.json, views/ and assets/).
+    |
+    */
+    'site_theme' => env('EXMENT_SITE_THEME'),
+    'site_theme_paths' => [],
+
+    /*
+    |--------------------------------------------------------------------------
     | Disabled ip filter
     |--------------------------------------------------------------------------
     |
@@ -1789,9 +1803,15 @@ return [
     |--------------------------------------------------------------------------
     | API rate limit per minute
     |--------------------------------------------------------------------------
-    |
+    | api_max_rate_limit: the requests (points) per minute of the API. When it is set here
+    |   (.env), it is used and the system setting is not (sites set up before keep theirs).
+    |   Empty: the system setting "API rate limit (per minute)", else 60 (ApiRateRaises::base).
+    | api_max_rate_limit_setting: whether system administrators may change it on the page of
+    |   the system settings. A SaaS turns it off (a raise of one tenant reaches the shared
+    |   server); api_max_rate_limit_ceiling below also caps the value of the page.
     */
-    'api_max_rate_limit' => env('EXMENT_API_MAX_RATE_LIMIT', 60),
+    'api_max_rate_limit' => env('EXMENT_API_MAX_RATE_LIMIT'),
+    'api_max_rate_limit_setting' => env('EXMENT_API_MAX_RATE_LIMIT_SETTING', true),
 
     /*
     |--------------------------------------------------------------------------
