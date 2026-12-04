@@ -13,10 +13,13 @@ use Illuminate\Support\Facades\DB;
  * Bounded automatic indexes on the typed columns of a table reading physical (Stage B; 02 §15.18).
  *
  * Candidates (deterministic, in column order): single-valued columns whose EXISTING index setting
- * is on (`index_enabled`), whose physical type is one the current query routing reads from the
+ * is on (`index_enabled`) or that a view of the table sorts, filters or summarizes by (or groups an
+ * aggregate view by; ISS00064 H-14: a column nobody turned the search index on for is still the one a
+ * list is sorted by), whose physical type is one the current query routing reads from the
  * typed column (PhysicalQueryRouting::isRoutedType - numbers, dates, ids, yes/no; not strings,
  * which stay on the JSON shadow until D-6), and whose key fits the engine. Multi-valued columns
- * have no typed column. Nothing is derived from view usage or statistics (later stages).
+ * have no typed column. Nothing is derived from statistics (later stages); the views are read as they
+ * are defined, and the budget below still bounds how many indexes are made.
  *
  * Budget: an explicit total-index budget is REQUIRED (config exment.storage_auto_index_budget).
  * No approved limit exists (D-8 is open; column_index_enabled_count limits index-enabled columns,
@@ -64,6 +67,55 @@ class StorageAutoIndexer
     }
 
     /**
+     * The columns of the table that its views sort, filter, summarize or group by, as the views are defined:
+     * column id => the uses ('sort', 'filter', 'summary', 'group'). Read-only; no view is run.
+     *
+     * @return array<int, array<int, string>>
+     */
+    public static function columnsUsedByViews(CustomTable $table): array
+    {
+        $own = [];
+        foreach ($table->custom_columns_cache as $column) {
+            $own[(int)$column->id] = true;
+        }
+        if (empty($own)) {
+            return [];
+        }
+        $aggregate = \Exceedone\Exment\Enums\ViewKindType::AGGREGATE;
+        $schema = DB::connection()->getSchemaBuilder();
+        $used = [];
+        $sources = [
+            'custom_view_sorts' => ['sort', false],
+            'custom_view_filters' => ['filter', false],
+            'custom_view_summaries' => ['summary', false],
+            'custom_view_columns' => ['group', true], // the columns of an aggregate view are what it groups by
+        ];
+        foreach ($sources as $name => [$use, $aggregateOnly]) {
+            if (!$schema->hasTable($name)) {
+                continue;
+            }
+            $query = DB::table($name)
+                ->join('custom_views', 'custom_views.id', '=', $name . '.custom_view_id')
+                ->where('custom_views.custom_table_id', $table->id)
+                ->where($name . '.view_column_type', 0)
+                ->whereIn($name . '.view_column_target_id', array_keys($own));
+            if ($schema->hasColumn('custom_views', 'deleted_at')) {
+                $query->whereNull('custom_views.deleted_at');
+            }
+            if ($schema->hasColumn($name, 'deleted_at')) {
+                $query->whereNull($name . '.deleted_at');
+            }
+            if ($aggregateOnly) {
+                $query->where('custom_views.view_kind_type', $aggregate);
+            }
+            foreach ($query->distinct()->pluck($name . '.view_column_target_id') as $id) {
+                $used[(int)$id][] = $use;
+            }
+        }
+        return $used;
+    }
+
+    /**
      * Read-only plan of the table's automatic indexes.
      *
      * @return array<string, mixed>
@@ -95,11 +147,13 @@ class StorageAutoIndexer
         }
 
         $candidates = [];
+        $usedByViews = static::columnsUsedByViews($table);
         foreach ($table->custom_columns_cache as $column) {
             $type = PhysicalColumnType::of($column);
-            $entry = ['column' => (string)$column->column_name, 'staging_column' => null, 'index_name' => null, 'status' => null];
-            if (!$column->index_enabled) {
-                continue; // only columns whose existing index setting is on
+            $entry = ['column' => (string)$column->column_name, 'staging_column' => null, 'index_name' => null, 'status' => null,
+                'source' => $column->index_enabled ? 'setting' : 'view', 'used_by' => $usedByViews[(int)$column->id] ?? []];
+            if (!$column->index_enabled && !isset($usedByViews[(int)$column->id])) {
+                continue; // the index setting is on, or a view of the table uses the column
             }
             if ($type === null) {
                 $entry['status'] = 'excluded_multivalue_or_unsupported';
