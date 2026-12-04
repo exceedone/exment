@@ -641,13 +641,61 @@ class System extends ModelBase
      */
     public static function clearCacheAfterCommit(?string $connection = null): void
     {
+        // inside withDeferredCacheClear(): once at its end
+        if (static::$cacheClearDeferred > 0) {
+            static::$cacheClearPending = true;
+            return;
+        }
         try {
-            \DB::connection($connection)->afterCommit(function () {
+            // Every save of a row asks for it, and a transaction that saves a hundred organizations (an import,
+            // a directory sync) cleared the whole cache a hundred times at its commit. The callbacks of one
+            // commit run one after the other: the first clears, the others see that a clear of this connection
+            // was made since they were asked for and skip (ISS00064 H-17). A callback of a rolled back
+            // transaction never runs, so it never makes the others skip.
+            $name = (string)($connection ?? '');
+            $epoch = static::$cacheClearEpoch[$name] ?? 0;
+            \DB::connection($connection)->afterCommit(function () use ($name, $epoch) {
+                if ((static::$cacheClearEpoch[$name] ?? 0) !== $epoch) {
+                    return;
+                }
+                static::$cacheClearEpoch[$name] = $epoch + 1;
                 static::clearCache();
             });
         } catch (\Throwable $ex) {
             // a connection without a transactions manager (none is set outside the framework)
             static::clearCache();
+        }
+    }
+
+    /** @var int how many withDeferredCacheClear() blocks are open */
+    protected static $cacheClearDeferred = 0;
+
+    /** @var bool a clear was asked for inside the open block */
+    protected static $cacheClearPending = false;
+
+    /** @var array<string, int> per connection: the clears that callbacks of clearCacheAfterCommit() made */
+    protected static $cacheClearEpoch = [];
+
+    /**
+     * Run a bulk job (a directory or single sign-on sync, an import) that saves many rows whose saving asks
+     * for the cache to be cleared, and clear it once when the job is over, whatever the number of rows.
+     * The cache is not cleared while the job runs: a request that reads it in between sees the data of
+     * before the job. Nests; clears at the end of the outermost block, also when the job throws.
+     *
+     * @param callable $job
+     * @return mixed what the job returns
+     */
+    public static function withDeferredCacheClear(callable $job)
+    {
+        static::$cacheClearDeferred++;
+        try {
+            return $job();
+        } finally {
+            static::$cacheClearDeferred--;
+            if (static::$cacheClearDeferred === 0 && static::$cacheClearPending) {
+                static::$cacheClearPending = false;
+                static::clearCache();
+            }
         }
     }
 
