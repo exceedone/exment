@@ -7701,6 +7701,8 @@ ${document_summary}
         'batch_help' => '较多时分几晚处理。',
         'trash_days' => '回收站保留天数',
         'trash_days_help' => '超过此天数后连同文件彻底删除。在此之前可以恢复。',
+        'ia_days' => '转到更便宜的 S3 存储的天数',
+        'ia_days_help' => '创建后超过此天数的旧版本（128 KB 以上）转到 S3 的 STANDARD_IA（低频访问）。0 表示不转移；推荐 90 天。仍可照常打开，但每次打开会产生少量费用。',
         'confirm_needed' => '使用此设置将删除 :count 个版本。请确认数量并勾选后再保存。',
         'confirm_check' => '我已确认将删除 :count 个版本（约 :size）',
         'preview' => '预览（试运行）',

@@ -20,6 +20,7 @@ namespace Exceedone\Exment\Model;
  * @property \Carbon\Carbon|null $created_at
  * @property bool $keep never removed by the thinning of the versions (ISS02982)
  * @property \Carbon\Carbon|string|null $trashed_at put in the trash by the thinning (ISS02982)
+ * @property string|null $storage_class the storage class it was moved to on S3 (ISS02982)
  * @property FileNode|null $node
  */
 class FileNodeVersion extends ModelBase

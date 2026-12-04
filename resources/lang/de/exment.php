@@ -7701,6 +7701,8 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'batch_help' => 'Bei vielen Versionen über mehrere Nächte verteilt.',
         'trash_days' => 'Tage im Papierkorb',
         'trash_days_help' => 'Danach werden die Versionen mit ihren Dateien endgültig gelöscht. Bis dahin können sie zurückgeholt werden.',
+        'ia_days' => 'Tage bis zur günstigeren S3-Klasse',
+        'ia_days_help' => 'Ältere Versionen (ab 128 KB), die vor so vielen Tagen erstellt wurden, kommen in STANDARD_IA (seltener Zugriff) auf S3. 0 verschiebt nichts; 90 Tage werden empfohlen. Sie lassen sich weiter öffnen, mit kleinen Kosten bei jedem Abruf.',
         'confirm_needed' => 'Mit dieser Richtlinie werden :count Versionen entfernt. Prüfen Sie die Zahl und bestätigen Sie vor dem Speichern.',
         'confirm_check' => 'Ich habe geprüft, dass :count Versionen (etwa :size) entfernt werden',
         'preview' => 'Vorschau (Probelauf)',

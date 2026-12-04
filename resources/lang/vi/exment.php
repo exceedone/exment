@@ -7701,6 +7701,8 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'batch_help' => 'Nếu nhiều sẽ chia ra vài đêm.',
         'trash_days' => 'Số ngày trong thùng rác',
         'trash_days_help' => 'Sau số ngày này, phiên bản bị xóa hẳn cùng tệp. Trước đó có thể khôi phục.',
+        'ia_days' => 'Số ngày trước khi chuyển sang lớp S3 rẻ hơn',
+        'ia_days_help' => 'Các phiên bản cũ (từ 128 KB) tạo cách đây số ngày này sẽ chuyển sang STANDARD_IA (truy cập không thường xuyên) trên S3. 0 thì không chuyển; khuyên dùng 90 ngày. Vẫn mở được như trước, mỗi lần mở tốn một ít phí.',
         'confirm_needed' => 'Với cài đặt này, :count phiên bản sẽ bị xóa. Hãy kiểm tra số lượng và đánh dấu xác nhận trước khi lưu.',
         'confirm_check' => 'Tôi đã kiểm tra rằng :count phiên bản (khoảng :size) sẽ bị xóa',
         'preview' => 'Xem trước (chạy thử)',

@@ -7730,6 +7730,8 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'batch_help' => 'When there are many, they go over several nights.',
         'trash_days' => 'Days in the trash',
         'trash_days_help' => 'After these days the versions are deleted for good with their files. Until then they can be brought back.',
+        'ia_days' => 'Days before a cheaper S3 class',
+        'ia_days_help' => 'Older versions (128 KB or more) made this many days ago go to STANDARD_IA (infrequent access) on S3. 0 moves none; 90 days is recommended. They still open as before, with a small charge each time.',
         'confirm_needed' => 'With this policy :count versions will be removed. Check the number and confirm before saving.',
         'confirm_check' => 'I checked that :count versions (about :size) will be removed',
         'preview' => 'Preview (dry run)',
