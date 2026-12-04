@@ -16,7 +16,7 @@ class TypedIndexColumnsTest extends FeatureTestBase
 {
     protected const TABLE = 'all_columns_table_fortest';
 
-    /** @var array<int, CustomColumn> */
+    /** @var array<int, array{0: CustomColumn, 1: bool}> the columns changed, with their index before */
     protected array $made = [];
 
     protected function setUp(): void
@@ -30,11 +30,16 @@ class TypedIndexColumnsTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
-        foreach ($this->made as $column) {
+        // back as they were (an index of before made again as text)
+        config(['exment.typed_index_columns' => false]);
+        foreach ($this->made as [$column, $before]) {
             $column->setOption('index_enabled', false);
             $column->save();
+            if ($before) {
+                $column->setOption('index_enabled', true);
+                $column->save();
+            }
         }
-        config(['exment.typed_index_columns' => false]);
         parent::tearDown();
     }
 
@@ -50,10 +55,15 @@ class TypedIndexColumnsTest extends FeatureTestBase
         $this->assertNotNull($table);
         $column = CustomColumn::getEloquent($name, $table);
         $this->assertNotNull($column);
-        $this->assertFalse(boolval($column->index_enabled), $name . ' has no index before the test');
+        $before = boolval($column->index_enabled);
+        if ($before) {
+            // made again with the setting of the test
+            $column->setOption('index_enabled', false);
+            $column->save();
+        }
         $column->setOption('index_enabled', true);
         $column->save();
-        $this->made[] = $column;
+        $this->made[] = [$column, $before];
         return $column;
     }
 
