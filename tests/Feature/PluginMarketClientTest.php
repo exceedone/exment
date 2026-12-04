@@ -93,7 +93,6 @@ class PluginMarketClientTest extends FeatureTestBase
 
         // another zip under the same name: refused, nothing left
         $this->files['MarketSample-1.2.0.zip'] = $this->zip('MarketSample', '1.2.0', 'changed');
-        $this->fakeMarket();
         $before = glob(sys_get_temp_dir() . '/exment-market-*') ?: [];
         try {
             MarketClient::download($record, '7.4.0');
@@ -165,18 +164,27 @@ class PluginMarketClientTest extends FeatureTestBase
         return $content;
     }
 
-    /** The place of the market answers with $files (a list as GitHub gives it). */
+    /**
+     * The place of the market answers with $files (a list as GitHub gives it), read at each
+     * request: a test may change a file after.
+     */
     protected function fakeMarket(): void
     {
-        $list = [['name' => '.gitkeep']];
-        foreach (array_keys($this->files) as $file) {
-            $list[] = ['name' => $file, 'type' => 'file'];
-        }
-        $answers = [MarketSource::listUrl() => Http::response(strval(json_encode($list)), 200)];
-        foreach ($this->files as $file => $content) {
-            $answers[strval(MarketSource::fileUrl($file))] = Http::response($content, 200);
-        }
-        $answers['*'] = Http::response('', 404);
-        Http::fake($answers);
+        Http::fake(function ($request) {
+            $url = $request->url();
+            if ($url === MarketSource::listUrl()) {
+                $list = [['name' => '.gitkeep']];
+                foreach (array_keys($this->files) as $file) {
+                    $list[] = ['name' => $file, 'type' => 'file'];
+                }
+                return Http::response(strval(json_encode($list)), 200);
+            }
+            foreach ($this->files as $file => $content) {
+                if ($url === MarketSource::fileUrl($file)) {
+                    return Http::response($content, 200);
+                }
+            }
+            return Http::response('', 404);
+        });
     }
 }
