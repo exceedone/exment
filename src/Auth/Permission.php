@@ -334,6 +334,7 @@ class Permission
             case "sync":
             case "guests":
             case "account_inactivity":
+            case "version_thinning":
             case "log_alerts":
             case "log_integrity":
             case "country_filter":
