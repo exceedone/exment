@@ -115,6 +115,40 @@ class ApiRateRaiseTest extends FeatureTestBase
         return $max;
     }
 
+    public function testTheRefusedAreCountedAndShown(): void
+    {
+        \Exceedone\Exment\Services\ApiThrottleRecords::forget();
+        try {
+            $userId = $this->userId(TestDefine::TESTDATA_USER_LOGINID_USER1);
+            $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+            $this->assertSame(2, $this->passed(5));
+            $this->get(static::ROUTE)->assertStatus(429);
+            $rows = \Exceedone\Exment\Services\ApiThrottleRecords::summary();
+            $this->assertCount(1, $rows);
+            $this->assertSame('user', $rows[0]['type']);
+            $this->assertSame($userId, $rows[0]['user_id']);
+            $this->assertSame(2, $rows[0]['count'], 'each refused call');
+
+            // the hours add up; the most first; nobody signed in and the whole site have their own rows
+            \Exceedone\Exment\Services\ApiThrottleRecords::record('anonymous', null, time() - 3600);
+            \Exceedone\Exment\Services\ApiThrottleRecords::record('anonymous', null);
+            \Exceedone\Exment\Services\ApiThrottleRecords::record('anonymous', null);
+            \Exceedone\Exment\Services\ApiThrottleRecords::record('site', null, time() - 25 * 3600);
+            $rows = \Exceedone\Exment\Services\ApiThrottleRecords::summary();
+            $this->assertSame(['anonymous', 'user'], array_column($rows, 'type'), 'older than a day: not counted');
+            $this->assertSame(3, $rows[0]['count']);
+
+            // on the page of the raises, the user by name
+            $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+            $page = $this->get(admin_url('api_rate_raises'))->assertOk();
+            $page->assertSee('api-rate-throttled-table', false);
+            $page->assertSee(exmtrans('api_rate_raise.throttled.types.anonymous'));
+            $page->assertSee(e(strval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user->getLabel())), false);
+        } finally {
+            \Exceedone\Exment\Services\ApiThrottleRecords::forget();
+        }
+    }
+
     public function testTheRaisedLimitUntilItsTime(): void
     {
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);

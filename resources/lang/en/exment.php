@@ -5794,6 +5794,17 @@ If it was not you, change your password and tell the administrators.",
             'active' => 'In use',
             'expired' => 'Expired',
         ],
+        'throttled' => [
+            'header' => 'Who reached the limit in the last 24 hours',
+            'help' => 'The calls of the API refused for going over the limit (429). Use it to decide on a raise. The counts are kept in the cache only: clearing the cache empties them.',
+            'empty' => 'Nobody reached the limit in the last 24 hours.',
+            'count' => 'Refused',
+            'last' => 'Last time (by the hour)',
+            'types' => [
+                'anonymous' => 'Calls without signing in',
+                'site' => 'The limit of the whole site',
+            ],
+        ],
         'confirm_delete' => 'Delete this raise? The usual limit applies again at once.',
         'errors' => [
             'target' => 'Choose the user or the API client.',

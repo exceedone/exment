@@ -135,3 +135,43 @@
         @endif
     </div>
 </div>
+
+{{-- who reached a limit in the last 24 hours (ISS00441, counted in the cache) --}}
+<div class="box box-default" id="api-rate-throttled">
+    <div class="box-header with-border">
+        <h3 class="box-title">{{ exmtrans('api_rate_raise.throttled.header') }}</h3>
+    </div>
+    <div class="box-body">
+        <p class="text-muted">{{ exmtrans('api_rate_raise.throttled.help') }}</p>
+        @if(count($throttled ?? []) === 0)
+            <p>{{ exmtrans('api_rate_raise.throttled.empty') }}</p>
+        @else
+        <div class="table-responsive">
+        <table class="table table-hover api-rate-throttled-table">
+            <thead>
+                <tr>
+                    <th>{{ exmtrans('api_rate_raise.column.target') }}</th>
+                    <th>{{ exmtrans('api_rate_raise.throttled.count') }}</th>
+                    <th>{{ exmtrans('api_rate_raise.throttled.last') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach($throttled as $row)
+                <tr>
+                    <td>
+                        @if($row['type'] === 'user')
+                            {{ $users[strval($row['user_id'])] ?? $row['user_id'] }}
+                        @else
+                            {{ exmtrans('api_rate_raise.throttled.types.' . $row['type']) }}
+                        @endif
+                    </td>
+                    <td>{{ $row['count'] }}</td>
+                    <td>{{ $local(\Carbon\Carbon::createFromTimestamp($row['last'])) }}</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+        </div>
+        @endif
+    </div>
+</div>

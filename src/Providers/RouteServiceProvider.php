@@ -32,8 +32,16 @@ class RouteServiceProvider extends ServiceProvider
             // a write may have a limit of its own, counted apart (ISS00441)
             [$rate_limit, $kind] = ApiRateRaises::baseFor($request);
             // too many: the answer as before, and an MCP call is kept in the MCP log (ISS02915)
-            $tooMany = function (?int $userId) {
-                return function (Request $request, array $headers) use ($userId) {
+            // counted by whom for the page of the raises (ISS00441, in the cache)
+            $tooMany = function (?int $userId, string $who = \Exceedone\Exment\Services\ApiThrottleRecords::USER) {
+                return function (Request $request, array $headers) use ($userId, $who) {
+                    // a user API key: its user (read only when refused)
+                    $bearer = $request->bearerToken();
+                    if ($who === \Exceedone\Exment\Services\ApiThrottleRecords::USER && !isset($userId) && \Exceedone\Exment\Services\UserApiKeys::looksLikeKey($bearer)) {
+                        $found = \Exceedone\Exment\Model\UserApiKey::where('key_hash', \Exceedone\Exment\Services\UserApiKeys::hash((string)$bearer))->value('user_id');
+                        $userId = isset($found) ? intval($found) : null;
+                    }
+                    \Exceedone\Exment\Services\ApiThrottleRecords::record(isset($userId) || $who !== \Exceedone\Exment\Services\ApiThrottleRecords::USER ? $who : \Exceedone\Exment\Services\ApiThrottleRecords::ANONYMOUS, $userId);
                     return \Exceedone\Exment\Services\LogManagement\McpLogs::throttled($request, $userId, $headers);
                 };
             };
@@ -42,7 +50,7 @@ class RouteServiceProvider extends ServiceProvider
             $site = [];
             $siteLimit = ApiRateRaises::siteLimit();
             if (!is_null($siteLimit)) {
-                $site[] = Limit::perMinute($siteLimit)->by('api-site:' . \Exceedone\Exment\Services\UserApiKeys::siteHash())->response($tooMany(null));
+                $site[] = Limit::perMinute($siteLimit)->by('api-site:' . \Exceedone\Exment\Services\UserApiKeys::siteHash())->response($tooMany(null, \Exceedone\Exment\Services\ApiThrottleRecords::SITE));
             }
             // an API key of a user: not through the OAuth guard (Passport empties the Authorization
             // header of a bearer that is not its token, and the key would never sign in after it)

@@ -5768,6 +5768,17 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'active' => 'En uso',
             'expired' => 'Vencido',
         ],
+        'throttled' => [
+            'header' => 'Quién alcanzó el límite en las últimas 24 horas',
+            'help' => 'Las llamadas a la API rechazadas por superar el límite (429). Úselo para decidir un aumento. Los recuentos solo se guardan en la caché: al vaciarla vuelven a 0.',
+            'empty' => 'Nadie alcanzó el límite en las últimas 24 horas.',
+            'count' => 'Rechazadas',
+            'last' => 'Última vez (por hora)',
+            'types' => [
+                'anonymous' => 'Llamadas sin iniciar sesión',
+                'site' => 'El límite de todo el sitio',
+            ],
+        ],
         'confirm_delete' => '¿Eliminar este aumento? El límite normal vuelve enseguida.',
         'errors' => [
             'target' => 'Elija el usuario o el cliente de la API.',

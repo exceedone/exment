@@ -5768,6 +5768,17 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'active' => 'Aktiv',
             'expired' => 'Abgelaufen',
         ],
+        'throttled' => [
+            'header' => 'Wer in den letzten 24 Stunden das Limit erreicht hat',
+            'help' => 'Die Aufrufe der API, die wegen Überschreitung des Limits abgelehnt wurden (429). Als Hilfe für die Entscheidung über eine Erhöhung. Die Zahlen liegen nur im Cache: Leeren des Caches setzt sie auf 0.',
+            'empty' => 'Niemand hat in den letzten 24 Stunden das Limit erreicht.',
+            'count' => 'Abgelehnt',
+            'last' => 'Zuletzt (stundenweise)',
+            'types' => [
+                'anonymous' => 'Aufrufe ohne Anmeldung',
+                'site' => 'Das Limit der ganzen Site',
+            ],
+        ],
         'confirm_delete' => 'Diese Erhöhung löschen? Das normale Limit gilt sofort wieder.',
         'errors' => [
             'target' => 'Wählen Sie den Benutzer oder den API-Client.',

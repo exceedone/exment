@@ -5768,6 +5768,17 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'active' => 'Đang dùng',
             'expired' => 'Hết hạn',
         ],
+        'throttled' => [
+            'header' => 'Đối tượng đã chạm giới hạn trong 24 giờ qua',
+            'help' => 'Số lần gọi API bị từ chối vì vượt giới hạn (429). Hãy dùng để quyết định việc nâng giới hạn. Số đếm chỉ được giữ trong cache: xóa cache thì về 0.',
+            'empty' => 'Không có đối tượng nào chạm giới hạn trong 24 giờ qua.',
+            'count' => 'Số lần bị từ chối',
+            'last' => 'Lần cuối (theo giờ)',
+            'types' => [
+                'anonymous' => 'Các lần gọi không đăng nhập',
+                'site' => 'Giới hạn của toàn site',
+            ],
+        ],
         'confirm_delete' => 'Xóa mức nâng này? Giới hạn cũ sẽ áp dụng ngay.',
         'errors' => [
             'target' => 'Hãy chọn người dùng hoặc API client.',

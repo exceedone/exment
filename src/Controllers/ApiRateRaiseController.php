@@ -50,8 +50,16 @@ class ApiRateRaiseController extends AdminControllerBase
             $users[strval($user->id)] = strval($user->getLabel());
         }
 
+        // who reached a limit in the last 24 hours (ISS00441)
+        $throttled = \Exceedone\Exment\Services\ApiThrottleRecords::summary();
+        $throttledIds = collect($throttled)->pluck('user_id')->filter()->diff(array_map('intval', array_keys($users)))->all();
+        foreach (getModelName(SystemTableName::USER)::query()->whereKey($throttledIds)->get() as $user) {
+            $users[strval($user->id)] = strval($user->getLabel());
+        }
+
         $content->row(view('exment::api_rate_raise.index', [
             'raises' => $raises,
+            'throttled' => $throttled,
             'users' => $users,
             'clients' => $clients,
             'base' => ApiRateRaises::base(),
