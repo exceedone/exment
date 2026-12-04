@@ -64,10 +64,55 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
         // ALTER TABLE
         $as_value = "json_unquote(json_extract({$this->wrap('value')},'$.\"{$json_column_name}\"'))";
 
+        // ISS00064 (C, a trial for 7.4, off by default): the index column of a number, a date or a
+        // time with its type, so that a sort and a range read the index in the order of the values
+        // (as text, "10" comes before "9" and a range cannot use the index)
+        $typed = static::typedIndexColumn($custom_column);
+        if (!is_null($typed)) {
+            [$type, $cast] = $typed;
+            $as_value = "cast(nullif({$as_value}, '') as {$cast})";
+            return [
+                "alter table {$db_table_name} add {$db_column_name} {$type} generated always as ({$as_value}) virtual",
+                "alter table {$db_table_name} add index {$index_name}({$db_column_name})",
+            ];
+        }
+
         return [
             "alter table {$db_table_name} add {$db_column_name} nvarchar(768) generated always as ({$as_value}) virtual",
             "alter table {$db_table_name} add index {$index_name}({$db_column_name})",
         ];
+    }
+
+    /**
+     * The type of the index column of a custom column and its cast, when typed index columns are
+     * used (config exment.typed_index_columns, ISS00064): [column type, cast], or null (as text).
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public static function typedIndexColumn(CustomColumn $custom_column): ?array
+    {
+        if (!boolval(config('exment.typed_index_columns', false))) {
+            return null;
+        }
+        $item = $custom_column->column_item;
+        if (is_null($item) || !method_exists($item, 'getTypedIndexCast')) {
+            return null;
+        }
+        $type = $item->getTypedIndexCast();
+        switch ($type) {
+            case \Exceedone\Exment\Enums\DatabaseDataType::TYPE_INTEGER:
+                return ['bigint', 'signed'];
+            case \Exceedone\Exment\Enums\DatabaseDataType::TYPE_DECIMAL:
+                $digit = max(0, min(10, intval(array_get($custom_column, 'options.decimal_digit', 10))));
+                return ["decimal(38,{$digit})", "decimal(38,{$digit})"];
+            case \Exceedone\Exment\Enums\DatabaseDataType::TYPE_DATE:
+                return ['date', 'date'];
+            case \Exceedone\Exment\Enums\DatabaseDataType::TYPE_DATETIME:
+                return ['datetime', 'datetime'];
+            case \Exceedone\Exment\Enums\DatabaseDataType::TYPE_TIME:
+                return ['time', 'time'];
+        }
+        return null;
     }
 
     // @phpstan-ignore-next-line

@@ -570,6 +570,31 @@ trait ItemTrait
      * Ex1. If use cast type: CAST(`exm__3914ac5180d7dc43fcbb.column_sfbhiuewfb` AS signed)
      * Ex2. If not use cast type: `exm__3914ac5180d7dc43fcbb.column_sfbhiuewfb`
      */
+    /**
+     * Whether this item's index column is typed (ISS00064, config exment.typed_index_columns, MySQL
+     * and MariaDB): read from the database, so a column made as text before stays cast.
+     */
+    protected function isTypedIndexColumn(): bool
+    {
+        if (!boolval(config('exment.typed_index_columns', false)) || !$this->indexEnabled() || !isset($this->custom_column)) {
+            return false;
+        }
+        if (!in_array(\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return false;
+        }
+        $table = getDBTableName($this->custom_column->custom_table_cache);
+        $column = $this->index();
+        // once a request (the cache of the request is emptied with the settings)
+        $type = \Exceedone\Exment\Model\System::requestSession('typed_index_column:' . $table . ':' . $column, function () use ($table, $column) {
+            try {
+                return strtolower(strval(\DB::selectOne('select DATA_TYPE as t from information_schema.COLUMNS where TABLE_SCHEMA = database() and TABLE_NAME = ? and COLUMN_NAME = ?', [$table, $column])?->t ?? ''));
+            } catch (\Throwable $e) {
+                return '';
+            }
+        });
+        return in_array($type, ['bigint', 'decimal', 'date', 'datetime', 'time'], true);
+    }
+
     protected function getCastColumn(?string $column_name = null, bool $wrap = true, bool $appendDatabaseTable = true): string
     {
         $cast = $this->getCastName();
@@ -588,6 +613,10 @@ trait ItemTrait
         }
 
         if (!isset($cast)) {
+            return $column_name;
+        }
+        // the index column already has the type (ISS00064, typed index columns)
+        if ($this->isTypedIndexColumn()) {
             return $column_name;
         }
 

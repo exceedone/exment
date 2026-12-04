@@ -1801,6 +1801,16 @@ return [
     
     /*
     |--------------------------------------------------------------------------
+    | Typed index columns (ISS00064, a trial for 7.4: off)
+    |--------------------------------------------------------------------------
+    | true: on MySQL / MariaDB, the index column of a number, a date, a time is made with its type
+    | (bigint, decimal, date, datetime, time), not as text. Only for an index made after it is
+    | turned on; an index made before stays text (turn the index off and on to make it again).
+    */
+    'typed_index_columns' => env('EXMENT_TYPED_INDEX_COLUMNS', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | API rate limit per minute
     |--------------------------------------------------------------------------
     | api_max_rate_limit: the requests (points) per minute of the API. When it is set here
