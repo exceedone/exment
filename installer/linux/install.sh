@@ -1571,7 +1571,8 @@ step_firewall() {
         run firewall-cmd --reload
         opened=1
     fi
-    if have ufw && ufw status 2>/dev/null | head -n 1 | grep -q 'Status: active'; then
+    # no pipe into grep -q: with pipefail, grep stopping first could fail the pipe (SC2337)
+    if have ufw && [[ "$(ufw status 2>/dev/null | head -n 1)" == *'Status: active'* ]]; then
         run ufw allow 80/tcp
         if [ -n "$DOMAIN" ]; then
             run ufw allow 443/tcp
