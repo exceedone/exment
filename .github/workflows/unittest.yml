@@ -33,6 +33,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # "default": the PHP of docker-exment's .env. An axis of its own, so that the jobs of 8.4 and
+        # 8.5 below are jobs of their own (an "include" whose keys match a job of the matrix is
+        # merged into that job instead)
+        php: ["default"]
         # a pull request to master is most often the copy of one to 7.2, which runs both
         # databases: master runs MySQL only (fewer jobs waiting for a runner)
         db: ${{ github.base_ref == 'master' && fromJSON('["mysql"]') || fromJSON('["mysql", "mariadb"]') }}
@@ -104,7 +108,7 @@ jobs:
       - name: The PHP version of docker-exment
         id: php
         run: |
-          if [ -n "${{ matrix.php }}" ]; then
+          if [ -n "${{ matrix.php }}" ] && [ "${{ matrix.php }}" != "default" ]; then
             sed -i -E 's/^EXMENT_DOCKER_PHP_VERSION=.*/EXMENT_DOCKER_PHP_VERSION=${{ matrix.php }}/' docker-exment/.env
           fi
           echo "version=$(grep -E '^EXMENT_DOCKER_PHP_VERSION=' docker-exment/.env | cut -d= -f2)" >> "$GITHUB_OUTPUT"
