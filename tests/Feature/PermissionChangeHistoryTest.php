@@ -52,8 +52,14 @@ class PermissionChangeHistoryTest extends FeatureTestBase
         return $user;
     }
 
+    /** @var int the last record of the changes before the test */
+    protected $logsBefore = 0;
+
     protected function group(): RoleGroup
     {
+        // the records kept before (a test machine keeps those of groups deleted before, whose id
+        // the new group may have again) are not this group's
+        $this->logsBefore = intval(PermissionChangeLog::query()->max('id'));
         $group = RoleGroup::create(['role_group_name' => 'permission_history_test', 'role_group_view_name' => 'permission history test']);
         System::clearCache();
         return $group;
@@ -66,7 +72,7 @@ class PermissionChangeHistoryTest extends FeatureTestBase
      */
     protected function changes(RoleGroup $group): array
     {
-        return PermissionChangeLog::query()->where('role_group_id', $group->id)->orderBy('id')->get()->map(function ($log) {
+        return PermissionChangeLog::query()->where('role_group_id', $group->id)->where('id', '>', $this->logsBefore)->orderBy('id')->get()->map(function ($log) {
             return implode(' ', array_filter([$log->change, $log->kind, $log->role_type, $log->target_type, $log->target_id, $log->permission], function ($value) {
                 return $value !== null && $value !== '';
             }));
@@ -100,7 +106,7 @@ class PermissionChangeHistoryTest extends FeatureTestBase
             'removed permission 1 ' . $table->id . ' custom_value_view',
         ], array_slice($this->changes($group), 2));
 
-        $log = PermissionChangeLog::query()->where('role_group_id', $group->id)->firstOrFail();
+        $log = PermissionChangeLog::query()->where('role_group_id', $group->id)->where('id', '>', $this->logsBefore)->orderBy('id')->firstOrFail();
         $this->assertSame(intval($this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->base_user_id), $log->changed_user_id);
         $this->assertSame('permission history test', $log->role_group_name);
     }
@@ -116,7 +122,7 @@ class PermissionChangeHistoryTest extends FeatureTestBase
             'role_group_item' => ['user_' . $user1->base_user_id, 'user_' . $user2->base_user_id],
         ])->assertRedirect();
         $this->assertSame(['added member user ' . $user1->base_user_id, 'added member user ' . $user2->base_user_id], $this->changes($group));
-        $this->assertSame(PermissionChanges::SOURCE_PAGE, PermissionChangeLog::query()->where('role_group_id', $group->id)->value('source'));
+        $this->assertSame(PermissionChanges::SOURCE_PAGE, PermissionChangeLog::query()->where('role_group_id', $group->id)->where('id', '>', $this->logsBefore)->orderBy('id')->value('source'));
 
         $this->put(admin_urls('role_group', $group->id) . '?form_type=2', [
             'role_group_item' => ['user_' . $user2->base_user_id],
