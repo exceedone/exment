@@ -51,7 +51,7 @@ class FeatureCategoriesTest extends FeatureTestBase
 
     public function testAFeatureOfTheSiteGoesToItsTab(): void
     {
-        // a site with the AI (the SaaS: EXMENT_AI_ENABLE)
+        // a site with the AI (the default)
         config(['exment.ai_enable' => true]);
         Features::register('chatbot', ['label' => 'Chatbot', 'plugin' => false, 'category' => Features::CATEGORY_AI]);
         Features::register('exment_test.desk', ['label' => 'Desk', 'category' => Features::CATEGORY_AI]);
@@ -79,12 +79,14 @@ class FeatureCategoriesTest extends FeatureTestBase
     }
 
     /**
-     * Exment without the AI (no exment.ai_enable): the features of the AI are kept off and are not
+     * A site without the AI (EXMENT_AI_ENABLE=false): the features of the AI are kept off and are not
      * shown, nor is the tab of the AI; a save does not change what was set for them.
      */
     public function testWithoutTheAiTheFeaturesOfTheAiAreNotThere(): void
     {
-        config(['exment.ai_enable' => null]);
+        // on by default: an Exment site keeps MCP
+        $this->assertTrue(Features::aiEnabled());
+        config(['exment.ai_enable' => false]);
         $this->assertFalse(Features::aiEnabled());
         Features::save(['mcp' => ['enabled' => true, 'role_groups' => null, 'menu' => true]]);
         \Exceedone\Exment\Model\System::clearCache();
@@ -110,7 +112,7 @@ class FeatureCategoriesTest extends FeatureTestBase
         $this->assertNotContains('mcp', $keys);
         $this->assertContains('studio', $keys);
 
-        // the AI turned on (the SaaS): what was set is there again
+        // the AI turned on again: what was set is there again
         config(['exment.ai_enable' => true]);
         $this->assertFalse(Features::locked('mcp'));
         $this->assertTrue(Features::enabled('mcp'));
