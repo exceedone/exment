@@ -184,6 +184,15 @@ class UpdateCommand extends Command
         // (otherwise it is made when someone turns the log on in the system setting)
         TemplateImporter::importSystemLogsTemplateIfEnabled();
 
+        // Exment's views, made again as the current database user and with SQL SECURITY INVOKER:
+        // a view made by a database user who is gone could not be read (ISS03001)
+        try {
+            \Exceedone\Exment\Database\View\SystemViews::rebuild();
+            $this->info('the views of Exment were made again (' . implode(', ', \Exceedone\Exment\Database\View\SystemViews::NAMES) . ')');
+        } catch (\Throwable $e) {
+            $this->warn('the views of Exment could not be made again: ' . $e->getMessage());
+        }
+
         // the cache of Exment (EXMENT_USE_CACHE) may hold the settings of before the update
         \Exceedone\Exment\Model\System::clearCache();
 

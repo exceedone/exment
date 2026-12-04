@@ -118,6 +118,11 @@ class Backup
             // backup database tables
             $progress->stage('dump');
             if (in_array(BackupTarget::DATABASE, $target)) {
+                // a view that cannot be read (its DEFINER is gone, ISS03001): the backup leaves the
+                // views out and goes on, but it is told, with how to make it again
+                foreach (\Exceedone\Exment\Database\View\SystemViews::unreadable() as $bad) {
+                    $progress->warn(strval(exmtrans($bad['exment'] ? 'backup.message.view_unreadable_exment' : 'backup.message.view_unreadable', ['view' => $bad['view'], 'definer' => $bad['definer']])), ['view' => $bad['view'], 'definer' => $bad['definer']]);
+                }
                 $dir = $this->diskService->tmpDiskItem()->dirFullPath();
                 \Exment::makeDirectoryDisk($this->tmpDisk(), $this->diskService->tmpDiskItem()->dirName());
                 \ExmentDB::backupDatabase($dir, function (array $info) use ($progress) {
