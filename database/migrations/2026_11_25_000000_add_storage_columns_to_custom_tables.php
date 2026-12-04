@@ -42,6 +42,9 @@ return new class extends Migration
                 $table->unsignedInteger('storage_generation')->default(0);
             });
         }
+
+        // the answer of TableStorage::installed() kept for this request is out of date now (ISS00064 H-16)
+        \Exceedone\Exment\Services\Storage\TableStorage::forgetInstalled();
     }
 
     public function down(): void

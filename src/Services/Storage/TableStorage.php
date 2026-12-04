@@ -41,12 +41,27 @@ final class TableStorage
      */
     public static function installed(): bool
     {
-        // only a positive answer is kept: the migration may run later in the same process
+        // a positive answer is kept for the process (the columns are never dropped while it runs)
         if (static::$installed) {
             return true;
         }
-        return static::$installed = DB::connection()->getSchemaBuilder()->hasColumns('custom_tables', ['storage_mode', 'storage_state', 'storage_generation']);
+        // a negative one only for the request: before the migration every save and every query of a value
+        // asked the schema, one query each (ISS00064 H-16). Not longer: the migration may run later in the
+        // same process, and it forgets the answer (forgetInstalled()).
+        $installed = (bool)System::requestSession(static::INSTALLED_SESSION_KEY, function () {
+            return DB::connection()->getSchemaBuilder()->hasColumns('custom_tables', ['storage_mode', 'storage_state', 'storage_generation']);
+        });
+        return static::$installed = $installed;
     }
+
+    /** Forget the answer of installed(): the migration that adds the columns calls it. */
+    public static function forgetInstalled(): void
+    {
+        static::$installed = false;
+        System::clearRequestSession(static::INSTALLED_SESSION_KEY);
+    }
+
+    private const INSTALLED_SESSION_KEY = 'exment_storage_installed';
 
     /** @var bool */
     private static $installed = false;
