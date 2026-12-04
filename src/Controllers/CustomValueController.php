@@ -992,6 +992,19 @@ class CustomValueController extends AdminControllerTableBase
     }
 
     /**
+     * The mark "keep" of an older version of an attachment (ISS02982).
+     */
+    // @phpstan-ignore-next-line
+    public function documentVersionKeep(Request $request, $tableKey, $id, $documentId, $versionId)
+    {
+        if (($response = $this->firstFlow($request, CustomValuePageType::SHOW, $id)) instanceof Response) {
+            return $response;
+        }
+        $show_item = $this->custom_form->show_item->id($id);
+        return $show_item->documentVersionKeep($documentId, $versionId, $request->boolean('keep'));
+    }
+
+    /**
      * file delete custom column.
      */
     // @phpstan-ignore-next-line

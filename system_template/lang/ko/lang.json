@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "버전 정리"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "튜닝"
         },
