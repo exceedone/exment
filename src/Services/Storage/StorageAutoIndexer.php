@@ -21,9 +21,11 @@ use Illuminate\Support\Facades\DB;
  * have no typed column. Nothing is derived from statistics (later stages); the views are read as they
  * are defined, and the budget below still bounds how many indexes are made.
  *
- * Budget: an explicit total-index budget is REQUIRED (config exment.storage_auto_index_budget).
+ * Budget (config exment.storage_auto_index_budget): required for the columns a view merely uses.
  * No approved limit exists (D-8 is open; column_index_enabled_count limits index-enabled columns,
- * not indexes of a table), so without it automatic creation is disabled. Counting: every
+ * not indexes of a table), so without it only the columns whose index setting is on get an index
+ * (ISS00064 H-21: a converted table must not lose the indexes the user turned on; the engine limit
+ * bounds them). Counting: every
  * secondary index of the value table as the schema reports it (Schema::getIndexes, primary key
  * excluded) - the generated column_<suuid> indexes of the index setting, system indexes
  * (parent_id, ...), manual indexes and earlier automatic ones alike. Creation is allowed while
@@ -178,15 +180,24 @@ class StorageAutoIndexer
             $candidates[] = $entry;
         }
 
-        $limit = $budget === null ? null : min($budget, $engineMax);
+        // Without a budget only the columns whose index setting is on are indexed (ISS00064 H-21): the user chose
+        // those indexes, they had them before the conversion, so the typed column must not lose them; the engine
+        // limit is the only bound. The indexes of columns a view merely uses need the budget.
+        $limit = min($budget ?? $engineMax, $engineMax);
+        $hasOwn = false;
+        foreach ($candidates as $c) {
+            if ($c['source'] === 'setting' && $c['status'] === 'candidate') {
+                $hasOwn = true;
+            }
+        }
         return [
-            'enabled' => $budget !== null,
+            'enabled' => $budget !== null || $hasOwn,
             'disabled_reason' => $budget === null ? 'no_configured_budget' : null,
             'budget' => $budget,
             'engine_max' => $engineMax,
             'limit' => $limit,
             'existing' => count($secondary),
-            'headroom' => $limit === null ? null : max(0, $limit - count($secondary)),
+            'headroom' => max(0, $limit - count($secondary)),
             'sqlsrv_index_mode' => static::sqlServerIndexMode(),
             'candidates' => $candidates,
         ];
@@ -203,9 +214,6 @@ class StorageAutoIndexer
             throw new StorageConversionException('conversion is not available', ['missing' => $this->availability->missing()]);
         }
         DriverSupport::require(DriverSupport::AUTO_INDEX);
-        if (static::budget() === null) {
-            throw new StorageConversionException('automatic indexes are disabled: no configured index budget (exment.storage_auto_index_budget)', []);
-        }
         $db_table_name = getDBTableName($table);
         $sqlsrvMode = static::sqlServerIndexMode();
         if ($sqlsrvMode === 'refused') {
@@ -229,7 +237,8 @@ class StorageAutoIndexer
             $plan = $this->plan($table);
             $next = null;
             foreach ($plan['candidates'] as $c) {
-                if ($c['status'] === 'candidate') {
+                // no budget: only the columns of the index setting (see plan())
+                if ($c['status'] === 'candidate' && ($plan['budget'] !== null || $c['source'] === 'setting')) {
                     $next = $c;
                     break;
                 }

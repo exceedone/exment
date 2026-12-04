@@ -127,7 +127,17 @@ class StorageLargeScaleTest extends FeatureTestBase
         System::clearCache();
         $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
 
-        $this->measureCount(CustomTable::getEloquent($table->table_name), 'physical_read');
+        $this->measureCount(CustomTable::getEloquent($table->table_name), 'physical_read, no index yet');
+        // the indexes of the index setting, as the cutover queues them (H-21)
+        $indexer = app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class);
+        $this->timed('indexes of the setting', function () use ($indexer, $table) {
+            for ($i = 0; $i < 10; $i++) {
+                if ($indexer->runOnce(CustomTable::getEloquent($table->table_name))['outcome'] !== 'created') {
+                    break;
+                }
+            }
+        });
+        $this->measureCount(CustomTable::getEloquent($table->table_name), 'physical_read, indexed');
 
         $this->timed('rollback', fn () => $t->rollback($table, $this->attestation(), true));
         System::clearCache();
@@ -142,7 +152,13 @@ class StorageLargeScaleTest extends FeatureTestBase
         $this->timed("count all ($label)", fn () => $model->query()->count());
         $this->timed("count filtered ($label)", function () use ($model, $day) {
             $q = $model->query();
-            $q->where($day->getQueryKey(), '>=', '2024-01-01');
+            $q->where($day->getQueryKeyFor(\Exceedone\Exment\Model\CustomColumn::QUERY_PURPOSE_GENERAL), '>=', '2024-01-01');
+            return $q->count();
+        });
+        $this->timed("count 1 week ($label)", function () use ($model, $day) {
+            $q = $model->query();
+            $key = $day->getQueryKeyFor(\Exceedone\Exment\Model\CustomColumn::QUERY_PURPOSE_GENERAL);
+            $q->where($key, '>=', '2025-03-01')->where($key, '<=', '2025-03-07');
             return $q->count();
         });
         $this->timed("page 20 ($label)", fn () => $model->query()->orderBy('id', 'desc')->limit(20)->get());

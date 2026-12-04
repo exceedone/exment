@@ -1197,7 +1197,9 @@ return [
     | Total number of secondary indexes a converted (physical) table may have, counting every
     | index the schema reports (index columns, system, manual and automatic indexes). Automatic
     | indexes are created only while the table is below this budget and the engine limit.
-    | No default: while unset, automatic indexes are disabled (the budget is an open decision).
+    | No default (null, decided: no number is chosen for every site): while unset, the columns with
+    | index_enabled still get their indexes after the cutover, and the columns that only the views of
+    | the table use get none. Set a number to have those indexed too (each index costs space and write time).
     | The claim timeout (seconds) after which an unfinished index claim is considered abandoned.
     |
     */

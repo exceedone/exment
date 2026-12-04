@@ -139,6 +139,7 @@ class StorageConversionController extends AdminControllerBase
                 new \DateTimeImmutable()
             );
             app(StorageTransitions::class)->cutover($table, $confirmation, $this->attestation($request), (int)\Exment::getUserId());
+            $this->queueOwnIndexes($table);
             return 'message_done';
         });
     }
@@ -176,12 +177,28 @@ class StorageConversionController extends AdminControllerBase
             if (TableStorage::fresh($table)->state() !== StorageState::PHYSICAL_READ) {
                 throw new StorageConversionException('automatic indexes refused: the table does not read physical', []);
             }
-            if (\Exceedone\Exment\Services\Storage\StorageAutoIndexer::budget() === null) {
+            if (!app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->plan($table)['enabled']) {
                 throw new StorageConversionException('automatic indexes are disabled: no configured index budget', []);
             }
             $this->dispatchFor($table, StorageConversionJob::OP_INDEX);
             return 'message_queued';
         });
+    }
+
+    /**
+     * The table now reads the typed columns, which have no index yet: queue the indexes of the columns whose
+     * index setting is on, so the conversion does not leave them without (ISS00064 H-21). A failure here is not a
+     * failure of the cutover: the action stays available on the screen.
+     */
+    private function queueOwnIndexes(CustomTable $table): void
+    {
+        try {
+            if (app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->plan($table)['enabled']) {
+                $this->dispatchFor($table, StorageConversionJob::OP_INDEX);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the indexes of the index setting were not queued after the cutover', ['table_id' => $table->id, 'error' => get_class($e)]);
+        }
     }
 
     /** Drop the (empty) staging columns and return to json - DDL, run synchronously, resumable. */

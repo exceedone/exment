@@ -869,12 +869,12 @@ class StorageStageBIntegrationTest extends FeatureTestBase
             return PhysicalNaming::stagingIndex(CustomColumn::getEloquent($name, $table));
         };
 
-        // default budget null: disabled
+        // default budget null: only the columns of the index setting are indexed (ISS00064 H-21; the views
+        // need a budget: StorageAutoIndexViewsTest)
         $this->assertNull(config('exment.storage_auto_index_budget'));
-        $this->assertFalse($indexer->plan($table)['enabled']);
-        $this->refused(function () use ($indexer, $table) {
-            $indexer->runOnce($table);
-        }, 'no configured index budget');
+        $plan = $indexer->plan($table);
+        $this->assertNull($plan['budget']);
+        $this->assertSame('no_configured_budget', $plan['disabled_reason']);
 
         // explicit TEST budget only
         config(['exment.storage_auto_index_budget' => 64]);

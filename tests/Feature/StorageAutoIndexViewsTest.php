@@ -115,4 +115,58 @@ class StorageAutoIndexViewsTest extends FeatureTestBase
         $this->assertSame($before + 1, $this->secondaryIndexes($table));
         $this->assertNotNull(PhysicalNaming::stagingColumn($col('sorted')));
     }
+
+    /**
+     * ISS00064 H-21: no budget is configured (the default), and the converted table must still have the indexes
+     * the user turned on: a selective filter on a 1,000,000-row table went from 0.009 s to 1.4 s without them.
+     * The indexes of the columns a view merely uses stay behind the budget.
+     */
+    public function testWithoutABudgetTheColumnsOfTheIndexSettingStillGetTheirIndexes(): void
+    {
+        $this->assertNull(config('exment.storage_auto_index_budget'), 'the default: no budget');
+        $table = $this->newTable('hyb_own_' . substr(md5((string)microtime(true)), 0, 8), [
+            ['searched', ColumnType::INTEGER, ['index_enabled' => '1']],
+            ['day', ColumnType::DATE, ['index_enabled' => '1']],
+            ['sorted', ColumnType::INTEGER, []],   // only a view sorts by it
+        ]);
+        $col = function (string $name) use ($table): CustomColumn {
+            return CustomColumn::getEloquent($name, CustomTable::getEloquent($table->table_name));
+        };
+        $list = $this->makeView($table, ViewKindType::DEFAULT);
+        DB::table('custom_view_sorts')->insert(['custom_view_id' => $list, 'view_column_type' => 0, 'view_column_target_id' => $col('sorted')->id, 'sort' => 1, 'priority' => 1]);
+        System::clearCache();
+
+        $this->toPhysicalRead($table);
+        $table = CustomTable::getEloquent($table->table_name);
+        $db = getDBTableName($table);
+        $indexer = app(StorageAutoIndexer::class);
+
+        $plan = $indexer->plan($table);
+        $this->assertTrue($plan['enabled'], 'the columns of the index setting are enough to enable it');
+        $this->assertNull($plan['budget']);
+
+        $created = [];
+        for ($i = 0; $i < 5; $i++) {
+            $result = $indexer->runOnce($table);
+            if ($result['outcome'] !== 'created') {
+                $this->assertSame(['skipped', 'nothing_to_create'], [$result['outcome'], $result['reason']], 'the view-only column waits for a budget');
+                break;
+            }
+            $created[] = $result['index_name'];
+        }
+        $names = array_map(function ($i) {
+            return (string)$i['name'];
+        }, Schema::getIndexes($db));
+        $expected = [PhysicalNaming::stagingIndex($col('searched')), PhysicalNaming::stagingIndex($col('day'))];
+        $this->assertEqualsCanonicalizing($expected, $created, 'exactly the two indexes of the setting');
+        foreach ($expected as $name) {
+            $this->assertContains($name, $names);
+        }
+        $this->assertNotContains(PhysicalNaming::stagingIndex($col('sorted')), $names, 'no budget: no index for a column only a view uses');
+
+        // with a budget the view-only column gets its index too
+        config(['exment.storage_auto_index_budget' => 40]);
+        $result = $indexer->runOnce($table);
+        $this->assertSame(['created', PhysicalNaming::stagingIndex($col('sorted'))], [$result['outcome'], $result['index_name']]);
+    }
 }
