@@ -5,7 +5,6 @@ namespace Exceedone\Exment\Services\BackupRestore;
 use Exceedone\Exment\Database\MySqlConnection;
 use Exceedone\Exment\Database\View;
 use Exceedone\Exment\Enums\BackupTarget;
-use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Exceptions\InvalidZipEntryException;
 use Exceedone\Exment\Exceptions\RestoreFailedException;
 use Exceedone\Exment\Services\CoreExtensions;
@@ -503,8 +502,7 @@ class Restore
     protected function rebuildViews(): bool
     {
         try {
-            \ExmentDB::createView(SystemTableName::VIEW_WORKFLOW_VALUE_UNION, View\WorkflowValueView::createWorkflowValueUnionView());
-            \ExmentDB::createView(SystemTableName::VIEW_WORKFLOW_START, View\WorkflowStartView::createWorkflowStartView());
+            View\SystemViews::rebuild();
             return true;
         } catch (\Throwable $e) {
             \Log::error('Restore: the views could not be made after restoring the database.', [
