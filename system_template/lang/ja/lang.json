@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "版の間引き"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "チューニング"
         },
@@ -609,6 +614,21 @@
             "menu_type": "system",
             "menu_name": "sync",
             "title": "データ同期"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "guests",
+            "title": "ゲスト"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "使っていないアカウント"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "権限の見直し"
         },
         {
             "menu_type": "system",

@@ -120,13 +120,18 @@ class McpServer
             if (strlen($input) > static::MAX_LOG_INPUT) {
                 $input = json_encode(['_cut' => mb_strcut($input, 0, static::MAX_LOG_INPUT)], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
             }
-            \Exceedone\Exment\Services\LogManagement\LogWriter::insert(OperationLogModel::class, [
+            $row = [
                 'user_id' => $this->user->id,
                 'path' => 'mcp/' . $tool,
                 'method' => 'MCP',
                 'ip' => \Exceedone\Exment\Services\LogManagement\LogPrivacy::ip($this->ip),
                 'input' => $input,
-            ]);
+            ];
+            // the call of a tool came through the MCP server, always (where the log has the column)
+            if (\Exceedone\Exment\Services\AiVia::tableHasColumn((new OperationLogModel())->getTable())) {
+                $row[\Exceedone\Exment\Services\AiVia::COLUMN] = \Exceedone\Exment\Services\AiVia::MCP;
+            }
+            \Exceedone\Exment\Services\LogManagement\LogWriter::insert(OperationLogModel::class, $row);
         } catch (\Exception $e) {
             // as the operation log of the pages: not stopping the call
         }

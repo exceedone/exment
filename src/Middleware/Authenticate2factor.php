@@ -18,8 +18,10 @@ class Authenticate2factor extends \ExmentAdminCore\Admin\Middleware\Authenticate
      */
     public function handle($request, Closure $next)
     {
-        // not use 2 factor, go next
-        if (!boolval(config('exment.login_use_2factor', false)) || !boolval(System::login_use_2factor())) {
+        // not use 2 factor, go next; a guest passes two factors when the rules of the guests say so (ISS02980)
+        $user = \Exment::user();
+        $guest = $user instanceof \Exceedone\Exment\Model\LoginUser && \Exceedone\Exment\Services\Guest\GuestRules::requires2factor($user);
+        if (!$guest && (!boolval(config('exment.login_use_2factor', false)) || !boolval(System::login_use_2factor()))) {
             return $next($request);
         }
 

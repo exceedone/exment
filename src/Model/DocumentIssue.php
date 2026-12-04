@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $size
  * @property int $pages
  * @property int|null $issued_user_id
+ * @property array<string, mixed>|null $summary what the PDF shows (title, issuer, addressee, rows), kept when it was issued
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
  */
@@ -28,6 +29,7 @@ class DocumentIssue extends Model
     protected $guarded = ['id'];
 
     protected $casts = [
+        'summary' => 'array',
         'document_layout_id' => 'integer',
         'custom_table_id' => 'integer',
         'custom_value_id' => 'integer',

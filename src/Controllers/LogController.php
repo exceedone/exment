@@ -183,6 +183,12 @@ class LogController extends AdminControllerBase
         $grid->column('method', exmtrans('operation_log.method'));
         $grid->column('path', exmtrans('operation_log.path'));
         $grid->column('ip', exmtrans('operation_log.ip'));
+        // through an AI (ISS00150): a small mark, while the column is there
+        if (\Exceedone\Exment\Services\AiVia::tableHasColumn((new OperationLog())->getTable())) {
+            $grid->column(\Exceedone\Exment\Services\AiVia::COLUMN, exmtrans('ai_via.column'))->display(function ($via) {
+                return \Exceedone\Exment\Services\AiVia::badge(is_string($via) ? $via : null);
+            })->escape(false);
+        }
         // in the time zone of the user (ISS02835)
         $grid->column('created_at', trans('admin.created_at'))->display(function ($created_at) {
             return UserTimezone::display($created_at);
