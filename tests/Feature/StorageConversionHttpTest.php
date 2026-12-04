@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
 use Exceedone\Exment\Services\Storage\DrainAttestation;
 use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Services\Storage\UnavailableConversion;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 
@@ -22,6 +23,12 @@ class StorageConversionHttpTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        // these tests are about the production binding (UnavailableConversion). A test host that runs the
+        // storage integration binds execution (IsolatedConversionExecutionProvider, EXMENT_TEST_ENABLE_CONVERSION=1):
+        // the screens then say something else, and the tests that post would dirty the database (ISS00064 H-05)
+        if (!(app(ConversionAvailability::class) instanceof UnavailableConversion)) {
+            $this->markTestSkipped('conversion execution is bound by the test host (EXMENT_TEST_ENABLE_CONVERSION=1); this test needs the production binding');
+        }
         $this->initAllTest();
     }
 
