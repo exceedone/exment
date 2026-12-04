@@ -104,7 +104,7 @@ class LoginLockoutTest extends FeatureTestBase
         }
 
         // the lock is decay_minutes * 60 seconds
-        $this->assertSame(self::DECAY_MINUTES * 60, app(RateLimiter::class)->availableIn($this->loginKey()));
+        $this->assertLockedForTheDecay($this->loginKey());
 
         $this->postLogin()->assertStatus(302);
         $this->assertSame($this->lockMessage(), $this->loginError(), 'locked after max_attempts');
@@ -220,7 +220,7 @@ class LoginLockoutTest extends FeatureTestBase
             $this->postCode('000000')->assertStatus(302);
             $this->assertSame(exmtrans('2factor.message.verify_failed'), $this->codeError());
         }
-        $this->assertSame(self::DECAY_MINUTES * 60, app(RateLimiter::class)->availableIn('2factor|' . $this->user->id));
+        $this->assertLockedForTheDecay('2factor|' . $this->user->id);
 
         // locked: even the right code is not taken
         $this->storeEmailCode('123456');
@@ -245,7 +245,7 @@ class LoginLockoutTest extends FeatureTestBase
             $this->postCode('not-a-code')->assertStatus(302);
             $this->assertSame(exmtrans('2factor.message.verify_failed'), $this->codeError());
         }
-        $this->assertSame(self::DECAY_MINUTES * 60, app(RateLimiter::class)->availableIn('2factor|' . $this->user->id));
+        $this->assertLockedForTheDecay('2factor|' . $this->user->id);
 
         $this->assertLockShownOnTheForm($this->postCode('not-a-code'), $this->lockMessage());
 
@@ -278,7 +278,7 @@ class LoginLockoutTest extends FeatureTestBase
         for ($i = 0; $i < self::MAX_ATTEMPTS; $i++) {
             $this->from(admin_url('auth-2factor'))->get($url)->assertStatus(302);
         }
-        $this->assertSame(self::DECAY_MINUTES * 60, app(RateLimiter::class)->availableIn('2factor|' . $this->user->id));
+        $this->assertLockedForTheDecay('2factor|' . $this->user->id);
 
         $this->assertLockShownOnTheForm($this->from(admin_url('auth-2factor'))->get($url), $this->lockMessage());
     }
@@ -293,5 +293,16 @@ class LoginLockoutTest extends FeatureTestBase
         }
         $this->storeEmailCode('123456');
         $this->postCode('123456')->assertRedirect(admin_url(''));
+    }
+
+    /**
+     * The key is locked for the decay: the seconds left are those of the decay, less the second or
+     * two the test may take after the last attempt (a slow runner crossed a second: 419, not 420).
+     */
+    protected function assertLockedForTheDecay(string $key): void
+    {
+        $left = app(RateLimiter::class)->availableIn($key);
+        $this->assertLessThanOrEqual(self::DECAY_MINUTES * 60, $left);
+        $this->assertGreaterThanOrEqual(self::DECAY_MINUTES * 60 - 5, $left);
     }
 }
