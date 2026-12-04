@@ -31,7 +31,7 @@ class TypedIndexColumnsTest extends FeatureTestBase
     protected function tearDown(): void
     {
         // back as they were (an index of before made again as text)
-        config(['exment.typed_index_columns' => false, 'exment.typed_index_columns_stored' => false]);
+        config(['exment.typed_index_columns' => false, 'exment.typed_index_columns_stored' => false, 'exment.typed_index_columns_json_value' => false]);
         foreach ($this->made as [$column, $before]) {
             $column->setOption('index_enabled', false);
             $column->save();
@@ -123,6 +123,19 @@ class TypedIndexColumnsTest extends FeatureTestBase
         $method = new \ReflectionMethod($integer->column_item, 'getCastColumn');
         $method->setAccessible(true);
         $this->assertStringNotContainsString('CAST(', strval($method->invoke($integer->column_item)));
+    }
+
+    public function testWithJsonValueTheSameValuesAndNoErrorForAWrongForm(): void
+    {
+        config(['exment.typed_index_columns_json_value' => true]);
+        if (!\Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::useJsonValue()) {
+            $this->markTestSkipped('JSON_VALUE ... RETURNING: MySQL 8.0.21 or later');
+        }
+        $integer = $this->indexOn('integer');
+        $row = \DB::selectOne('select GENERATION_EXPRESSION as g from information_schema.COLUMNS where TABLE_SCHEMA = database() and TABLE_NAME = ? and COLUMN_NAME = ?', [getDBTableName($integer->custom_table_cache), $integer->getIndexColumnName(false)]);
+        $this->assertStringContainsStringIgnoringCase('json_value', strval($row->g ?? ''));
+        // the same cases as with the check of the form: the same values, and no error
+        $this->testAValueOfTheWrongFormIsSavedWithNoIndexValue();
     }
 
     public function testTurnedOffTheIndexStaysText(): void

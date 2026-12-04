@@ -1820,6 +1820,15 @@ return [
     'typed_index_columns_stored' => env('EXMENT_TYPED_INDEX_COLUMNS_STORED', false),
 
     /*
+    | With typed_index_columns, true: the typed value is read with JSON_VALUE(... RETURNING <type>
+    | NULL ON EMPTY NULL ON ERROR) (MySQL 8.0.21 or later): lighter for each row than the check of
+    | the form and the cast (a summary reads a virtual column for each row). On MariaDB and an older
+    | MySQL, which do not have it, the check of the form and the cast are used as before. Only for
+    | an index made after it is turned on. (ISS00064, a trial for 7.4: off)
+    */
+    'typed_index_columns_json_value' => env('EXMENT_TYPED_INDEX_COLUMNS_JSON_VALUE', false),
+
+    /*
     |--------------------------------------------------------------------------
     | API rate limit per minute
     |--------------------------------------------------------------------------

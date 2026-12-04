@@ -70,7 +70,9 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
         $typed = static::typedIndexColumn($custom_column);
         if (!is_null($typed)) {
             [$type, $cast] = $typed;
-            $as_value = static::typedValueExpression($as_value, $cast);
+            $as_value = static::useJsonValue()
+                ? static::jsonValueExpression($json_column_name, $cast)
+                : static::typedValueExpression($as_value, $cast);
             // stored, when asked (exment.typed_index_columns_stored): read from the row, not worked
             // out again each time (a summary over many rows); the table is rewritten to make it
             $kind = boolval(config('exment.typed_index_columns_stored', false)) ? 'stored' : 'virtual';
@@ -100,6 +102,38 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
         } catch (\Throwable $e) {
             return false;
         }
+    }
+
+    /**
+     * Whether the typed value is read with JSON_VALUE ... RETURNING (config
+     * exment.typed_index_columns_json_value, ISS00064): asked for, and the server has it (MySQL
+     * 8.0.21 or later; not MariaDB, whose JSON_VALUE has no RETURNING).
+     */
+    public static function useJsonValue(): bool
+    {
+        if (!boolval(config('exment.typed_index_columns_json_value', false)) || static::onMariaDB()) {
+            return false;
+        }
+        try {
+            $version = strval(\DB::connection()->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION));
+        } catch (\Throwable $e) {
+            return false;
+        }
+        if (stripos($version, 'mariadb') !== false || preg_match('/^(\d+\.\d+\.\d+)/', $version, $m) !== 1) {
+            return false;
+        }
+        return version_compare($m[1], '8.0.21', '>=');
+    }
+
+    /**
+     * The typed value of a JSON key with JSON_VALUE (MySQL 8.0.21+): a value that is missing, empty
+     * or of the wrong form ("abc" in a number, "2026-02-30" in a date) is NULL, not an error of the
+     * INSERT / UPDATE (ON ERROR); no check of the form is needed for each row.
+     */
+    public static function jsonValueExpression(string $json_column_name, string $cast): string
+    {
+        $path = '$."' . $json_column_name . '"';
+        return "json_value(`value`, '{$path}' returning {$cast} null on empty null on error)";
     }
 
     /**
