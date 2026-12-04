@@ -3097,9 +3097,9 @@ class WorkflowTaskServiceTest extends UnitTestBase
             return $api->workflowTaskPage(Request::create('/webapi/workflowTaskPage', 'GET'));
         };
         $shows = function (array $answer, string $key) {
-            // buildWorkflowTaskPage() answers the items as a Collection
-            $this->assertInstanceOf(Collection::class, $answer['items']);
-            return $answer['items']->contains(function ($item) use ($key) {
+            // buildWorkflowTaskPage() answers the items as an array (the cache keeps no object)
+            $this->assertIsArray($answer['items']);
+            return collect($answer['items'])->contains(function ($item) use ($key) {
                 return str_contains($item['href'], '?key=' . rawurlencode($key));
             });
         };

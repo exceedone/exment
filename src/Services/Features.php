@@ -827,7 +827,7 @@ class Features
         try {
             $cacheKey = static::pluginsCacheKey();
             $kept = \Cache::get($cacheKey);
-            if (is_array($kept)) {
+            if (is_array($kept) && !PlainCache::hasObject($kept)) {
                 static::$registered += $kept;
                 static::$definitions = null;
                 return;
@@ -852,7 +852,9 @@ class Features
         try {
             // all that is registered (also what was registered before in this
             // request, as by the scripts of the plugins in admin.bootstrap)
-            \Cache::put($cacheKey, static::$registered, static::PLUGINS_CACHE_SECONDS);
+            if (!PlainCache::hasObject(static::$registered)) {
+                \Cache::put($cacheKey, static::$registered, static::PLUGINS_CACHE_SECONDS);
+            }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the cache of the features of the plugins: ' . $e->getMessage());
         }
