@@ -677,8 +677,8 @@ class Theme
     public static function settings(?string $name = null): array
     {
         $name = $name ?? static::activeName();
-        $stored = System::site_theme_settings();
-        $stored = is_array($stored) && is_array($stored[$name] ?? null) ? $stored[$name] : [];
+        $all = static::storedSettings();
+        $stored = is_array($all[$name] ?? null) ? $all[$name] : [];
         $values = [];
         foreach (static::settingDefinitions($name) as $key => $definition) {
             $value = array_key_exists($key, $stored) ? $stored[$key] : ($definition['default'] ?? null);
@@ -700,6 +700,17 @@ class Theme
     }
 
     /**
+     * The saved settings of all the themes, as arrays (the system settings give JSON as objects).
+     *
+     * @return array<string, mixed>
+     */
+    protected static function storedSettings(): array
+    {
+        $all = json_decode(strval(json_encode(System::site_theme_settings() ?? [])), true);
+        return is_array($all) ? $all : [];
+    }
+
+    /**
      * Save the settings of a theme: only its keys, each cleaned for its type. A key not given keeps
      * its value.
      *
@@ -713,8 +724,7 @@ class Theme
                 $values[$key] = static::cleanSetting($definition['type'], $input[$key]);
             }
         }
-        $all = System::site_theme_settings();
-        $all = is_array($all) ? $all : [];
+        $all = static::storedSettings();
         $all[$name] = array_merge(is_array($all[$name] ?? null) ? $all[$name] : [], $values);
         System::site_theme_settings($all);
     }

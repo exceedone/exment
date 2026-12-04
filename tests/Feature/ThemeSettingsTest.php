@@ -137,7 +137,7 @@ class ThemeSettingsTest extends FeatureTestBase
         $this->assertSame([['label' => 'Home', 'url' => '/'], ['label' => 'Exment', 'url' => 'https://exment.net/']], Theme::setting('footer_links'));
         $this->assertSame('', Theme::setting('site'));
         $this->assertSame('fallback', Theme::setting('not_a_setting', 'fallback'));
-        $stored = System::site_theme_settings();
+        $stored = json_decode(strval(json_encode(System::site_theme_settings())), true);
         $this->assertArrayNotHasKey('not_a_setting', $stored['settings_saved']);
 
         // a field not sent keeps its value; the page writes the values escaped
