@@ -46,8 +46,13 @@ class MarketClient
             Cache::forget(static::CACHE_KEY);
         }
         $cached = Cache::get(static::CACHE_KEY);
-        if (is_array($cached) && isset($cached['releases'])) {
-            return $cached;
+        if (is_array($cached) && is_array($cached['releases'] ?? null) && is_array($cached['unusable'] ?? null)) {
+            return [
+                'releases' => array_values($cached['releases']),
+                'unusable' => array_map('strval', $cached['unusable']),
+                'checked_at' => intval($cached['checked_at'] ?? 0),
+                'error' => isset($cached['error']) ? strval($cached['error']) : null,
+            ];
         }
         $result = static::read();
         // a failure is kept for an hour only, to try again soon

@@ -18,7 +18,8 @@ class PluginMarketClientTest extends FeatureTestBase
     protected const KEY_ID = 'test-release-7';
     protected const UUID = '7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 
-    protected string $secretKey = '';
+    /** @var non-empty-string */
+    protected string $secretKey = 'x';
 
     /** @var array<string, string> file name => content */
     protected array $files = [];
