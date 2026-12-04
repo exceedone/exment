@@ -913,11 +913,6 @@ class Restore
     }
 
     /**
-     * The names of the migrations in the output of migrate.
-     *
-     * @return array<int, string>
-     */
-    /**
      * The migrations recorded as run ([] when the table is not there).
      *
      * @return array<int, string>
@@ -934,6 +929,11 @@ class Restore
         }
     }
 
+    /**
+     * The names of the migrations in the output of migrate.
+     *
+     * @return array<int, string>
+     */
     protected static function migrationsRan(string $output): array
     {
         preg_match_all('/^\s*(\d{4}_\d{2}_\d{2}_\d{6}_[A-Za-z0-9_]+)/m', $output, $m);
