@@ -69,6 +69,54 @@ final class PublicValueResolver
         return ($json === null && empty($public)) ? null : $public;
     }
 
+    /**
+     * The typed columns of a loaded row of a table that reads physical whose JSON says something
+     * else than they do: a writer that went around Exment (a plugin or an SQL changing `value->`)
+     * changed the JSON and not the typed column. Reads show the typed column, so a screen that
+     * saves the row would write the old value back over that change (ISS00064 H-07). The same
+     * comparison as the verifier's "public value" (StorageVerifier).
+     *
+     * Looks at the row as it was loaded (raw originals), never at what is assigned in memory. A row
+     * not loaded with its typed columns (a partial select), a new row, or a table that does not
+     * read physical: nothing found.
+     *
+     * @return string[] column names
+     */
+    public static function divergentColumns(CustomValue $model): array
+    {
+        if (!$model->exists || !$model->storageReadsPhysical()) {
+            return [];
+        }
+        $raw = $model->getRawOriginal();
+        if (!array_key_exists('value', $raw) || !array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $raw)) {
+            return [];
+        }
+        $columns = static::typedColumns($model->custom_table);
+        foreach ($columns as $c) {
+            if (!array_key_exists($c['pcol'], $raw)) {
+                return [];
+            }
+        }
+
+        $json = Projection::decode($raw['value']) ?? [];
+        $original = Projection::decode($raw[PhysicalNaming::VALUE_ORIGINAL]) ?? [];
+        $divergent = [];
+        foreach ($columns as $name => $c) {
+            $expected = array_key_exists($name, $json) ? $json[$name] : null;
+            if (array_key_exists($name, $original)) {
+                $public = $original[$name];
+            } elseif ($raw[$c['pcol']] !== null) {
+                $public = PublicValueRenderer::render($c['type'], $raw[$c['pcol']]);
+            } else {
+                $public = null;
+            }
+            if (json_encode($expected) !== json_encode($public)) {
+                $divergent[] = (string)$name;
+            }
+        }
+        return $divergent;
+    }
+
     /** @return array<string, array{pcol: string, type: string}> keyed by column_name */
     private static function typedColumns(CustomTable $table): array
     {

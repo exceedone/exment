@@ -182,6 +182,19 @@ abstract class CustomValue extends ModelBase
             // saveQuietly / withoutEvents included: the gate and the projection are not model
             // events (save() and the final SQL hooks), so a quiet save keeps its lack of events
             // and of prepare() and is still projected from the JSON it writes
+            // A table that reads physical shows the typed columns. A row whose JSON was changed around
+            // Exment (a plugin, an SQL) would be saved with the old typed values over that change: refused
+            // and logged instead (ISS00064 H-07). The other states read the JSON, which this save writes.
+            if ($storage !== null && $storage->state() === \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ) {
+                $divergent = \Exceedone\Exment\Services\Storage\PublicValueResolver::divergentColumns($this);
+                if (count($divergent) > 0) {
+                    \Log::warning('hybrid storage: a row changed outside Exment is not saved over (table ' . $table->table_name . ', id ' . $this->id . ', columns ' . implode(',', $divergent) . ')');
+                    throw new \Exceedone\Exment\Exceptions\StorageConversionException(
+                        "write refused: row {$this->id} of table {$table->table_name} has a value in its JSON that differs from its typed column (" . implode(', ', $divergent) . '); it was changed outside Exment',
+                        ['table' => $table->table_name, 'id' => $this->id, 'columns' => $divergent]
+                    );
+                }
+            }
             $this->storageWriteContext = new \Exceedone\Exment\Services\Storage\DualWriteContext($storage, $table);
             try {
                 return parent::save($options);
