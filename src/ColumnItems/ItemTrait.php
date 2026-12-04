@@ -587,7 +587,7 @@ trait ItemTrait
         // once a request (the cache of the request is emptied with the settings)
         $type = \Exceedone\Exment\Model\System::requestSession('typed_index_column:' . $table . ':' . $column, function () use ($table, $column) {
             try {
-                return strtolower(strval(\DB::selectOne('select DATA_TYPE as t from information_schema.COLUMNS where TABLE_SCHEMA = database() and TABLE_NAME = ? and COLUMN_NAME = ?', [$table, $column])?->t ?? ''));
+                return strtolower(strval(\DB::selectOne('select DATA_TYPE as t from information_schema.COLUMNS where TABLE_SCHEMA = database() and TABLE_NAME = ? and COLUMN_NAME = ?', [$table, $column])->t ?? ''));
             } catch (\Throwable $e) {
                 return '';
             }
