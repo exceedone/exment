@@ -145,6 +145,43 @@ class PluginMarketPageTest extends FeatureTestBase
         $this->assertNull($this->installedVersion());
     }
 
+    public function testANewerVersionIsToldOnceWhileTheMarketIsOn(): void
+    {
+        $this->release('1.0.0');
+        $this->useFeature(true);
+        $record = MarketClient::latest(static::UUID);
+        $this->assertNotNull($record);
+        $zip = MarketClient::download($record);
+        try {
+            BundledPlugins::installFromMarket($record, $zip);
+        } finally {
+            @unlink($zip);
+        }
+        $this->assertSame([], MarketClient::updates(), 'up to date');
+
+        $this->release('1.2.0', ['security' => true]);
+        $key = 'market:' . static::UUID . ':1.2.0';
+        $updates = MarketClient::updates();
+        $this->assertCount(1, $updates);
+        $this->assertSame(['1.2.0', '1.0.0', true], [$updates[0]['version'], $updates[0]['installed'], $updates[0]['security']]);
+        $pending = \Exceedone\Exment\Services\PluginDistribution\AdminNotices::pending();
+        $this->assertArrayHasKey($key, $pending);
+        $this->assertTrue($pending[$key]['mail'], 'a fix for the safety is mailed too');
+        $this->assertStringContainsString(admin_url('plugin_market'), $pending[$key]['body']);
+
+        // the market turned off: nothing is read, nothing told
+        $this->useFeature(false);
+        $this->assertArrayNotHasKey($key, \Exceedone\Exment\Services\PluginDistribution\AdminNotices::pending());
+
+        // told once
+        $this->useFeature(true);
+        $before = \Exceedone\Exment\Model\NotifyNavbar::query()->where('notify_subject', 'like', '%' . static::NAME . '%')->orWhere('notify_subject', 'like', '%Exment Market Sample%')->count();
+        \Exceedone\Exment\Services\PluginDistribution\AdminNotices::deliver();
+        $after = \Exceedone\Exment\Model\NotifyNavbar::query()->where('notify_subject', 'like', '%' . static::NAME . '%')->orWhere('notify_subject', 'like', '%Exment Market Sample%')->count();
+        $this->assertGreaterThan($before, $after);
+        $this->assertArrayNotHasKey($key, \Exceedone\Exment\Services\PluginDistribution\AdminNotices::pending());
+    }
+
     /** The version installed now (read again each time). */
     protected function installedVersion(): ?string
     {
@@ -167,10 +204,13 @@ class PluginMarketPageTest extends FeatureTestBase
         Features::reset();
     }
 
-    protected function release(string $version): void
+    /**
+     * @param array<string, mixed> $extra
+     */
+    protected function release(string $version, array $extra = []): void
     {
         $zip = $this->zip($version);
-        $record = [
+        $record = $extra + [
             'format' => ReleaseVerifier::FORMAT,
             'uuid' => static::UUID,
             'name' => static::NAME,

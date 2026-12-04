@@ -15,6 +15,8 @@ use Exceedone\Exment\Services\Features;
  *   the version installed is older than the first safe one (the release
  *   record, signed: security_min; ISS00421 "5")
  * - the site has features it has not decided on yet (after an update)
+ * - an installed plugin has a newer version in the plugin market (ISS00420, while the market
+ *   is turned on)
  *
  * They are shown at the top of the home of the system administrators, and
  * told once (the same notice is not told twice) by the alerts of Exment (the
@@ -165,6 +167,21 @@ class AdminNotices
                 'body' => strval(exmtrans('plugin_distribution.notice_unusable', ['name' => $file, 'reason' => $reason])) . "\n\n" . admin_url('feature'),
                 'mail' => false,
             ];
+        }
+
+        // a newer version in the plugin market of an installed plugin (ISS00420): once a version
+        try {
+            foreach (MarketClient::updates() as $update) {
+                $notices['market:' . $update['uuid'] . ':' . $update['version']] = [
+                    'subject' => strval(exmtrans('plugin_market.notice_update_subject', ['name' => $update['name'], 'version' => $update['version']])),
+                    'body' => strval(exmtrans('plugin_market.notice_update', ['name' => $update['name'], 'version' => $update['version'], 'installed' => $update['installed']]))
+                        . ($update['security'] ? "\n\n" . strval(exmtrans('plugin_market.notice_security')) : '') . "\n\n" . admin_url('plugin_market'),
+                    // a fix for the safety is also mailed
+                    'mail' => $update['security'],
+                ];
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('[Exment] the plugin market (notices): ' . $e->getMessage());
         }
 
         $features = static::newFeatures();

@@ -103,6 +103,35 @@ class MarketClient
     }
 
     /**
+     * The installed plugins with a newer version in the market that fits this site (ISS00420
+     * PR 3): told to the system administrators once a version (AdminNotices). Read from the
+     * market at most once a day (the cache), only while the feature is on.
+     *
+     * @return array<int, array{uuid: string, name: string, version: string, installed: string, security: bool}>
+     */
+    public static function updates(): array
+    {
+        if (!\Exceedone\Exment\Services\Features::enabled(static::FEATURE)) {
+            return [];
+        }
+        $updates = [];
+        foreach (static::available() as $uuid => $records) {
+            $plugin = BundledPlugins::installed(strval($uuid));
+            if (!isset($plugin) || version_compare(strval($records[0]['version']), strval($plugin->version)) <= 0) {
+                continue;
+            }
+            $updates[] = [
+                'uuid' => strval($uuid),
+                'name' => strval($plugin->plugin_view_name),
+                'version' => strval($records[0]['version']),
+                'installed' => strval($plugin->version),
+                'security' => boolval($records[0]['security'] ?? false),
+            ];
+        }
+        return $updates;
+    }
+
+    /**
      * Download the zip of a release and check it. The path of a temporary file, which the caller
      * deletes; nothing is left when the check fails.
      *

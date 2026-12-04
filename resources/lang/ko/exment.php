@@ -7255,6 +7255,9 @@ IP 주소: :ip
         'cancel' => '취소',
         'upload_off' => '서버 설정에서 플러그인 업로드가 꺼져 있어 마켓에서도 설치할 수 없습니다.',
         'not_found' => '마켓에 이 플러그인의 맞는 버전이 없습니다.',
+        'notice_update_subject' => '플러그인의 새 버전(:name :version)',
+        'notice_update' => '플러그인 마켓에 ":name"의 새 버전 :version 이(가) 있습니다(현재: :installed). 플러그인 마켓 화면에서 확인한 뒤 업데이트하세요.',
+        'notice_security' => '이 버전에는 보안 수정이 들어 있습니다.',
         'status' => [
             'not_installed' => '설치 안 됨',
             'installed' => '최신',

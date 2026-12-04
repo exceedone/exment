@@ -7255,6 +7255,9 @@ IP 地址: :ip
         'cancel' => '取消',
         'upload_off' => '服务器已禁止上传插件，因此也无法从市场安装。',
         'not_found' => '市场中没有适合的此插件版本。',
+        'notice_update_subject' => '插件的新版本（:name :version）',
+        'notice_update' => '插件市场中有“:name”的新版本 :version（当前：:installed）。请在插件市场画面确认后更新。',
+        'notice_security' => '此版本包含安全修复。',
         'status' => [
             'not_installed' => '未安装',
             'installed' => '最新',

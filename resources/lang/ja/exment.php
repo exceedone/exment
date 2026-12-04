@@ -7282,6 +7282,9 @@ IPアドレス: :ip
         'cancel' => 'やめる',
         'upload_off' => 'サーバーの設定で、プラグインのアップロードが止められているので、マーケットからも入れられません。',
         'not_found' => 'マーケットに、このプラグインの合う版がありません。',
+        'notice_update_subject' => 'プラグインの新しい版（:name :version）',
+        'notice_update' => '「:name」の新しい版 :version が、プラグインマーケットにあります（今は :installed）。プラグインマーケットの画面で、確かめてから新しくしてください。',
+        'notice_security' => 'この版には、セキュリティの修正が入っています。',
         'status' => [
             'not_installed' => '未インストール',
             'installed' => '最新',
