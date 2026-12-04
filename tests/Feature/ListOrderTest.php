@@ -105,8 +105,8 @@ class ListOrderTest extends FeatureTestBase
         $this->assertStringContainsString('order by created_at desc, ' . $db . '.id desc', $sql);
         $this->assertStringNotContainsString($db . '.id asc', $sql);
 
-        // ascending: the id ascending
-        $sqls = [];
+        // ascending: the id ascending (emptied in place: the listener above holds the array)
+        array_splice($sqls, 0);
         $this->get(admin_url('data/' . $table->table_name) . '?' . http_build_query(['_sort' => ['column' => 'created_at', 'type' => 1]]), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
         $this->assertNotEmpty($sqls);
         $this->assertStringContainsString('order by created_at asc, ' . $db . '.id asc', str_replace('`', '', $sqls[0]));
