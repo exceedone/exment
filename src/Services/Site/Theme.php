@@ -74,7 +74,7 @@ class Theme
      * The themes that can be chosen: the bundled ones, the folders of site_theme_paths and the
      * active plugins of the type theme.
      *
-     * @return array<string, array{name: string, label: string, description: string, parent: ?string, folder: string, source: string, problems: array<int, string>}>
+     * @return array<string, array{name: string, label: string, description: string, parent: ?string, folder: string, source: string, problems: array<int, string>, outdated: array<int, string>}>
      */
     public static function available(): array
     {
