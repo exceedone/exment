@@ -36,6 +36,7 @@ class ScheduledJobs
         'exment:invoice-schedule' => 'invoice_schedule',
         'exment:guest-daily' => 'guest_daily',
         'exment:account-inactivity' => 'account_inactivity',
+        'exment:version-thin schedule' => 'version_thinning',
         'exment:access-review' => 'access_review',
         'exment:meili-reconcile' => 'meili_reconcile',
         'exment:maintenance tick' => 'maintenance_tick',

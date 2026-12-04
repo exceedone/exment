@@ -384,6 +384,13 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('account_inactivity/settings', 'AccountInactivityController@settings');
             $router->post('account_inactivity/suspend', 'AccountInactivityController@suspend');
             $router->post('account_inactivity/{id}/restore', 'AccountInactivityController@restore');
+            // the thinning of the older versions of the attachments (ISS02982)
+            $router->get('version_thinning', 'VersionThinningController@index');
+            $router->post('version_thinning/settings', 'VersionThinningController@settings');
+            $router->post('version_thinning/policies', 'VersionThinningController@policies');
+            $router->post('version_thinning/stats', 'VersionThinningController@stats');
+            $router->post('version_thinning/run', 'VersionThinningController@run');
+            $router->post('version_thinning/restore', 'VersionThinningController@restore');
             $router->post('guests/invite', 'GuestController@invite');
             $router->post('guests/rules', 'GuestController@rules');
             $router->post('guests/invitations/{id}/revoke', 'GuestController@revoke');
@@ -495,6 +502,7 @@ class RouteServiceProvider extends ServiceProvider
                     // the preview is asked while typing: limited for each user
                     $router->post('markdown', 'FileServerController@markdownPreview')->middleware(\Illuminate\Routing\Middleware\ThrottleRequests::class . ':120,1');
                     $router->post('versions/{version}/restore', 'FileServerController@restoreVersion')->where('version', '[0-9]+');
+                    $router->post('versions/{version}/keep', 'FileServerController@keepVersion')->where('version', '[0-9]+');
                     $router->post('preview', 'FileServerController@makePreview');
                     $router->post('checkout', 'FileServerController@checkout');
                     $router->post('checkin', 'FileServerController@checkin');
@@ -689,6 +697,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->post("data/{tableKey}/{id}/fileupload", 'CustomValueController@fileupload');
             $router->post("data/{tableKey}/{id}/documents/{documentId}/replace", 'CustomValueController@documentReplace');
             $router->get("data/{tableKey}/{id}/documents/{documentId}/versions", 'CustomValueController@documentVersions');
+            $router->post("data/{tableKey}/{id}/documents/{documentId}/versions/{versionId}/keep", 'CustomValueController@documentVersionKeep')->where('versionId', '[0-9]+');
             $router->post("data/{tableKey}/{id}/addcomment", 'CustomValueController@addComment');
             $router->post("data/{tableKey}/{id}/previewcomment", 'CustomValueController@previewComment');
             $router->post("data/{tableKey}/{id}/commentimage", 'CustomValueController@uploadCommentImage');

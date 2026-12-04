@@ -542,8 +542,10 @@ class FeatureManagementTest extends FeatureTestBase
         // "who": one select a row, not two radio buttons
         $this->assertMatchesRegularExpression('/<select class="form-control input-sm exm-feature-who" name="features\[studio\]\[all\]"/', $html);
         $this->assertStringNotContainsString('type="radio" name="features[studio][all]"', $html);
-        // "the system administrators can always use it": once, in the header of the column, not on each row
-        $this->assertSame(1, substr_count($html, '<div class="exm-feature-help">' . e(exmtrans('feature.who_admin_help')) . '</div>'));
+        // "the system administrators can always use it": once in the header of the column of each table
+        // of a category (the tabs, ISS01828), not on each row
+        $tables = count(array_unique(array_filter(array_column(Features::definitions(), 'category'), fn ($c) => $c !== Features::CATEGORY_PLUGIN)));
+        $this->assertSame($tables, substr_count($html, '<div class="exm-feature-help">' . e(exmtrans('feature.who_admin_help')) . '</div>'));
         $this->assertSame(0, substr_count($html, '<p class="exm-feature-help">' . e(exmtrans('feature.who_admin_help')) . '</p>'));
         // the text of a feature is cut at two lines
         $page->assertSee('-webkit-line-clamp: 2', false)->assertSee('data-feature-desc', false);
