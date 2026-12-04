@@ -32,6 +32,10 @@ class AuthenticateWebApi extends \ExmentAdminCore\Admin\Middleware\Authenticate
         if (static::isWaiting2factor() || static::isWaitingPasswordChange($request)) {
             return abortJson(401, ErrorCode::ACCESS_DENIED());
         }
+        // a guest who has ended (ISS02980)
+        if (\Exceedone\Exment\Services\AccountGate::refusesApi()) {
+            return abortJson(401, ErrorCode::ACCESS_DENIED());
+        }
 
         return $next($request);
     }

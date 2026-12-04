@@ -1,0 +1,221 @@
+/*
+ * Phones and tablets with the modern design (ISS00357, stage 4; Feature management "mobile_layout").
+ * Only on <body class="exm-mobile">, below 768px. The colors are the variables of modern.css
+ * (so the dark mode works here too). mobile-layout.js gives the tables "exm-cards" and the
+ * names of the columns.
+ */
+@media (max-width: 767px) {
+
+  /* ---- the tables as cards ---------------------------------------------------------------- */
+  body.exm-mobile .table-responsive,
+  body.exm-mobile .grid-table-wrapper,
+  body.exm-mobile [class*="exm-grid-scroll"] { overflow-x: visible !important; max-height: none !important; border: 0; }
+  body.exm-mobile table.exm-cards,
+  body.exm-mobile table.exm-cards > tbody { display: block; width: 100% !important; min-width: 0 !important; }
+  body.exm-mobile table.exm-cards > thead { display: none; }
+  body.exm-mobile table.exm-cards > tbody > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--exm-ui-line);
+    border-radius: 10px;
+    background: var(--exm-ui-bg, #fff);
+  }
+  body.exm-mobile table.exm-cards > tbody > tr > td {
+    display: flex;
+    flex: 1 1 100%;
+    gap: 12px;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 6px 0 !important;
+    border: 0 !important;
+    border-top: 1px solid var(--exm-ui-line-soft) !important;
+    background: transparent !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    text-align: left !important;
+  }
+  body.exm-mobile table.exm-cards > tbody > tr > td.exm-cards-empty { display: none; }
+  body.exm-mobile table.exm-cards > tbody > tr > td::before {
+    content: attr(data-exm-label);
+    flex: 0 0 38%;
+    max-width: 38%;
+    color: var(--exm-ui-text-sub);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.6;
+  }
+  /* the check box and the buttons of a row: one line on top, without names */
+  body.exm-mobile table.exm-cards > tbody > tr > td.column-__row_selector__,
+  body.exm-mobile table.exm-cards > tbody > tr > td.column-__actions__ {
+    flex: 0 0 auto;
+    border-top: 0 !important;
+    align-items: center;
+  }
+  body.exm-mobile table.exm-cards > tbody > tr > td.column-__actions__ { margin-left: auto; }
+  body.exm-mobile table.exm-cards > tbody > tr > td.column-__row_selector__::before,
+  body.exm-mobile table.exm-cards > tbody > tr > td.column-__actions__::before,
+  body.exm-mobile table.exm-cards > tbody > tr > td[data-exm-label=""]::before { content: none; }
+  body.exm-mobile table.exm-cards > tbody > tr > td.column-__row_selector__ + td:not(.column-__actions__),
+  body.exm-mobile table.exm-cards > tbody > tr > td.column-__actions__ + td { border-top: 1px solid var(--exm-ui-line-soft) !important; }
+  body.exm-mobile table.exm-cards > tbody > tr.exm-cards-message { display: block; border-style: dashed; }
+  body.exm-mobile table.exm-cards > tbody > tr.exm-cards-message > td { border: 0 !important; }
+  body.exm-mobile table.exm-cards > tbody > tr.exm-cards-message > td::before { content: none; }
+  body.exm-mobile table.exm-cards > tbody > tr:hover { background: var(--exm-ui-bg, #fff); }
+
+  /* ---- a finger: 44px ----------------------------------------------------------------------- */
+  body.exm-mobile .btn,
+  body.exm-mobile .btn-group > .btn,
+  body.exm-mobile .exm-grid-tool .btn,
+  body.exm-mobile .pagination > li > a,
+  body.exm-mobile .pagination > li > span,
+  body.exm-mobile .page-link {
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  body.exm-mobile .btn-group { flex-wrap: wrap; }
+  body.exm-mobile .pagination { flex-wrap: wrap; }
+  body.exm-mobile .box-tools .btn,
+  body.exm-mobile .box-tools .btn-box-tool { min-height: 44px; min-width: 44px; }
+  /* the buttons of a row: apart, and as big as a finger */
+  body.exm-mobile td.column-__actions__ a,
+  body.exm-mobile td.column-__actions__ button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 18px;
+  }
+  body.exm-mobile td.column-__row_selector__ input[type="checkbox"],
+  body.exm-mobile .grid-select-all-btn input[type="checkbox"] { width: 24px; height: 24px; margin: 10px; }
+  /* the fields: 16px (a phone does not zoom into them), and as tall as a finger */
+  body.exm-mobile .form-control,
+  body.exm-mobile .form-select,
+  body.exm-mobile .select2-container .select2-selection--single,
+  body.exm-mobile .select2-container .select2-selection--multiple {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  body.exm-mobile .select2-container .select2-selection--single .select2-selection__rendered { line-height: 42px; }
+  body.exm-mobile .select2-container .select2-selection--single .select2-selection__arrow { height: 42px; }
+  body.exm-mobile .input-group-text,
+  body.exm-mobile .input-group-addon { min-width: 44px; justify-content: center; }
+
+  /* ---- the forms: one column, the label above ------------------------------------------- */
+  body.exm-mobile .form-horizontal .form-group > [class*="col-sm-"],
+  body.exm-mobile .form-horizontal .row > [class*="col-sm-"],
+  body.exm-mobile .form-horizontal .control-label {
+    flex: 0 0 100%;
+    max-width: 100%;
+    width: 100%;
+    text-align: left;
+  }
+  body.exm-mobile .form-horizontal .col-sm-offset-2,
+  body.exm-mobile .form-horizontal [class*="offset-sm-"] { margin-left: 0; }
+  /* the buttons at the end of a form: stay at the bottom while it scrolls (the page scrolls the
+     window: .wrapper must not be a scroll container, clip keeps the page from scrolling sideways) */
+  body.exm-mobile .wrapper { overflow: visible !important; overflow-x: clip !important; }
+  body.exm-mobile .box-footer:has(button[type="submit"]) {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--exm-ui-bg, #fff) !important;
+    border-top: 1px solid var(--exm-ui-line);
+  }
+
+  /* ---- the header and the page ------------------------------------------------------------ */
+  body.exm-mobile .content-header h1 { font-size: 22px; overflow-wrap: anywhere; }
+  body.exm-mobile .content { padding-left: 12px; padding-right: 12px; }
+  body.exm-mobile .box-body { padding-left: 12px; padding-right: 12px; }
+  body.exm-mobile .form-horizontal .form-group,
+  body.exm-mobile .form-horizontal .form-group.row { margin-left: 0; margin-right: 0; }
+  body.exm-mobile .form-horizontal .form-group > [class*="col-"],
+  body.exm-mobile .form-horizontal .row > [class*="col-"] { padding-left: 4px; padding-right: 4px; }
+  body.exm-mobile .box-header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  body.exm-mobile .box-header > .box-tools { position: static; margin-left: auto; }
+  body.exm-mobile .box-header > .box-title { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+  body.exm-mobile .box-dashboard { margin-bottom: 16px; }
+
+  /* ---- the left menu over the page, with a shade ---------------------------------------- */
+  body.exm-mobile .main-sidebar { z-index: 1040; box-shadow: none; }
+  body.exm-mobile.sidebar-open .main-sidebar { box-shadow: 0 0 24px rgba(0, 0, 0, .25); }
+  body.exm-mobile.sidebar-open .content-wrapper,
+  body.exm-mobile.sidebar-open .main-footer { transform: none !important; margin-left: 0 !important; }
+  body.exm-mobile .exm-mobile-shade { display: none; }
+  body.exm-mobile.sidebar-open .exm-mobile-shade {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1030;
+    background: rgba(0, 0, 0, .35);
+  }
+  body.exm-mobile .sidebar-menu > li > a,
+  body.exm-mobile .sidebar-menu .treeview-menu > li > a { min-height: 44px; display: flex; align-items: center; }
+
+  /* ---- the tools of a list: one "…" button, the quick search kept ------------------------ */
+  body.exm-mobile .box-header:not(.exm-more-open) .exm-more-item { display: none !important; }
+  body.exm-mobile .box-header .exm-more-toggle { font-size: 20px; letter-spacing: 1px; }
+  body.exm-mobile .box-header > .pull-left,
+  body.exm-mobile .box-header > .pull-right { float: none !important; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
+  body.exm-mobile .box-header > .pull-right { justify-content: flex-end; }
+  body.exm-mobile .box-header > .pull-left > form { flex: 1 1 140px; min-width: 0; }
+  body.exm-mobile .box-header > .pull-left > form .input-group.d-none { display: flex !important; }
+  body.exm-mobile .box-header > .pull-left > form .input-group .form-control { width: auto !important; flex: 1 1 auto; min-width: 0; }
+
+  /* ---- the pen of the editing in place: as big as a finger ------------------------------ */
+  body.exm-mobile table.exm-cards td.exm-editable { min-height: 48px; align-items: center !important; }
+  body.exm-mobile table.exm-cards td.exm-editable .exm-edit-pen {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 44px;
+    width: 44px !important;
+    height: 44px !important;
+    margin-left: auto;
+    opacity: 1 !important;
+    position: static !important;
+    transform: none !important;
+  }
+
+  /* ---- the boxes of the dashboard: as tall as what is in them ------------------------- */
+  body.exm-mobile .box-dashboard .box-body-inner-body,
+  body.exm-mobile .box-dashboard .box-body-inneritem { max-height: none !important; height: auto !important; overflow: visible !important; }
+
+  /* ---- the header in one line (about 56px): the logo is in the menu --------------------- */
+  body.exm-mobile .main-header > .logo,
+  body.exm-mobile .main-header .logo { display: none !important; }
+  body.exm-mobile .main-header .navbar { min-height: 56px; margin-left: 0 !important; display: flex; align-items: center; flex-wrap: nowrap; }
+  body.exm-mobile .main-header .search-form { flex: 1 1 auto; min-width: 0; margin: 0 4px; }
+  body.exm-mobile .main-header .search-form input[type="text"],
+  body.exm-mobile .main-header .search-form .btn { height: 44px; min-height: 44px; margin: 0; border-radius: 0; }
+  body.exm-mobile .main-header .search-form input[type="text"] { border-radius: var(--exm-ui-radius-sm, 6px) 0 0 var(--exm-ui-radius-sm, 6px); }
+  body.exm-mobile .main-header .search-form .btn { border-radius: 0 var(--exm-ui-radius-sm, 6px) var(--exm-ui-radius-sm, 6px) 0; }
+  body.exm-mobile .content-wrapper { padding-top: 0; }
+  body.exm-mobile .main-sidebar { padding-top: 56px; }
+
+  /* ---- the menu of a cell (filter, copy, delete...): a sheet at the bottom, inside the screen -- */
+  body.exm-mobile .exm-ctxmenu.show {
+    left: 8px !important;
+    right: 8px !important;
+    top: auto !important;
+    bottom: 8px !important;
+    width: auto !important;
+    min-width: 0;
+    max-height: 70vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    font-size: 16px;
+  }
+  body.exm-mobile .exm-ctxmenu a { min-height: 44px; display: flex; align-items: center; white-space: normal; overflow-wrap: anywhere; }
+  body.exm-mobile .exm-ctxmenu .exm-ctx-head { white-space: normal; overflow-wrap: anywhere; }
+
+  /* ---- the fields of a form in one line, each as wide as the others ------------------ */
+  body.exm-mobile .fields-group .row { margin-left: 0 !important; margin-right: 0 !important; }
+  body.exm-mobile .fields-group [class*="col-"] { padding-left: 0 !important; padding-right: 0 !important; }
+}

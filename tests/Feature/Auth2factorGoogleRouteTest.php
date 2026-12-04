@@ -123,7 +123,8 @@ class Auth2factorGoogleRouteTest extends FeatureTestBase
 
         $stored = $this->admin->fresh()->auth2fa_key;
         $this->assertNotNull($stored);
-        $this->assertNotSame('', decrypt($stored));
+        // written with the keys of the columns, or "app:" (ISS00152): read with Secrets
+        $this->assertNotSame('', strval(\Exceedone\Exment\Services\Encryption\Secrets::decrypt($stored)));
     }
 
     public function testGoogleVerifyWithAWrongOtpFails(): void
@@ -149,5 +150,50 @@ class Auth2factorGoogleRouteTest extends FeatureTestBase
             ->assertSessionHas(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR, true);
 
         $this->assertTrue(boolval($this->admin->fresh()->auth2fa_available));
+    }
+
+    /** A key encrypted with a key nobody has: not read (APP_KEY or the keys of the columns changed, ISS00152). */
+    private function giveAdminAKeyNobodyReads(): void
+    {
+        $other = new \Illuminate\Encryption\Encrypter(str_repeat('z', 32), 'AES-256-CBC');
+        $this->admin->auth2fa_key = $other->encrypt((new Google2FA())->generateSecretKey());
+        $this->admin->auth2fa_available = true;
+        $this->admin->save();
+    }
+
+    public function testAKeyNotReadIsNeverCheckedAndTheAdministratorsAreTold(): void
+    {
+        $this->useGoogleProvider();
+        $this->giveAdminAKeyNobodyReads();
+        \Cache::forget('exment_2fa_key_unreadable_' . $this->admin->id);
+
+        // the OTP of an empty key ("") would be checked against an empty key before: not any more
+        $this->post(admin_url('auth-2factor/verify'), ['verify_code' => (new Google2FA())->getCurrentOtp(str_repeat('A', 16))])
+            ->assertRedirect()
+            ->assertSessionHasErrors(['verify_code' => exmtrans('2factor.message.key_unreadable')]);
+        $this->assertNull(session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR));
+        $admins = array_map('intval', (array)System::system_admin_users());
+        $bells = \Exceedone\Exment\Model\NotifyNavbar::withoutGlobalScopes()->whereIn('target_user_id', $admins)->get()
+            ->filter(fn ($bell) => strval($bell->notify_subject) === strval(exmtrans('2factor.message.key_unreadable_subject')));
+        $this->assertGreaterThan(0, $bells->count());
+        // once a day for a user
+        $count = $bells->count();
+        $this->post(admin_url('auth-2factor/verify'), ['verify_code' => '000000']);
+        $this->assertSame($count, \Exceedone\Exment\Model\NotifyNavbar::withoutGlobalScopes()->whereIn('target_user_id', $admins)->get()
+            ->filter(fn ($bell) => strval($bell->notify_subject) === strval(exmtrans('2factor.message.key_unreadable_subject')))->count());
+    }
+
+    public function testTheRegistrationMakesANewKeyForOneNotRead(): void
+    {
+        $this->useGoogleProvider();
+        $this->giveAdminAKeyNobodyReads();
+        $before = $this->admin->fresh()->auth2fa_key;
+        $this->storeRegisterCode();
+
+        $this->get(admin_url('auth-2factor/google/register?code=' . self::REGISTER_CODE))->assertStatus(200);
+        $stored = $this->admin->fresh()->auth2fa_key;
+        $this->assertNotSame($before, $stored);
+        $this->assertNotSame('', strval(\Exceedone\Exment\Services\Encryption\Secrets::decrypt($stored)));
+        $this->assertFalse(boolval($this->admin->fresh()->auth2fa_available));
     }
 }

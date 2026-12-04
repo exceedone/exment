@@ -102,15 +102,19 @@ class Google
 
         $g2fa = $this->getG2fa();
 
-        if (!isset($loginuser->auth2fa_key)) {
+        // a key kept that no key reads now (APP_KEY or the keys of the columns changed, ISS00152): the
+        // registration (with the code of the mail) makes a new one: the setting made again
+        $key = isset($loginuser->auth2fa_key) ? \Exceedone\Exment\Services\Encryption\Secrets::decrypt($loginuser->auth2fa_key) : null;
+        if (is_nullorempty($key)) {
             // Create SecretKey
             $key = $g2fa->generateSecretKey();
 
-            $loginuser->auth2fa_key = encrypt($key);
+            // with the keys of the columns when the site has them (ISS00152)
+            $loginuser->auth2fa_key = \Exceedone\Exment\Services\Encryption\Secrets::encrypt(strval($key));
+            $loginuser->auth2fa_available = false;
             $loginuser->save();
-        } else {
-            $key = decrypt($loginuser->auth2fa_key);
         }
+        $key = strval($key);
 
         $qrUrl = $g2fa->getQRCodeUrl(
             System::site_name(),
@@ -159,7 +163,18 @@ class Google
         $verify_code = $request->get('verify_code');
         $g2fa = $this->getG2fa();
         $loginuser = \Admin::user();
-        $key = decrypt($loginuser->auth2fa_key);
+        $key = \Exceedone\Exment\Services\Encryption\Secrets::decrypt($loginuser->auth2fa_key);
+
+        // the key not read (APP_KEY or the keys of the columns changed, ISS00152): never checked with
+        // an empty key; the user asks for the setting to be made again, the administrators are told
+        if (is_nullorempty($key)) {
+            $this->incrementLoginAttempts($request);
+            \Exceedone\Exment\Services\LogManagement\LoginRecorder::twoFactorFailed($loginuser);
+            static::tellKeyUnreadable($loginuser);
+            return back()->withInput()->withErrors([
+                'verify_code' => exmtrans('2factor.message.key_unreadable'),
+            ]);
+        }
 
         // validation google 2fa
         if (!$g2fa->verifyKey($key, $verify_code, 5)) {
@@ -191,6 +206,35 @@ class Google
     // @phpstan-ignore-next-line
     public function insertVerify()
     {
+    }
+
+    /**
+     * The system administrators told that the key of the 2-step verification of a user is not read
+     * (once a day for a user).
+     *
+     * @param mixed $loginuser
+     */
+    protected static function tellKeyUnreadable($loginuser): void
+    {
+        try {
+            if (!\Cache::add('exment_2fa_key_unreadable_' . $loginuser->id, true, 86400)) {
+                return;
+            }
+            $name = strval(optional($loginuser->base_user)->getValue('user_name') ?? $loginuser->login_user_id ?? $loginuser->id);
+            foreach (array_map('intval', (array)(System::system_admin_users() ?? [])) as $adminId) {
+                $navbar = new \Exceedone\Exment\Model\NotifyNavbar();
+                $navbar->fill([
+                    'notify_id' => 0,
+                    'target_user_id' => $adminId,
+                    'notify_subject' => mb_substr(strval(exmtrans('2factor.message.key_unreadable_subject')), 0, 200),
+                    'notify_body' => strval(exmtrans('2factor.message.key_unreadable_body', ['user' => $name])),
+                    'trigger_user_id' => null,
+                ]);
+                $navbar->save();
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('[2factor] the administrators were not told: ' . get_class($e));
+        }
     }
 
     // @phpstan-ignore-next-line
