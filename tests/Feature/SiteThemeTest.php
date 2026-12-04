@@ -168,7 +168,7 @@ b
     }
 
     /**
-     * @param array<string, string> $basedOn
+     * @param array<string, string|array<int, string>> $basedOn
      */
     protected function setBasedOn(string $name, array $basedOn): void
     {
