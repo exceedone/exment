@@ -1754,6 +1754,7 @@ return [
                 'stages_header' => 'Stages',
                 'log_header' => 'Detailed log',
                 'log_none' => 'There is no log (it was deleted, or it is on another server).',
+                'log_unreadable' => 'The log file cannot be read (check the owner and the permissions of the file).',
                 'log_cut' => 'Only the last :count lines are shown. Download the log to see all of it.',
             ],
             'kinds' => [

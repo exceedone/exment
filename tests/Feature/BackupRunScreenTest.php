@@ -158,6 +158,36 @@ class BackupRunScreenTest extends FeatureTestBase
         $this->get(admin_urls('backup', 'runs', $other->uuid, 'log'))->assertNotFound();
     }
 
+    public function testALogTheServerCannotReadIsNoErrorPage(): void
+    {
+        // a log file written by root (a cron of exment:backup run as root) that the web server may not read
+        $run = $this->finishedRun();
+        BackupRuns::ensureLogDirectory();
+        file_put_contents(BackupRuns::logFullPath($run), "2026-01-01 00:00:00 [INFO] [dump] secret-of-the-file
+");
+        BackupRuns::$logFileReader = function (string $path) {
+            return false;
+        };
+        \Log::spy();
+        try {
+            $page = $this->get(admin_urls('backup', 'runs', $run->uuid))->assertOk();
+            $page->assertSee(exmtrans('backup.run.screen.log_unreadable'));
+            $page->assertDontSee(exmtrans('backup.run.screen.log_none'));
+            // nothing of the file nor of the server on the page
+            $page->assertDontSee('secret-of-the-file');
+            $page->assertDontSee(BackupRuns::logFullPath($run));
+            $page->assertDontSee('Permission denied');
+            // the download is not there either (no error page)
+            $this->get(admin_urls('backup', 'runs', $run->uuid, 'log'))->assertNotFound();
+            // the path is in the log of the application
+            \Log::shouldHaveReceived('warning')->withArgs(function ($message) use ($run) {
+                return str_contains(strval($message), BackupRuns::logFullPath($run));
+            });
+        } finally {
+            BackupRuns::$logFileReader = null;
+        }
+    }
+
     public function testTheScopeChosenOnTheScreen(): void
     {
         $settings = ['database', 'plugin', 'attachment'];

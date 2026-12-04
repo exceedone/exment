@@ -931,11 +931,54 @@ class BackupRuns
      */
     public static function readLog(BackupRun $run): ?string
     {
+        unset(static::$unreadableLogs[$run->uuid]);
         $path = static::logFullPath($run);
         if (!is_file($path)) {
             return null;
         }
-        return SecretMasker::mask(strval(file_get_contents($path)));
+        // a file the web server may not read (written by root, as by a cron of exment:backup run
+        // as root): no error page; the page says so, the path goes to the log of the application
+        $text = static::readLogFile($path);
+        if ($text === false) {
+            static::$unreadableLogs[$run->uuid] = true;
+            \Log::warning('[Exment] the log of a backup run cannot be read (check the owner and the permissions of the file): ' . $path);
+            return null;
+        }
+        return SecretMasker::mask($text);
+    }
+
+    /**
+     * For the tests: reads a log file instead of the file system (a test runs as root, who reads
+     * any file). Returns the text, or false when it cannot be read.
+     *
+     * @var \Closure(string): (string|false)|null
+     */
+    public static $logFileReader = null;
+
+    /** @var array<string, bool> the runs whose log file is there but could not be read (readLog()) */
+    protected static $unreadableLogs = [];
+
+    /**
+     * Whether the last readLog() of this run found its file but could not read it.
+     */
+    public static function logUnreadable(BackupRun $run): bool
+    {
+        return isset(static::$unreadableLogs[$run->uuid]);
+    }
+
+    /**
+     * @return string|false
+     */
+    protected static function readLogFile(string $path)
+    {
+        if (isset(static::$logFileReader)) {
+            return (static::$logFileReader)($path);
+        }
+        if (!is_readable($path)) {
+            return false;
+        }
+        $text = @file_get_contents($path);
+        return is_string($text) ? $text : false;
     }
 
     protected static function appendLog(BackupRun $run, string $level, string $message): void
