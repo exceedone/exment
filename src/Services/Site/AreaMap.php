@@ -36,6 +36,24 @@ class AreaMap
         'security_check', 'studio', 'sync', 'system', 'table', 'template', 'tuning', 'version_thinning', 'workflow',
     ];
 
+    /**
+     * Two parts of a path that are of another area than their first part ("auth" is the login,
+     * but the menu, the operation log and the users of the admin base under it are settings, and
+     * the own settings of a user are of the site).
+     */
+    public const SUB_PATHS = [
+        'auth/logs' => self::ADMIN,
+        'auth/menu' => self::ADMIN,
+        'auth/menu_arrange' => self::ADMIN,
+        'auth/permissions' => self::ADMIN,
+        'auth/roles' => self::ADMIN,
+        'auth/users' => self::ADMIN,
+        'auth/insights' => self::ADMIN,
+        'auth/setting' => self::SITE,
+        'auth/api_keys' => self::SITE,
+        'auth/change' => self::SITE,
+    ];
+
     /** The first parts of the path of the screens used every day (site). */
     public const SITE_PATHS = [
         '', 'dashboard', 'dashboardbox', 'data', 'file_server', 'notify_navbar', 'plugins',
@@ -59,6 +77,10 @@ class AreaMap
     public static function areaOfPath(string $path): ?string
     {
         $first = static::firstPart($path);
+        $two = static::firstParts($path, 2);
+        if (array_key_exists($two, static::SUB_PATHS)) {
+            return static::SUB_PATHS[$two];
+        }
         if (in_array($first, static::ADMIN_PATHS, true)) {
             return static::ADMIN;
         }
@@ -88,6 +110,14 @@ class AreaMap
      */
     public static function firstPart(string $path): string
     {
+        return static::firstParts($path, 1);
+    }
+
+    /**
+     * The first parts of a path after the admin prefix, joined with "/" (e.g. "auth/menu").
+     */
+    public static function firstParts(string $path, int $count): string
+    {
         $path = trim($path, '/');
         $prefix = trim(strval(config('admin.route.prefix')), '/');
         if ($prefix !== '') {
@@ -98,7 +128,6 @@ class AreaMap
                 $path = substr($path, strlen($prefix) + 1);
             }
         }
-        $parts = explode('/', $path, 2);
-        return $parts[0];
+        return implode('/', array_slice(explode('/', $path), 0, max(1, $count)));
     }
 }

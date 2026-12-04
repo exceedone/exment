@@ -49,6 +49,16 @@
 
             {!! Exment::sidebarMenuHtml() !!}
 
+            {{-- the site design (ISS03011): the link between the settings and the site --}}
+            @if(\Exceedone\Exment\Services\Site\SiteMenu::enabled())
+                @php($siteMenuLink = \Exceedone\Exment\Services\Site\SiteMenu::switchLink())
+                @if($siteMenuLink)
+                <li class="exment-site-area-switch">
+                    <a href="{{ $siteMenuLink['url'] }}"><i class="fa {{ $siteMenuLink['icon'] }}"></i><span>{{ $siteMenuLink['title'] }}</span></a>
+                </li>
+                @endif
+            @endif
+
         </ul>
         <!-- /.sidebar-menu -->
     </section>
