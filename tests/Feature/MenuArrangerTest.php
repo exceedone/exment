@@ -68,7 +68,11 @@ class MenuArrangerTest extends FeatureTestBase
         $this->assertSame('system', $system[0]);
         $this->assertContains('tenant-settings', $system, 'a menu of the site stays in "Settings: System"');
         $this->assertSame(90, intval(DB::table('admin_menu')->where('menu_name', 'master')->value('order')));
-        $this->assertSame(['file_server'], $this->children('groupware'));
+        // the file server, then the menus of plugins the machine may have (e.g. the mail of the groupware)
+        $groupware = $this->children('groupware');
+        $this->assertSame('file_server', $groupware[0] ?? null);
+        $others = array_slice($groupware, 1);
+        $this->assertSame([], DB::table('admin_menu')->whereIn('menu_name', $others)->where('menu_type', '<>', 'plugin')->pluck('menu_name')->all(), 'only plugins after the file server');
         $this->assertSame(trans('exment::exment.menu.arrange.title_home', [], \Exceedone\Exment\Model\Menu::siteLocale()), DB::table('admin_menu')->where('menu_name', 'home')->value('title'));
 
         // arranged: nothing more to do
@@ -94,8 +98,9 @@ class MenuArrangerTest extends FeatureTestBase
     public function testTheSalesPluginsGoIntoTheSalesGroup(): void
     {
         foreach (['ExmentCRM' => 'exment_crm', 'ExmentSales' => 'exment_sales'] as $name => $menuName) {
-            $plugin = new \Exceedone\Exment\Model\Plugin();
-            $plugin->uuid = (string) \Illuminate\Support\Str::uuid();
+            // the plugin of the machine if it is installed there (the names are unique), else a new one
+            $plugin = \Exceedone\Exment\Model\Plugin::query()->where('plugin_name', $name)->first() ?? new \Exceedone\Exment\Model\Plugin();
+            $plugin->uuid = $plugin->uuid ?: (string) \Illuminate\Support\Str::uuid();
             $plugin->plugin_name = $name;
             $plugin->plugin_view_name = $name;
             $plugin->plugin_types = \Exceedone\Exment\Enums\PluginType::PAGE;
