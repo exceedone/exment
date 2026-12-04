@@ -39,23 +39,31 @@ class RouteServiceProvider extends ServiceProvider
             };
             // an API key of a user: not through the OAuth guard (Passport empties the Authorization
             // header of a bearer that is not its token, and the key would never sign in after it)
+            // the whole site, all the users together (a SaaS: one tenant does not take the shared
+            // server; ISS00441). Counted for every request of the API, over any raise.
+            $site = [];
+            $siteLimit = ApiRateRaises::siteLimit();
+            if (!is_null($siteLimit)) {
+                $site[] = Limit::perMinute($siteLimit)->by('api-site:' . \Exceedone\Exment\Services\UserApiKeys::siteHash())->response($tooMany(null));
+            }
             $bearer = $request->bearerToken();
             if (\Exceedone\Exment\Services\UserApiKeys::looksLikeKey($bearer)) {
                 // a temporary raise of the user of the key (ISS00442)
                 $per_minute = ApiRateRaises::perMinute($rate_limit, ApiRateRaises::userOfApiKey((string)$bearer));
                 // by the IP (a new random key each time, or many keys, do not get more) and by the key
-                return [
+                return array_merge($site, [
                     Limit::perMinute($per_minute)->by('apikey-ip:' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()) . $kind)->response($tooMany(null)),
                     Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::limiterKey((string)$bearer) . $kind)->response($tooMany(null)),
-                ];
+                ]);
             }
             $login_user = \Exment::user()?? \Auth::guard(Define::AUTHENTICATE_KEY_API)->user();
             // a temporary raise of the user or of the API client of the token (ISS00442)
             $token = $login_user instanceof \Exceedone\Exment\Model\LoginUser ? $login_user->token() : null;
             $client_id = $token instanceof \Laravel\Passport\Token ? $token->client_id : null;
             $per_minute = ApiRateRaises::perMinute($rate_limit, $login_user?->base_user_id, $client_id);
-            return Limit::perMinute($per_minute)->by(($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())) . $kind)
+            $own = Limit::perMinute($per_minute)->by(($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())) . $kind)
                 ->response($tooMany(isset($login_user->base_user_id) ? intval($login_user->base_user_id) : null));
+            return count($site) === 0 ? $own : array_merge($site, [$own]);
         });
     }
     /**

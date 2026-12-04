@@ -31,6 +31,54 @@ class ApiRateLimitSettingTest extends FeatureTestBase
         System::clearCache();
     }
 
+    public function testTheWholeSiteHasALimitOnASaas(): void
+    {
+        $this->setSiteEnv(null);
+        try {
+            // on premises: no limit of the whole site (as before)
+            $this->assertNull(ApiRateRaises::siteLimit());
+            $limits = \Illuminate\Support\Facades\RateLimiter::limiter('api')(\Illuminate\Http\Request::create('/admin/api/data/test', 'GET'));
+            $this->assertFalse(is_array($limits), 'one limit: the user\'s');
+
+            // a SaaS (a ceiling is set): 600 per minute for the whole site
+            config(['exment.api_max_rate_limit_ceiling' => 300]);
+            $this->assertSame(ApiRateRaises::DEFAULT_SITE_LIMIT_SAAS, ApiRateRaises::siteLimit());
+            $limits = \Illuminate\Support\Facades\RateLimiter::limiter('api')(\Illuminate\Http\Request::create('/admin/api/data/test', 'GET'));
+            $this->assertIsArray($limits);
+            $this->assertSame(600, $limits[0]->maxAttempts);
+            $this->assertStringStartsWith('api-site:', strval($limits[0]->key));
+            $this->assertSame(60, $limits[1]->maxAttempts, 'the user\'s own limit is still there');
+
+            // .env sets it; 0 turns it off; a config value is over .env
+            $this->setSiteEnv('900');
+            $this->assertSame(900, ApiRateRaises::siteLimit());
+            $this->setSiteEnv('0');
+            $this->assertNull(ApiRateRaises::siteLimit());
+            config(['exment.api_site_rate_limit' => 1200]);
+            $this->assertSame(1200, ApiRateRaises::siteLimit());
+
+            // on premises with .env: a limit of the site too
+            config(['exment.api_site_rate_limit' => null, 'exment.api_max_rate_limit_ceiling' => null]);
+            $this->setSiteEnv('500');
+            $this->assertSame(500, ApiRateRaises::siteLimit());
+        } finally {
+            $this->setSiteEnv(null);
+            config(['exment.api_site_rate_limit' => null, 'exment.api_max_rate_limit_ceiling' => null]);
+        }
+    }
+
+    private function setSiteEnv(?string $value): void
+    {
+        if (is_null($value)) {
+            putenv('EXMENT_API_SITE_LIMIT');
+            unset($_ENV['EXMENT_API_SITE_LIMIT'], $_SERVER['EXMENT_API_SITE_LIMIT']);
+            return;
+        }
+        putenv('EXMENT_API_SITE_LIMIT=' . $value);
+        $_ENV['EXMENT_API_SITE_LIMIT'] = $value;
+        $_SERVER['EXMENT_API_SITE_LIMIT'] = $value;
+    }
+
     public function testAWriteLimitIsCountedApart(): void
     {
         $get = \Illuminate\Http\Request::create('/admin/api/data/test', 'GET');

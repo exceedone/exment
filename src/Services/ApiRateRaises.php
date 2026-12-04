@@ -83,6 +83,33 @@ class ApiRateRaises
         return max(1, is_null($ceiling) ? $value : min($value, $ceiling));
     }
 
+    /** The limit of the whole site of a SaaS when nothing sets it (requests per minute, ISS00441). */
+    public const DEFAULT_SITE_LIMIT_SAAS = 600;
+
+    /**
+     * The requests per minute of the whole site, all the users together (ISS00441), or null: no
+     * such limit. On a SaaS one tenant must not take the shared server (2026-11-22: a raise of one
+     * user filled the php container of the tenants before its own limit). From, in order:
+     * config exment.api_site_rate_limit (when a config sets it), EXMENT_API_SITE_LIMIT of .env
+     * (read here; with "config:cache", set the config instead), else 600 on a SaaS (a ceiling is
+     * set, EXMENT_API_MAX_RATE_LIMIT_CEILING) and nothing on premises. 0: no limit.
+     */
+    public static function siteLimit(): ?int
+    {
+        $value = config('exment.api_site_rate_limit');
+        if (is_null($value) || $value === '') {
+            // not in config/exment.php yet (a change of config needs a human instruction in 7.4)
+            $value = env('EXMENT_API_SITE_LIMIT'); // @phpstan-ignore larastan.noEnvCallsOutsideOfConfig
+        }
+        if (is_null($value) || $value === '') {
+            return is_null(static::ceiling()) ? null : static::DEFAULT_SITE_LIMIT_SAAS;
+        }
+        if (!is_numeric($value) || intval($value) <= 0) {
+            return null;
+        }
+        return intval($value);
+    }
+
     /** Whether a request writes: anything but GET, HEAD and OPTIONS. */
     public static function writes(\Illuminate\Http\Request $request): bool
     {
