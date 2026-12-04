@@ -126,6 +126,8 @@ class ApiRateLimitSettingTest extends FeatureTestBase
             }
             $input[$key] = is_bool($value) ? ($value ? '1' : '0') : $value;
         }
+        // required on the page
+        $input['system_admin_users'] = array_map('strval', (array) System::system_admin_users());
 
         return array_merge($input, $changes);
     }
