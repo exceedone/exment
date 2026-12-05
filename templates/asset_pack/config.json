@@ -845,7 +845,9 @@
                     "form_block_view_name": "棚卸の明細",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1"
+                    },
                     "custom_form_columns": [
                         {
                             "suuid": "a10092946603ce3fa92c",

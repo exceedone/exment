@@ -682,7 +682,9 @@
                     "form_block_view_name": "やること",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1"
+                    },
                     "custom_form_columns": [
                         {
                             "suuid": "1199f24d0a0ce0eeb1e5",

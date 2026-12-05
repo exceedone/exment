@@ -4161,7 +4161,9 @@
                     "form_block_view_name": "顧客の担当者",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1"
+                    },
                     "custom_form_columns": [
                         {
                             "suuid": "d671f45f4fb01209fa6c",
@@ -4443,7 +4445,10 @@
                     "form_block_view_name": "見積明細",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1",
+                        "sort_column": "sort_no"
+                    },
                     "custom_form_columns": [
                         {
                             "suuid": "c98af71e31cfd4c672e7",
@@ -4981,7 +4986,10 @@
                     "form_block_view_name": "受注明細",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1",
+                        "sort_column": "sort_no"
+                    },
                     "form_block_target_table_name": "sales_order_detail",
                     "custom_form_columns": [
                         {
@@ -5348,7 +5356,10 @@
                     "form_block_view_name": "納品書明細",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1",
+                        "sort_column": "sort_no"
+                    },
                     "form_block_target_table_name": "sales_delivery_detail",
                     "custom_form_columns": [
                         {
@@ -5766,7 +5777,10 @@
                     "form_block_view_name": "請求書明細",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1",
+                        "sort_column": "sort_no"
+                    },
                     "form_block_target_table_name": "sales_invoice_detail",
                     "custom_form_columns": [
                         {
