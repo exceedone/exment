@@ -144,22 +144,22 @@ class NotifyAction
     {
         $problems = [];
         if (static::template(strval($action['template'] ?? '')) === null) {
-            $problems[] = exmtrans('automation.error.no_template', ['template' => strval($action['template'] ?? '')]);
+            $problems[] = strval(exmtrans('automation.error.no_template', ['template' => strval($action['template'] ?? '')]));
         }
         foreach ((array) ($action['to'] ?? []) as $recipient) {
             $recipient = strval($recipient);
             if (str_starts_with($recipient, 'user:') && getModelName(SystemTableName::USER)::find(intval(substr($recipient, 5))) === null) {
-                $problems[] = exmtrans('automation.error.no_person', ['to' => $recipient]);
+                $problems[] = strval(exmtrans('automation.error.no_person', ['to' => $recipient]));
             } elseif (str_starts_with($recipient, 'organization:') && getModelName(SystemTableName::ORGANIZATION)::find(intval(substr($recipient, 13))) === null) {
-                $problems[] = exmtrans('automation.error.no_person', ['to' => $recipient]);
+                $problems[] = strval(exmtrans('automation.error.no_person', ['to' => $recipient]));
             } elseif (str_starts_with($recipient, 'column:')) {
                 $column = isset($table) ? CustomColumn::getEloquent(substr($recipient, 7), $table) : null;
                 if (!isset($column) || !in_array($column->column_type, ['user', 'organization'], true)) {
-                    $problems[] = exmtrans('automation.error.no_person_column', ['column' => substr($recipient, 7)]);
+                    $problems[] = strval(exmtrans('automation.error.no_person_column', ['column' => substr($recipient, 7)]));
                 }
             } elseif (in_array($recipient, ['created_user', 'updated_user'], true) && !isset($table)) {
                 // a schedule has no record: nobody made or changed it
-                $problems[] = exmtrans('automation.error.no_person', ['to' => $recipient]);
+                $problems[] = strval(exmtrans('automation.error.no_person', ['to' => $recipient]));
             }
         }
         return $problems;
