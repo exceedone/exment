@@ -66,8 +66,15 @@
         }
     }
 
+    // the box of a table of lines, with its "new" button and the template of a new line
+    // (class "has-many-table-div", or "has-many-table-<name>" in the form of a custom table)
+    function containerOf($table) {
+        var $box = $table.closest('.has-many-table-div');
+        return $box.length ? $box : $table.parent().closest('[class^="has-many-table-"], [class*=" has-many-table-"]');
+    }
+
     function addRow($table) {
-        var $container = $table.closest('.has-many-table-div');
+        var $container = containerOf($table);
         var before = rowsOf($table).length;
         $container.find('.add').first().trigger('click');
         var $rows = rowsOf($table);
@@ -206,7 +213,7 @@
             var $table = $(this);
             var $row = $table.find('> tbody > tr.has-many-table-row').first();
             if (!$row.length) {
-                var tpl = $table.closest('.has-many-table-div').find('template').get(0);
+                var tpl = containerOf($table).find('template').get(0);
                 if (tpl && tpl.content) {
                     $row = $(tpl.content).find('tr').first();
                 }
@@ -214,13 +221,37 @@
             if (!$row.length) {
                 return;
             }
-            var $ths = $table.find('> thead > tr > th');
+            // a selector of this table alone (its class has-many-table-<name>-table)
+            var key = (String($table.attr('class') || '').match(/(?:^|\s)(has-many-table-[\w-]+-table)(?:\s|$)/) || [])[1];
+            if (!key) {
+                return;
+            }
+            var css = '';
             $row.children('td').each(function (i) {
                 var width = $(this).find('[data-table-width]').first().attr('data-table-width');
-                if (width && WIDTHS[width] && $ths.eq(i).length) {
-                    $ths.eq(i).css({width: WIDTHS[width], minWidth: WIDTHS[width]});
+                if (width && WIDTHS[width]) {
+                    var col = 'table.' + key + ' > * > tr > :nth-child(' + (i + 1) + ')';
+                    css += col + '{width:' + WIDTHS[width] + ';min-width:' + WIDTHS[width] + ';max-width:' + WIDTHS[width] + '}' +
+                        col + ' .form-control,' + col + ' .input-group,' + col + ' .select2-container{width:100%!important;min-width:0!important;max-width:100%}';
+                    if (width === 'narrow') {
+                        // no room for the icon before the input
+                        css += col + ' .input-group-text,' + col + ' .input-group-addon{display:none!important}' +
+                            col + ' .input-group > .form-control{border-radius:3px!important}';
+                    }
                 }
             });
+            var id = 'exm-width-' + key;
+            var style = document.getElementById(id);
+            if (!css) {
+                $(style).remove();
+                return;
+            }
+            if (!style) {
+                style = document.createElement('style');
+                style.id = id;
+                document.head.appendChild(style);
+            }
+            style.textContent = css;
         });
     }
 
