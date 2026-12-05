@@ -89,10 +89,36 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
     }
 
     /**
+     * Whether typed index columns can be used on this database (ISS00064): not on MariaDB. There
+     * the check of the form and the cast run for every row read, and A15 measured the summaries
+     * of 1,000,000 rows slower than with the text index (by month 13.4 s -> 34.0 s), so MariaDB
+     * keeps the text index whatever the setting (the decision of 2026-12-05).
+     */
+    public static function typedIndexColumnsAvailable(): bool
+    {
+        return !static::onMariaDB();
+    }
+
+    /**
+     * Whether new index columns are made typed: the setting (exment.typed_index_columns) and a
+     * database that can use them (typedIndexColumnsAvailable).
+     */
+    public static function typedIndexColumnsOn(): bool
+    {
+        return boolval(config('exment.typed_index_columns', false)) && static::typedIndexColumnsAvailable();
+    }
+
+    /** @var bool|null for the tests: as if the database were MariaDB (true) or not (false) */
+    public static ?bool $mariaDbForTests = null;
+
+    /**
      * Whether the database is MariaDB (connected as "mariadb", or as "mysql" to a MariaDB server).
      */
     protected static function onMariaDB(): bool
     {
+        if (static::$mariaDbForTests !== null) {
+            return static::$mariaDbForTests;
+        }
         $connection = \DB::connection();
         if ($connection->getDriverName() === 'mariadb') {
             return true;
@@ -182,7 +208,8 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
      */
     public static function typedIndexColumn(CustomColumn $custom_column): ?array
     {
-        if (!boolval(config('exment.typed_index_columns', false))) {
+        // MariaDB: the text index, as without the setting (typedIndexColumnsAvailable)
+        if (!static::typedIndexColumnsOn()) {
             return null;
         }
         $item = $custom_column->column_item;

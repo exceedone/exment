@@ -2678,6 +2678,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'help' => [
             'column_type' => 'Vui lòng chọn loại của cột này. Khi nhập dữ liệu, biểu mẫu sẽ thay đổi theo loại cột.',
             'index_enabled' => 'Nếu chọn YES, chỉ mục tìm kiếm sẽ được thêm vào. Nhờ đó có thể lọc theo điều kiện khi tìm kiếm và trong chế độ xem.<br/>Chi tiết vui lòng xem <a href="%s" target="_blank">tại đây<i class="fa fa-external-link"></i></a>',
+            'typed_index_unavailable' => 'Chỉ mục tìm kiếm có kiểu (EXMENT_TYPED_INDEX_COLUMNS) không dùng được trên MariaDB (dùng được trên MySQL 8.0.21 trở lên). Chỉ mục tìm kiếm của cột này được tạo dưới dạng văn bản.',
             'freeword_search' => 'Nếu chọn YES, cột này sẽ là đối tượng khi tìm kiếm theo từ khóa tự do.',
             'unique' => 'Vui lòng chọn YES nếu không muốn cho phép đăng ký trùng giá trị với dữ liệu khác. * Với dữ liệu có số lượng lớn, nên đặt "Chỉ mục tìm kiếm" thành YES.',
             'encrypted' => 'Nếu chọn YES, giá trị của cột này được lưu mã hóa trong cơ sở dữ liệu. Các giá trị đã có được mã hóa ở chế độ nền (chọn NO sẽ chuyển lại). Cột đã mã hóa không dùng được cho tìm kiếm một phần, sắp xếp, tổng hợp, biểu đồ, công thức hay tìm kiếm toàn văn, và không dùng cùng chỉ mục tìm kiếm, duy nhất hay chọn nhiều. Nếu mất khóa (DATA_ENCRYPTION_KEYS), các giá trị đã mã hóa sẽ không bao giờ đọc lại được. Bản sao lưu không chứa khóa: hãy giữ một bản sao của khóa ở nơi an toàn bên ngoài máy chủ (ví dụ trình quản lý mật khẩu).',

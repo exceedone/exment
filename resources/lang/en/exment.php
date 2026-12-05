@@ -2771,6 +2771,7 @@ If it was not you, change your password and tell the administrators.",
         'help' => [
             'column_type' => 'Please select this column type. When entering data, the form changes according to the column type.',
             'index_enabled' => 'If set to YES, the search index is added. you can narrow down the conditions in search and view. <br/>Please check <a href="%s" target="_blank">here<i class="fa fa-external-link"></i></a>',
+            'typed_index_unavailable' => 'Typed index columns (EXMENT_TYPED_INDEX_COLUMNS) cannot be used on MariaDB (they can on MySQL 8.0.21 or later). The search index of this column is made as text.',
             'freeword_search' => 'If set to YES, it will be the target column when performing a free word search.',
             'unique' => 'If you do not want to register the same value with other data in duplicate, please set it to YES. * For data with a large number of cases, we recommend setting "Search index" to YES.',
             'encrypted' => 'If YES, the values of this column are kept encrypted in the database. The values already there are encrypted in the background (NO converts them back). An encrypted column cannot be used for a partial search, sorting, totals, charts, formulas or the full-text search, and cannot be used with the search index, unique or multiple. If the key (DATA_ENCRYPTION_KEYS) is lost, the encrypted values can never be read again. A backup does not keep the key: keep a copy of it in a safe place apart from the server (a password manager, for example).',

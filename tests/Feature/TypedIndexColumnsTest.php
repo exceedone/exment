@@ -32,6 +32,7 @@ class TypedIndexColumnsTest extends FeatureTestBase
     {
         // back as they were (an index of before made again as text)
         config(['exment.typed_index_columns' => false, 'exment.typed_index_columns_stored' => false, 'exment.typed_index_columns_json_value' => false]);
+        \Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::$mariaDbForTests = null;
         foreach ($this->made as [$column, $before]) {
             $column->setOption('index_enabled', false);
             $column->save();
@@ -147,6 +148,27 @@ class TypedIndexColumnsTest extends FeatureTestBase
         $this->assertStringContainsStringIgnoringCase('json_value', strval($row->g ?? ''));
         // the same cases as with the check of the form: the same values, and no error
         $this->testAValueOfTheWrongFormIsSavedWithNoIndexValue();
+    }
+
+    public function testOnMariaDbTheIndexStaysTextAndTheFormSaysSo(): void
+    {
+        // MariaDB keeps the text index whatever the setting (ISS00064, 2026-12-05): its summaries
+        // were slower with the typed columns than with the text index
+        \Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::$mariaDbForTests = true;
+        $this->assertFalse(\Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::typedIndexColumnsOn());
+        $integer = $this->indexOn('integer');
+        $this->assertSame('varchar', $this->dataType($integer));
+        $this->assertNull(\Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::typedIndexColumn($integer));
+
+        // the form of the column: the note under the search index
+        $this->be(\Exceedone\Exment\Model\LoginUser::findOrFail(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $html = strval($this->get(admin_urls('column', $integer->custom_table_cache->table_name, $integer->id, 'edit'))->assertOk()->getContent());
+        $this->assertStringContainsString(e(exmtrans('custom_column.help.typed_index_unavailable')), $html);
+
+        // and not on MySQL
+        \Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::$mariaDbForTests = false;
+        $html = strval($this->get(admin_urls('column', $integer->custom_table_cache->table_name, $integer->id, 'edit'))->assertOk()->getContent());
+        $this->assertStringNotContainsString(e(exmtrans('custom_column.help.typed_index_unavailable')), $html);
     }
 
     public function testTurnedOffTheIndexStaysText(): void
