@@ -50,10 +50,38 @@ class RunLimits
     public static function end(): void
     {
         static::$depth = max(0, static::$depth - 1);
-        // the chain of one trigger is over: the next trigger starts fresh
-        if (static::$depth === 0) {
+        // the chain of one trigger is over: the next trigger starts fresh (not while a trigger
+        // still runs its other flows: they are of the same chain, see chain())
+        if (static::$depth === 0 && static::$chains === 0) {
             static::$runs = 0;
             static::$seen = [];
+        }
+    }
+
+    /** @var int the triggers open (chain()), the outermost first */
+    protected static int $chains = 0;
+
+    /**
+     * Run what one trigger starts (all its flows, side by side, and what they start) as one
+     * chain: MAX_RUNS and "again" count over all of it, not over each flow. A trigger inside
+     * (a save made by an action) is of the same chain. The counts start again when the
+     * outermost trigger is over.
+     *
+     * @template T
+     * @param callable(): T $run
+     * @return T
+     */
+    public static function chain(callable $run)
+    {
+        static::$chains++;
+        try {
+            return $run();
+        } finally {
+            static::$chains = max(0, static::$chains - 1);
+            if (static::$chains === 0 && static::$depth === 0) {
+                static::$runs = 0;
+                static::$seen = [];
+            }
         }
     }
 
@@ -68,5 +96,6 @@ class RunLimits
         static::$depth = 0;
         static::$runs = 0;
         static::$seen = [];
+        static::$chains = 0;
     }
 }
