@@ -120,6 +120,8 @@ class DesignDocumentTest extends FeatureTestBase
 
     public function testOnlyTheSystemAdministratorsWhileTheFeatureIsOn(): void
     {
+        // as ajax: the page of a denied request ends the process otherwise (exit), and the test with it
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
         // off: the page is not there
         $this->turn(false);
         $this->be($this->admin());
@@ -134,6 +136,7 @@ class DesignDocumentTest extends FeatureTestBase
         $this->assertSame(403, $this->post(admin_url('design_document/download'), ['scope' => 'all'])->getStatusCode());
 
         // a system administrator: the page, the download, the operation log
+        $this->withHeaders(['X-Requested-With' => '', 'Accept' => 'text/html']);
         $this->be($this->admin());
         System::clearRequestSession();
         $this->get(admin_url('design_document'))->assertOk()->assertSee(exmtrans('design_document.download'));
