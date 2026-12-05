@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\AccountSuspensions;
 use Exceedone\Exment\Services\Automation\FlowDefinition;
 use Exceedone\Exment\Services\Automation\FlowRunner;
+use Exceedone\Exment\Services\Automation\FlowText;
 use Exceedone\Exment\Services\Automation\RunContext;
 use Exceedone\Exment\Services\Automation\RunLimits;
 use Exceedone\Exment\Services\Automation\Template;
@@ -274,6 +275,82 @@ class AutomationEngineTest extends UnitTestBase
         $this->assertSame(['hooks.example.com:443:93.184.216.34'], $options['curl'][CURLOPT_RESOLVE]);
         $options = WebhookSender::options('https://hooks.example.com:8443/x', ['2606:2800:220:1:248:1893:25c8:1946']);
         $this->assertSame(['hooks.example.com:8443:[2606:2800:220:1:248:1893:25c8:1946]'], $options['curl'][CURLOPT_RESOLVE]);
+    }
+
+    // ---- the words for the screens
+
+    public function testTheFlowAsLinesOfText(): void
+    {
+        $before = app()->getLocale();
+        app()->setLocale('en');
+        try {
+            $lines = FlowText::describe($this->flow([
+                $this->update(['index_text' => 'x']),
+                ['type' => 'create_record', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'values' => ['text' => 'y'], 'on_error' => 'continue'],
+                ['type' => 'webhook', 'target' => 'accounting', 'body' => ['name' => 'z', 'id' => '${id}']],
+            ]));
+            $table = strval(CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->table_view_name);
+            $this->assertSame('[Trigger] A record created or updated: ' . $table . ' (created / updated)', $lines[0]);
+            $this->assertStringStartsWith('[Action 1] Update values: index_text of the record of the trigger', $lines[1]);
+            $this->assertStringContainsString('${action.1:id}', $lines[2]);
+            $this->assertStringContainsString('[Action 2] Create a record: ' . $table . ' (text) (goes on after a failure)', $lines[3]);
+            $this->assertStringContainsString('[Action 3] Send a webhook: destination "accounting" (name, id)', $lines[5]);
+            $this->assertCount(7, $lines);
+        } finally {
+            app()->setLocale($before);
+        }
+    }
+
+    public function testTheErrorsTheReasonsAndTheActionErrorsAsSentences(): void
+    {
+        $before = app()->getLocale();
+        app()->setLocale('en');
+        try {
+            $codes = FlowDefinition::errors(['name' => '', 'trigger' => ['type' => 'x'], 'actions' => array_fill(0, FlowDefinition::MAX_ACTIONS + 1, ['type' => 'run_php'])]);
+            $text = FlowText::errors($codes);
+            $this->assertContains('Enter a name (up to 200 characters).', $text);
+            $this->assertContains('At most ' . FlowDefinition::MAX_ACTIONS . ' actions.', $text);
+            $this->assertContains('Action 1: Choose the kind of action.', $text);
+            foreach ($text as $sentence) {
+                $this->assertStringNotContainsString('exment::', $sentence, 'every code has its words');
+            }
+            $this->assertSame('Stopped: too many automations in a chain (up to ' . RunLimits::MAX_DEPTH . ' levels).', FlowText::reason('depth'));
+            $this->assertSame('Not run: the person who made it is no longer a system administrator.', FlowText::reason('creator_not_admin'));
+            $this->assertSame('The destination is not https.', FlowText::actionError('not_https'));
+            $this->assertSame('HTTP 500', FlowText::actionError('HTTP 500'), 'a status of the connection as it is');
+            $this->assertStringContainsString('${value:email}', FlowText::leftOut(['${value:email}']));
+        } finally {
+            app()->setLocale($before);
+        }
+    }
+
+    public function testTheWordsOfTheAutomationsInEveryLanguage(): void
+    {
+        $flatten = function (array $a, string $prefix = '') use (&$flatten): array {
+            $out = [];
+            foreach ($a as $k => $v) {
+                $out = array_merge($out, is_array($v) ? $flatten($v, $prefix . $k . '.') : [$prefix . $k]);
+            }
+            return $out;
+        };
+        $root = dirname(__DIR__, 2);
+        $ja = $flatten((require $root . '/resources/lang/ja/exment.php')['automation']);
+        // every code the engine gives has its words
+        foreach (['trigger_type', 'trigger_table', 'trigger_events', 'actions_max', 'target_schedule', 'values_name', 'body_template'] as $code) {
+            $this->assertContains('error.' . $code, $ja);
+        }
+        foreach (['definition', 'creator_missing', 'creator_disabled', 'creator_not_admin', 'depth', 'runs', 'again', 'action', 'some_actions'] as $reason) {
+            $this->assertContains('reason.' . $reason, $ja);
+        }
+        foreach (['no_record', 'not_found', 'permission', 'workflow', 'column', 'table', 'type', 'exception', 'destination_unknown', 'not_https', 'destination_not_allowed', 'body_too_large'] as $error) {
+            $this->assertContains('action_error.' . $error, $ja);
+        }
+        foreach (glob($root . '/resources/lang/*/exment.php') ?: [] as $file) {
+            $words = (require $file)['automation'] ?? null;
+            $lang = basename(dirname($file));
+            $this->assertIsArray($words, $lang);
+            $this->assertSame($ja, $flatten($words), $lang . ': the same keys as ja');
+        }
     }
 
     // ---- helpers
