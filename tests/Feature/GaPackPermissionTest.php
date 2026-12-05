@@ -26,11 +26,18 @@ class GaPackPermissionTest extends FeatureTestBase
     protected const TABLES = ['ga_contract', 'ga_inspection'];
     protected const GROUPS = ['ga_admin_group', 'ga_member_group'];
 
+    /** @var mixed the site's "share new data with the creator's organizations" before the test */
+    protected $autoshare;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
         $this->removePack();
+        // the default of a site: a new row is shared with its creator only (the test data shares
+        // it with the creator's organizations too, which would show it to their colleagues)
+        $this->autoshare = System::custom_value_save_autoshare();
+        System::custom_value_save_autoshare(\Exceedone\Exment\Enums\CustomValueAutoShare::USER_ONLY);
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         (new TemplateImporter())->importTemplate([strval(json_encode(['template_type' => 'local', 'template_name' => 'ga_pack']))]);
         System::clearCache();
@@ -39,6 +46,8 @@ class GaPackPermissionTest extends FeatureTestBase
     protected function tearDown(): void
     {
         $this->removePack();
+        System::custom_value_save_autoshare($this->autoshare);
+        System::clearCache();
         parent::tearDown();
     }
 
