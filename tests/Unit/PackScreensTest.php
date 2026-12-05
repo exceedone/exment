@@ -106,10 +106,12 @@ class PackScreensTest extends UnitTestBase
                 $lines++;
                 $copied = [];
                 foreach ($block['custom_form_columns'] as $column) {
-                    if (array_get($column, 'options.changedata_column_name') === 'item') {
-                        $this->assertSame($child, array_get($column, 'options.changedata_column_table_name'));
-                        $this->assertSame('sales_item', array_get($column, 'options.changedata_target_table_name'));
-                        $this->assertSame($column['form_column_target_name'], array_get($column, 'options.changedata_target_column_name'));
+                    // Exment: the "target" is the select column a person chooses (the item of the line), the
+                    // "column" is the column of the chosen row that is copied (DefaultForm::setChangeDataArray)
+                    if (array_get($column, 'options.changedata_target_column_name') === 'item') {
+                        $this->assertSame($child, array_get($column, 'options.changedata_target_table_name'));
+                        $this->assertSame('sales_item', array_get($column, 'options.changedata_column_table_name'));
+                        $this->assertSame($column['form_column_target_name'], array_get($column, 'options.changedata_column_name'));
                         $copied[] = $column['form_column_target_name'];
                     }
                 }
