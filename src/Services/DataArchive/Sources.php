@@ -52,7 +52,28 @@ class Sources
             'login_logs' => ['table' => 'login_logs', 'log' => true, 'date' => 'created_at'],
             'browser_logs' => ['table' => 'browser_logs', 'log' => true, 'date' => 'created_at'],
             'deleted_archives' => ['table' => 'deleted_archives', 'log' => false, 'date' => 'archived_at'],
-        ];
+        ] + static::tables();
+    }
+
+    /**
+     * The custom tables with a policy (part 2): "table:<table_name>".
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function tables(): array
+    {
+        $out = [];
+        try {
+            foreach (TableRows::withPolicy() as $table) {
+                $source = TableRows::source(TableRows::keyOf($table));
+                if (isset($source)) {
+                    $out[TableRows::keyOf($table)] = $source;
+                }
+            }
+        } catch (\Throwable $e) {
+            // before the tables are there (the install)
+        }
+        return $out;
     }
 
     /**
@@ -60,6 +81,9 @@ class Sources
      */
     public static function get(string $key): ?array
     {
+        if (TableRows::is($key)) {
+            return TableRows::source($key);
+        }
         return static::all()[$key] ?? null;
     }
 
@@ -120,6 +144,9 @@ class Sources
         $table = static::table($key);
         if (!isset($source, $table)) {
             return null;
+        }
+        if (isset($source['builder']) && $source['builder'] instanceof \Closure) {
+            return $source['builder']($before);
         }
         $query = static::connection($key)->table($table)->where(strval($source['date']), '<', $before);
         if (isset($source['scope']) && $source['scope'] instanceof \Closure) {

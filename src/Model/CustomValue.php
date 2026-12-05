@@ -641,6 +641,9 @@ abstract class CustomValue extends ModelBase
                     'custom_value' => $model,
                 ]);
 
+                // the number and the due date of a sales document saved with them empty (ISS02990)
+                \Exceedone\Exment\Services\Document\DocumentAutoValues::fill($model);
+
                 // re-get field data --------------------------------------------------
                 $model->prepareValue();
             }
@@ -660,6 +663,9 @@ abstract class CustomValue extends ModelBase
         static::saved(function ($model) {
             // the kept dashboard aggregations of the table are aggregated again
             SummaryCache::touch($model->custom_table);
+
+            // a line of a sales document: the totals of its document again (ISS02990)
+            \Exceedone\Exment\Services\Document\DocumentAutoValues::afterLine($model);
 
             // The mention notifier is not always reached: savedEvent() bails out
             // when disable_saved_event is set, and a save with nothing dirty
@@ -701,6 +707,9 @@ abstract class CustomValue extends ModelBase
         static::deleted(function ($model) {
             // a hard delete does not save the row first
             SummaryCache::touch($model->custom_table);
+
+            // a line of a sales document deleted: the totals of its document again (ISS02990)
+            \Exceedone\Exment\Services\Document\DocumentAutoValues::afterLine($model);
 
             // call deleted event plugins
             Plugin::pluginExecuteEvent(PluginEventType::DELETED, $model->custom_table, [
@@ -1566,7 +1575,8 @@ abstract class CustomValue extends ModelBase
         // if this table is document, create target blank link
         if ($this->custom_table->table_name == SystemTableName::DOCUMENT) {
             $url = admin_urls(($options['asApi'] ? 'api' : null), 'files', $this->getValue('file_uuid', true));
-            $document_name = $this->getValue('document_name');
+            $file = File::where('uuid', $this->getValue('file_uuid', true))->first();
+            $document_name = $file ? $file->filename : $this->getValue('document_name');
 
             if (!$tag) {
                 return $url;

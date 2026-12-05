@@ -1012,7 +1012,7 @@ class TemplateImporter
     }
 
     /**
-     * Give the tables, columns and views of a template their names in every language its
+     * Give the tables, columns, views (and the names of their columns) of a template their names in every language its
      * lang/<locale>/lang.json have (and English, the language of config.json, when the template
      * is translated), as name_locale_<locale> in their options. The names of the language of the
      * import are the names themselves. Not the menus: a menu of a table follows its table, and
@@ -1053,6 +1053,16 @@ class TemplateImporter
             $options[\Exceedone\Exment\Services\NameLocales::key($loc)] = $name;
             $item['options'] = $options;
         };
+        // another field (description, the choices) in one language, when it is not the same
+        $putField = function (array &$item, string $field, $value, $mine, string $loc) {
+            if (!is_string($value) || trim($value) === '' || $value === $mine) {
+                return;
+            }
+            $options = array_get($item, 'options');
+            $options = is_array($options) ? $options : [];
+            $options[\Exceedone\Exment\Services\NameLocales::fieldKey($field, $loc)] = $value;
+            $item['options'] = $options;
+        };
         foreach ($byLocale as $loc => $other) {
             foreach ((array) array_get($json, 'custom_tables', []) as $t => $table) {
                 if (!is_array($table)) {
@@ -1063,10 +1073,19 @@ class TemplateImporter
                     continue;
                 }
                 $put($json['custom_tables'][$t], array_get($otherTable, 'table_view_name'), strval($loc));
+                $putField($json['custom_tables'][$t], 'description', array_get($otherTable, 'description'), array_get($table, 'description'), strval($loc));
                 foreach ((array) array_get($table, 'custom_columns', []) as $c => $column) {
                     $otherColumn = array_get($otherTable, "custom_columns.$c");
                     if (is_array($column) && is_array($otherColumn) && array_get($otherColumn, 'column_name') === array_get($column, 'column_name')) {
                         $put($json['custom_tables'][$t]['custom_columns'][$c], array_get($otherColumn, 'column_view_name'), strval($loc));
+                        $putField($json['custom_tables'][$t]['custom_columns'][$c], 'description', array_get($otherColumn, 'description'), array_get($column, 'description'), strval($loc));
+                        // the choices, when they have the same values (the texts of a language)
+                        $choices = array_get($otherColumn, 'options.select_item_valtext');
+                        $mine = array_get($column, 'options.select_item_valtext');
+                        if (is_string($choices) && is_string($mine)
+                            && \Exceedone\Exment\Model\CustomColumn::valtextKeys($choices) === \Exceedone\Exment\Model\CustomColumn::valtextKeys($mine)) {
+                            $putField($json['custom_tables'][$t]['custom_columns'][$c], 'select_item_valtext', $choices, $mine, strval($loc));
+                        }
                     }
                 }
             }
@@ -1096,10 +1115,31 @@ class TemplateImporter
                     }
                 }
             }
+            // the labels of the buttons of the copies (the same copy: its suuid)
+            foreach ((array) array_get($json, 'custom_copies', []) as $i => $copy) {
+                $otherCopy = array_get($other, "custom_copies.$i");
+                if (is_array($copy) && is_array($otherCopy) && array_get($otherCopy, 'suuid') === array_get($copy, 'suuid')) {
+                    $putField($json['custom_copies'][$i], 'label', array_get($otherCopy, 'options.label'), array_get($copy, 'options.label'), strval($loc));
+                }
+            }
             foreach ((array) array_get($json, 'custom_views', []) as $v => $view) {
                 $otherView = array_get($other, "custom_views.$v");
-                if (is_array($view) && is_array($otherView) && array_get($otherView, 'view_view_name') !== null) {
+                if (!is_array($view) || !is_array($otherView)) {
+                    continue;
+                }
+                if (array_get($otherView, 'view_view_name') !== null) {
                     $put($json['custom_views'][$v], array_get($otherView, 'view_view_name'), strval($loc));
+                }
+                // the names of its columns and of its summaries (the headers of a list, the axes
+                // of a chart): the same column in the same place
+                foreach (['custom_view_columns', 'custom_view_summaries'] as $kind) {
+                    foreach ((array) array_get($view, $kind, []) as $i => $item) {
+                        $otherItem = array_get($otherView, "$kind.$i");
+                        if (is_array($item) && is_array($otherItem)
+                            && array_get($otherItem, 'view_column_target_name') === array_get($item, 'view_column_target_name')) {
+                            $put($json['custom_views'][$v][$kind][$i], array_get($otherItem, 'view_column_name'), strval($loc));
+                        }
+                    }
                 }
             }
         }

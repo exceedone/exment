@@ -85,16 +85,21 @@ class BatchUpdate extends BatchAction
         $label = esc_html($label);
         $text = exmtrans('common.message.confirm_execute', $label);
 
+        // the words as JavaScript strings: a quote in a translation or a name must not end the string
+        $labelJs = esc_js_string($label);
+        $confirmJs = esc_js_string($confirm);
+        $cancelJs = esc_js_string($cancel);
+        $textJs = esc_js_string($text);
         return <<<EOT
 
 $('{$this->getElementClass()}').on('click', function() {
     event.preventDefault(); 
     var url = '{$url}/operationClick';
     Exment.CommonEvent.ShowSwal(url, {
-        title: "$label",
-        confirm:"$confirm",
-        cancel:"$cancel",
-        text:"$text",
+        title: {$labelJs},
+        confirm:{$confirmJs},
+        cancel:{$cancelJs},
+        text:{$textJs},
         data: {
             _method:'post',
             _token:'{$this->getToken()}',

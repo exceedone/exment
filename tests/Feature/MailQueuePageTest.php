@@ -153,6 +153,29 @@ class MailQueuePageTest extends FeatureTestBase
         $this->assertTrue(Features::hidesSystemMenu('mail_queue'));
     }
 
+    public function testAFailedMailIsRecordedWhenItCannotBeEncrypted(): void
+    {
+        config(['queue.default' => 'database', 'queue.connections.database.driver' => 'database']);
+        Queue::fake();
+        // the service of the keys of the columns not reached: the mail cannot be encrypted (ISS00152)
+        $before = [config('exment.data_key_provider'), config('exment.data_encryption_keys')];
+        config(['exment.data_key_provider' => 'somewhere']);
+        \Exceedone\Exment\Services\Encryption\DataKeys::reset();
+        try {
+            $subject = 'mq no key ' . uniqid();
+            $log = $this->failMail($subject);
+            $content = $this->contentOf($log->id);
+            // the record is kept all the same, without the mail
+            $this->assertNotNull($content);
+            $this->assertNull($content->content);
+            $this->assertSame(FailedMails::REASON_NO_KEY, $content->reason);
+            $this->assertSame(FailedMails::REASON_NO_KEY, FailedMails::unavailable($content));
+        } finally {
+            config(['exment.data_key_provider' => $before[0], 'exment.data_encryption_keys' => $before[1]]);
+            \Exceedone\Exment\Services\Encryption\DataKeys::reset();
+        }
+    }
+
     public function testAFailedMailIsKeptEncrypted(): void
     {
         config(['queue.default' => 'database', 'queue.connections.database.driver' => 'database']);
@@ -414,6 +437,54 @@ class MailQueuePageTest extends FeatureTestBase
         // one that is not there
         $this->assertFalse(QueueStatus::retry('job-9'));
         $this->assertFalse(QueueStatus::forget(''));
+    }
+
+    public function testAMailPastItsDaysIsNotSentAgain(): void
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $log = $this->failMail('mq past days ' . uniqid());
+        $content = $this->contentOf($log->id);
+        $this->assertNotNull($content);
+
+        // older than keepDays(), the nightly prune not run yet: the mail is still there, not sent again
+        $content->forceFill(['created_at' => now()->subDays(FailedMails::keepDays())->subHour()])->save();
+        $content->refresh();
+        $this->assertNotNull($content->content);
+        $this->assertTrue(FailedMails::expired($content));
+        $this->assertSame(FailedMails::REASON_EXPIRED, FailedMails::unavailable($content));
+
+        Notification::fake();
+        $this->post(admin_urls('mail_queue', 'resend'), ['id' => $log->id])->assertRedirect();
+        Notification::assertNothingSent();
+        $this->assertSame(['resent' => 0, 'skipped' => 1, 'failed' => 0], FailedMails::resend([$log->id], null));
+        Notification::assertNothingSent();
+        $this->assertNull($this->contentOf($log->id)?->resent_at);
+
+        // within its days: it can
+        $content->forceFill(['created_at' => now()->subDays(FailedMails::keepDays())->addHour()])->save();
+        $this->assertFalse(FailedMails::expired($content->refresh()));
+        $this->assertNull(FailedMails::unavailable($content));
+    }
+
+    public function testTheNightlyLogMaintenanceRemovesTheMailsPastTheirDaysAlsoWhenOff(): void
+    {
+        $old = $this->failMail('mq nightly old ' . uniqid());
+        $new = $this->failMail('mq nightly new ' . uniqid());
+        $oldContent = $this->contentOf($old->id);
+        $this->assertNotNull($oldContent);
+        $oldContent->forceFill(['created_at' => now()->subDays(FailedMails::keepDays() + 1)])->save();
+
+        // the page no longer used: the encrypted mails past their days still go
+        $this->useFeature(false);
+        $this->assertSame(0, \Artisan::call('exment:log-maintenance'));
+
+        $oldContent = $this->contentOf($old->id);
+        $this->assertNotNull($oldContent, 'the row stays (a year)');
+        $this->assertNull($oldContent->content);
+        $this->assertSame(FailedMails::REASON_EXPIRED, $oldContent->reason);
+        $newContent = $this->contentOf($new->id);
+        $this->assertNotNull($newContent);
+        $this->assertNotNull($newContent->content, 'within its days: kept');
     }
 }
 

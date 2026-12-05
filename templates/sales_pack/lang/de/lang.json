@@ -45,6 +45,46 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Notiz"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "Quelle",
+                    "options": {
+                        "select_item_valtext": "inquiry,Anfrage\nreferral,Empfehlung\nevent,Messe\nweb,Web\nother,Sonstiges"
+                    }
+                },
+                {
+                    "column_name": "document_name",
+                    "column_view_name": "Name auf Belegen"
+                },
+                {
+                    "column_name": "honorific",
+                    "column_view_name": "Anrede",
+                    "options": {
+                        "select_item_valtext": "onchu,An die Firma (御中)\nsama,Herr/Frau (様)"
+                    }
+                },
+                {
+                    "column_name": "billing_email",
+                    "column_view_name": "E-Mail für Rechnungen"
+                },
+                {
+                    "column_name": "registration_number",
+                    "column_view_name": "Registrierungsnummer"
+                },
+                {
+                    "column_name": "closing_day",
+                    "column_view_name": "Abrechnungstag",
+                    "options": {
+                        "select_item_valtext": "end,Monatsende\n5,5.\n10,10.\n15,15.\n20,20.\n25,25."
+                    }
+                },
+                {
+                    "column_name": "payment_term",
+                    "column_view_name": "Zahlungsbedingung",
+                    "options": {
+                        "select_item_valtext": "next_month_end,Ende des Folgemonats\nnext_next_month_end,Ende des übernächsten Monats\nmonth_end,Ende dieses Monats\ndays_30,30 Tage"
+                    }
                 }
             ]
         },
@@ -117,6 +157,28 @@
                 {
                     "column_name": "detail",
                     "column_view_name": "Details"
+                },
+                {
+                    "column_name": "won_date",
+                    "column_view_name": "Gewonnen am"
+                },
+                {
+                    "column_name": "lost_reason",
+                    "column_view_name": "Verlustgrund",
+                    "options": {
+                        "select_item_valtext": "price,Preis\nfeature,Funktionen\ntiming,Zeitpunkt\ncompetitor,Wettbewerber\nother,Sonstiges"
+                    }
+                },
+                {
+                    "column_name": "next_action_date",
+                    "column_view_name": "Nächste Aktion am"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "Quelle",
+                    "options": {
+                        "select_item_valtext": "inquiry,Anfrage\nreferral,Empfehlung\nevent,Messe\nweb,Web\nother,Sonstiges"
+                    }
                 }
             ]
         },
@@ -151,7 +213,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Summe"
+                    "column_view_name": "Summe (inkl. Steuer)"
+                },
+                {
+                    "column_name": "quote_no",
+                    "column_view_name": "Angebotsnr."
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Zwischensumme"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Steuer"
                 }
             ]
         },
@@ -162,7 +236,7 @@
             "custom_columns": [
                 {
                     "column_name": "item_name",
-                    "column_view_name": "Artikel"
+                    "column_view_name": "Bezeichnung"
                 },
                 {
                     "column_name": "quantity",
@@ -183,6 +257,32 @@
                 {
                     "column_name": "amount",
                     "column_view_name": "Betrag"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Steuersatz",
+                    "options": {
+                        "select_item_valtext": "10,10 %\n8,8 % (ermäßigt)\n0,0 % (steuerfrei)"
+                    }
+                },
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Reihenfolge"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Zeilenart",
+                    "options": {
+                        "select_item_valtext": "normal,Normal\ntext,Text\ndiscount,Rabatt"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Artikel"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Artikelnr."
                 }
             ]
         },
@@ -268,6 +368,575 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Notizen"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "planned,Geplant\ndone,Erledigt"
+                    }
+                },
+                {
+                    "column_name": "contact",
+                    "column_view_name": "Ansprechpartner"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_item",
+            "table_view_name": "Artikel",
+            "description": "Artikel und Preise für Angebote und Rechnungen.",
+            "custom_columns": [
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Artikelnr."
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Bezeichnung"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Einheit"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Einzelpreis"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Steuersatz",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (ermäßigt)\n0,0% (steuerfrei)"
+                    }
+                },
+                {
+                    "column_name": "price_included",
+                    "column_view_name": "Preis inkl. Steuer"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "In Gebrauch"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Anmerkung"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_order",
+            "table_view_name": "Aufträge",
+            "description": "Aufträge und ihre Positionen.",
+            "custom_columns": [
+                {
+                    "column_name": "order_no",
+                    "column_view_name": "Auftragsnr."
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Kunde"
+                },
+                {
+                    "column_name": "deal",
+                    "column_view_name": "Verkaufschance"
+                },
+                {
+                    "column_name": "quote_ref",
+                    "column_view_name": "Angebot"
+                },
+                {
+                    "column_name": "order_date",
+                    "column_view_name": "Auftragsdatum"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Betreff"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "received,Erhalten\ndelivered,Geliefert\ninvoiced,Berechnet\ncanceled,Storniert"
+                    }
+                },
+                {
+                    "column_name": "total",
+                    "column_view_name": "Summe (inkl. Steuer)"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Anmerkung"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Zwischensumme"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Steuer"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_delivery",
+            "table_view_name": "Lieferscheine",
+            "description": "Lieferscheine und ihre Positionen.",
+            "custom_columns": [
+                {
+                    "column_name": "delivery_no",
+                    "column_view_name": "Lieferscheinnr."
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Kunde"
+                },
+                {
+                    "column_name": "order_ref",
+                    "column_view_name": "Auftrag"
+                },
+                {
+                    "column_name": "delivery_date",
+                    "column_view_name": "Lieferdatum"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Betreff"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "draft,Entwurf\nissued,Ausgestellt\nsent,Versendet"
+                    }
+                },
+                {
+                    "column_name": "total",
+                    "column_view_name": "Summe (inkl. Steuer)"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Anmerkung"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Zwischensumme"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Steuer"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice",
+            "table_view_name": "Rechnungen",
+            "description": "Rechnungen und ihre Positionen. Nummer und Fälligkeit werden beim Speichern ausgefüllt, wenn sie leer sind.",
+            "custom_columns": [
+                {
+                    "column_name": "invoice_no",
+                    "column_view_name": "Rechnungsnr."
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Kunde"
+                },
+                {
+                    "column_name": "order_ref",
+                    "column_view_name": "Auftrag"
+                },
+                {
+                    "column_name": "delivery_ref",
+                    "column_view_name": "Lieferschein"
+                },
+                {
+                    "column_name": "invoice_date",
+                    "column_view_name": "Rechnungsdatum"
+                },
+                {
+                    "column_name": "due_date",
+                    "column_view_name": "Fällig am"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Betreff"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "draft,Entwurf\nissued,Ausgestellt\nsent,Versendet\npaid,Bezahlt\npartially_paid,Teilweise bezahlt\noverdue,Überfällig\ncanceled,Storniert"
+                    }
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "Steuer",
+                    "options": {
+                        "select_item_valtext": "exclusive,Netto\ninclusive,Brutto"
+                    }
+                },
+                {
+                    "column_name": "total",
+                    "column_view_name": "Summe (inkl. Steuer)"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Anmerkung"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Zwischensumme"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Steuer"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_receipt",
+            "table_view_name": "Quittungen",
+            "description": "Quittungen.",
+            "custom_columns": [
+                {
+                    "column_name": "receipt_no",
+                    "column_view_name": "Quittungsnr."
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Kunde"
+                },
+                {
+                    "column_name": "invoice_ref",
+                    "column_view_name": "Rechnung"
+                },
+                {
+                    "column_name": "receipt_date",
+                    "column_view_name": "Erhalten am"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Betrag"
+                },
+                {
+                    "column_name": "receipt_for",
+                    "column_view_name": "Für"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Anmerkung"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_order_detail",
+            "table_view_name": "Auftragspositionen",
+            "description": "Eine Position eines Auftrags.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Reihenfolge"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Zeilenart",
+                    "options": {
+                        "select_item_valtext": "normal,Normal\ntext,Text\ndiscount,Rabatt"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Artikel"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Artikelnr."
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Bezeichnung"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Menge"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Einheit"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Einzelpreis"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Betrag"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Steuersatz",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (ermäßigt)\n0,0% (steuerfrei)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Anmerkung"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_delivery_detail",
+            "table_view_name": "Lieferscheinpositionen",
+            "description": "Eine Position eines Lieferscheins.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Reihenfolge"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Zeilenart",
+                    "options": {
+                        "select_item_valtext": "normal,Normal\ntext,Text\ndiscount,Rabatt"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Artikel"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Artikelnr."
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Bezeichnung"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Menge"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Einheit"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Einzelpreis"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Betrag"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Steuersatz",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (ermäßigt)\n0,0% (steuerfrei)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Anmerkung"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_detail",
+            "table_view_name": "Rechnungspositionen",
+            "description": "Eine Position einer Rechnung.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Reihenfolge"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Zeilenart",
+                    "options": {
+                        "select_item_valtext": "normal,Normal\ntext,Text\ndiscount,Rabatt"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Artikel"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Artikelnr."
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Bezeichnung"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Menge"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Einheit"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Einzelpreis"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Betrag"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Steuersatz",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (ermäßigt)\n0,0% (steuerfrei)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Anmerkung"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_schedule",
+            "table_view_name": "Rechnungspläne",
+            "description": "Pläne, die die monatlichen Rechnungen erstellen. Die erstellten Rechnungen sind Entwürfe; gesendet wird nur, wenn jemand auf Senden drückt.",
+            "custom_columns": [
+                {
+                    "column_name": "schedule_name",
+                    "column_view_name": "Name des Plans"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Kunde"
+                },
+                {
+                    "column_name": "contract",
+                    "column_view_name": "Vertrag"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Betreff der Rechnung"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Startdatum"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "Enddatum"
+                },
+                {
+                    "column_name": "invoice_day",
+                    "column_view_name": "Rechnungstag",
+                    "options": {
+                        "select_item_valtext": "1,1.\n2,2.\n3,3.\n4,4.\n5,5.\n6,6.\n7,7.\n8,8.\n9,9.\n10,10.\n11,11.\n12,12.\n13,13.\n14,14.\n15,15.\n16,16.\n17,17.\n18,18.\n19,19.\n20,20.\n21,21.\n22,22.\n23,23.\n24,24.\n25,25.\n26,26.\n27,27.\n28,28.\nend,Monatsende"
+                    }
+                },
+                {
+                    "column_name": "interval_months",
+                    "column_view_name": "Alle wie viele Monate"
+                },
+                {
+                    "column_name": "due_months",
+                    "column_view_name": "Fällig (Monate danach)"
+                },
+                {
+                    "column_name": "due_day",
+                    "column_view_name": "Fällig (Tag)",
+                    "options": {
+                        "select_item_valtext": "1,1.\n2,2.\n3,3.\n4,4.\n5,5.\n6,6.\n7,7.\n8,8.\n9,9.\n10,10.\n11,11.\n12,12.\n13,13.\n14,14.\n15,15.\n16,16.\n17,17.\n18,18.\n19,19.\n20,20.\n21,21.\n22,22.\n23,23.\n24,24.\n25,25.\n26,26.\n27,27.\n28,28.\nend,Monatsende"
+                    }
+                },
+                {
+                    "column_name": "create_days_before",
+                    "column_view_name": "Wie viele Tage vorher erstellen"
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Nächstes Rechnungsdatum"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "Aktiv"
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "Steuer",
+                    "options": {
+                        "select_item_valtext": "exclusive,Netto\ninclusive,Brutto"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Notiz"
+                },
+                {
+                    "column_name": "last_invoice",
+                    "column_view_name": "Zuletzt erstellte Rechnung"
+                },
+                {
+                    "column_name": "last_created_at",
+                    "column_view_name": "Zuletzt erstellt am"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_schedule_detail",
+            "table_view_name": "Positionen der Rechnungspläne",
+            "description": "Die Positionen der Rechnungen, die ein Plan erstellt.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Reihenfolge"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Zeilenart",
+                    "options": {
+                        "select_item_valtext": "normal,Normal\ntext,Text\ndiscount,Rabatt"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Artikel"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Artikelnr."
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Bezeichnung"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Menge"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Einheit"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Einzelpreis"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Betrag"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Steuersatz",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (ermäßigt)\n0,0% (steuerfrei)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Anmerkung"
                 }
             ]
         }
@@ -279,6 +948,50 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
+            "form_view_name": "Formular",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_quote_detail",
+                    "form_block_view_name": "Angebotspositionen"
+                }
+            ]
+        },
+        {
+            "suuid": "f0ae00967e983f28887f",
+            "form_view_name": "Formular"
+        },
+        {
+            "suuid": "04a807f4a2dd377c26bf",
+            "form_view_name": "Formular",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_order_detail",
+                    "form_block_view_name": "Auftragspositionen"
+                }
+            ]
+        },
+        {
+            "suuid": "5dce60524587059e6015",
+            "form_view_name": "Formular",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_delivery_detail",
+                    "form_block_view_name": "Lieferscheinpositionen"
+                }
+            ]
+        },
+        {
+            "suuid": "bf7f48026e0db98906b7",
+            "form_view_name": "Formular",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_invoice_detail",
+                    "form_block_view_name": "Rechnungspositionen"
+                }
+            ]
+        },
+        {
+            "suuid": "63164e908190c60b7685",
             "form_view_name": "Formular"
         }
     ],
@@ -325,6 +1038,38 @@
         {
             "suuid": "5a1e5c0a7b3d4e2f9a06",
             "view_view_name": "Bald endende Verträge (30 Tage)"
+        },
+        {
+            "suuid": "e9a0b39e8f88f764ba90",
+            "view_view_name": "Liste"
+        },
+        {
+            "suuid": "0253024d8e23c1096f0a",
+            "view_view_name": "Liste"
+        },
+        {
+            "suuid": "5d420564aad8119ce156",
+            "view_view_name": "Liste"
+        },
+        {
+            "suuid": "83601c662829da8b340c",
+            "view_view_name": "Liste"
+        },
+        {
+            "suuid": "8a44e0a38d3e4d22b4dc",
+            "view_view_name": "Liste"
+        },
+        {
+            "suuid": "e28911b6d7ed7c288f8e",
+            "view_view_name": "Liste"
+        },
+        {
+            "suuid": "ba9c2aa9bd76cf6de7aa",
+            "view_view_name": "Liste"
+        },
+        {
+            "suuid": "cc5fb5106731e86b90c5",
+            "view_view_name": "Liste"
         }
     ],
     "dashboards": [
@@ -395,19 +1140,117 @@
             "menu_type": "table",
             "menu_name": "sales_activity",
             "title": "Aktivitäten"
+        },
+        {
+            "title": "Aufträge",
+            "menu_type": "table",
+            "menu_name": "sales_order"
+        },
+        {
+            "title": "Lieferscheine",
+            "menu_type": "table",
+            "menu_name": "sales_delivery"
+        },
+        {
+            "title": "Rechnungen",
+            "menu_type": "table",
+            "menu_name": "sales_invoice"
+        },
+        {
+            "title": "Rechnungspläne",
+            "menu_type": "table",
+            "menu_name": "sales_invoice_schedule"
+        },
+        {
+            "title": "Quittungen",
+            "menu_type": "table",
+            "menu_name": "sales_receipt"
+        },
+        {
+            "title": "Artikel",
+            "menu_type": "table",
+            "menu_name": "sales_item"
         }
     ],
     "roles": [
         {
             "role_group_name": "sales_member_group",
             "role_group_view_name": "Vertrieb",
-            "description": "Personen, die Kunden, Verkaufschancen, Angebote, Verträge und Aktivitäten sehen, anlegen und bearbeiten."
+            "description": "Personen, die Kunden, Verkaufschancen, Angebote, Aufträge, Lieferscheine, Rechnungen, Quittungen, Artikel, Verträge und Aktivitäten sehen, anlegen und bearbeiten."
         }
     ],
     "notifies": [
         {
             "suuid": "e5967aaf67c9ae4b4398",
             "notify_view_name": "Vertrag endet bald (30 Tage vorher)"
+        }
+    ],
+    "custom_copies": [
+        {
+            "suuid": "a7c31e0b5d2f4e6a9b10",
+            "options": {
+                "label": "Positionen kopieren"
+            }
+        },
+        {
+            "suuid": "b8d42f1c6e3a5f7b0c21",
+            "options": {
+                "label": "Positionen kopieren"
+            }
+        },
+        {
+            "suuid": "c9e5301d7f4b6a8c1d32",
+            "options": {
+                "label": "Positionen kopieren"
+            }
+        },
+        {
+            "suuid": "d0f6412e8a5c7b9d2e43",
+            "options": {
+                "label": "Positionen kopieren"
+            }
+        },
+        {
+            "suuid": "e1a7523f9b6d8c0e3f54",
+            "options": {
+                "label": "Positionen kopieren"
+            }
+        },
+        {
+            "suuid": "f2b8634a0c7e9d1f4a65",
+            "options": {
+                "label": "Auftrag erstellen"
+            }
+        },
+        {
+            "suuid": "a3c9745b1d8f0e2a5b76",
+            "options": {
+                "label": "Rechnung erstellen"
+            }
+        },
+        {
+            "suuid": "b4d0856c2e9a1f3b6c87",
+            "options": {
+                "label": "Lieferschein erstellen"
+            }
+        },
+        {
+            "suuid": "c5e1967d3f0b2a4c7d98",
+            "options": {
+                "label": "Rechnung erstellen"
+            }
+        },
+        {
+            "suuid": "d6f2a78e4a1c3b5d8e09",
+            "options": {
+                "label": "Rechnung erstellen"
+            }
+        },
+        {
+            "suuid": "e7a3b89f5b2d4c6e9f1a",
+            "options": {
+                "label": "Quittung erstellen"
+            }
         }
     ]
 }

@@ -22,7 +22,11 @@ class NotifyController extends AdminControllerBase
     public function index(Request $request, Content $content)
     {
         $this->AdminContent($content);
-        $content->withWarning(exmtrans("notify.notify_moved"), exmtrans("notify.message.notify_moved") . \Exment::getMoreTag('notify', 'notify.notify_moved_tag'));
+        // the message of the header shows its text as text: the links are in the view
+        $content->row(view('exment::notify.moved', [
+            'manual_url' => getManualUrl('notify') . '?id=' . exmtrans('notify.notify_moved_tag'),
+            'table_url' => admin_url('table'),
+        ]));
         return $content;
     }
 

@@ -96,6 +96,19 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         $options = $this->getAttributeValue('options');
         return \Exceedone\Exment\Services\NameLocales::pick(is_array($options) ? $options : null, $value);
     }
+
+    /**
+     * The description in the language of the user, when a template gave it (TemplateNames): the
+     * stored one otherwise, and always on the pages and in the code that edit or export it.
+     *
+     * @param mixed $value the stored description
+     * @return mixed
+     */
+    public function getDescriptionAttribute($value)
+    {
+        $options = $this->getAttributeValue('options');
+        return \Exceedone\Exment\Services\NameLocales::pickField(is_array($options) ? $options : null, 'description', $value);
+    }
     protected $guarded = ['id', 'suuid', 'system_flg'];
 
 
@@ -706,6 +719,13 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             // saves without the screen's check, so a new or changed name is checked here
             if ($model->isDirty('table_name') && !preg_match('/\A[a-zA-Z0-9_-]+\z/', (string)$model->table_name)) {
                 throw new \InvalidArgumentException('Invalid table name: ' . json_encode((string)$model->table_name));
+            }
+            // the description changed: its texts of the other languages were for the old one
+            if ($model->exists && $model->isDirty('description')) {
+                $options = $model->options;
+                if (is_array($options)) {
+                    $model->options = \Exceedone\Exment\Services\NameLocales::forgetOld($model->getOriginal('options'), $options, 'description', $model->getRawOriginal('description'), $model->getAttributes()['description'] ?? null);
+                }
             }
             $model->prepareJson('options');
         });
@@ -2823,6 +2843,14 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         $table_name = $this->table_name;
         if (isset($display_table) && in_array($table_name, [SystemTableName::USER, SystemTableName::ORGANIZATION]) && in_array($display_table->table_name, [SystemTableName::USER, SystemTableName::ORGANIZATION])) {
             return $query;
+        }
+        // a guest sees, of the users, only those in the same place (ISS02980)
+        if ($table_name == SystemTableName::USER && !is_null($visible = \Exceedone\Exment\Services\Guest\GuestPolicy::visibleUserIds())) {
+            $query->whereIn(getDBTableName(SystemTableName::USER) . '.id', $visible);
+        }
+        // a guest sees, of the organizations, only its own (ISS02980)
+        if ($table_name == SystemTableName::ORGANIZATION && !is_null($visibleOrgs = \Exceedone\Exment\Services\Guest\GuestPolicy::visibleOrganizationIds())) {
+            $query->whereIn(getDBTableName(SystemTableName::ORGANIZATION) . '.id', $visibleOrgs);
         }
         // if $table_name is user or organization, get from getRoleUserOrOrg
         if ($table_name == SystemTableName::USER && !$all) {

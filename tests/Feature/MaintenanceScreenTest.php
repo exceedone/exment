@@ -129,6 +129,7 @@ class MaintenanceScreenTest extends FeatureTestBase
         ])->assertRedirect(admin_url('maintenance'));
         $settings = MaintenanceMode::settings();
         $this->assertFalse($settings['active']);
+        $this->assertSame([exmtrans('maintenance.message.saved')], (array) session('toastr')?->get('message'));
         $this->assertNotNull($settings['start_at']);
 
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);

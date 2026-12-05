@@ -36,6 +36,20 @@ class CustomViewColumn extends ModelBase
     //protected $with = ['custom_column'];
     protected $casts = ['options' => 'json'];
 
+    /**
+     * The name in the language of the user, when one is given for it (a view of a template:
+     * TemplateNames): the stored name otherwise, and always on the pages and in the code that
+     * edit or export it (NameLocales).
+     *
+     * @param mixed $value the stored name
+     * @return mixed
+     */
+    public function getViewColumnNameAttribute($value)
+    {
+        $options = $this->getAttributeValue('options');
+        return \Exceedone\Exment\Services\NameLocales::pick(is_array($options) ? $options : null, $value);
+    }
+
 
     // @phpstan-ignore-next-line
     public static $templateItems = [

@@ -16,6 +16,7 @@ use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Tests\TestTrait;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\MessageBag;
 
 /**
  * The check of an invoice registration number asks the Web-API of the National Tax Agency on a
@@ -78,7 +79,10 @@ class InvoiceCheckBatchTest extends FeatureTestBase
         parent::tearDown();
     }
 
-    protected function makeTable(): CustomTable
+    /**
+     * @param string $mode the mode of the check: 'block' (the save is stopped) or 'warn'
+     */
+    protected function makeTable(string $mode = 'block'): CustomTable
     {
         $table = BlankFormBuilder::build(BlankFormBuilder::normalize([
             'table_view_name' => 'invoice batch check',
@@ -89,7 +93,7 @@ class InvoiceCheckBatchTest extends FeatureTestBase
         ]));
         $column = CustomColumn::where('custom_table_id', $table->id)->where('column_name', 'invoice_no')->firstOrFail();
         $column->setOption('invoice_check', '1');
-        $column->setOption('invoice_check_mode', 'block');
+        $column->setOption('invoice_check_mode', $mode);
         $column->save();
         System::clearRequestSession();
         return CustomTable::getEloquent($table->id);
@@ -146,5 +150,28 @@ class InvoiceCheckBatchTest extends FeatureTestBase
 
         System::clearRequestSession();
         $this->assertSame($before, CustomTable::getEloquent($table->id)->getValueModel()->newQuery()->count(), 'not registered: not saved');
+    }
+
+    public function testAWarningIsShownAfterTheSave(): void
+    {
+        $table = $this->makeTable('warn');
+        $before = $table->getValueModel()->newQuery()->count();
+
+        System::clearRequestSession();
+        $response = $this->post(admin_urls('data', static::TABLE), ['value' => ['invoice_no' => 'T7000012050002']]);
+        $this->assertGreaterThan(0, Http::recorded()->count(), 'the Web-API is asked');
+
+        // the warning is a box on the page after the save (a flash), not a toastr: the toastr of
+        // the form ("saved") would take the place of it
+        $response->assertSessionHas('warning');
+        $warning = session('warning');
+        $this->assertInstanceOf(MessageBag::class, $warning);
+        $this->assertSame(strval(exmtrans('lookup.features.invoice')), $warning->first('title'));
+        $message = strval($warning->first('message'));
+        $this->assertStringContainsString('T7000012050002', $message);
+        $this->assertStringContainsString(strval(exmtrans('lookup.notice.invoice')), $message, 'the notice of the National Tax Agency');
+
+        System::clearRequestSession();
+        $this->assertSame($before + 1, CustomTable::getEloquent($table->id)->getValueModel()->newQuery()->count(), 'a warning only: saved');
     }
 }

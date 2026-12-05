@@ -58,6 +58,15 @@ class DataArchiver
         return max(1, intval(config('exment.data_archive.max_rows', 1000000)));
     }
 
+    /**
+     * The most rows the screen takes in one request (config exment.data_archive.web_max_rows,
+     * 100,000 by default). More: the command on the server (exment:data-archive run).
+     */
+    public static function webMaxRows(): int
+    {
+        return max(1, intval(config('exment.data_archive.web_max_rows', 100000)));
+    }
+
     // ============================================================ the policies
 
     /**
@@ -67,6 +76,11 @@ class DataArchiver
      */
     public static function policy(string $source): array
     {
+        $table = TableRows::tableOf($source);
+        if (isset($table)) {
+            $policy = TableRows::policy($table);
+            return ['older_days' => $policy['older_days'], 'trash_days' => $policy['trash_days']];
+        }
         $all = (array)json_decode(strval(json_encode(System::data_archive_policies())), true);
         $row = (array)($all[$source] ?? []);
         return [
@@ -80,8 +94,14 @@ class DataArchiver
      */
     public static function savePolicies(array $policies): void
     {
-        $out = [];
+        // the policies of the tables are kept as they are (TableRows::savePolicy)
+        $out = array_filter((array)json_decode(strval(json_encode(System::data_archive_policies())), true), function ($key) {
+            return TableRows::is(strval($key));
+        }, ARRAY_FILTER_USE_KEY);
         foreach (Sources::all() as $key => $source) {
+            if (TableRows::is($key)) {
+                continue;
+            }
             $row = (array)($policies[$key] ?? []);
             $out[$key] = [
                 'older_days' => max(0, min(36500, intval($row['older_days'] ?? 0))),
@@ -95,10 +115,11 @@ class DataArchiver
 
     /**
      * What an archive of a source would take: the rows, by the month, the size (about).
+     * $limit (the screen): more rows than this are not counted by the month, and too_many is true.
      *
-     * @return array{source: string, before: string, count: int, from: string|null, to: string|null, months: array<string, int>, bytes: int, compressed: int}
+     * @return array{source: string, before: string, count: int, from: string|null, to: string|null, months: array<string, int>, bytes: int, compressed: int, too_many: bool, limit: int|null}
      */
-    public static function preview(string $source, Carbon $before, ?int $userId = null, bool $record = true): array
+    public static function preview(string $source, Carbon $before, ?int $userId = null, bool $record = true, ?int $limit = null): array
     {
         $query = Sources::query($source, $before);
         if (!isset($query)) {
@@ -108,8 +129,24 @@ class DataArchiver
         $count = (clone $query)->count();
         $from = $count > 0 ? (clone $query)->min($date) : null;
         $to = $count > 0 ? (clone $query)->max($date) : null;
+        $tooMany = isset($limit) && $count > $limit;
         $months = [];
-        if (isset($from)) {
+        if ($tooMany) {
+            // not counted by the month on the screen (the command does)
+        } elseif (isset($from) && $count <= static::webMaxRows()) {
+            // one read of the dates, not a count for each month
+            (clone $query)->select([static::idColumn($source) . ' as id', $date . ' as archive_date'])->chunkById(5000, function ($rows) use (&$months) {
+                foreach ($rows as $row) {
+                    $at = strval(((array)$row)['archive_date'] ?? '');
+                    if ($at === '') {
+                        continue;
+                    }
+                    $key = preg_match('/^\d{4}-\d{2}/', $at) === 1 ? substr($at, 0, 7) : Carbon::parse($at)->format('Y-m');
+                    $months[$key] = ($months[$key] ?? 0) + 1;
+                }
+            }, static::idColumn($source), 'id');
+            ksort($months);
+        } elseif (isset($from)) {
             $month = Carbon::parse($from)->startOfMonth();
             $end = Carbon::parse($to)->startOfMonth();
             for ($i = 0; $i < 240 && $month->lte($end); $i++, $month->addMonth()) {
@@ -123,7 +160,7 @@ class DataArchiver
         // the size: a sample of the rows as they are written
         $bytes = 0;
         if ($count > 0) {
-            $sample = (clone $query)->select(Sources::columns($source))->limit(200)->get();
+            $sample = (clone $query)->select(static::columnsOf($source))->limit(200)->get();
             $length = 0;
             foreach ($sample as $row) {
                 $length += strlen(strval(json_encode((array)$row, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE))) + 1;
@@ -137,6 +174,7 @@ class DataArchiver
             'source' => $source, 'before' => $before->format('Y-m-d H:i:s'), 'count' => $count,
             'from' => isset($from) ? strval($from) : null, 'to' => isset($to) ? strval($to) : null,
             'months' => $months, 'bytes' => $bytes, 'compressed' => intval($bytes * 0.2),
+            'too_many' => $tooMany, 'limit' => $limit,
         ];
     }
 
@@ -144,8 +182,9 @@ class DataArchiver
 
     /**
      * Archive the rows of a source older than $before. $expected: the count of the preview.
+     * $limit (the screen): more rows than this are refused (too_many), for the command.
      */
-    public static function archive(string $source, Carbon $before, ?int $expected = null, ?int $userId = null): DataArchive
+    public static function archive(string $source, Carbon $before, ?int $expected = null, ?int $userId = null, ?int $limit = null): DataArchive
     {
         $lock = \Cache::lock(static::LOCK, 3600);
         if (!$lock->get()) {
@@ -162,13 +201,17 @@ class DataArchiver
             if ($count === 0) {
                 throw new ArchiveException('nothing');
             }
+            if (isset($limit) && $count > $limit) {
+                throw new ArchiveException('too_many', static::tooManyValues($source, $before, $count, $limit));
+            }
             if (isset($expected) && abs($count - $expected) > max(1, intval($expected * static::COUNT_TOLERANCE))) {
                 throw new ArchiveException('changed', ['before' => $expected, 'now' => $count]);
             }
             $driver = ArchiveStore::driver();
             $uuid = (string)\Illuminate\Support\Str::uuid();
             $archive = DataArchive::create([
-                'uuid' => $uuid, 'kind' => DataArchive::KIND_SYSTEM, 'source' => $source,
+                'uuid' => $uuid, 'kind' => strval(Sources::get($source)['kind'] ?? DataArchive::KIND_SYSTEM), 'source' => $source,
+                'custom_table_id' => Sources::get($source)['custom_table_id'] ?? null,
                 'date_column' => strval(Sources::get($source)['date']), 'before' => $before,
                 'disk' => $driver, 'path' => ArchiveStore::pathOf($source, $uuid), 'status' => DataArchive::STATUS_WRITING,
                 'exment_version' => static::version(), 'created_user_id' => $userId,
@@ -188,7 +231,7 @@ class DataArchiver
 
             // read it again from its place: only then the rows go
             static::verify($archive, $userId);
-            static::deleteRows($archive, $written['ids'], $userId);
+            static::deleteRows($archive, $written['ids'], $userId, $written['files']);
             return $archive->refresh();
         } catch (\Throwable $e) {
             if (isset($archive) && $archive->status !== DataArchive::STATUS_COMPLETED) {
@@ -214,13 +257,15 @@ class DataArchiver
     /**
      * Write the zip: the parts of the rows, the ids (a file, for the delete) and the manifest.
      *
-     * @return array{zip: string, ids: string, count: int, ids_hash: string, from: string|null, to: string|null}
+     * @return array{zip: string, ids: string, count: int, ids_hash: string, from: string|null, to: string|null, files: array<string, true>}
      */
     protected static function write(DataArchive $archive, \Illuminate\Database\Query\Builder $query, string $work): array
     {
         $source = $archive->source;
         $columns = Sources::columns($source);
         $date = strval($archive->date_column);
+        $table = TableRows::tableOf($source);
+        $belonging = new ArchiveBelonging($work);
         $zipPath = $work . '/archive.zip';
         $idsPath = $work . '/ids.txt';
         $zip = new \ZipArchive();
@@ -251,13 +296,17 @@ class DataArchiver
             $buffer = '';
             $inPart = 0;
         };
-        (clone $query)->select($columns)->chunkById(1000, function ($rows) use (&$buffer, &$inPart, &$count, &$from, &$to, $hash, $ids, $flush, $date, $max) {
+        $select = array_merge(static::columnsOf($source), [$date . ' as archive_date']);
+        (clone $query)->select($select)->chunkById(1000, function ($rows) use (&$buffer, &$inPart, &$count, &$from, &$to, $hash, $ids, $flush, $max, $table, $belonging) {
+            $chunkIds = [];
             foreach ($rows as $row) {
                 $data = (array)$row;
+                $at = isset($data['archive_date']) ? strval($data['archive_date']) : null;
+                unset($data['archive_date']);
                 $buffer .= json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
                 hash_update($hash, $data['id'] . ',');
                 fwrite($ids, $data['id'] . "\n");
-                $at = isset($data[$date]) ? strval($data[$date]) : null;
+                $chunkIds[] = $data['id'];
                 if (isset($at)) {
                     $from = is_null($from) || $at < $from ? $at : $from;
                     $to = is_null($to) || $at > $to ? $at : $to;
@@ -268,11 +317,19 @@ class DataArchiver
                     $flush();
                 }
                 if ($count >= $max) {
-                    return false;
+                    break;
                 }
             }
-        }, 'id');
+            // what belongs to the rows: documents, comments, files
+            if (isset($table) && count($chunkIds) > 0) {
+                $belonging->add($table, $chunkIds);
+            }
+            if ($count >= $max) {
+                return false;
+            }
+        }, static::idColumn($source), 'id');
         $flush();
+        $belongingManifest = $belonging->close($zip);
         fclose($ids);
         $idsHash = hash_final($hash);
         $zip->addFromString('manifest.json', strval(json_encode([
@@ -281,11 +338,12 @@ class DataArchiver
             'before' => optional($archive->before)->format('Y-m-d H:i:s'), 'count' => $count, 'ids_hash' => $idsHash,
             'from' => $from, 'to' => $to, 'exment_version' => $archive->exment_version,
             'created_at' => static::now()->format('Y-m-d H:i:s'), 'parts' => $parts,
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)));
+            'custom_table' => isset($table) ? $table->table_name : null,
+        ] + $belongingManifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)));
         if (!$zip->close()) {
             throw new ArchiveException('write');
         }
-        return ['zip' => $zipPath, 'ids' => $idsPath, 'count' => $count, 'ids_hash' => $idsHash, 'from' => $from, 'to' => $to];
+        return ['zip' => $zipPath, 'ids' => $idsPath, 'count' => $count, 'ids_hash' => $idsHash, 'from' => $from, 'to' => $to, 'files' => $belonging->fileUuids()];
     }
 
     /**
@@ -293,9 +351,10 @@ class DataArchiver
      * Each part is checked against the sha256 of the manifest.
      *
      * @param \Closure|null $each function (array $row): void
+     * @param \Closure|null $withZip function (\ZipArchive $zip, array $manifest): void, before the zip is closed
      * @return array<string, mixed> the manifest
      */
-    public static function read(DataArchive $archive, ?\Closure $each = null): array
+    public static function read(DataArchive $archive, ?\Closure $each = null, ?\Closure $withZip = null): array
     {
         $work = ArchiveStore::workDir();
         try {
@@ -340,6 +399,14 @@ class DataArchiver
                     }
                 }
             }
+            if (isset($withZip)) {
+                try {
+                    $withZip($zip, $manifest);
+                } catch (\Throwable $e) {
+                    $zip->close();
+                    throw $e;
+                }
+            }
             $zip->close();
             return $manifest;
         } finally {
@@ -357,6 +424,11 @@ class DataArchiver
         $manifest = static::read($archive, function (array $row) use (&$count, $hash) {
             $count++;
             hash_update($hash, $row['id'] . ',');
+        }, function (\ZipArchive $zip, array $manifest) use ($archive) {
+            ArchiveBelonging::verify($zip, $manifest);
+            if (TableArchiver::is($archive->source)) {
+                TableArchiver::verify($zip, $manifest);
+            }
         });
         $idsHash = hash_final($hash);
         if ($count !== intval($archive->row_count) || intval($manifest['count'] ?? -1) !== $count
@@ -371,7 +443,10 @@ class DataArchiver
      * Delete from the database the rows the archive holds (by their ids, still older than the
      * date of the archive), a part at a time.
      */
-    protected static function deleteRows(DataArchive $archive, string $idsFile, ?int $userId = null): void
+    /**
+     * @param array<string, true> $files the uuids of the files archived (part 2)
+     */
+    protected static function deleteRows(DataArchive $archive, string $idsFile, ?int $userId = null, array $files = []): void
     {
         if ($archive->status !== DataArchive::STATUS_VERIFIED) {
             throw new ArchiveException('verify');
@@ -384,13 +459,26 @@ class DataArchiver
         $date = strval($archive->date_column);
         $deleted = 0;
         $chunk = [];
-        $flush = function () use (&$chunk, &$deleted, $connection, $table, $date, $archive) {
+        $custom = TableRows::tableOf($archive->source);
+        $flush = function () use (&$chunk, &$deleted, $connection, $table, $date, $archive, $custom, $files) {
             if (static::none($chunk)) {
                 return;
             }
             $ids = $chunk;
-            $deleted += intval($connection->transaction(function () use ($connection, $table, $date, $archive, $ids) {
-                return $connection->table($table)->whereIn('id', $ids)->where($date, '<', $archive->before)->delete();
+            $deleted += intval($connection->transaction(function () use ($connection, $table, $date, $archive, $ids, $custom, $files) {
+                if (!isset($custom)) {
+                    return $connection->table($table)->whereIn('id', $ids)->where($date, '<', $archive->before)->delete();
+                }
+                // a row of a table: by its id (it was chosen by the date and the view); then what belonged to it
+                $n = $connection->table($table)->whereIn('id', $ids)->whereNull('deleted_at')->delete();
+                $left = $connection->table($table)->whereIn('id', $ids)->pluck('id')->map(function ($id) {
+                    return strval($id);
+                })->all();
+                $gone = array_values(array_diff(array_map('strval', $ids), $left));
+                if (count($gone) > 0) {
+                    TableRows::deleteBelonging($custom, $gone, $files);
+                }
+                return $n;
             }));
             $chunk = [];
         };
@@ -422,13 +510,22 @@ class DataArchiver
      * What a restore would do: the version that wrote the archive, the columns no longer in the
      * table (then it is refused), the rows to put back and those already there.
      *
-     * @return array{version: string|null, written_at: string|null, count: int, existing: int, insert: int, missing_columns: array<int, string>, table: bool}
+     * $only: the ids of the rows to put back (the search), null for all.
+     *
+     * @param array<int, int|string>|null $only
+     * @return array{version: string|null, written_at: string|null, count: int, existing: int, insert: int, missing_columns: array<int, string>, table: bool, exists?: bool}
      */
-    public static function restorePreview(DataArchive $archive): array
+    public static function restorePreview(DataArchive $archive, ?array $only = null): array
     {
+        if (TableArchiver::is($archive->source)) {
+            return TableArchiver::restorePreview($archive);
+        }
         $ids = [];
-        $manifest = static::read($archive, function (array $row) use (&$ids) {
-            $ids[] = $row['id'];
+        $wanted = isset($only) ? array_flip(array_map('strval', $only)) : null;
+        $manifest = static::read($archive, function (array $row) use (&$ids, $wanted) {
+            if (is_null($wanted) || isset($wanted[strval($row['id'])])) {
+                $ids[] = $row['id'];
+            }
         });
         $table = Sources::table($archive->source);
         $current = Sources::columns($archive->source);
@@ -451,9 +548,18 @@ class DataArchiver
     /**
      * Put the rows of an archive back (those not in the table). The file stays.
      */
-    public static function restore(DataArchive $archive, ?int $userId = null): int
+    /**
+     * @param array<int, int|string>|null $only the ids of the rows to put back (the search), null for all
+     */
+    public static function restore(DataArchive $archive, ?int $userId = null, ?array $only = null): int
     {
-        $preview = static::restorePreview($archive);
+        if (TableArchiver::is($archive->source)) {
+            return TableArchiver::restore($archive, $userId);
+        }
+        $preview = static::restorePreview($archive, $only);
+        $wanted = isset($only) ? array_flip(array_map('strval', $only)) : null;
+        $custom = TableRows::tableOf($archive->source);
+        $put = [];
         if (!$preview['table']) {
             throw new ArchiveException('source');
         }
@@ -465,7 +571,7 @@ class DataArchiver
         $inserted = 0;
         /** @var array<int, array<string, mixed>> $chunk the rows read, put in by the reader */
         $chunk = [];
-        $flush = function () use (&$chunk, &$inserted, $connection, $table) {
+        $flush = function () use (&$chunk, &$inserted, &$put, $connection, $table) {
             if (static::none($chunk)) {
                 return;
             }
@@ -484,6 +590,9 @@ class DataArchiver
                     $connection->table($table)->insert($rows);
                 });
                 $inserted += count($rows);
+                foreach ($rows as $row) {
+                    $put[] = $row['id'];
+                }
             }
         };
         // SQL Server: the ids are put as they were
@@ -492,20 +601,33 @@ class DataArchiver
             $connection->statement('SET IDENTITY_INSERT ' . $connection->getQueryGrammar()->wrapTable($table) . ' ON');
         }
         try {
-            static::read($archive, function (array $row) use (&$chunk, $flush) {
+            static::read($archive, function (array $row) use (&$chunk, $flush, $wanted) {
+                if (isset($wanted) && !isset($wanted[strval($row['id'])])) {
+                    return;
+                }
                 $chunk[] = $row;
                 if (count($chunk) >= static::RESTORE_CHUNK) {
                     $flush();
                 }
             });
             $flush();
+            // what belonged to the rows put back
+            if (isset($custom) && count($put) > 0) {
+                $parents = array_flip(array_map('strval', $put));
+                static::read($archive, null, function (\ZipArchive $zip, array $manifest) use ($custom, $parents) {
+                    ArchiveBelonging::restore($zip, $manifest, $custom, $parents);
+                });
+            }
         } finally {
             if ($identity) {
                 $connection->statement('SET IDENTITY_INSERT ' . $connection->getQueryGrammar()->wrapTable($table) . ' OFF');
             }
         }
-        $archive->update(['status' => DataArchive::STATUS_RESTORED, 'restored_count' => intval($archive->restored_count) + $inserted]);
-        static::event($archive, $archive->source, 'restore', $inserted, 'already there: ' . $preview['existing'], $userId);
+        $archive->update([
+            'status' => is_null($only) ? DataArchive::STATUS_RESTORED : $archive->status,
+            'restored_count' => intval($archive->restored_count) + $inserted,
+        ]);
+        static::event($archive, $archive->source, 'restore', $inserted, (isset($only) ? 'chosen: ' . count($only) . ', ' : '') . 'already there: ' . $preview['existing'], $userId);
         return $inserted;
     }
 
@@ -621,6 +743,19 @@ class DataArchiver
 
     // ============================================================ helpers
 
+    /**
+     * The values of the message too_many: the rows, the most of the screen, the command to run.
+     *
+     * @return array<string, string>
+     */
+    public static function tooManyValues(string $source, Carbon $before, int $count, int $limit): array
+    {
+        return [
+            'count' => number_format($count), 'max' => number_format($limit),
+            'command' => 'php artisan exment:data-archive run --source=' . $source . ' --before=' . $before->format('Y-m-d') . ' --expected=' . $count,
+        ];
+    }
+
     public static function event(?DataArchive $archive, ?string $source, string $action, ?int $rows, ?string $detail, ?int $userId): void
     {
         try {
@@ -636,9 +771,65 @@ class DataArchiver
     /**
      * Nothing to write yet (a count of rows, or the rows), for the closures that fill them.
      */
+    /** The id of the rows of a source in a query (of its table, when the view joins others). */
+    public static function idColumn(string $source): string
+    {
+        $table = TableRows::is($source) ? Sources::table($source) : null;
+        return isset($table) ? $table . '.id' : 'id';
+    }
+
+    /**
+     * The columns of a source in a query (of its table, when the view joins others).
+     *
+     * @return array<int, string>
+     */
+    public static function columnsOf(string $source): array
+    {
+        $columns = Sources::columns($source);
+        $table = TableRows::is($source) ? Sources::table($source) : null;
+        if (!isset($table)) {
+            return $columns;
+        }
+        return array_map(function ($column) use ($table) {
+            return $table . '.' . $column;
+        }, $columns);
+    }
+
+    /**
+     * The rows of an archive that have $text (the search of an archive of a table, part 2).
+     *
+     * @return array{rows: array<int, array<string, mixed>>, more: bool}
+     */
+    public static function search(DataArchive $archive, string $text, int $limit = 50): array
+    {
+        $text = trim($text);
+        $rows = [];
+        $more = false;
+        static::read($archive, function (array $row) use (&$rows, &$more, $text, $limit) {
+            if (count($rows) >= $limit) {
+                $more = true;
+                return;
+            }
+            if ($text !== '') {
+                $line = strval(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+                if (mb_stripos($line, $text) === false) {
+                    return;
+                }
+            }
+            $rows[] = $row;
+        });
+        return ['rows' => $rows, 'more' => $more];
+    }
+
     protected static function none(mixed $value): bool
     {
         return is_array($value) ? count($value) === 0 : intval($value) === 0;
+    }
+
+    /** The version of Exment that writes an archive. */
+    public static function versionOf(): ?string
+    {
+        return static::version();
     }
 
     protected static function version(): ?string

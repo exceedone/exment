@@ -120,11 +120,8 @@ class FileShareLink extends ModelBase
         if (!isset($this->token_encrypted)) {
             return null;
         }
-        try {
-            return $this->plainToken = \Illuminate\Support\Facades\Crypt::decryptString($this->token_encrypted);
-        } catch (\Throwable $e) {
-            return null;
-        }
+        // every form (Crypt::encryptString before, ISS00152)
+        return $this->plainToken = \Exceedone\Exment\Services\Encryption\Secrets::decrypt(strval($this->token_encrypted));
     }
 
     public function url(): ?string

@@ -49,6 +49,8 @@ class FailedMails
     public const REASON_ATTACHMENT = 'attachment_missing';
     /** Sent again already. */
     public const REASON_RESENT = 'resent';
+    /** the mail could not be encrypted (the service of the keys of the columns not reached): kept without its body (ISS00152) */
+    public const REASON_NO_KEY = 'no_key';
 
     public const PER_PAGE = 50;
 
@@ -76,7 +78,13 @@ class FailedMails
         } elseif ($mailMessage->getUsePassword() && count($mailMessage->getAttachments()) > 0) {
             $reason = static::REASON_PASSWORD;
         } else {
-            $content = \Crypt::encryptString(strval(json_encode(static::payload($mailMessage))));
+            // with the keys of the columns when the site has them (ISS00152). Not encrypted (their
+            // service not reached): the record is kept all the same, without the mail
+            try {
+                $content = \Exceedone\Exment\Services\Encryption\Secrets::encrypt(strval(json_encode(static::payload($mailMessage))));
+            } catch (\RuntimeException $e) {
+                $reason = static::REASON_NO_KEY;
+            }
         }
 
         MailFailedContent::query()->create([
@@ -197,6 +205,18 @@ class FailedMails
     }
 
     /**
+     * Kept longer than keepDays() (from its created_at), as prune() sees it.
+     */
+    public static function expired(MailFailedContent $content, ?Carbon $now = null): bool
+    {
+        if (!isset($content->created_at)) {
+            return false;
+        }
+        $now = $now ?? Carbon::now();
+        return $content->created_at->lt($now->copy()->subDays(static::keepDays()));
+    }
+
+    /**
      * Why the row cannot be sent again (REASON_*), or null when it can.
      */
     public static function unavailable(?MailFailedContent $content): ?string
@@ -209,6 +229,10 @@ class FailedMails
         }
         if (!is_nullorempty($content->reason)) {
             return strval($content->reason);
+        }
+        // past keepDays(): not sent again, also before the nightly prune removed the mail
+        if (static::expired($content)) {
+            return static::REASON_EXPIRED;
         }
         $mail = $content->mail();
         if (!isset($mail)) {

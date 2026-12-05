@@ -114,7 +114,7 @@ class EncryptedColumnsOutsideTest extends UnitTestBase
     public function testTheApiMasksThemAndHasReveal(): void
     {
         $trait = (string) file_get_contents(exment_package_path('src/Controllers/ApiDataTrait.php'));
-        $this->assertStringContainsString('EncryptedColumns::maskValues($custom_value->value, $this->custom_table)', $trait);
+        $this->assertStringContainsString('EncryptedColumns::maskValues($custom_value->value, $custom_value->custom_table)', $trait);
         // masked before "dot" turns the row into an array
         $this->assertLessThan(strpos($trait, "array_dot(\$custom_value->toArray())"), strpos($trait, 'EncryptedColumns::maskValues($custom_value->value'));
 

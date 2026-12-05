@@ -11,6 +11,7 @@ class HelpNav
     {
         // get manual url
         $manual_url = htmlspecialchars(getManualUrl());
+        $label = esc_html(exmtrans('common.manual'));
 
         // set help urls: the pages of the features first (their own manual), then the others
         $help_urls = esc_html(json_encode(array_merge(static::featureHelpUrls(), \Exceedone\Exment\Services\CoreExtensions::helpUrls())));
@@ -18,8 +19,8 @@ class HelpNav
         return <<<HTML
 
 <li>
-    <a href="$manual_url" target="_blank" id="manual_link" style="font-size:25px; padding-top:12.5px; padding-bottom:12.5px;">
-        <i class="fa fa-question-circle"></i>
+    <a href="$manual_url" target="_blank" rel="noopener" id="manual_link" aria-label="$label" title="$label" style="font-size:25px; padding-top:12.5px; padding-bottom:12.5px;">
+        <i class="fa fa-question-circle" aria-hidden="true"></i>
     </a>
 </li>
 <input type="hidden" value="$manual_url" id="manual_base_uri">

@@ -55,7 +55,8 @@ class FeatureController extends AdminControllerBase
                 return ['id' => intval($group->id), 'name' => strval($group->role_group_view_name)];
             })->all();
 
-        $core = [];
+        // the features by their category (the tabs); those of a plugin under their plugin
+        $categories = array_fill_keys(array_diff(Features::CATEGORIES, [Features::CATEGORY_PLUGIN]), []);
         $byPlugin = [];
         foreach (Features::definitions() as $key => $definition) {
             $row = $this->featureRow(strval($key), $definition);
@@ -64,7 +65,12 @@ class FeatureController extends AdminControllerBase
                 $byPlugin[isset($plugin) ? $plugin->plugin_name : ''][] = $row;
                 continue;
             }
-            $core[] = $row;
+            $category = strval($definition['category'] ?? Features::CATEGORY_CORE);
+            // the features of the AI: only on a site with the AI (without them, no tab of the AI)
+            if ($category === Features::CATEGORY_AI && !Features::aiEnabled()) {
+                continue;
+            }
+            $categories[$category][] = $row;
         }
 
         $plugins = [];
@@ -74,7 +80,7 @@ class FeatureController extends AdminControllerBase
 
         $this->AdminContent($content);
         $content->row(view('exment::feature.index', [
-            'features' => $core,
+            'categories' => $categories,
             'plugins' => $plugins,
             'role_groups' => $roleGroups,
             'action' => admin_url('feature'),
@@ -179,6 +185,7 @@ class FeatureController extends AdminControllerBase
     public function noticesKnown(Request $request)
     {
         AdminNotices::markKnown(AdminNotices::newFeatureKeys());
+        \Exceedone\Exment\Services\FeaturePacks::clearNotices();
         return response()->json(['result' => true]);
     }
 
@@ -211,6 +218,16 @@ class FeatureController extends AdminControllerBase
                 'role_groups' => strval(array_get($row, 'all', '1')) === '1' || !$definition['who'] ? null : (array)array_get($row, 'role_groups', []),
                 'menu' => boolval(array_get($row, 'menu', false)),
             ];
+        }
+
+        // how many features change (for the message after the save)
+        $groups = fn ($g) => is_array($g) ? collect($g)->map(fn ($v) => intval($v))->unique()->sort()->values()->all() : null;
+        $changed = 0;
+        foreach ($values as $key => $value) {
+            $now = Features::setting(strval($key));
+            if (boolval($now['enabled']) !== boolval($value['enabled']) || boolval($now['menu']) !== boolval($value['menu']) || $groups($now['role_groups']) !== $groups($value['role_groups'])) {
+                $changed++;
+            }
         }
 
         // the features with a pack that are turned on now, or that are on with their pack not all
@@ -247,8 +264,10 @@ class FeatureController extends AdminControllerBase
 
             // a feature turned on with its menu: its menu again when the row was removed
             foreach ($values as $key => $value) {
-                if (array_key_exists($key, $definitions) && boolval($value['enabled'] ?? false) && $value['menu'] && isset($definitions[$key]['menu'])) {
-                    $this->ensureSystemMenu(strval($definitions[$key]['menu']));
+                if (array_key_exists($key, $definitions) && boolval($value['enabled'] ?? false) && $value['menu']) {
+                    foreach (Features::menusOf($definitions[$key]) as $menuName) {
+                        $this->ensureSystemMenu($menuName);
+                    }
                 }
             }
         });
@@ -272,7 +291,7 @@ class FeatureController extends AdminControllerBase
             }
         }
 
-        admin_toastr(exmtrans('common.message.success_execute'));
+        admin_toastr($changed > 0 ? exmtrans('feature.message_saved_count', ['count' => $changed]) : exmtrans('feature.message_saved'));
         return redirect(admin_url('feature'));
     }
 
@@ -296,8 +315,8 @@ class FeatureController extends AdminControllerBase
             // (as Tuning), the system administrators (its page is an admin setting)
             'who_text' => $definition['who'] ? null : exmtrans(isset($definition['plugin']) ? 'feature.who_plugin' : (isset($definition['pack']) ? 'feature.who_pack' : 'feature.who_system_admin')),
             'requires' => isset($requires) && Features::exists($requires) ? Features::label($requires) : null,
-            'has_menu' => isset($definition['menu']),
-            'menu_exists' => isset($definition['menu']) && $this->systemMenuExists(strval($definition['menu'])),
+            'has_menu' => count(Features::menusOf($definition)) > 0,
+            'menu_exists' => count(Features::menusOf($definition)) > 0 && collect(Features::menusOf($definition))->every(fn ($menu) => $this->systemMenuExists($menu)),
             'note' => $key === Features::STUDIO ? exmtrans('feature.studio_note') : (isset($definition['pack']) ? $this->packNote($key) : null),
             'manual_url' => Features::manualUrl($key),
             // a feature that installs tables, menus... (FeaturePacks)
@@ -316,6 +335,8 @@ class FeatureController extends AdminControllerBase
         try {
             if (Features::setting($key)['enabled'] && FeaturePacks::incomplete($key)) {
                 $note .= ' ' . strval(exmtrans('feature.pack_incomplete'));
+            } elseif (FeaturePacks::outdated($key)) {
+                $note .= ' ' . strval(exmtrans('feature.pack_outdated'));
             }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the pack of ' . $key . ': ' . $e->getMessage());

@@ -42,6 +42,8 @@ class PluginType extends EnumBase
     public const EVENT = '12';
     public const VIEW = '13';
     public const CRUD = '14';
+    /** The look of the site: theme.json, views and assets (ISS03011). */
+    public const THEME = '15';
 
     /**
      * Plugin type. Can call from endpoint.
@@ -291,6 +293,8 @@ class PluginType extends EnumBase
             case PluginType::SCRIPT:
             case PluginType::STYLE:
                 return new PluginPublicDefault($plugin);
+            case PluginType::THEME:
+                return new \Exceedone\Exment\Services\Plugin\PluginThemeDefault($plugin);
         }
 
         return null;

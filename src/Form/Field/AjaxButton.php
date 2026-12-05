@@ -136,6 +136,9 @@ class AjaxButton extends Field
             'error' => $this->confirm_error,
         ];
 
+        // the words as JavaScript strings: a quote in a translation or a name must not end the string
+        $confirmTitleJs = esc_js_string($confirm['title'] ?? '');
+        $confirmTextJs = esc_js_string($confirm['text'] ?? '');
         $this->script = <<<SCRIPT
 
         $('{$this->getElementClassSelector()}').off('click').on('click', function(ev) {
@@ -198,8 +201,8 @@ class AjaxButton extends Field
 
             if(pBool("{$confirm['isConfirm']}")){
                 Exment.CommonEvent.ShowSwal("{$url}", {
-                    title: "{$confirm['title']}",
-                    text: "{$confirm['text']}",
+                    title: {$confirmTitleJs},
+                    text: {$confirmTextJs},
                     input: 'text',
                     // ShowSwal builds its own POST payload; without this the values
                     // collected via send_params never reach the server in confirm mode.

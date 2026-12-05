@@ -457,21 +457,25 @@ class CustomTableController extends AdminControllerBase
         ];
 
         $class = uniqid();
+        // The words go into the script as JavaScript strings: a translation may hold a double quote
+        // (vi, es, ko: 'nhập "%s"'), which ended the string and stopped the whole script of the page.
+        $js = array_map(fn ($text) => json_encode(strval($text), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), $trans + ['url' => $url, 'list_url' => $listUrl, 'keyword' => $keyword]);
+        $deleteHtml = esc_html($trans['delete']);
 
         $script = <<<SCRIPT
 
 $('.{$class}-delete').unbind('click').click(function() {
-    Exment.CommonEvent.ShowSwal("$url", {
-        title: "{$trans['delete_confirm']}",
-        text: "{$trans['delete_guide']}",
+    Exment.CommonEvent.ShowSwal({$js['url']}, {
+        title: {$js['delete_confirm']},
+        text: {$js['delete_guide']},
         input: 'text',
         method: 'delete',
-        confirm:"{$trans['confirm']}",
-        cancel:"{$trans['cancel']}",
-        redirect: "$listUrl",
+        confirm: {$js['confirm']},
+        cancel: {$js['cancel']},
+        redirect: {$js['list_url']},
         preConfirmValidate: function(input){
-            if (input != "$keyword") {
-                return "{$trans['delete_keyword']}";
+            if (input != {$js['keyword']}) {
+                return {$js['delete_keyword']};
             }
 
             return true;
@@ -485,8 +489,8 @@ SCRIPT;
 
         return <<<HTML
 <div class="btn-group float-end" style="margin-right: 5px">
-    <a href="javascript:void(0);" class="btn btn-sm btn-danger d-flex align-items-center p-2 {$class}-delete" title="{$trans['delete']}">
-        <i class="fa fa-trash"></i><span class="d-none d-md-inline">  {$trans['delete']}</span>
+    <a href="javascript:void(0);" class="btn btn-sm btn-danger d-flex align-items-center p-2 {$class}-delete" title="{$deleteHtml}">
+        <i class="fa fa-trash"></i><span class="d-none d-md-inline">  {$deleteHtml}</span>
     </a>
 </div>
 HTML;

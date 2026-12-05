@@ -415,6 +415,11 @@ trait RevisionableTrait
                 ->max('revision_no') + 1;
             $obj_revision = new Revision();
             $obj_revision->revision_no = $exists_revision_no;
+            // through an AI (ISS00150)
+            $via = \Exceedone\Exment\Services\AiVia::withVia($obj_revision->getTable(), [])[\Exceedone\Exment\Services\AiVia::COLUMN] ?? null;
+            if (isset($via)) {
+                $obj_revision->{\Exceedone\Exment\Services\AiVia::COLUMN} = $via;
+            }
             foreach ($revision as $key => $r) {
                 $obj_revision->{$key} = $r;
             }

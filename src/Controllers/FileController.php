@@ -259,6 +259,28 @@ class FileController extends AdminControllerBase
     }
 
     /**
+     * Whether a file of a disk that signs urls is sent by php instead (?stream=1): a page that
+     * reads the file with JavaScript (fetch), e.g. the preview of an attachment. The storage is
+     * another site, and it does not let a page of this site read it (CORS), so the redirect
+     * fails there. Only up to exment.file_stream_max_bytes (a preview is small); a larger file
+     * goes to the storage as before.
+     *
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     */
+    protected static function sendsThroughHere($disk, string $path): bool
+    {
+        if (strval(request()->query('stream')) !== '1') {
+            return false;
+        }
+        $max = intval(config('exment.file_stream_max_bytes', 20 * 1024 * 1024));
+        try {
+            return $max > 0 && intval($disk->size($path)) <= $max;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
      * Create response sending the file without reading it into memory.
      *
      * Reading the whole file into a string needs as much memory as the file size, so a large
@@ -290,7 +312,7 @@ class FileController extends AdminControllerBase
             return response()->file($disk->path($path), $headers);
         }
 
-        if ($disk->providesTemporaryUrls()) {
+        if ($disk->providesTemporaryUrls() && !static::sendsThroughHere($disk, $path)) {
             return redirect()->away($disk->temporaryUrl(
                 $path,
                 now()->addMinutes(intval(config('exment.file_download_temporary_url_minutes', 15))),
@@ -308,6 +330,9 @@ class FileController extends AdminControllerBase
         }
 
         $stream = $disk->readStream($path);
+        if (!is_resource($stream)) {
+            return response('', 404);
+        }
 
         return response()->stream(function () use ($stream) {
             // any output buffer would keep the whole file in memory again
@@ -370,11 +395,15 @@ class FileController extends AdminControllerBase
         }
 
         $path = $data->path;
-        $exists = Storage::disk(config('admin.upload.disk'))->exists($path);
 
-        // if exists, delete file
-        if ($exists) {
-            Storage::disk(config('admin.upload.disk'))->delete($path);
+        // try to delete file from storage; ignore errors if file not found on disk (e.g. S3 missing)
+        try {
+            $exists = Storage::disk(config('admin.upload.disk'))->exists($path);
+            if ($exists) {
+                Storage::disk(config('admin.upload.disk'))->delete($path);
+            }
+        } catch (\Exception $e) {
+            \Log::warning("FileController::deleteFile - could not delete from storage (continuing): " . $e->getMessage(), ['path' => $path]);
         }
 
         // if has document, remove document info
@@ -654,6 +683,18 @@ class FileController extends AdminControllerBase
         if (isset($data->parent_id) && isset($data->parent_type)) {
             $customTable = CustomTable::getEloquent($data->parent_type);
             if (!$customTable || !$customTable->hasPermissionData($data->parent_id)) {
+                if ($options['asApi']) {
+                    return abortJson(403, ErrorCode::PERMISSION_DENY());
+                }
+                return response('', 403);
+            }
+            return true;
+        }
+
+        // the logo and the seal of the issuer of the documents: the system administrators only
+        if ((string) $data->file_type === FileType::DOCUMENT_ISSUER) {
+            $user = \Exment::user();
+            if (!isset($user) || !$user->hasPermission(\Exceedone\Exment\Enums\Permission::SYSTEM)) {
                 if ($options['asApi']) {
                     return abortJson(403, ErrorCode::PERMISSION_DENY());
                 }

@@ -220,6 +220,13 @@ class SystemController extends AdminControllerBase
             ->default(5)
             ->help(exmtrans("system.help.datalist_pager_count"));
 
+        // the order of a list nobody sorted (ISS02977): newest first by default
+        $form->select('grid_default_order', exmtrans("system.grid_default_order"))
+            ->options(\Exceedone\Exment\Services\ListOrder::options())
+            ->disableClear()
+            ->default(\Exceedone\Exment\Services\ListOrder::NEWEST)
+            ->help(exmtrans("system.help.grid_default_order"));
+
         // the default of how the left menu opens (ISS02958); a user's own choice wins
         $form->select('menu_open', exmtrans("system.menu_open"))
             ->options(\Exceedone\Exment\Services\MenuOpen::options())

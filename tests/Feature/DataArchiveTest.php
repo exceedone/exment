@@ -3,10 +3,15 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Carbon\Carbon;
+use Exceedone\Exment\Enums\Permission;
+use Exceedone\Exment\Enums\RoleType;
 use Exceedone\Exment\Model\DataArchive;
 use Exceedone\Exment\Model\DataArchiveEvent;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\NotifyNavbar;
+use Exceedone\Exment\Model\RoleGroup;
+use Exceedone\Exment\Model\RoleGroupPermission;
+use Exceedone\Exment\Model\RoleGroupUserOrganization;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\DataArchive\ArchiveException;
 use Exceedone\Exment\Services\DataArchive\ArchiveStore;
@@ -276,5 +281,170 @@ class DataArchiveTest extends FeatureTestBase
         $this->post(admin_urls('data_archive', $archive->id, 'action'), ['do' => 'trash'], $ajax)->assertRedirect();
         $this->get(admin_url('data_archive') . '?tab=trash', $ajax)->assertOk()->assertSee('data-archive="' . $archive->id . '"', false);
         $this->get(admin_url('data_archive') . '?tab=events', $ajax)->assertOk()->assertSee('data-event="trash"', false);
+    }
+
+    protected function useFeature(bool $enabled): void
+    {
+        System::features($enabled ? [DataArchiver::FEATURE => ['enabled' => true]] : []);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+    }
+
+    protected function loginAs(string $id): void
+    {
+        $this->be(LoginUser::findOrFail($id));
+        System::clearRequestSession();
+    }
+
+    public function testOnlyTheAdministratorsChangeItAlsoWithoutRoles(): void
+    {
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->revisions();
+        $this->useFeature(true);
+        $archive = DataArchiver::archive('revisions', Carbon::parse(static::BEFORE), 27, 1);
+
+        $available = boolval(System::permission_available());
+        // the roles not used: hasPermission(SYSTEM) is true for everyone, the changes are still refused
+        System::permission_available(false);
+        System::clearCache();
+        try {
+            $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_USER1);
+            $this->get(admin_url('data_archive') . '?tab=sources&preview=revisions&before=' . static::BEFORE, $ajax)
+                ->assertDontSee('id="data-archive-run"', false);
+            $this->post(admin_urls('data_archive', 'run'), ['source' => 'revisions', 'before' => static::BEFORE, 'expected' => 0], $ajax)->assertForbidden();
+            $this->post(admin_urls('data_archive', $archive->id, 'restore'), [], $ajax)->assertForbidden();
+            foreach (['trash', 'untrash', 'hold', 'unhold'] as $do) {
+                $this->post(admin_urls('data_archive', $archive->id, 'action'), ['do' => $do], $ajax)->assertForbidden();
+            }
+            $this->post(admin_urls('data_archive', 'policies'), ['policies' => ['revisions' => ['older_days' => 1]]], $ajax)->assertForbidden();
+        } finally {
+            System::permission_available($available);
+            System::clearCache();
+        }
+        $this->assertSame(3, $this->ours()->count());
+        $archive->refresh();
+        $this->assertNull($archive->deleted_at);
+        $this->assertFalse(boolval($archive->legal_hold));
+        $this->assertSame(0, DataArchiver::policy('revisions')['older_days']);
+
+        // a system administrator still can
+        $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->post(admin_urls('data_archive', $archive->id, 'action'), ['do' => 'hold'], $ajax)->assertRedirect();
+        $this->assertTrue(boolval($archive->refresh()->legal_hold));
+    }
+
+    public function testAuditReadsItWithoutTheButtons(): void
+    {
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->revisions();
+        $this->useFeature(true);
+        $archive = DataArchiver::archive('revisions', Carbon::parse(static::BEFORE), 27, 1);
+
+        $user = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $group = RoleGroup::create(['role_group_name' => 'data_archive_audit_test', 'role_group_view_name' => 'data archive audit test']);
+        RoleGroupPermission::create([
+            'role_group_id' => $group->id, 'role_group_permission_type' => RoleType::SYSTEM,
+            'role_group_target_id' => null, 'permissions' => [Permission::AUDIT],
+        ]);
+        $member = new RoleGroupUserOrganization();
+        $member->role_group_id = $group->id;
+        $member->role_group_user_org_type = 'user';
+        $member->role_group_target_id = $user->base_user_id;
+        $member->save();
+        System::clearCache();
+        $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_USER2);
+
+        // the link of the log management opens the page: the lists, read only
+        $this->get(admin_url('log_management'), $ajax)->assertOk()->assertSee('id="log-management-data-archive"', false);
+        $this->get(admin_url('data_archive'), $ajax)->assertOk()
+            ->assertSee('data-source="revisions"', false)->assertDontSee('name="driver"', false);
+        $this->get(admin_url('data_archive') . '?tab=sources&preview=revisions&before=' . static::BEFORE, $ajax)->assertOk()
+            ->assertSee('id="data-archive-preview"', false)->assertDontSee('id="data-archive-run"', false);
+        $this->get(admin_url('data_archive') . '?tab=archives', $ajax)->assertOk()
+            ->assertSee('data-archive="' . $archive->id . '"', false)->assertDontSee(admin_urls('data_archive', $archive->id, 'action'), false);
+        $this->get(admin_url('data_archive') . '?tab=events', $ajax)->assertOk();
+
+        // and nothing changes
+        $this->post(admin_urls('data_archive', $archive->id, 'action'), ['do' => 'trash'], $ajax)->assertForbidden();
+        $this->post(admin_urls('data_archive', $archive->id, 'restore'), [], $ajax)->assertForbidden();
+        $this->assertNull($archive->refresh()->deleted_at);
+        $this->assertSame(3, $this->ours()->count());
+
+        // a user without Audit: not the page
+        $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->get(admin_url('data_archive'), $ajax)->assertForbidden();
+    }
+
+    public function testTheScreenTakesAtMostItsRowsAndTheLockIsFreed(): void
+    {
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->revisions();
+        $this->useFeature(true);
+        config(['exment.data_archive.web_max_rows' => 10]);
+        $before = Carbon::parse(static::BEFORE);
+
+        // the preview of the screen: no count by the month, no button, the command to run
+        $preview = DataArchiver::preview('revisions', $before, 1, false, DataArchiver::webMaxRows());
+        $this->assertTrue($preview['too_many']);
+        $this->assertSame(27, $preview['count']);
+        $this->assertSame([], $preview['months']);
+        $this->get(admin_url('data_archive') . '?tab=sources&preview=revisions&before=' . static::BEFORE, $ajax)->assertOk()
+            ->assertSee('id="data-archive-too-many"', false)->assertDontSee('id="data-archive-run"', false)
+            ->assertSee('exment:data-archive run --source=revisions --before=' . static::BEFORE, false);
+
+        // the command (no limit): by the month, a count for each (more rows than the screen reads at once)
+        $months = DataArchiver::preview('revisions', $before, 1, false);
+        $this->assertFalse($months['too_many']);
+        $this->assertSame(['2001-03' => 18, '2001-04' => 9], $months['months']);
+
+        // the archive from the screen is refused: nothing written, nothing deleted
+        try {
+            DataArchiver::archive('revisions', $before, 27, 1, DataArchiver::webMaxRows());
+            $this->fail('archived');
+        } catch (ArchiveException $e) {
+            $this->assertSame('too_many', $e->reason());
+            $this->assertStringContainsString('php artisan exment:data-archive run --source=revisions --before=' . static::BEFORE, $e->text());
+        }
+        $this->post(admin_urls('data_archive', 'run'), ['source' => 'revisions', 'before' => static::BEFORE, 'expected' => 27], $ajax)->assertRedirect();
+        $this->assertSame(30, $this->ours()->count());
+        $this->assertSame(0, DataArchive::query()->count());
+
+        // the lock was freed: the next archive runs
+        $this->assertTrue(\Cache::lock(DataArchiver::LOCK, 10)->get(function () {
+            return true;
+        }));
+        $archive = DataArchiver::archive('revisions', $before, 27, 1);
+        $this->assertSame(27, $archive->deleted_count);
+    }
+
+    public function testTheScheduleDoesNothingWhenOffOrWithoutDays(): void
+    {
+        $this->revisions();
+        DataArchiver::$now = Carbon::parse('2002-06-01');
+        DataArchiver::savePolicies(['revisions' => ['older_days' => 1]]);
+        System::clearCache();
+
+        // the feature off: nothing, even with the days
+        $this->useFeature(false);
+        $this->assertSame(0, \Artisan::call('exment:data-archive', ['action' => 'schedule']));
+        $this->assertSame(30, $this->ours()->count());
+        $this->assertSame(0, DataArchive::query()->count());
+
+        // the feature on, no days: nothing
+        $this->useFeature(true);
+        DataArchiver::savePolicies([]);
+        System::clearCache();
+        $this->assertSame(0, \Artisan::call('exment:data-archive', ['action' => 'schedule']));
+        $this->assertSame(30, $this->ours()->count());
+        $this->assertSame(0, DataArchive::query()->count());
+        $this->assertSame(0, DataArchiveEvent::query()->where('action', 'archive')->count());
+
+        // the days set: archived
+        DataArchiver::savePolicies(['revisions' => ['older_days' => 1]]);
+        System::clearCache();
+        $this->assertSame(0, \Artisan::call('exment:data-archive', ['action' => 'schedule']));
+        $this->assertSame(3, $this->ours()->count());
+        $this->assertSame(1, DataArchive::query()->count());
     }
 }

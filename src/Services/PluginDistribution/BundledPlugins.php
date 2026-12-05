@@ -238,8 +238,8 @@ class BundledPlugins
                 'security' => $security,
                 'security_note' => $security && is_string($record['security_note'] ?? null) ? mb_substr($record['security_note'], 0, 500) : null,
                 'name' => strval($record['name']),
-                'label' => strval($config['plugin_view_name'] ?? $record['name']),
-                'description' => strval($config['description'] ?? ''),
+                'label' => static::localized($config, 'plugin_view_name') ?? strval($record['name']),
+                'description' => static::localized($config, 'description') ?? '',
                 'version' => strval($record['version']),
                 'installed_version' => $installed,
                 'active' => isset($plugin) && boolval($plugin->active_flg),
@@ -261,6 +261,27 @@ class BundledPlugins
     /**
      * The plugin of the uuid installed on the site (active or not).
      */
+    /**
+     * A text of the config.json of a plugin in the language of the user: "<field>_<locale>"
+     * (description_vi, plugin_view_name_en...), then "<field>_<language>" (zh for zh_CN), then
+     * "<field>" itself. Null when there is none.
+     *
+     * @param array<string, mixed> $config
+     */
+    public static function localized(array $config, string $field, ?string $locale = null): ?string
+    {
+        $locale = $locale ?? strval(app()->getLocale());
+        $tries = array_unique(array_filter([$locale, explode('_', $locale)[0]], fn ($v) => $v !== ''));
+        foreach ($tries as $loc) {
+            $text = $config[$field . '_' . $loc] ?? null;
+            if (is_string($text) && trim($text) !== '') {
+                return $text;
+            }
+        }
+        $text = $config[$field] ?? null;
+        return is_string($text) && trim($text) !== '' ? $text : null;
+    }
+
     public static function installed(string $uuid): ?Plugin
     {
         return Plugin::query()->where('uuid', $uuid)->first();

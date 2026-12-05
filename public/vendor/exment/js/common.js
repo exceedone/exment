@@ -248,7 +248,8 @@ var Exment;
             const help_urls = String($('#help_urls').val());
             const helps = JSON.parse(help_urls);
             const pathname = trimAny(location.pathname, '/');
-            const $manual = $('#manual_link');
+            // the button of the header and the item of the user menu (narrow screens)
+            const $manual = $('#manual_link, #manual_link_menu');
             const manual_base_uri = $('#manual_base_uri').val();
             for (let i = 0; i < helps.length; i++) {
                 let help = helps[i];

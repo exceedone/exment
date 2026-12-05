@@ -141,7 +141,12 @@ class InvoiceCheck
         }
         static::$warned[$text] = true;
         try {
-            admin_toastr($text, 'warning', ['timeOut' => 15000]);
+            // not a toastr: the form puts its own toastr ("saved") after this and the session keeps
+            // one toastr only, so the warning was lost. A warning box on the page after the save
+            session()->flash('warning', new \Illuminate\Support\MessageBag([
+                'title' => strval(exmtrans('lookup.features.invoice')),
+                'message' => implode(' / ', array_keys(static::$warned)),
+            ]));
         } catch (\Throwable $ex) {
             // without a session (the API, the console): nothing is shown
         }
