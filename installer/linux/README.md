@@ -50,13 +50,19 @@ sudo bash install.sh --lock
 
 It makes `.env` 640, takes back the write access of php-fpm to the code, and deletes the token file.
 
+For the full-text search, add `--meilisearch` (needs Exment 7.3.3 or later): before closing the setup, it runs the script of Exment `resources/meilisearch/install-meilisearch.sh`. That installs Meilisearch v1.10.3 (the download checked against its sha256) as the service `meilisearch` on 127.0.0.1:7700 with a new master key, sets Exment up for it (`php artisan exment:meili-setup`), and adds the queue worker `exment-meili-worker`.
+
+```sh
+sudo bash install.sh --lock --meilisearch
+```
+
 ### What it does
 
 1. Checks the server and stops, before changing anything, when Exment, its nginx file, its php-fpm pool, its cron entry or its password file is already there, or when another program uses port 80.
 2. Reads `https://exment.net/downloads/{ja,en}/exment.json` (version, php_min, size, sha256, url) and checks it.
-3. Installs PHP 8.2 or later with the extensions Exment needs, nginx and php-fpm, from the packages of the distribution:
+3. Installs PHP 8.3 or later with the extensions Exment needs, nginx and php-fpm, and `poppler-utils` (`pdftotext`, so the search of the attachments reads PDF files), from the packages of the distribution:
    - Ubuntu 24.04: PHP 8.3 of Ubuntu. Ubuntu 22.04: PHP 8.3 from the PPA `ondrej/php` (its signing key is downloaded from keyserver.ubuntu.com and checked against its fingerprint), because the PHP of Ubuntu 22.04 is 8.1.
-   - RHEL 9 family: the module stream `php:8.3` (or `php:8.2`).
+   - RHEL 9 family: the module stream `php:8.4` or `php:8.3` (RHEL 9.4 or later).
 4. Writes a php-fpm pool of its own (`exment`), with its own socket.
 5. Database (`--db`):
    - `mariadb` (default; MariaDB 10.11) or `mysql` (default on Ubuntu 22.04, whose MariaDB is 10.6): installed on this server, listening on 127.0.0.1 only. A database `exment` (utf8mb4) and a user `exment` with rights on it only are made; the password is generated and written to `/root/exment-db.txt` (mode 600, root only). It is never printed.
@@ -95,6 +101,7 @@ When a step fails, it stops and prints the step, what was done before it, what w
 | `--non-interactive` | ask nothing; a missing option is an error |
 | `--yes` | do not ask "continue?" |
 | `--lock` | after the web installer: `.env` 640, the code not writable by php-fpm, the token file deleted (with `--dir` when not `/var/www/exment`) |
+| `--meilisearch` | with `--lock`: Meilisearch for the full-text search on this server, and the queue worker (see above) |
 
 Without `--non-interactive`, it asks on the terminal for what is missing (the domain, the database on another server) and before it changes anything.
 
@@ -162,13 +169,19 @@ sudo bash install.sh --lock
 
 `.env` を 640 にし、php-fpm からコードに書けないように戻し、トークンのファイルを消します。
 
+全文検索を使うときは `--meilisearch` を足します（Exment 7.3.3 以降）。セットアップを閉じる前に、Exment のスクリプト `resources/meilisearch/install-meilisearch.sh` を動かします。Meilisearch v1.10.3（取ってきたものを sha256 で確かめます）をサービス `meilisearch`（127.0.0.1:7700、新しいマスターキー）として入れ、Exment をそれに合わせ（`php artisan exment:meili-setup`）、キューのワーカー `exment-meili-worker` を足します。
+
+```sh
+sudo bash install.sh --lock --meilisearch
+```
+
 ### すること
 
 1. サーバーを確かめます。Exment、その nginx のファイル、php-fpm のプール、cron、パスワードのファイルがもうあるときや、ほかのプログラムがポート 80 を使っているときは、何も変えずに止まります。
 2. `https://exment.net/downloads/{ja,en}/exment.json`（版、php_min、大きさ、sha256、URL）を読み、確かめます。
-3. Exment に要る拡張つきの PHP 8.2 以上、nginx、php-fpm を、ディストリビューションのパッケージから入れます。
+3. Exment に要る拡張つきの PHP 8.3 以上、nginx、php-fpm と、`poppler-utils`（`pdftotext`。添付ファイルの検索で PDF を読むため）を、ディストリビューションのパッケージから入れます。
    - Ubuntu 24.04: Ubuntu の PHP 8.3。Ubuntu 22.04: Ubuntu の PHP は 8.1 なので、PPA `ondrej/php` の PHP 8.3（署名の鍵は keyserver.ubuntu.com から取り、指紋を確かめます）。
-   - RHEL 9 系: モジュール `php:8.3`（か `php:8.2`）。
+   - RHEL 9 系: モジュール `php:8.4` か `php:8.3`（RHEL 9.4 以降）。
 4. Exment 専用の php-fpm のプール（`exment`、専用のソケット）を書きます。
 5. データベース（`--db`）:
    - `mariadb`（標準。MariaDB 10.11）か `mysql`（Ubuntu 22.04 の標準。Ubuntu 22.04 の MariaDB は 10.6 のため）: このサーバーに入れ、127.0.0.1 だけで待ち受けます。データベース `exment`（utf8mb4）と、それだけを使えるユーザー `exment` を作ります。パスワードは自動で作り、`/root/exment-db.txt`（600。root だけが読めます）に書きます。画面には出しません。
@@ -207,6 +220,7 @@ sudo bash install.sh --lock
 | `--non-interactive` | 何も聞きません。足りないオプションはエラーにします |
 | `--yes` | 「続けますか」を聞きません |
 | `--lock` | Web インストーラーのあとに: `.env` を 640 に、コードを php-fpm から書けないようにし、トークンのファイルを消します（`/var/www/exment` でないときは `--dir` も） |
+| `--meilisearch` | `--lock` といっしょに: 全文検索の Meilisearch とキューのワーカーをこのサーバーに入れます（上を参照） |
 
 `--non-interactive` がないときは、足りないこと（ドメイン、ほかのサーバーのデータベース）と、変える前の「続けますか」を端末で聞きます。
 
