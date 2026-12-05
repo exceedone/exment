@@ -58,9 +58,15 @@ class FileTextDb
         }
     }
 
+    /** @var string|null for the tests: "like" (InnoDB's FULLTEXT sees no row before the commit) */
+    public static $forceMode = null;
+
     /** "fulltext" on MySQL (the ngram index), "like" on MariaDB and the others. */
     public static function mode(): string
     {
+        if (is_string(static::$forceMode)) {
+            return static::$forceMode;
+        }
         try {
             if (DB::connection()->getDriverName() !== 'mysql') {
                 return 'like';
@@ -169,5 +175,6 @@ class FileTextDb
     public static function reset(): void
     {
         static::$ready = null;
+        static::$forceMode = null;
     }
 }

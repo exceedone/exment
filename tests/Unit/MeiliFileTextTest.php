@@ -138,7 +138,10 @@ class MeiliFileTextTest extends UnitTestBase
         $this->assertNotNull($row);
         $this->assertSame([FileText::ATTACHMENTS, self::TABLE, intval($record->id)], [$row->file_key, $row->parent_type, intval($row->parent_id)]);
 
-        // the search of Exment on the database finds the record by the words of its file
+        // the search of Exment on the database finds the record by the words of its file. With LIKE:
+        // InnoDB's FULLTEXT index sees no row before the commit, and this test is in a transaction
+        // (the ngram index is checked outside a transaction)
+        \Exceedone\Exment\Services\Meili\FileTextDb::$forceMode = 'like';
         $table = CustomTable::getEloquent(self::TABLE);
         foreach (['ftxtalpha', '鳳凰堂'] as $word) {
             $ids = $table->searchValue($word, ['searchDocument' => true, 'maxCount' => 1000])->pluck('id')->map(fn ($id) => intval($id))->all();
@@ -154,6 +157,7 @@ class MeiliFileTextTest extends UnitTestBase
         // the attachment removed: its text too
         \Exceedone\Exment\Services\Meili\FileTextDb::forget(strval($files[0]->uuid));
         $this->assertNull(\DB::table('file_texts')->where('file_uuid', $files[0]->uuid)->first());
+        \Exceedone\Exment\Services\Meili\FileTextDb::reset();
     }
 
     public function testTheLimits(): void
