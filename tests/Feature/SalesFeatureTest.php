@@ -52,6 +52,12 @@ class SalesFeatureTest extends FeatureTestBase
         $this->initAllTest();
         $this->removePack();
         $this->features = System::features();
+        // a site that has not turned the sales on: no row of the feature saved, whatever the
+        // database of the machine has (tearDown puts the settings back)
+        $settings = Features::settings();
+        unset($settings[Features::SALES]);
+        System::features($settings);
+        System::clearCache();
         Features::reset();
         config(['exment.features_locked' => '']);
         $this->login();
