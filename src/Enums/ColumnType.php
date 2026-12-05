@@ -317,7 +317,19 @@ class ColumnType extends EnumBase
                 return 'fa-users';
         }
 
-        return null;
+        // a type registered from outside the core (ISS02874)
+        return is_string($column_type) ? \Exceedone\Exment\Services\CustomColumnTypes::icon($column_type) : null;
+    }
+
+    /**
+     * The types and their labels for the lists of the screens: the core's and those registered
+     * (ISS02874), key => label.
+     *
+     * @return array<string, string>
+     */
+    public static function labels(): array
+    {
+        return static::transArray('custom_column.column_type_options') + \Exceedone\Exment\Services\CustomColumnTypes::labels();
     }
 
 
@@ -329,6 +341,10 @@ class ColumnType extends EnumBase
         }
 
         $icon = static::getFontAwesomeClass($column_type);
+        // a registered type: its label, as text (getSelectOptionHtml escapes it)
+        if (\Exceedone\Exment\Services\CustomColumnTypes::has($column_type)) {
+            return \Exment::getSelectOptionHtml($icon, \Exceedone\Exment\Services\CustomColumnTypes::label(strval($column_type)));
+        }
         return \Exment::getSelectOptionHtml($icon, exmtrans("custom_column.column_type_options.{$column_type}"));
     }
 }

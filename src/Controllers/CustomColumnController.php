@@ -138,7 +138,7 @@ class CustomColumnController extends AdminControllerTableBase
         $grid->column('column_name', exmtrans("custom_column.column_name"))->sortable();
         $grid->column('column_view_name', exmtrans("custom_column.column_view_name"))->sortable();
         $grid->column('column_type', exmtrans("custom_column.column_type"))->sortable()->display(function ($val) {
-            return array_get(ColumnType::transArray("custom_column.column_type_options"), $val);
+            return array_get(ColumnType::labels(), $val);
         });
         $grid->column('required', exmtrans("common.required"))->display(function ($val) {
             return \Exment::getTrueMark($val);
@@ -180,7 +180,7 @@ class CustomColumnController extends AdminControllerTableBase
             // Add a column filter
             $filter->like('column_name', exmtrans("custom_column.column_name"));
             $filter->like('column_view_name', exmtrans("custom_column.column_view_name"));
-            $filter->equal('column_type', exmtrans("custom_column.column_type"))->select(ColumnType::transArray("custom_column.column_type_options"));
+            $filter->equal('column_type', exmtrans("custom_column.column_type"))->select(ColumnType::labels());
 
             $keys = ['required' => 'common', 'index_enabled' => 'custom_column.options', 'freeword_search' => 'custom_column.options', 'unique' => 'custom_column.options'];
             foreach ($keys as $key => $label) {
@@ -264,7 +264,8 @@ class CustomColumnController extends AdminControllerTableBase
             $form->select('column_type', exmtrans("custom_column.column_type"))
                 ->help(exmtrans("custom_column.help.column_type"))
                 ->options(function () {
-                    return collect(ColumnType::arrays())->filter(function ($arr) {
+                    // the types of the core and those registered (ISS02874)
+                    return collect(array_merge(ColumnType::arrays(), \Exceedone\Exment\Services\CustomColumnTypes::keys()))->filter(function ($arr) {
                         if (System::organization_available() || $arr != ColumnType::ORGANIZATION) {
                             return true;
                         } else {
