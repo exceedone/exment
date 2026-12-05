@@ -472,11 +472,8 @@ class WorkflowTaskWiringTest extends TestCase
     {
         $service = \Exceedone\Exment\Services\Workflow\WorkflowTaskService::class;
         $entry = new \ReflectionMethod($service, 'indexEntry');
-        $entry->setAccessible(true);
         $sort = new \ReflectionMethod($service, 'sortIndex');
-        $sort->setAccessible(true);
         $item = new \ReflectionMethod($service, 'indexItem');
-        $item->setAccessible(true);
 
         // same timestamp and same id in two tables, same timestamp with two ids, and one
         // older row: every tie the comparator can meet is on the board
@@ -1693,7 +1690,6 @@ class WorkflowTaskWiringTest extends TestCase
             \Exceedone\Exment\Services\Notify\SameOrganizationWorkflowNotify::class,
             'fit'
         );
-        $fit->setAccessible(true);
 
         foreach ([200, 300, 2000] as $limit) {
             foreach ([

@@ -76,7 +76,6 @@ class AiViaTest extends FeatureTestBase
         $middleware = new LogOperation();
         // as on the site: the rows are written after the response (EXMENT_LOG_WRITE_MODE=after_response)
         $deferring = new \ReflectionProperty(LogWriter::class, 'deferring');
-        $deferring->setAccessible(true);
         LogWriter::begin();
         try {
 

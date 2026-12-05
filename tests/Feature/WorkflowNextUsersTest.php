@@ -30,7 +30,6 @@ class WorkflowNextUsersTest extends FeatureTestBase
     protected function filter(WorkflowAction $action, $status_to, $selected): array
     {
         $method = new \ReflectionMethod(WorkflowAction::class, 'filterSelectedNextWorkUsers');
-        $method->setAccessible(true);
         return $method->invoke($action, $status_to, $selected);
     }
 

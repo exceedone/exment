@@ -89,7 +89,6 @@ class ReindexMeiliTableJobTest extends TestCase
     private function awaitTask(ReindexMeiliTableJob $job, $client): void
     {
         $await = (new \ReflectionClass(ReindexMeiliTableJob::class))->getMethod('awaitTask');
-        $await->setAccessible(true);
         $await->invoke($job, $client, ['taskUid' => 1], 'slice index');
     }
 

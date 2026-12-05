@@ -157,7 +157,6 @@ class RestoreMissingTablesTest extends FeatureTestBase
     public function testTheMigrationsRunAreFoundFromTheTable(): void
     {
         $method = new \ReflectionMethod(\Exceedone\Exment\Services\BackupRestore\Restore::class, 'ranMigrations');
-        $method->setAccessible(true);
         $ran = $method->invoke(null);
         $this->assertIsArray($ran);
         $this->assertNotEmpty($ran);

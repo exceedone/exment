@@ -33,7 +33,6 @@ class Bug3FileAuthzConstraintTest extends SecurityRegressionTestCase
         $data = \DB::table('files')->where('uuid', $uuid)->first();
 
         $method = new \ReflectionMethod(FileController::class, 'checkParentPermission');
-        $method->setAccessible(true);
 
         // Current: parentless => true (not fixed). This is a recorded risk, intentionally deferred.
         $this->assertTrue(

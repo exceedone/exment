@@ -55,7 +55,6 @@ class PlainCacheTest extends UnitTestBase
     {
         // what the navbar polls: the items are arrays, so the answer is kept
         $method = new \ReflectionMethod(\Exceedone\Exment\Controllers\ApiController::class, 'emptyWorkflowTaskPage');
-        $method->setAccessible(true);
         $answer = $method->invoke(new \Exceedone\Exment\Controllers\ApiController());
         $this->assertFalse(PlainCache::hasObject($answer));
     }

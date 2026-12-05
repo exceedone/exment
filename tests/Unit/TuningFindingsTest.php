@@ -58,7 +58,6 @@ class TuningFindingsTest extends UnitTestBase
                 [$name => 'long_query_time', $value => '1.000000'],
             ];
             $method = new \ReflectionMethod(SlowQueryLogTuning::class, 'readRows');
-            $method->setAccessible(true);
             $this->assertSame(['slow_query_log' => 'ON', 'long_query_time' => '1.000000'], $method->invoke($check, $rows), $name);
         }
     }

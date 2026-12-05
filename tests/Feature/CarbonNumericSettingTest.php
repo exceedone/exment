@@ -120,7 +120,6 @@ class CarbonNumericSettingTest extends FeatureTestBase
         $notify->notify_trigger = NotifyTrigger::CREATE_UPDATE_DATA;
         $approval = function () use ($notify, $mailTemplate, $userTable, $target, $notifyTarget) {
             $method = new \ReflectionMethod(Notify::class, 'approvalSendUser');
-            $method->setAccessible(true);
             return $method->invoke($notify, $mailTemplate, $userTable, $target, $notifyTarget, true);
         };
 

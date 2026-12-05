@@ -57,9 +57,7 @@ class Ipv6RateLimitTest extends UnitTestBase
     {
         $controller = (new \ReflectionClass(AuthController::class))->newInstanceWithoutConstructor();
         $method = new \ReflectionMethod(AuthController::class, 'throttleKey');
-        $method->setAccessible(true);
         $username = (new \ReflectionMethod(AuthController::class, 'username'));
-        $username->setAccessible(true);
         $field = strval($username->invoke($controller));
 
         $a = $method->invoke($controller, $this->request('2001:db8:1:2::a', [$field => 'Admin']));
@@ -78,7 +76,6 @@ class Ipv6RateLimitTest extends UnitTestBase
         $this->assertInstanceOf(ThrottleRequests::class, $middleware, '"throttle" is the IPv6-aware one');
 
         $method = new \ReflectionMethod(ThrottleRequests::class, 'resolveRequestSignature');
-        $method->setAccessible(true);
         $a = $method->invoke($middleware, $this->request('2001:db8:1:2::a'));
         $b = $method->invoke($middleware, $this->request('2001:db8:1:2:ffff::b'));
         $c = $method->invoke($middleware, $this->request('2001:db8:1:3::a'));

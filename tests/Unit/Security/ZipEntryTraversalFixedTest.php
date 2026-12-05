@@ -493,7 +493,6 @@ class ZipEntryTraversalFixedTest extends SecurityRegressionTestCase
         try {
             $restore = new Restore();
             $unzipFile = new \ReflectionMethod($restore, 'unzipFile');
-            $unzipFile->setAccessible(true);
 
             $this->expectException(InvalidZipEntryException::class);
             // second argument true = the "uploaded file" path, the one the screen uses
@@ -529,7 +528,6 @@ class ZipEntryTraversalFixedTest extends SecurityRegressionTestCase
         $restore = new Restore();
         try {
             $unzipFile = new \ReflectionMethod($restore, 'unzipFile');
-            $unzipFile->setAccessible(true);
 
             $this->expectException(InvalidZipEntryException::class);
             // second argument null = restore from the saved list, the common path

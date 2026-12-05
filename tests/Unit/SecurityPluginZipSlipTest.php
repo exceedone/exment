@@ -71,7 +71,6 @@ class SecurityPluginZipSlipTest extends UnitTestBase
     {
         // ReflectionException here means the method hasn't been added yet (BEFORE FIX).
         $ref = new ReflectionMethod(PluginInstaller::class, 'validateZipEntries');
-        $ref->setAccessible(true);
         $ref->invoke(null, $zip);
     }
 

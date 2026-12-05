@@ -72,7 +72,6 @@ class SecretsOutOfReachTest extends UnitTestBase
         $password = "p@ss \"w\\rd\" $(x)\nnext";
         config(['database.connections.mysql.password' => $password]);
         $restore = new \ReflectionMethod(MySqlConnection::class, 'restoreClientCommand');
-        $restore->setAccessible(true);
         [$command] = $restore->invoke(null);
         $this->assertStringNotContainsString('--password', $command);
         $this->assertStringNotContainsString('p@ss', $command);
@@ -82,7 +81,6 @@ class SecretsOutOfReachTest extends UnitTestBase
         $out = tempnam(sys_get_temp_dir(), 'exment-test-');
         $script = 'for a; do case "$a" in --defaults-extra-file=*) f="${a#--defaults-extra-file=}"; echo "FILE:$f"; ls -l "$f" | cut -c1-10; cat "$f";; esac; done; echo "ARGS:$*"';
         $exec = new \ReflectionMethod(MySqlConnection::class, 'execClient');
-        $exec->setAccessible(true);
         $errors = null;
         $code = $exec->invokeArgs(null, ['sh -c ' . escapeshellarg($script) . ' sh ' . MySqlConnection::DEFAULTS_ARGUMENT . ' -h host', '> ' . escapeshellarg($out), &$errors, $password]);
         $text = strval(file_get_contents($out));

@@ -189,7 +189,6 @@ class TuningAdviceTest extends UnitTestBase
     {
         $controller = new \Exceedone\Exment\Controllers\FeatureController();
         $method = new \ReflectionMethod($controller, 'featureRow');
-        $method->setAccessible(true);
         $row = $method->invoke($controller, Features::TUNING, Features::definitions()[Features::TUNING]);
         $this->assertFalse($row['who']);
         $this->assertSame(exmtrans('feature.who_system_admin'), $row['who_text']);

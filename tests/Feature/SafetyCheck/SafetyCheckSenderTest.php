@@ -371,7 +371,6 @@ class SafetyCheckSenderTest extends FeatureTestBase
     protected function finalUserOf(MailSender $sender)
     {
         $property = new \ReflectionProperty(MailSender::class, 'final_user');
-        $property->setAccessible(true);
         return $property->getValue($sender);
     }
 

@@ -168,7 +168,6 @@ class RestoreTablesNotInBackupTest extends UnitTestBase
     protected function callConnection(string $method, array $args)
     {
         $reflection = new \ReflectionMethod(MySqlConnection::class, $method);
-        $reflection->setAccessible(true);
 
         return $reflection->invokeArgs(\DB::connection(), $args);
     }

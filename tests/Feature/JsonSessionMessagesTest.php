@@ -37,7 +37,6 @@ class JsonSessionMessagesTest extends FeatureTestBase
         $manager = $this->app['session'];
         $manager->setDefaultDriver('json-test');
         $drivers = new \ReflectionProperty(\Illuminate\Support\Manager::class, 'drivers');
-        $drivers->setAccessible(true);
         $drivers->setValue($manager, ['json-test' => $next]);
         $this->app->instance('session.store', $next);
         return $next;

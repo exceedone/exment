@@ -178,7 +178,6 @@ class SystemPerformanceLogTest extends UnitTestBase
     {
         $request = $request ?? Request::create('/admin/data/user?query=secret', 'GET', [], [], [], ['REQUEST_TIME_FLOAT' => microtime(true)]);
         $method = new \ReflectionMethod(CheckLoggingEnabled::class, 'makeLog');
-        $method->setAccessible(true);
         return $method->invoke(null, $request);
     }
 }

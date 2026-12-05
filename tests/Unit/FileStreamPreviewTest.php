@@ -69,7 +69,6 @@ class FileStreamPreviewTest extends UnitTestBase
         });
 
         $method = new \ReflectionMethod(FileController::class, 'responseStream');
-        $method->setAccessible(true);
         return $method->invoke(null, $disk, 'x.md', 'text/markdown', 'x.md', 'attachment');
     }
 }

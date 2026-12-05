@@ -807,7 +807,6 @@ class WorkflowTaskServiceTest extends UnitTestBase
         // the label as a user may type it (getLabel() answers from this once it is set)
         $typed = '<a href="https://evil.example/login">承認はこちら</a> & "A&B"';
         $label = new \ReflectionProperty(\Exceedone\Exment\Model\CustomValue::class, '_label');
-        $label->setAccessible(true);
         $label->setValue($custom_value, $typed);
 
         \Exceedone\Exment\Services\Notify\SameOrganizationWorkflowNotify::notify($action, $custom_value, [900001]);
@@ -976,7 +975,6 @@ class WorkflowTaskServiceTest extends UnitTestBase
         };
 
         $method = new \ReflectionMethod(\Exceedone\Exment\Services\Notify\SameOrganizationWorkflowNotify::class, 'membersWhoMayOpen');
-        $method->setAccessible(true);
         $mayOpen = function (array $ids) use ($method, $childRecord): array {
             return array_map('intval', $method->invoke(null, $childRecord, new \Illuminate\Support\Collection($ids))->all());
         };
@@ -2510,7 +2508,6 @@ class WorkflowTaskServiceTest extends UnitTestBase
         $this->init();
 
         $pattern = new \ReflectionMethod(WorkflowTaskService::class, 'containsPattern');
-        $pattern->setAccessible(true);
 
         // on the database this runs on, LIKE with the pattern answers what str_contains() answers
         $texts = ['50%', '50', '5%0', 'A_B', 'AxB', 'a\\b', 'ab', '[x]', 'x', '100% [OK]_\\'];
@@ -2814,7 +2811,6 @@ class WorkflowTaskServiceTest extends UnitTestBase
 
         $controller = new WorkflowTaskController();
         $menu = new \ReflectionMethod($controller, 'getMenuList');
-        $menu->setAccessible(true);
 
         $plain = $menu->invoke($controller, WorkflowTaskService::normalizeFilter([]), false);
         $this->assertSame(exmtrans('workflow_task.confirm_text.mark_all_seen'), $plain[0]['text']);
@@ -3993,9 +3989,7 @@ class WorkflowTaskServiceTest extends UnitTestBase
         $ids = $records->pluck('id')->all();
 
         $planHeaders = new \ReflectionMethod(WorkflowTaskService::class, 'conditionHeaders');
-        $planHeaders->setAccessible(true);
         $whereHeaders = new \ReflectionMethod(WorkflowTaskService::class, 'whereExecutionCondition');
-        $whereHeaders->setAccessible(true);
         $service = new WorkflowTaskService();
 
         $mismatches = [];
@@ -4805,9 +4799,7 @@ class WorkflowTaskServiceTest extends UnitTestBase
 
         $service = new WorkflowTaskService();
         $counts = new \ReflectionMethod($service, 'countAllPerTable');
-        $counts->setAccessible(true);
         $all = new \ReflectionMethod($service, 'workflowCustomTables');
-        $all->setAccessible(true);
 
         /** @var array<int, int> $pending */
         $pending = $counts->invoke($service);

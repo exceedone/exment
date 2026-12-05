@@ -226,7 +226,6 @@ class MenuVisibilityTest extends FeatureTestBase
         /** @var array<string, mixed> $config */
         $config = [];
         $method = new \ReflectionMethod(\Exceedone\Exment\Services\TemplateImportExport\TemplateExporter::class, 'setTemplateMenu');
-        $method->setAccessible(true);
         $method->invokeArgs(null, [&$config, $targetTables, false]);
         $names = array_map('strval', array_column($config['admin_menu'] ?? [], 'menu_name'));
         return array_values(array_filter($names, function ($name) {

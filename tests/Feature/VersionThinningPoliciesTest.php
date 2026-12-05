@@ -234,7 +234,6 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         VersionThinning::saveTablePolicies([TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL => ['mode' => 'keep_all']]);
         // what replacing a file runs after keeping the old one (DocumentVersionService::prune)
         $prune = new \ReflectionMethod(\Exceedone\Exment\Services\DocumentVersionService::class, 'prune');
-        $prune->setAccessible(true);
         $prune->invoke(null, $kept);
         $prune->invoke(null, $site);
         $this->assertSame(5, $this->versionsOf($kept), 'keep all: no maximum');

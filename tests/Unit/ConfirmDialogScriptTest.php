@@ -46,7 +46,6 @@ class ConfirmDialogScriptTest extends UnitTestBase
         app('translator')->addLines(['admin.delete_confirm' => 'Delete "it"?', 'admin.confirm' => 'O"K', 'admin.cancel' => "Can't"], 'en');
         $button = new DeleteButton('https://ex.example/data/t/1');
         $method = new \ReflectionMethod($button, 'script');
-        $method->setAccessible(true);
         $script = strval($method->invoke($button, 'btn1'));
 
         $this->assertStringContainsString('title: ' . esc_js_string('Delete "it"?'), $script);
