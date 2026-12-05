@@ -2678,6 +2678,7 @@ IP 地址: :ip
         'help' => [
             'column_type' => '请选择此列的类型。输入数据时，表单会根据列类型而变化。保存后无法更改。',
             'index_enabled' => '设为 YES 后，将添加搜索索引，可在搜索和视图中按条件筛选。<br/>详情请参阅<a href="%s" target="_blank">此处<i class="fa fa-external-link"></i></a>。',
+            'typed_index_unavailable' => '带类型的搜索索引（EXMENT_TYPED_INDEX_COLUMNS）不能在 MariaDB 和 8.0.21 之前的 MySQL 上使用（可在 MySQL 8.0.21 及以上版本使用）。此列的搜索索引以文本列创建。',
             'freeword_search' => '设为 YES 后，在搜索栏中输入关键词进行搜索时，此列将作为搜索对象。',
             'unique' => '如果不允许其他数据重复登记相同的值，请设为 YES。※数据量较大时，建议将“搜索索引”设为 YES。',
             'encrypted' => '设为 YES 时，此列的值在数据库中加密保存。已有的值也会在后台加密（改回 NO 会还原）。加密的列不能用于部分匹配搜索、排序、汇总、图表、公式或全文搜索，也不能与搜索索引、唯一、多选一起使用。如果丢失密钥（DATA_ENCRYPTION_KEYS），已加密的值将再也无法读取。备份中也不包含密钥，请务必将密钥的副本保存在服务器以外的安全位置（例如密码管理工具）。',

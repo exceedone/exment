@@ -303,7 +303,11 @@ class CustomColumnController extends AdminControllerTableBase
                     new Validator\CustomColumnUsingIndexRule($id),
                 ])
                 ->attribute(['data-filtertrigger' =>true])
-                ->help(sprintf(exmtrans("custom_column.help.index_enabled"), getManualUrl('column?id='.exmtrans('custom_column.options.index_enabled'))));
+                ->help(sprintf(exmtrans("custom_column.help.index_enabled"), getManualUrl('column?id='.exmtrans('custom_column.options.index_enabled')))
+                    // typed index columns asked for, on MariaDB: not used there (ISS00064)
+                    . (boolval(config('exment.typed_index_columns', false)) && !\Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::typedIndexColumnsAvailable()
+                        && in_array(\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)
+                        ? '<br/>' . e(exmtrans('custom_column.help.typed_index_unavailable')) : ''));
 
             $form->switchbool('freeword_search', exmtrans("custom_column.options.freeword_search"))
                 ->attribute(['data-filter' => json_encode(['parent' => 1, 'key' => 'options_index_enabled', 'value' => '1'])])

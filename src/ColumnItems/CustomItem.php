@@ -857,6 +857,16 @@ abstract class CustomItem implements ItemInterface
     }
 
     /**
+     * The type (DatabaseDataType) of the typed index column of this item (ISS00064): the type of
+     * its cast; a text, a select, ... stay text.
+     */
+    public function getTypedIndexCast(): string
+    {
+        list($type, $addOption, $options) = $this->getCastOptions();
+        return strval($type);
+    }
+
+    /**
      * get cast name for virtual column database
      */
     // @phpstan-ignore-next-line
