@@ -10,7 +10,7 @@ use Exceedone\Exment\Tests\TestCase;
  * public form ones were missing), the caution of an OAuth provider (the code asked for another
  * key), and the hidden text of a split button.
  */
-class ScreenWordsTest extends TestCase
+class ScreenWordsTest extends UnitTestBase
 {
     public const LOCALES = ['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'];
 
