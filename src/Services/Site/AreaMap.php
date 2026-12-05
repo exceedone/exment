@@ -31,7 +31,7 @@ class AreaMap
         'feature', 'form', 'formpriority', 'formpublic', 'guests', 'insights',
         'log_alerts', 'log_integrity', 'log_management', 'login_setting', 'loginuser',
         'lookup_setting', 'mail_oauth_setting', 'mail_queue', 'maintenance',
-        'meili-dictionary', 'meili-filter', 'meili_setting', 'notify', 'operation', 'plugin',
+        'meili-dictionary', 'meili-filter', 'meili_setting', 'notify', 'operation', 'plugin', 'plugin_market',
         'relation', 'role', 'role_group', 'safety_check_setting', 'scheduled_jobs',
         'security_check', 'studio', 'sync', 'system', 'table', 'template', 'tuning', 'version_thinning', 'workflow',
     ];
