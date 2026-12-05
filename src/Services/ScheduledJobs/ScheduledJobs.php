@@ -50,6 +50,7 @@ class ScheduledJobs
         'exment:audit-report' => 'audit_report',
         'exment:sync' => 'sync',
         'exment:queue-heartbeat' => 'queue_heartbeat',
+        'exment:queue-cron' => 'queue_cron',
         'exment:tuning-data' => 'tuning_data',
         'exment:db-maintenance scheduled' => 'db_maintenance',
         'exment:insights' => 'insights',

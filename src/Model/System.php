@@ -180,6 +180,7 @@ use Cache;
  * @method static string|null|void comment_markdown_start($arg = null)
  * @method static bool|void publicform_available($arg = null)
  * @method static mixed features($arg = null)
+ * @method static bool|void queue_by_cron($arg = null)
  * @method static mixed site_theme($arg = null)
  * @method static mixed guest_policy($arg = null)
  * @method static mixed account_inactivity($arg = null)

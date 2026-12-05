@@ -105,6 +105,7 @@ class MeiliSettingController extends SystemSettingPageControllerBase
             ->min(1)
             ->rules(['nullable', 'integer', 'min:1'])
             ->help(exmtrans('system.help.meili_batch_size'));
+        $form->switchbool('queue_by_cron', exmtrans('system.queue_by_cron'))->help(exmtrans('system.help.queue_by_cron'));
         $form->switchbool('meili_repair_enabled', exmtrans('system.meili_repair_enabled'))->help(exmtrans('system.help.meili_repair_enabled'));
         $form->text('meili_repair_at', exmtrans('system.meili_repair_at'))
             ->rules(['nullable', 'regex:/^([01][0-9]|2[0-3]):[0-5][0-9]$/'])

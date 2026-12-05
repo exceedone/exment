@@ -194,6 +194,8 @@ class Define
         'meili_batch_size' => ['type' => 'int', 'config' => 'meilisearch.batch_size', 'group' => 'meili'],
         'meili_repair_enabled' => ['type' => 'boolean', 'config' => 'meilisearch.repair_enabled', 'group' => 'meili'],
         'meili_repair_at' => ['config' => 'meilisearch.repair_at', 'group' => 'meili'],
+        // the queue run by the scheduler of cron, without a resident worker (Services\QueueByCron)
+        'queue_by_cron' => ['type' => 'boolean', 'default' => false, 'group' => 'meili'],
         'meili_filter_mode' => ['config' => 'meilisearch.filter.mode', 'group' => 'meili'],
         'meili_indexed_at' => ['type' => 'json', 'group' => 'meili_state'],
 

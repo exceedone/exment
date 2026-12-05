@@ -132,6 +132,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\QueueHeartbeatCommand::class,
         \Exceedone\Exment\Console\TuningDataCommand::class,
         \Exceedone\Exment\Console\InsightsCommand::class,
+        \Exceedone\Exment\Console\QueueCronCommand::class,
         \Exceedone\Exment\Console\DataKeyCommand::class,
         \Exceedone\Exment\Console\SyncCommand::class,
         \Exceedone\Exment\Console\EncryptColumnCommand::class,
@@ -741,6 +742,10 @@ class ExmentServiceProvider extends ServiceProvider
         // the heartbeat of the queue's worker, only while a queue is used (ISS02908)
         $schedule->command('exment:queue-heartbeat')->everyFiveMinutes()->when(function () {
             return \Exceedone\Exment\Services\QueueWorker::used();
+        });
+        // the queue run from cron, without a resident worker (ISS02836): every minute, at most 50 seconds
+        $schedule->command('exment:queue-cron')->everyMinute()->withoutOverlapping(5)->when(function () {
+            return \Exceedone\Exment\Services\QueueByCron::active();
         });
         // only when the safety check watches the feed: otherwise it would start PHP every minute for nothing (ISS02823)
         $schedule->command('exment:safetywatch')->cron(static::safetyWatchCron())->withoutOverlapping(10)->when(function () {
