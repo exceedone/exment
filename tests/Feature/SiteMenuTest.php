@@ -71,8 +71,15 @@ class SiteMenuTest extends FeatureTestBase
         $html = $this->sidebarOf('data/user');
         $this->assertStringContainsString($this->href('data/user'), $html);
         $menu = substr($html, 0, intval(strpos($html, 'exment-site-area-switch')));
-        $this->assertStringNotContainsString($this->href('table'), $menu);
-        $this->assertStringNotContainsString($this->href('auth/menu'), $menu);
+        // Exment's own items of the settings (the tables, the menu) are not in the menu of the site.
+        // Looked up by their rows: a folder a person made that holds a screen of every day stays
+        // whole on the site with its links (SiteMenu::keepPlaces()), and a test before may have
+        // left such a folder with a link to the tables (IMenuTest).
+        $ids = $this->exmentSettingItemIds(['custom_table', 'menu']);
+        $this->assertNotEmpty($ids);
+        foreach ($ids as $id) {
+            $this->assertStringNotContainsString('data-menu-id="' . $id . '"', $menu, "the item $id of the settings");
+        }
         // to the admin screens (the administrator sees settings)
         $this->assertStringContainsString(strval(exmtrans('feature.features.site_theme_to_admin')), $html);
     }
@@ -182,6 +189,23 @@ class SiteMenuTest extends FeatureTestBase
             $html .= '<li class="exment-site-area-switch"><a href="' . e($link['url']) . '">' . e($link['title']) . '</a></li>';
         }
         return $html;
+    }
+
+    /**
+     * The ids of the system items of these targets that are Exment's own: at the top of the menu
+     * or in a folder of Exment (not in a folder a person made).
+     *
+     * @param array<int, string> $targets
+     * @return array<int, int>
+     */
+    protected function exmentSettingItemIds(array $targets): array
+    {
+        $folders = Menu::query()->where(function ($query) {
+            $query->whereIn('menu_name', SiteMenu::EXMENT_FOLDERS);
+        })->pluck('id')->map(fn ($id) => intval($id))->all();
+        $folders[] = 0;
+        return Menu::query()->where('menu_type', MenuType::SYSTEM)->whereIn('menu_target', $targets)
+            ->whereIn('parent_id', $folders)->pluck('id')->map(fn ($id) => intval($id))->all();
     }
 
     protected function href(string $path): string
