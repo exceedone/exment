@@ -71,9 +71,10 @@ class AutomationController extends AdminControllerBase
     }
 
     /**
+     * @param string|int $id
      * @return Content
      */
-    public function edit(Request $request, Content $content, string|int $id)
+    public function edit(Request $request, Content $content, $id)
     {
         static::onlyAdministrators();
         return $this->form($content, static::flowOf($id));
