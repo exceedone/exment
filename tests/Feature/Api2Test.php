@@ -1799,6 +1799,10 @@ class Api2Test extends ApiTestBase
     public function testDeleteValueForceAlreadyTrashed()
     {
         $token = $this->getAdminAccessToken([ApiScope::VALUE_WRITE]);
+        // a record in the trash, made here (a test before used to leave one; taken back now)
+        $model = CustomTable::getEloquent('custom_value_edit')->getValueModel()->query()->where('id', '>=', 80)->orderBy('id')->first();
+        $this->assertNotNull($model);
+        $model->delete();
         $this->_testDeleteValue(true, false, true);
     }
 
@@ -2689,12 +2693,16 @@ class Api2Test extends ApiTestBase
         $token = $this->getAdminAccessToken([ApiScope::VALUE_WRITE]);
 
         $custom_value = CustomTable::getEloquent('custom_value_edit')->getValueModel(1);
-        $document = $custom_value->getDocuments()->first();
+        // a document of its own: deleting the one of the test data removes its file from the disk,
+        // which no transaction brings back (the download tests read that file)
+        $file = \Exceedone\Exment\Model\File::put(null, 'custom_value_edit/' . uniqid() . '_delete_me.txt', 'delete me');
+        $document = $file->saveDocumentModel($custom_value, 'delete_me.txt');
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
         ])->delete($document->api_url)
             ->assertStatus(204);
+        $this->assertNotNull($custom_value->getDocuments()->sortBy('id')->first(), 'the document of the test data stays');
     }
 
     // post notify -------------------------------------
@@ -2960,15 +2968,7 @@ class Api2Test extends ApiTestBase
      */
     public function testGetLogsFilterDatetimeStart()
     {
-        $count = intval(OperationLog::count() / 2);
-        $target_created_at = null;
-        foreach (range(0, 1000) as $i) {
-            $operation_log = OperationLog::find($count + $i);
-            if ($operation_log) {
-                $target_created_at = $operation_log->created_at->format('Y-m-d H:i:s') ?? null;
-                break;
-            }
-        }
+        $target_created_at = $this->middleOperationLogCreatedAt();
         $filters = ['target_datetime_start' => $target_created_at, 'count' => 1000000];
 
         $this->assertLogsFilterResult($filters, function ($result, $filterValue) {
@@ -2977,19 +2977,25 @@ class Api2Test extends ApiTestBase
     }
 
     /**
+     * The time of a row in the middle of the operation log, found by its place (not by a guessed id:
+     * the ids of rows taken back by a transaction are not used again). One logged request first, so
+     * that there is a row even on a database just made.
+     */
+    protected function middleOperationLogCreatedAt(): string
+    {
+        $token = $this->getAdminAccessToken([ApiScope::LOG]);
+        $this->withHeaders(['Authorization' => "Bearer $token"])->get(admin_urls_query('api', 'log', ['count' => 1]))->assertStatus(200);
+        $log = OperationLog::query()->orderBy('id')->skip(intval(OperationLog::count() / 2))->first();
+        $this->assertNotNull($log);
+        return $log->created_at->format('Y-m-d H:i:s');
+    }
+
+    /**
      * @return void
      */
     public function testGetLogsFilterDatetimeEnd()
     {
-        $count = intval(OperationLog::count() / 2);
-        $target_created_at = null;
-        foreach (range(0, 1000) as $i) {
-            $operation_log = OperationLog::find($count + $i);
-            if ($operation_log) {
-                $target_created_at = $operation_log->created_at->format('Y-m-d H:i:s') ?? null;
-                break;
-            }
-        }
+        $target_created_at = $this->middleOperationLogCreatedAt();
 
         $filters = ['target_datetime_end' => $target_created_at, 'count' => 1000000];
 
