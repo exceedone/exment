@@ -57,6 +57,7 @@ class BackupRuns
      */
     public static function start(string $kind, string $trigger, array $attributes = [], bool $queued = false): BackupRun
     {
+        static::ensureTable();
         static::markStalled();
 
         if (static::processLocked()) {
@@ -402,6 +403,8 @@ class BackupRuns
         return [
             'status' => strval($status['status'] ?? BackupRun::STATUS_FAILED),
             'progress' => $done ? 100 : intval($status['progress'] ?? 0),
+            // some values may not be read now (yes or no only: the names are in the history)
+            'key_warning' => ($status['status'] ?? null) === BackupRun::STATUS_WARNING && boolval($status['key_warning'] ?? false),
         ];
     }
 
@@ -546,7 +549,14 @@ class BackupRuns
             }
             // the start is written now: written before, the restore would have replaced it
             static::operationLog($run, 'start');
-            static::finished($progress, $result === 0 && intval($run->errors) === 0 ? BackupRun::STATUS_SUCCEEDED : BackupRun::STATUS_WARNING, $result === 0 ? null : strval(exmtrans('backup.run.hints.see_log')));
+            // some values may not be read now (a secret not on this server, another APP_KEY): never
+            // "succeeded", and the message the end screen shows says it
+            $keyWarnings = $restore->keyWarnings();
+            $run->keyWarning = count($keyWarnings) > 0;
+            $message = count($keyWarnings) > 0
+                ? strval(exmtrans('backup.run.screen.key_warning')) . "\n" . implode("\n", $keyWarnings)
+                : ($result === 0 ? null : strval(exmtrans('backup.run.hints.see_log')));
+            static::finished($progress, $result === 0 && intval($run->errors) === 0 && count($keyWarnings) === 0 ? BackupRun::STATUS_SUCCEEDED : BackupRun::STATUS_WARNING, $message);
             return $result;
         } catch (\Throwable $e) {
             static::operationLog($run, 'start');
@@ -715,6 +725,102 @@ class BackupRuns
         return $count;
     }
 
+    /**
+     * The table of the runs is there. A restore of a backup whose migrations table says it was
+     * made, without the table, left a site without it: the backup page still opens (from the
+     * status files), and tells to run the migrations.
+     */
+    public static function tableReady(): bool
+    {
+        try {
+            return \Schema::hasTable(BackupRun::TABLE);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * The table of the runs, before a run starts: a site left without it (a restore of a backup
+     * that had the record of its migration, not the table) makes it again by its migrations, so
+     * that a backup and a restore, the way back, still run. When it cannot be made, the run does
+     * not start and says what to do (not an error of SQL).
+     *
+     * @throws BackupRunLockedException
+     */
+    public static function ensureTable(): void
+    {
+        if (static::tableReady()) {
+            return;
+        }
+        try {
+            $forgotten = SchemaCheck::forget(SchemaCheck::missing());
+            \Artisan::call('migrate', ['--force' => true]);
+            \Log::warning('[Exment] the table of the runs of the backups was missing: made again by its migrations', ['migrations' => $forgotten]);
+        } catch (\Throwable $e) {
+            \Log::error('[Exment] the table of the runs of the backups is missing and could not be made: ' . $e->getMessage());
+        }
+        // asked again: the migrations above may have made it
+        $made = false;
+        try {
+            $made = \Schema::hasTable(BackupRun::TABLE);
+        } catch (\Throwable $e) {
+            $made = false;
+        }
+        if (!$made) {
+            throw new BackupRunLockedException(strval(exmtrans('backup.run.screen.no_table')));
+        }
+    }
+
+    /**
+     * A run read from its status file (the table of the runs is not there): not saved.
+     */
+    public static function fromStatusFile(string $uuid): ?BackupRun
+    {
+        $data = static::readStatusFile($uuid);
+        if (!isset($data)) {
+            return null;
+        }
+        $run = new BackupRun();
+        $run->forceFill([
+            'uuid' => $uuid,
+            'kind' => strval($data['kind'] ?? BackupRun::KIND_RESTORE),
+            'triggered_by' => strval($data['triggered_by'] ?? BackupRun::TRIGGER_SCREEN),
+            'status' => strval($data['status'] ?? BackupRun::STATUS_STALLED),
+            'stage' => $data['stage'] ?? null,
+            'progress' => intval($data['progress'] ?? 0),
+            'stage_done' => intval($data['stage_done'] ?? 0),
+            'stage_total' => intval($data['stage_total'] ?? 0),
+            'stages' => array_values(array_filter((array)($data['stages'] ?? []), fn ($row) => is_array($row) && isset($row['started_at']))),
+            'file_name' => $data['file_name'] ?? null,
+            'file_size' => $data['file_size'] ?? null,
+            'warnings' => intval($data['warnings'] ?? 0),
+            'errors' => intval($data['errors'] ?? 0),
+            'message' => $data['message'] ?? null,
+            'started_at' => $data['started_at'] ?? null,
+            'finished_at' => $data['finished_at'] ?? null,
+        ]);
+        return $run;
+    }
+
+    /**
+     * The runs of the status files, the newest first (the table of the runs is not there).
+     *
+     * @return array<int, BackupRun>
+     */
+    public static function runsOfStatusFiles(int $limit = 50): array
+    {
+        $paths = glob(path_join(storage_path(static::LOG_DIR), '*.json')) ?: [];
+        usort($paths, fn ($a, $b) => intval(@filemtime($b)) <=> intval(@filemtime($a)));
+        $runs = [];
+        foreach (array_slice($paths, 0, $limit) as $path) {
+            $run = static::fromStatusFile(basename($path, '.json'));
+            if (isset($run)) {
+                $runs[] = $run;
+            }
+        }
+        return $runs;
+    }
+
     public static function staleMinutes(): int
     {
         return max(1, intval(config('exment.backup.stale_minutes', 30)));
@@ -860,11 +966,54 @@ class BackupRuns
      */
     public static function readLog(BackupRun $run): ?string
     {
+        unset(static::$unreadableLogs[$run->uuid]);
         $path = static::logFullPath($run);
         if (!is_file($path)) {
             return null;
         }
-        return SecretMasker::mask(strval(file_get_contents($path)));
+        // a file the web server may not read (written by root, as by a cron of exment:backup run
+        // as root): no error page; the page says so, the path goes to the log of the application
+        $text = static::readLogFile($path);
+        if ($text === false) {
+            static::$unreadableLogs[$run->uuid] = true;
+            \Log::warning('[Exment] the log of a backup run cannot be read (check the owner and the permissions of the file): ' . $path);
+            return null;
+        }
+        return SecretMasker::mask($text);
+    }
+
+    /**
+     * For the tests: reads a log file instead of the file system (a test runs as root, who reads
+     * any file). Returns the text, or false when it cannot be read.
+     *
+     * @var \Closure(string): (string|false)|null
+     */
+    public static $logFileReader = null;
+
+    /** @var array<string, bool> the runs whose log file is there but could not be read (readLog()) */
+    protected static $unreadableLogs = [];
+
+    /**
+     * Whether the last readLog() of this run found its file but could not read it.
+     */
+    public static function logUnreadable(BackupRun $run): bool
+    {
+        return isset(static::$unreadableLogs[$run->uuid]);
+    }
+
+    /**
+     * @return string|false
+     */
+    protected static function readLogFile(string $path)
+    {
+        if (isset(static::$logFileReader)) {
+            return (static::$logFileReader)($path);
+        }
+        if (!is_readable($path)) {
+            return false;
+        }
+        $text = @file_get_contents($path);
+        return is_string($text) ? $text : false;
     }
 
     protected static function appendLog(BackupRun $run, string $level, string $message): void

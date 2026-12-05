@@ -134,6 +134,8 @@ class LogClearCommand extends Command
             }
 
             $count = OperationLog::whereIn('id', $ids)->delete();
+            // the chain goes on from here (ISS00150)
+            \Exceedone\Exment\Services\LogManagement\LogChain::cut('operation_log', intval($ids->max()));
             $deleted += $count;
         } while ($count > 0 && $ids->count() === self::CHUNK_SIZE);
 

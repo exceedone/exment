@@ -82,6 +82,22 @@ class ExmentAdapterS3 extends AwsS3V3Adapter implements ExmentAdapterInterface
     }
 
     /**
+     * Move an object to the storage class STANDARD_IA (infrequent access), in place (a copy onto
+     * itself, its metadata kept): the older versions of files (ISS02982, stage 2d).
+     */
+    public function moveToInfrequentAccess(string $path): void
+    {
+        $key = $this->s3Prefixer->prefixPath($path);
+        $this->s3Client->copyObject([
+            'Bucket' => $this->s3Bucket,
+            'Key' => $key,
+            'CopySource' => $this->s3Bucket . '/' . str_replace('%2F', '/', rawurlencode($key)),
+            'MetadataDirective' => 'COPY',
+            'StorageClass' => 'STANDARD_IA',
+        ]);
+    }
+
+    /**
      * get adapter class
      */
     // @phpstan-ignore-next-line

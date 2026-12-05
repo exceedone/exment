@@ -35,9 +35,11 @@ class FileServerPurgeCommand extends Command
         $retention = \Exceedone\Exment\Services\FileServer\Governance::applyRetention();
         $trash = Library::purgeExpired();
         $uploads = Uploader::removeExpired();
+        // the WebDAV locks ended, and the check outs they made (ISS02981)
+        $locks = \Exceedone\Exment\Services\FileServer\Dav\DavLocks::removeExpired();
         $temp = Library::removeOldTempFiles();
         $audit = \Exceedone\Exment\Services\FileServer\Audit::removeOld();
-        $this->info("retention: {$retention}, trash: {$trash}, uploads: {$uploads}, temp: {$temp}, audit: {$audit}");
+        $this->info("retention: {$retention}, trash: {$trash}, uploads: {$uploads}, locks: {$locks}, temp: {$temp}, audit: {$audit}");
         return 0;
     }
 }

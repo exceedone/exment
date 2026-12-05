@@ -35,6 +35,26 @@ class UpdateCommand extends Command
     protected $directory = '';
 
     /**
+     * Exment's views made again (ISS03024); told when the command has an output.
+     */
+    protected function rebuildViews(): void
+    {
+        try {
+            \Exceedone\Exment\Database\View\SystemViews::rebuild();
+            $message = 'the views of Exment were made again (' . implode(', ', \Exceedone\Exment\Database\View\SystemViews::NAMES) . ')';
+            $warn = false;
+        } catch (\Throwable $e) {
+            $message = 'the views of Exment could not be made again: ' . $e->getMessage();
+            $warn = true;
+        }
+        try {
+            $warn ? $this->warn($message) : $this->info($message);
+        } catch (\Throwable $e) {
+            // no output (initDatabase() called alone)
+        }
+    }
+
+    /**
      * The exit code of "migrate".
      *
      * @var int
@@ -183,6 +203,10 @@ class UpdateCommand extends Command
         // the table "System Performance Log" is made only where the log is on
         // (otherwise it is made when someone turns the log on in the system setting)
         TemplateImporter::importSystemLogsTemplateIfEnabled();
+
+        // Exment's views, made again as the current database user and with SQL SECURITY INVOKER:
+        // a view made by a database user who is gone could not be read (ISS03001)
+        $this->rebuildViews();
 
         // the cache of Exment (EXMENT_USE_CACHE) may hold the settings of before the update
         \Exceedone\Exment\Model\System::clearCache();

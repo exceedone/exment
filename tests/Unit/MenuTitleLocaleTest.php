@@ -219,6 +219,28 @@ class MenuTitleLocaleTest extends UnitTestBase
         $this->assertSame('ナレッジファイル', MenuTitle::localize($this->row(MenuType::PLUGIN, 'menu_title_test_table', 'ナレッジファイル'), 'en'));
     }
 
+    /**
+     * The menus an installer names with a lang key of its own (LINE, the safety check) are read in the
+     * language of the user too; a title somebody changed stays.
+     */
+    public function testTheMenusNamedByAKeyOfTheirOwn(): void
+    {
+        foreach (['line_link' => 'line.link_menu_title', 'safety_check' => 'safety.menu_title'] as $name => $key) {
+            $byLocale = [];
+            foreach (static::LOCALES as $locale) {
+                $title = trans('exment::exment.' . $key, [], $locale);
+                $this->assertIsString($title, "$key in $locale");
+                $byLocale[$locale] = $title;
+            }
+            foreach ($byLocale as $installed => $stored) {
+                foreach ($byLocale as $reader => $expected) {
+                    $this->assertSame($expected, MenuTitle::localize($this->row(MenuType::CUSTOM, $name, $stored), $reader), "$name written in $installed, read in $reader");
+                }
+            }
+            $this->assertSame('社内の ' . $name, MenuTitle::localize($this->row(MenuType::CUSTOM, $name, '社内の ' . $name), 'en'));
+        }
+    }
+
     public function testATitleSomebodyChangedStays(): void
     {
         foreach (static::LOCALES as $locale) {

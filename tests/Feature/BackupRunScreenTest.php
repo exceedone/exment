@@ -205,6 +205,36 @@ class BackupRunScreenTest extends FeatureTestBase
         $this->get(admin_urls('backup', 'runs', $other->uuid, 'log'))->assertNotFound();
     }
 
+    public function testALogTheServerCannotReadIsNoErrorPage(): void
+    {
+        // a log file written by root (a cron of exment:backup run as root) that the web server may not read
+        $run = $this->finishedRun();
+        BackupRuns::ensureLogDirectory();
+        file_put_contents(BackupRuns::logFullPath($run), "2026-01-01 00:00:00 [INFO] [dump] secret-of-the-file
+");
+        BackupRuns::$logFileReader = function (string $path) {
+            return false;
+        };
+        $log = \Log::spy();
+        try {
+            $page = $this->get(admin_urls('backup', 'runs', $run->uuid))->assertOk();
+            $page->assertSee(exmtrans('backup.run.screen.log_unreadable'));
+            $page->assertDontSee(exmtrans('backup.run.screen.log_none'));
+            // nothing of the file nor of the server on the page
+            $page->assertDontSee('secret-of-the-file');
+            $page->assertDontSee(BackupRuns::logFullPath($run));
+            $page->assertDontSee('Permission denied');
+            // the download is not there either (no error page)
+            $this->get(admin_urls('backup', 'runs', $run->uuid, 'log'))->assertNotFound();
+            // the path is in the log of the application
+            $log->shouldHaveReceived('warning')->withArgs(function ($message) use ($run) {
+                return str_contains(strval($message), BackupRuns::logFullPath($run));
+            });
+        } finally {
+            BackupRuns::$logFileReader = null;
+        }
+    }
+
     public function testTheScopeChosenOnTheScreen(): void
     {
         $settings = ['database', 'plugin', 'attachment'];
@@ -227,6 +257,8 @@ class BackupRunScreenTest extends FeatureTestBase
 
     public function testOnlyTheSystemAdministrators(): void
     {
+        // the runs already in the database (a test machine keeps those of before) are not counted
+        $before = intval(BackupRun::query()->max('id'));
         $run = $this->finishedRun();
         BackupRuns::ensureLogDirectory();
         file_put_contents(BackupRuns::logFullPath($run), "log\n");
@@ -240,7 +272,7 @@ class BackupRunScreenTest extends FeatureTestBase
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $this->assertEveryRouteIsForbidden($run);
 
-        $this->assertSame(0, BackupRun::query()->where('id', '<>', $run->id)->count(), 'no run was started');
+        $this->assertSame(0, BackupRun::query()->where('id', '>', $before)->where('id', '<>', $run->id)->count(), 'no run was started');
     }
 
     public function testEveryRouteOfTheRunsIsForTheSystemAdministratorsOnly(): void
@@ -347,7 +379,7 @@ class BackupRunScreenTest extends FeatureTestBase
 
         // its status and its percent, nothing else
         $response = $this->get($url, $header)->assertOk();
-        $this->assertSame(['status' => 'succeeded', 'progress' => 100], $response->json('run'));
+        $this->assertSame(['status' => 'succeeded', 'progress' => 100, 'key_warning' => false], $response->json('run'));
         $this->assertFileDoesNotExist(BackupRuns::tokenPath($run->uuid), 'the token is used up');
         $this->get($url, $header)->assertNotFound();
 
@@ -355,7 +387,7 @@ class BackupRunScreenTest extends FeatureTestBase
         [$run, $progress, $token, $url] = $this->restoreWithState();
         $progress->finish(BackupRun::STATUS_FAILED, 'why');
         $reached = intval($run->progress);
-        $this->assertSame(['status' => 'failed', 'progress' => $reached], $this->get($url, [BackupRunStateController::HEADER => $token])->assertOk()->json('run'));
+        $this->assertSame(['status' => 'failed', 'progress' => $reached, 'key_warning' => false], $this->get($url, [BackupRunStateController::HEADER => $token])->assertOk()->json('run'));
 
         // a token not read after the end expires all the same
         [$run, $progress, $token, $url] = $this->restoreWithState();

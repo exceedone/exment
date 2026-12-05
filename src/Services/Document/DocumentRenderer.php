@@ -71,6 +71,32 @@ class DocumentRenderer
     {
         $this->definition = $definition;
         $this->context = $context;
+        $this->locale = static::localeOf($definition);
+    }
+
+    /** the language of the fixed words of the document */
+    protected string $locale = 'ja';
+
+    /**
+     * The language of the fixed words of a document (ISS02999): the one of the layout, or the
+     * language of the site; never the one of who makes it (the same PDF whoever makes it).
+     *
+     * @param array<mixed> $definition
+     */
+    public static function localeOf(array $definition): string
+    {
+        $locale = $definition['locale'] ?? null;
+        if (is_string($locale) && in_array($locale, DocumentLayoutSchema::LOCALES, true)) {
+            return $locale;
+        }
+        $site = \Exceedone\Exment\Services\UserLocale::siteDefault();
+        return in_array($site, DocumentLayoutSchema::LOCALES, true) ? $site : 'ja';
+    }
+
+    /** A fixed word of the document in its language. */
+    protected function word(string $key): string
+    {
+        return strval(trans('exment::exment.document_layout.pdf.' . $key, [], $this->locale));
     }
 
     /**
@@ -84,6 +110,67 @@ class DocumentRenderer
         $renderer = new self($definition, $context);
         $renderer->prepareTax();
         return $renderer->blocks((array)($definition['blocks'] ?? []), true);
+    }
+
+    /**
+     * The summary of the document, for the mail that sends it and the page where it is received
+     * (ISS02990, S5): its title (the first title), the issuer, the addressee, and the rows of the
+     * fields blocks and of the total, as the document shows them.
+     *
+     * @param array<mixed> $definition a layout checked by DocumentLayoutSchema
+     * @return array{title: string, issuer: string, addressee: string, rows: array<int, array{label: string, value: string}>}
+     * @throws DocumentRenderException
+     */
+    public static function summary(array $definition, DocumentContext $context): array
+    {
+        $renderer = new self($definition, $context);
+        $renderer->prepareTax();
+        $issuer = $context->issuer(static::code($definition['issuer'] ?? null));
+        $summary = ['title' => '', 'issuer' => $issuer !== null ? strval($issuer->name) : '', 'addressee' => '', 'rows' => []];
+        $renderer->summarize((array)($definition['blocks'] ?? []), $summary);
+        return $summary;
+    }
+
+    /**
+     * @param array<mixed> $blocks
+     * @param array{title: string, issuer: string, addressee: string, rows: array<int, array{label: string, value: string}>} $summary
+     */
+    protected function summarize(array $blocks, array &$summary): void
+    {
+        foreach ($blocks as $block) {
+            if (!is_array($block)) {
+                continue;
+            }
+            switch (strval($block['type'] ?? '')) {
+                case 'title':
+                    if ($summary['title'] === '') {
+                        $summary['title'] = strval($block['text'] ?? '');
+                    }
+                    break;
+                case 'addressee':
+                    if ($summary['addressee'] === '') {
+                        $name = $this->format($this->resolve(strval($block['name'] ?? '')), null);
+                        $suffix = strval($block['suffix'] ?? '');
+                        $summary['addressee'] = trim($name . ($name !== '' && $suffix !== '' ? ' ' . $suffix : ''));
+                    }
+                    break;
+                case 'fields':
+                    foreach ((array)($block['items'] ?? []) as $item) {
+                        $value = $this->format($this->resolve(strval($item['value'] ?? '')), $item['format'] ?? null);
+                        if ($value !== '') {
+                            $summary['rows'][] = ['label' => strval($item['label'] ?? ''), 'value' => $value];
+                        }
+                    }
+                    break;
+                case 'total':
+                    $summary['rows'][] = ['label' => strval($block['label'] ?? ''), 'value' => $this->format($this->resolve(strval($block['value'] ?? '')), $block['format'] ?? 'yen')];
+                    break;
+                case 'two_columns':
+                    $this->summarize((array)($block['left'] ?? []), $summary);
+                    $this->summarize((array)($block['right'] ?? []), $summary);
+                    break;
+            }
+        }
     }
 
     /**
@@ -114,6 +201,9 @@ class DocumentRenderer
         $fileName = $renderer->fileName();
 
         [$font, $fontFile, $fallback] = static::font(strval($definition['font'] ?? 'embedded'), $options);
+        if (isset($fontFile)) {
+            static::warnMissingLetters(implode('', array_column($segments, 0)), $fontFile, $fileName);
+        }
 
         $paper = (array)($definition['paper'] ?? []);
         $margin = intval($paper['margin_mm'] ?? 15);
@@ -152,6 +242,60 @@ class DocumentRenderer
             throw new DocumentRenderException('too_many_pages', ['max' => (string)self::MAX_PAGES]);
         }
         return new DocumentPdf(strval($pdf->Output('', 'S')), $pages, $fileName, $font, $fallback);
+    }
+
+    /**
+     * The letters of the document the embedded font has not (they would print as boxes): logged, a
+     * few of them, with the font (as Vietnamese in a Japanese font: a font of the language is set
+     * with EXMENT_DOCUMENT_FONT_FILE_<LANGUAGE>).
+     *
+     * @return array<int, string> the letters missing (for the tests)
+     */
+    public static function warnMissingLetters(string $html, string $fontFile, string $fileName = ''): array
+    {
+        $widths = static::fontWidths($fontFile);
+        if ($widths === []) {
+            return [];
+        }
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $missing = [];
+        foreach (array_unique(preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: []) as $letter) {
+            $code = mb_ord($letter, 'UTF-8');
+            // the controls and the spaces are not drawn from the font
+            if ($code < 0x21 || ($code >= 0x7F && $code <= 0xA0)) {
+                continue;
+            }
+            if (!array_key_exists($code, $widths)) {
+                $missing[] = $letter;
+            }
+        }
+        if ($missing !== []) {
+            \Log::warning('[DocumentLayout] the font ' . basename($fontFile) . ' has not ' . count($missing) . ' letter(s) of the document'
+                . ($fileName !== '' ? ' ' . $fileName : '') . ': ' . implode('', array_slice($missing, 0, 20))
+                . ' (a font of the language: EXMENT_DOCUMENT_FONT_FILE_<LANGUAGE>)');
+        }
+        return $missing;
+    }
+
+    /**
+     * The widths of the letters of a font made by TCPDF (its .php file sets $cw: code => width).
+     *
+     * @return array<int, int>
+     */
+    protected static function fontWidths(string $fontFile): array
+    {
+        static $cache = [];
+        if (!isset($cache[$fontFile])) {
+            $cache[$fontFile] = (static function (string $file): array {
+                /** @var mixed $cw set by the file */
+                $cw = null;
+                if (is_file($file)) {
+                    include $file;
+                }
+                return is_array($cw) ? $cw : [];
+            })($fontFile);
+        }
+        return $cache[$fontFile];
     }
 
     /**
@@ -215,8 +359,17 @@ class DocumentRenderer
         if (!is_dir($dir)) {
             @mkdir($dir, 0755, true);
         }
+        // TCPDF names a font after its file: two fonts of the same file name (of two languages, or a
+        // font replaced under the same name) would be one. The file is copied first under a name
+        // with a hash of its path, size and time, so each is a font of its own
+        $real = strval(realpath($ttf) ?: $ttf);
+        $stem = strtolower(preg_replace('/[^A-Za-z0-9]/', '', pathinfo($ttf, PATHINFO_FILENAME)) ?: 'font');
+        $copy = $dir . substr($stem, 0, 20) . substr(sha1($real . '|' . intval(@filesize($ttf)) . '|' . intval(@filemtime($ttf))), 0, 10) . '.ttf';
+        if (!is_file($copy) && !@copy($ttf, $copy)) {
+            return [self::CID_FONT, null, true];
+        }
         // made once from the file; TCPDF keeps it in font_dir and embeds only the letters used
-        $name = \TCPDF_FONTS::addTTFfont($ttf, 'TrueTypeUnicode', '', 32, $dir);
+        $name = \TCPDF_FONTS::addTTFfont($copy, 'TrueTypeUnicode', '', 32, $dir);
         if (!is_string($name) || !is_file($dir . $name . '.php')) {
             return [self::CID_FONT, null, true];
         }
@@ -356,13 +509,14 @@ class DocumentRenderer
                     $html .= '<div style="font-size:12pt;font-weight:bold;">' . static::text($value) . '</div>';
                     break;
                 case 'postal_code':
-                    $html .= '<div>〒' . static::text($value) . '</div>';
+                    // the postal mark is Japanese
+                    $html .= '<div>' . (str_starts_with(strval(app()->getLocale()), 'ja') ? '〒' : '') . static::text($value) . '</div>';
                     break;
                 case 'address':
                     $html .= '<div>' . static::text($value) . '</div>';
                     break;
                 default:
-                    $html .= '<div>' . static::text(strval(exmtrans("document_layout.pdf.{$field}"))) . ': ' . static::text($value) . '</div>';
+                    $html .= '<div>' . static::text($this->word($field)) . ': ' . static::text($value) . '</div>';
             }
         }
         return '<div style="text-align:' . $this->align($block, 'left') . ';font-size:9pt;">' . $html . '</div>';
@@ -447,9 +601,9 @@ class DocumentRenderer
     {
         $inclusive = ($block['price_mode'] ?? 'exclusive') === 'inclusive';
         $html = '<table border="0.3" cellpadding="3"><thead><tr style="background-color:#eeeeee;font-weight:bold;">'
-            . '<th width="30%" align="center">' . static::text(strval(exmtrans('document_layout.pdf.rate'))) . '</th>'
-            . '<th width="40%" align="center">' . static::text(strval(exmtrans($inclusive ? 'document_layout.pdf.amount_included' : 'document_layout.pdf.amount_excluded'))) . '</th>'
-            . '<th width="30%" align="center">' . static::text(strval(exmtrans('document_layout.pdf.tax'))) . '</th>'
+            . '<th width="30%" align="center">' . static::text($this->word('rate')) . '</th>'
+            . '<th width="40%" align="center">' . static::text($this->word($inclusive ? 'amount_included' : 'amount_excluded')) . '</th>'
+            . '<th width="30%" align="center">' . static::text($this->word('tax')) . '</th>'
             . '</tr></thead><tbody>';
         $reduced = false;
         foreach ($this->tax?->byRate() ?? [] as $rate) {
@@ -465,7 +619,7 @@ class DocumentRenderer
         }
         $html .= '</tbody></table>';
         if ($reduced) {
-            $html .= '<div style="font-size:8pt;">' . static::text(strval(exmtrans('document_layout.pdf.reduced_note'))) . '</div>';
+            $html .= '<div style="font-size:8pt;">' . static::text($this->word('reduced_note')) . '</div>';
         }
         return $html;
     }
@@ -668,7 +822,17 @@ class DocumentRenderer
             case 'date_ja':
                 $date = static::date($raw);
                 if ($date !== null) {
-                    return $format === 'date_ja' ? $date->format('Y年n月j日') : $date->format('Y/m/d');
+                    if ($format !== 'date_ja') {
+                        return $date->format('Y/m/d');
+                    }
+                    // the long date of the language of the document (rendered in it: DocumentPrinter)
+                    $locale = strval(app()->getLocale());
+                    if (str_starts_with($locale, 'ja')) {
+                        return $date->format('Y年n月j日');
+                    }
+                    $local = \Carbon\Carbon::instance($date);
+                    $local->setLocale($locale);
+                    return $local->isoFormat('LL');
                 }
                 break;
         }

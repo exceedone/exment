@@ -387,6 +387,17 @@ JSON;
         $this->assertSame([['blocks[0].text', 6, 'required']], array_map(fn ($error) => [$error['path'], $error['line'], $error['code']], $errors));
     }
 
+    public function testTheLanguageOfTheDocument(): void
+    {
+        // a language the users of the site may choose
+        $site = \Exceedone\Exment\Services\UserLocale::siteDefault();
+        $this->assertTrue(DocumentLayoutSchema::validate(['locale' => $site] + $this->quote(), $this->columns())->ok());
+        // another value: refused, with its line
+        $json = "{\n\"schema\": 1,\n\"table\": \"sales_quote\",\n\"locale\": \"xx\",\n\"blocks\": [{\"type\": \"title\", \"text\": \"T\"}]\n}";
+        $errors = DocumentLayoutSchema::validateJson($json, $this->columns())->errors();
+        $this->assertSame([['locale', 4, 'enum']], array_map(fn ($error) => [$error['path'], $error['line'], $error['code']], $errors));
+    }
+
     public function testBrokenJson(): void
     {
         $cases = [

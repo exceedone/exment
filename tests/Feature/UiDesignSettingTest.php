@@ -188,7 +188,8 @@ class UiDesignSettingTest extends FeatureTestBase
 
         $content = $this->loginPage();
 
-        $this->assertStringContainsString('<body class="hold-transition login-page" data-exm-skin="skin-red-light">', $content);
+        // (data-exm-theme follows: the theme of the site, ISS03011)
+        $this->assertStringContainsString('<body class="hold-transition login-page" data-exm-skin="skin-red-light"', $content);
     }
 
     public function testTheClassicLoginPageDoesNotCarryTheSiteSkin(): void
@@ -199,7 +200,7 @@ class UiDesignSettingTest extends FeatureTestBase
 
         $content = $this->loginPage();
 
-        $this->assertStringContainsString('<body class="hold-transition login-page">', $content);
+        $this->assertStringContainsString('<body class="hold-transition login-page"', $content);
         $this->assertStringNotContainsString('data-exm-skin', $content);
     }
 

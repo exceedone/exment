@@ -36,7 +36,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class SalesFeatureTest extends FeatureTestBase
 {
-    protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity', 'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'];
+    protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity', 'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail', 'sales_invoice_schedule', 'sales_invoice_schedule_detail'];
     protected const KANBAN = '5a1e5c0a7b3d4e2f9a01';
     protected const DASHBOARD = 'exment_sales_dashboard';
     protected const MONTHLY = '5a1e5c0a7b3d4e2f9a02';
@@ -138,6 +138,41 @@ class SalesFeatureTest extends FeatureTestBase
             $this->assertSame('Deals', $count->options['name_locale_en'] ?? null);
             $this->assertArrayNotHasKey('name_locale_en', (array) $amount->options);
             // again: nothing more
+            $this->assertSame(0, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
+
+            // the names of a table and of its columns, for a pack imported before: given, unless changed
+            $quote = CustomTable::query()->where('table_name', 'sales_quote')->firstOrFail();
+            $qcols = CustomColumn::query()->where('custom_table_id', $quote->id)->get();
+            foreach (array_merge($qcols->all(), [$quote]) as $item) {
+                \DB::table($item->getTable())->where('id', $item->id)->update(['options' => json_encode(array_filter((array) $item->options, fn ($k) => strpos(strval($k), 'name_locale_') !== 0, ARRAY_FILTER_USE_KEY))]);
+            }
+            $changed = $qcols->first(fn ($c) => $c->column_name !== 'subject') ?? $qcols->first();
+            \DB::table($changed->getTable())->where('id', $changed->id)->update(['column_view_name' => '私たちの列']);
+            $this->assertGreaterThanOrEqual(1, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
+            $quote = CustomTable::query()->whereKey($quote->id)->firstOrFail();
+            $this->assertNotEmpty($quote->options['name_locale_en'] ?? null, 'the name of the table in English');
+            $subject = CustomColumn::query()->where('custom_table_id', $quote->id)->where('column_name', 'subject')->first();
+            if (isset($subject) && $subject->id !== $changed->id) {
+                $this->assertNotEmpty($subject->options['name_locale_en'] ?? null, 'the name of a column in English');
+            }
+            $this->assertArrayNotHasKey('name_locale_en', (array) CustomColumn::query()->whereKey($changed->id)->firstOrFail()->options, 'a name the site changed');
+            $this->assertSame(0, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
+
+            // the box of the lines of the quote form, and a name an older pack gave ("合計" for the total)
+            $form = \Exceedone\Exment\Model\CustomForm::query()->where('custom_table_id', $quote->id)->firstOrFail();
+            $detail = CustomTable::query()->where('table_name', 'sales_quote_detail')->firstOrFail();
+            $block = \Exceedone\Exment\Model\CustomFormBlock::query()->where('custom_form_id', $form->id)->where('form_block_target_table_id', $detail->id)->firstOrFail();
+            \DB::table($block->getTable())->where('id', $block->id)->update(['form_block_view_name' => '見積明細', 'options' => json_encode([])]);
+            $total = CustomColumn::query()->where('custom_table_id', $quote->id)->where('column_name', 'total')->firstOrFail();
+            \DB::table($total->getTable())->where('id', $total->id)->update(['column_view_name' => '合計', 'options' => json_encode(array_filter((array) $total->options, fn ($k) => strpos(strval($k), 'name_locale_') !== 0, ARRAY_FILTER_USE_KEY))]);
+            $this->assertGreaterThanOrEqual(2, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
+            $blockOptions = (array) \Exceedone\Exment\Model\CustomFormBlock::query()->whereKey($block->id)->firstOrFail()->options;
+            $this->assertSame('Chi tiết báo giá', $blockOptions['name_locale_vi'] ?? null);
+            $totalOptions = (array) CustomColumn::query()->whereKey($total->id)->firstOrFail()->options;
+            $this->assertNotEmpty($totalOptions['name_locale_vi'] ?? null, 'the total, named by an older pack');
+            $this->assertArrayNotHasKey('name_locale_former_0', $totalOptions);
+            // the language of the site keeps the name the site has ("合計", not the name of now)
+            $this->assertArrayNotHasKey('name_locale_' . \Exceedone\Exment\Model\Menu::siteLocale(), $totalOptions);
             $this->assertSame(0, \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::apply($dir));
 
             // the description of a table and the choices of a column, the same way
@@ -283,19 +318,19 @@ class SalesFeatureTest extends FeatureTestBase
 
         // the menu, the notice, the role group
         $parent = Menu::query()->where('menu_name', 'sales')->where('menu_type', 'parent_node')->firstOrFail();
-        $this->assertSame(11, Menu::query()->where('parent_id', $parent->id)->count());
+        $this->assertSame(12, Menu::query()->where('parent_id', $parent->id)->count(), 'the 11 of 7.3.0 and the invoice schedules');
         $this->assertTheDashboardIsTheFirstItemOfTheMenu();
         $notify = Notify::query()->where('suuid', static::NOTIFY)->firstOrFail();
         $this->assertSame(strval(CustomTable::getEloquent('sales_contract')->id), strval($notify->target_id));
         $group = RoleGroup::query()->where('role_group_name', 'sales_member_group')->firstOrFail();
-        $this->assertSame(15, RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
+        $this->assertSame(17, RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
     }
 
     public function testInstallingAgainMakesNothingTwiceAndKeepsTheChanges(): void
     {
         $this->postUse(true);
         $first = $this->counts();
-        $this->assertSame(15, $first['tables']);
+        $this->assertSame(17, $first['tables']);
 
         // what the site changes after the install
         $customer = CustomTable::getEloquent('sales_customer');
@@ -321,7 +356,7 @@ class SalesFeatureTest extends FeatureTestBase
 
         // off and on again (installs again), and once more directly
         $this->postUse(false);
-        $this->assertSame(15, $this->counts()['tables'], 'turning it off removes nothing');
+        $this->assertSame(17, $this->counts()['tables'], 'turning it off removes nothing');
         $this->postUse(true);
         FeaturePacks::install(Features::SALES);
         System::clearCache();
@@ -490,6 +525,14 @@ class SalesFeatureTest extends FeatureTestBase
                 $this->assertStringContainsString($text, $html);
             }
             $this->assertStringStartsWith('%PDF-', DocumentPrinter::pdf($layout, $record)->content);
+
+            // the summary of the mail and of the page where it is received: the amounts of the PDF
+            $summary = DocumentPrinter::summary($layout, $record);
+            $values = array_column($summary['rows'], 'value');
+            foreach (['¥58,499', '¥53,240', '¥5,259'] as $amount) {
+                $this->assertContains($amount, $values, $amount);
+                $this->assertStringContainsString($amount, $html);
+            }
         } finally {
             DocumentLayout::query()->delete();
             DocumentIssuer::query()->delete();
@@ -556,7 +599,7 @@ class SalesFeatureTest extends FeatureTestBase
         CustomTable::getEloquent('sales_activity')->delete();
         RoleGroupPermission::query()->where('role_group_id', $group->id)->whereNotIn('role_group_target_id', CustomTable::query()->pluck('id'))->delete();
         System::clearCache();
-        $this->assertSame(14, RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
+        $this->assertSame(16, RoleGroupPermission::query()->where('role_group_id', $group->id)->count());
 
         FeaturePacks::install(Features::SALES);
         System::clearCache();
@@ -592,7 +635,7 @@ class SalesFeatureTest extends FeatureTestBase
         System::clearCache();
         Features::reset();
         $this->assertTrue(Features::enabled(Features::SALES));
-        $this->assertSame(15, $this->counts()['tables']);
+        $this->assertSame(17, $this->counts()['tables']);
         $this->assertSame(1, $this->counts()['dashboards']);
     }
 
@@ -727,7 +770,7 @@ class SalesFeatureTest extends FeatureTestBase
 
         $this->postUse(true);
         $this->assertFalse(FeaturePacks::incomplete(Features::SALES));
-        $this->assertSame(15, $this->counts()['tables']);
+        $this->assertSame(17, $this->counts()['tables']);
         $this->assertSame(1, $this->counts()['dashboards']);
         $html = (string) $this->get(admin_url('feature'))->assertOk()->getContent();
         $this->assertStringNotContainsString(e(exmtrans('feature.pack_incomplete')), $html);
@@ -886,6 +929,59 @@ class SalesFeatureTest extends FeatureTestBase
      * missing columns and puts them in the forms; a column the site has under the same name and
      * what the site changed stay; once more makes nothing.
      */
+    /**
+     * A sales pack of an older form while the feature is off (put in by a template, or by an older
+     * version): nothing adds the missing columns by itself, the feature management and the page of
+     * the document layouts say that turning it on adds them.
+     */
+    public function testANewLayoutOfATableOfThePackHasItsColumnsChosen(): void
+    {
+        FeaturePacks::turnOn(Features::SALES);
+        Features::save([\Exceedone\Exment\Services\Document\DocumentLayouts::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        System::clearCache();
+        Features::reset();
+        $this->be(\Exceedone\Exment\Model\LoginUser::findOrFail(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $html = strval($this->get(admin_urls('document_layout', 'create') . '?table=sales_quote')->assertOk()->getContent());
+        $this->flushHeaders();
+        $selected = function (string $id) use ($html): ?string {
+            if (preg_match('#<select name="[^"]*" id="' . preg_quote($id, '#') . '"[^>]*>(.*?)</select>#s', $html, $m) !== 1) {
+                return null;
+            }
+            return preg_match('#<option value="([^"]*)" selected>#', $m[1], $o) === 1 ? $o[1] : '';
+        };
+        // the kind of the table, and the columns of the same names
+        $this->assertSame('quote', $selected('preset-kind'));
+        $this->assertSame('quote_no', $selected('preset-number'));
+        $this->assertSame('quote_date', $selected('preset-date'));
+        $this->assertSame('sales_quote_detail', $selected('preset-lines'));
+        $this->assertSame('sales_quote_detail:item_name', $selected('preset-line_name'));
+        $this->assertSame('sales_quote_detail:tax_rate', $selected('preset-line_rate'));
+        // a part the quote has not: empty
+        $this->assertSame('', $selected('preset-due_date'));
+    }
+
+    public function testAnOlderPackIsTold(): void
+    {
+        FeaturePacks::turnOn(Features::SALES);
+        $this->assertFalse(FeaturePacks::outdated(Features::SALES), 'on: the install adds what is missing');
+        $this->removeColumn('sales_quote_detail', 'tax_rate');
+        FeaturePacks::turnOff(Features::SALES);
+        System::clearCache();
+        Features::reset();
+        $this->assertTrue(FeaturePacks::outdated(Features::SALES));
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->get(admin_url('feature'))->assertOk()->assertSee(strval(exmtrans('feature.pack_outdated')), false);
+        Features::save([\Exceedone\Exment\Services\Document\DocumentLayouts::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        Features::reset();
+        $this->get(admin_url('document_layout'))->assertOk()->assertSee('document-layout-pack-outdated', false);
+        $this->flushHeaders();
+        // nothing added by itself
+        $this->assertNull(CustomColumn::getEloquent('tax_rate', CustomTable::getEloquent('sales_quote_detail')));
+        // a site without the pack: nothing to say
+        Features::save([\Exceedone\Exment\Services\Document\DocumentLayouts::FEATURE => ['enabled' => false, 'role_groups' => null]]);
+    }
+
     public function testTheUpdateAddsOnlyTheMissingColumns(): void
     {
         FeaturePacks::turnOn(Features::SALES);
@@ -926,6 +1022,10 @@ class SalesFeatureTest extends FeatureTestBase
         $this->assertSame(strval(CustomTable::getEloquent('sales_customer_contact')->id), strval(CustomColumn::getEloquent('contact', CustomTable::getEloquent('sales_activity'))->getOption('select_target_table')));
         $this->assertTrue($this->inForm('sales_customer', 'sales_customer', 'source'));
         $this->assertTrue($this->inForm('sales_quote', 'sales_quote_detail', 'tax_rate'));
+        // an added column has its names in the other languages of the pack, as an install gives them
+        $rate = CustomColumn::getEloquent('tax_rate', CustomTable::getEloquent('sales_quote_detail'));
+        $this->assertSame('Tax rate', $rate->getOption(\Exceedone\Exment\Services\NameLocales::key('en')), 'en');
+        $this->assertSame('Thuế suất', $rate->getOption(\Exceedone\Exment\Services\NameLocales::key('vi')), 'vi');
 
         // only the columns are new: the tables, the views, the dashboard and the rest are as they were
         $after = $this->counts();

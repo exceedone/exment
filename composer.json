@@ -24,11 +24,11 @@
     ],
     "require": {
         "php": "^8.2.0",
-        "laravel/framework": "^12.68.0",
+        "laravel/framework": "^12.74.0",
         "laravel/helpers": "^1.7",
         "laravel/ui": "^4.2",
         "webpatser/laravel-uuid": "^4.0",
-        "phpoffice/phpspreadsheet": "^1.29.9",
+        "phpoffice/phpspreadsheet": "^1.30.9",
         "exment-git/spout": "^4.0",
         "mews/purifier": "^3.2",
         "myclabs/php-enum": "^1.8",
@@ -41,7 +41,8 @@
         "laravel/socialite": "^5.20",
         "bacon/bacon-qr-code": "^3.0",
         "elibyy/tcpdf-laravel": "^11.4",
-        "exceedone/exment-admin-core": "^2.1.1"
+        "exceedone/exment-admin-core": "^2.1.1",
+        "sabre/dav": "^4.7"
     },
     "suggest": {
         "aws/aws-sdk-php": "Keep the keys of the encrypted columns in AWS KMS or Secrets Manager (EXMENT_DATA_KEY_PROVIDER=aws_kms / aws_secrets_manager). Install with: composer require aws/aws-sdk-php",
