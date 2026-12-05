@@ -94,7 +94,10 @@ class CustomColumnTypesTest extends FeatureTestBase
         CustomColumnTypes::reset();
         \Exceedone\Exment\ColumnItems\CustomItem::$availableFields = array_diff_key(\Exceedone\Exment\ColumnItems\CustomItem::$availableFields, ['test_code' => true]);
         $this->assertFalse(CustomColumnTypes::has('test_code'));
-        $this->assertSame('<script>alert(1)</script>ABC-123', $table->getValueModel()->query()->find($value->id)->getValue('test_code'));
+        // the value is in the record as it was (read from the stored JSON: the column has no item now)
+        $row = $table->getValueModel()->query()->where('id', $value->id)->first();
+        $this->assertNotNull($row);
+        $this->assertSame('<script>alert(1)</script>ABC-123', array_get((array)$row->value, 'test_code'));
     }
 }
 
@@ -103,6 +106,10 @@ class CustomColumnTypesTest extends FeatureTestBase
  */
 class TestCodeItem extends Text
 {
+    /**
+     * @param mixed $v
+     * @return string|null
+     */
     protected function _text($v)
     {
         return is_null($v) ? null : strtoupper(strval($v));
