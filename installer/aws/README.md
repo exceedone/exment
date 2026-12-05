@@ -42,6 +42,7 @@ After the stack is created (the setup on the instance takes about 10 more minute
 2. Follow the setup: `sudo tail -f /var/log/exment-bootstrap.log`, until `Done`.
 3. Open the `InstallUrl` output. The first page asks for the setup token: `sudo cat /root/exment-setup-token.txt`. The database page: `sudo cat /root/exment-db.txt` (root only).
 4. When the web installer is done: `sudo bash /root/install.sh --lock`.
+   For the full-text search (Meilisearch, with the search of the attachments), add `--meilisearch`: `sudo bash /root/install.sh --lock --meilisearch` (Exment 7.3.3 or later).
 
 The outputs never hold a password, a token or a secret: only the commands that show them on the instance, to root.
 
@@ -144,6 +145,7 @@ AWS で Exment を動かす方法は 2 つです。どちらも [Linux サーバ
 2. 進み具合: `sudo tail -f /var/log/exment-bootstrap.log`（`Done` が出るまで）。
 3. 出力 `InstallUrl` を開きます。最初の画面でセットアップ用のトークンを聞かれます: `sudo cat /root/exment-setup-token.txt`。データベースの画面: `sudo cat /root/exment-db.txt`（root だけ）。
 4. Web インストーラーが終わったら: `sudo bash /root/install.sh --lock`。
+   全文検索（Meilisearch。添付ファイルの検索も）を使うときは `--meilisearch` を足します: `sudo bash /root/install.sh --lock --meilisearch`（Exment 7.3.3 以降）。
 
 出力には、パスワード・トークン・シークレットは出しません。インスタンスの中で root がそれを見るコマンドだけです。
 

@@ -573,7 +573,7 @@ Resources:
                 env_set "$APP_DIR/.env" AWS_BUCKET_EXMENT "$BUCKET"
                 log "attachments: s3://$BUCKET"
             fi
-            log 'Done. Open the URL above, then run: sudo bash /root/install.sh --lock'
+            log 'Done. Open the URL above, then run: sudo bash /root/install.sh --lock (add --meilisearch for the full-text search)'
             EXMENT_BOOTSTRAP
             chmod 700 /root/exment-bootstrap.sh
             touch /var/log/exment-bootstrap.log
