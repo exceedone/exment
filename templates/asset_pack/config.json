@@ -845,7 +845,9 @@
                     "form_block_view_name": "棚卸の明細",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1"
+                    },
                     "custom_form_columns": [
                         {
                             "suuid": "a10092946603ce3fa92c",
@@ -1257,6 +1259,129 @@
                 }
             ],
             "mail_key_name": "workflow_notify"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "e0c11a9deac15fcb0844",
+            "view_type": "0",
+            "view_kind_type": "0",
+            "view_view_name": "一覧",
+            "default_flg": "1",
+            "options": null,
+            "custom_view_summaries": [],
+            "table_name": "asset_item",
+            "custom_view_columns": [
+                {
+                    "view_column_type": "0",
+                    "order": "1",
+                    "options": null,
+                    "view_column_table_name": "asset_item",
+                    "view_column_target_name": "asset_no"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "2",
+                    "options": null,
+                    "view_column_table_name": "asset_item",
+                    "view_column_target_name": "asset_name"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "3",
+                    "options": null,
+                    "view_column_table_name": "asset_item",
+                    "view_column_target_name": "category"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "4",
+                    "options": null,
+                    "view_column_table_name": "asset_item",
+                    "view_column_target_name": "location"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "5",
+                    "options": null,
+                    "view_column_table_name": "asset_item",
+                    "view_column_target_name": "user"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "6",
+                    "options": null,
+                    "view_column_table_name": "asset_item",
+                    "view_column_target_name": "status"
+                }
+            ],
+            "custom_view_filters": [],
+            "custom_view_sorts": [
+                {
+                    "view_column_type": "0",
+                    "sort": "1",
+                    "priority": "1",
+                    "view_column_table_name": "asset_item",
+                    "view_column_target_name": "asset_no"
+                }
+            ]
+        },
+        {
+            "suuid": "2f7591271f630d99d33b",
+            "view_type": "0",
+            "view_kind_type": "0",
+            "view_view_name": "一覧",
+            "default_flg": "1",
+            "options": null,
+            "custom_view_summaries": [],
+            "table_name": "asset_lending",
+            "custom_view_columns": [
+                {
+                    "view_column_type": "0",
+                    "order": "1",
+                    "options": null,
+                    "view_column_table_name": "asset_lending",
+                    "view_column_target_name": "asset"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "2",
+                    "options": null,
+                    "view_column_table_name": "asset_lending",
+                    "view_column_target_name": "borrower"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "3",
+                    "options": null,
+                    "view_column_table_name": "asset_lending",
+                    "view_column_target_name": "lend_date"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "4",
+                    "options": null,
+                    "view_column_table_name": "asset_lending",
+                    "view_column_target_name": "due_date"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "5",
+                    "options": null,
+                    "view_column_table_name": "asset_lending",
+                    "view_column_target_name": "return_date"
+                }
+            ],
+            "custom_view_filters": [],
+            "custom_view_sorts": [
+                {
+                    "view_column_type": "0",
+                    "sort": "-1",
+                    "priority": "1",
+                    "view_column_table_name": "asset_lending",
+                    "view_column_target_name": "lend_date"
+                }
+            ]
         }
     ]
 }

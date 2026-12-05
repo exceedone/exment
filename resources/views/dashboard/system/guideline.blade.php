@@ -1,7 +1,7 @@
 <p>
-    Exmentは、かんたん、おやすいOSSシステムです。
-    <br />現在、随時機能追加中です！
+    {{ exmtrans('dashboard.guideline.intro') }}
+    <br />{{ exmtrans('dashboard.guideline.intro_more') }}
 </p>
-<p>・公式サイト：<a href="https://exment.net/" target="_blank">こちら</a></p>
-<p>・GitHub：<a href="https://github.com/exceedone/exment" target="_blank">こちら</a></p>
-<p>・Document：<a href="https://exment.net/docs/#/" target="_blank">こちら</a></p>
+<p>・{{ exmtrans('dashboard.guideline.official_site') }}: <a href="https://exment.net/" target="_blank">{{ exmtrans('dashboard.guideline.here') }}</a></p>
+<p>・GitHub: <a href="https://github.com/exceedone/exment" target="_blank">{{ exmtrans('dashboard.guideline.here') }}</a></p>
+<p>・{{ exmtrans('dashboard.guideline.document') }}: <a href="https://exment.net/docs/#/" target="_blank">{{ exmtrans('dashboard.guideline.here') }}</a></p>
