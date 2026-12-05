@@ -757,6 +757,8 @@ class ExmentServiceProvider extends ServiceProvider
         // the thinning of the older versions of the attachments (ISS02982): nothing while the feature is off
         $schedule->command('exment:version-thin schedule')->dailyAt('04:25')->withoutOverlapping(120);
         $schedule->command('exment:access-review')->dailyAt('04:40')->withoutOverlapping(30);
+        // the design document kept every night (ISS02953): nothing while the feature is off
+        $schedule->command('exment:design-doc --keep')->dailyAt('04:45')->withoutOverlapping(30);
 
         // Daily index repair (fix drift accumulated from missed/failed sync
         // jobs). Uses exment:meili-reconcile (only re-indexes missing docs + removes

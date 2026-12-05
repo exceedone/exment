@@ -393,6 +393,14 @@ class Features
             'manual' => 'design_document',
             'who' => false,
         ]);
+        // the design document kept every night too, to compare (ISS02953): off at first; needs the one above
+        $core[\Exceedone\Exment\Services\DesignDocumentHistory::FEATURE_NIGHTLY] = static::definition([
+            'label' => 'exment::exment.feature.features.design_document_nightly',
+            'description' => 'exment::exment.feature.features.design_document_nightly_help',
+            'requires' => \Exceedone\Exment\Services\DesignDocument::FEATURE,
+            'manual' => 'design_document',
+            'who' => false,
+        ]);
         // the periodic review of the permissions (Services\AccessReviews, ISS00151): off until it is
         // turned on; the system administrators start it, the reviewers chosen decide
         $core[AccessReviews::FEATURE] = static::definition([

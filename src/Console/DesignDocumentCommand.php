@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Console;
 
 use Exceedone\Exment\Services\DesignDocument;
+use Exceedone\Exment\Services\DesignDocumentHistory;
 use Illuminate\Console\Command;
 
 /**
@@ -18,7 +19,7 @@ class DesignDocumentCommand extends Command
 {
     use CommandTrait;
 
-    protected $signature = 'exment:design-doc {--tables= : table names, separated by commas (default: all)} {--sections= : the parts, separated by commas (default: all)} {--output= : a file to write (default: the standard output)} {--format=md : md (Markdown) or xlsx (Excel; needs --output)}';
+    protected $signature = 'exment:design-doc {--tables= : table names, separated by commas (default: all)} {--sections= : the parts, separated by commas (default: all)} {--output= : a file to write (default: the standard output)} {--format=md : md (Markdown) or xlsx (Excel; needs --output)} {--keep : only keep the contents of the site now, to compare later (the night: while the feature design_document_nightly is on)}';
 
     protected $description = 'Write the design document of the site (tables, forms, views, workflows, notices, role groups, menu, plugins, features) as Markdown; secrets are masked.';
 
@@ -30,6 +31,15 @@ class DesignDocumentCommand extends Command
 
     public function handle(): int
     {
+        // the night (the schedule): only keep, and only while the feature of the night is on
+        if (boolval($this->option('keep'))) {
+            if (!DesignDocumentHistory::nightlyEnabled()) {
+                $this->line('the design document of the night is off');
+                return 0;
+            }
+            $this->info('kept: ' . DesignDocumentHistory::keep('CLI'));
+            return 0;
+        }
         $tables = $this->listOption('tables');
         $sections = $this->listOption('sections');
         if ($sections !== null) {
@@ -52,11 +62,14 @@ class DesignDocumentCommand extends Command
                 $this->error('--format=xlsx needs --output');
                 return 1;
             }
+            DesignDocumentHistory::keep('CLI');
             \Exceedone\Exment\Services\DesignDocumentSheets::xlsx($tables, $sections, 'CLI', $output);
             DesignDocument::log($tables, $sections, null, 'xlsx');
             $this->info('written: ' . $output);
             return 0;
         }
+        // kept each time it is made, to compare with later (ISS02953, PR 3)
+        DesignDocumentHistory::keep('CLI');
         $markdown = DesignDocument::markdown($tables, $sections, 'CLI');
         DesignDocument::log($tables, $sections, null);
         if ($output === '') {

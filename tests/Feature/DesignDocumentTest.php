@@ -26,6 +26,8 @@ class DesignDocumentTest extends FeatureTestBase
     {
         parent::setUp();
         $this->initAllTest();
+        // a design document made is kept (PR 3): in a disk of the test, not the machine's
+        \Illuminate\Support\Facades\Storage::fake(\Exceedone\Exment\Model\Define::DISKNAME_ADMIN);
         config(['exment.features_locked' => '']);
     }
 

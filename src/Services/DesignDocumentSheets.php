@@ -228,10 +228,20 @@ class DesignDocumentSheets extends DesignDocument
      */
     public static function xlsx(?array $tableNames = null, ?array $sections = null, ?string $by = null, ?string $path = null): string
     {
+        return static::write(static::sheets($tableNames, $sections, $by), $path);
+    }
+
+    /**
+     * Write sheets (name => [header, rows]) to a book, every cell as text; the path of the file.
+     *
+     * @param array<string, array{0: string[], 1: array<int, array<int, string>>}> $sheets
+     */
+    public static function write(array $sheets, ?string $path = null): string
+    {
         $book = new Spreadsheet();
         $book->removeSheetByIndex(0);
         $names = [];
-        foreach (static::sheets($tableNames, $sections, $by) as $name => [$header, $rows]) {
+        foreach ($sheets as $name => [$header, $rows]) {
             $sheet = $book->createSheet();
             $sheet->setTitle(static::sheetName($name, $names));
             $line = 1;

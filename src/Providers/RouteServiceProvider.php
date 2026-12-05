@@ -387,6 +387,7 @@ class RouteServiceProvider extends ServiceProvider
             // the design document of the site (ISS02953)
             $router->get('design_document', 'DesignDocumentController@index');
             $router->post('design_document/download', 'DesignDocumentController@download');
+            $router->post('design_document/compare', 'DesignDocumentController@compare');
             // the thinning of the older versions of the attachments (ISS02982)
             $router->get('version_thinning', 'VersionThinningController@index');
             $router->post('version_thinning/settings', 'VersionThinningController@settings');
