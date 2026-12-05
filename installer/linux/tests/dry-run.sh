@@ -67,9 +67,14 @@ BEFORE=$(snapshot)
 
 expect 0 'help' --help
 has 'help lists --dry-run' '--dry-run'
+has 'help lists --meilisearch' '--meilisearch'
 expect 0 'help in Japanese' --help --lang ja
 has 'help in Japanese' 'オプション'
 expect 0 'version' --version
+
+# 7.4: PHP 8.3 at least, pdftotext for the search of the attachments, Meilisearch only with --lock
+expect 1 'meilisearch without --lock' --meilisearch --dry-run --non-interactive
+has 'meilisearch goes with --lock' '--lock --meilisearch'
 
 expect 0 'dry run, defaults' --dry-run --non-interactive
 has 'plan' 'The plan:'
@@ -78,6 +83,7 @@ has 'manifest read' 'exment.json'
 has 'sha256 checked' 'sha256'
 has 'own nginx file' 'exment.conf'
 has 'cron entry' 'schedule:run'
+has 'poppler-utils for PDF' 'poppler-utils'
 has 'password file named' '/root/exment-db.txt'
 has 'no HTTPS said' 'no HTTPS'
 hasnt 'no password printed' 'DB_PASSWORD=x'

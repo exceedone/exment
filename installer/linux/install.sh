@@ -38,7 +38,7 @@ RELEASE_HOST='exment.net'
 ONDREJ_PPA_FINGERPRINT='B8DC7E53946656EFBCE4C1DD71DAEAAB4AD4CAB6'
 ONDREJ_PPA_KEY_URL="https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x${ONDREJ_PPA_FINGERPRINT}"
 # the PHP Exment needs: at least this (and the php_min of the release), below PHP_MAX
-PHP_MIN_DEFAULT='8.2'
+PHP_MIN_DEFAULT='8.3'
 PHP_MAX='8.5'
 CRON_FILE='/etc/cron.d/exment'
 # how long to wait for apt / dpkg used by another program (the first boot of a cloud server)
@@ -66,6 +66,7 @@ DRY_RUN=0
 NON_INTERACTIVE=0
 ASSUME_YES=0
 LOCK=0
+MEILISEARCH=0
 
 # ------------------------------------------------------------------ state
 
@@ -400,6 +401,8 @@ Exment のインストーラー（Linux サーバー用）
   --yes                  「続けますか」を聞きません
   --lock                 Web インストーラーのあとに: .env を 640 に、コードを php-fpm から書けないようにし、
                          セットアップ用のトークンを消します
+  --meilisearch          --lock といっしょに: 全文検索の Meilisearch（v1.10.3、sha256 を確かめる）を
+                         このサーバーに入れ、Exment をそれに合わせます（キューのワーカーも）
   --help                 この説明
   --version              インストーラーの版
 EOF
@@ -432,6 +435,8 @@ Options:
   --yes                  do not ask "continue?"
   --lock                 after the web installer: .env 640, the code not writable by php-fpm,
                          the setup token deleted
+  --meilisearch          with --lock: install Meilisearch for the full-text search on this server
+                         (v1.10.3, its sha256 checked) and set Exment up for it (with the queue worker)
   --help                 this text
   --version              the version of the installer
 EOF
@@ -470,6 +475,7 @@ parse_args() {
             --non-interactive) NON_INTERACTIVE=1; ASSUME_YES=1; shift ;;
             --yes|-y) ASSUME_YES=1; shift ;;
             --lock) LOCK=1; shift ;;
+            --meilisearch) MEILISEARCH=1; shift ;;
             --help|-h) SHOW_HELP=1; shift ;;
             --version) SHOW_VERSION=1; shift ;;
             *) die "$(m "Unknown option: $1 (see --help)" "知らないオプションです: $1（--help をご覧ください）")" ;;
@@ -945,7 +951,7 @@ print_plan() {
     say ''
     say "$(m 'The plan:' 'すること:')"
     info "Exment:     $REL_VERSION ($UI_LANG) -> $APP_DIR"
-    info "PHP:        ${PHP_VER:-8.3 / 8.2} $(if [ "$NEED_PHP_REPO" = 1 ]; then m '(from the PPA ondrej/php: the PHP of Ubuntu 22.04 is too old)' '（PPA ondrej/php から。Ubuntu 22.04 の PHP は古いため）'; fi)"
+    info "PHP:        ${PHP_VER:-8.4 / 8.3} $(if [ "$NEED_PHP_REPO" = 1 ]; then m '(from the PPA ondrej/php: the PHP of Ubuntu 22.04 is too old)' '（PPA ondrej/php から。Ubuntu 22.04 の PHP は古いため）'; fi)"
     info "Web:        $web"
     info "$(m 'Database' 'データベース'):   $db"
     info "nginx:      $NGINX_CONF $(m '(its own file; other sites are not touched)' '（専用のファイル。ほかのサイトは触りません）')"
@@ -1053,13 +1059,13 @@ EOF
     fi
     if [ "$DRY_RUN" = 1 ]; then
         PHP_VER='8.3'
-        info "$(m 'the highest of php:8.3 / php:8.2' 'php:8.3 か php:8.2 の新しいほう')"
+        info "$(m 'the highest of php:8.4 / php:8.3' 'php:8.4 か php:8.3 の新しいほう')"
+    elif [[ " $streams " == *' 8.4 '* ]]; then
+        PHP_VER='8.4'
     elif [[ " $streams " == *' 8.3 '* ]]; then
         PHP_VER='8.3'
-    elif [[ " $streams " == *' 8.2 '* ]]; then
-        PHP_VER='8.2'
     else
-        die "$(m "This server has no PHP 8.2 or 8.3 (module streams: ${streams:-none})." "このサーバーには PHP 8.2 も 8.3 もありません（モジュール: ${streams:-なし}）。")"
+        die "$(m "This server has no PHP 8.3 or 8.4 (module streams: ${streams:-none}). Exment 7.4 needs PHP 8.3 or later (RHEL 9.4 or later offers it)." "このサーバーには PHP 8.3 も 8.4 もありません（モジュール: ${streams:-なし}）。Exment 7.4 には PHP 8.3 以上が要ります（RHEL 9.4 以降にあります）。")"
     fi
     if ! ver_ge "$PHP_VER" "$REL_PHP_MIN"; then
         die "$(m "Exment $REL_VERSION needs PHP $REL_PHP_MIN; this server has PHP $PHP_VER at most." "Exment $REL_VERSION には PHP $REL_PHP_MIN が要りますが、このサーバーの PHP は $PHP_VER までです。")"
@@ -1135,6 +1141,8 @@ step_packages() {
     if [ -n "$DOMAIN" ]; then
         pkgs+=(certbot python3-certbot-nginx)
     fi
+    # pdftotext: the search of the attachments reads the text of PDF files with it
+    pkgs+=(poppler-utils)
     if [ "$OS_FAMILY" = 'debian' ]; then
         apt_get install -y -q --no-install-recommends "${pkgs[@]}"
     else
@@ -1447,6 +1455,9 @@ lock_mode() {
     if [ "$DRY_RUN" = 0 ] && [ ! -f "$APP_DIR/storage/$INSTALLED_MARKER" ] && ! grep -q '^EXMENT_INITIALIZE=' "$APP_DIR/.env"; then
         die "$(m 'The web installer of Exment is not done yet: finish it first.' 'Exment の Web インストーラーが、まだ終わっていません。先に終えてください。')"
     fi
+    if [ "$MEILISEARCH" = 1 ]; then
+        step_meilisearch_in_lock
+    fi
     local p
     for p in "${SETUP_PATHS[@]}"; do
         if [ -e "$APP_DIR/$p" ]; then
@@ -1465,6 +1476,23 @@ lock_mode() {
     fi
     info "$(m "Done: .env is 640, the code is not writable by $WEB_USER. To change .env later (or restore a backup from the web), make it writable for that time: chmod 0660 $APP_DIR/.env" "終わりました。.env は 640、コードは $WEB_USER から書けません。あとで .env を変えるとき（Web からのバックアップの復元など）は、そのあいだだけ chmod 0660 $APP_DIR/.env にしてください。")"
     end_step
+}
+
+# Meilisearch, with --lock --meilisearch: the script of Exment (resources/meilisearch), which
+# installs the binary (its sha256 checked), the service, exment:meili-setup (.env, tables,
+# settings, index) and the queue worker; run before .env is closed (it writes .env)
+step_meilisearch_in_lock() {
+    local script="$APP_DIR/vendor/exceedone/exment/resources/meilisearch/install-meilisearch.sh"
+    if [ "$DRY_RUN" = 0 ] && [ ! -f "$script" ]; then
+        die "$(m "This Exment has no script for Meilisearch ($script): it needs Exment 7.3.3 or later." "この Exment には Meilisearch のスクリプトがありません（$script）。Exment 7.3.3 以降が要ります。")"
+    fi
+    if [ "$DRY_RUN" = 0 ] && ! grep -q 'MEILI_SHA256_' "$script"; then
+        die "$(m "The script for Meilisearch of this Exment does not check the download: update Exment first." "この Exment の Meilisearch のスクリプトは、取ってきたものを確かめません。先に Exment を新しくしてください。")"
+    fi
+    # .env writable by the web user while exment:meili-setup writes it
+    run chmod 0660 "$APP_DIR/.env"
+    run sh "$script" "--exment-dir=$APP_DIR" "--user=$WEB_USER" "--php=$PHP_BIN" --no-cron
+    changed "$(m 'installed Meilisearch (service meilisearch, 127.0.0.1:7700) and the queue worker (exment-meili-worker); Exment set up for it' 'Meilisearch（サービス meilisearch、127.0.0.1:7700）とキューのワーカー（exment-meili-worker）を入れ、Exment をそれに合わせた')"
 }
 
 step_nginx() {
@@ -1719,6 +1747,9 @@ main() {
     esac
     if [ -n "$DB_CLIENT" ] && [ "$DB_KIND" != 'external' ]; then
         die "$(m '--db-client is for --db external (a database on this server comes with its client).' '--db-client は --db external のときに使います（このサーバーのデータベースには、クライアントも入ります）。')"
+    fi
+    if [ "$MEILISEARCH" = 1 ] && [ "$LOCK" = 0 ]; then
+        die "$(m '--meilisearch goes with --lock, after the web installer of Exment: sudo bash install.sh --lock --meilisearch' '--meilisearch は、Exment の Web インストーラーのあとに --lock といっしょに使います: sudo bash install.sh --lock --meilisearch')"
     fi
     say "Exment installer $INSTALLER_VERSION$(if [ "$DRY_RUN" = 1 ]; then printf ' (--dry-run)'; fi)"
     detect_os
