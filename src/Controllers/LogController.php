@@ -81,11 +81,14 @@ class LogController extends AdminControllerBase
 
         $allLabel = exmtrans('operation_log.schedule_all');
 
-        $weekOptions = [1 => '月曜日', 2 => '火曜日', 3 => '水曜日', 4 => '木曜日', 5 => '金曜日', 6 => '土曜日', 7 => '日曜日'];
+        $weekOptions = [];
+        foreach ([1 => 'mon', 2 => 'tue', 3 => 'wed', 4 => 'thu', 5 => 'fri', 6 => 'sat', 7 => 'sun'] as $number => $day) {
+            $weekOptions[$number] = exmtrans('operation_log.schedule_weekdays.' . $day);
+        }
 
         $monthOptions = [];
         for ($m = 1; $m <= 12; $m++) {
-            $monthOptions[$m] = "{$m}月";
+            $monthOptions[$m] = exmtrans('operation_log.schedule_month', ['month' => $m]);
         }
 
         $dayOptions = array_combine(range(1, 31), range(1, 31));
