@@ -55,7 +55,7 @@ class MeiliStatus
         }
         $add('reach', static::OK, ['host' => $host]);
 
-        if ($stats instanceof \Throwable || !is_array($stats)) {
+        if ($stats instanceof \Throwable) {
             // /health answers without the key: reading the stats is the first call that needs it
             $add('key', static::NG);
             return $checks;
@@ -85,7 +85,11 @@ class MeiliStatus
         return $checks;
     }
 
-    /** The worst state of the checks (ng, warn, else ok). */
+    /**
+     * The worst state of the checks (ng, warn, else ok).
+     *
+     * @param array<int, array{key: string, state: string, text: string, hint: string}> $checks
+     */
     public static function overall(array $checks): string
     {
         $states = array_map(fn ($check) => explode('_', $check['state'])[0], $checks);
