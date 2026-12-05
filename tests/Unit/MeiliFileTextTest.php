@@ -110,11 +110,11 @@ class MeiliFileTextTest extends UnitTestBase
         [$record, $files] = $this->recordWithFiles(['broken.docx' => 'not a docx']);
         // the child gives no text (a broken, encrypted or too deep file)
         FileTextReader::$runner = fn (string $local, string $name) => null;
-        \Illuminate\Support\Facades\Log::spy();
+        $log = \Illuminate\Support\Facades\Log::spy();
         (new ExtractMeiliFileTextJob(strval($files[0]->uuid), self::TABLE, $record->id))->handle();
 
         $this->assertSame(['text' => '', 'status' => 'unreadable'], Cache::get(FileText::cacheKey($files[0])));
-        \Illuminate\Support\Facades\Log::shouldHaveReceived('notice')->withArgs(function ($message) use ($files) {
+        $log->shouldHaveReceived('notice')->withArgs(function ($message) use ($files) {
             return str_contains($message, '(unreadable)') && str_contains($message, strval($files[0]->uuid)) && !str_contains($message, 'broken.docx');
         })->once();
     }
