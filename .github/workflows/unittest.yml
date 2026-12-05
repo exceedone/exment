@@ -303,7 +303,9 @@ jobs:
         run: |
           set -o pipefail
           part="${{ matrix.test }}"; part="${part#feature-}"
-          cat > exment-boilerplate/ci-feature-part.php <<'EOF'
+          # written by the runner to its temp folder, then into the container (exment-boilerplate
+          # belongs to the container's user after composer install)
+          cat > "$RUNNER_TEMP/ci-feature-part.php" <<'EOF'
           <?php
           // php ci-feature-part.php PART PARTS: phpunit-part.xml, phpunit.xml with the files of this part
           [, $part, $parts] = $argv;
@@ -335,6 +337,7 @@ jobs:
           file_put_contents('phpunit-part.xml', $xml);
           fwrite(STDERR, "feature part $part/$parts: " . count($mine) . ' of ' . count($files) . " files\n");
           EOF
+          docker compose -f docker-compose.yml exec -T php sh -c 'cat > ci-feature-part.php' < "$RUNNER_TEMP/ci-feature-part.php"
           docker compose -f docker-compose.yml exec -T php composer run exment:test:init
           docker compose -f docker-compose.yml exec -T php php ci-feature-part.php "$part" "$FEATURE_PARTS"
           docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php ./vendor/bin/phpunit -c phpunit-part.xml -d memory_limit=512M 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
