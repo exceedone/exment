@@ -4491,6 +4491,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'parent_import_column_id' => 'Cột khóa khi nhập',
         'parent_export_column_id' => 'Cột khóa khi xuất',
         'one_child' => 'Mỗi cha chỉ 1 con (1:1)',
+        'one_child_empty' => 'Chưa có dữ liệu con.',
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Ngoài màn hình này, Exment còn một cách khác để thiết lập liên kết giữa các bảng.</span><br />Trước khi đăng ký, vui lòng xem kỹ <a href="%s" target="_blank">hướng dẫn sử dụng</a> và lựa chọn phương pháp phù hợp.',
             'parent_import_column_id' => 'Khi nhập dữ liệu, có thể chỉ định cột tùy chỉnh để xác định dữ liệu của bảng cha. Nếu không thiết lập, id sẽ được sử dụng. Để biết chi tiết, vui lòng xem&nbsp;<a href="%s" target="_blank">tại đây<i class="fa fa-external-link"></i></a>&nbsp;.',

@@ -4491,6 +4491,7 @@ IP 주소: :ip
         'parent_import_column_id' => '가져오기 시 키 열',
         'parent_export_column_id' => '내보내기 시 키 열',
         'one_child' => '자식은 1 건까지 (1 대 1)',
+        'one_child_empty' => '아직 자식 데이터가 없습니다.',
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Exment 테이블 간 연결을 설정하는 방법은 이 화면 외에 한 가지가 더 있습니다.</span><br />등록하기 전에 반드시 <a href="%s" target="_blank">매뉴얼</a>을 확인하고 적절한 방법을 선택하십시오.',
             'parent_import_column_id' => '데이터를 가져올 때 부모 테이블의 데이터를 찾기 위한 사용자 정의 열을 지정할 수 있습니다. 설정하지 않으면 id를 사용합니다. 자세한 내용은&nbsp;<a href="%s" target="_blank">여기<i class="fa fa-external-link"></i></a>&nbsp;를 참조하십시오.',

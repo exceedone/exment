@@ -4491,6 +4491,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'parent_import_column_id' => 'Columna clave al importar',
         'parent_export_column_id' => 'Columna clave al exportar',
         'one_child' => 'Un hijo por padre (1:1)',
+        'one_child_empty' => 'Todavía no hay ningún registro hijo.',
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Además de esta página, existe otro método para configurar la relación entre tablas de Exment.</span><br />Consulte el <a href="%s" target="_blank">manual</a> y elija la opción adecuada antes de registrar.',
             'parent_import_column_id' => 'Al importar datos, puede indicar columnas personalizadas para identificar los datos de la tabla principal. Si no se establece, se usa el id. Consulte&nbsp;<a href="%s" target="_blank">aquí<i class="fa fa-external-link"></i></a>&nbsp;para más detalles.',

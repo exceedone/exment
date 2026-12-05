@@ -4503,6 +4503,7 @@ IPアドレス: :ip
         'parent_import_column_id' => 'インポート時のキー列',
         'parent_export_column_id' => 'エクスポート時のキー列',
         'one_child' => '子は 1 件まで（1 対 1）',
+        'one_child_empty' => 'まだ子のデータはありません。',
 
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Exmentのテーブル間の関連付け設定方法は、この画面の他に、もう1種類あります。</span><br />登録前に、必ず<a href="%s" target="_blank">マニュアル</a>をご確認いただき、適切な選択を行うようにしてください。',

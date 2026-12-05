@@ -4491,6 +4491,7 @@ IP 地址: :ip
         'parent_import_column_id' => '导入时的键列',
         'parent_export_column_id' => '导出时的键列',
         'one_child' => '子数据最多 1 条（1 对 1）',
+        'one_child_empty' => '还没有子数据。',
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> 除本画面外，Exment 还有另一种设置表间关联的方法。</span><br />登记前请务必查看<a href="%s" target="_blank">手册</a>，并做出合适的选择。',
             'parent_import_column_id' => '导入数据时，可以指定用于筛选父表数据的自定义列。未设置时使用 id。详细信息请参阅&nbsp;<a href="%s" target="_blank">此处<i class="fa fa-external-link"></i></a>&nbsp;。',

@@ -4503,6 +4503,7 @@ If it was not you, change your password and tell the administrators.",
         'parent_import_column_id' => 'Key column when importing',
         'parent_export_column_id' => 'Key column when exporting',
         'one_child' => 'One child per parent (1:1)',
+        'one_child_empty' => 'No child record yet.',
 
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> In addition to this page, there is one more method of setting the association between Exment tables.</span><br />Please be sure to check the <a href="%s" target="_blank">manual</a> and make the appropriate selection before registration.',

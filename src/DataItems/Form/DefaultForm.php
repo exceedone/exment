@@ -131,6 +131,7 @@ class DefaultForm extends FormBase
                             }
                         )->rowCopy();
                         $this->setRowOrder($hasmany, $custom_form_block);
+                        $this->setMaxRows($hasmany, $custom_form_block);
                     }
                 }
                 // n:n
@@ -246,6 +247,7 @@ EOT;
             }
         )->setTableWidth(12, 0)->rowCopy();
         $this->setRowOrder($hasmany, $customFormBlock);
+        $this->setMaxRows($hasmany, $customFormBlock);
 
         if (isset($lazyLoadUrl)) {
             $hasmany->lazyLoad($lazyLoadUrl);
@@ -269,6 +271,20 @@ EOT;
             return;
         }
         $hasmany->rowUpDown('value.' . $sortColumn->column_name, 1, true);
+    }
+
+    /**
+     * One row at most in the block of a relation of one child per parent (ISS02875).
+     *
+     * @param \Exceedone\Exment\Form\Field\HasMany|\Exceedone\Exment\Form\Field\HasManyTable $hasmany
+     * @param CustomFormBlock $customFormBlock
+     */
+    protected function setMaxRows($hasmany, $customFormBlock): void
+    {
+        list($relation) = $customFormBlock->getRelationInfo($this->custom_table);
+        if (\Exceedone\Exment\Services\Relation\OneChild::enabled($relation)) {
+            $hasmany->maxRows(1);
+        }
     }
 
     /**

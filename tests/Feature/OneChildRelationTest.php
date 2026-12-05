@@ -2,7 +2,12 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Enums\FormBlockType;
+use Exceedone\Exment\Enums\FormColumnType;
 use Exceedone\Exment\Enums\RelationType;
+use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomFormBlock;
+use Exceedone\Exment\Model\CustomFormColumn;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
@@ -48,6 +53,7 @@ class OneChildRelationTest extends FeatureTestBase
         $this->relation->setOption('one_child', $on ? 1 : 0);
         $this->relation->save();
         System::clearRequestSession();
+        System::clearCache();
     }
 
     /** A parent without children. */
@@ -64,7 +70,7 @@ class OneChildRelationTest extends FeatureTestBase
         $child = $this->child->getValueModel();
         $child->parent_id = $parent->id;
         $child->parent_type = $this->parent->table_name;
-        $child->setValue(['text' => 'child ' . uniqid()]);
+        $child->setValue(['index_text' => 'child ' . uniqid()]);
         $child->saveOrFail();
         return $child;
     }
@@ -169,6 +175,83 @@ class OneChildRelationTest extends FeatureTestBase
         /** @var CustomRelation $saved */
         $saved = CustomRelation::query()->where('id', $this->relation->id)->first();
         $this->assertFalse(boolval($saved->getOption('one_child')));
+    }
+
+    public function testTheParentsFormHidesTheButtonsAtOneRow(): void
+    {
+        $url = admin_url('data/' . $this->parent->table_name . '/create');
+        // both styles of the block: a table (1) and blocks (0). Off first: the scripts of a page are
+        // kept by admin-core for the rest of the process, so a page after one with the script has it too
+        $this->setOneChild(false);
+        foreach ([1, 0] as $style) {
+            $this->prepareChildBlock($style);
+            $html = strval($this->get($url)->assertStatus(200)->getContent());
+            $this->assertStringContainsString($style ? 'has-many-table-' : 'has-many-', $html, 'the block is on the form');
+            $this->assertStringNotContainsString('admin_hasmany_row_change.max_rows', $html);
+        }
+        $this->setOneChild(true);
+        foreach ([1, 0] as $style) {
+            $this->prepareChildBlock($style);
+            $html = strval($this->get($url)->assertStatus(200)->getContent());
+            $this->assertStringContainsString('admin_hasmany_row_change.max_rows', $html, 'style ' . $style);
+            $this->assertStringContainsString($style ? "'#has-many-table-" : "'#has-many-", str_replace('"', "'", $html));
+            $this->assertStringContainsString('toggle(shown < 1)', $html);
+        }
+    }
+
+    public function testTheShowPageShowsTheChildAsOneRecord(): void
+    {
+        $this->prepareChildBlock(1);
+        $this->setOneChild(true);
+        $parent = $this->newParent();
+        $url = admin_url('data/' . $this->parent->table_name . '/' . $parent->id);
+        // no child: said so, with the button that makes one
+        $html = strval($this->get($url)->assertStatus(200)->getContent());
+        $this->assertStringContainsString('one-child-empty', $html);
+        $this->assertStringContainsString('select_parent=' . $parent->id, $html);
+
+        // a child: its values, not a list
+        $child = $this->newChild($parent);
+        $html = strval($this->get($url)->assertStatus(200)->getContent());
+        $this->assertStringContainsString('one-child-values', $html);
+        $this->assertStringContainsString(esc_html(strval($child->getValue('index_text'))), $html);
+        $this->assertStringNotContainsString('one-child-empty', $html);
+
+        // off: the list as before
+        $this->setOneChild(false);
+        $this->assertStringNotContainsString('one-child-values', strval($this->get($url)->assertStatus(200)->getContent()));
+    }
+
+    /** The form of the parent with a 1:n block of the child (1: a table, 0: blocks), available. */
+    protected function prepareChildBlock(int $style): void
+    {
+        $form = $this->parent->getPriorityForm();
+        $block = CustomFormBlock::where('custom_form_id', $form->id)
+            ->where('form_block_type', FormBlockType::ONE_TO_MANY)
+            ->where('form_block_target_table_id', $this->child->id)
+            ->first();
+        if (!isset($block)) {
+            $block = CustomFormBlock::create([
+                'custom_form_id' => $form->id,
+                'form_block_view_name' => 'one-child-block',
+                'form_block_type' => FormBlockType::ONE_TO_MANY,
+                'form_block_target_table_id' => $this->child->id,
+                'available' => 1,
+            ]);
+            CustomFormColumn::create([
+                'custom_form_block_id' => $block->id,
+                'form_column_type' => FormColumnType::COLUMN,
+                'form_column_target_id' => CustomColumn::getEloquent('index_text', $this->child)->id,
+                'row_no' => 1,
+                'column_no' => 1,
+                'order' => 1,
+            ]);
+        }
+        $options = is_array($block->options) ? $block->options : [];
+        $options['hasmany_type'] = $style;
+        \DB::table('custom_form_blocks')->where('id', $block->id)->update(['options' => json_encode($options), 'available' => 1]);
+        System::clearRequestSession();
+        System::clearCache();
     }
 
     public function testTheSettingsPageHasTheSwitch(): void

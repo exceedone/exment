@@ -4491,6 +4491,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'parent_import_column_id' => 'Schlüsselspalte beim Import',
         'parent_export_column_id' => 'Schlüsselspalte beim Export',
         'one_child' => 'Ein Kind pro Elternteil (1:1)',
+        'one_child_empty' => 'Noch kein untergeordneter Datensatz.',
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Neben dieser Seite gibt es eine weitere Möglichkeit, Verknüpfungen zwischen Exment-Tabellen festzulegen.</span><br />Bitte lesen Sie vor der Registrierung unbedingt das <a href="%s" target="_blank">Handbuch</a> und treffen Sie die passende Wahl.',
             'parent_import_column_id' => 'Beim Datenimport können Sie benutzerdefinierte Spalten angeben, um die Daten der übergeordneten Tabelle einzugrenzen. Ohne Angabe wird die id verwendet. Einzelheiten finden Sie&nbsp;<a href="%s" target="_blank">hier<i class="fa fa-external-link"></i></a>.',
