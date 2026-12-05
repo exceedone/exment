@@ -119,7 +119,7 @@ class PluginMarketPageTest extends FeatureTestBase
 
         // an action that is not offered now: refused
         $this->post(admin_urls('plugin_market', static::UUID, 'install'), [], static::AJAX)->assertRedirect(admin_url('plugin_market'));
-        $this->assertSame('1.0.0', $this->installedVersion()); // @phpstan-ignore method.alreadyNarrowedType (read again after the refused post)
+        $this->assertSame('1.0.0', $this->installedVersion());
     }
 
     public function testNothingWhenTheServerTurnsOffTheUpload(): void
@@ -184,7 +184,11 @@ class PluginMarketPageTest extends FeatureTestBase
         $this->assertArrayNotHasKey($key, \Exceedone\Exment\Services\PluginDistribution\AdminNotices::pending());
     }
 
-    /** The version installed now (read again each time). */
+    /**
+     * The version installed now (read again each time).
+     *
+     * @phpstan-impure
+     */
     protected function installedVersion(): ?string
     {
         $plugin = BundledPlugins::installed(static::UUID);
