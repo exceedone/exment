@@ -922,6 +922,7 @@ class BackupRuns
      * it is told as not checked.
      *
      * @return array{run: BackupRun, checked: bool, completed: int, incomplete: int}|null
+     * @phpstan-impure (it reads the runs and their logs: not the same answer each time)
      */
     public static function lastBackupCheck(): ?array
     {
