@@ -916,6 +916,46 @@ class BackupRuns
         }
     }
 
+    /**
+     * The last backup that ended, and whether its database dumps were written to the end (ISS03003):
+     * the log of each dump says "dump_completed" (since 7.3.2). A backup before that has no such line:
+     * it is told as not checked. Each call reads the runs and their logs again (impure).
+     *
+     * @return array{run: BackupRun, checked: bool, completed: int, incomplete: int}|null
+     * @phpstan-impure
+     */
+    public static function lastBackupCheck(): ?array
+    {
+        // the table of the runs not there (a restore of an old backup, before exment:update): nothing to tell
+        if (!static::tableReady()) {
+            return null;
+        }
+        /** @var BackupRun|null $run */
+        $run = BackupRun::query()
+            ->where('kind', BackupRun::KIND_BACKUP)
+            ->whereIn('status', [BackupRun::STATUS_SUCCEEDED, BackupRun::STATUS_WARNING, BackupRun::STATUS_FAILED, BackupRun::STATUS_STALLED])
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->first();
+        if (is_null($run)) {
+            return null;
+        }
+        $completed = 0;
+        $incomplete = 0;
+        $path = static::logFullPath($run);
+        $handle = is_file($path) ? @fopen($path, 'rb') : false;
+        if ($handle !== false) {
+            while (($line = fgets($handle)) !== false) {
+                if (str_contains($line, '"dump_completed":true')) {
+                    $completed++;
+                } elseif (str_contains($line, '"dump_completed":false')) {
+                    $incomplete++;
+                }
+            }
+            fclose($handle);
+        }
+        return ['run' => $run, 'checked' => ($completed + $incomplete) > 0, 'completed' => $completed, 'incomplete' => $incomplete];
+    }
+
     public static function logRelativePath(BackupRun $run): string
     {
         return path_join(static::LOG_DIR, $run->uuid . '.log');

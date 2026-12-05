@@ -117,6 +117,11 @@ class BackupController extends AdminControllerBase
             ]
         ));
 
+        // the last backup, and whether its dumps were written to the end (ISS03003)
+        $content->row(view('exment::backup.last', [
+            'last' => BackupRuns::lastBackupCheck(),
+        ]));
+
         $content->row(view('exment::backup.history', [
             'runs' => $this->historyRows(),
             'keepRuns' => max(1, intval(config('exment.backup.keep_runs', 100))),
