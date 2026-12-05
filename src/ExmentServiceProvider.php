@@ -78,6 +78,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\MeiliReconcileCommand::class,
         \Exceedone\Exment\Console\MeiliSetupCommand::class,
         \Exceedone\Exment\Console\MeiliExtractTextCommand::class,
+        \Exceedone\Exment\Console\FileTextBackfillCommand::class,
         \Exceedone\Exment\Console\VersionCommand::class,
         \Exceedone\Exment\Console\InstallCommand::class,
         \Exceedone\Exment\Console\InstallStepCommand::class,
@@ -768,6 +769,19 @@ class ExmentServiceProvider extends ServiceProvider
                 ->withoutOverlapping()
                 ->runInBackground();
         }
+
+        // the text of the files attached before the search of the attachments on the database was
+        // turned on: a step every five minutes, only while it runs (ISS02836)
+        $schedule->command('exment:file-text-backfill')
+            ->everyFiveMinutes()
+            ->withoutOverlapping(10)
+            ->when(function () {
+                try {
+                    return \Exceedone\Exment\Services\Meili\FileTextBackfill::running();
+                } catch (\Throwable $e) {
+                    return false;
+                }
+            });
 
         // set cron event
         try {

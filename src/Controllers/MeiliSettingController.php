@@ -64,6 +64,42 @@ class MeiliSettingController extends SystemSettingPageControllerBase
         }
     }
 
+    /**
+     * [前からのファイルを読みこむ]: the files attached before the search of the attachments on the
+     * database was turned on, from the first one; a first step now, the rest by the schedule.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function fileTextBackfill(\Illuminate\Http\Request $request)
+    {
+        if (!\Exceedone\Exment\Services\Meili\FileTextDb::enabled()) {
+            admin_toastr(exmtrans('system.meili_file_text_backfill_off'), 'warning');
+            return redirect(admin_url($this->uri()));
+        }
+        \Exceedone\Exment\Services\Meili\FileTextBackfill::start();
+        $queued = \Exceedone\Exment\Services\Meili\FileTextBackfill::step();
+        admin_toastr(exmtrans('system.meili_file_text_backfill_started', ['count' => number_format($queued)]));
+        return redirect(admin_url($this->uri()));
+    }
+
+    /** The state of the reading of the files of before, and its button (the database search only). */
+    protected static function backfillHtml(): string
+    {
+        $progress = \Exceedone\Exment\Services\Meili\FileTextBackfill::progress();
+        $state = \Exceedone\Exment\Services\Meili\FileTextBackfill::state();
+        $line = exmtrans('system.meili_file_text_backfill_progress', ['kept' => number_format($progress['kept']), 'total' => number_format($progress['total'])]);
+        if ($state['running']) {
+            $line .= ' ' . exmtrans('system.meili_file_text_backfill_running');
+        }
+        $url = admin_url('meili_setting/file-text-backfill');
+        return '<div class="meili-file-text-backfill"><span class="text-muted"><i class="fa fa-info-circle"></i> ' . esc_html(exmtrans('system.meili_file_text_backfill_help')) . '</span><br>'
+            . '<span class="meili-file-text-backfill-progress">' . esc_html($line) . '</span> '
+            // a form of its own, made when pressed: a form inside the form of the settings is dropped by the browser
+            . '<button type="button" class="btn btn-default btn-sm meili-file-text-backfill-button" data-url="' . esc_html($url) . '" data-token="' . esc_html(csrf_token()) . '" data-confirm="' . esc_html(exmtrans('system.meili_file_text_backfill_confirm')) . '"'
+            . ' onclick="if (!confirm(this.dataset.confirm)) { return; } var f = document.createElement(\'form\'); f.method = \'POST\'; f.action = this.dataset.url; var t = document.createElement(\'input\'); t.type = \'hidden\'; t.name = \'_token\'; t.value = this.dataset.token; f.appendChild(t); document.body.appendChild(f); f.submit();">'
+            . esc_html(exmtrans('system.meili_file_text_backfill')) . '</button></div>';
+    }
+
     protected function setFields(WidgetForm $form): void
     {
         $form->text('meili_host', exmtrans('system.meili_host'))->help(exmtrans('system.help.meili_host'));
@@ -80,6 +116,10 @@ class MeiliSettingController extends SystemSettingPageControllerBase
         // and the others (no ngram parser), slow with much text (ISS02836)
         if (\Exceedone\Exment\Services\Meili\FileTextDb::mode() === 'like') {
             $form->descriptionHtml('<span class="text-muted meili-file-text-db-like"><i class="fa fa-info-circle"></i> ' . esc_html(exmtrans('system.meili_file_text_db_like')) . '</span>');
+        }
+        // the files attached before it was turned on: read by a button (or exment:file-text-backfill)
+        if (\Exceedone\Exment\Services\Meili\FileTextDb::searched()) {
+            $form->descriptionHtml(static::backfillHtml());
         }
         // PDF are read by pdftotext (poppler-utils): say so when the server has none
         if (\Exceedone\Exment\Services\FileServer\TextExtractor::pdftotextPath() === null) {

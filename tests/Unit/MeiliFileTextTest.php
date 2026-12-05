@@ -160,6 +160,68 @@ class MeiliFileTextTest extends UnitTestBase
         \Exceedone\Exment\Services\Meili\FileTextDb::reset();
     }
 
+    public function testTheFilesOfBeforeAreReadAFewAtATime(): void
+    {
+        if (!\Exceedone\Exment\Services\Meili\FileTextDb::tableReady()) {
+            $this->markTestSkipped('the table file_texts is not there (migrate)');
+        }
+        $backfill = \Exceedone\Exment\Services\Meili\FileTextBackfill::class;
+        $backfill::reset();
+        // off: nothing
+        Queue::fake();
+        $this->assertSame(0, $backfill::step());
+        Queue::assertNothingPushed();
+
+        $this->setFileText(true);
+        System::meili_global_search(false);
+        System::clearRequestSession();
+        Queue::fake();
+        [$record, $files] = $this->recordWithFiles(['a.txt' => 'a', 'b.txt' => 'b', 'c.txt' => 'c']);
+        // a file whose text is kept already is not read again
+        \DB::table('file_texts')->insert(['file_uuid' => strval($files[2]->uuid), 'parent_type' => self::TABLE, 'parent_id' => $record->id, 'file_key' => FileText::ATTACHMENTS, 'text' => 'kept', 'created_at' => now(), 'updated_at' => now()]);
+        $waiting = $backfill::filesQuery()->pluck('uuid')->map(fn ($uuid) => strval($uuid))->all();
+        $this->assertContains(strval($files[0]->uuid), $waiting);
+        $this->assertContains(strval($files[1]->uuid), $waiting);
+        $this->assertNotContains(strval($files[2]->uuid), $waiting);
+
+        // one at a time: each step goes on after the one before
+        $backfill::start();
+        $this->assertSame(1, $backfill::step(1));
+        $this->assertSame($waiting[0], $backfill::state()['cursor']);
+        $this->assertTrue($backfill::running());
+        $this->assertSame(1, $backfill::step(1));
+        $this->assertSame($waiting[1], $backfill::state()['cursor']);
+        Queue::assertPushed(ExtractMeiliFileTextJob::class, 2);
+
+        // to the end: every file waiting is queued once, then it stops
+        $guard = count($waiting) + 2;
+        while ($backfill::running() && $guard-- > 0) {
+            $backfill::step(50);
+        }
+        $this->assertFalse($backfill::running());
+        $this->assertNotNull($backfill::state()['finished_at']);
+        $this->assertSame(count($waiting), $backfill::state()['queued']);
+        foreach ([$files[0], $files[1]] as $file) {
+            Queue::assertPushed(ExtractMeiliFileTextJob::class, fn ($job) => $job->fileUuid === strval($file->uuid) && $job->tableName === self::TABLE && intval($job->valueId) === intval($record->id));
+        }
+        Queue::assertNotPushed(ExtractMeiliFileTextJob::class, fn ($job) => $job->fileUuid === strval($files[2]->uuid));
+        $progress = $backfill::progress();
+        $this->assertGreaterThanOrEqual(3, $progress['total']);
+        $this->assertGreaterThanOrEqual(1, $progress['kept']);
+
+        // the settings page: the button, and pressing it starts from the first file
+        $html = $this->get(admin_url('meili_setting'))->assertStatus(200)->getContent();
+        $this->assertStringContainsString('meili-file-text-backfill-button', strval($html));
+        Queue::fake();
+        $this->post(admin_url('meili_setting/file-text-backfill'))->assertRedirect(admin_url('meili_setting'));
+        Queue::assertPushed(ExtractMeiliFileTextJob::class, fn ($job) => $job->fileUuid === strval($files[0]->uuid));
+        // with the search of Meilisearch on, no button (the index reads the files of before)
+        System::meili_global_search(true);
+        System::clearRequestSession();
+        $this->assertStringNotContainsString('meili-file-text-backfill-button', strval($this->get(admin_url('meili_setting'))->getContent()));
+        $backfill::reset();
+    }
+
     public function testTheLimits(): void
     {
         $this->setFileText(true);
