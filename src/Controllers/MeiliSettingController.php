@@ -86,7 +86,7 @@ class MeiliSettingController extends SystemSettingPageControllerBase
      * The settings, and below them the reading of the files of before (the database search only):
      * a box of its own, as a form inside the form of the settings would be dropped.
      *
-     * @return \Encore\Admin\Layout\Content|\ExmentAdminCore\Admin\Layout\Content
+     * @return \ExmentAdminCore\Admin\Layout\Content
      */
     public function index(\Illuminate\Http\Request $request, \ExmentAdminCore\Admin\Layout\Content $content)
     {
