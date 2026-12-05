@@ -204,6 +204,107 @@ class AutomationTriggersTest extends FeatureTestBase
         $this->assertContains($record->fresh()->getValue('index_text'), ['first', 'second']);
     }
 
+    /**
+     * A flow of another trigger, kept and turned on.
+     *
+     * @param array<string, mixed> $trigger
+     * @param array<int, array<string, mixed>>|null $actions
+     */
+    protected function flowOf(array $trigger, ?array $actions = null, bool $enabled = true): AutomationFlow
+    {
+        $flow = new AutomationFlow(['enabled' => $enabled, 'created_user_id' => intval(TestDefine::TESTDATA_USER_LOGINID_ADMIN)]);
+        $errors = $flow->setFlow([
+            'name' => 'trigger ' . uniqid(),
+            'trigger' => $trigger,
+            'actions' => $actions ?? [['type' => 'update_value', 'target' => 'trigger', 'values' => ['index_text' => 'Marked by ${id}']]],
+        ]);
+        $this->assertSame([], $errors);
+        $flow->save();
+        return $flow;
+    }
+
+    public function testAStepOfAWorkflowRunsItsFlows(): void
+    {
+        $any = $this->flowOf(['type' => 'workflow', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL]);
+        $onlyStart = $this->flowOf(['type' => 'workflow', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'statuses' => ['start']],
+            [['type' => 'update_value', 'target' => 'trigger', 'values' => ['text' => 'back to start']]]);
+        $record = $this->create('workflow ' . uniqid());
+
+        Triggers::workflowMoved($record, 12345);
+        $this->assertSame('Marked by ' . $record->id, $record->fresh()->getValue('index_text'));
+        $this->assertCount(1, $this->runs($any));
+        $this->assertCount(0, $this->runs($onlyStart), 'not the status it names');
+
+        RunLimits::reset();
+        Triggers::workflowMoved($record, null);
+        $this->assertSame('back to start', $record->fresh()->getValue('text'));
+        $this->assertCount(1, $this->runs($onlyStart));
+
+        // the statuses are checked when the flow is kept
+        $this->assertContains('trigger.statuses', \Exceedone\Exment\Services\Automation\FlowDefinition::errors([
+            'name' => 'x', 'trigger' => ['type' => 'workflow', 'table' => 'a_table', 'statuses' => ['done!']],
+            'actions' => [['type' => 'update_value', 'values' => ['a' => 'b']]],
+        ]));
+    }
+
+    public function testASchedule(): void
+    {
+        config(['cache.default' => 'array']);
+        $count = fn () => CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->getValueModel()->query()->where('value->text', 'scheduled')->count();
+        $before = $count();
+        $flow = $this->flowOf(['type' => 'schedule', 'cron' => '0 9 * * *'],
+            [['type' => 'create_record', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'values' => ['text' => 'scheduled']]]);
+
+        // the job at 9:03 runs it, once; the next job (9:08) does not; nor does the one before 9:00
+        $this->assertCount(0, Triggers::scheduleDue(\Carbon\Carbon::parse('2027-03-01 08:58:00')));
+        $this->assertCount(1, Triggers::scheduleDue(\Carbon\Carbon::parse('2027-03-01 09:03:00')));
+        $this->assertCount(0, Triggers::scheduleDue(\Carbon\Carbon::parse('2027-03-01 09:03:30')), 'run again for the same time');
+        $this->assertCount(0, Triggers::scheduleDue(\Carbon\Carbon::parse('2027-03-01 09:08:00')));
+        $this->assertSame($before + 1, $count());
+        $runs = $this->runs($flow);
+        $this->assertCount(1, $runs);
+        $this->assertSame(['success', null], [$runs[0]->status, $runs[0]->trigger_table]);
+
+        // the next day
+        $this->assertCount(1, Triggers::scheduleDue(\Carbon\Carbon::parse('2027-03-02 09:00:00')));
+
+        // a schedule needs its cron; the command does nothing while the feature is off
+        $this->assertContains('trigger.cron', \Exceedone\Exment\Services\Automation\FlowDefinition::errors([
+            'name' => 'x', 'trigger' => ['type' => 'schedule', 'cron' => 'every day'],
+            'actions' => [['type' => 'create_record', 'table' => 'a_table', 'values' => ['a' => 'b']]],
+        ]));
+        $this->useFeature(false);
+        $this->artisan('exment:automation-schedule')->expectsOutput('The automations are not used.')->assertExitCode(0);
+    }
+
+    public function testAButtonOnTheDataPage(): void
+    {
+        $flow = $this->flowOf(['type' => 'button', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'label' => 'Mark it']);
+        $notUsed = $this->flowOf(['type' => 'button', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'label' => 'Not used'], null, false);
+        $otherTable = $this->flowOf(['type' => 'button', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT, 'label' => 'Other table']);
+        $record = $this->create('button ' . uniqid());
+
+        $this->get($record->getUrl())->assertOk()
+            ->assertSee('data-automation="' . $flow->id . '"', false)
+            ->assertSee('Mark it')
+            ->assertDontSee('Not used')
+            ->assertDontSee('Other table');
+
+        $url = fn ($flowId) => admin_urls('data', TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, $record->id, 'automation', $flowId);
+        $this->post($url($notUsed->id))->assertNotFound();
+        $this->post($url($otherTable->id))->assertNotFound();
+        $this->assertSame('before', $record->fresh()->getValue('index_text'));
+
+        $this->post($url($flow->id))->assertRedirect($record->getUrl());
+        $this->assertSame('Marked by ' . $record->id, $record->fresh()->getValue('index_text'));
+        $this->assertCount(1, $this->runs($flow));
+
+        // while the feature is off: no button, and pressing it is not found
+        $this->useFeature(false);
+        $this->get($record->getUrl())->assertOk()->assertDontSee('data-automation="' . $flow->id . '"', false);
+        $this->post($url($flow->id))->assertNotFound();
+    }
+
     public function testTheWebhookDestinations(): void
     {
         $this->assertSame('name', Destinations::put('has space', self::PUBLIC_URL, null));

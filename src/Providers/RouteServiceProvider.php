@@ -688,6 +688,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->post("data/{tableKey}/{id}/document_delivery/{issueId}", 'DocumentDeliveryController@send')->where('issueId', '[0-9]+')->middleware('throttle:30,1');
             $router->post("data/{tableKey}/{id}/document_delivery/{issueId}/{deliveryId}/revoke", 'DocumentDeliveryController@revoke')->where(['issueId' => '[0-9]+', 'deliveryId' => '[0-9]+']);
             $router->post("data/{tableKey}/{id}/operationClick", 'CustomValueController@operationClick');
+            // the button of an automation (ISS00165)
+            $router->post("data/{tableKey}/{id}/automation/{flowId}", 'AutomationButtonController@press')->where('flowId', '[0-9]+');
             $router->get("data/{tableKey}/{id}/actionModal", 'CustomValueController@actionModal');
             $router->post("data/{tableKey}/{id}/actionClick", 'CustomValueController@actionClick');
             $router->get("data/{tableKey}/{id}/notifyClick", 'CustomValueController@notifyClick');

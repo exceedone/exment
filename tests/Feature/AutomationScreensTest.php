@@ -177,7 +177,7 @@ class AutomationScreensTest extends FeatureTestBase
             ->assertSessionHas('automation_errors', [exmtrans('automation.error.name'), exmtrans('automation.error.actions')]);
 
         // an action of a schedule updating "the record of the trigger"
-        $this->save($name, $this->flow(['trigger' => ['type' => 'schedule']]))
+        $this->save($name, $this->flow(['trigger' => ['type' => 'schedule', 'cron' => '0 9 * * 1']]))
             ->assertSessionHas('automation_errors', [exmtrans('automation.error.action_prefix', ['n' => 1, 'message' => exmtrans('automation.error.target_schedule')])]);
 
         $this->assertNull($this->saved($name));

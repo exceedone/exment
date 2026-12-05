@@ -253,6 +253,8 @@ class DefaultShow extends ShowBase
                         $tools->append(new Tools\DocumentLayoutButton($this->custom_value, \Exceedone\Exment\Services\Document\DocumentIssues::buttonsOf($this->custom_value)));
                         // the export of the data sync: "Send to ..." (system administrators, while it is on)
                         $tools->append(new Tools\SyncExportButton($this->custom_value));
+                        // the buttons of the automations of the table (ISS00165)
+                        $tools->append(new Tools\AutomationButton($this->custom_value));
 
                         foreach ($copyButtons as $copyButton) {
                             $b = new Tools\CopyMenuButton($copyButton, $this->custom_table, $this->custom_value->id);

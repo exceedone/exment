@@ -132,6 +132,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\QueueHeartbeatCommand::class,
         \Exceedone\Exment\Console\TuningDataCommand::class,
         \Exceedone\Exment\Console\InsightsCommand::class,
+        \Exceedone\Exment\Console\AutomationScheduleCommand::class,
         \Exceedone\Exment\Console\DataKeyCommand::class,
         \Exceedone\Exment\Console\SyncCommand::class,
         \Exceedone\Exment\Console\EncryptColumnCommand::class,
@@ -820,6 +821,10 @@ class ExmentServiceProvider extends ServiceProvider
         $schedule->command('exment:db-maintenance scheduled')->hourlyAt(15)->withoutOverlapping(360);
         // the numbers of the page "Insights", after the counts of the data (ISS02964)
         $schedule->command('exment:insights')->dailyAt('04:50')->withoutOverlapping(120);
+        // the automations of trigger "schedule" whose time came (ISS00165), while the feature is used
+        $schedule->command('exment:automation-schedule')->everyFiveMinutes()->withoutOverlapping(10)->when(function () {
+            return \Exceedone\Exment\Services\Automation\Triggers::used();
+        });
         // the postal code data of Japan Post (updated by Japan Post at the end of a month): imported
         // again when it changed, while the feature is used with the data on the server
         $schedule->command('exment:postal-import --scheduled')->monthlyOn(3, '05:20')->withoutOverlapping(120)->when(function () {

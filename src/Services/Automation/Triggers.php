@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Services\Automation;
 
 use Exceedone\Exment\Model\AutomationFlow;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Services\Features;
 use Illuminate\Support\Facades\Schema;
 
@@ -34,6 +35,87 @@ class Triggers
                 && ($trigger['table'] ?? null) === $table
                 && in_array($event, (array) ($trigger['events'] ?? []), true);
         }, fn () => new RunContext($record, $event));
+    }
+
+    /**
+     * A step of a workflow moved a record on: the flows of trigger "workflow" on its table, and
+     * when the flow names statuses ("statuses": ids of workflow statuses, "start" for the first),
+     * only for those reached.
+     */
+    public static function workflowMoved(CustomValue $record, mixed $statusTo): void
+    {
+        $table = strval($record->custom_table->table_name ?? '');
+        if ($table === '') {
+            return;
+        }
+        $status = (is_null($statusTo) || $statusTo === Define::WORKFLOW_START_KEYNAME) ? 'start' : strval($statusTo);
+        static::runAll(function (array $trigger) use ($table, $status) {
+            if (($trigger['type'] ?? null) !== 'workflow' || ($trigger['table'] ?? null) !== $table) {
+                return false;
+            }
+            $statuses = array_map('strval', (array) ($trigger['statuses'] ?? []));
+            return count($statuses) === 0 || in_array($status, $statuses, true);
+        }, fn () => new RunContext($record->fresh() ?? $record, 'workflow'));
+    }
+
+    /**
+     * The flows of trigger "button" on the table of a record, for its page: only for a person who
+     * may change the record (the flow runs as its maker, but it is started on this record).
+     *
+     * @return \Illuminate\Support\Collection<int, AutomationFlow>
+     */
+    public static function buttonsFor(CustomValue $record)
+    {
+        $table = strval($record->custom_table->table_name ?? '');
+        if ($table === '' || $record->trashed() || $record->enableEdit(true) !== true) {
+            return collect();
+        }
+        return static::flows()->filter(function (AutomationFlow $flow) use ($table) {
+            $trigger = $flow->flow()['trigger'] ?? null;
+            return is_array($trigger) && ($trigger['type'] ?? null) === 'button' && ($trigger['table'] ?? null) === $table;
+        })->values();
+    }
+
+    /** The job of the schedules runs every this many minutes (ExmentServiceProvider). */
+    public const SCHEDULE_EVERY = 5;
+
+    /**
+     * The flows of trigger "schedule" whose cron fell due since the job before (within
+     * SCHEDULE_EVERY minutes, and not run for that time yet): each runs once, with no record.
+     *
+     * @return array<int, array<string, mixed>> the results
+     */
+    public static function scheduleDue(?\Carbon\Carbon $now = null): array
+    {
+        $now = ($now ?? \Carbon\Carbon::now())->copy()->second(0);
+        $since = $now->copy()->subMinutes(static::SCHEDULE_EVERY);
+        $results = [];
+        foreach (static::flows() as $flow) {
+            $trigger = $flow->flow()['trigger'] ?? null;
+            if (!is_array($trigger) || ($trigger['type'] ?? null) !== 'schedule' || !is_string($trigger['cron'] ?? null)) {
+                continue;
+            }
+            try {
+                $due = (new \Cron\CronExpression($trigger['cron']))->getPreviousRunDate($now->toDateTime(), 0, true);
+            } catch (\Throwable $ex) {
+                continue;
+            }
+            $dueAt = \Carbon\Carbon::instance($due);
+            if ($dueAt->lte($since)) {
+                continue;
+            }
+            // once for that time, even when the job runs again (a retry, two servers)
+            $key = 'exment_automation_schedule_' . $flow->id . '_' . $dueAt->format('YmdHi');
+            if (!\Cache::add($key, true, now()->addDay())) {
+                continue;
+            }
+            try {
+                $results[] = Automations::run($flow, new RunContext(null, 'schedule'), Destinations::all());
+            } catch (\Throwable $ex) {
+                \Log::warning('[Exment] automation ' . $flow->key() . ': ' . $ex->getMessage());
+            }
+        }
+        return $results;
     }
 
     /**

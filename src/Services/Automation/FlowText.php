@@ -27,7 +27,9 @@ class FlowText
         $trigger = is_array($flow['trigger'] ?? null) ? $flow['trigger'] : [];
         $type = strval($trigger['type'] ?? '');
         if (in_array($type, FlowDefinition::TRIGGERS, true)) {
-            $detail = $type === 'schedule' ? '' : static::tableName(strval($trigger['table'] ?? ''));
+            $detail = $type === 'schedule'
+                ? (is_string($trigger['cron'] ?? null) ? \Exceedone\Exment\Services\ScheduledJobs\CronWords::describe($trigger['cron']) : '')
+                : static::tableName(strval($trigger['table'] ?? ''));
             if ($type === 'record_saved' && is_array($trigger['events'] ?? null)) {
                 $events = array_map(fn ($e) => exmtrans('automation.event.' . $e), array_values(array_intersect(FlowDefinition::EVENTS, $trigger['events'])));
                 $detail .= count($events) > 0 ? ' (' . implode(' / ', $events) . ')' : '';
