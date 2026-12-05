@@ -90,6 +90,14 @@ class DocumentLayoutsTest extends FeatureTestBase
 
     public function testTheFeatureIsOffAtFirst(): void
     {
+        // "at first": no row of the feature saved (the database of the machine may have one;
+        // the transaction of the test puts it back)
+        $settings = \Exceedone\Exment\Services\Features::settings();
+        unset($settings[DocumentLayouts::FEATURE]);
+        \Exceedone\Exment\Model\System::features($settings);
+        \Exceedone\Exment\Model\System::clearCache();
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        \Exceedone\Exment\Services\Features::reset();
         $this->assertArrayHasKey(DocumentLayouts::FEATURE, Features::core());
         $this->assertFalse(Features::enabled(DocumentLayouts::FEATURE));
         $this->assertFalse(DocumentLayouts::enabled());

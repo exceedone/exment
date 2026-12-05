@@ -147,6 +147,11 @@ class DataMaintenanceAttachmentsTest extends FeatureTestBase
 
     public function testThePageIsNotFoundWhileTheFeatureIsOff(): void
     {
+        // off here, whatever the database of the machine has (the transaction of the test puts it back)
+        \Exceedone\Exment\Services\Features::save([\Exceedone\Exment\Services\Features::DATA_MAINTENANCE => ['enabled' => false, 'role_groups' => null]]);
+        \Exceedone\Exment\Model\System::clearCache();
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        \Exceedone\Exment\Services\Features::reset();
         $this->get(admin_urls('data_maintenance', static::TABLE))->assertNotFound();
     }
 
