@@ -1321,6 +1321,13 @@ return [
     ],
 
     'dashboard' => [
+        'guideline' => [
+            'intro' => 'Exmentは、かんたん、おやすいOSSシステムです。',
+            'intro_more' => '現在、随時機能追加中です！',
+            'official_site' => '公式サイト',
+            'document' => 'Document',
+            'here' => 'こちら',
+        ],
         'header' => 'ダッシュボード',
         'dashboard_name' => 'ダッシュボード名(英数字)',
         'dashboard_view_name' => 'ダッシュボード表示名',
@@ -1464,6 +1471,16 @@ return [
     ],
 
     'plugin' => [
+        'database_ex' => [
+            'header' => '外部データベースの情報',
+            'driver' => 'データベースの種類',
+            'host' => 'ホスト名',
+            'port' => 'ポート番号',
+            'database' => 'データベース名',
+            'user' => 'ユーザー名',
+            'password' => 'パスワード',
+            'table' => '対象テーブル',
+        ],
         'header' => 'プラグイン管理',
         'description' => 'インストールされているプラグインの管理や、新規にプラグインをアップロードすることができます。',
         'upload_header' => 'プラグインアップロード',
@@ -1875,6 +1892,7 @@ return [
     ],
 
     'login' => [
+        'ldap_schema' => 'スキーマ',
         'email_or_usercode' => 'メールアドレスorユーザーコード',
         'forget_password' => 'パスワードを忘れた',
         'password_reset' => 'パスワードリセット',
@@ -5094,6 +5112,16 @@ IPアドレス: :ip
         'help' => 'AI を通した操作です（Exment の MCP サーバー、または AI アシスタント）。ユーザーと権限は、キーやログインのものです。',
     ],
     'operation_log' => [
+        'schedule_weekdays' => [
+            'mon' => '月曜日',
+            'tue' => '火曜日',
+            'wed' => '水曜日',
+            'thu' => '木曜日',
+            'fri' => '金曜日',
+            'sat' => '土曜日',
+            'sun' => '日曜日',
+        ],
+        'schedule_month' => ':month月',
         'description' => '操作ログを一覧表示します。',
         'user_id' => 'ユーザーID',
         'user_name' => 'ユーザー名',
@@ -5331,6 +5359,24 @@ IPアドレス: :ip
     ],
 
     'line' => [
+        'tables' => [
+            'flex_template' => 'LINE Flexテンプレート',
+            'flex_key' => 'Flexキー',
+            'template_name' => 'テンプレート名',
+            'title' => 'タイトル',
+            'body_items' => '本文項目',
+            'description' => '説明',
+            'send_log' => 'LINE送信履歴',
+            'line_user_id' => 'LINEユーザーID',
+            'message_type' => 'メッセージ種別',
+            'flex_template_column' => '送信Flexテンプレート',
+            'subject' => '件名',
+            'body' => '本文',
+            'user' => '送信対象ユーザー',
+            'send_datetime' => '送信日時',
+            'status' => '送信結果',
+            'error_message' => 'エラー内容',
+        ],
         'link_menu_title'     => 'LINE連携',
         'link_linked'         => 'LINE連携済み',
         'link_unlink'         => '連携解除',
@@ -5412,7 +5458,7 @@ IPアドレス: :ip
         'message_close_succeeded' => '安否確認を締め切りました。',
         'message_title_required' => 'タイトルを入力してください。',
         'message_send_in_progress' => '送信処理中です。しばらく待ってから画面を更新してください。',
-        'message_not_installed' => '安否確認のテーブルがインストールされていないか、不足しています。「php artisan migrate」を実行し、それでも表示される場合は「php artisan exment:patchdata line_safety_check」を実行してください。',
+        'message_not_installed' => '安否確認のテーブルがインストールされていないか、不足しています。「php artisan exment:update」を実行し、それでも表示される場合は「php artisan exment:patchdata line_safety_check」を実行してください。',
         'answer_intro' => '現在の状況を選択して送信してください。',
         'answer_current' => '現在の回答',
         'answer_comment_label' => '追加回答（任意）',
@@ -6678,7 +6724,7 @@ IPアドレス: :ip
     'insights' => [
         'header' => 'インサイト',
         'description' => 'ログから見る、サイトの利用状況と状態',
-        'no_table' => 'インサイトの表がまだありません。php artisan migrate を実行してください。',
+        'no_table' => 'インサイトの表がまだありません。php artisan exment:update を実行してください。',
         'last_days' => '直近 %s 日',
         'from' => '開始日',
         'to' => '終了日',
