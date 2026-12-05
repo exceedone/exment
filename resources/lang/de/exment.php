@@ -3,6 +3,7 @@
 return [
     'label' => 'Deutsch',
     'common' => [
+        'toggle_dropdown' => 'Menü öffnen',
         'notice_admin_only' => 'Nur Systemadministratoren sehen diesen Hinweis (andere Benutzer nicht).',
         'home' => 'HOME',
         'success' => 'Erfolg',
@@ -5041,6 +5042,9 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'create_update_data' => 'Daten erstellen/aktualisieren/teilen/kommentieren',
             'button' => 'Schaltfläche',
             'workflow' => 'Workflow-Ausführung',
+            'public_form_complete_user' => 'Öffentliches Formular: abgeschlossen (an die ausfüllende Person)',
+            'public_form_complete_admin' => 'Öffentliches Formular: abgeschlossen (an Administratoren)',
+            'public_form_error' => 'Öffentliches Formular: Fehler (an Administratoren)',
         ],
         'notify_beforeafter_options' => [
             'before' => 'Vor',

@@ -3,6 +3,7 @@
 return [
     'label' => '日本語',
     'common' => [
+        'toggle_dropdown' => 'メニューを開く',
         'notice_admin_only' => 'このお知らせは、システム管理者にのみ表示されています（他のユーザーには表示されません）。',
         'home' => 'HOME',
         'success' => '成功',
@@ -5077,6 +5078,9 @@ IPアドレス: :ip
             'create_update_data' => 'データ新規作成・更新・共有・コメント',
             'button' => 'ボタン',
             'workflow' => 'ワークフロー実行',
+            'public_form_complete_user' => '公開フォーム：完了通知（入力した人）',
+            'public_form_complete_admin' => '公開フォーム：完了通知（管理者）',
+            'public_form_error' => '公開フォーム：エラー通知（管理者）',
         ],
         'notify_beforeafter_options' => [
             'before' => '前',

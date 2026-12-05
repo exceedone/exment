@@ -3,6 +3,7 @@
 return [
     'label' => '한국어',
     'common' => [
+        'toggle_dropdown' => '메뉴 열기',
         'notice_admin_only' => '이 공지는 시스템 관리자에게만 표시됩니다(다른 사용자에게는 표시되지 않습니다).',
         'home' => 'HOME',
         'success' => '성공',
@@ -5041,6 +5042,9 @@ IP 주소: :ip
             'create_update_data' => '데이터 생성/업데이트',
             'button' => '버튼',
             'workflow' => '워크플로',
+            'public_form_complete_user' => '공개 폼: 완료 알림 (입력한 사람)',
+            'public_form_complete_admin' => '공개 폼: 완료 알림 (관리자)',
+            'public_form_error' => '공개 폼: 오류 알림 (관리자)',
         ],
         'notify_beforeafter_options' => [
             'before' => '전',
