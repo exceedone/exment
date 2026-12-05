@@ -76,7 +76,7 @@ class Template
     }
 
     /** A value as text (a list joined with commas, a record by its id). */
-    protected static function text($value): string
+    protected static function text(mixed $value): string
     {
         if ($value instanceof CustomValue) {
             return strval($value->id);

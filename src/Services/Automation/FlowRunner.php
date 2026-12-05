@@ -32,7 +32,7 @@ class FlowRunner
      * @param array<string, array{url: string, secret?: string|null}> $destinations the webhook destinations of the site
      * @return array{status: string, reason: string, dry_run: bool, actions: array<int, array<string, mixed>>, left_out: array<int, string>}
      */
-    public static function run(array $flow, string $flowKey, $creatorId, RunContext $context, array $destinations = [], bool $dryRun = false): array
+    public static function run(array $flow, string $flowKey, int|string|null $creatorId, RunContext $context, array $destinations = [], bool $dryRun = false): array
     {
         $result = ['status' => 'success', 'reason' => '', 'dry_run' => $dryRun, 'actions' => [], 'left_out' => []];
         if (count(FlowDefinition::errors($flow)) > 0) {
@@ -94,7 +94,7 @@ class FlowRunner
      * The person a flow runs as, or null with the reason: creator_missing, creator_disabled,
      * creator_not_admin.
      */
-    public static function creator($creatorId, ?string &$reason = null): ?LoginUser
+    public static function creator(int|string|null $creatorId, ?string &$reason = null): ?LoginUser
     {
         $login = is_numeric($creatorId) ? LoginUser::find(intval($creatorId)) : null;
         if ($login === null || $login->base_user === null) {
@@ -138,7 +138,10 @@ class FlowRunner
         return ['status' => 'failed', 'error' => 'type'];
     }
 
-    /** @param array<string, mixed> $action */
+    /**
+     * @param array<string, mixed> $action
+     * @return array<string, mixed>
+     */
     protected static function updateValue(array $action, RunContext $context, bool $dryRun): array
     {
         if ($context->record === null) {
@@ -167,7 +170,10 @@ class FlowRunner
         return ['status' => 'done', 'gives' => $gives];
     }
 
-    /** @param array<string, mixed> $action */
+    /**
+     * @param array<string, mixed> $action
+     * @return array<string, mixed>
+     */
     protected static function createRecord(array $action, RunContext $context, bool $dryRun): array
     {
         $table = CustomTable::getEloquent(strval($action['table']));

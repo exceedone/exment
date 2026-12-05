@@ -151,7 +151,7 @@ class FlowDefinition
     }
 
     /** A table or column name, or a key of a body: letters, digits and _ (no path, no space). */
-    public static function isName($value): bool
+    public static function isName(mixed $value): bool
     {
         return is_string($value) && preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,99}$/', $value) === 1;
     }

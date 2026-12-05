@@ -43,7 +43,7 @@ class WebhookSender
     }
 
     /**
-     * @param array<string, array{url: string, secret?: string|null}> $destinations the list of the site
+     * @param array<string, mixed> $destinations the list of the site: name => ['url' => ..., 'secret' => ...]
      * @param array<string, string> $body
      * @return array{ok: bool, status: int, error: string}
      */
