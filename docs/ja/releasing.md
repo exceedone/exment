@@ -61,7 +61,7 @@ Pull Request の出し方は [CONTRIBUTING.ja.md](../../CONTRIBUTING.ja.md) を�
 1. **最後のテスト**：`develop/<版>` の最新のコミットで CI が通り、試しの環境で主な画面が動く。
 2. **リリースの Pull Request**：`develop/<版>` → `master`。リポジトリの持ち主が承認してマージする。
 3. **タグと GitHub のリリース**：マージしたコミットに `vX.Y.Z` のタグを付け、英語と日本語のリリースノートで GitHub のリリースを公開する。試しの版は `vX.Y.Z-rcN` を付けて、プレリリースで公開する。
-4. **exment.net のダウンロード**：決まった時間に動く処理が、zip（いちばん低い PHP の 8.2 用）と `exment.json`（版・大きさ・sha256）を作る。zip とダウンロードのページが新しい版になったか確かめる。
+4. **exment.net のダウンロード**：決まった時間に動く処理が、zip（いちばん低い PHP の 8.3 用）と `exment.json`（版・大きさ・sha256）を作る。zip とダウンロードのページが新しい版になったか確かめる。
 5. **What's new とお知らせ**：exment.net の What's new に版を足す。Exment のダッシュボードのお知らせは `https://exment.net/api/posts.json` を読むので、そこにも新しい版が出ているか確かめる。
 6. **マニュアル**：[exment-manual](https://github.com/exceedone/exment-manual) にリリースノートをマージして、マニュアルを公開する。マージしただけでは公開されない。
 7. **デモ**：デモのサイトを新しい版にする。

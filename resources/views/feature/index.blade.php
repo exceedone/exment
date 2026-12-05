@@ -13,6 +13,27 @@
 .exm-feature .exm-feature-child td:first-child { padding-left: 28px; }
 .exm-feature .exm-feature-muted { opacity: .5; }
 .exm-feature .help-block { margin: 2px 0 0; }
+/* the rows kept low: the text of a feature in two lines (a click shows it all), the manual by the name */
+.exm-feature .exm-feature-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.exm-feature .exm-feature-desc.exm-feature-open { display: block; -webkit-line-clamp: unset; }
+.exm-feature .exm-feature-manual { font-size: .85em; margin-left: 6px; white-space: nowrap; }
+.exm-feature .exm-feature-who { max-width: 260px; }
+.exm-feature th .exm-feature-help { font-weight: normal; }
+/* the search and the filter above the tables */
+.exm-feature .exm-feature-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.exm-feature .exm-feature-tools input[type=search] { max-width: 280px; }
+.exm-feature .exm-feature-tools .exm-feature-shown { opacity: .7; font-size: .9em; }
+.exm-feature .exm-feature-tools .exm-feature-top-save { margin-left: auto; }
+.exm-feature tr[hidden] { display: none !important; }
+/* the categories as tabs of one form: the settings of every tab are saved together */
+.exm-feature .exm-feature-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid rgba(0, 0, 0, .125); margin: 0 0 12px; padding: 0; list-style: none; }
+.exm-feature .exm-feature-tabs button { font: inherit; background: transparent; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; padding: 8px 14px; margin-bottom: -1px; cursor: pointer; color: inherit; opacity: .75; }
+.exm-feature .exm-feature-tabs button[aria-selected="true"] { opacity: 1; font-weight: 600; background: var(--exm-ui-bg, #fff); border-color: rgba(0, 0, 0, .125); }
+.exm-feature .exm-feature-tabs button:focus-visible { outline: 2px solid var(--exm-ui-accent, #3c8dbc); outline-offset: 2px; }
+.exm-feature .exm-feature-tab-count { font-size: .8em; opacity: .7; margin-left: 4px; }
+/* a tab with a change not saved yet */
+.exm-feature .exm-feature-tab-changed::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #c77700; margin-left: 6px; vertical-align: middle; }
+.exm-feature [data-feature-pane][hidden] { display: none; }
 /* the save button stays in sight on a long page (as at the bottom of a form) */
 .exm-feature .exm-feature-save { position: sticky; bottom: 0; z-index: 5; margin-bottom: 0; }
 .exm-feature .exm-feature-save .box-footer { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
@@ -41,36 +62,69 @@
 <form method="post" action="{{ $action }}" class="exm-feature" id="exm-feature-form">
     {{ csrf_field() }}
     <div class="callout callout-info">
-        <p>{{ exmtrans('feature.help') }}</p>
+        <p>{{ exmtrans('feature.help') }} <a href="{{ getManualUrl('feature') }}" target="_blank" rel="noopener">{{ exmtrans('feature.manual_link') }} <i class="fa fa-external-link"></i></a></p>
         <p>{{ exmtrans('feature.other_settings') }} <a href="{{ $system_url }}">{{ exmtrans('feature.system_link') }}</a></p>
     </div>
     @if ($read_only)
         <div class="alert alert-warning">{{ exmtrans('feature.read_only') }}</div>
-    @else
-        {{-- a save button at the top too: the page is long, and the one at the bottom may not stay in sight --}}
-        <div class="text-right" style="margin-bottom:10px">
-            <span class="exm-feature-changes" aria-live="polite" hidden></span>
-            <button type="submit" class="btn btn-primary">{{ exmtrans('common.save') }}</button>
-        </div>
     @endif
-
-    <div class="box card">
-        <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('feature.core_header') }}</h3></div>
-        <div class="box-body table-responsive">
-            <table class="table table-condensed">
-                <thead><tr>
-                    <th>{{ exmtrans('feature.name') }}</th><th class="exm-feature-col" style="width:130px">{{ exmtrans('feature.status') }}</th>
-                    <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}</th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
-                </tr></thead>
-                <tbody>
-                    @foreach ($features as $f)
-                        @include('exment::feature._row', ['f' => $f, 'role_groups' => $role_groups, 'menu_url' => $menu_url, 'child' => false, 'muted' => false])
-                    @endforeach
-                </tbody>
-            </table>
+    {{-- the page grew with the features: find one by its name, or show only those used, not used or new --}}
+    <div class="exm-feature-tools">
+        <input type="search" class="form-control input-sm" data-feature-search placeholder="{{ exmtrans('feature.search') }}" aria-label="{{ exmtrans('feature.search') }}">
+        <div class="btn-group btn-group-sm" role="group" aria-label="{{ exmtrans('feature.filter') }}">
+            @foreach (['all', 'on', 'off', 'new'] as $filter)
+                <button type="button" class="btn btn-default {{ $filter === 'all' ? 'active' : '' }}" data-feature-filter="{{ $filter }}" aria-pressed="{{ $filter === 'all' ? 'true' : 'false' }}">{{ exmtrans('feature.filter_' . $filter) }}</button>
+            @endforeach
         </div>
+        <span class="exm-feature-shown" data-feature-shown aria-live="polite"></span>
+        @if (!$read_only)
+            {{-- a save button at the top too: the page is long, and the one at the bottom may not stay in sight --}}
+            <span class="exm-feature-top-save">
+                <span class="exm-feature-changes" aria-live="polite" hidden></span>
+                <button type="submit" class="btn btn-primary">{{ exmtrans('common.save') }}</button>
+            </span>
+        @endif
     </div>
 
+    {{-- the categories (Features::CATEGORIES) as tabs; a category with no feature has no tab (the plugins always) --}}
+    @php
+        $exmFeatureTabs = [];
+        foreach ($categories as $exmCategory => $exmRows) {
+            if (count($exmRows) > 0) {
+                $exmFeatureTabs[$exmCategory] = count($exmRows);
+            }
+        }
+        $exmFeatureTabs[\Exceedone\Exment\Services\Features::CATEGORY_PLUGIN] = count($plugins);
+    @endphp
+    <div class="exm-feature-tabs" role="tablist" aria-label="{{ exmtrans('feature.categories_label') }}">
+        @foreach ($exmFeatureTabs as $exmCategory => $exmCount)
+            <button type="button" role="tab" id="exm-feature-tab-{{ $exmCategory }}" aria-controls="exm-feature-pane-{{ $exmCategory }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" data-feature-tab="{{ $exmCategory }}">{{ exmtrans('feature.categories.' . $exmCategory) }}<span class="exm-feature-tab-count">{{ $exmCount }}</span></button>
+        @endforeach
+    </div>
+
+    @foreach ($categories as $exmCategory => $exmRows)
+        @if (count($exmRows) > 0)
+        <div class="box card" role="tabpanel" id="exm-feature-pane-{{ $exmCategory }}" aria-labelledby="exm-feature-tab-{{ $exmCategory }}" data-feature-pane="{{ $exmCategory }}" @if (array_key_first($exmFeatureTabs) !== $exmCategory) hidden @endif>
+            <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('feature.categories.' . $exmCategory) }}</h3></div>
+            <div class="box-body table-responsive">
+                <p class="help-block">{{ exmtrans('feature.categories_help.' . $exmCategory) }} {{ exmtrans('feature.categories_note') }}</p>
+                <table class="table table-condensed">
+                    <thead><tr>
+                        <th>{{ exmtrans('feature.name') }}</th><th class="exm-feature-col" style="width:130px">{{ exmtrans('feature.status') }}</th>
+                        <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_admin_help') }}</div></th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach ($exmRows as $f)
+                            @include('exment::feature._row', ['f' => $f, 'role_groups' => $role_groups, 'menu_url' => $menu_url, 'child' => false, 'muted' => false])
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        @endif
+    @endforeach
+
+    <div role="tabpanel" id="exm-feature-pane-plugin" aria-labelledby="exm-feature-tab-plugin" data-feature-pane="plugin" @if (array_key_first($exmFeatureTabs) !== 'plugin') hidden @endif>
     @include('exment::feature._bundled')
 
     <div class="box card">
@@ -80,11 +134,11 @@
             <table class="table table-condensed">
                 <thead><tr>
                     <th>{{ exmtrans('feature.name') }}</th><th class="exm-feature-col" style="width:130px">{{ exmtrans('feature.status') }}</th>
-                    <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}</th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
+                    <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_child_help') }}</div></th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
                 </tr></thead>
                 <tbody>
                     @forelse ($plugins as $p)
-                        <tr class="{{ $p['enabled'] ? '' : 'exm-feature-muted' }}">
+                        <tr class="{{ $p['enabled'] ? '' : 'exm-feature-muted' }}" data-feature-plugin data-feature-text="{{ mb_strtolower($p['label'] . ' ' . $p['name']) }}">
                             <td><strong>{{ $p['label'] }}</strong> <span class="exm-feature-help">{{ $p['name'] }} {{ $p['version'] }}</span>
                                 <input type="hidden" name="plugins[{{ $p['name'] }}][present]" value="1">
                                 <input type="hidden" name="plugins[{{ $p['name'] }}][shown]" value="{{ json_encode($p['role_groups']) }}"></td>
@@ -101,7 +155,6 @@
                                             <span class="exm-feature-help">{{ exmtrans('feature.no_role_groups') }}</span>
                                         @endforelse
                                     </div>
-                                    <p class="exm-feature-help">{{ exmtrans('feature.who_admin_help') }}</p>
                                 @endif
                             </td>
                             <td data-label="{{ exmtrans('feature.menu') }}"><label style="font-weight:normal"><input type="checkbox" name="plugins[{{ $p['name'] }}][menu]" value="1" @checked($p['menu'])> {{ exmtrans('feature.show') }}</label></td>
@@ -115,6 +168,7 @@
                 </tbody>
             </table>
         </div>
+    </div>
     </div>
 
     @if (!$read_only)
@@ -161,6 +215,8 @@
         form.querySelectorAll('tbody > tr').forEach(function (row) {
             var changed = Array.prototype.some.call(row.querySelectorAll('input[type=checkbox], input[type=radio]'), function (el) {
                 return el.checked !== el.defaultChecked;
+            }) || Array.prototype.some.call(row.querySelectorAll('select'), function (el) {
+                return Array.prototype.some.call(el.options, function (o) { return o.selected !== o.defaultSelected; });
             });
             row.classList.toggle('exm-feature-changed', changed);
             if (changed) { count++; }
@@ -186,7 +242,123 @@
             showFloat();
         }).observe(bar);
     }
+    // the tabs: one shown; the one chosen is kept for this browser (the page comes back after a save)
+    var tabs = form.querySelectorAll('[data-feature-tab]');
+    var tabKey = 'exment.feature.tab';
+    function showTab(name, focus) {
+        var found = false;
+        tabs.forEach(function (tab) {
+            var on = tab.getAttribute('data-feature-tab') === name;
+            found = found || on;
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+            tab.tabIndex = on ? 0 : -1;
+            if (on && focus) { tab.focus(); }
+        });
+        if (!found) { return false; }
+        form.querySelectorAll('[data-feature-pane]').forEach(function (pane) {
+            pane.hidden = pane.getAttribute('data-feature-pane') !== name;
+        });
+        try { sessionStorage.setItem(tabKey, name); } catch (e) {}
+        return true;
+    }
+    tabs.forEach(function (tab, i) {
+        tab.addEventListener('click', function () { showTab(tab.getAttribute('data-feature-tab'), false); });
+        tab.addEventListener('keydown', function (e) {
+            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') { return; }
+            e.preventDefault();
+            var next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+            showTab(next.getAttribute('data-feature-tab'), true);
+        });
+    });
+    (function () {
+        var wanted = (location.hash || '').replace('#', '');
+        if (wanted && showTab(wanted, false)) { return; }
+        try { wanted = sessionStorage.getItem(tabKey); } catch (e) { wanted = null; }
+        if (wanted) { showTab(wanted, false); } else if (tabs.length > 0) { showTab(tabs[0].getAttribute('data-feature-tab'), false); }
+    })();
+    // a tab with a change not saved yet gets a dot
+    function markTabs() {
+        tabs.forEach(function (tab) {
+            var pane = form.querySelector('[data-feature-pane="' + tab.getAttribute('data-feature-tab') + '"]');
+            tab.classList.toggle('exm-feature-tab-changed', !!(pane && pane.querySelector('tr.exm-feature-changed')));
+        });
+    }
+    form.addEventListener('change', function () { setTimeout(markTabs, 0); });
+    if (window.jQuery) { window.jQuery(form).on('switchChange.bootstrapSwitch', function () { setTimeout(markTabs, 10); }); }
     form.addEventListener('change', showChanges);
+
+    // the text of a feature: a click shows all of it (it is cut at two lines)
+    form.addEventListener('click', function (e) {
+        var desc = e.target.closest('[data-feature-desc]');
+        if (desc) { desc.classList.toggle('exm-feature-open'); }
+    });
+
+    // the search and the filter: rows that do not match are hidden (still in the form: what is sent
+    // does not change). A plugin's row stays while one of its features is shown.
+    var search = form.querySelector('[data-feature-search]');
+    var shownText = @json(exmtrans('feature.shown'));
+    var filter = 'all';
+    function used(row) {
+        var sw = row.querySelector('[data-feature-switch]');
+        return sw ? sw.checked : row.hasAttribute('data-feature-locked');
+    }
+    function applyFilter() {
+        var words = (search ? search.value : '').toLowerCase().split(/\s+/).filter(function (w) { return w !== ''; });
+        var total = 0, shown = 0;
+        form.querySelectorAll('tbody').forEach(function (body) {
+            var plugin = null, pluginMatch = false, pluginShown = false;
+            function closePlugin() { if (plugin) { plugin.hidden = !(pluginShown || (pluginMatch && filter === 'all')); } }
+            Array.prototype.forEach.call(body.children, function (row) {
+                if (row.hasAttribute('data-feature-plugin')) {
+                    closePlugin();
+                    plugin = row;
+                    pluginShown = false;
+                    var t = row.getAttribute('data-feature-text') || '';
+                    pluginMatch = words.every(function (w) { return t.indexOf(w) >= 0; });
+                    return;
+                }
+                if (!row.hasAttribute('data-feature-row')) { return; }
+                total++;
+                var text = row.getAttribute('data-feature-text') || '';
+                var ok = words.every(function (w) { return text.indexOf(w) >= 0; })
+                    || (row.classList.contains('exm-feature-child') && pluginMatch);
+                if (ok && filter === 'on') { ok = used(row); }
+                if (ok && filter === 'off') { ok = !used(row); }
+                if (ok && filter === 'new') { ok = row.hasAttribute('data-feature-new'); }
+                row.hidden = !ok;
+                if (ok) {
+                    shown++;
+                    if (row.classList.contains('exm-feature-child')) { pluginShown = true; }
+                }
+            });
+            closePlugin();
+        });
+        var label = form.querySelector('[data-feature-shown]');
+        if (label) {
+            label.textContent = (filter === 'all' && words.length === 0) ? '' : shownText.replace(':shown', String(shown)).replace(':total', String(total));
+        }
+        // a search or a filter looks in every tab; without them, the tab chosen only
+        var searching = filter !== 'all' || words.length > 0;
+        var current = form.querySelector('[data-feature-tab][aria-selected="true"]');
+        form.querySelectorAll('[data-feature-pane]').forEach(function (pane) {
+            pane.hidden = !searching && !!current && pane.getAttribute('data-feature-pane') !== current.getAttribute('data-feature-tab');
+        });
+    }
+    if (search) {
+        search.addEventListener('input', applyFilter);
+        // Enter in the search does not send the form
+        search.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); } });
+    }
+    form.querySelectorAll('[data-feature-filter]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            filter = button.getAttribute('data-feature-filter');
+            form.querySelectorAll('[data-feature-filter]').forEach(function (b) {
+                b.classList.toggle('active', b === button);
+                b.setAttribute('aria-pressed', b === button ? 'true' : 'false');
+            });
+            applyFilter();
+        });
+    });
     // the switches tell their change on their own (jQuery)
     if (window.jQuery) { window.jQuery(form).on('switchChange.bootstrapSwitch', function () { setTimeout(showChanges, 0); }); }
 
@@ -203,7 +375,9 @@
             if (el.defaultChecked && !el.checked) { stops.push(el.getAttribute('data-feature-stop')); }
         });
         form.querySelectorAll('[data-feature-all]').forEach(function (el) {
-            if (el.value === '0' && el.checked && !el.defaultChecked) { stops.push(el.getAttribute('data-feature-label') + ' / ' + @json(exmtrans('feature.who_groups'))); }
+            // everyone -> only the role groups chosen
+            var groupsOnly = el.querySelector('option[value="0"]');
+            if (el.value === '0' && groupsOnly && !groupsOnly.defaultSelected) { stops.push(el.getAttribute('data-feature-label') + ' / ' + @json(exmtrans('feature.who_groups'))); }
         });
         if (stops.length > 0 && !confirm(@json(exmtrans('feature.confirm_stop')) + '\n\n- ' + stops.join('\n- '))) {
             e.preventDefault();

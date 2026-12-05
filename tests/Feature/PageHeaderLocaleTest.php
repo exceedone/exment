@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Features;
@@ -52,9 +53,7 @@ class PageHeaderLocaleTest extends FeatureTestBase
         ];
     }
 
-    /**
-     * @dataProvider pages
-     */
+    #[DataProvider('pages')]
     public function testTheHeaderIsInTheLanguageOfTheUser(string $uri, string $key): void
     {
         $this->beGerman();
@@ -83,9 +82,7 @@ class PageHeaderLocaleTest extends FeatureTestBase
         ];
     }
 
-    /**
-     * @dataProvider tablePages
-     */
+    #[DataProvider('tablePages')]
     public function testTheHeaderOfATablePageIsInTheLanguageOfTheUser(string $uri, string $key, ?string $bodyKey): void
     {
         Features::save([Features::DATA_MAINTENANCE => ['enabled' => true]]);

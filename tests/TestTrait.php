@@ -302,7 +302,6 @@ trait TestTrait
     {
         // @phpstan-ignore-next-line
         $method = new \ReflectionMethod(get_class($obj), $methodName);
-        $method->setAccessible(true);
         return $method->invoke($obj, ...$args);
     }
 
@@ -316,7 +315,6 @@ trait TestTrait
     protected function callStaticProtectedMethod($className, $methodName, ...$args)
     {
         $method = new \ReflectionMethod($className, $methodName);
-        $method->setAccessible(true);
         return $method->invokeArgs(null, $args);
     }
 

@@ -58,7 +58,6 @@ class FileColumnProviderTraversalTest extends TestCase
     {
         $provider = new FileColumnProvider(['fileDirFullPath' => $this->baseDir]);
         $method = new ReflectionMethod(FileColumnProvider::class, 'getFileFullPath');
-        $method->setAccessible(true);
         return $method->invoke($provider, ['file_name' => $fileName]);
     }
 

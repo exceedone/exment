@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Exceptions;
 
+use Laravel\Passport\Exceptions\AuthenticationException as PassportAuthenticationException;
 use Laravel\Passport\Exceptions\OAuthServerException;
 use League\OAuth2\Server\Exception\OAuthServerException as LeagueOAuthServerException;
 use Throwable;
@@ -33,6 +34,12 @@ class Handler extends ExceptionHandler
      */
     public function report(Throwable $exception)
     {
+        // Passport 13 wraps the exception of league/oauth2-server in an HttpResponseException, which Laravel never
+        // reports: report the exception it wraps (as with Passport 12), so that OAuth errors are still logged
+        if ($exception instanceof OAuthServerException && $exception->getPrevious() instanceof LeagueOAuthServerException) {
+            $exception = $exception->getPrevious();
+        }
+
         // an OAuth request the client got wrong (invalid_scope, invalid_client, ...): a warning, without the stack trace
         $oauthError = static::oauthClientError($exception);
         if ($oauthError !== null) {
@@ -73,11 +80,17 @@ class Handler extends ExceptionHandler
      *
      * @param  \Illuminate\Http\Request  $request
      * @param Throwable $exception
-     * @return \Illuminate\Http\Response
+     * @return \Symfony\Component\HttpFoundation\Response
      * @throws Throwable
      */
     public function render($request, Throwable $exception)
     {
+        // the consent screen of OAuth asks the user to log in again (prompt=login): Passport has logged
+        // the user out, and its exception would send them to the route "login", which Exment does not have
+        if ($exception instanceof PassportAuthenticationException) {
+            return redirect()->guest(admin_url('auth/login'));
+        }
+
         /** @phpstan-ignore-next-line error() expects Exception, Throwable given */
         return \Exment::error($request, $exception, function ($request, $exception) {
             if ($exception instanceof OAuthServerException) {

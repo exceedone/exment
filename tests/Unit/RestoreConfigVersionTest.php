@@ -102,7 +102,6 @@ class RestoreConfigVersionTest extends UnitTestBase
     protected function canRestoreConfig(): bool
     {
         $reflection = new \ReflectionMethod(Restore::class, 'canRestoreConfig');
-        $reflection->setAccessible(true);
 
         return $reflection->invoke($this->restore);
     }

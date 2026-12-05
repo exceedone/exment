@@ -21,7 +21,6 @@ class CoreFixes3Test extends UnitTestBase
     {
         $rule = (new \ReflectionClass(PluginNamespaceRule::class))->newInstanceWithoutConstructor();
         $method = new \ReflectionMethod(PluginNamespaceRule::class, 'isEncodedPhpFile');
-        $method->setAccessible(true);
 
         $line = str_repeat('QUJDREVGR0g', 7) . "\n";
         $encoded = "<?php if(!extension_loaded('ionCube Loader')){die('loader');} ?>\n" . $line . $line . $line;

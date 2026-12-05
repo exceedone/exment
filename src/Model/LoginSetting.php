@@ -481,7 +481,8 @@ class LoginSetting extends ModelBase
             if (isset($original) && trydecrypt($original) == $value) {
                 $this->setOption($key, $original);
             } else {
-                $this->setOption($key, encrypt($value));
+                // with the keys of the columns when the site has them (ISS00152); read with trydecrypt()
+                $this->setOption($key, \Exceedone\Exment\Services\Encryption\Secrets::encrypt(strval($value)));
             }
         }
     }

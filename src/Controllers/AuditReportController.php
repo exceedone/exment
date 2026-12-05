@@ -118,9 +118,9 @@ class AuditReportController extends AdminControllerBase
             }
             // a BOM: Excel reads the UTF-8
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, array_values($data['columns']));
+            fputcsv($out, array_values($data['columns']), escape: '\\');
             foreach ($data['rows'] as $row) {
-                fputcsv($out, array_map([static::class, 'csvCell'], $row));
+                fputcsv($out, array_map([static::class, 'csvCell'], $row), escape: '\\');
             }
             fclose($out);
         }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);

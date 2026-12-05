@@ -121,7 +121,7 @@ class InsightReport
             });
         if ($this->includesToday()) {
             $today = Insights::now()->format('Y-m-d');
-            $live = \Cache::remember('exment_insights_today_' . $today, 300, function () {
+            $live = \Exceedone\Exment\Services\PlainCache::remember('exment_insights_today_' . $today, 300, function () {
                 return Insights::day(Insights::now()->startOfDay(), true);
             });
             foreach ((array)$live as $metric => $values) {
@@ -531,7 +531,11 @@ class InsightReport
     {
         $features = [];
         foreach (Features::definitions() as $key => $definition) {
-            $features[] = ['key' => $key, 'label' => strval(trans($definition['label'])), 'enabled' => Features::enabled($key)];
+            // the features of the AI: only on a site with the AI (as on Feature management)
+            if (($definition['category'] ?? null) === Features::CATEGORY_AI && !Features::aiEnabled()) {
+                continue;
+            }
+            $features[] =['key' => $key, 'label' => strval(trans($definition['label'])), 'enabled' => Features::enabled($key)];
         }
         $uses = $this->byKey('plugin_use');
         $plugins = [];

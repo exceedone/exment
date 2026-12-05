@@ -46,6 +46,7 @@ class Features
     public const SETTING = 'features';
 
     public const FILE_SERVER = 'file_server';
+    public const FILE_SERVER_DAV = 'file_server_dav';
     public const STUDIO = 'studio';
     public const TUNING = 'tuning';
     public const API_KEYS = 'api_keys';
@@ -58,6 +59,8 @@ class Features
     public const CHATWORK_NOTIFY = 'chatwork_notify';
     public const MAIL_OAUTH = 'mail_oauth';
     public const SALES = 'sales';
+    /** The site design: the settings and the screens of every day apart, themes (ISS03011). */
+    public const SITE_THEME = 'site_theme';
 
     /** The key of the menu flag of a plugin in the setting. */
     public const PLUGIN_PREFIX = 'plugin:';
@@ -140,6 +143,12 @@ class Features
                 'menu' => 'file_server',
                 'manual' => 'file_server',
             ]);
+            // the file server in WebDAV (ISS02981): off until it is turned on (a site, a tenant)
+            $core[static::FILE_SERVER_DAV] = static::definition([
+                'label' => 'exment::exment.feature.features.file_server_dav',
+                'description' => 'exment::exment.feature.features.file_server_dav_help',
+                'manual' => 'file_server',
+            ]);
         }
         $core[static::STUDIO] = static::definition([
             'label' => 'exment::exment.feature.features.studio',
@@ -154,6 +163,7 @@ class Features
         // turns it on and chooses the role groups whose users may make keys
         $core[static::API_KEYS] = static::definition([
             'label' => 'exment::exment.feature.features.api_keys',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.api_keys_help',
             'endpoints' => ['auth/api_keys'],
         ]);
@@ -164,6 +174,7 @@ class Features
         // tables user and organization (the cell style presets, the filters), which must not need it
         $core[\Exceedone\Exment\Controllers\ApiMemberController::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.api_members',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.api_members_help',
             'api' => ['organization/*/users', 'user/*/organizations', 'role_group'],
             'manual' => 'api_members',
@@ -173,6 +184,7 @@ class Features
         // chooses the role groups whose users may use it from an AI
         $core[static::MCP] = static::definition([
             'label' => 'exment::exment.feature.features.mcp',
+            'category' => static::CATEGORY_AI,
             'description' => 'exment::exment.feature.features.mcp_help',
             'api' => ['mcp'],
         ]);
@@ -185,6 +197,12 @@ class Features
             'description' => 'exment::exment.feature.features.safety_check_help',
             'endpoints' => ['safety_check'],
             'manual' => 'safety_check',
+        ]);
+        // phones and tablets with the modern design (Services\MobileLayout, ISS00357): off until it is turned on
+        $core[MobileLayout::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.mobile_layout',
+            'description' => 'exment::exment.feature.features.mobile_layout_help',
+            'manual' => 'mobile',
         ]);
         // data maintenance of a table (#1829): delete the attachments of a table at once.
         // It deletes files for good, so it is off until an administrator turns it on; who may
@@ -200,6 +218,7 @@ class Features
         // system administrator turns it on (and sets the address of the workflow)
         $core[static::TEAMS_NOTIFY] = static::definition([
             'label' => 'exment::exment.feature.features.teams_notify',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.teams_notify_help',
             'manual' => 'notify_teams',
             'who' => false,
@@ -208,6 +227,7 @@ class Features
         // a system administrator turns it on
         $core[static::WEBHOOK_NOTIFY] = static::definition([
             'label' => 'exment::exment.feature.features.webhook_notify',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.webhook_notify_help',
             'manual' => 'notify_webhook',
             'who' => false,
@@ -216,6 +236,7 @@ class Features
         // it is turned on
         $core[Sync\SyncEngine::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.data_sync',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.data_sync_help',
             'endpoints' => ['sync'],
             'menu' => 'sync',
@@ -226,6 +247,7 @@ class Features
         // system administrator turns it on (and sets the app)
         $core[static::LINE_WORKS_NOTIFY] = static::definition([
             'label' => 'exment::exment.feature.features.lineworks_notify',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.lineworks_notify_help',
             'manual' => 'notify_lineworks',
             'who' => false,
@@ -234,6 +256,7 @@ class Features
         // administrator turns it on (and sets the API token)
         $core[static::CHATWORK_NOTIFY] = static::definition([
             'label' => 'exment::exment.feature.features.chatwork_notify',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.chatwork_notify_help',
             'manual' => 'notify_chatwork',
             'who' => false,
@@ -247,6 +270,58 @@ class Features
             'menu' => 'trash',
             'who' => false,
         ]);
+        // the favorites and the search of the left menu (Services\MenuFavorites, ISS00357): off
+        // until it is turned on; for every user, or the role groups chosen
+        $core[MenuFavorites::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.menu_favorites',
+            'description' => 'exment::exment.feature.features.menu_favorites_help',
+            'endpoints' => ['menu_favorites'],
+            'manual' => 'menu',
+        ]);
+        // the dark mode of the modern design (Services\DarkMode, ISS00357): off until it is turned on;
+        // each user then chooses (follow the OS, light, dark)
+        $core[DarkMode::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.dark_mode',
+            'description' => 'exment::exment.feature.features.dark_mode_help',
+            'manual' => 'dark_mode',
+        ]);
+        // the alerts of the logs (Services\LogManagement\LogAlerts, ISS00150): off until it is turned on
+        $core[LogManagement\LogAlerts::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.log_alerts',
+            'description' => 'exment::exment.feature.features.log_alerts_help',
+            'endpoints' => ['log_alerts'],
+            'menu' => 'log_alerts',
+            'manual' => 'log_watch',
+            'who' => false,
+        ]);
+        // the chain of the logs (Services\LogManagement\LogChain, ISS00150): off until it is turned on;
+        // the key and the place of the copies are set on the server
+        $core[LogManagement\LogChain::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.log_integrity',
+            'description' => 'exment::exment.feature.features.log_integrity_help',
+            'endpoints' => ['log_integrity'],
+            'menu' => 'log_integrity',
+            'manual' => 'log_watch',
+            'who' => false,
+        ]);
+        // the access by country (Services\CountryFilter\CountryFilter, ISS00103): off until it is turned on;
+        // the system administrators then choose the countries
+        $core[CountryFilter\CountryFilter::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.country_filter',
+            'description' => 'exment::exment.feature.features.country_filter_help',
+            'endpoints' => ['country_filter'],
+            'menu' => 'country_filter',
+            'manual' => 'country_filter',
+            'who' => false,
+        ]);
+        // one set of icons for the modern design (Services\IconSet, ISS00357): off until it is turned on
+        // (Font Awesome as before); for the whole site
+        $core[IconSet::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.icon_set',
+            'description' => 'exment::exment.feature.features.icon_set_help',
+            'manual' => 'icon_set',
+            'who' => false,
+        ]);
         // the log of the browsers (Services\LogManagement\BrowserLogs, ISS02904): off until it is
         // turned on; the role groups whose users' browsers send it
         $core[\Exceedone\Exment\Services\LogManagement\BrowserLogs::FEATURE] = static::definition([
@@ -258,6 +333,7 @@ class Features
         // on; read by the system administrators and the role groups with "Audit"
         $core[\Exceedone\Exment\Services\LogManagement\McpLogs::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.mcp_log',
+            'category' => static::CATEGORY_AI,
             'description' => 'exment::exment.feature.features.mcp_log_help',
             'manual' => 'log_management',
             'who' => false,
@@ -279,10 +355,51 @@ class Features
             'manual' => 'tuning',
             'who' => false,
         ]);
+        // guests (ISS02980): people from outside who see only what is given to them by name; off
+        // until it is turned on (a guest cannot sign in while it is off)
+        $core[\Exceedone\Exment\Services\Guest\GuestPolicy::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.guest',
+            'description' => 'exment::exment.feature.features.guest_help',
+            'endpoints' => ['guests'],
+            'menu' => 'guests',
+            'manual' => 'guest',
+            'who' => false,
+        ]);
+        // the accounts not used (Services\AccountInactivity, ISS00151): told, then stopped; off until it
+        // is turned on (the system administrators only)
+        $core[AccountInactivity::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.account_inactivity',
+            'description' => 'exment::exment.feature.features.account_inactivity_help',
+            'endpoints' => ['account_inactivity'],
+            'menu' => 'account_inactivity',
+            'manual' => 'account_inactivity',
+            'who' => false,
+        ]);
+        // the thinning of the older versions of the attachments (ISS02982): off until it is turned on
+        // (the system administrators only)
+        $core[\Exceedone\Exment\Services\VersionThinning::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.version_thinning',
+            'description' => 'exment::exment.feature.features.version_thinning_help',
+            'endpoints' => ['version_thinning'],
+            'menu' => 'version_thinning',
+            'manual' => 'version_thinning',
+            'who' => false,
+        ]);
+        // the periodic review of the permissions (Services\AccessReviews, ISS00151): off until it is
+        // turned on; the system administrators start it, the reviewers chosen decide
+        $core[AccessReviews::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.access_review',
+            'description' => 'exment::exment.feature.features.access_review_help',
+            'endpoints' => ['access_reviews'],
+            'menu' => 'access_reviews',
+            'manual' => 'access_review',
+            'who' => false,
+        ]);
         // mail with OAuth 2.0 (ISS02913): Microsoft 365, Google; off until a system administrator
         // turns it on and sets the application
         $core[static::MAIL_OAUTH] = static::definition([
             'label' => 'exment::exment.feature.features.mail_oauth',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.mail_oauth_help',
             'endpoints' => ['mail_oauth_setting'],
             'manual' => 'system_setting',
@@ -296,6 +413,13 @@ class Features
             'label' => 'exment::exment.feature.features.sales',
             'description' => 'exment::exment.feature.features.sales_help',
             'pack' => 'sales_pack',
+            'who' => false,
+        ]);
+        // the invoices made every month from the schedules of the sales pack (ISS02990, S6): off
+        // until it is turned on (the schedules can be written, nothing is made)
+        $core[Sales\InvoiceSchedules::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.invoice_schedule',
+            'description' => 'exment::exment.feature.features.invoice_schedule_help',
             'who' => false,
         ]);
         // the postal code to the address (Services\Lookup): the option of a text column, the data of
@@ -328,6 +452,16 @@ class Features
         $core[Document\DocumentLayouts::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.document_layout',
             'description' => 'exment::exment.feature.features.document_layout_help',
+            // two rows under the system settings: the layouts and the issuer
+            'menu' => ['document_layout', 'document_issuer'],
+            'manual' => 'document_layout',
+            'who' => false,
+        ]);
+        // sending the issued documents by mail, with a link to a page where they are received
+        // (ISS02990, S5); off until it is turned on, and only with the layouts
+        $core[Document\DocumentDeliveries::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.document_delivery',
+            'description' => 'exment::exment.feature.features.document_delivery_help',
             'who' => false,
         ]);
         // the advice is about the server (php.ini, .env): a SaaS keeps it from the tenants
@@ -343,6 +477,17 @@ class Features
             'who' => false,
             // it was there before Feature management: on until it is turned off
             'default' => true,
+        ]);
+        // the site design (ISS03011 stage 1): the left menu split into the settings (admin) and
+        // the screens of every day (site). Off at first: the menu stays one as before
+        $core[static::SITE_THEME] = static::definition([
+            'label' => 'exment::exment.feature.features.site_theme',
+            'description' => 'exment::exment.feature.features.site_theme_help',
+            'endpoints' => ['appearance'],
+            'menu' => 'appearance',
+            'manual' => 'site_theme',
+            // the whole site: not given to some of the users
+            'who' => false,
         ]);
         // maintenance mode (Services\MaintenanceMode): the system administrators only
         $core[MaintenanceMode::FEATURE] = static::definition([
@@ -391,6 +536,7 @@ class Features
         // administrators only. Off until it is turned on
         $core[ApiRateRaises::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.api_rate_raise',
+            'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.api_rate_raise_help',
             'endpoints' => ['api_rate_raises'],
             'manual' => 'api_rate_raise',
@@ -433,6 +579,9 @@ class Features
      *     the feature needs done before it can work (as "install the editor"). The URL is an
      *     http(s) URL or a path of the site; anything else drops the button. A plugin registers
      *     on every request, so it gives the button only while there is something to do.
+     *   - plugin => false: a feature of the site itself (the SaaS, CoreExtensions), not of a plugin.
+     *   - category: the tab of Feature management of such a feature (CATEGORY_CORE,
+     *     CATEGORY_INTEGRATION, CATEGORY_AI). A feature of a plugin is always under its plugin.
      */
     public static function register(string $key, array $definition): void
     {
@@ -440,12 +589,60 @@ class Features
         if ($key === '' || str_starts_with($key, '_') || array_key_exists($key, static::core()) || str_starts_with($key, static::PLUGIN_PREFIX)) {
             return;
         }
-        $definition['plugin'] = array_get($definition, 'plugin') ?? strtok($key, '.');
+        // 'plugin' => false: a feature of the site itself (the SaaS, CoreExtensions), not of a plugin:
+        // it is listed in the tab of its category (e.g. "ai"); else the plugin of the key's first part
+        $definition['plugin'] = array_key_exists('plugin', $definition) && $definition['plugin'] === false
+            ? null : (array_get($definition, 'plugin') ?? strtok($key, '.'));
         // on from the start is for Exment's own pages only: a new feature of a plugin starts off.
         // A pack is a template of Exment (FeaturePacks): not for a plugin either
         unset($definition['default'], $definition['pack']);
         static::$registered[$key] = static::definition($definition);
         static::$definitions = null;
+    }
+
+    /**
+     * The categories of the features: the tabs of Feature management, in their order.
+     * - core: the features of Exment itself
+     * - integration: the ways to and from other services (notices, webhooks, sync, API, mail)
+     * - ai: the features that give data to an AI or take it from one (MCP; the AI of the SaaS)
+     * - plugin: the plugins and their features
+     */
+    public const CATEGORY_CORE = 'core';
+    public const CATEGORY_INTEGRATION = 'integration';
+    public const CATEGORY_AI = 'ai';
+    public const CATEGORY_PLUGIN = 'plugin';
+    public const CATEGORIES = [self::CATEGORY_CORE, self::CATEGORY_INTEGRATION, self::CATEGORY_AI, self::CATEGORY_PLUGIN];
+
+    /**
+     * Whether the site has the AI (config exment.ai_enable, EXMENT_AI_ENABLE; on by default).
+     * Off, the features of the category "ai" (MCP, the log of MCP, the AI of the SaaS) are kept
+     * off as locked (locked()) and are not on Feature management, nor is their tab; what was set
+     * is kept.
+     */
+    public static function aiEnabled(): bool
+    {
+        return boolval(config('exment.ai_enable', true));
+    }
+
+    /**
+     * The category of a definition: the one it names (one of CATEGORIES), else "core"; a feature
+     * of a plugin is always "plugin" (it is listed under its plugin).
+     */
+    public static function categoryOf(mixed $category, mixed $plugin = null): string
+    {
+        if (!is_null($plugin) && $plugin !== '') {
+            return static::CATEGORY_PLUGIN;
+        }
+        return is_string($category) && in_array($category, static::CATEGORIES, true) && $category !== static::CATEGORY_PLUGIN
+            ? $category : static::CATEGORY_CORE;
+    }
+
+    /**
+     * The category of a feature ("core" for one that is not defined).
+     */
+    public static function category(string $key): string
+    {
+        return strval(static::definitions()[$key]['category'] ?? static::CATEGORY_CORE);
     }
 
     /**
@@ -475,6 +672,8 @@ class Features
             'action' => static::actionOf(array_get($definition, 'action')),
             // a template of Exment (templates/<pack>) installed when the feature is turned on (FeaturePacks)
             'pack' => static::packOf(array_get($definition, 'pack')),
+            // the tab of Feature management (a feature of a plugin is with its plugin)
+            'category' => static::categoryOf(array_get($definition, 'category'), array_get($definition, 'plugin')),
         ];
     }
 
@@ -628,7 +827,7 @@ class Features
         try {
             $cacheKey = static::pluginsCacheKey();
             $kept = \Cache::get($cacheKey);
-            if (is_array($kept)) {
+            if (is_array($kept) && !PlainCache::hasObject($kept)) {
                 static::$registered += $kept;
                 static::$definitions = null;
                 return;
@@ -653,7 +852,9 @@ class Features
         try {
             // all that is registered (also what was registered before in this
             // request, as by the scripts of the plugins in admin.bootstrap)
-            \Cache::put($cacheKey, static::$registered, static::PLUGINS_CACHE_SECONDS);
+            if (!PlainCache::hasObject(static::$registered)) {
+                \Cache::put($cacheKey, static::$registered, static::PLUGINS_CACHE_SECONDS);
+            }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the cache of the features of the plugins: ' . $e->getMessage());
         }
@@ -923,7 +1124,11 @@ class Features
 
     public static function locked(string $key): bool
     {
-        return in_array($key, static::lockedKeys(), true);
+        if (in_array($key, static::lockedKeys(), true)) {
+            return true;
+        }
+        // a feature of the AI, on a site without the AI (aiEnabled)
+        return !static::aiEnabled() && static::exists($key) && static::category($key) === static::CATEGORY_AI;
     }
 
     /**
@@ -1155,11 +1360,23 @@ class Features
             return false;
         }
         foreach (static::definitions() as $key => $definition) {
-            if ($definition['menu'] === $menuName) {
+            if (in_array($menuName, static::menusOf($definition), true)) {
                 return !static::allowed($key) || !static::setting($key)['menu'];
             }
         }
         return false;
+    }
+
+    /**
+     * The system menus of a feature (admin_menu.menu_name): one, a list (a feature with more than
+     * one page), or none.
+     *
+     * @param array<string, mixed> $definition
+     * @return array<int, string>
+     */
+    public static function menusOf(array $definition): array
+    {
+        return array_values(array_filter(array_map('strval', (array)($definition['menu'] ?? [])), fn ($menu) => $menu !== ''));
     }
 
     /**
@@ -1168,7 +1385,7 @@ class Features
     public static function forSystemMenu(?string $menuName): ?string
     {
         foreach (static::definitions() as $key => $definition) {
-            if (isset($menuName) && $definition['menu'] === $menuName) {
+            if (isset($menuName) && in_array($menuName, static::menusOf($definition), true)) {
                 return strval($key);
             }
         }

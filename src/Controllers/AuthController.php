@@ -387,9 +387,17 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
                 ->default(\Exment::user()->getSettingValue(MenuOpen::SETTING_KEY))
                 ->placeholder(exmtrans('user.menu_open_site', ['value' => array_get(MenuOpen::options(), MenuOpen::site())]))
                 ->help(exmtrans('user.help.menu_open'));
+            // the dark mode (ISS00357, stage 2), while it is used
+            if (\Exceedone\Exment\Services\DarkMode::on()) {
+                $form->select('user_color_mode', exmtrans('dark_mode.label'))
+                    ->options(\Exceedone\Exment\Services\DarkMode::options())
+                    ->default(\Exceedone\Exment\Services\DarkMode::current())
+                    ->disableClear()
+                    ->help(exmtrans('dark_mode.help'));
+            }
 
             $form->setAction(admin_url('auth/setting'));
-            $form->ignore(['password_confirmation', 'current_password', 'login_2factor_provider', 'user_locale', 'user_timezone', 'user_menu_open']);
+            $form->ignore(['password_confirmation', 'current_password', 'login_2factor_provider', 'user_locale', 'user_timezone', 'user_menu_open', 'user_color_mode']);
             $form->tools(function (Form\Tools $tools) {
                 $tools->disableDelete();
                 // the API keys of the user, when the administrators allow it (ISS00437)
@@ -418,6 +426,9 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
 
                 static::saveLocaleTimezone(request()->get('user_locale'), request()->get('user_timezone'));
                 MenuOpen::save(request()->get('user_menu_open'));
+                if (\Exceedone\Exment\Services\DarkMode::on() && request()->has('user_color_mode')) {
+                    \Exceedone\Exment\Services\DarkMode::save(request()->get('user_color_mode'));
+                }
             });
 
             $form->saved(function ($form) {

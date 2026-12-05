@@ -48,7 +48,6 @@ class ChartItemSortKeysTest extends DashboardUnitTestCase
     {
         $item = (new \ReflectionClass(ChartItem::class))->newInstanceWithoutConstructor();
         $method = new \ReflectionMethod(ChartItem::class, 'numericSortKeys');
-        $method->setAccessible(true);
         return $method->invoke($item, $viewColumn, $values);
     }
 }

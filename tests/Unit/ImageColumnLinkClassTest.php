@@ -67,7 +67,6 @@ class ImageColumnLinkClassTest extends UnitTestBase
 
         $item = new Image($custom_column, null);
         $method = new \ReflectionMethod(Image::class, '_html');
-        $method->setAccessible(true);
         $html = $method->invoke($item, $file);
         $this->assertIsString($html);
 

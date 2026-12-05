@@ -575,7 +575,6 @@ class FileShareTest extends FeatureTestBase
             $this->be(LoginUser::findOrFail($loginId));
             \Exceedone\Exment\Model\System::clearRequestSession();
             $method = new \ReflectionMethod(\Exceedone\Exment\Controllers\FileServerController::class, 'linkRows');
-            $method->setAccessible(true);
             return $method->invoke(app(\Exceedone\Exment\Controllers\FileServerController::class), $ws, $file);
         };
         $this->assertNotNull($rows(TestDefine::TESTDATA_USER_LOGINID_ADMIN)[0]['url'] ?? null, 'its maker');

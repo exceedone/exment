@@ -17,6 +17,7 @@ use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Tests\TestTrait;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The plugins bundled with Exment (ISS00419) and the check of the signed
@@ -179,9 +180,9 @@ class BundledPluginsTest extends FeatureTestBase
     }
 
     /**
-     * @dataProvider badRecords
      * @param \Closure(array<string, mixed>): array<string, mixed> $change
      */
+    #[DataProvider('badRecords')]
     public function testBadRecords(\Closure $change, string $reason): void
     {
         try {

@@ -43,11 +43,87 @@ trait InitializeFormTrait
             ->required()
             ->help(exmtrans("system.help.site_name_short"));
 
+        // the look of the site: on Appearance when the site design is used (ISS03011), else here
+        if (!$isInitialize && \Exceedone\Exment\Services\Site\SiteMenu::enabled()) {
+            $form->display('appearance_link', exmtrans('appearance.header'))
+                ->displayText('<a href="' . esc_html(admin_url('appearance')) . '">' . esc_html(exmtrans('appearance.design.moved')) . '</a>')
+                ->escape(false);
+        } else {
+            static::addDesignFields($form, $isInitialize);
+        }
+
+        $form->switchbool('api_available', exmtrans("system.api_available"))
+            ->default(0)
+            ->help(exmtrans("system.help.api_available", getManualUrl('system_setting?id=')));
+
+        // the API rate limit per minute (not on the install screen; not when a SaaS turns it off)
+        if (!$isInitialize && \Exceedone\Exment\Services\ApiRateRaises::settingEnabled()) {
+            $envRateLimit = \Exceedone\Exment\Services\ApiRateRaises::envValue();
+            if (!is_null($envRateLimit)) {
+                // .env decides: shown, not changed here
+                $form->display('api_max_rate_limit_env', exmtrans("system.api_max_rate_limit"))
+                    ->displayText(exmtrans("system.api_max_rate_limit_env", $envRateLimit))
+                    ->help(exmtrans("system.help.api_max_rate_limit", getManualUrl('additional_429_too_many')));
+            } else {
+                $ceiling = \Exceedone\Exment\Services\ApiRateRaises::ceiling();
+                $form->number('api_max_rate_limit', exmtrans("system.api_max_rate_limit"))
+                    ->min(1)
+                    ->max($ceiling ?? 100000)
+                    ->attribute(['placeholder' => strval(\Exceedone\Exment\Services\ApiRateRaises::DEFAULT_RATE_LIMIT)])
+                    ->help(exmtrans("system.help.api_max_rate_limit", getManualUrl('additional_429_too_many')));
+            }
+        }
+
+        $form->switchbool('outside_api', exmtrans("system.outside_api"))
+            ->default(!config('exment.outside_api') ? 1 : 0)
+            ->help(exmtrans("system.help.outside_api"));
+
+        $form->switchbool('permission_available', exmtrans("system.permission_available"))
+            ->help(exmtrans("system.help.permission_available"));
+
+        $form->switchbool('organization_available', exmtrans("system.organization_available"))
+            ->help(exmtrans("system.help.organization_available"));
+
+        $form->switchbool('logging_toggle_available', exmtrans("system.logging_toggle_available"))
+            ->help(exmtrans("system.help.logging_toggle_available"));
+
+        // which requests the system performance log saves (not on the install screen)
+        if (!$isInitialize) {
+            $form->number('logging_slow_request_seconds', exmtrans("system.logging_slow_request_seconds"))
+                ->min(0)
+                ->default(3)
+                ->help(exmtrans("system.help.logging_slow_request_seconds"));
+            $form->number('logging_slow_sql_seconds', exmtrans("system.logging_slow_sql_seconds"))
+                ->min(0)
+                ->default(1)
+                ->help(exmtrans("system.help.logging_slow_sql_seconds"));
+            $form->number('logging_max_per_hour', exmtrans("system.logging_max_per_hour"))
+                ->min(0)
+                ->default(100)
+                ->help(exmtrans("system.help.logging_max_per_hour"));
+        }
+
+        // template list
+        if ($isInitialize) {
+            $this->addTemplateTile($form);
+        }
+        return $form;
+    }
+
+
+    /**
+     * The fields of the look of the site: the logos, the favicon, the skin, the layout and the
+     * screen design. On the system settings, or on Appearance when the site design is used.
+     *
+     * @param WidgetForm $form
+     */
+    public static function addDesignFields($form, bool $isInitialize = false, string $deleteUrl = ''): void
+    {
         $fileOption = array_merge(
             Define::FILE_OPTION(),
             [
                 'showPreview' => true,
-                'deleteUrl' => admin_urls('system', 'filedelete'),
+                'deleteUrl' => $deleteUrl !== '' ? $deleteUrl : admin_urls('system', 'filedelete'),
                 'deleteExtraData'      => [
                     '_token'           => csrf_token(),
                     '_method'          => 'PUT',
@@ -105,46 +181,7 @@ trait InitializeFormTrait
             }
         }
 
-        $form->switchbool('api_available', exmtrans("system.api_available"))
-            ->default(0)
-            ->help(exmtrans("system.help.api_available", getManualUrl('system_setting?id=')));
-
-        $form->switchbool('outside_api', exmtrans("system.outside_api"))
-            ->default(!config('exment.outside_api') ? 1 : 0)
-            ->help(exmtrans("system.help.outside_api"));
-
-        $form->switchbool('permission_available', exmtrans("system.permission_available"))
-            ->help(exmtrans("system.help.permission_available"));
-
-        $form->switchbool('organization_available', exmtrans("system.organization_available"))
-            ->help(exmtrans("system.help.organization_available"));
-
-        $form->switchbool('logging_toggle_available', exmtrans("system.logging_toggle_available"))
-            ->help(exmtrans("system.help.logging_toggle_available"));
-
-        // which requests the system performance log saves (not on the install screen)
-        if (!$isInitialize) {
-            $form->number('logging_slow_request_seconds', exmtrans("system.logging_slow_request_seconds"))
-                ->min(0)
-                ->default(3)
-                ->help(exmtrans("system.help.logging_slow_request_seconds"));
-            $form->number('logging_slow_sql_seconds', exmtrans("system.logging_slow_sql_seconds"))
-                ->min(0)
-                ->default(1)
-                ->help(exmtrans("system.help.logging_slow_sql_seconds"));
-            $form->number('logging_max_per_hour', exmtrans("system.logging_max_per_hour"))
-                ->min(0)
-                ->default(100)
-                ->help(exmtrans("system.help.logging_max_per_hour"));
-        }
-
-        // template list
-        if ($isInitialize) {
-            $this->addTemplateTile($form);
-        }
-        return $form;
     }
-
 
     /**
      * get sendmail test box.
@@ -300,6 +337,27 @@ trait InitializeFormTrait
 
         $inputs = $request->all(System::get_system_keys($group));
         array_forget($inputs, 'initialized');
+        // the look of the site is on Appearance while the site design is used (ISS03011): the
+        // system settings do not have the fields, and must not empty them
+        if (!$initialize && \Exceedone\Exment\Services\Site\SiteMenu::enabled()) {
+            foreach (\Exceedone\Exment\Controllers\AppearanceController::DESIGN_KEYS as $key) {
+                array_forget($inputs, $key);
+            }
+        }
+        // the API rate limit: only from the page that shows it (not the installer, not when .env
+        // or a SaaS decides), between 1 and the ceiling; empty = back to the default (60)
+        if (array_key_exists('api_max_rate_limit', $inputs)) {
+            if ($initialize || !\Exceedone\Exment\Services\ApiRateRaises::settingEnabled() || !is_null(\Exceedone\Exment\Services\ApiRateRaises::envValue()) || !$request->has('api_max_rate_limit')) {
+                array_forget($inputs, 'api_max_rate_limit');
+            } else {
+                $rateLimit = trim(strval($inputs['api_max_rate_limit']));
+                $max = \Exceedone\Exment\Services\ApiRateRaises::ceiling() ?? 100000;
+                if ($rateLimit !== '' && (!ctype_digit($rateLimit) || intval($rateLimit) < 1 || intval($rateLimit) > $max)) {
+                    return back()->withInput(get_flash_input())->withErrors(['api_max_rate_limit' => exmtrans('system.api_max_rate_limit_invalid', $max)]);
+                }
+                $inputs['api_max_rate_limit'] = $rateLimit === '' ? null : intval($rateLimit);
+            }
+        }
         // Screen design: save only one of the known designs. The installer
         // form, and the system setting page when the server fixes the design,
         // have no select; a missing or unknown value must not replace the

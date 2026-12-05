@@ -62,6 +62,7 @@ class ExmentServiceProvider extends ServiceProvider
         ExmentProviders\PasswordResetServiceProvider::class,
         ExmentProviders\RoutePublicFormServiceProvider::class,
         ExmentProviders\RouteFileShareServiceProvider::class,
+        ExmentProviders\RouteDocumentReceiveServiceProvider::class,
         ExmentProviders\PluginServiceProvider::class,
     ];
 
@@ -105,6 +106,11 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\CheckConnectionCommand::class,
         \Exceedone\Exment\Console\TotalUpdateCommand::class,
         \Exceedone\Exment\Console\FileServerPurgeCommand::class,
+        \Exceedone\Exment\Console\InvoiceScheduleCommand::class,
+        \Exceedone\Exment\Console\GuestDailyCommand::class,
+        \Exceedone\Exment\Console\AccountInactivityCommand::class,
+        \Exceedone\Exment\Console\VersionThinningCommand::class,
+        \Exceedone\Exment\Console\AccessReviewCommand::class,
         \Exceedone\Exment\Console\FileServerIndexCommand::class,
         \Exceedone\Exment\Console\FileColumnImportCommand::class,
         \Exceedone\Exment\Console\DocumentImportCommand::class,
@@ -112,6 +118,12 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\SetupDirCommand::class,
         \Exceedone\Exment\Console\LogClearCommand::class,
         \Exceedone\Exment\Console\LogMaintenanceCommand::class,
+        \Exceedone\Exment\Console\LogAlertsCommand::class,
+        \Exceedone\Exment\Console\LogSealCommand::class,
+        \Exceedone\Exment\Console\LogVerifyCommand::class,
+        \Exceedone\Exment\Console\CountryFilterCommand::class,
+        \Exceedone\Exment\Console\GeoipUpdateCommand::class,
+        \Exceedone\Exment\Console\AppKeyCommand::class,
         \Exceedone\Exment\Console\LogDbCommand::class,
         \Exceedone\Exment\Console\TrashPurgeCommand::class,
         \Exceedone\Exment\Console\DataArchiveCommand::class,
@@ -174,6 +186,8 @@ class ExmentServiceProvider extends ServiceProvider
         'admin.browser'  => \Exceedone\Exment\Middleware\Browser::class,
         'admin.web-ipfilter'  => \Exceedone\Exment\Middleware\WebIPFilter::class,
         'admin.api-ipfilter'  => \Exceedone\Exment\Middleware\ApiIPFilter::class,
+        // the access by country (ISS00103)
+        'admin.country-filter' => \Exceedone\Exment\Middleware\CountryFilterMiddleware::class,
         'admin.log'        => \Exceedone\Exment\Middleware\LogOperation::class,
 
         'admin.pjax'       => AdminMiddleware\Pjax::class,
@@ -212,6 +226,7 @@ class ExmentServiceProvider extends ServiceProvider
             'admin.security-headers',
             'admin.browser',
             'admin.web-ipfilter',
+            'admin.country-filter:web',
             'admin.initialize',
             'admin.auth',
             // the language and the time zone of the user: after the login is known
@@ -239,6 +254,7 @@ class ExmentServiceProvider extends ServiceProvider
             'admin.browser',
             // the login pages: shown to a user exempt from the IP filter (ISS02915)
             'admin.web-ipfilter:login',
+            'admin.country-filter:login',
             'admin.initialize',
             'exment.maintenance:anonymous',
             // the language of the login page (cookie, browser)
@@ -285,6 +301,7 @@ class ExmentServiceProvider extends ServiceProvider
         // Exment API page
         'adminapi' => [
             'admin.api-ipfilter',
+            'admin.country-filter:api',
             'adminapi.auth',
             'exment.user-locale:api',
             'exment.maintenance:api',
@@ -305,6 +322,7 @@ class ExmentServiceProvider extends ServiceProvider
         // Exment API not login page. (Ex. get token)
         'adminapi_anonymous' => [
             'admin.api-ipfilter',
+            'admin.country-filter:api',
             'exment.maintenance:api_anonymous',
             // 'throttle:60,1',
             'admin.morph',
@@ -495,6 +513,28 @@ class ExmentServiceProvider extends ServiceProvider
             'meilisearch'
         );
 
+        // the routes of Passport are under admin/oauth, with Exment's middleware (RouteOAuthServiceProvider):
+        // Passport does not register its own ones under /oauth, a way around the IP filter, the two-factor
+        // login and the maintenance mode
+        Passport::ignoreRoutes();
+
+        // the secrets of the server from a service, not .env (ISS00152): before anything connects.
+        // Not for a command that writes or shows the settings (config:cache, also from Artisan::call,
+        // makes a fresh application in this process: it must not write them)
+        $this->app->make('events')->listen(\Illuminate\Console\Events\CommandStarting::class, function ($event) {
+            Services\Encryption\ServerSecrets::onCommand($event->command);
+        });
+        try {
+            Services\Encryption\ServerSecrets::apply();
+        } catch (\Throwable $e) {
+            // as .env says (the security check tells why)
+        }
+
+        // the keys APP_KEY had before, read too (ISS00152): before the encrypter is made
+        if (empty(config('app.previous_keys')) && strval(config('exment.app_previous_keys', '')) !== '') {
+            config(['app.previous_keys' => array_values(array_filter(array_map('trim', explode(',', strval(config('exment.app_previous_keys'))))))]);
+        }
+
         // maintenance mode: the queue workers wait (a listener of Looping that answers false)
         $this->app->make('events')->listen(\Illuminate\Queue\Events\Looping::class, function () {
             return \Exceedone\Exment\Services\MaintenanceMode::stopsQueue() ? false : null;
@@ -515,6 +555,7 @@ class ExmentServiceProvider extends ServiceProvider
         // bootstrap/app.php calls throttleApi(), so add it here unless the app already throttles the group.
         $apiGroup = $kernel->getMiddlewareGroups()['api'] ?? null;
         if (is_array($apiGroup) && !collect($apiGroup)->contains(function ($m) {
+            // @phpstan-ignore function.alreadyNarrowedType (typed string on Laravel 13; kept as a runtime guard)
             return is_string($m) && (str_starts_with($m, 'throttle') || str_starts_with($m, ThrottleRequests::class));
         })) {
             $kernel->prependMiddlewareToGroup('api', 'throttle:api');
@@ -564,9 +605,13 @@ class ExmentServiceProvider extends ServiceProvider
         });
 
         // guard provider
-        Auth::extend('publicformtoken', function ($app, $name, array $config) {
-            return tap($this->makeGuard($config), function ($guard) {
-                $this->app->refresh('request', $guard, 'setRequest');
+        // Laravel 13 binds the custom-creator closure's $this to the AuthManager (not this
+        // provider), so $this->makeGuard() would be proxied to the default guard and fail.
+        // Capture the provider explicitly and use the $app argument instead of $this.
+        $provider = $this;
+        Auth::extend('publicformtoken', function ($app, $name, array $config) use ($provider) {
+            return tap($provider->makeGuard($config), function ($guard) use ($app) {
+                $app->refresh('request', $guard, 'setRequest');
             });
         });
 
@@ -713,6 +758,14 @@ class ExmentServiceProvider extends ServiceProvider
         });
         // file server: empty the trash past the days of each workspace (ISS00293)
         $schedule->command('exment:file-server-purge')->dailyAt('03:30')->withoutOverlapping(60);
+        // the sales pack: the invoices made every month (ISS02990, S6)
+        $schedule->command('exment:invoice-schedule')->dailyAt('05:00')->withoutOverlapping(60);
+        // the guests: tell before a guest ends, end the guests who do not sign in (ISS02980)
+        $schedule->command('exment:guest-daily')->dailyAt('04:25')->withoutOverlapping(30);
+        $schedule->command('exment:account-inactivity')->dailyAt('04:20')->withoutOverlapping(30);
+        // the thinning of the older versions of the attachments (ISS02982): nothing while the feature is off
+        $schedule->command('exment:version-thin schedule')->dailyAt('04:25')->withoutOverlapping(120);
+        $schedule->command('exment:access-review')->dailyAt('04:40')->withoutOverlapping(30);
 
         // Daily index repair (fix drift accumulated from missed/failed sync
         // jobs). Uses exment:meili-reconcile (only re-indexes missing docs + removes
@@ -756,6 +809,13 @@ class ExmentServiceProvider extends ServiceProvider
 
         // the logs older than they are kept (ISS02839)
         $schedule->command('exment:log-maintenance')->dailyAt('03:40')->withoutOverlapping(60);
+        // the alerts of the logs (ISS00150): the hour before, a few minutes after the hour
+        $schedule->command('exment:log-alerts')->hourlyAt(5)->withoutOverlapping(30);
+        // the chain of the logs (ISS00150, stage 2): the new rows every 5 minutes, the check at night (after the retention at 03:40 deletes, outside 04:00-05:00)
+        $schedule->command('exment:log-seal')->everyFiveMinutes()->withoutOverlapping(30);
+        $schedule->command('exment:log-verify')->dailyAt('05:10')->withoutOverlapping(120);
+        // the data of the countries of the addresses (ISS00103): before the jobs of the night
+        $schedule->command('exment:geoip-update')->dailyAt('02:40')->withoutOverlapping(60);
 
         // the deleted data past the days of its table: archived, then deleted for good (ISS00147)
         $schedule->command('exment:trash-purge')->dailyAt('03:50')->withoutOverlapping(120);
@@ -778,6 +838,9 @@ class ExmentServiceProvider extends ServiceProvider
 
         // maintenance mode: the planned start and end (never skipped in a maintenance)
         $schedule->command('exment:maintenance tick')->everyMinute()->withoutOverlapping(5);
+
+        // a SaaS: the sites of one server shifted by a few minutes, the same each time (off when not set)
+        \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::spread($schedule);
     }
 
     /**
@@ -942,6 +1005,9 @@ class ExmentServiceProvider extends ServiceProvider
             if ($m == 'admin.web-ipfilter') {
                 $m = 'admin.api-ipfilter';
             }
+            if ($m == 'admin.country-filter:web') {
+                $m = 'admin.country-filter:api';
+            }
         }
         $middlewareGroups['adminapioauth'] = $middleware;
 
@@ -987,7 +1053,7 @@ class ExmentServiceProvider extends ServiceProvider
      * @return \Illuminate\Auth\RequestGuard
      */
     // @phpstan-ignore-next-line
-    protected function makeGuard(array $config)
+    public function makeGuard(array $config)
     {
         return new RequestGuard(function ($request) use ($config) {
             return (new PublicFormGuard(

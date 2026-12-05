@@ -15,7 +15,8 @@ class AdminCoreTwoTest extends UnitTestBase
 {
     protected function read(string $path): string
     {
-        return (string) file_get_contents(exment_package_path($path));
+        // a Windows checkout (core.autocrlf) has CRLF: the checks below are made on LF
+        return str_replace("\r\n", "\n", (string) file_get_contents(exment_package_path($path)));
     }
 
     public function testExmentNeedsAdminCoreTwo(): void
@@ -81,7 +82,8 @@ class AdminCoreTwoTest extends UnitTestBase
     {
         foreach (['unittest', 'phpstan', 'coverage', 'check-lang'] as $name) {
             $workflow = $this->read(".github/workflows/{$name}.yml");
-            $this->assertMatchesRegularExpression('/repository: exceedone\/exment-admin-core\n(\s+#[^\n]*\n)*\s+ref: 2\.x\n/', $workflow, $name);
+            // Laravel 13: the admin-core branch of Laravel 13 (2.x merged) until its release branch is made
+            $this->assertMatchesRegularExpression('/repository: exceedone\/exment-admin-core\n(\s+#[^\n]*\n)*\s+ref: (2\.x|feature\/laravel-13-upgrade)\n/', $workflow, $name);
             $this->assertStringContainsString('"dev-master as 2.99.0"', $workflow, $name);
         }
     }

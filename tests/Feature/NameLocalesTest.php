@@ -260,7 +260,6 @@ class NameLocalesTest extends FeatureTestBase
 
         $tools = new \Exceedone\Exment\Services\Mcp\McpTools(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         $method = new \ReflectionMethod($tools, 'getTable');
-        $method->setAccessible(true);
         $answer = $method->invoke($tools, $table);
         $this->assertSame($stored, $answer['label']);
         $this->assertSame(['en' => static::EN_TABLE], $answer['name_locales']);

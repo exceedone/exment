@@ -58,7 +58,6 @@ class SecurityCheckTest extends UnitTestBase
     protected function shippedList(?array $hashes): void
     {
         $ref = new \ReflectionProperty(Security\AppKeySecurity::class, 'shipped');
-        $ref->setAccessible(true);
         $ref->setValue(null, $hashes);
     }
 

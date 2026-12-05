@@ -86,9 +86,9 @@ Exment（エクスメント）は、プログラミングなしで業務シス�
 
 ## 動作環境
 ### サーバー
-- PHP 8.2.0 以上
+- PHP 8.3.0 以上（8.4 推奨）
 - MySQL 8.0 以上、または MariaDB 10.11 以上
-- Laravel 12.X
+- Laravel 13.X
 
 ### 対応ブラウザ
 - Google Chrome
@@ -118,7 +118,7 @@ Exment（エクスメント）は、プログラミングなしで業務シス�
 - composer で Laravel のプロジェクトを作ります（「exment」はプロジェクト名です）。
 
 ~~~
-composer create-project "laravel/laravel=12.*" exment
+composer create-project "laravel/laravel=13.*" exment
 cd exment
 ~~~
 
@@ -150,7 +150,7 @@ APP_TIMEZONE=Asia/Tokyo
 APP_LOCALE=ja
 ~~~
 
-- （推奨）エラーページを追加します。Laravel 12 には `app/Exceptions/Handler.php` がなく、例外の処理は `bootstrap/app.php` で設定します。`withExceptions` のブロックを次のように変えてください。
+- （推奨）エラーページを追加します。Laravel 13 には `app/Exceptions/Handler.php` がなく、例外の処理は `bootstrap/app.php` で設定します。`withExceptions` のブロックを次のように変えてください。
 
 ~~~ php
 use Illuminate\Foundation\Configuration\Exceptions;

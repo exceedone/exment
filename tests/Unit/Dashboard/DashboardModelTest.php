@@ -192,7 +192,6 @@ class DashboardModelTest extends DashboardUnitTestCase
     public function testNormalizeDropsHalfConfiguredBarAndDuplicateColumns(): void
     {
         $normalize = new \ReflectionMethod(\Exceedone\Exment\Model\Dashboard::class, 'normalizeFilterBarOption');
-        $normalize->setAccessible(true);
 
         $dashboard = $this->makeDashboard(['source_table' => 't', 'dims' => [['column' => 'a'], ['column' => 'b'], ['column' => 'a', 'label' => 'dup'], ['column' => '']]]);
         $normalize->invoke($dashboard);
