@@ -98,6 +98,8 @@ class Destinations
         } catch (\Throwable $ex) {
             return [];
         }
+        // the setting may come back as objects or as a JSON string: as arrays here
+        $value = is_string($value) ? json_decode($value, true) : json_decode(strval(json_encode($value)), true);
         $out = [];
         foreach ((array) $value as $name => $destination) {
             if (FlowDefinition::isName($name) && is_array($destination) && is_string($destination['url'] ?? null)) {
