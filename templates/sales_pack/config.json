@@ -4468,7 +4468,8 @@
                                 "changedata_target_table_name": "sales_quote_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "wide"
                             },
                             "order": "1",
                             "form_column_target_name": "item_name"

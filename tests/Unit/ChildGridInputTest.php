@@ -67,7 +67,7 @@ class ChildGridInputTest extends UnitTestBase
         $this->prepare(1, '1');
         $content = $this->createPage();
         $this->assertSame(1, preg_match('#<table[^>]*has-many-table[^>]*>#', $content, $m));
-        $this->assertStringContainsString('data-grid-input="1"', $m[0]);
+        $this->assertStringContainsString('data-grid-input="1"', $m[0] ?? '');
         $this->assertStringContainsString(e(exmtrans('custom_table.grid_input_hint')), $content);
     }
 
