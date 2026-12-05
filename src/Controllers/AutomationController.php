@@ -99,6 +99,7 @@ class AutomationController extends AdminControllerBase
             'definition' => $definition,
             'lines' => is_array($decoded) ? FlowText::describe($decoded) : [],
             'tables' => CustomTable::allRecords()->mapWithKeys(fn ($table) => [strval($table->table_name) => strval($table->table_view_name)])->all(),
+            'builder' => static::builderData(),
             'triggers' => FlowDefinition::TRIGGERS,
             'actions' => FlowDefinition::ACTIONS,
         ]));
@@ -297,6 +298,61 @@ class AutomationController extends AdminControllerBase
                 ['type' => 'update_value', 'target' => 'trigger', 'values' => ['COLUMN_NAME' => '${value:COLUMN_NAME}']],
             ],
         ];
+    }
+
+    /** The most people and organizations listed in the builder (more are named in the JSON). */
+    public const BUILDER_PEOPLE = 300;
+
+    /**
+     * What the builder of the form chooses from (the flow is still kept as JSON): the tables and
+     * their columns, the mail templates, the webhook destinations, the workflow statuses, people
+     * and organizations.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function builderData(): array
+    {
+        $tables = CustomTable::allRecords()->map(function ($table) {
+            return [
+                'name' => strval($table->table_name),
+                'label' => strval($table->table_view_name),
+                'columns' => $table->custom_columns_cache->map(fn ($column) => [
+                    'name' => strval($column->column_name),
+                    'label' => strval($column->column_view_name),
+                    'type' => strval($column->column_type),
+                ])->values()->all(),
+            ];
+        })->values()->all();
+        $label = fn ($model) => ['id' => intval($model->id), 'label' => strval($model->getLabel())];
+
+        return [
+            'tables' => $tables,
+            'templates' => getModelName(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE)::query()->get()
+                ->map(fn ($template) => ['key' => strval($template->getValue('mail_key_name')), 'label' => strval($template->getLabel())])
+                ->filter(fn ($template) => $template['key'] !== '')->values()->all(),
+            'destinations' => array_keys(Destinations::listed()),
+            'statuses' => static::builderStatuses(),
+            'users' => getModelName(\Exceedone\Exment\Enums\SystemTableName::USER)::query()->take(static::BUILDER_PEOPLE)->get()->map($label)->values()->all(),
+            'organizations' => getModelName(\Exceedone\Exment\Enums\SystemTableName::ORGANIZATION)::query()->take(static::BUILDER_PEOPLE)->get()->map($label)->values()->all(),
+            'triggers' => FlowDefinition::TRIGGERS,
+            'actions' => FlowDefinition::ACTIONS,
+            'events' => FlowDefinition::EVENTS,
+        ];
+    }
+
+    /**
+     * The statuses of the workflows, with the name of their workflow.
+     *
+     * @return array<int, array{id: int, label: string}>
+     */
+    protected static function builderStatuses(): array
+    {
+        $workflows = \Exceedone\Exment\Model\Workflow::query()->get()->keyBy('id');
+        return \Exceedone\Exment\Model\WorkflowStatus::query()->orderBy('workflow_id')->orderBy('order')->get()
+            ->map(fn ($status) => [
+                'id' => intval($status->id),
+                'label' => strval($workflows->get($status->workflow_id)->workflow_view_name ?? '') . ' : ' . strval($status->status_name),
+            ])->values()->all();
     }
 
     protected static function flowOf(mixed $id): AutomationFlow

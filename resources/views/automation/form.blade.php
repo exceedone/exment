@@ -13,6 +13,7 @@
 @endif
 <div class="row">
     <div class="col-md-7">
+        @include('exment::automation.builder')
         <div class="box box-default" id="automation-form">
             <div class="box-header with-border">
                 <h3 class="box-title">{{ isset($flow) ? exmtrans('automation.screen.edit') : exmtrans('automation.screen.create') }}</h3>
@@ -45,6 +46,7 @@
                 </div>
             </form>
         </div>
+        <script>window.exmAutomationBuilder && window.exmAutomationBuilder();</script>
     </div>
     <div class="col-md-5">
         <div class="box box-default" id="automation-lines">
