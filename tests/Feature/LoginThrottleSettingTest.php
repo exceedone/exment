@@ -106,6 +106,6 @@ class LoginThrottleSettingTest extends FeatureTestBase
         $this->post(admin_url('login_setting/postglobal'), ['login_max_attempts' => '9'], static::AJAX);
         config(['exment.decay_minutes' => 60]);
         System::clearCache();
-        $this->assertSame(7, LoginThrottle::maxAttempts()); // @phpstan-ignore method.alreadyNarrowedType (read again after the post)
+        $this->assertSame(7, LoginThrottle::maxAttempts());
     }
 }

@@ -45,6 +45,9 @@ class LoginThrottle
         return boolval(System::login_throttle());
     }
 
+    /**
+     * @phpstan-impure (the settings now: read again at each call)
+     */
     public static function maxAttempts(): int
     {
         if (static::envDecides()) {

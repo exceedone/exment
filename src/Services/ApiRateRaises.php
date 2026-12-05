@@ -171,6 +171,8 @@ class ApiRateRaises
      *
      * @param int|string|null $userId the user (base_user_id) of the request
      * @param int|string|null $clientId the API client of the request
+     *
+     * @phpstan-impure (the raises in use now: read again at each call)
      */
     public static function perMinute(int $base, $userId = null, $clientId = null): int
     {
