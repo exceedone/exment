@@ -99,6 +99,8 @@ class QueueByCronTest extends FeatureTestBase
         $this->assertSame('warn_cronsync', $worker['state']);
 
         $this->useQueue('database');
+        // the heartbeat sent (its job faked: no table of jobs here) and done
+        \Illuminate\Support\Facades\Queue::fake();
         QueueWorker::beat();
         QueueWorker::done();
         $worker = collect(MeiliStatus::checks())->firstWhere('key', 'worker');
