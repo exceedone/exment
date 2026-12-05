@@ -2511,7 +2511,7 @@ class Api2Test extends ApiTestBase
     protected function ownDocumentToDownload()
     {
         $custom_value = CustomTable::getEloquent('custom_value_edit')->getValueModel(1);
-        $file = \Exceedone\Exment\Model\File::put(null, 'custom_value_edit/' . uniqid() . '_download.txt', TestDefine::FILE_TESTSTRING);
+        $file = \Exceedone\Exment\Model\File::put(null, 'custom_value_edit', TestDefine::FILE_TESTSTRING, ['filename' => 'download.txt']);
         $this->attachedPaths[] = strval($file->path);
         return $file->saveDocumentModel($custom_value, 'download.txt');
     }
