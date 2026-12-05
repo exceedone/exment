@@ -8276,6 +8276,9 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'body_name' => 'The name of an item to send may have letters, digits and _ only.',
             'body_template' => 'An item to send is too long or not valid (up to :max characters).',
             'action_prefix' => 'Action :n: :message',
+            'no_table' => 'There is no table ":table".',
+            'no_column' => 'The table ":table" has no column ":column".',
+            'no_status' => 'There is no workflow status ":status".',
         ],
         'reason' => [
             'definition' => 'Not run: the flow is not valid.',
@@ -8373,6 +8376,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'confirm_button' => 'Run ":name"? Data is really changed or sent for this record.',
             'button_done' => '":name" was run.',
             'button_failed' => '":name" did not run to the end.',
+            'runs_as_maker' => 'This automation runs as the system administrator who made it: it also writes to tables the person saving the data cannot write to.',
             'status' => [
                 'success' => 'Success',
                 'failed' => 'Failed',

@@ -8247,6 +8247,9 @@ ${document_summary}
             'body_name' => '보낼 내용의 이름은 영숫자와 _만 쓸 수 있습니다.',
             'body_template' => '보낼 내용이 너무 길거나 형식이 올바르지 않습니다(:max자까지).',
             'action_prefix' => ':n번째 동작: :message',
+            'no_table' => '테이블 ":table" 이 없습니다.',
+            'no_column' => '테이블 ":table" 에 열 ":column" 이 없습니다.',
+            'no_status' => '워크플로 상태 ":status" 가 없습니다.',
         ],
         'reason' => [
             'definition' => '플로 정의가 올바르지 않아 실행하지 않았습니다.',
@@ -8344,6 +8347,7 @@ ${document_summary}
             'confirm_button' => '":name" 을 실행하시겠습니까? 이 데이터에 대해 실제로 데이터가 바뀌거나 전송됩니다.',
             'button_done' => '":name" 을 실행했습니다.',
             'button_failed' => '":name" 이 끝까지 실행되지 않았습니다.',
+            'runs_as_maker' => '이 자동화는 만든 시스템 관리자로 실행됩니다. 데이터를 저장한 사람이 쓸 수 없는 테이블에도 씁니다.',
             'status' => [
                 'success' => '성공',
                 'failed' => '실패',

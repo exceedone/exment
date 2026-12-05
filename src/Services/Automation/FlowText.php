@@ -62,7 +62,11 @@ class FlowText
                 $line .= ' (' . exmtrans('automation.on_error_continue') . ')';
             }
             $lines[] = $line;
-            $lines[] = '   ' . exmtrans('automation.gives', ['keys' => implode(', ', array_map(fn ($k) => '${action.' . ($i + 1) . ':' . $k . '}', $gives))]);
+            // what an action gives to the next ones; an update of the record of the trigger gives
+            // nothing more than the trigger itself (${id}), so nothing is shown for it
+            if ($type !== 'update_value') {
+                $lines[] = '   ' . exmtrans('automation.gives', ['keys' => implode(', ', array_map(fn ($k) => '${action.' . ($i + 1) . ':' . $k . '}', $gives))]);
+            }
         }
 
         return $lines;

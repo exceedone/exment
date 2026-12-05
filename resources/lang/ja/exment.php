@@ -8275,6 +8275,9 @@ ${document_summary}
             'body_name' => '送る中身の名前は英数字と _ だけです。',
             'body_template' => '送る中身が長すぎるか、形が正しくありません（:max 文字まで）。',
             'action_prefix' => ':n 番目の動作：:message',
+            'no_table' => 'テーブル「:table」がありません。',
+            'no_column' => 'テーブル「:table」に列「:column」がありません。',
+            'no_status' => 'ワークフローの状態「:status」がありません。',
         ],
         'reason' => [
             'definition' => 'フローの定義が正しくないので動かしませんでした。',
@@ -8372,6 +8375,7 @@ ${document_summary}
             'confirm_button' => '「:name」を動かしますか？ このデータに対して、実際にデータが変わったり送られたりします。',
             'button_done' => '「:name」を動かしました。',
             'button_failed' => '「:name」は最後まで動きませんでした。',
+            'runs_as_maker' => 'この自動化は、作ったシステム管理者として動きます。データを保存した人が書けないテーブルにも書きこみます。',
             'status' => [
                 'success' => '成功',
                 'failed' => '失敗',

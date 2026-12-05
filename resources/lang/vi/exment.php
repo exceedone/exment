@@ -8247,6 +8247,9 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'body_name' => 'Tên mục chỉ gồm chữ, số và _.',
             'body_template' => 'Mục gửi quá dài hoặc không hợp lệ (tối đa :max ký tự).',
             'action_prefix' => 'Hành động :n: :message',
+            'no_table' => 'Không có bảng ":table".',
+            'no_column' => 'Bảng ":table" không có cột ":column".',
+            'no_status' => 'Không có trạng thái quy trình ":status".',
         ],
         'reason' => [
             'definition' => 'Không chạy: định nghĩa luồng không hợp lệ.',
@@ -8344,6 +8347,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'confirm_button' => 'Chạy ":name"? Dữ liệu sẽ thực sự bị thay đổi hoặc được gửi đi cho bản ghi này.',
             'button_done' => 'Đã chạy ":name".',
             'button_failed' => '":name" chưa chạy đến cuối.',
+            'runs_as_maker' => 'Tự động hóa này chạy với tư cách quản trị viên hệ thống đã tạo nó: nó cũng ghi vào các bảng mà người lưu dữ liệu không có quyền ghi.',
             'status' => [
                 'success' => 'Thành công',
                 'failed' => 'Thất bại',

@@ -8247,6 +8247,9 @@ ${document_summary}
             'body_name' => '发送项名称只能使用字母、数字和 _。',
             'body_template' => '发送项过长或格式不正确（最多 :max 个字符）。',
             'action_prefix' => '第 :n 个动作：:message',
+            'no_table' => '没有表":table"。',
+            'no_column' => '表":table"中没有列":column"。',
+            'no_status' => '没有工作流状态":status"。',
         ],
         'reason' => [
             'definition' => '流程定义不正确，未运行。',
@@ -8344,6 +8347,7 @@ ${document_summary}
             'confirm_button' => '运行":name"吗？将对此数据实际更改或发送数据。',
             'button_done' => '已运行":name"。',
             'button_failed' => '":name"未运行到最后。',
+            'runs_as_maker' => '此自动化以创建它的系统管理员身份运行：保存数据的人无法写入的表，它也会写入。',
             'status' => [
                 'success' => '成功',
                 'failed' => '失败',

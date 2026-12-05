@@ -125,6 +125,11 @@ class AutomationController extends AdminControllerBase
         if (count($errors) > 0) {
             return static::back(FlowText::errors($errors));
         }
+        // the tables, columns and statuses it names are on the site
+        $problems = \Exceedone\Exment\Services\Automation\FlowReferences::problems($definition);
+        if (count($problems) > 0) {
+            return static::back($problems);
+        }
 
         $userId = \Exment::user()?->id;
         if (!$flow->exists) {

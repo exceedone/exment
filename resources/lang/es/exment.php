@@ -8247,6 +8247,9 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'body_name' => 'El nombre de un elemento solo admite letras, dígitos y _.',
             'body_template' => 'Un elemento es demasiado largo o no es válido (hasta :max caracteres).',
             'action_prefix' => 'Acción :n: :message',
+            'no_table' => 'No existe la tabla ":table".',
+            'no_column' => 'La tabla ":table" no tiene la columna ":column".',
+            'no_status' => 'No existe el estado de flujo ":status".',
         ],
         'reason' => [
             'definition' => 'No se ejecutó: el flujo no es válido.',
@@ -8344,6 +8347,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'confirm_button' => '¿Ejecutar ":name"? Los datos se cambiarán o enviarán de verdad para este registro.',
             'button_done' => 'Se ejecutó ":name".',
             'button_failed' => '":name" no se ejecutó hasta el final.',
+            'runs_as_maker' => 'Esta automatización se ejecuta como el administrador del sistema que la creó: también escribe en tablas en las que quien guarda los datos no puede escribir.',
             'status' => [
                 'success' => 'Éxito',
                 'failed' => 'Fallida',

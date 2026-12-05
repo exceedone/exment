@@ -8247,6 +8247,9 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'body_name' => 'Der Name eines Eintrags darf nur Buchstaben, Ziffern und _ enthalten.',
             'body_template' => 'Ein Eintrag ist zu lang oder ungültig (bis :max Zeichen).',
             'action_prefix' => 'Aktion :n: :message',
+            'no_table' => 'Es gibt keine Tabelle ":table".',
+            'no_column' => 'Die Tabelle ":table" hat keine Spalte ":column".',
+            'no_status' => 'Es gibt keinen Workflow-Status ":status".',
         ],
         'reason' => [
             'definition' => 'Nicht ausgeführt: der Ablauf ist ungültig.',
@@ -8344,6 +8347,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'confirm_button' => '":name" ausführen? Für diesen Datensatz werden Daten wirklich geändert oder gesendet.',
             'button_done' => '":name" wurde ausgeführt.',
             'button_failed' => '":name" lief nicht bis zum Ende.',
+            'runs_as_maker' => 'Diese Automatisierung läuft als der Systemadministrator, der sie erstellt hat: Sie schreibt auch in Tabellen, in die die speichernde Person nicht schreiben darf.',
             'status' => [
                 'success' => 'Erfolg',
                 'failed' => 'Fehlgeschlagen',
