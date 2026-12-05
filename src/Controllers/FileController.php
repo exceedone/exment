@@ -330,6 +330,9 @@ class FileController extends AdminControllerBase
         }
 
         $stream = $disk->readStream($path);
+        if (!is_resource($stream)) {
+            return response('', 404);
+        }
 
         return response()->stream(function () use ($stream) {
             // any output buffer would keep the whole file in memory again
@@ -392,11 +395,15 @@ class FileController extends AdminControllerBase
         }
 
         $path = $data->path;
-        $exists = Storage::disk(config('admin.upload.disk'))->exists($path);
 
-        // if exists, delete file
-        if ($exists) {
-            Storage::disk(config('admin.upload.disk'))->delete($path);
+        // try to delete file from storage; ignore errors if file not found on disk (e.g. S3 missing)
+        try {
+            $exists = Storage::disk(config('admin.upload.disk'))->exists($path);
+            if ($exists) {
+                Storage::disk(config('admin.upload.disk'))->delete($path);
+            }
+        } catch (\Exception $e) {
+            \Log::warning("FileController::deleteFile - could not delete from storage (continuing): " . $e->getMessage(), ['path' => $path]);
         }
 
         // if has document, remove document info
