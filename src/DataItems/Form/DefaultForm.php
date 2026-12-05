@@ -247,6 +247,13 @@ EOT;
         )->setTableWidth(12, 0)->rowCopy();
         $this->setRowOrder($hasmany, $customFormBlock);
 
+        // the lines typed like a spreadsheet (the option of the child table; grid-input.js)
+        $targetTable = $customFormBlock->target_table_cache;
+        if (isset($targetTable) && boolval($targetTable->getOption('grid_input'))) {
+            $hasmany->attribute('data-grid-input', '1')
+                ->description(exmtrans('custom_table.grid_input_hint'));
+        }
+
         if (isset($lazyLoadUrl)) {
             $hasmany->lazyLoad($lazyLoadUrl);
         }
