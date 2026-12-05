@@ -65,6 +65,25 @@ class HrPackTemplateTest extends UnitTestBase
         $this->assertSame(['hr_admin_group', 'hr_member_group'], array_column($config['roles'], 'role_group_name'));
     }
 
+    /**
+     * The staff list is personal data: only 人事・総務 sees its table. The role group of the staff
+     * has no permission on any table of the pack (they see the directory fields through the HR
+     * app); nothing of the pack is open to every user.
+     */
+    public function testOnlyTheHrRoleGroupSeesTheTablesOfThePack(): void
+    {
+        $config = $this->config();
+        $roles = array_column($config['roles'], null, 'role_group_name');
+        $this->assertSame([], $roles['hr_member_group']['role_group_permissions']);
+        $admin = array_column($roles['hr_admin_group']['role_group_permissions'], 'permissions', 'role_group_target_name');
+        $this->assertSame(['hr_employee', 'hr_procedure', 'hr_procedure_task'], array_keys($admin));
+        foreach ($config['custom_tables'] as $table) {
+            foreach (['all_user_editable_flg', 'all_user_viewable_flg', 'all_user_accessable_flg'] as $flag) {
+                $this->assertFalse(boolval(array_get($table, "options.$flag")), $table['table_name'] . ' ' . $flag);
+            }
+        }
+    }
+
     public function testEnglishGivesEveryTableAndColumnAName(): void
     {
         $config = $this->config('en');
