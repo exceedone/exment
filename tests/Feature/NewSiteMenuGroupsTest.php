@@ -41,8 +41,9 @@ class NewSiteMenuGroupsTest extends FeatureTestBase
         // no "notify": its page only says that the notifications moved (GitHub #2289)
         $this->assertSame(['custom_table', 'studio', 'menu', 'workflow', 'mail_template', 'cell_style_preset', 'template', 'trash'], $this->children('admin_data'));
         $this->assertSame(['loginuser', 'role_group', 'login_setting', 'api_setting', 'operation_log'], $this->children('admin_user'));
-        // the safety check is added under "admin" by its installer
-        $this->assertSame(['system', 'safety_check_setting', 'meili_setting', 'feature', 'plugin', 'backup', 'version_thinning', 'tuning', 'security_check', 'scheduled_jobs', 'sync', 'guests', 'account_inactivity', 'access_reviews', 'log_management', 'mail_queue', 'insights', 'maintenance', 'appearance'], array_values(array_diff($this->children('admin'), ['safety_check'])));
+        // the safety check is added under "admin" by its installer, and the table of the system logs
+        // (a site that has it, 7.0) by the migration 2026_11_18 (a test before may have made that table)
+        $this->assertSame(['system', 'safety_check_setting', 'meili_setting', 'feature', 'plugin', 'backup', 'version_thinning', 'tuning', 'security_check', 'scheduled_jobs', 'sync', 'guests', 'account_inactivity', 'access_reviews', 'log_management', 'mail_queue', 'insights', 'maintenance', 'appearance'], array_values(array_diff($this->children('admin'), ['safety_check', 'system_logs'])));
     }
 
     // GitHub #2289: a site made with the menu of 7.2.1 to 7.2.x loses the item, and only that one
