@@ -1707,6 +1707,7 @@ return [
                 'stages_header' => '各阶段的记录',
                 'log_header' => '详细日志',
                 'log_none' => '没有日志（已被删除，或在其他服务器上）。',
+                'log_unreadable' => '无法读取日志文件（请检查文件的所有者和权限）。',
                 'log_cut' => '只显示最后 :count 行。请下载查看全部。',
             ],
             'kinds' => [
@@ -5387,7 +5388,7 @@ IP 地址: :ip
         'message_close_succeeded' => '安全确认已截止。',
         'message_title_required' => '请输入标题。',
         'message_send_in_progress' => '正在发送中。请稍候并刷新页面。',
-        'message_not_installed' => '安全确认的表不存在或不完整。请执行“php artisan migrate”；如果仍显示此消息，请执行“php artisan exment:patchdata line_safety_check”。',
+        'message_not_installed' => '安全确认的表不存在或不完整。请执行“php artisan exment:update”；如果仍显示此消息，请执行“php artisan exment:patchdata line_safety_check”。',
         'answer_intro' => '请选择您当前的状况并提交。',
         'answer_current' => '当前回复',
         'answer_comment_label' => '补充回复（可选）',
@@ -6650,7 +6651,7 @@ IP 地址: :ip
     'insights' => [
         'header' => '洞察',
         'description' => '从日志查看站点的使用情况和运行状态',
-        'no_table' => '洞察的表尚不存在。请运行 php artisan migrate。',
+        'no_table' => '洞察的表尚不存在。请运行 php artisan exment:update。',
         'last_days' => '最近 %s 天',
         'from' => '开始日期',
         'to' => '结束日期',

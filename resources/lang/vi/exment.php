@@ -1707,6 +1707,7 @@ return [
                 'stages_header' => 'Các giai đoạn',
                 'log_header' => 'Nhật ký chi tiết',
                 'log_none' => 'Không có nhật ký (đã bị xóa hoặc nằm trên máy chủ khác).',
+                'log_unreadable' => 'Không đọc được tệp nhật ký (hãy kiểm tra chủ sở hữu và quyền của tệp).',
                 'log_cut' => 'Chỉ hiển thị :count dòng cuối. Hãy tải xuống để xem toàn bộ.',
             ],
             'kinds' => [
@@ -5387,7 +5388,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'message_close_succeeded' => 'Đã kết thúc xác nhận an toàn.',
         'message_title_required' => 'Vui lòng nhập tiêu đề.',
         'message_send_in_progress' => 'Đang trong quá trình gửi. Vui lòng chờ một lát rồi tải lại trang.',
-        'message_not_installed' => 'Các bảng xác nhận an toàn chưa được cài đặt hoặc chưa đầy đủ. Vui lòng chạy "php artisan migrate"; nếu thông báo này vẫn hiển thị, vui lòng chạy "php artisan exment:patchdata line_safety_check".',
+        'message_not_installed' => 'Các bảng xác nhận an toàn chưa được cài đặt hoặc chưa đầy đủ. Vui lòng chạy "php artisan exment:update"; nếu thông báo này vẫn hiển thị, vui lòng chạy "php artisan exment:patchdata line_safety_check".',
         'answer_intro' => 'Vui lòng chọn tình trạng hiện tại và gửi.',
         'answer_current' => 'Câu trả lời hiện tại',
         'answer_comment_label' => 'Trả lời bổ sung (không bắt buộc)',
@@ -5815,10 +5816,10 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'header' => 'Giao diện',
         'description' => 'Thiết lập giao diện của site tại một chỗ (theme, thiết kế màn hình và màu).',
         'theme' => [
-            'header' => 'Theme',
+            'header' => 'Chủ đề (theme)',
             'help' => 'Giao diện của các màn hình site (màn hình dùng hằng ngày). "Chuẩn" là giao diện hiện tại của Exment. Màn hình cài đặt luôn giữ giao diện của Exment dù theme là gì.',
             'forced' => 'Máy chủ đã quyết định theme (EXMENT_SITE_THEME): ":name". Không thể thay đổi ở đây.',
-            'name' => 'Theme',
+            'name' => 'Chủ đề',
             'about' => 'Mô tả',
             'parent' => 'Theme cha',
             'sources' => [
@@ -6650,7 +6651,7 @@ Nếu muốn tiếp tục, hãy gia hạn trên màn hình "Khách".',
     'insights' => [
         'header' => 'Thông tin chi tiết',
         'description' => 'Cách trang được sử dụng và hoạt động, từ nhật ký',
-        'no_table' => 'Chưa có bảng thông tin chi tiết. Hãy chạy php artisan migrate.',
+        'no_table' => 'Chưa có bảng thông tin chi tiết. Hãy chạy php artisan exment:update.',
         'last_days' => '%s ngày gần đây',
         'from' => 'Từ ngày',
         'to' => 'Đến ngày',
