@@ -28,9 +28,15 @@ class RestoreDefinitionCutShortTest extends UnitTestBase
         }
     }
 
+    /** a custom table and a relation of an older backup, not in its definition */
+    protected const OLD_SUUID = 'a0b1c2d3e4f5a6b7c8d9';
+    protected const OLD_SUUID_2 = 'f0e1d2c3b4a5f6e7d8c9';
+
     protected function tearDown(): void
     {
         \DB::statement('DROP TABLE IF EXISTS `' . static::DUMMY_TABLE . '`');
+        \DB::statement('DROP TABLE IF EXISTS `exm__' . static::OLD_SUUID . '`');
+        \DB::statement('DROP TABLE IF EXISTS `pivot__' . static::OLD_SUUID . '_' . static::OLD_SUUID_2 . '`');
         foreach (array_reverse($this->made) as $path) {
             is_dir($path) ? @rmdir($path) : @unlink($path);
         }
@@ -109,6 +115,127 @@ class RestoreDefinitionCutShortTest extends UnitTestBase
         $this->callConnection('checkTablesNotInDefinition', [$dir, $dir . '/table_definition.sql']);
     }
 
+    /**
+     * A backup of an older version (6.2) whose mysqldump stopped before the table of a custom
+     * table: the table is made from the table settings the backup has (custom_tables), like
+     * custom_values of the backup, and its data goes into it. Without its table settings, or with
+     * columns that are not the ones of custom_values, it is stopped as before.
+     */
+    public function testATableOfACustomTableNotInTheDefinitionIsMade(): void
+    {
+        $exm = 'exm__' . static::OLD_SUUID;
+        $pivot = 'pivot__' . static::OLD_SUUID . '_' . static::OLD_SUUID_2;
+        $columns = $this->storedColumns('custom_values');
+        $relationColumns = $this->storedColumns('custom_relation_values');
+        $settings = "INSERT INTO `custom_tables` VALUES (1,'" . static::OLD_SUUID . "','old_table'),(2,'" . static::OLD_SUUID_2 . "','other');
+";
+        $pivotInsert = 'INSERT INTO `' . $pivot . '` VALUES (' . implode(',', array_fill(0, count($relationColumns), '1')) . ');' . "
+";
+
+        $dir = $this->folder([
+            'custom_tables.sql' => $settings,
+            $exm . '.tsv' => implode("	", $columns) . "
+",
+            $pivot . '.sql' => $pivotInsert,
+        ], false, $this->valueTablesDefinition($columns, $relationColumns));
+        $def = $dir . '/table_definition.sql';
+        $this->callConnection('checkTablesNotInDefinition', [$dir, $def]);
+
+        $this->assertSame([$exm => 'custom_values', $pivot => 'custom_relation_values'], $this->property('tablesToMake'));
+        $checks = $this->mysql()->restoreChecks();
+        $this->assertFalse($checks[0]['complete']);
+        $this->assertStringContainsString('made like custom_values', json_encode($checks) ?: '');
+        // no value of the data in what the check tells
+        $this->assertStringNotContainsString('old_table', json_encode($checks) ?: '');
+
+        // made before the data is loaded, like the table of its kind
+        $this->callConnection('makeTablesNotInDefinition', []);
+        $this->assertTrue(\Schema::hasTable($exm));
+        $this->assertTrue(\Schema::hasTable($pivot));
+        $this->assertSame($columns, $this->storedColumns($exm));
+        $this->assertSame([$exm => 'custom_values', $pivot => 'custom_relation_values'], $this->mysql()->tablesMade());
+        \DB::statement('DROP TABLE IF EXISTS `' . $exm . '`');
+        \DB::statement('DROP TABLE IF EXISTS `' . $pivot . '`');
+
+        // the backup has no table settings of it: a broken backup, stopped as before
+        $dir = $this->folder(['custom_tables.sql' => "INSERT INTO `custom_tables` VALUES (2,'" . static::OLD_SUUID_2 . "','other');
+", $exm . '.tsv' => implode("	", $columns) . "
+"], false, $this->valueTablesDefinition($columns, $relationColumns));
+        $this->assertCutShortRefused($dir, $exm);
+
+        // other columns than custom_values of the backup
+        $dir = $this->folder(['custom_tables.sql' => $settings, $exm . '.tsv' => "id	not_a_column
+"], false, $this->valueTablesDefinition($columns, $relationColumns));
+        $this->assertCutShortRefused($dir, $exm);
+
+        // the columns of the version of the backup (custom_values in its definition), not of this one
+        $older = array_values(array_diff($columns, ['deleted_user_id']));
+        $dir = $this->folder(['custom_tables.sql' => $settings, $exm . '.tsv' => implode("	", $older) . "
+"], false, $this->valueTablesDefinition($older, $relationColumns));
+        $this->callConnection('checkTablesNotInDefinition', [$dir, $dir . '/table_definition.sql']);
+        $this->assertArrayHasKey($exm, $this->property('tablesToMake'));
+    }
+
+    /**
+     * @return array<int, string> the stored (not generated) columns of a table, lower cased
+     */
+    protected function storedColumns(string $table): array
+    {
+        return collect(\Schema::getColumnDefinitions($table))->filter(function ($column) {
+            return !boolval($column['virtual']);
+        })->map(function ($column) {
+            return strtolower($column['column_name']);
+        })->values()->all();
+    }
+
+    /**
+     * A definition cut short with custom_values and custom_relation_values (as mysqldump writes them).
+     *
+     * @param array<int, string> $columns
+     * @param array<int, string> $relationColumns
+     */
+    protected function valueTablesDefinition(array $columns, array $relationColumns): string
+    {
+        $block = function (string $table, array $columns) {
+            $lines = array_map(function ($column) {
+                return '  `' . $column . '` varchar(255) DEFAULT NULL';
+            }, $columns);
+            return "DROP TABLE IF EXISTS `{$table}`;
+CREATE TABLE `{$table}` (
+" . implode(",
+", $lines) . ",
+  `column_x` varchar(768) GENERATED ALWAYS AS (1) VIRTUAL
+) ENGINE=InnoDB;
+";
+        };
+
+        return "-- MySQL dump
+" . $block('custom_relation_values', $relationColumns) . $block('custom_tables', ['id']) . $block('custom_values', $columns)
+            . "
+--
+-- Table structure for table `exm__" . static::OLD_SUUID . "`
+--
+";
+    }
+
+    protected function mysql(): MySqlConnection
+    {
+        $connection = \DB::connection();
+        $this->assertInstanceOf(MySqlConnection::class, $connection);
+
+        return $connection;
+    }
+
+    /**
+     * @return mixed
+     */
+    protected function property(string $name)
+    {
+        $reflection = new \ReflectionProperty(MySqlConnection::class, $name);
+
+        return $reflection->getValue(\DB::connection());
+    }
+
     protected function assertCutShortRefused(string $dir, string $table): void
     {
         try {
@@ -142,12 +269,12 @@ class RestoreDefinitionCutShortTest extends UnitTestBase
      *
      * @param array<string, string> $files
      */
-    protected function folder(array $files, bool $complete = false): string
+    protected function folder(array $files, bool $complete = false, ?string $definition = null): string
     {
         $dir = sys_get_temp_dir() . '/exment-cut-' . bin2hex(random_bytes(4));
         mkdir($dir, 0700);
         $this->made[] = $dir;
-        $files['table_definition.sql'] = $this->definition(['custom_tables', 'migrations'], $complete);
+        $files['table_definition.sql'] = $definition ?? $this->definition(['custom_tables', 'migrations'], $complete);
         foreach ($files as $name => $contents) {
             file_put_contents("{$dir}/{$name}", $contents);
             $this->made[] = "{$dir}/{$name}";
@@ -172,7 +299,6 @@ class RestoreDefinitionCutShortTest extends UnitTestBase
     protected function callConnection(string $method, array $args)
     {
         $reflection = new \ReflectionMethod(MySqlConnection::class, $method);
-        $reflection->setAccessible(true);
 
         return $reflection->invokeArgs(\DB::connection(), $args);
     }

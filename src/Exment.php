@@ -110,8 +110,16 @@ class Exment
 
         $tree = $this->menu();
 
+        // the site design (ISS03011): the menu of the settings or of the screens of every day
+        $area = null;
+        if (\Exceedone\Exment\Services\Site\SiteMenu::enabled()) {
+            $area = \Exceedone\Exment\Services\Site\SiteMenu::currentArea();
+            $tree = \Exceedone\Exment\Services\Site\SiteMenu::filter($tree, $area);
+        }
+
         $key = 'exment_sidebar_menu_html_' . md5(strval(json_encode([
             $tree,
+            $area,
             $user instanceof \Exceedone\Exment\Model\LoginUser ? $user->getUserId() : array_get($user, 'id'),
             System::permission_available(),
             System::organization_available(),
@@ -1734,7 +1742,6 @@ class Exment
             // @phpstan-ignore-next-line
             $property = $reflectionClass->getParentClass()->getProperty('prefixer');
         }
-        $property->setAccessible(true);
         return $property->getValue($adapter);
     }
 }

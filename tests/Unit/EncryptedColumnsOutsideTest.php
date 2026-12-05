@@ -87,7 +87,6 @@ class EncryptedColumnsOutsideTest extends UnitTestBase
         /** @var LoginUser $user */
         $user = LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $row = new \ReflectionMethod(McpTools::class, 'row');
-        $row->setAccessible(true);
         $result = $row->invoke(new McpTools($user), $record);
         $this->assertSame('****9876', $result['value']['text']);
         $this->assertSame(12, intval($result['value']['integer']));
@@ -99,7 +98,6 @@ class EncryptedColumnsOutsideTest extends UnitTestBase
         $record = $this->record();
         $provider = new DefaultTableProvider(['custom_table' => $this->table()]);
         $body = new \ReflectionMethod(DefaultTableProvider::class, 'getBodyValue');
-        $body->setAccessible(true);
         $this->assertSame('****9876', $body->invoke($provider, $record->getValue('text'), $this->column(), ConditionType::COLUMN, $record));
     }
 
@@ -130,7 +128,6 @@ class EncryptedColumnsOutsideTest extends UnitTestBase
         // what the export gives
         $provider = new DefaultTableProvider(['custom_table' => $this->table()]);
         $body = new \ReflectionMethod(DefaultTableProvider::class, 'getBodyValue');
-        $body->setAccessible(true);
         $exported = $body->invoke($provider, $record->getValue('text'), $this->column(), ConditionType::COLUMN, $record);
         $this->assertSame('****9876', $exported);
 

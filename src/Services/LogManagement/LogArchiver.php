@@ -61,6 +61,72 @@ class LogArchiver
         return $out . substr($content, min($offset, strlen($content)));
     }
 
+    /**
+     * The encrypted lines of a file that the key of now does not read (a key APP_KEY had before,
+     * read through APP_PREVIOUS_KEYS): their count, and the content with them written again with
+     * the key of now (ISS00152, exment:app-key migrate). A line no key reads is left as it is.
+     *
+     * @param \Closure(string): bool $readableNow whether a payload is read by the key of now
+     * @return array{old: int, unreadable: int, content: string}
+     */
+    public static function reencrypt(string $content, \Closure $readableNow): array
+    {
+        $result = ['old' => 0, 'unreadable' => 0, 'content' => $content];
+        if (strpos($content, static::ENCRYPTED_LINE) === false) {
+            return $result;
+        }
+        $out = '';
+        $offset = 0;
+        while (($start = strpos($content, static::ENCRYPTED_LINE, $offset)) !== false) {
+            $out .= substr($content, $offset, $start - $offset);
+            $end = strpos($content, "\n", $start);
+            $end = $end === false ? strlen($content) : $end;
+            $payload = substr($content, $start + strlen(static::ENCRYPTED_LINE), $end - $start - strlen(static::ENCRYPTED_LINE));
+            $line = static::ENCRYPTED_LINE . $payload;
+            if (!$readableNow($payload)) {
+                try {
+                    $line = static::ENCRYPTED_LINE . encrypt(strval(decrypt($payload, false)), false);
+                    $result['old']++;
+                } catch (\Throwable $e) {
+                    $result['unreadable']++;
+                }
+            }
+            $out .= $line . ($end < strlen($content) ? "\n" : '');
+            $offset = $end + 1;
+        }
+        $result['content'] = $out . substr($content, min($offset, strlen($content)));
+        return $result;
+    }
+
+    /** The bytes of an archive file as kept (encrypted lines as they are). */
+    public static function raw(string $path): ?string
+    {
+        if (static::driver() === static::DRIVER_LOCAL) {
+            $full = storage_path('app/' . $path);
+            return is_file($full) ? strval(file_get_contents($full)) : null;
+        }
+        $disk = static::disk();
+        return $disk->exists($path) ? strval($disk->get($path)) : null;
+    }
+
+    /** An archive file written again (the encrypted lines of a new key). */
+    public static function replace(string $path, string $bytes): void
+    {
+        if (static::driver() === static::DRIVER_LOCAL) {
+            $full = storage_path('app/' . $path);
+            $tmp = $full . '.' . getmypid() . '.tmp';
+            if (file_put_contents($tmp, $bytes, LOCK_EX) === false || !rename($tmp, $full)) {
+                @unlink($tmp);
+                throw new \RuntimeException('The archive could not be written: ' . $path);
+            }
+            @chmod($full, 0600);
+            return;
+        }
+        if (!static::disk()->put($path, $bytes, ['ServerSideEncryption' => 'AES256'])) {
+            throw new \RuntimeException('The archive could not be written: ' . $path);
+        }
+    }
+
     public static function enabled(): bool
     {
         try {
@@ -213,7 +279,7 @@ class LogArchiver
         }
         fputcsv($handle, array_map(function ($value) {
             return is_scalar($value) || is_null($value) ? strval($value) : strval(json_encode($value, JSON_UNESCAPED_UNICODE));
-        }, $row));
+        }, $row), escape: '\\');
         rewind($handle);
         $line = strval(stream_get_contents($handle));
         fclose($handle);

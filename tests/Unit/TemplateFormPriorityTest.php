@@ -49,7 +49,6 @@ class TemplateFormPriorityTest extends UnitTestBase
         /** @var array<string, mixed> $config filled by reference below */
         $config = [];
         $export = new \ReflectionMethod(TemplateExporter::class, 'setTemplateTable');
-        $export->setAccessible(true);
         $export->invokeArgs(null, [&$config, [$table->table_name], false]);
 
         $this->assertNotEmpty($config['custom_forms']);

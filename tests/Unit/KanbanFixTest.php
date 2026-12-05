@@ -733,7 +733,6 @@ class KanbanFixTest extends UnitTestBase
         $grid = $this->gridOf($view);
         $this->invoke($grid, 'buildCardContext', [$select, null]);
         $property = new \ReflectionProperty($grid, 'textlessColumns');
-        $property->setAccessible(true);
         foreach (array_keys($property->getValue($grid)) as $name) {
             foreach ($board['cards'] as $card) {
                 $this->assertArrayNotHasKey($name, (array) $card['texts'], "{$name}: the board gives its label back");
@@ -780,7 +779,6 @@ class KanbanFixTest extends UnitTestBase
 
         // a database without window functions: column by column, as before
         $property = new \ReflectionProperty(\Exceedone\Exment\DataItems\Grid\KanbanGrid::class, 'windowFunctions');
-        $property->setAccessible(true);
         $property->setValue(null, false);
         try {
             $this->assertNull($this->invoke($grid, 'windowedColumnRecords', [$select, null, [], $keys, 2]));
@@ -1472,7 +1470,6 @@ class KanbanFixTest extends UnitTestBase
     protected function invoke($object, string $method, array $args = [])
     {
         $reflection = new \ReflectionMethod($object, $method);
-        $reflection->setAccessible(true);
         return $reflection->invokeArgs($object, $args);
     }
 

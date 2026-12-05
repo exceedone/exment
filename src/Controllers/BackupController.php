@@ -34,6 +34,13 @@ class BackupController extends AdminControllerBase
     // @phpstan-ignore-next-line
     protected $restore;
 
+    /**
+     * The run of the last restore of the screen (its message and page when it ends with errors).
+     *
+     * @var BackupRun|null
+     */
+    protected $lastRestoreRun = null;
+
     public function __construct()
     {
         $this->setPageInfo(exmtrans("backup.header"), exmtrans("backup.header"), exmtrans("backup.description"), 'fa-database');
@@ -84,9 +91,15 @@ class BackupController extends AdminControllerBase
 
         $rows = $this->restore->list();
 
-        // the run going on, and the history (ISS02943)
-        BackupRuns::markStalled();
-        $active = BackupRuns::active();
+        // the run going on, and the history (ISS02943). Without the table of the runs (a restore
+        // left the database without it): the status files, and what to do
+        $ready = BackupRuns::tableReady();
+        if ($ready) {
+            BackupRuns::markStalled();
+        } else {
+            admin_error(exmtrans('backup.run.screen.no_table_title'), exmtrans('backup.run.screen.no_table'));
+        }
+        $active = $ready ? BackupRuns::active() : null;
         $content->row(view('exment::backup.progress', [
             'active' => isset($active) ? $active->toStatusArray() : null,
             'statusUrl' => admin_urls('backup', 'runs'),
@@ -166,7 +179,14 @@ class BackupController extends AdminControllerBase
     {
         $limit = max(1, min(500, intval(config('exment.backup.history_rows', 50))));
         // by the time it was made (a restore puts the runs back with new ids)
-        $runs = BackupRun::query()->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get();
+        $runs = BackupRuns::tableReady()
+            ? BackupRun::query()->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get()
+            : BackupRuns::runsOfStatusFiles($limit);
+        // the table made by exment:update after the restore of a backup without it (a backup of
+        // v6): empty, while the runs before are in the status files
+        if (count($runs) === 0 && BackupRuns::tableReady()) {
+            $runs = BackupRuns::runsOfStatusFiles($limit);
+        }
         $names = [];
         $rows = [];
         foreach ($runs as $run) {
@@ -294,7 +314,9 @@ class BackupController extends AdminControllerBase
             abort(404);
         }
         /** @var BackupRun|null $run */
-        $run = BackupRun::query()->where('uuid', $uuid)->first();
+        $run = BackupRuns::tableReady() ? BackupRun::query()->where('uuid', $uuid)->first() : BackupRuns::fromStatusFile($uuid);
+        // a run of before the table was made (shown from its status file)
+        $run = $run ?? BackupRuns::fromStatusFile($uuid);
         if (!isset($run)) {
             abort(404);
         }
@@ -457,7 +479,8 @@ class BackupController extends AdminControllerBase
             return response()->json([
                 'result'  => false,
                 'run' => $run->uuid,
-                'message' => esc_html(exmtrans("backup.message.backup_error") . ' ' . $e->getMessage()),
+                // where its log is (the details: each table, its size, the error of mysqldump)
+                'message' => esc_html(exmtrans("backup.message.backup_error") . ' ' . $e->getMessage() . ' ' . exmtrans('backup.run.message.cli_log', ['path' => BackupRuns::logRelativePath($run)])),
             ]);
         } catch (BackupRestoreCheckException $e) {
             return response()->json([
@@ -686,11 +709,10 @@ class BackupController extends AdminControllerBase
                 'redirect' => admin_url(''),
             ]);
         } else {
-            $response = [
+            $response = array_merge([
                 'result' => false,
-                'toastr' => exmtrans('backup.message.restore_file_error'),
                 'errors' => [],
-            ];
+            ], $this->restoreFailedResponse('backup.message.restore_file_error'));
         }
         return getAjaxResponse($response);
     }
@@ -748,11 +770,31 @@ class BackupController extends AdminControllerBase
                 'redirect' => admin_url(''),
             ]);
         } else {
-            return response()->json([
+            return response()->json(array_merge([
                 'result'  => false,
-                'toastr' => exmtrans("backup.message.restore_error"),
-            ]);
+            ], $this->restoreFailedResponse('backup.message.restore_error')));
         }
+    }
+
+    /**
+     * A restore that ran and ended with errors (the data restored, a later step failed): its
+     * message (e.g. the tables missing, run php artisan exment:update) and its page, not the
+     * message of a wrong file. Without a run (the file was refused before): $fallback.
+     *
+     * @return array<string, string>
+     */
+    protected function restoreFailedResponse(string $fallback): array
+    {
+        $run = $this->lastRestoreRun;
+        if (!($run instanceof BackupRun) || !$run->exists) {
+            return ['toastr' => strval(exmtrans($fallback))];
+        }
+        $run->refresh();
+        $message = trim(strval($run->message));
+        return [
+            'toastr' => esc_html($message !== '' ? $message : strval(exmtrans('backup.message.restore_ended_with_errors'))),
+            'redirect' => $this->restorePageUrl($run),
+        ];
     }
 
     /**
@@ -779,6 +821,7 @@ class BackupController extends AdminControllerBase
         // the token of its state before it starts: the restore lets the pages of the backup through
         // its maintenance only for a restore of the screen (Restore::lettingBackupPagesThrough)
         $this->stateToken = BackupRuns::issueStateToken($run);
+        $this->lastRestoreRun = $run;
         if ($detach && BackupRuns::launchRestore($run)) {
             return $run;
         }
@@ -811,7 +854,7 @@ class BackupController extends AdminControllerBase
             return getAjaxResponse([
                 'result'  => false,
                 'swal' => exmtrans('common.error'),
-                'swaltext' => array_first(array_flatten($validator->getMessages())),
+                'swaltext' => \Illuminate\Support\Arr::first(array_flatten($validator->getMessages())),
             ]);
         }
 

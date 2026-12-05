@@ -125,7 +125,6 @@ class GithubReports2026NovTest extends UnitTestBase
     {
         $grid = (new \ReflectionClass(KanbanGrid::class))->newInstanceWithoutConstructor();
         $method = new \ReflectionMethod(KanbanGrid::class, 'buildCardLabels');
-        $method->setAccessible(true);
 
         $labels = $method->invoke($grid, null, null, ['a' => 'A', 'b' => 'B'], collect(['a', 'b']));
         $this->assertSame([['key' => 'a', 'label' => 'A'], ['key' => 'b', 'label' => 'B']], $labels);

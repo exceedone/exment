@@ -101,13 +101,11 @@ class RequestMemoTest extends UnitTestBase
         System::clearRequestSession();
         $user = LoginUser::find(2) ?? LoginUser::find(1);
         $method = new \ReflectionMethod($user, 'getPermissions');
-        $method->setAccessible(true);
         $all = $method->invoke($user);
 
         $each = [];
         foreach ([RoleType::SYSTEM => 'getSystemPermissions', RoleType::TABLE => 'getCustomTablePermissions', RoleType::PLUGIN => 'getPluginPermissions'] as $key => $name) {
             $m = new \ReflectionMethod($user, $name);
-            $m->setAccessible(true);
             $each[$key] = $m->invoke($user);
         }
         $this->assertEquals($each, $all);

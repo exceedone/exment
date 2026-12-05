@@ -48,7 +48,6 @@ class PluginInstallerKeepsActiveFlagTest extends UnitTestBase
     private function prepareData(string $type, string $version = '1.0.0', ?bool $active = null): Plugin
     {
         $method = new \ReflectionMethod(PluginInstaller::class, 'prepareData');
-        $method->setAccessible(true);
         $plugin = $method->invoke(null, [
             'plugin_name' => 'TestPluginIss418',
             'uuid' => static::UUID,

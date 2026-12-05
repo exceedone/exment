@@ -176,7 +176,6 @@ class DefaultFormChildRowValidationTest extends UnitTestBase
 
         $item = DefaultForm::getItem($parent_table, $custom_form)->id($parent->id);
         $method = new \ReflectionMethod(DefaultForm::class, 'manageFormSaving');
-        $method->setAccessible(true);
         $method->invoke($item, $form);
         $this->assertNotNull($form->validatorSavingCallback, 'DefaultForm registers the validator saving callback');
 

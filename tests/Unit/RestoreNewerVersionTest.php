@@ -189,7 +189,6 @@ class RestoreNewerVersionTest extends UnitTestBase
     private function refuseNewerBackup(): void
     {
         $reflection = new \ReflectionMethod(Restore::class, 'refuseNewerBackup');
-        $reflection->setAccessible(true);
         $reflection->invoke($this->restore);
     }
 }

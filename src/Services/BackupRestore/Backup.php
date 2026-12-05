@@ -11,6 +11,12 @@ use Exceedone\Exment\Services\Installer\EnvTrait;
 
 class Backup
 {
+    /** The file of a backup with the names of the secrets of .env left out (ISS00152). */
+    public const ENV_LEFT_OUT = '.env.left-out';
+
+    /** @var array<int, string> the names of the secrets of .env left out of this backup */
+    protected $leftOut = [];
+
     use BackupRestoreTrait;
     use EnvTrait;
 
@@ -112,6 +118,11 @@ class Backup
             // backup database tables
             $progress->stage('dump');
             if (in_array(BackupTarget::DATABASE, $target)) {
+                // a view that cannot be read (its DEFINER is gone, ISS03001): the backup leaves the
+                // views out and goes on, but it is told, with how to make it again
+                foreach (\Exceedone\Exment\Database\View\SystemViews::unreadable() as $bad) {
+                    $progress->warn(strval(exmtrans($bad['exment'] ? 'backup.message.view_unreadable_exment' : 'backup.message.view_unreadable', ['view' => $bad['view'], 'definer' => $bad['definer']])), ['view' => $bad['view'], 'definer' => $bad['definer']]);
+                }
                 $dir = $this->diskService->tmpDiskItem()->dirFullPath();
                 \Exment::makeDirectoryDisk($this->tmpDisk(), $this->diskService->tmpDiskItem()->dirName());
                 \ExmentDB::backupDatabase($dir, function (array $info) use ($progress) {
@@ -178,7 +189,11 @@ class Backup
         if ($exitCode !== 0) {
             $progress->error('the dump of a table failed', ['table' => $table, 'exit_code' => $exitCode]);
         }
-        $progress->info('table', array_filter(['table' => $table, 'rows' => $info['rows'] ?? null, 'bytes' => $bytes], fn ($v) => $v !== null));
+        // a dump of mysqldump (*.sql): whether it was written to the end ("-- Dump completed")
+        $completed = is_string($path) && str_ends_with($path, '.sql') && is_file($path)
+            ? \Exceedone\Exment\Database\MySqlConnection::isDefinitionComplete($path)
+            : null;
+        $progress->info('table', array_filter(['table' => $table, 'rows' => $info['rows'] ?? null, 'bytes' => $bytes, 'dump_completed' => $completed], fn ($v) => $v !== null));
         $progress->advance(1, 1, $bytes);
     }
 
@@ -305,6 +320,9 @@ class Backup
             $to_env = $this->tmpDisk()->path(path_join($this->diskService->tmpDiskItem()->dirName(), '.env'));
 
             \File::put($to_env, $envLines);
+            // the names of the secrets left out (not their values): the restore tells which the
+            // server it is restored to does not have (ISS00152)
+            \File::put($this->tmpDisk()->path(path_join($this->diskService->tmpDiskItem()->dirName(), static::ENV_LEFT_OUT)), implode("\n", $this->leftOut));
         }
 
         return true;
@@ -326,6 +344,8 @@ class Backup
         \File::put($this->tmpDisk()->path(path_join($dirName, Define::BACKUP_VERSION_FILE)), json_encode([
             'exment' => \Exment::getExmentCurrentVersion(),
             'laravel' => app()->version(),
+            // which APP_KEY encrypted the values of the backup (its fingerprint only, ISS00152)
+            'app_key' => static::appKeyFingerprint(strval(config('app.key'))),
         ], JSON_THROW_ON_ERROR));
     }
 
@@ -546,7 +566,14 @@ class Backup
                 }
 
                 $results = array_merge(collect($lines)->filter(function ($line) use ($ignoreKeys) {
-                    return !in_array($line[0], $ignoreKeys);
+                    if (in_array($line[0], $ignoreKeys)) {
+                        return false;
+                    }
+                    if (!static::envKept($line[0], \Exceedone\Exment\Services\Encryption\DataKeys::configured())) {
+                        $this->leftOut[] = $line[0];
+                        return false;
+                    }
+                    return true;
                 })->map(function ($line) {
                     return "{$line[0]}={$line[1]}";
                 })->toArray(), $results);
@@ -554,5 +581,38 @@ class Backup
         }
 
         return implode("\n", $results);
+    }
+
+    /**
+     * Whether a line of .env goes into a backup (ISS00152). Not the secrets of the EXMENT_
+     * settings (EXMENT_LOG_INTEGRITY_KEYS, a password, a token...), which a backup (a zip without a
+     * password, often kept elsewhere) must not carry: they are set again on the server a backup is
+     * restored to. A name that ends with "_KEY" alone is often the name of a key, not a key
+     * (EXMENT_DATA_KEY_VAULT_KEY): only the kinds of keys that are secrets go.
+     *
+     * APP_KEY stays, with the keys of the encrypted columns too: values are still encrypted with it
+     * directly (the keys of the 2-step verification, the secrets of SSO and LDAP, the password
+     * columns, the shared links...), unreadable without it. They move to the keys of the columns
+     * with the rotation of APP_KEY (stage 3); then it can go. $hasDataKeys is kept for that.
+     */
+    public static function envKept(string $name, bool $hasDataKeys = false): bool
+    {
+        if ($name === 'APP_KEY') {
+            return true;
+        }
+        if (str_starts_with($name, 'EXMENT_')
+            && preg_match('/(_KEYS|_API_KEY|_SECRET_KEY|_ACCESS_KEY|_PRIVATE_KEY|_SIGNING_KEY|_SECRETS?|_PASSWORD|_PASS|_TOKEN|_CREDENTIALS?)$/', $name) === 1) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * The fingerprint of an APP_KEY (the first characters of its SHA-256): a restore tells when the
+     * site's is another one, without the key in the file of the versions.
+     */
+    public static function appKeyFingerprint(?string $key): ?string
+    {
+        return is_nullorempty($key) ? null : substr(hash('sha256', strval($key)), 0, 12);
     }
 }

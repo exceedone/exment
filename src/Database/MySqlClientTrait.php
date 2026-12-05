@@ -11,6 +11,12 @@ use Exceedone\Exment\Exceptions\RestoreFailedException;
 trait MySqlClientTrait
 {
     /**
+     * Put just after the name of mysql / mysqldump in a command: execClient() puts there the file
+     * of the password (--defaults-extra-file), or nothing when there is no password.
+     */
+    public const DEFAULTS_ARGUMENT = '__EXMENT_MYSQL_DEFAULTS_FILE__';
+
+    /**
      * The extra options of a client command from .env, each one escaped:
      * EXMENT_DB_DUMP_OPTIONS (mysqldump, "dump_options") and EXMENT_DB_RESTORE_OPTIONS (mysql,
      * "restore_options"), e.g. "--ssl-mode=DISABLED" or "--defaults-extra-file=/path/my.cnf".
@@ -125,12 +131,50 @@ trait MySqlClientTrait
     protected static function execClient(string $command, string $redirect, ?string &$errors = null, ?string $password = null): int
     {
         $errorFile = static::dumpErrorFile();
-        exec(sprintf('%s 2> %s%s', $command, escapeshellarg($errorFile), $redirect === '' ? '' : ' ' . $redirect), $output, $exitCode);
+        // the password in a file of the user only, not on the command line (where the other users of
+        // the server see it in the list of the processes, ISS00152); taken away after
+        $defaults = null;
+        if (str_contains($command, static::DEFAULTS_ARGUMENT)) {
+            $defaults = is_nullorempty($password) ? null : static::defaultsFile(strval($password));
+            $command = str_replace(static::DEFAULTS_ARGUMENT, isset($defaults) ? escapeshellarg('--defaults-extra-file=' . $defaults) : '', $command);
+        }
+        try {
+            exec(sprintf('%s 2> %s%s', $command, escapeshellarg($errorFile), $redirect === '' ? '' : ' ' . $redirect), $output, $exitCode);
+        } finally {
+            if (isset($defaults)) {
+                @unlink($defaults);
+            }
+        }
         $raw = is_file($errorFile) ? strval(@file_get_contents($errorFile)) : '';
         @unlink($errorFile);
         $errors = static::dumpErrorDetail($raw, $password);
 
         return intval($exitCode);
+    }
+
+    /**
+     * A file of options of the MySQL clients with the password ("[client] password=..."), readable
+     * by the user of PHP only (0600), in the temporary folder of the system. It must be the first
+     * option of the command: DEFAULTS_ARGUMENT is put just after the name of the program.
+     */
+    protected static function defaultsFile(string $password): string
+    {
+        // the files left by a PHP stopped while a command ran (killed, out of time): an hour old
+        foreach (glob(path_join(sys_get_temp_dir(), 'exment-my-*')) ?: [] as $old) {
+            if (is_file($old) && @filemtime($old) < time() - 3600 && @fileowner($old) === @getmyuid()) {
+                @unlink($old);
+            }
+        }
+        $file = @tempnam(sys_get_temp_dir(), 'exment-my-');
+        if (!is_string($file)) {
+            $file = path_join(sys_get_temp_dir(), 'exment-my-' . bin2hex(random_bytes(8)));
+        }
+        @touch($file);
+        @chmod($file, 0600);
+        // the value in double quotes: a backslash, a double quote and the breaks escaped (the rules of the option files)
+        file_put_contents($file, "[client]\npassword=\"" . addcslashes($password, "\\\"\n\r\t") . "\"\n");
+        @chmod($file, 0600);
+        return $file;
     }
 
     /**
@@ -207,13 +251,14 @@ trait MySqlClientTrait
 
         $options = static::clientArguments('restore_options');
         $command = sprintf(
-            '%s%s --default-character-set=%s -h %s -u %s --password=%s -P %s %s',
+            '%s %s%s --default-character-set=%s -h %s -u %s -P %s %s',
             static::getMysqlPath(),
+            // the password: a file given when it runs (execClient), the first option
+            static::DEFAULTS_ARGUMENT,
             $options === '' ? '' : ' ' . $options,
             escapeshellarg($charset),
             escapeshellarg($host),
             escapeshellarg($username),
-            escapeshellarg($password),
             escapeshellarg($dbport),
             escapeshellarg($database)
         );
@@ -282,9 +327,10 @@ trait MySqlClientTrait
         // the option of PDO (off by default; Exment turns it on, Initialize::initializeConfig()):
         // of this connection, or of the settings of the connection
         $client = false;
-        if (defined('PDO::MYSQL_ATTR_LOCAL_INFILE')) {
+        $localInfile = static::pdoMysqlAttribute('LOCAL_INFILE');
+        if ($localInfile !== null) {
             foreach ([$this->getConfig('options'), config('database.connections.' . $this->getName() . '.options')] as $options) {
-                if (is_array($options) && boolval($options[\PDO::MYSQL_ATTR_LOCAL_INFILE] ?? false)) {
+                if (is_array($options) && boolval($options[$localInfile] ?? false)) {
                     $client = true;
                 }
             }

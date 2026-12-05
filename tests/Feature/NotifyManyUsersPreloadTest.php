@@ -51,9 +51,7 @@ class NotifyManyUsersPreloadTest extends FeatureTestBase
             $targets = $users->map(fn ($user) => NotifyTarget::getModelAsUser($user));
 
             $approval = new \ReflectionMethod(Notify::class, 'approvalSendUser');
-            $approval->setAccessible(true);
             $preload = new \ReflectionMethod(Notify::class, 'preloadSentHistories');
-            $preload->setAccessible(true);
 
             // one by one, as before
             $alone = [];

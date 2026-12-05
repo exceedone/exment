@@ -56,7 +56,7 @@ class InsightSecurity
     public function cards(): array
     {
         $key = 'exment_insights_security_' . md5($this->from->format('Ymd') . $this->to->format('Ymd') . ($this->perPerson ? 'p' : 't') . app()->getLocale());
-        return \Cache::remember($key, 600, function () {
+        return \Exceedone\Exment\Services\PlainCache::remember($key, 600, function () {
             return [
                 'checks' => $this->checks(),
                 'logins' => $this->logins(),

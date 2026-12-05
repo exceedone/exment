@@ -283,6 +283,15 @@ class FileServerController extends AdminControllerBase
 
         $access = $library->access();
         $level = $access->level($ws, $folder);
+        // the WebDAV address (ISS02981): an error there never stops the page
+        $davUrl = null;
+        $davError = false;
+        try {
+            $davUrl = \Exceedone\Exment\Services\FileServer\Dav\DavAddress::of($library, $ws, $folder);
+        } catch (\Throwable $e) {
+            report($e);
+            $davError = true;
+        }
         $this->setPageInfo(exmtrans('file_server.header'), $ws->name, $ws->description ?: ' ', 'fa-folder-open');
         $this->AdminContent($content);
         $content->row(view('exment::file_server.folder', [
@@ -318,6 +327,14 @@ class FileServerController extends AdminControllerBase
             // "リンクをコピー" (ISS02815)
             'link' => (new Paths($this->library()->access()))->link($ws, $folder),
             'link_name' => isset($folder) ? $folder->name : $ws->name,
+            // "WebDAV のアドレス" (ISS02981): while WebDAV is on, to open the folder from Explorer, Finder or Office
+            'dav_url' => $davUrl,
+            'dav_error' => $davError,
+            'dav_keys_url' => admin_url('auth/api_keys'),
+            // WebDAV is on but its library is not installed (Exment updated without "composer update"):
+            // told to the system administrators here, instead of an address that answers nothing
+            'dav_needs_update' => \Exceedone\Exment\Services\FileServer\Dav\DavAddress::needsUpdate()
+                && boolval(\Exment::user()?->hasPermission(\Exceedone\Exment\Enums\Permission::SYSTEM)),
             'parent_id' => isset($folder) ? $folder->id : null,
             'chunk_size' => Uploader::CHUNK_SIZE,
             'max_file_size' => Uploader::maxFileSize(),
@@ -396,7 +413,7 @@ class FileServerController extends AdminControllerBase
             'text' => $text,
             'has_pdf_preview' => isset($version) && isset($version->preview_path),
             'rendition_status' => isset($version) ? $version->rendition_status : null,
-            'versions' => $item->isFile() ? $item->versions()->get()->map(function (FileNodeVersion $v) use ($ws, $item) {
+            'versions' => $item->isFile() ? $item->versions()->get()->map(function (FileNodeVersion $v) use ($ws, $item, $level) {
                 return [
                     'id' => $v->id,
                     'no' => $v->version_no,
@@ -407,6 +424,10 @@ class FileServerController extends AdminControllerBase
                     'current' => $v->id === $item->current_version_id,
                     'download_url' => $this->nodeUrl($ws, $item, 'download') . '?version=' . $v->id,
                     'restore_url' => $this->nodeUrl($ws, $item, 'versions/' . $v->id . '/restore'),
+                    // the mark "keep" of the thinning of the versions (ISS02982): those who manage the file
+                    'keep' => boolval($v->keep ?? false),
+                    'keep_url' => \Exceedone\Exment\Services\VersionThinning::enabled() && \Exceedone\Exment\Services\VersionThinning::fileServerReady() && $level >= Level::MANAGE && $v->id !== $item->current_version_id
+                        ? $this->nodeUrl($ws, $item, 'versions/' . $v->id . '/keep') : null,
                 ];
             })->all() : [],
             'checked_out_by' => isset($item->checked_out_user_id) ? $this->userName($item->checked_out_user_id) : null,
@@ -987,12 +1008,34 @@ class FileServerController extends AdminControllerBase
     public function restoreVersion(Request $request, string $workspace, string $node, string $version)
     {
         return $this->nodeAction($workspace, $node, function (FileWorkspace $ws, FileNode $item) use ($version) {
-            $v = FileNodeVersion::query()->where('node_id', $item->id)->find(intval($version));
+            $v = Library::olderVersions($item)->find(intval($version));
             if (!isset($v)) {
                 throw FileServerException::notFound();
             }
             $this->library()->restoreVersion($ws, $item, $v);
             return ['message' => exmtrans('file_server.version_restored', ['no' => $v->version_no])];
+        });
+    }
+
+    /**
+     * Mark an older version "keep" (never removed by the thinning of the versions, ISS02982), or
+     * not: those who manage the file, while the thinning is used.
+     *
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function keepVersion(Request $request, string $workspace, string $node, string $version)
+    {
+        return $this->nodeAction($workspace, $node, function (FileWorkspace $ws, FileNode $item) use ($request, $version) {
+            $this->library()->access()->authorize($ws, $item, Level::MANAGE);
+            if (!\Exceedone\Exment\Services\VersionThinning::enabled() || !\Exceedone\Exment\Services\VersionThinning::fileServerReady()) {
+                throw FileServerException::notFound();
+            }
+            $v = Library::olderVersions($item)->find(intval($version));
+            if (!isset($v) || $v->id === $item->current_version_id) {
+                throw FileServerException::notFound();
+            }
+            \Exceedone\Exment\Services\VersionThinning::mark($v, $request->boolean('keep'));
+            return ['message' => exmtrans('custom_value.document_version_keep_saved')];
         });
     }
 

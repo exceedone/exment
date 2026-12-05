@@ -82,7 +82,6 @@ class RestoreViewsTest extends UnitTestBase
 
         try {
             $reflection = new \ReflectionMethod(MySqlConnection::class, 'removeViewDefiners');
-            $reflection->setAccessible(true);
             $reflection->invoke(\DB::connection(), $def);
             $contents = strval(file_get_contents($def));
         } finally {
@@ -192,7 +191,6 @@ class RestoreViewsTest extends UnitTestBase
     private function callRestore(Restore $restore, string $method, ...$args)
     {
         $reflection = new \ReflectionMethod(Restore::class, $method);
-        $reflection->setAccessible(true);
         return $reflection->invoke($restore, ...$args);
     }
 }

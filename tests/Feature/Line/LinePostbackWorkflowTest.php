@@ -356,7 +356,6 @@ class LinePostbackWorkflowTest extends FeatureTestBase
         $data = [];
         Bus::assertDispatchedAfterResponse(LineSendJob::class, function ($job) use (&$data) {
             $prop = (new \ReflectionClass($job))->getProperty('messages');
-            $prop->setAccessible(true);
             $messages = $prop->getValue($job);
             array_walk_recursive($messages, function ($value, $key) use (&$data) {
                 if ($key === 'data') {

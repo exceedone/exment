@@ -349,7 +349,6 @@ class ChildRowCopyTest extends UnitTestBase
     {
         $flags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE;
         $method = new \ReflectionMethod($field, 'rowCopyScript');
-        $method->setAccessible(true);
         return strval($method->invoke($field, $flags));
     }
 

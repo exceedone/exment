@@ -36,7 +36,7 @@ class SalesPackTemplateTest extends UnitTestBase
     {
         $config = $this->config();
         $tables = array_column($config['custom_tables'], 'table_name');
-        $this->assertSame(['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity', 'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'], $tables);
+        $this->assertSame(['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity', 'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail', 'sales_invoice_schedule', 'sales_invoice_schedule_detail'], $tables);
         foreach ($config['custom_tables'] as $table) {
             foreach ($table['custom_columns'] as $column) {
                 if ($column['column_type'] === 'select_table') {

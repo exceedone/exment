@@ -17,7 +17,6 @@ class SendMailReplaceWordsTest extends UnitTestBase
     protected function keep(string $text, array $allowed): string
     {
         $method = new \ReflectionMethod(NotifyService::class, 'keepOnlyReplaceWords');
-        $method->setAccessible(true);
         return $method->invoke(null, $text, $allowed);
     }
 
@@ -27,7 +26,6 @@ class SendMailReplaceWordsTest extends UnitTestBase
     protected function words(string $text): array
     {
         $method = new \ReflectionMethod(NotifyService::class, 'getReplaceWords');
-        $method->setAccessible(true);
         return $method->invoke(null, $text);
     }
 

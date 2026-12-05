@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "版の間引き"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "チューニング"
         },
@@ -612,6 +617,21 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "ゲスト"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "使っていないアカウント"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "権限の見直し"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "ログの管理"
         },
@@ -629,6 +649,11 @@
             "menu_type": "system",
             "menu_name": "maintenance",
             "title": "メンテナンスモード"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "外観"
         }
     ]
 }
