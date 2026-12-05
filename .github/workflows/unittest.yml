@@ -77,9 +77,10 @@ jobs:
         env:
           FULL: ${{ github.event_name != 'pull_request' }}
           # the other versions of PHP of the whole matrix (unit and feature, MySQL), and those
-          # that do not block (their failure is shown, the run stays green)
+          # that do not block (their failure is shown, the run stays green): 7.4 runs on PHP 8.3 to
+          # 8.5; 8.5 does not block until the dependencies of 7.4 (Laravel 13) are in
           MORE_PHP: '8.4'
-          OPTIONAL_PHP: ''
+          OPTIONAL_PHP: '8.5'
         run: |
           default=$(grep -E '^EXMENT_DOCKER_PHP_VERSION=' docker-exment/.env | cut -d= -f2)
           python3 - "$default" <<'EOF'
