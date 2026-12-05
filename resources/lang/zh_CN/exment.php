@@ -8243,6 +8243,7 @@ ${document_summary}
         ],
         'reason' => [
             'definition' => '流程定义不正确，未运行。',
+            'disabled' => '此流程已设为“不使用”，未运行。',
             'creator_missing' => '创建者不存在，未运行。',
             'creator_disabled' => '创建者无法登录，未运行。',
             'creator_not_admin' => '创建者已不是系统管理员，未运行。',

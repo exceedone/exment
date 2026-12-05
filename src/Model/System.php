@@ -15,6 +15,7 @@ use Cache;
  * @property mixed $system_value
  * @method static boolean|void initialized($arg = null)
  * @method static string|void site_name($arg = null)
+ * @method static int|void automation_run_days($arg = null)
  * @method static string|void site_name_short($arg = null)
  * @method static string|void site_logo($arg = null)
  * @method static string|void site_logo_mini($arg = null)

@@ -8243,6 +8243,7 @@ ${document_summary}
         ],
         'reason' => [
             'definition' => '플로 정의가 올바르지 않아 실행하지 않았습니다.',
+            'disabled' => '이 플로는 「사용하지 않음」이라 실행하지 않았습니다.',
             'creator_missing' => '만든 사람이 없어 실행하지 않았습니다.',
             'creator_disabled' => '만든 사람이 로그인할 수 없는 상태라 실행하지 않았습니다.',
             'creator_not_admin' => '만든 사람이 시스템 관리자가 아니게 되어 실행하지 않았습니다.',

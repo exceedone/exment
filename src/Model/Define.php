@@ -191,6 +191,8 @@ class Define
         'meili_index' => ['config' => 'meilisearch.index', 'group' => 'meili'],
         'meili_global_search' => ['type' => 'boolean', 'config' => 'meilisearch.global_search', 'group' => 'meili'],
         'meili_realtime_sync' => ['type' => 'boolean', 'config' => 'meilisearch.realtime_sync', 'group' => 'meili'],
+        // the days the records of the runs of the automations are kept (ISS00165)
+        'automation_run_days' => ['type' => 'int', 'default' => 90, 'group' => 'automation'],
         'meili_batch_size' => ['type' => 'int', 'config' => 'meilisearch.batch_size', 'group' => 'meili'],
         'meili_repair_enabled' => ['type' => 'boolean', 'config' => 'meilisearch.repair_enabled', 'group' => 'meili'],
         'meili_repair_at' => ['config' => 'meilisearch.repair_at', 'group' => 'meili'],
