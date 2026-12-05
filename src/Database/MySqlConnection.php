@@ -798,6 +798,27 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
 
 
     /**
+     * The column names of the first line of a tsv written by backupTable().
+     *
+     * @return array<int, string> lower case; empty when the file cannot be read
+     */
+    protected function tsvHeaderColumns(string $path): array
+    {
+        $handle = @fopen($path, 'r');
+        if ($handle === false) {
+            return [];
+        }
+        $line = fgets($handle);
+        fclose($handle);
+        if ($line === false) {
+            return [];
+        }
+        return array_map(function ($column) {
+            return strtolower(trim(strval($column)));
+        }, str_getcsv(rtrim($line, "\r\n"), "\t", '"', '"'));
+    }
+
+    /**
      * insert table data from backup tsv files.
      *
      * @param string $dirFullPath restore file path
@@ -837,6 +858,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                 ESCAPED BY '\"'
                 LINES TERMINATED BY '\\n'
                 IGNORE 1 LINES
+                %s
                 SET created_at = nullif(created_at, '0000-00-00 00:00:00'),
                     updated_at = nullif(updated_at, '0000-00-00 00:00:00'),
                     deleted_at = nullif(deleted_at, '0000-00-00 00:00:00'),
@@ -845,7 +867,34 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                     deleted_user_id = nullif(deleted_user_id, 0),
                     parent_id = nullif(parent_id, 0)
 __EOT__;
-                $query = sprintf($cmd, addslashes($file->getPathName()), $table, $charset);
+                // The fields of the tsv are the columns of its header (backupTable() leaves the virtual columns out).
+                // Without this list LOAD DATA maps the fields to ALL the columns of the table, the virtual ones
+                // included: a virtual column that is not the last one (a converted table has column_xxx before
+                // value_original and the typed columns) shifts every field after it. ISS00064 H-11
+                $header = $this->tsvHeaderColumns($file->getPathName());
+                $known = array_map('strtolower', \Schema::getColumnListing($table));
+                // The tsv writes NULL as an empty field. The internal columns of a converted table (value_original,
+                // the typed pcol_ columns) are never an empty string, but an empty field is not valid JSON, an integer
+                // or a date: MySQL stops the restore (error 3140) after it emptied the table, MariaDB (CHECK json_valid)
+                // drops the whole row without an error, and a number column stores 0. They are read into a variable
+                // and set with nullif() (the column is converted before a SET that names the column itself).
+                $fields = [];
+                $sets = [];
+                foreach ($header as $i => $column) {
+                    if (!in_array($column, $known, true)) {
+                        $fields[] = "@skipped{$i}";
+                    } elseif (\Exceedone\Exment\Services\Storage\PhysicalNaming::isInternalAttribute($column)) {
+                        $fields[] = "@internal{$i}";
+                        $sets[] = "`{$column}` = nullif(@internal{$i}, '')";
+                    } else {
+                        $fields[] = "`{$column}`";
+                    }
+                }
+                $columnList = empty($fields) ? '' : '(' . implode(', ', $fields) . ')';
+                foreach ($sets as $set) {
+                    $cmd .= ",\n                    {$set}";
+                }
+                $query = sprintf($cmd, addslashes($file->getPathName()), $table, $charset, $columnList);
                 // a failure (e.g. local_infile is off) after the table was emptied: stopped midway
                 $cnt = $this->loadTsvFile($query, $file->getPathName());
 
