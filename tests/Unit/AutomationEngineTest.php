@@ -396,7 +396,10 @@ class AutomationEngineTest extends UnitTestBase
         ];
     }
 
-    /** @param array<string, string> $values */
+    /**
+     * @param array<string, string> $values
+     * @return array<string, mixed>
+     */
     protected function update(array $values = ['index_text' => 'x']): array
     {
         return ['type' => 'update_value', 'target' => 'trigger', 'values' => $values];
@@ -412,7 +415,10 @@ class AutomationEngineTest extends UnitTestBase
         ];
     }
 
-    /** @param array<string, mixed> $values */
+    /**
+     * @param array<string, mixed> $values
+     * @return \Exceedone\Exment\Model\CustomValue
+     */
     protected function record(array $values, bool $asAdmin = false)
     {
         $before = \Exment::user();
@@ -429,6 +435,10 @@ class AutomationEngineTest extends UnitTestBase
         return $record;
     }
 
+    /**
+     * @param \Exceedone\Exment\Model\CustomValue $record
+     * @return \Exceedone\Exment\Model\CustomValue|null
+     */
     protected function fresh($record)
     {
         System::clearRequestSession();
