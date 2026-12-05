@@ -159,6 +159,18 @@ class HeaderSuggester
             $hiddenHit = true;
         }
 
+        // The text of the files of the record (ISS00051): a file column hidden from the viewer
+        // neither matches for them nor gives the excerpt.
+        foreach (($formatted[\Exceedone\Exment\Services\Meili\FileText::ATTRIBUTE] ?? []) as $name => $value) {
+            if (!is_string($value) || !self::attributeMatched($matches, \Exceedone\Exment\Services\Meili\FileText::ATTRIBUTE . '.' . $name, $value)) {
+                continue;
+            }
+            if ($table instanceof CustomTable && \Exceedone\Exment\Services\Meili\FileText::isReadableKey($table, (string) $name)) {
+                return $value;
+            }
+            $hiddenHit = true;
+        }
+
         // The keyword matched the label, the viewer may not read all of it, and
         // no readable field carried the keyword either: the match can only come
         // from the part that is hidden, and showing the record would confirm it.

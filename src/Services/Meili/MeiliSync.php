@@ -31,6 +31,9 @@ class MeiliSync
             return;
         }
 
+        // an attachment added or removed: the document of its record carries the text of its files
+        self::handleAttachment($model);
+
         if (!self::shouldSync($model)) {
             return;
         }
@@ -254,6 +257,31 @@ class MeiliSync
      *
      * @param  mixed  $model
      */
+    /**
+     * An attachment (a record of the table document) changes the text of the files of its record
+     * (ISS00051): sync the record.
+     *
+     * @param  mixed  $model
+     */
+    public static function handleAttachment($model): void
+    {
+        if (!($model instanceof CustomValue) || !FileText::enabled()) {
+            return;
+        }
+        try {
+            if ($model->custom_table->table_name !== \Exceedone\Exment\Enums\SystemTableName::DOCUMENT || is_nullorempty($model->parent_type) || is_nullorempty($model->parent_id)) {
+                return;
+            }
+            $parent = CustomTable::getEloquent($model->parent_type);
+            if (!$parent || !ExmentIndexer::isIndexable($parent)) {
+                return;
+            }
+            SyncMeiliDocumentJob::dispatch($parent->table_name, $model->parent_id, 'upsert');
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('[Meili] sync of the record of an attachment failed: ' . $e->getMessage());
+        }
+    }
+
     public static function shouldSync($model): bool
     {
         if (!($model instanceof CustomValue)) {
