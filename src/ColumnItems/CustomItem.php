@@ -1025,7 +1025,7 @@ abstract class CustomItem implements ItemInterface
     {
         $class = array_get(static::$availableFields, $column_type);
         // a type of a plugin (ISS02874): read the plugins' types once, then look again
-        if (!is_string($class) && is_string($column_type)) {
+        if (!is_string($class)) {
             \Exceedone\Exment\Services\CustomColumnTypes::boot();
             $class = array_get(static::$availableFields, $column_type);
         }
