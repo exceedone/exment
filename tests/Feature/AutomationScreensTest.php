@@ -136,7 +136,10 @@ class AutomationScreensTest extends FeatureTestBase
     {
         $this->get(admin_urls('automations', 'create'))->assertOk()
             ->assertSee('TABLE_NAME', false)
-            ->assertSee(exmtrans('automation.screen.new_is_off'));
+            ->assertSee(exmtrans('automation.screen.new_is_off'))
+            // the builder, with what it chooses from (the tables of the site)
+            ->assertSee('id="automation-builder-data"', false)
+            ->assertSee(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL);
 
         $name = 'auto new ' . uniqid();
         $this->save($name, $this->flow())->assertRedirect();
