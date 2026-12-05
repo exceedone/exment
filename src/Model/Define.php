@@ -530,6 +530,10 @@ class Define
             'uri' => 'mail_queue',
             'icon' => 'fa-envelope',
         ],
+        'automations' => [
+            'uri' => 'automations',
+            'icon' => 'fa-magic',
+        ],
         'log_integrity' => [
             'uri' => 'log_integrity',
             'icon' => 'fa-lock',

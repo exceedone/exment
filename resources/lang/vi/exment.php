@@ -4629,6 +4629,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'log_management' => 'Quản lý log',
             'log_alerts' => 'Cảnh báo nhật ký',
             'mail_queue' => 'Email thất bại và hàng đợi',
+            'automations' => 'Tự động hóa',
             'log_integrity' => 'Phát hiện giả mạo nhật ký',
             'insights' => 'Thông tin chi tiết',
             'role_group' => 'Nhóm vai trò',

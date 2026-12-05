@@ -99,6 +99,10 @@ class AutomationScreensTest extends FeatureTestBase
         $this->get(admin_urls('automations', 'create'))->assertNotFound();
         $this->save('auto off ' . uniqid(), $this->flow())->assertNotFound();
         $this->assertSame(0, AutomationFlow::query()->where('name', 'like', 'auto off %')->count());
+        // the menu is hidden while it is off, shown once it is used
+        $this->assertTrue(Features::hidesSystemMenu('automations'));
+        $this->useFeature(true);
+        $this->assertFalse(Features::hidesSystemMenu('automations'));
     }
 
     public function testOnlyTheAdministrators(): void

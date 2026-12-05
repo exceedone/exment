@@ -4629,6 +4629,7 @@ IP 주소: :ip
             'log_management' => '로그 관리',
             'log_alerts' => '로그 경고',
             'mail_queue' => '실패한 메일과 큐',
+            'automations' => '업무 자동화',
             'log_integrity' => '로그 변조 감지',
             'insights' => '인사이트',
             'role_group' => '역할 그룹',

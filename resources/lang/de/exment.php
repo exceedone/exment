@@ -4629,6 +4629,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'log_management' => 'Protokollverwaltung',
             'log_alerts' => 'Protokollwarnungen',
             'mail_queue' => 'Fehlgeschlagene Mails und Warteschlange',
+            'automations' => 'Automatisierungen',
             'log_integrity' => 'Manipulationserkennung der Protokolle',
             'insights' => 'Einblicke',
             'role_group' => 'Rollengruppe',

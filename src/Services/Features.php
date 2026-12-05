@@ -522,6 +522,7 @@ class Features
             'label' => 'exment::exment.feature.features.automations',
             'description' => 'exment::exment.feature.features.automations_help',
             'endpoints' => ['automations'],
+            'menu' => 'automations',
             'who' => false,
         ]);
         // the insights from the logs (Insights\Insights, ISS02964): the system administrators and

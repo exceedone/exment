@@ -4652,6 +4652,7 @@ IPアドレス: :ip
             'log_management' => 'ログの管理',
             'log_alerts' => 'ログの警告',
             'mail_queue' => 'メールの再送とキュー',
+            'automations' => '業務の自動化',
             'log_integrity' => 'ログの改ざんの検知',
             'insights' => 'インサイト',
             'role_group' => '役割グループ',
