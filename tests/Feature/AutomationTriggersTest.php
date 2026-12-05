@@ -274,7 +274,8 @@ class AutomationTriggersTest extends FeatureTestBase
             'actions' => [['type' => 'create_record', 'table' => 'a_table', 'values' => ['a' => 'b']]],
         ]));
         $this->useFeature(false);
-        $this->artisan('exment:automation-schedule')->expectsOutput('The automations are not used.')->assertExitCode(0);
+        $this->assertSame(0, \Artisan::call('exment:automation-schedule'));
+        $this->assertStringContainsString('The automations are not used.', \Artisan::output());
     }
 
     public function testAButtonOnTheDataPage(): void
