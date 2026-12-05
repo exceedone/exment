@@ -5888,6 +5888,10 @@ IP 地址: :ip
             'open_system' => '打开系统设置',
             'moved' => '徽标、网站图标、颜色、布局和界面设计在“外观”中更改。',
         ],
+        'settings' => [
+            'header' => '主题设置（:name）',
+            'links_help' => '每行一个，格式为「名称 | URL」（最多 :max 个）。URL 是 https:// 等，或以 / 开头的站内路径。',
+        ],
         'login' => [
             'header' => '登录界面',
             'help' => '登录界面的背景颜色和图片在登录设置中更改。',
@@ -5902,6 +5906,7 @@ IP 地址: :ip
             'bad_css' => 'theme.json 的 css 必须是 assets/ 中 .css 文件名的列表',
         ],
         'message' => [
+            'settings_saved' => '已保存主题设置。',
             'forced' => '主题由服务器决定，无法更改。',
             'not_a_theme' => '此主题无法使用。',
             'chosen' => '已将主题设为“:name”。',

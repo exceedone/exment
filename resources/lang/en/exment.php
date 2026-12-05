@@ -5915,6 +5915,10 @@ If it was not you, change your password and tell the administrators.",
             'open_system' => 'Open the system settings',
             'moved' => 'The logos, the favicon, the colors, the layout and the screen design are changed on Appearance.',
         ],
+        'settings' => [
+            'header' => 'Settings of the theme (:name)',
+            'links_help' => 'One per line, as "label | URL" (:max at most). A URL is https:// or the like, or a path of the site starting with /.',
+        ],
         'login' => [
             'header' => 'Login page',
             'help' => 'The background color and image of the login page are changed on the login settings.',
@@ -5929,6 +5933,7 @@ If it was not you, change your password and tell the administrators.",
             'bad_css' => 'The css of theme.json must be a list of .css files in assets/',
         ],
         'message' => [
+            'settings_saved' => 'The settings of the theme have been saved.',
             'forced' => 'The server decides the theme; it cannot be changed.',
             'not_a_theme' => 'This theme cannot be used.',
             'chosen' => 'The theme is now ":name".',

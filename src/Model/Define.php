@@ -63,6 +63,8 @@ class Define
         'ui_design' => ['default' => 'modern', 'group' => 'initialize'],
         // the theme of the site (ISS03011, Appearance); EXMENT_SITE_THEME wins over it
         'site_theme' => ['default' => null],
+        // the values of the settings of the themes, by theme (Services\Site\ThemeSettings, ISS03027)
+        'site_theme_settings' => ['type' => 'json'],
 
         'api_available' => ['type' => 'boolean', 'config' => 'exment.api', 'group' => 'initialize'],
         // requests per minute of the API, when .env has no EXMENT_API_MAX_RATE_LIMIT (ApiRateRaises::base)
