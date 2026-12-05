@@ -474,6 +474,7 @@ return [
         'meili_global_search' => 'Meilisearch でグローバル検索を有効化',
         'meili_realtime_sync' => 'インデックスのリアルタイム同期',
         'meili_file_text' => '添付ファイルの中身も検索する',
+        'meili_file_text_no_pdf' => 'PDF の中身を検索するには、サーバーに poppler-utils（pdftotext）が必要です。今は見つからないので、PDF の中身は検索されません。',
         'meili_batch_size' => 'バッチサイズ（インデックス時）',
         'meili_repair_enabled' => 'インデックス定期修復',
         'meili_repair_at' => '修復実行時刻 (HH:MM)',

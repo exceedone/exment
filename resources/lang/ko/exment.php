@@ -459,6 +459,7 @@ return [
         'meili_global_search' => 'Meilisearch로 전역 검색 사용',
         'meili_realtime_sync' => '인덱스 실시간 동기화',
         'meili_file_text' => '첨부 파일의 내용도 검색',
+        'meili_file_text_no_pdf' => 'PDF 내용을 검색하려면 서버에 poppler-utils (pdftotext) 가 필요합니다. 지금은 찾을 수 없어 PDF 내용은 검색되지 않습니다.',
         'meili_batch_size' => '배치 크기(인덱싱 시)',
         'meili_repair_enabled' => '인덱스 정기 복구',
         'meili_repair_at' => '복구 실행 시각(HH:MM)',

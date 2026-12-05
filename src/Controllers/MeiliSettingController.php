@@ -76,6 +76,10 @@ class MeiliSettingController extends SystemSettingPageControllerBase
             'mb' => intdiv(\Exceedone\Exment\Services\Meili\FileText::MAX_FILE_BYTES, 1024 * 1024),
             'chars' => number_format(\Exceedone\Exment\Services\Meili\FileText::MAX_CHARS),
         ]));
+        // PDF are read by pdftotext (poppler-utils): say so when the server has none
+        if (\Exceedone\Exment\Services\FileServer\TextExtractor::pdftotextPath() === null) {
+            $form->descriptionHtml('<span class="text-warning meili-file-text-no-pdf"><i class="fa fa-exclamation-triangle"></i> ' . esc_html(exmtrans('system.meili_file_text_no_pdf')) . '</span>');
+        }
         $form->number('meili_batch_size', exmtrans('system.meili_batch_size'))
             ->min(1)
             ->rules(['nullable', 'integer', 'min:1'])

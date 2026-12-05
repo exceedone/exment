@@ -103,6 +103,22 @@ class MeiliFileTextTest extends UnitTestBase
         Queue::assertPushed(SyncMeiliDocumentJob::class, fn ($job) => $job->tableName === self::TABLE && intval($job->valueId) === intval($record->id));
     }
 
+    public function testAFileNotReadIsKeptAsSuchAndTold(): void
+    {
+        $this->setFileText(true);
+        Queue::fake();
+        [$record, $files] = $this->recordWithFiles(['broken.docx' => 'not a docx']);
+        // the child gives no text (a broken, encrypted or too deep file)
+        FileTextReader::$runner = fn (string $local, string $name) => null;
+        \Illuminate\Support\Facades\Log::spy();
+        (new ExtractMeiliFileTextJob(strval($files[0]->uuid), self::TABLE, $record->id))->handle();
+
+        $this->assertSame(['text' => '', 'status' => 'unreadable'], Cache::get(FileText::cacheKey($files[0])));
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('notice')->withArgs(function ($message) use ($files) {
+            return str_contains($message, '(unreadable)') && str_contains($message, strval($files[0]->uuid)) && !str_contains($message, 'broken.docx');
+        })->once();
+    }
+
     public function testTheLimits(): void
     {
         $this->setFileText(true);

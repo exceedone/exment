@@ -459,6 +459,7 @@ return [
         'meili_global_search' => 'Habilitar la búsqueda global con Meilisearch',
         'meili_realtime_sync' => 'Sincronización del índice en tiempo real',
         'meili_file_text' => 'Buscar también en el contenido de los adjuntos',
+        'meili_file_text_no_pdf' => 'Para buscar en el contenido de los PDF, el servidor necesita poppler-utils (pdftotext). Ahora no se encuentra, así que no se busca en el contenido de los PDF.',
         'meili_batch_size' => 'Tamaño del lote (indexación)',
         'meili_repair_enabled' => 'Reparación programada del índice',
         'meili_repair_at' => 'Hora de reparación (HH:MM)',

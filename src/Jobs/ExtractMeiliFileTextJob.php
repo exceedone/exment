@@ -51,6 +51,10 @@ class ExtractMeiliFileTextJob implements ShouldQueue
         }
         [$text, $status] = FileTextReader::read($file);
         FileText::remember($file, $text, $status);
+        // a file not read is told in the log, by its id (not its name), for the administrators
+        if (in_array($status, ['too_large', 'failed', 'unreadable'], true)) {
+            \Log::notice('[Meili] the text of a file was not read (' . $status . '): file ' . $file->uuid . ' of ' . $this->tableName . ' #' . $this->valueId);
+        }
         SyncMeiliDocumentJob::dispatch($this->tableName, $this->valueId, 'upsert');
     }
 }

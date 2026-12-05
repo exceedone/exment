@@ -459,6 +459,7 @@ return [
         'meili_global_search' => 'Globale Suche über Meilisearch aktivieren',
         'meili_realtime_sync' => 'Echtzeit-Indexsynchronisierung',
         'meili_file_text' => 'Auch den Inhalt der Anhänge durchsuchen',
+        'meili_file_text_no_pdf' => 'Um den Inhalt von PDF-Dateien zu durchsuchen, braucht der Server poppler-utils (pdftotext). Es wurde nicht gefunden, daher wird der Inhalt von PDF-Dateien nicht durchsucht.',
         'meili_batch_size' => 'Batchgröße (Indizierung)',
         'meili_repair_enabled' => 'Geplante Indexreparatur',
         'meili_repair_at' => 'Reparaturzeit (HH:MM)',

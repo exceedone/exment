@@ -459,6 +459,7 @@ return [
         'meili_global_search' => '通过 Meilisearch 启用全局搜索',
         'meili_realtime_sync' => '索引实时同步',
         'meili_file_text' => '也搜索附件的内容',
+        'meili_file_text_no_pdf' => '要搜索 PDF 的内容，服务器需要 poppler-utils（pdftotext）。现在找不到它，因此不会搜索 PDF 的内容。',
         'meili_batch_size' => '批处理大小（索引时）',
         'meili_repair_enabled' => '定期修复索引',
         'meili_repair_at' => '修复时间（HH:MM）',

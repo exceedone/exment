@@ -459,6 +459,7 @@ return [
         'meili_global_search' => 'Bật tìm kiếm toàn cục bằng Meilisearch',
         'meili_realtime_sync' => 'Đồng bộ chỉ mục theo thời gian thực',
         'meili_file_text' => 'Tìm cả nội dung tệp đính kèm',
+        'meili_file_text_no_pdf' => 'Để tìm trong nội dung tệp PDF, máy chủ cần poppler-utils (pdftotext). Hiện không tìm thấy, nên nội dung PDF không được tìm kiếm.',
         'meili_batch_size' => 'Kích thước lô (khi lập chỉ mục)',
         'meili_repair_enabled' => 'Sửa chữa chỉ mục định kỳ',
         'meili_repair_at' => 'Thời điểm sửa chữa (HH:MM)',

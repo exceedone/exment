@@ -61,7 +61,8 @@ class FileTextReader
                 return ['', 'failed'];
             }
             $result = static::extract($local, $name);
-            return $result === null ? ['', 'none'] : [$result[0], 'done'];
+            // a kind of file that is read, but no text came out: broken, encrypted, too deep (a zip bomb)
+            return $result === null ? ['', 'unreadable'] : [$result[0], 'done'];
         } catch (\Throwable $e) {
             \Log::warning('[Meili] could not read the text of a file: ' . $e->getMessage());
             return ['', 'failed'];
