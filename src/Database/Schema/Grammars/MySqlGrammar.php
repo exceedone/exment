@@ -89,14 +89,37 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
     }
 
     /**
-     * Whether typed index columns can be used on this database (ISS00064): not on MariaDB. There
-     * the check of the form and the cast run for every row read, and A15 measured the summaries
-     * of 1,000,000 rows slower than with the text index (by month 13.4 s -> 34.0 s), so MariaDB
-     * keeps the text index whatever the setting (the decision of 2026-12-05).
+     * Whether typed index columns can be used on this database (ISS00064): MySQL 8.0.21 or later,
+     * whose JSON_VALUE ... RETURNING reads the typed value. Not on MariaDB nor an older MySQL:
+     * there the check of the form and the cast run for every row read, and A15 measured the
+     * summaries of 1,000,000 rows slower than with the text index (MariaDB 10.11, by month
+     * 13.4 s -> 34.0 s), so they keep the text index whatever the setting (decisions of 2026-12-05).
      */
     public static function typedIndexColumnsAvailable(): bool
     {
-        return !static::onMariaDB();
+        return static::serverHasJsonValue();
+    }
+
+    /** @var string|null for the tests: the version the server says (e.g. "8.0.20") */
+    public static ?string $serverVersionForTests = null;
+
+    /**
+     * MySQL 8.0.21 or later (JSON_VALUE with RETURNING); false for MariaDB and older MySQL.
+     */
+    protected static function serverHasJsonValue(): bool
+    {
+        if (static::onMariaDB()) {
+            return false;
+        }
+        try {
+            $version = static::$serverVersionForTests ?? strval(\DB::connection()->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION));
+        } catch (\Throwable $e) {
+            return false;
+        }
+        if (stripos($version, 'mariadb') !== false || preg_match('/^(\d+\.\d+\.\d+)/', $version, $m) !== 1) {
+            return false;
+        }
+        return version_compare($m[1], '8.0.21', '>=');
     }
 
     /**
@@ -140,18 +163,7 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
     {
         // on by default where the server has it (ISS00064: A15 measured the summaries 2x faster
         // than the check of the form); config exment.typed_index_columns_json_value = false turns it off
-        if (!boolval(config('exment.typed_index_columns_json_value', true)) || static::onMariaDB()) {
-            return false;
-        }
-        try {
-            $version = strval(\DB::connection()->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION));
-        } catch (\Throwable $e) {
-            return false;
-        }
-        if (stripos($version, 'mariadb') !== false || preg_match('/^(\d+\.\d+\.\d+)/', $version, $m) !== 1) {
-            return false;
-        }
-        return version_compare($m[1], '8.0.21', '>=');
+        return boolval(config('exment.typed_index_columns_json_value', true)) && static::serverHasJsonValue();
     }
 
     /**

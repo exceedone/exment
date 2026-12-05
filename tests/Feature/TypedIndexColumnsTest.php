@@ -33,6 +33,7 @@ class TypedIndexColumnsTest extends FeatureTestBase
         // back as they were (an index of before made again as text)
         config(['exment.typed_index_columns' => false, 'exment.typed_index_columns_stored' => false, 'exment.typed_index_columns_json_value' => false]);
         \Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::$mariaDbForTests = null;
+        \Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::$serverVersionForTests = null;
         foreach ($this->made as [$column, $before]) {
             $column->setOption('index_enabled', false);
             $column->save();
@@ -169,6 +170,22 @@ class TypedIndexColumnsTest extends FeatureTestBase
         \Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::$mariaDbForTests = false;
         $html = strval($this->get(admin_urls('column', $integer->custom_table_cache->table_name, $integer->id, 'edit'))->assertOk()->getContent());
         $this->assertStringNotContainsString(e(exmtrans('custom_column.help.typed_index_unavailable')), $html);
+    }
+
+    public function testOnAMySqlBefore8021TheIndexStaysTextAndTheFormSaysSo(): void
+    {
+        // a MySQL older than 8.0.21 (no JSON_VALUE ... RETURNING) as MariaDB: the text index (ISS00064, 2026-12-05)
+        \Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::$serverVersionForTests = '8.0.20';
+        $this->assertFalse(\Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::typedIndexColumnsAvailable());
+        $this->assertFalse(\Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::useJsonValue());
+        $integer = $this->indexOn('integer');
+        $this->assertSame('varchar', $this->dataType($integer));
+        $this->be(\Exceedone\Exment\Model\LoginUser::findOrFail(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $html = strval($this->get(admin_urls('column', $integer->custom_table_cache->table_name, $integer->id, 'edit'))->assertOk()->getContent());
+        $this->assertStringContainsString(e(exmtrans('custom_column.help.typed_index_unavailable')), $html);
+        // 8.0.21 is enough
+        \Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::$serverVersionForTests = '8.0.21-log';
+        $this->assertTrue(\Exceedone\Exment\Database\Schema\Grammars\MySqlGrammar::typedIndexColumnsAvailable());
     }
 
     public function testTurnedOffTheIndexStaysText(): void
