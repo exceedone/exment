@@ -368,6 +368,8 @@ class RouteServiceProvider extends ServiceProvider
             // the automations (ISS00165)
             $router->get('automations', 'AutomationController@index');
             $router->get('automations/create', 'AutomationController@create');
+            $router->post('automations/destinations', 'AutomationController@putDestination');
+            $router->post('automations/destinations/delete', 'AutomationController@removeDestination');
             $router->post('automations', 'AutomationController@store');
             $router->get('automations/{id}/edit', 'AutomationController@edit')->where('id', '[0-9]+');
             $router->post('automations/{id}/toggle', 'AutomationController@toggle')->where('id', '[0-9]+');

@@ -29,6 +29,11 @@ class Automations
         } else {
             $result = FlowRunner::run($flow->flow(), $flow->key(), $flow->created_user_id, $context, $destinations, $dryRun);
         }
+        // the save made by an action of the flow itself, on the record it runs on (RunLimits
+        // "again"): not a run of its own, not recorded
+        if ($result['status'] === 'skipped' && $result['reason'] === 'again') {
+            return $result + ['run_id' => 0];
+        }
         $run = AutomationRun::record($flow, $context, $result, intval(round((microtime(true) - $started) * 1000)));
 
         return $result + ['run_id' => $run->id];

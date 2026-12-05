@@ -193,6 +193,8 @@ class Define
         'meili_realtime_sync' => ['type' => 'boolean', 'config' => 'meilisearch.realtime_sync', 'group' => 'meili'],
         // the days the records of the runs of the automations are kept (ISS00165)
         'automation_run_days' => ['type' => 'int', 'default' => 90, 'group' => 'automation'],
+        // the webhook destinations of the automations (Automation\Destinations): name => url, secret (encrypted)
+        'automation_webhooks' => ['type' => 'json', 'default' => []],
         'meili_batch_size' => ['type' => 'int', 'config' => 'meilisearch.batch_size', 'group' => 'meili'],
         'meili_repair_enabled' => ['type' => 'boolean', 'config' => 'meilisearch.repair_enabled', 'group' => 'meili'],
         'meili_repair_at' => ['config' => 'meilisearch.repair_at', 'group' => 'meili'],

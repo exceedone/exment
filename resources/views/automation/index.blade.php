@@ -65,3 +65,54 @@
         @endif
     </div>
 </div>
+@php
+    $automationErrors = (array) session('automation_errors', []);
+@endphp
+<div class="box box-default" id="automation-destinations">
+    <div class="box-header with-border">
+        <h3 class="box-title">{{ exmtrans('automation.screen.destinations') }}</h3>
+    </div>
+    <div class="box-body">
+        <p class="text-muted">{{ exmtrans('automation.screen.destinations_help', ['max' => $maxDestinations]) }}</p>
+        @if(count($automationErrors) > 0)
+        <div class="alert alert-danger automation-errors">@foreach($automationErrors as $error){{ $error }}@if(!$loop->last)<br>@endif @endforeach</div>
+        @endif
+        @if(count($destinations) === 0)
+            <p class="automation-destinations-empty">{{ exmtrans('automation.screen.destinations_empty') }}</p>
+        @else
+        <table class="table exm-wrap table-condensed automation-destinations-table" style="max-width: 900px;">
+            <thead><tr>
+                <th>{{ exmtrans('automation.screen.destination_name') }}</th>
+                <th>{{ exmtrans('automation.screen.destination_url') }}</th>
+                <th>{{ exmtrans('automation.screen.destination_secret') }}</th>
+                <th></th>
+            </tr></thead>
+            <tbody>
+                @foreach($destinations as $destinationName => $destination)
+                <tr class="automation-destination">
+                    <td><code>{{ $destinationName }}</code></td>
+                    <td><small>{{ $destination['url'] }}</small></td>
+                    <td>{{ $destination['has_secret'] ? exmtrans('automation.screen.destination_has_secret') : '-' }}</td>
+                    <td class="text-right">
+                        <form method="post" action="{{ admin_urls('automations', 'destinations', 'delete') }}" style="display:inline"
+                            data-exment-confirm="{{ exmtrans('automation.screen.confirm_destination_remove') }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}" data-exment-confirm-danger="1">
+                            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="name" value="{{ $destinationName }}">
+                            <button type="submit" class="btn btn-xs btn-danger automation-destination-remove">{{ trans('admin.delete') }}</button>
+                        </form>
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+        @endif
+        <form method="post" action="{{ admin_urls('automations', 'destinations') }}" class="form-inline automation-destination-form" autocomplete="off">
+            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+            <input type="text" name="name" class="form-control input-sm" maxlength="100" placeholder="{{ exmtrans('automation.screen.destination_name') }}" value="{{ old('name') }}">
+            <input type="url" name="url" class="form-control input-sm" style="min-width: 360px;" placeholder="https://" value="{{ old('url') }}">
+            <input type="password" name="secret" class="form-control input-sm" placeholder="{{ exmtrans('automation.screen.destination_secret') }}" autocomplete="new-password">
+            <button type="submit" class="btn btn-sm btn-default automation-destination-add">{{ exmtrans('automation.screen.destination_add') }}</button>
+            <p class="help-block">{{ exmtrans('automation.screen.destination_secret_help') }}</p>
+        </form>
+    </div>
+</div>

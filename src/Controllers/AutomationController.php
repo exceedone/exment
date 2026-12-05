@@ -6,6 +6,7 @@ use Exceedone\Exment\Model\AutomationFlow;
 use Exceedone\Exment\Model\AutomationRun;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Automation\Automations;
+use Exceedone\Exment\Services\Automation\Destinations;
 use Exceedone\Exment\Services\Automation\FlowDefinition;
 use Exceedone\Exment\Services\Automation\FlowText;
 use Exceedone\Exment\Services\Automation\RunContext;
@@ -57,7 +58,7 @@ class AutomationController extends AdminControllerBase
             ];
         })->all();
 
-        $content->row(view('exment::automation.index', ['rows' => $rows]));
+        $content->row(view('exment::automation.index', ['rows' => $rows, 'destinations' => Destinations::listed(), 'maxDestinations' => Destinations::MAX]));
         return $content;
     }
 
@@ -191,7 +192,7 @@ class AutomationController extends AdminControllerBase
             }
         }
         $events = (array) ($trigger['events'] ?? []);
-        $result = Automations::run($flow, new RunContext($record, strval($events[0] ?? '')), [], true);
+        $result = Automations::run($flow, new RunContext($record, strval($events[0] ?? '')), Destinations::all(), true);
 
         $this->AdminContent($content);
         $content->row(view('exment::automation.test', [
@@ -211,6 +212,37 @@ class AutomationController extends AdminControllerBase
             'left_out' => FlowText::leftOut($result['left_out']),
         ]));
         return $content;
+    }
+
+    /**
+     * Add or replace a webhook destination (name, https URL to a public address, secret kept
+     * encrypted; an empty secret keeps the one before).
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function putDestination(Request $request)
+    {
+        static::onlyAdministrators();
+        $secret = $request->get('secret');
+        $error = Destinations::put(strval($request->get('name')), strval($request->get('url')), is_string($secret) ? $secret : null);
+        if (isset($error)) {
+            return static::back([exmtrans('automation.screen.destination_error.' . $error, ['max' => Destinations::MAX])], admin_url('automations'));
+        }
+        admin_toastr(exmtrans('automation.screen.destination_saved'));
+        return redirect()->to(admin_url('automations'));
+    }
+
+    /**
+     * Remove a webhook destination (the flows naming it fail with "destination unknown").
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function removeDestination(Request $request)
+    {
+        static::onlyAdministrators();
+        Destinations::remove(strval($request->get('name')));
+        admin_toastr(exmtrans('automation.screen.destination_removed'));
+        return redirect()->to(admin_url('automations'));
     }
 
     /**

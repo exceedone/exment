@@ -1,0 +1,257 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Model\AutomationFlow;
+use Exceedone\Exment\Model\AutomationRun;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Automation\Automations;
+use Exceedone\Exment\Services\Automation\Destinations;
+use Exceedone\Exment\Services\Automation\RunLimits;
+use Exceedone\Exment\Services\Automation\Triggers;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\TestDefine;
+use Exceedone\Exment\Tests\TestTrait;
+
+/**
+ * The automations started by themselves (ISS00165, PR 4): a record saved runs the flows turned on
+ * of its table and event, only while the feature is used; as the person who made the flow,
+ * checked at each run; a flow updating its own record does not start itself again; an error of a
+ * flow does not stop the save. And the webhook destinations an administrator allows.
+ */
+class AutomationTriggersTest extends FeatureTestBase
+{
+    use TestTrait;
+    use DatabaseTransactions;
+
+    protected const PUBLIC_URL = 'https://93.184.216.34/hook';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        config(['exment.features_locked' => '']);
+        $this->useFeature(true);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        RunLimits::reset();
+        Triggers::reset();
+    }
+
+    protected function tearDown(): void
+    {
+        Features::reset();
+        RunLimits::reset();
+        Triggers::reset();
+        parent::tearDown();
+    }
+
+    protected function useFeature(bool $enabled): void
+    {
+        $settings = Features::settings();
+        $settings[Automations::FEATURE] = ['enabled' => $enabled, 'role_groups' => null, 'menu' => true];
+        System::features($settings);
+        System::clearRequestSession();
+        Features::reset();
+    }
+
+    protected function login(string $loginId): LoginUser
+    {
+        System::clearRequestSession();
+        $user = LoginUser::findOrFail($loginId);
+        $this->be($user, 'admin');
+        return $user;
+    }
+
+    /**
+     * A flow kept and turned on: on the table of the tests, its index_text marked.
+     *
+     * @param array<int, string> $events
+     * @param array<int, array<string, mixed>>|null $actions
+     */
+    protected function flow(array $events, ?array $actions = null, bool $enabled = true, ?string $creator = null): AutomationFlow
+    {
+        $flow = new AutomationFlow([
+            'enabled' => $enabled,
+            'created_user_id' => intval($creator ?? TestDefine::TESTDATA_USER_LOGINID_ADMIN),
+        ]);
+        $errors = $flow->setFlow([
+            'name' => 'trigger ' . uniqid(),
+            'trigger' => ['type' => 'record_saved', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'events' => $events],
+            'actions' => $actions ?? [['type' => 'update_value', 'target' => 'trigger', 'values' => ['index_text' => 'Marked by ${id}']]],
+        ]);
+        $this->assertSame([], $errors);
+        $flow->save();
+        return $flow;
+    }
+
+    /**
+     * @return \Exceedone\Exment\Model\CustomValue
+     */
+    protected function create(string $text)
+    {
+        $record = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->getValueModel();
+        $record->setValue(['text' => $text, 'index_text' => 'before']);
+        $record->saveOrFail();
+        return $record;
+    }
+
+    /** @param \Exceedone\Exment\Model\CustomValue $record */
+    protected function update($record, string $text): void
+    {
+        $record = $record->fresh();
+        $record->setValue('text', $text);
+        $record->saveOrFail();
+    }
+
+    /** @return \Illuminate\Support\Collection<int, AutomationRun> */
+    protected function runs(AutomationFlow $flow)
+    {
+        return AutomationRun::query()->where('flow_id', $flow->id)->orderBy('id')->get();
+    }
+
+    public function testASaveRunsTheFlowsOfItsTableAndEvent(): void
+    {
+        $onUpdate = $this->flow(['updated']);
+        $record = $this->create('created ' . uniqid());
+
+        // created: the flow of "updated" does not run
+        $this->assertSame('before', $record->fresh()->getValue('index_text'));
+        $this->assertCount(0, $this->runs($onUpdate));
+
+        // updated: it runs, once (its own save does not start it again, nor is it recorded)
+        $this->update($record, 'updated');
+        $this->assertSame('Marked by ' . $record->id, $record->fresh()->getValue('index_text'));
+        $runs = $this->runs($onUpdate);
+        $this->assertCount(1, $runs);
+        $this->assertSame(['success', false, $record->id], [$runs[0]->status, $runs[0]->dry_run, $runs[0]->trigger_id]);
+
+        // a flow of "created"
+        $onCreate = $this->flow(['created']);
+        $other = $this->create('created 2 ' . uniqid());
+        $this->assertSame('Marked by ' . $other->id, $other->fresh()->getValue('index_text'));
+        $this->assertCount(1, $this->runs($onCreate));
+    }
+
+    public function testNothingRunsWhileTheFeatureIsOffOrTheFlowIsNotUsed(): void
+    {
+        $notUsed = $this->flow(['created', 'updated'], null, false);
+        $record = $this->create('not used ' . uniqid());
+        $this->update($record, 'again');
+        $this->assertSame('before', $record->fresh()->getValue('index_text'));
+        $this->assertCount(0, $this->runs($notUsed));
+
+        $used = $this->flow(['created', 'updated']);
+        $this->useFeature(false);
+        $record = $this->create('feature off ' . uniqid());
+        $this->update($record, 'again');
+        $this->assertSame('before', $record->fresh()->getValue('index_text'));
+        $this->assertCount(0, $this->runs($used));
+    }
+
+    public function testTheFlowRunsAsItsMakerCheckedAtEachRun(): void
+    {
+        // made by someone who is no longer a system administrator: not run, and recorded why
+        $flow = $this->flow(['updated'], null, true, TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $record = $this->create('maker ' . uniqid());
+        $this->update($record, 'updated');
+
+        $this->assertSame('before', $record->fresh()->getValue('index_text'));
+        $runs = $this->runs($flow);
+        $this->assertCount(1, $runs);
+        $this->assertSame(['skipped', 'creator_not_admin'], [$runs[0]->status, $runs[0]->reason]);
+
+        // saved by someone who is not an administrator: the flow of an administrator still runs as its maker
+        $byAdmin = $this->flow(['updated']);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $record = $this->create('by user ' . uniqid());
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $fresh = $record->fresh();
+        $fresh->setValue('text', 'by user1');
+        $fresh->saveOrFail();
+        $this->assertSame('Marked by ' . $record->id, $record->fresh()->getValue('index_text'));
+        $this->assertSame(TestDefine::TESTDATA_USER_LOGINID_USER1, strval(\Exment::user()->id), 'the person saving is the same after the run');
+        $this->assertCount(1, $this->runs($byAdmin));
+    }
+
+    public function testAFailedFlowDoesNotStopTheSave(): void
+    {
+        $flow = $this->flow(['updated'], [['type' => 'update_value', 'target' => 'trigger', 'values' => ['no_such_column' => 'x']]]);
+        $record = $this->create('failing ' . uniqid());
+        $this->update($record, 'saved anyway');
+
+        $this->assertSame('saved anyway', $record->fresh()->getValue('text'));
+        $runs = $this->runs($flow);
+        $this->assertCount(1, $runs);
+        $this->assertSame('failed', $runs[0]->status);
+        $this->assertSame('column', $runs[0]->actionResults()[0]['error']);
+    }
+
+    public function testFlowsCallingEachOtherStopAtTheLimits(): void
+    {
+        // two flows on "updated", each updating the record: each runs once on it, then stops
+        $first = $this->flow(['updated'], [['type' => 'update_value', 'target' => 'trigger', 'values' => ['index_text' => 'first']]]);
+        $second = $this->flow(['updated'], [['type' => 'update_value', 'target' => 'trigger', 'values' => ['index_text' => 'second']]]);
+        $record = $this->create('chain ' . uniqid());
+        $this->update($record, 'start');
+
+        $this->assertLessThanOrEqual(RunLimits::MAX_RUNS, AutomationRun::query()->whereIn('flow_id', [$first->id, $second->id])->count());
+        $this->assertSame(0, RunLimits::depth(), 'the chain is over');
+        $this->assertContains($record->fresh()->getValue('index_text'), ['first', 'second']);
+    }
+
+    public function testTheWebhookDestinations(): void
+    {
+        $this->assertSame('name', Destinations::put('has space', self::PUBLIC_URL, null));
+        $this->assertSame('url', Destinations::put('plain', 'http://93.184.216.34/hook', null));
+        $this->assertSame('url', Destinations::put('inside', 'https://127.0.0.1/hook', null));
+        $this->assertSame('url', Destinations::put('private', 'https://10.0.0.1/hook', null));
+        $this->assertNull(Destinations::put('accounting', self::PUBLIC_URL, 's3cr3t-key'));
+
+        // the secret is kept encrypted, and never listed
+        $this->assertStringNotContainsString('s3cr3t-key', json_encode(System::automation_webhooks()) ?: '');
+        $this->assertSame(['accounting' => ['url' => self::PUBLIC_URL, 'has_secret' => true]], Destinations::listed());
+        $this->assertSame(['accounting' => ['url' => self::PUBLIC_URL, 'secret' => 's3cr3t-key']], Destinations::all());
+
+        // saved again with an empty secret: the one before is kept
+        $this->assertNull(Destinations::put('accounting', 'https://93.184.216.35/hook', ''));
+        $this->assertSame('s3cr3t-key', Destinations::all()['accounting']['secret']);
+
+        // the screen: the administrators only, and the secret is not on the page
+        $this->get(admin_url('automations'))->assertOk()
+            ->assertSee('accounting')
+            ->assertSee(exmtrans('automation.screen.destination_has_secret'))
+            ->assertDontSee('s3cr3t-key');
+        $this->post(admin_urls('automations', 'destinations'), ['name' => 'teams', 'url' => 'https://127.0.0.1/x', 'secret' => ''])
+            ->assertRedirect(admin_url('automations'))
+            ->assertSessionHas('automation_errors', [exmtrans('automation.screen.destination_error.url')]);
+        $this->post(admin_urls('automations', 'destinations'), ['name' => 'teams', 'url' => self::PUBLIC_URL, 'secret' => ''])
+            ->assertRedirect(admin_url('automations'));
+        $this->assertArrayHasKey('teams', Destinations::listed());
+
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->post(admin_urls('automations', 'destinations'), ['name' => 'evil', 'url' => self::PUBLIC_URL], $ajax)->assertForbidden();
+        $this->post(admin_urls('automations', 'destinations', 'delete'), ['name' => 'teams'], $ajax)->assertForbidden();
+        $this->assertArrayNotHasKey('evil', Destinations::listed());
+
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->post(admin_urls('automations', 'destinations', 'delete'), ['name' => 'teams'])->assertRedirect(admin_url('automations'));
+        $this->assertSame(['accounting'], array_keys(Destinations::listed()));
+    }
+
+    public function testATestRunSaysWhenTheDestinationIsNotThere(): void
+    {
+        $flow = $this->flow(['updated'], [['type' => 'webhook', 'target' => 'nowhere', 'body' => ['text' => '${value:text}']]], false);
+        $record = $this->create('webhook ' . uniqid());
+
+        $this->post(admin_urls('automations', $flow->id, 'test'), ['record_id' => $record->id])->assertOk()
+            ->assertSee(exmtrans('automation.action_error.destination_unknown'));
+
+        Destinations::put('nowhere', self::PUBLIC_URL, null);
+        $this->post(admin_urls('automations', $flow->id, 'test'), ['record_id' => $record->id])->assertOk()
+            ->assertSee(exmtrans('automation.screen.action_status.planned'));
+    }
+}
