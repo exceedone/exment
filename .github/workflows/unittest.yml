@@ -280,7 +280,7 @@ jobs:
           exit 1
 
       - name: PHPUnit Test
-        if: matrix.test == 'unit' || matrix.test == 'browser''
+        if: matrix.test == 'unit' || matrix.test == 'browser'
         working-directory: docker-exment
         # A test that ends the process (exit in the code it calls) stops PHPUnit with code 0 and
         # no summary, so the job looked green with half of the tests not run. The job now also
