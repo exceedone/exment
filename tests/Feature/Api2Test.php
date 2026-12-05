@@ -2490,6 +2490,32 @@ class Api2Test extends ApiTestBase
         $this->assertMatch(array_get($data, 'created_user_id'), $document->created_user_id);
     }
 
+    /** @var array<int, string> the files of the documents the tests attached (removed after the test) */
+    protected $attachedPaths = [];
+
+    protected function tearDown(): void
+    {
+        foreach ($this->attachedPaths as $path) {
+            \Storage::disk(config('admin.upload.disk'))->delete($path);
+        }
+        parent::tearDown();
+    }
+
+    /**
+     * A document of its own on the record 1 of custom_value_edit, holding the text of the test file:
+     * the download tests do not rely on the file of the test data, which another test may remove
+     * from the disk (a transaction brings the row back, not the file).
+     *
+     * @return mixed the document
+     */
+    protected function ownDocumentToDownload()
+    {
+        $custom_value = CustomTable::getEloquent('custom_value_edit')->getValueModel(1);
+        $file = \Exceedone\Exment\Model\File::put(null, 'custom_value_edit/' . uniqid() . '_download.txt', TestDefine::FILE_TESTSTRING);
+        $this->attachedPaths[] = strval($file->path);
+        return $file->saveDocumentModel($custom_value, 'download.txt');
+    }
+
     /**
      * @return void
      */
@@ -2497,8 +2523,7 @@ class Api2Test extends ApiTestBase
     {
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
 
-        $custom_value = CustomTable::getEloquent('custom_value_edit')->getValueModel(1);
-        $document = $custom_value->getDocuments()->sortBy('id')->first();
+        $document = $this->ownDocumentToDownload();
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
@@ -2517,8 +2542,7 @@ class Api2Test extends ApiTestBase
     {
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
 
-        $custom_value = CustomTable::getEloquent('custom_value_edit')->getValueModel(1);
-        $document = $custom_value->getDocuments()->sortBy('id')->first();
+        $document = $this->ownDocumentToDownload();
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
