@@ -182,6 +182,24 @@ class MeiliFileTextTest extends UnitTestBase
         $this->hideFileColumn(false, 'text');
     }
 
+    public function testTheExcerptIsCutByCharacters(): void
+    {
+        // Japanese has no spaces: the crop of Meilisearch (by words) gave the whole text
+        $pre = '<em>';
+        $post = '</em>';
+        $text = str_repeat('鳳凰堂かすてらのメモ。', 20) . $pre . '東雲商事' . $post . str_repeat('紫陽花の写真のメモ。', 20);
+        $excerpt = FileText::excerpt($text, $pre, $post);
+        $this->assertStringContainsString($pre . '東雲商事' . $post, $excerpt);
+        $this->assertStringStartsWith('…', $excerpt);
+        $this->assertStringEndsWith('…', $excerpt);
+        $this->assertLessThanOrEqual(FileText::EXCERPT_BEFORE + FileText::EXCERPT_AFTER + mb_strlen($pre . '東雲商事' . $post) + 2, mb_strlen($excerpt));
+
+        // short: as it is; a second highlight near the end of the window is not cut in two
+        $this->assertSame("memo {$pre}word{$post}", FileText::excerpt("memo {$pre}word{$post}", $pre, $post));
+        $near = $pre . 'a' . $post . str_repeat('x', FileText::EXCERPT_AFTER - 3) . $pre . 'bbbbbb' . $post . str_repeat('y', 50);
+        $this->assertStringContainsString($pre . 'bbbbbb' . $post, FileText::excerpt($near, $pre, $post));
+    }
+
     public function testTheExcerptOfAFileIsEscaped(): void
     {
         $pre = MeiliSearchService::highlightPre();

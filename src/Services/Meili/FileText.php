@@ -179,6 +179,43 @@ class FileText
         return $hidden ? $keys : null;
     }
 
+    /** The characters of an excerpt before and after the first highlight. */
+    public const EXCERPT_BEFORE = 40;
+    public const EXCERPT_AFTER = 80;
+
+    /**
+     * The words around the first highlight of a highlighted text, by characters (any language,
+     * with or without spaces), with "…" where it was cut. A highlight is never cut in two: the
+     * cut is outside the tags.
+     */
+    public static function excerpt(string $text, string $pre, string $post): string
+    {
+        $at = $pre !== '' ? mb_strpos($text, $pre) : false;
+        if ($at === false) {
+            return mb_strlen($text) > static::EXCERPT_BEFORE + static::EXCERPT_AFTER
+                ? mb_substr($text, 0, static::EXCERPT_BEFORE + static::EXCERPT_AFTER) . '…'
+                : $text;
+        }
+        $end = mb_strpos($text, $post, $at);
+        $end = $end === false ? $at + mb_strlen($pre) : $end + mb_strlen($post);
+        $from = max(0, $at - static::EXCERPT_BEFORE);
+        $to = min(mb_strlen($text), $end + static::EXCERPT_AFTER);
+        // not inside another highlight: back to its start, on to its end
+        $openBefore = mb_strrpos(mb_substr($text, 0, $from), $pre);
+        $closeBefore = mb_strrpos(mb_substr($text, 0, $from), $post);
+        if ($openBefore !== false && ($closeBefore === false || $closeBefore < $openBefore)) {
+            $from = $openBefore;
+        }
+        $nextOpen = mb_strpos($text, $pre, $end);
+        if ($nextOpen !== false && $nextOpen < $to) {
+            $nextClose = mb_strpos($text, $post, $nextOpen);
+            if ($nextClose !== false && $nextClose + mb_strlen($post) > $to) {
+                $to = $nextClose + mb_strlen($post);
+            }
+        }
+        return ($from > 0 ? '…' : '') . mb_substr($text, $from, $to - $from) . ($to < mb_strlen($text) ? '…' : '');
+    }
+
     /**
      * All the keys of "files" in a table: the attachments and every file column. Meilisearch matches
      * nested names in attributesToSearchOn ("files.__attachments"), but nothing for the parent

@@ -166,7 +166,9 @@ class HeaderSuggester
                 continue;
             }
             if ($table instanceof CustomTable && \Exceedone\Exment\Services\Meili\FileText::isReadableKey($table, (string) $name)) {
-                return $value;
+                // around the keyword by characters: the crop of Meilisearch counts words, and a
+                // language without spaces (Japanese) is one long "word"
+                return \Exceedone\Exment\Services\Meili\FileText::excerpt($value, MeiliSearchService::highlightPre(), MeiliSearchService::highlightPost());
             }
             $hiddenHit = true;
         }
