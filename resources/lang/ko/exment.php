@@ -460,6 +460,7 @@ return [
         'meili_realtime_sync' => '인덱스 실시간 동기화',
         'meili_file_text' => '첨부 파일의 내용도 검색',
         'meili_file_text_no_pdf' => 'PDF 내용을 검색하려면 서버에 poppler-utils (pdftotext) 가 필요합니다. 지금은 찾을 수 없어 PDF 내용은 검색되지 않습니다.',
+        'meili_file_text_db_like' => 'Meilisearch 를 쓰지 않을 때도 첨부 파일의 내용은 데이터베이스에서 찾을 수 있습니다. 이 데이터베이스 (MariaDB 등) 에는 MySQL 의 ngram 이 없어서 LIKE 로 찾으므로, 데이터가 많으면 검색이 느려집니다. 빠르게 하려면 Meilisearch 를 쓰세요.',
         'meili_batch_size' => '배치 크기(인덱싱 시)',
         'meili_repair_enabled' => '인덱스 정기 복구',
         'meili_repair_at' => '복구 실행 시각(HH:MM)',

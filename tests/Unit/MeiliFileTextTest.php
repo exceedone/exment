@@ -119,6 +119,43 @@ class MeiliFileTextTest extends UnitTestBase
         })->once();
     }
 
+    public function testTheAttachmentsAreSearchedOnTheDatabaseWithoutMeilisearch(): void
+    {
+        if (!\Exceedone\Exment\Services\Meili\FileTextDb::tableReady()) {
+            $this->markTestSkipped('the table file_texts is not there (migrate)');
+        }
+        $this->setFileText(true);
+        System::meili_global_search(false);
+        System::clearRequestSession();
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->assertTrue(\Exceedone\Exment\Services\Meili\FileTextDb::searched());
+
+        [$record, $files] = $this->recordWithFiles(['memo.txt' => 'not read here']);
+        FileTextReader::$runner = fn (string $local, string $name) => ['見積の控え ftxtalpha 鳳凰堂かすてら', 'text'];
+        (new ExtractMeiliFileTextJob(strval($files[0]->uuid), self::TABLE, $record->id))->handle();
+
+        $row = \DB::table('file_texts')->where('file_uuid', $files[0]->uuid)->first();
+        $this->assertNotNull($row);
+        $this->assertSame([FileText::ATTACHMENTS, self::TABLE, intval($record->id)], [$row->file_key, $row->parent_type, intval($row->parent_id)]);
+
+        // the search of Exment on the database finds the record by the words of its file
+        $table = CustomTable::getEloquent(self::TABLE);
+        foreach (['ftxtalpha', '鳳凰堂'] as $word) {
+            $ids = $table->searchValue($word, ['searchDocument' => true, 'maxCount' => 1000])->pluck('id')->map(fn ($id) => intval($id))->all();
+            $this->assertContains(intval($record->id), $ids, $word . ' (' . \Exceedone\Exment\Services\Meili\FileTextDb::mode() . ')');
+        }
+        $this->assertNotContains(intval($record->id), $table->searchValue('nowhere-to-be-found', ['searchDocument' => true])->pluck('id')->map(fn ($id) => intval($id))->all());
+
+        // with the search of Meilisearch on, the database is not searched for it
+        System::meili_global_search(true);
+        System::clearRequestSession();
+        $this->assertFalse(\Exceedone\Exment\Services\Meili\FileTextDb::searched());
+
+        // the attachment removed: its text too
+        \Exceedone\Exment\Services\Meili\FileTextDb::forget(strval($files[0]->uuid));
+        $this->assertNull(\DB::table('file_texts')->where('file_uuid', $files[0]->uuid)->first());
+    }
+
     public function testTheLimits(): void
     {
         $this->setFileText(true);

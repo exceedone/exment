@@ -2008,6 +2008,10 @@ abstract class CustomValue extends ModelBase
         if ($options['searchDocument'] && boolval(config('exment.search_document', false))) {
             $subquery->union(\Exment::getSearchDocumentQuery($this->custom_table, $q)->select('id'));
         }
+        // the words in the files of the records, without Meilisearch (ISS02836)
+        if ($options['searchDocument'] && \Exceedone\Exment\Services\Meili\FileTextDb::searched() && is_string($q) && trim($q) !== '') {
+            $subquery->union($this->custom_table->getValueQuery()->select('id')->whereIn('id', \Exceedone\Exment\Services\Meili\FileTextDb::recordIdsQuery($this->custom_table, $q)));
+        }
 
         // create main query
         // $mainQuery = \DB::query()->fromSub($subquery, 'sub');
@@ -2052,6 +2056,10 @@ abstract class CustomValue extends ModelBase
                 $query->orWhere(function ($query) use ($q) {
                     \Exment::getSearchDocumentQuery($this->custom_table, $q, $query);
                 });
+            }
+            // the words in the files of the records, without Meilisearch (ISS02836)
+            if ($options['searchDocument'] && \Exceedone\Exment\Services\Meili\FileTextDb::searched() && is_string($q) && trim($q) !== '') {
+                $query->orWhereIn('id', \Exceedone\Exment\Services\Meili\FileTextDb::recordIdsQuery($this->custom_table, $q));
             }
         });
     }

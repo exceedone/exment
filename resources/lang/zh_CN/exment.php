@@ -460,6 +460,7 @@ return [
         'meili_realtime_sync' => '索引实时同步',
         'meili_file_text' => '也搜索附件的内容',
         'meili_file_text_no_pdf' => '要搜索 PDF 的内容，服务器需要 poppler-utils（pdftotext）。现在找不到它，因此不会搜索 PDF 的内容。',
+        'meili_file_text_db_like' => '不使用 Meilisearch 时，也可以在数据库中搜索附件的内容。此数据库（MariaDB 等）没有 MySQL 的 ngram，因此用 LIKE 搜索，数据多时搜索会变慢。要加快速度，请使用 Meilisearch。',
         'meili_batch_size' => '批处理大小（索引时）',
         'meili_repair_enabled' => '定期修复索引',
         'meili_repair_at' => '修复时间（HH:MM）',

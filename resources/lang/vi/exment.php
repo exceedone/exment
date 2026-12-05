@@ -460,6 +460,7 @@ return [
         'meili_realtime_sync' => 'Đồng bộ chỉ mục theo thời gian thực',
         'meili_file_text' => 'Tìm cả nội dung tệp đính kèm',
         'meili_file_text_no_pdf' => 'Để tìm trong nội dung tệp PDF, máy chủ cần poppler-utils (pdftotext). Hiện không tìm thấy, nên nội dung PDF không được tìm kiếm.',
+        'meili_file_text_db_like' => 'Khi không dùng Meilisearch, nội dung tệp đính kèm vẫn được tìm trong cơ sở dữ liệu. Cơ sở dữ liệu này (MariaDB v.v.) không có bộ phân tích ngram của MySQL nên tìm bằng LIKE: dữ liệu nhiều thì tìm kiếm sẽ chậm. Để nhanh hơn, hãy dùng Meilisearch.',
         'meili_batch_size' => 'Kích thước lô (khi lập chỉ mục)',
         'meili_repair_enabled' => 'Sửa chữa chỉ mục định kỳ',
         'meili_repair_at' => 'Thời điểm sửa chữa (HH:MM)',

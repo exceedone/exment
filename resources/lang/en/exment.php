@@ -475,6 +475,7 @@ return [
         'meili_realtime_sync' => 'Real-time index sync',
         'meili_file_text' => 'Search the contents of the attachments',
         'meili_file_text_no_pdf' => 'To search the contents of PDF files, the server needs poppler-utils (pdftotext). It is not found now, so the contents of PDF files are not searched.',
+        'meili_file_text_db_like' => 'Without Meilisearch, the contents of the attachments are searched on the database. This database (MariaDB or another) has no ngram parser of MySQL, so they are searched with LIKE: with much data the search gets slow. To make it fast, use Meilisearch.',
         'meili_batch_size' => 'Batch size (indexing)',
         'meili_repair_enabled' => 'Scheduled index repair',
         'meili_repair_at' => 'Repair time (HH:MM)',

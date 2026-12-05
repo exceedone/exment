@@ -460,6 +460,7 @@ return [
         'meili_realtime_sync' => 'Echtzeit-Indexsynchronisierung',
         'meili_file_text' => 'Auch den Inhalt der Anhänge durchsuchen',
         'meili_file_text_no_pdf' => 'Um den Inhalt von PDF-Dateien zu durchsuchen, braucht der Server poppler-utils (pdftotext). Es wurde nicht gefunden, daher wird der Inhalt von PDF-Dateien nicht durchsucht.',
+        'meili_file_text_db_like' => 'Ohne Meilisearch wird der Inhalt der Anhänge in der Datenbank durchsucht. Diese Datenbank (MariaDB o. a.) hat keinen ngram-Parser von MySQL, daher wird mit LIKE gesucht: Bei vielen Daten wird die Suche langsam. Für eine schnelle Suche verwenden Sie Meilisearch.',
         'meili_batch_size' => 'Batchgröße (Indizierung)',
         'meili_repair_enabled' => 'Geplante Indexreparatur',
         'meili_repair_at' => 'Reparaturzeit (HH:MM)',

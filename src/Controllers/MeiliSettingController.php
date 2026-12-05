@@ -76,6 +76,11 @@ class MeiliSettingController extends SystemSettingPageControllerBase
             'mb' => intdiv(\Exceedone\Exment\Services\Meili\FileText::MAX_FILE_BYTES, 1024 * 1024),
             'chars' => number_format(\Exceedone\Exment\Services\Meili\FileText::MAX_CHARS),
         ]));
+        // without Meilisearch, the attachments are searched on the database: with LIKE on MariaDB
+        // and the others (no ngram parser), slow with much text (ISS02836)
+        if (\Exceedone\Exment\Services\Meili\FileTextDb::mode() === 'like') {
+            $form->descriptionHtml('<span class="text-muted meili-file-text-db-like"><i class="fa fa-info-circle"></i> ' . esc_html(exmtrans('system.meili_file_text_db_like')) . '</span>');
+        }
         // PDF are read by pdftotext (poppler-utils): say so when the server has none
         if (\Exceedone\Exment\Services\FileServer\TextExtractor::pdftotextPath() === null) {
             $form->descriptionHtml('<span class="text-warning meili-file-text-no-pdf"><i class="fa fa-exclamation-triangle"></i> ' . esc_html(exmtrans('system.meili_file_text_no_pdf')) . '</span>');
