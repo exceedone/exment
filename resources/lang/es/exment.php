@@ -468,6 +468,7 @@ return [
         'meili_file_text_backfill_confirm' => 'Los archivos adjuntados antes se leen poco a poco. Con muchos archivos tarda un tiempo. ¿Empezar?',
         'meili_file_text_backfill_started' => 'Ha empezado la lectura de los archivos anteriores (primero :count archivos). Continúa cada cinco minutos.',
         'meili_file_text_backfill_off' => '«Buscar en el contenido de los adjuntos» está desactivado: no se puede leer nada.',
+        'meili_file_text_backfill_note' => 'Los archivos adjuntados antes de activar esto se leen con «Leer los archivos anteriores», más abajo.',
         'meili_batch_size' => 'Tamaño del lote (indexación)',
         'meili_repair_enabled' => 'Reparación programada del índice',
         'meili_repair_at' => 'Hora de reparación (HH:MM)',

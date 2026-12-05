@@ -82,7 +82,22 @@ class MeiliSettingController extends SystemSettingPageControllerBase
         return redirect(admin_url($this->uri()));
     }
 
-    /** The state of the reading of the files of before, and its button (the database search only). */
+    /**
+     * The settings, and below them the reading of the files of before (the database search only):
+     * a box of its own, as a form inside the form of the settings would be dropped.
+     *
+     * @return \Encore\Admin\Layout\Content|\ExmentAdminCore\Admin\Layout\Content
+     */
+    public function index(\Illuminate\Http\Request $request, \ExmentAdminCore\Admin\Layout\Content $content)
+    {
+        $content = parent::index($request, $content);
+        if (\Exceedone\Exment\Services\Meili\FileTextDb::searched()) {
+            $content->row(new \ExmentAdminCore\Admin\Widgets\Box(exmtrans('system.meili_file_text_backfill'), static::backfillHtml()));
+        }
+        return $content;
+    }
+
+    /** The state of the reading of the files of before, and its button. */
     protected static function backfillHtml(): string
     {
         $progress = \Exceedone\Exment\Services\Meili\FileTextBackfill::progress();
@@ -91,13 +106,13 @@ class MeiliSettingController extends SystemSettingPageControllerBase
         if ($state['running']) {
             $line .= ' ' . exmtrans('system.meili_file_text_backfill_running');
         }
-        $url = admin_url('meili_setting/file-text-backfill');
-        return '<div class="meili-file-text-backfill"><span class="text-muted"><i class="fa fa-info-circle"></i> ' . esc_html(exmtrans('system.meili_file_text_backfill_help')) . '</span><br>'
-            . '<span class="meili-file-text-backfill-progress">' . esc_html($line) . '</span> '
-            // a form of its own, made when pressed: a form inside the form of the settings is dropped by the browser
-            . '<button type="button" class="btn btn-default btn-sm meili-file-text-backfill-button" data-url="' . esc_html($url) . '" data-token="' . esc_html(csrf_token()) . '" data-confirm="' . esc_html(exmtrans('system.meili_file_text_backfill_confirm')) . '"'
-            . ' onclick="if (!confirm(this.dataset.confirm)) { return; } var f = document.createElement(\'form\'); f.method = \'POST\'; f.action = this.dataset.url; var t = document.createElement(\'input\'); t.type = \'hidden\'; t.name = \'_token\'; t.value = this.dataset.token; f.appendChild(t); document.body.appendChild(f); f.submit();">'
-            . esc_html(exmtrans('system.meili_file_text_backfill')) . '</button></div>';
+        return '<div class="meili-file-text-backfill">'
+            . '<p class="text-muted">' . esc_html(exmtrans('system.meili_file_text_backfill_help')) . '</p>'
+            . '<p class="meili-file-text-backfill-progress">' . esc_html($line) . '</p>'
+            . '<form method="POST" action="' . esc_html(admin_url('meili_setting/file-text-backfill')) . '" onsubmit="return confirm(this.dataset.confirm);" data-confirm="' . esc_html(exmtrans('system.meili_file_text_backfill_confirm')) . '">'
+            . '<input type="hidden" name="_token" value="' . esc_html(csrf_token()) . '">'
+            . '<button type="submit" class="btn btn-default meili-file-text-backfill-button"><i class="fa fa-refresh"></i> ' . esc_html(exmtrans('system.meili_file_text_backfill')) . '</button>'
+            . '</form></div>';
     }
 
     protected function setFields(WidgetForm $form): void
@@ -119,7 +134,7 @@ class MeiliSettingController extends SystemSettingPageControllerBase
         }
         // the files attached before it was turned on: read by a button (or exment:file-text-backfill)
         if (\Exceedone\Exment\Services\Meili\FileTextDb::searched()) {
-            $form->descriptionHtml(static::backfillHtml());
+            $form->descriptionHtml('<span class="text-muted meili-file-text-backfill-note"><i class="fa fa-info-circle"></i> ' . esc_html(exmtrans('system.meili_file_text_backfill_note')) . '</span>');
         }
         // PDF are read by pdftotext (poppler-utils): say so when the server has none
         if (\Exceedone\Exment\Services\FileServer\TextExtractor::pdftotextPath() === null) {

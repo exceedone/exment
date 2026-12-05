@@ -468,6 +468,7 @@ return [
         'meili_file_text_backfill_confirm' => '将一点一点地读取以前附加的文件。文件多时需要一些时间。要开始吗？',
         'meili_file_text_backfill_started' => '已开始读取以前的文件（先读取 :count 个文件）。之后每 5 分钟继续进行。',
         'meili_file_text_backfill_off' => '「也搜索附件的内容」已关闭，无法读取。',
+        'meili_file_text_backfill_note' => '开启之前就已附加的文件，用下面的「读取以前的文件」来读取。',
         'meili_batch_size' => '批处理大小（索引时）',
         'meili_repair_enabled' => '定期修复索引',
         'meili_repair_at' => '修复时间（HH:MM）',

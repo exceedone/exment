@@ -468,6 +468,7 @@ return [
         'meili_file_text_backfill_confirm' => 'Die vorhandenen Dateien werden nach und nach eingelesen. Bei vielen Dateien dauert es eine Weile. Starten?',
         'meili_file_text_backfill_started' => 'Das Einlesen der vorhandenen Dateien hat begonnen (zuerst :count Dateien). Es geht alle fünf Minuten weiter.',
         'meili_file_text_backfill_off' => '„Inhalt der Anhänge durchsuchen“ ist aus: Es kann nichts eingelesen werden.',
+        'meili_file_text_backfill_note' => 'Dateien, die vor dem Einschalten angehängt wurden, werden unten mit „Vorhandene Dateien einlesen“ eingelesen.',
         'meili_batch_size' => 'Batchgröße (Indizierung)',
         'meili_repair_enabled' => 'Geplante Indexreparatur',
         'meili_repair_at' => 'Reparaturzeit (HH:MM)',

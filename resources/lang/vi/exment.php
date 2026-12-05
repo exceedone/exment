@@ -468,6 +468,7 @@ return [
         'meili_file_text_backfill_confirm' => 'Các tệp đính kèm từ trước sẽ được đọc dần từng ít một. Nếu nhiều tệp sẽ mất thời gian. Bắt đầu?',
         'meili_file_text_backfill_started' => 'Đã bắt đầu đọc các tệp có từ trước (trước tiên :count tệp). Cứ 5 phút sẽ tiếp tục.',
         'meili_file_text_backfill_off' => '«Tìm cả nội dung tệp đính kèm» đang tắt nên không đọc được.',
+        'meili_file_text_backfill_note' => 'Các tệp đã đính kèm trước khi bật được đọc bằng «Đọc các tệp có từ trước» ở bên dưới.',
         'meili_batch_size' => 'Kích thước lô (khi lập chỉ mục)',
         'meili_repair_enabled' => 'Sửa chữa chỉ mục định kỳ',
         'meili_repair_at' => 'Thời điểm sửa chữa (HH:MM)',

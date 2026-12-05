@@ -483,6 +483,7 @@ return [
         'meili_file_text_backfill_confirm' => '前から付いていたファイルを、少しずつ読みこみます。ファイルが多いと時間がかかります。始めますか？',
         'meili_file_text_backfill_started' => '前からのファイルの読みこみを始めました（まず :count ファイル）。続きは 5 分ごとに進みます。',
         'meili_file_text_backfill_off' => '「添付ファイルの中身も検索する」がオフなので、読みこめません。',
+        'meili_file_text_backfill_note' => 'オンにする前から付いていたファイルは、下の「前からのファイルを読みこむ」で読みこみます。',
         'meili_batch_size' => 'バッチサイズ（インデックス時）',
         'meili_repair_enabled' => 'インデックス定期修復',
         'meili_repair_at' => '修復実行時刻 (HH:MM)',

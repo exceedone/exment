@@ -468,6 +468,7 @@ return [
         'meili_file_text_backfill_confirm' => '이전부터 붙어 있던 파일을 조금씩 읽어 들입니다. 파일이 많으면 시간이 걸립니다. 시작할까요?',
         'meili_file_text_backfill_started' => '이전 파일 읽어 들이기를 시작했습니다 (먼저 :count 파일). 이어서 5 분마다 진행합니다.',
         'meili_file_text_backfill_off' => '「첨부 파일의 내용도 검색」이 꺼져 있어 읽어 들일 수 없습니다.',
+        'meili_file_text_backfill_note' => '켜기 전부터 붙어 있던 파일은 아래의 「이전 파일 읽어 들이기」로 읽어 들입니다.',
         'meili_batch_size' => '배치 크기(인덱싱 시)',
         'meili_repair_enabled' => '인덱스 정기 복구',
         'meili_repair_at' => '복구 실행 시각(HH:MM)',

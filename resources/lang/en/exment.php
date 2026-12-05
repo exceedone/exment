@@ -483,6 +483,7 @@ return [
         'meili_file_text_backfill_confirm' => 'The files attached before are read a few at a time. With many files it takes a while. Start?',
         'meili_file_text_backfill_started' => 'The reading of the files of before has started (:count files first). It goes on every five minutes.',
         'meili_file_text_backfill_off' => '"Search the contents of the attachments" is off: nothing can be read.',
+        'meili_file_text_backfill_note' => 'The files attached before this was turned on are read with "Read the files of before" below.',
         'meili_batch_size' => 'Batch size (indexing)',
         'meili_repair_enabled' => 'Scheduled index repair',
         'meili_repair_at' => 'Repair time (HH:MM)',
