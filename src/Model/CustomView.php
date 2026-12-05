@@ -245,7 +245,17 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
             return $set;
         }
 
-        return $this->hasManyCache(CustomViewColumn::class, 'custom_view_id');
+        // PERF-EXPERIMENT: load only THIS view's columns (scoped, ~9 rows) instead of
+        // hydrating ALL custom_view_columns in the system (~1549 rows) via hasManyCache.
+        if (is_null($this->id)) {
+            return $this->hasManyCache(CustomViewColumn::class, 'custom_view_id');
+        }
+        // Persistent cache (request memo + file cache) for this view's columns. Invalidated by the
+        // model-save full-flush (CustomViewColumn extends ModelBase => add/remove/reorder a column
+        // fires ClearCacheTrait::clearCacheTrait => System::clearCache()).
+        return \Exceedone\Exment\Model\System::cache('cvcols_' . $this->id, function () {
+            return $this->custom_view_columns()->get();
+        });
     }
 
     /**
@@ -926,6 +936,8 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
         $systemColumnFunc(false, $view_columns);
 
         $this->custom_view_columns()->saveMany($view_columns);
+        // invalidate the per-view scoped cache (see getCustomViewColumnsCacheAttribute)
+        \Exceedone\Exment\Model\System::clearRequestSession('cvcols_' . $this->id);
         return $view_columns;
     }
 
@@ -955,6 +967,8 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
         }
 
         $this->custom_view_columns()->saveMany($view_columns);
+        // invalidate the per-view scoped cache (see getCustomViewColumnsCacheAttribute)
+        \Exceedone\Exment\Model\System::clearRequestSession('cvcols_' . $this->id);
         return $view_columns;
     }
 
