@@ -123,6 +123,7 @@ class Column extends ColumnBase
             'help',
             'changedata_target_column_id',
             'changedata_column_id',
+            'table_width',
         ];
     }
 
@@ -195,6 +196,17 @@ class Column extends ColumnBase
         $column_item->setCustomColumnDefaultValueForm($form, true);
 
         $form->text('help', exmtrans("custom_column.options.help"))->help(exmtrans("custom_column.help.help"));
+
+        // the width in the table of the lines (a block of a child table shown as a table)
+        $form->radio('table_width', exmtrans('custom_form.table_width'))
+            ->options([
+                '' => exmtrans('custom_form.table_width_options.auto'),
+                'narrow' => exmtrans('custom_form.table_width_options.narrow'),
+                'normal' => exmtrans('custom_form.table_width_options.normal'),
+                'wide' => exmtrans('custom_form.table_width_options.wide'),
+            ])
+            ->help(exmtrans('custom_form.help.table_width'))
+            ->default(array_get($parameters, 'table_width', ''));
 
         $selectColumns = $this->getSelectTableColumns($block_item)->filter(function ($selectColumn, $key) {
             return !isMatchString($key, $this->custom_column->id);

@@ -426,9 +426,18 @@ EOT;
 
             $this->setColumnItemOption($item, $custom_form_columns);
 
-            $form->pushField($item->getAdminField($form_column));
+            $field = $item->getAdminField($form_column);
+            // the width of the column in the table of the lines (the form setting "table_width"; grid-input.js)
+            $width = array_get($form_column->options, 'table_width');
+            if (in_array($width, static::TABLE_WIDTHS, true) && is_object($field) && method_exists($field, 'attribute')) {
+                $field->attribute('data-table-width', $width);
+            }
+            $form->pushField($field);
         }
     }
+
+    /** The widths a column of the table of the lines may have (besides "auto"). */
+    public const TABLE_WIDTHS = ['narrow', 'normal', 'wide'];
 
     /**
      * set custom form columns

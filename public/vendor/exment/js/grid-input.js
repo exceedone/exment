@@ -196,8 +196,40 @@
         });
     });
 
+    // The widths of the columns of any table of lines (the form setting "table_width": a field with
+    // data-table-width in the first line, or in the template of a new line, gives its header cell
+    // the width). "auto" (no attribute) leaves the browser to decide, as before.
+    var WIDTHS = {narrow: '5.5em', normal: '9em', wide: '16em'};
+
+    function applyWidths() {
+        $('table.has-many-table').each(function () {
+            var $table = $(this);
+            var $row = $table.find('> tbody > tr.has-many-table-row').first();
+            if (!$row.length) {
+                var tpl = $table.closest('.has-many-table-div').find('template').get(0);
+                if (tpl && tpl.content) {
+                    $row = $(tpl.content).find('tr').first();
+                }
+            }
+            if (!$row.length) {
+                return;
+            }
+            var $ths = $table.find('> thead > tr > th');
+            $row.children('td').each(function (i) {
+                var width = $(this).find('[data-table-width]').first().attr('data-table-width');
+                if (width && WIDTHS[width] && $ths.eq(i).length) {
+                    $ths.eq(i).css({width: WIDTHS[width], minWidth: WIDTHS[width]});
+                }
+            });
+        });
+    }
+
     $(function () {
         injectStyle();
+        applyWidths();
     });
-    $(document).on('pjax:end', injectStyle);
+    $(document).on('pjax:end', function () {
+        injectStyle();
+        applyWidths();
+    });
 })(jQuery);
