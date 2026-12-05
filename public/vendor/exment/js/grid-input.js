@@ -22,11 +22,13 @@
         if (document.getElementById('exm-grid-input-style')) {
             return;
         }
-        var css = TABLE + ' td{padding:3px 4px!important}' +
+        var css = TABLE + ' td,' + TABLE + ' th{padding:2px 3px!important}' +
             TABLE + ' .input-group-text,' + TABLE + ' .input-group-addon{display:none!important}' +
             TABLE + ' .input-group > .form-control{border-radius:3px!important}' +
-            TABLE + ' .form-control{min-width:4em;padding:3px 6px;height:auto}' +
-            TABLE + ' .select2-container{min-width:7em}' +
+            TABLE + ' .form-control{min-width:3em;width:100%;padding:2px 5px;height:auto}' +
+            TABLE + ' .select2-container{min-width:5em;width:100%!important}' +
+            TABLE + ' td .btn-sm,' + TABLE + ' td .btn{padding:1px 5px;font-size:12px}' +
+            TABLE + ' td > .form-group, ' + TABLE + ' td .form-group{margin-bottom:0}' +
             TABLE + ' td:focus-within{outline:2px solid #3c8dbc;outline-offset:-2px}' +
             '[class*="hasmanyblock-"]:has(> ' + TABLE + '){overflow-x:auto}';
         var style = document.createElement('style');
