@@ -77,7 +77,9 @@ class MeiliSettingController extends SystemSettingPageControllerBase
             return redirect(admin_url($this->uri()));
         }
         \Exceedone\Exment\Services\Meili\FileTextBackfill::start();
-        $queued = \Exceedone\Exment\Services\Meili\FileTextBackfill::step();
+        // with a queue of "sync" the files are read in this request: a few only, the rest by the schedule
+        $limit = config('queue.default') === 'sync' ? \Exceedone\Exment\Services\Meili\FileTextBackfill::SYNC_LIMIT : \Exceedone\Exment\Services\Meili\FileTextBackfill::DEFAULT_LIMIT;
+        $queued = \Exceedone\Exment\Services\Meili\FileTextBackfill::step($limit);
         admin_toastr(exmtrans('system.meili_file_text_backfill_started', ['count' => number_format($queued)]));
         return redirect(admin_url($this->uri()));
     }

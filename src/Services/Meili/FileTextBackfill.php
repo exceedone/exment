@@ -29,6 +29,9 @@ class FileTextBackfill
     /** The files queued in one step. */
     public const DEFAULT_LIMIT = 200;
 
+    /** The files read in the request of the settings page when the queue is "sync" (read at once). */
+    public const SYNC_LIMIT = 20;
+
     /**
      * @return array{running: bool, cursor: string, queued: int, started_at: ?string, finished_at: ?string}
      */
