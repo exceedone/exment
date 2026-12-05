@@ -26,6 +26,18 @@ class UserLocale
     public const COOKIE_NAME = 'exment_locale';
 
     /**
+     * A text of exmtrans in the language of the site (APP_LOCALE), for data made once for every
+     * user (the tables and columns an installation or an update makes), whatever the language of
+     * the request or of the command line.
+     *
+     * @param array<string, mixed> $replace
+     */
+    public static function siteText(string $key, array $replace = []): string
+    {
+        return strval(trans('exment::exment.' . $key, $replace, \Exceedone\Exment\Model\Menu::siteLocale()));
+    }
+
+    /**
      * The installed languages: the folders of resources/lang (and EXMENT_SYSTEM_LOCALE_OPTIONS).
      *
      * @return array<int, string>
@@ -58,11 +70,16 @@ class UserLocale
     }
 
     /**
-     * The language of the site (APP_LOCALE).
+     * The language of the site (APP_LOCALE). Only the name of a language, else the fallback.
      */
     public static function siteDefault(): string
     {
-        return (string)(config('exment.locale') ?: config('app.fallback_locale') ?: 'en');
+        foreach ([config('exment.locale'), config('app.fallback_locale')] as $locale) {
+            if (is_string($locale) && static::isLocaleName($locale)) {
+                return $locale;
+            }
+        }
+        return 'en';
     }
 
     /**

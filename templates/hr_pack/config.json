@@ -682,7 +682,9 @@
                     "form_block_view_name": "やること",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1"
+                    },
                     "custom_form_columns": [
                         {
                             "suuid": "1199f24d0a0ce0eeb1e5",
@@ -871,6 +873,72 @@
                 }
             ],
             "mail_key_name": "time_notify"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "55941960e0a8fd9bb660",
+            "view_type": "0",
+            "view_kind_type": "0",
+            "view_view_name": "一覧",
+            "default_flg": "1",
+            "options": null,
+            "custom_view_summaries": [],
+            "table_name": "hr_employee",
+            "custom_view_columns": [
+                {
+                    "view_column_type": "0",
+                    "order": "1",
+                    "options": null,
+                    "view_column_table_name": "hr_employee",
+                    "view_column_target_name": "employee_no"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "2",
+                    "options": null,
+                    "view_column_table_name": "hr_employee",
+                    "view_column_target_name": "user"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "3",
+                    "options": null,
+                    "view_column_table_name": "hr_employee",
+                    "view_column_target_name": "department"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "4",
+                    "options": null,
+                    "view_column_table_name": "hr_employee",
+                    "view_column_target_name": "position"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "5",
+                    "options": null,
+                    "view_column_table_name": "hr_employee",
+                    "view_column_target_name": "extension"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "6",
+                    "options": null,
+                    "view_column_table_name": "hr_employee",
+                    "view_column_target_name": "status"
+                }
+            ],
+            "custom_view_filters": [],
+            "custom_view_sorts": [
+                {
+                    "view_column_type": "0",
+                    "sort": "1",
+                    "priority": "1",
+                    "view_column_table_name": "hr_employee",
+                    "view_column_target_name": "employee_no"
+                }
+            ]
         }
     ]
 }
