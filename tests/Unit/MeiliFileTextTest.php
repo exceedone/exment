@@ -250,7 +250,7 @@ class MeiliFileTextTest extends UnitTestBase
     }
 
     /** @return array<string, mixed> */
-    protected function map($record): array
+    protected function map(xceedonexmentModelCustomValue $record): array
     {
         $table = CustomTable::getEloquent(self::TABLE);
         return (new DocumentMapper())->map($record, $table->getFreewordSearchColumns(), $table->table_name, $table->table_view_name);

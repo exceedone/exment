@@ -51,14 +51,14 @@ class FileTextReader
         }
         try {
             $stream = $disk->readStream($path);
-            $out = fopen($local, 'wb');
-            if (!is_resource($stream) || !is_resource($out)) {
+            if (!is_resource($stream)) {
                 return ['', 'failed'];
             }
-            stream_copy_to_stream($stream, $out, FileText::MAX_FILE_BYTES + 1);
-            fclose($out);
-            if (is_resource($stream)) {
-                fclose($stream);
+            // the size was checked above
+            $written = file_put_contents($local, $stream);
+            fclose($stream);
+            if ($written === false) {
+                return ['', 'failed'];
             }
             $result = static::extract($local, $name);
             return $result === null ? ['', 'none'] : [$result[0], 'done'];
