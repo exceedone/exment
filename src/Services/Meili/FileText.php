@@ -109,7 +109,7 @@ class FileText
                 if ($text === '') {
                     continue;
                 }
-                $text = mb_substr($text, 0, max(0, static::MAX_CHARS - $length));
+                $text = mb_substr($text, 0, (int) max(0, static::MAX_CHARS - $length));
                 $length += mb_strlen($text);
                 $parts[] = $text;
                 if ($length >= static::MAX_CHARS) {
@@ -198,8 +198,8 @@ class FileText
         }
         $end = mb_strpos($text, $post, $at);
         $end = $end === false ? $at + mb_strlen($pre) : $end + mb_strlen($post);
-        $from = max(0, $at - static::EXCERPT_BEFORE);
-        $to = min(mb_strlen($text), $end + static::EXCERPT_AFTER);
+        $from = (int) max(0, $at - static::EXCERPT_BEFORE);
+        $to = (int) min(mb_strlen($text), $end + static::EXCERPT_AFTER);
         // not inside another highlight: back to its start, on to its end
         $openBefore = mb_strrpos(mb_substr($text, 0, $from), $pre);
         $closeBefore = mb_strrpos(mb_substr($text, 0, $from), $post);
