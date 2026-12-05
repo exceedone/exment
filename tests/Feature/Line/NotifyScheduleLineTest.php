@@ -26,13 +26,30 @@ class NotifyScheduleLineTest extends FeatureTestBase
     use TestTrait;
     use DatabaseTransactions;
 
+    /**
+     * The time the tests run at, stopped in the middle of the hour: a reminder is set for the hour
+     * of now and the schedule command reads the hour again, so the hour turning in between (a run
+     * at 0:59:59) made the reminder not sent.
+     *
+     * @var Carbon|null
+     */
+    protected $frozenNow = null;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->frozenNow = Carbon::now()->startOfHour()->addMinutes(30);
+        Carbon::setTestNow($this->frozenNow);
         $this->initAllTest();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_USER1));
         config(['exment.line.dedupe_minutes' => 0]);
         Http::fake(['api.line.me/*' => Http::response('{}', 200)]);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
     }
 
     /**
@@ -208,7 +225,7 @@ class NotifyScheduleLineTest extends FeatureTestBase
 
         Carbon::setTestNow(Carbon::now()->subHours(2));
         $this->seedLog($recipientUserId, $recordId, $table->table_name);
-        Carbon::setTestNow();
+        Carbon::setTestNow($this->frozenNow);
 
         $notify->notifySchedule();
 
