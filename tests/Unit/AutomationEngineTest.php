@@ -445,7 +445,7 @@ class AutomationEngineTest extends UnitTestBase
     protected function fresh($record)
     {
         System::clearRequestSession();
-        return CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->getValueModel()->query()->withoutGlobalScopes()->find($record->id);
+        return CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->getValueModel()->query()->withoutGlobalScopes()->where('id', $record->id)->first();
     }
 
     protected function encrypt(string $column): void
