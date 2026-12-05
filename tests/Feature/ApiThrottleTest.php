@@ -30,6 +30,14 @@ class ApiThrottleTest extends FeatureTestBase
         $this->assertContains(ThrottleRequests::class . ':api', app('router')->gatherRouteMiddleware($route));
     }
 
+    public function testTheKeyOfTheLimiterHasTheSite(): void
+    {
+        // no API key and no login: by the IP, with the site in front
+        $limit = RateLimiter::limiter('api')(\Illuminate\Http\Request::create(admin_url('api/version'), 'GET', [], [], [], ['REMOTE_ADDR' => '192.0.2.10']));
+        $this->assertInstanceOf(Limit::class, $limit);
+        $this->assertSame(\Exceedone\Exment\Services\UserApiKeys::siteHash() . ':192.0.2.10', $limit->key);
+    }
+
     public function testTooManyRequestsAreRefused(): void
     {
         $key = 'exment-api-throttle-test-' . short_uuid();
