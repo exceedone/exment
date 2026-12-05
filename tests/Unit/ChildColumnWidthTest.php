@@ -86,6 +86,27 @@ class ChildColumnWidthTest extends UnitTestBase
         $this->assertStringContainsString('data-table-width', (string) file_get_contents($root . '/public/vendor/exment/js/grid-input.js'));
     }
 
+    /** The lines of the sales pack: the name wide, quantity, unit and tax rate narrow. */
+    public function testTheLinesOfTheSalesPackHaveTheirWidths(): void
+    {
+        $config = json_decode((string) file_get_contents(exment_package_path('templates/sales_pack/config.json')), true);
+        $found = 0;
+        foreach ($config['custom_forms'] as $form) {
+            foreach ($form['custom_form_blocks'] as $block) {
+                if (strval($block['form_block_type']) !== '1' || !in_array($block['form_block_target_table_name'], ['sales_quote_detail', 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'], true)) {
+                    continue;
+                }
+                $widths = [];
+                foreach ($block['custom_form_columns'] as $column) {
+                    $widths[$column['form_column_target_name']] = array_get($column, 'options.table_width');
+                }
+                $this->assertSame(['wide', 'narrow', 'narrow', 'narrow'], [$widths['item_name'] ?? null, $widths['quantity'] ?? null, $widths['unit'] ?? null, $widths['tax_rate'] ?? null], $block['form_block_target_table_name']);
+                $found++;
+            }
+        }
+        $this->assertSame(4, $found);
+    }
+
     private function prepare(?string $width): void
     {
         $parent = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);

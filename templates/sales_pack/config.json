@@ -4457,7 +4457,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "wide"
                             },
                             "order": "1",
                             "form_column_target_name": "item_name"
@@ -4474,7 +4475,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "2",
                             "form_column_target_name": "quantity"
@@ -4491,7 +4493,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "3",
                             "form_column_target_name": "unit"
@@ -4559,7 +4562,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "7",
                             "form_column_target_name": "tax_rate"
@@ -5047,7 +5051,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "wide"
                             },
                             "order": "5",
                             "form_column_target_name": "item_name"
@@ -5064,7 +5069,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "6",
                             "form_column_target_name": "quantity"
@@ -5081,7 +5087,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "7",
                             "form_column_target_name": "unit"
@@ -5132,7 +5139,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "10",
                             "form_column_target_name": "tax_rate"
@@ -5414,7 +5422,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "wide"
                             },
                             "order": "5",
                             "form_column_target_name": "item_name"
@@ -5431,7 +5440,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "6",
                             "form_column_target_name": "quantity"
@@ -5448,7 +5458,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "7",
                             "form_column_target_name": "unit"
@@ -5499,7 +5510,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "10",
                             "form_column_target_name": "tax_rate"
@@ -5832,7 +5844,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "wide"
                             },
                             "order": "5",
                             "form_column_target_name": "item_name"
@@ -5849,7 +5862,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "6",
                             "form_column_target_name": "quantity"
@@ -5866,7 +5880,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "7",
                             "form_column_target_name": "unit"
@@ -5917,7 +5932,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "10",
                             "form_column_target_name": "tax_rate"
