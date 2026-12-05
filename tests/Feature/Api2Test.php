@@ -17,6 +17,10 @@ use Carbon\Carbon;
 
 class Api2Test extends ApiTestBase
 {
+    // the requests change the data of the test (records, workflows, files): taken back after each
+    // test, so that the tests run again on the same database
+    use \Exceedone\Exment\Tests\DatabaseTransactions;
+
     /**
      * @return void
      */
