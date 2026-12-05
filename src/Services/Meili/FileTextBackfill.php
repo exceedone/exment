@@ -2,10 +2,10 @@
 
 namespace Exceedone\Exment\Services\Meili;
 
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Jobs\ExtractMeiliFileTextJob;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\File;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,12 +17,14 @@ use Illuminate\Support\Facades\DB;
  * schedule takes a step every five minutes (exment:file-text-backfill); a person can take one from
  * the settings page or the command line too.
  *
- * The state is kept in the cache. When the cache is emptied, it starts again from the first file;
- * the files whose text is kept already are skipped.
+ * The state is one row of the table systems, read and written without the cache: the command (run
+ * by cron, maybe as another user than the web server) and the settings page share it, and a file
+ * of the cache made by one of them may not be writable by the other.
  */
 class FileTextBackfill
 {
-    public const CACHE_KEY = 'exment_file_text_backfill';
+    /** The name of its row in the table systems. */
+    public const SYSTEM_NAME = 'meili_file_text_backfill';
 
     /** The files queued in one step. */
     public const DEFAULT_LIMIT = 200;
@@ -32,8 +34,14 @@ class FileTextBackfill
      */
     public static function state(): array
     {
-        $state = Cache::get(static::CACHE_KEY);
-        $state = is_array($state) ? $state : [];
+        $state = [];
+        try {
+            $value = DB::table(SystemTableName::SYSTEM)->where('system_name', static::SYSTEM_NAME)->value('system_value');
+            $decoded = is_string($value) ? json_decode($value, true) : null;
+            $state = is_array($decoded) ? $decoded : [];
+        } catch (\Throwable $e) {
+            $state = [];
+        }
         return [
             'running' => boolval($state['running'] ?? false),
             'cursor' => strval($state['cursor'] ?? ''),
@@ -133,12 +141,15 @@ class FileTextBackfill
     /** @param array<string, mixed> $state */
     protected static function save(array $state): void
     {
-        Cache::forever(static::CACHE_KEY, $state);
+        DB::table(SystemTableName::SYSTEM)->updateOrInsert(
+            ['system_name' => static::SYSTEM_NAME],
+            ['system_value' => json_encode($state), 'updated_at' => now(), 'created_at' => now()]
+        );
     }
 
     /** For the tests. */
     public static function reset(): void
     {
-        Cache::forget(static::CACHE_KEY);
+        DB::table(SystemTableName::SYSTEM)->where('system_name', static::SYSTEM_NAME)->delete();
     }
 }
