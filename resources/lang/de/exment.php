@@ -4490,10 +4490,17 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'child_custom_table' => 'Untergeordnete Tabelle',
         'parent_import_column_id' => 'Schlüsselspalte beim Import',
         'parent_export_column_id' => 'Schlüsselspalte beim Export',
+        'one_child' => 'Ein Kind pro Elternteil (1:1)',
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Neben dieser Seite gibt es eine weitere Möglichkeit, Verknüpfungen zwischen Exment-Tabellen festzulegen.</span><br />Bitte lesen Sie vor der Registrierung unbedingt das <a href="%s" target="_blank">Handbuch</a> und treffen Sie die passende Wahl.',
             'parent_import_column_id' => 'Beim Datenimport können Sie benutzerdefinierte Spalten angeben, um die Daten der übergeordneten Tabelle einzugrenzen. Ohne Angabe wird die id verwendet. Einzelheiten finden Sie&nbsp;<a href="%s" target="_blank">hier<i class="fa fa-external-link"></i></a>.',
             'parent_export_column_id' => 'Beim Datenexport können Sie eine benutzerdefinierte Spalte angeben, mit der die Daten der übergeordneten Tabelle ausgegeben werden. Ohne Angabe wird die id ausgegeben.',
+            'one_child' => 'Jeder Datensatz der Elterntabelle hat höchstens einen Datensatz der Kindtabelle (eine 1:1-Beziehung). Ein zweites Kind kann weder über die Oberfläche noch über die API oder einen Import gespeichert werden. Solange ein Elternteil zwei oder mehr Kinder hat, kann es nicht eingeschaltet werden.',
+        ],
+        'message' => [
+            'one_child_taken' => 'Dieser Datensatz der Elterntabelle „:parent“ hat bereits ein Kind (ein Kind pro Elternteil).',
+            'one_child_rows' => '„:child“ erlaubt höchstens eine Zeile.',
+            'one_child_existing' => ':count Elternteile haben zwei oder mehr Kinder: „Ein Kind pro Elternteil“ kann nicht eingeschaltet werden. Lassen Sie zuerst je ein Kind übrig.',
         ],
     ],
     'custom_copy' => [

@@ -621,6 +621,9 @@ EOT;
                     return true;
                 });
 
+                // one child per parent: one row at most (ISS02875)
+                $message = $message->merge(\Exceedone\Exment\Services\Relation\OneChild::rowsErrors($custom_relation, $relationValues, $relation_name));
+
                 // loop input's value
                 foreach ($relationValues as $relationK => $relationV) {
                     // get the relation again for every row: findOrNew() adds "where id = ?" to the
@@ -636,6 +639,9 @@ EOT;
                         'uniqueCheckSiblings' => array_values($uniqueCheckSiblings),
                         'uniqueCheckIgnoreIds' => $ignoreIds,
                         'calledType' => ValidateCalledType::FORM,
+                        // the rows of the parent's form are counted instead (OneChild::rowsErrors): a child
+                        // removed and another added in one save is one child
+                        'skipOneChild' => true,
                     ]))) {
                         $message = $message->merge($validateResult);
                     }

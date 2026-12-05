@@ -838,6 +838,12 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             $errors
         );
 
+        // a parent that has its one child already (a relation of one child per parent, ISS02875)
+        $errors = array_merge(
+            \Exceedone\Exment\Services\Relation\OneChild::childErrors($this, is_array($value) ? $value : [], $custom_value, $options),
+            $errors
+        );
+
         if ($validateLock) {
             $errors = array_merge(
                 $this->validatorLock($value, $custom_value, $asApi),

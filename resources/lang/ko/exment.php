@@ -4490,10 +4490,17 @@ IP 주소: :ip
         'child_custom_table' => '자식 테이블',
         'parent_import_column_id' => '가져오기 시 키 열',
         'parent_export_column_id' => '내보내기 시 키 열',
+        'one_child' => '자식은 1 건까지 (1 대 1)',
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Exment 테이블 간 연결을 설정하는 방법은 이 화면 외에 한 가지가 더 있습니다.</span><br />등록하기 전에 반드시 <a href="%s" target="_blank">매뉴얼</a>을 확인하고 적절한 방법을 선택하십시오.',
             'parent_import_column_id' => '데이터를 가져올 때 부모 테이블의 데이터를 찾기 위한 사용자 정의 열을 지정할 수 있습니다. 설정하지 않으면 id를 사용합니다. 자세한 내용은&nbsp;<a href="%s" target="_blank">여기<i class="fa fa-external-link"></i></a>&nbsp;를 참조하십시오.',
             'parent_export_column_id' => '데이터를 내보낼 때 부모 테이블 데이터로 출력할 사용자 정의 열을 지정할 수 있습니다. 설정하지 않으면 id를 출력합니다.',
+            'one_child' => '부모 데이터 1 건에 자식 데이터를 1 건만 둡니다 (1 대 1 관계). 두 번째 자식은 화면·API·가져오기 어디에서도 저장할 수 없습니다. 이미 자식이 2 건 이상인 부모가 있으면 켤 수 없습니다.',
+        ],
+        'message' => [
+            'one_child_taken' => '부모 「:parent」의 이 데이터에는 이미 자식 데이터가 있습니다 (자식은 1 건까지).',
+            'one_child_rows' => '「:child」는 1 건까지입니다.',
+            'one_child_existing' => '자식 데이터가 2 건 이상인 부모가 :count 건 있어 「자식은 1 건까지」로 할 수 없습니다. 먼저 자식 데이터를 1 건으로 줄이세요.',
         ],
     ],
     'custom_copy' => [

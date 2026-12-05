@@ -4502,11 +4502,18 @@ IPアドレス: :ip
         'child_custom_table' => '子テーブル',
         'parent_import_column_id' => 'インポート時のキー列',
         'parent_export_column_id' => 'エクスポート時のキー列',
+        'one_child' => '子は 1 件まで（1 対 1）',
 
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Exmentのテーブル間の関連付け設定方法は、この画面の他に、もう1種類あります。</span><br />登録前に、必ず<a href="%s" target="_blank">マニュアル</a>をご確認いただき、適切な選択を行うようにしてください。',
             'parent_import_column_id' => 'データのインポート時、親テーブルのデータを絞り込むための、カスタム列を指定することができます。未設定の場合は、idを使用します。詳細は&nbsp;<a href="%s" target="_blank">こちら<i class="fa fa-external-link"></i></a>&nbsp;をご参照ください。',
             'parent_export_column_id' => 'データのエクスポート時、親テーブルのデータの出力するカスタム列を指定することができます。未設定の場合は、idを出力します。',
+            'one_child' => '親のデータ 1 件に、子のデータを 1 件だけ持たせます（1 対 1 のリレーション）。2 件目の子は、画面・API・インポートのどこからも保存できません。すでに子が 2 件以上ある親があるときは、オンにできません。',
+        ],
+        'message' => [
+            'one_child_taken' => '親「:parent」のこのデータには、もう子のデータがあります（子は 1 件までです）。',
+            'one_child_rows' => '「:child」は 1 件までです。',
+            'one_child_existing' => '子のデータが 2 件以上ある親が :count 件あるので、「子は 1 件まで」にできません。先に子のデータを 1 件にしてください。',
         ],
     ],
 
