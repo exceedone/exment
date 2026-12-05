@@ -164,7 +164,7 @@ class ManualUpdateNoticeTest extends FeatureTestBase
     public function testTheNoticeAndThePageOfTheManual(): void
     {
         app()->setLocale('ja');
-        $this->assertSame('7.3.0 は composer update だけでは上がりません。手順のページを見てください。', \Exment::getManualUpdateNotice('v7.3.0'));
+        $this->assertSame('7.3.0 は composer update だけではアップデートできません。手順のページをご確認ください。', \Exment::getManualUpdateNotice('v7.3.0'));
         app()->setLocale('en');
         $this->assertSame("7.3.0 can't be installed with composer update alone. See the steps on the manual page.", \Exment::getManualUpdateNotice('v7.3.0'));
 
