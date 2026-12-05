@@ -1297,6 +1297,13 @@ return [
         ],
     ],
     'dashboard' => [
+        'guideline' => [
+            'intro' => 'Exment 是一款简单、实惠的开源系统。',
+            'intro_more' => '目前正在持续添加新功能！',
+            'official_site' => '官方网站',
+            'document' => '文档',
+            'here' => '这里',
+        ],
         'header' => '仪表板',
         'dashboard_name' => '仪表板名称（字母数字）',
         'dashboard_view_name' => '仪表板显示名称',
@@ -1423,6 +1430,16 @@ return [
         ],
     ],
     'plugin' => [
+        'database_ex' => [
+            'header' => '外部数据库',
+            'driver' => '数据库类型',
+            'host' => '主机名',
+            'port' => '端口',
+            'database' => '数据库名称',
+            'user' => '用户名',
+            'password' => '密码',
+            'table' => '目标表',
+        ],
         'header' => '插件管理',
         'description' => '管理已安装的插件，或上传新的插件。',
         'upload_header' => '上传插件',
@@ -1824,6 +1841,7 @@ return [
         'organization_tree' => '组织层级',
     ],
     'login' => [
+        'ldap_schema' => '架构',
         'email_or_usercode' => '电子邮件地址或用户代码',
         'forget_password' => '忘记密码',
         'password_reset' => '重置密码',
@@ -5055,6 +5073,16 @@ IP 地址: :ip
         'help' => '通过 AI 进行的操作（Exment 的 MCP 服务器或 AI 助手）。用户和权限为密钥或登录的用户和权限。',
     ],
     'operation_log' => [
+        'schedule_weekdays' => [
+            'mon' => '星期一',
+            'tue' => '星期二',
+            'wed' => '星期三',
+            'thu' => '星期四',
+            'fri' => '星期五',
+            'sat' => '星期六',
+            'sun' => '星期日',
+        ],
+        'schedule_month' => ':month月',
         'description' => '显示操作日志列表。',
         'user_id' => '用户 ID',
         'user_name' => '用户名',

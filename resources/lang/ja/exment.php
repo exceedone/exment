@@ -1321,6 +1321,13 @@ return [
     ],
 
     'dashboard' => [
+        'guideline' => [
+            'intro' => 'Exmentは、かんたん、おやすいOSSシステムです。',
+            'intro_more' => '現在、随時機能追加中です！',
+            'official_site' => '公式サイト',
+            'document' => 'Document',
+            'here' => 'こちら',
+        ],
         'header' => 'ダッシュボード',
         'dashboard_name' => 'ダッシュボード名(英数字)',
         'dashboard_view_name' => 'ダッシュボード表示名',
@@ -1464,6 +1471,16 @@ return [
     ],
 
     'plugin' => [
+        'database_ex' => [
+            'header' => '外部データベースの情報',
+            'driver' => 'データベースの種類',
+            'host' => 'ホスト名',
+            'port' => 'ポート番号',
+            'database' => 'データベース名',
+            'user' => 'ユーザー名',
+            'password' => 'パスワード',
+            'table' => '対象テーブル',
+        ],
         'header' => 'プラグイン管理',
         'description' => 'インストールされているプラグインの管理や、新規にプラグインをアップロードすることができます。',
         'upload_header' => 'プラグインアップロード',
@@ -1875,6 +1892,7 @@ return [
     ],
 
     'login' => [
+        'ldap_schema' => 'スキーマ',
         'email_or_usercode' => 'メールアドレスorユーザーコード',
         'forget_password' => 'パスワードを忘れた',
         'password_reset' => 'パスワードリセット',
@@ -5094,6 +5112,16 @@ IPアドレス: :ip
         'help' => 'AI を通した操作です（Exment の MCP サーバー、または AI アシスタント）。ユーザーと権限は、キーやログインのものです。',
     ],
     'operation_log' => [
+        'schedule_weekdays' => [
+            'mon' => '月曜日',
+            'tue' => '火曜日',
+            'wed' => '水曜日',
+            'thu' => '木曜日',
+            'fri' => '金曜日',
+            'sat' => '土曜日',
+            'sun' => '日曜日',
+        ],
+        'schedule_month' => ':month月',
         'description' => '操作ログを一覧表示します。',
         'user_id' => 'ユーザーID',
         'user_name' => 'ユーザー名',

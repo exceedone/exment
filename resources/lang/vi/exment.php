@@ -1297,6 +1297,13 @@ return [
         ],
     ],
     'dashboard' => [
+        'guideline' => [
+            'intro' => 'Exment là hệ thống mã nguồn mở dễ dùng, chi phí thấp.',
+            'intro_more' => 'Các tính năng mới liên tục được bổ sung!',
+            'official_site' => 'Trang chính thức',
+            'document' => 'Tài liệu',
+            'here' => 'tại đây',
+        ],
         'header' => 'Bảng điều khiển',
         'dashboard_name' => 'Tên bảng điều khiển (chữ và số)',
         'dashboard_view_name' => 'Tên hiển thị của bảng điều khiển',
@@ -1423,6 +1430,16 @@ return [
         ],
     ],
     'plugin' => [
+        'database_ex' => [
+            'header' => 'Cơ sở dữ liệu bên ngoài',
+            'driver' => 'Loại cơ sở dữ liệu',
+            'host' => 'Tên máy chủ',
+            'port' => 'Cổng',
+            'database' => 'Tên cơ sở dữ liệu',
+            'user' => 'Tên người dùng',
+            'password' => 'Mật khẩu',
+            'table' => 'Bảng đích',
+        ],
         'header' => 'Quản lý plugin',
         'description' => 'Quản lý các plugin đã cài đặt và tải lên plugin mới.',
         'upload_header' => 'Tải lên plugin',
@@ -1824,6 +1841,7 @@ return [
         'organization_tree' => 'Cây tổ chức',
     ],
     'login' => [
+        'ldap_schema' => 'Lược đồ',
         'email_or_usercode' => 'Email hoặc mã người dùng',
         'forget_password' => 'Tôi quên mật khẩu',
         'password_reset' => 'Đặt lại mật khẩu',
@@ -5055,6 +5073,16 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'help' => 'Thao tác qua AI (máy chủ MCP của Exment hoặc trợ lý AI). Người dùng và quyền là của khóa hoặc lần đăng nhập.',
     ],
     'operation_log' => [
+        'schedule_weekdays' => [
+            'mon' => 'Thứ Hai',
+            'tue' => 'Thứ Ba',
+            'wed' => 'Thứ Tư',
+            'thu' => 'Thứ Năm',
+            'fri' => 'Thứ Sáu',
+            'sat' => 'Thứ Bảy',
+            'sun' => 'Chủ Nhật',
+        ],
+        'schedule_month' => 'Tháng :month',
         'description' => 'Hiển thị danh sách nhật ký thao tác.',
         'user_id' => 'ID người dùng',
         'user_name' => 'Tên người dùng',
