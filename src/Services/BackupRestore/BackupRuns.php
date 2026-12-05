@@ -919,10 +919,10 @@ class BackupRuns
     /**
      * The last backup that ended, and whether its database dumps were written to the end (ISS03003):
      * the log of each dump says "dump_completed" (since 7.3.2). A backup before that has no such line:
-     * it is told as not checked.
+     * it is told as not checked. Each call reads the runs and their logs again (impure).
      *
      * @return array{run: BackupRun, checked: bool, completed: int, incomplete: int}|null
-     * @phpstan-impure (it reads the runs and their logs: not the same answer each time)
+     * @phpstan-impure
      */
     public static function lastBackupCheck(): ?array
     {
