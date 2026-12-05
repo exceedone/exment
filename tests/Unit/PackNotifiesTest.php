@@ -7,7 +7,7 @@ use Exceedone\Exment\Enums\NotifyTrigger;
 use Exceedone\Exment\Services\TemplateImportExport\NotifyTemplate;
 
 /**
- * The notifies of the bundled packs (request, sales, asset, HR) name only
+ * The notifies of the bundled packs (request, sales, asset, HR, general affairs) name only
  * tables, columns and workflows of their own pack, so that an import finds
  * them all (NotifyTemplate skips a notify whose names are missing).
  */
@@ -23,6 +23,7 @@ class PackNotifiesTest extends UnitTestBase
             'sales' => ['sales_pack', 1],
             'asset' => ['asset_pack', 2],
             'hr' => ['hr_pack', 1],
+            'ga' => ['ga_pack', 2],
         ];
     }
 

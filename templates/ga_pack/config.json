@@ -1,0 +1,602 @@
+{
+    "template_name": "ga_pack",
+    "template_view_name": "総務パック",
+    "description": "契約書・文書（終わりの日と更新・解約の連絡の期限）と点検の予定、総務と社員の役割グループ、「総務」のメニュー、期限のお知らせのセットです。総務は全部を、社員は自分が担当のものだけを見ます。",
+    "custom_tables": [
+        {
+            "table_name": "ga_contract",
+            "table_view_name": "契約書・文書",
+            "description": "会社の契約書と、期限のある文書です。終わりの日と更新・解約の連絡の期限を、担当者にお知らせします。担当者は自分が担当の契約書だけを見ます。",
+            "system_flg": "0",
+            "showlist_flg": "1",
+            "order": "0",
+            "options": {
+                "icon": "fa-file-text-o",
+                "comment_flg": "1",
+                "revision_flg": "1",
+                "attachment_flg": "1",
+                "one_record_flg": "0",
+                "revision_count": "100",
+                "search_enabled": "1",
+                "use_label_id_flg": "0",
+                "all_user_editable_flg": "0",
+                "all_user_viewable_flg": "0",
+                "all_user_accessable_flg": "0",
+                "share_setting_sync": "1"
+            },
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "契約番号",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "1",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "1",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "件名",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "2",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "0",
+                        "freeword_search": "1",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "counterparty",
+                    "column_view_name": "相手",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "3",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "1",
+                        "freeword_search": "1",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "種類",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "4",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null,
+                        "select_item_valtext": "lease,賃貸借\nservice,業務委託\nmaintenance,保守\nlicense,ライセンス\nnda,秘密保持\npurchase,売買\nother,その他"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "担当者",
+                    "column_type": "user",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "5",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "担当部署",
+                    "column_type": "organization",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "6",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "開始日",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "7",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "終わりの日",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "8",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "自動更新",
+                    "column_type": "yesno",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "9",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "notice_days",
+                    "column_view_name": "更新・解約の連絡（終わりの何日前まで）",
+                    "column_type": "integer",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "10",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "金額",
+                    "column_type": "currency",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "11",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null,
+                        "currency_symbol": "JPY1",
+                        "number_format": "1"
+                    }
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "状態",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "12",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null,
+                        "select_item_valtext": "draft,準備中\nactive,有効\nending,終了予定\nended,終了"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "契約書",
+                    "column_type": "file",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "13",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "備考",
+                    "column_type": "textarea",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "14",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                }
+            ],
+            "custom_column_multisettings": [
+                {
+                    "multisetting_type": "4",
+                    "options": {
+                        "share_trigger_type": [
+                            "1",
+                            "2"
+                        ],
+                        "share_permission": "2",
+                        "share_table_name": "ga_contract",
+                        "share_column_name": "owner"
+                    }
+                }
+            ]
+        },
+        {
+            "table_name": "ga_inspection",
+            "table_view_name": "点検の予定",
+            "description": "施設・設備・車両などの点検や更新の予定です。次の点検の日を担当者にお知らせします。担当者は自分が担当の予定だけを見ます。",
+            "system_flg": "0",
+            "showlist_flg": "1",
+            "order": "0",
+            "options": {
+                "icon": "fa-wrench",
+                "comment_flg": "1",
+                "revision_flg": "1",
+                "attachment_flg": "1",
+                "one_record_flg": "0",
+                "revision_count": "100",
+                "search_enabled": "1",
+                "use_label_id_flg": "0",
+                "all_user_editable_flg": "0",
+                "all_user_viewable_flg": "0",
+                "all_user_accessable_flg": "0",
+                "share_setting_sync": "1"
+            },
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "件名",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "1",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "0",
+                        "freeword_search": "1",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "対象（施設・設備）",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "2",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "0",
+                        "freeword_search": "1",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "担当者",
+                    "column_type": "user",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "3",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "周期",
+                    "column_type": "select_valtext",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "4",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null,
+                        "select_item_valtext": "monthly,毎月\nquarterly,3 か月ごと\nhalf,半年ごと\nyearly,毎年\nonce,1 回だけ"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "次の点検の日",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "5",
+                    "options": {
+                        "required": "1",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "前回の点検の日",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "6",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "業者",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "7",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "備考",
+                    "column_type": "textarea",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "8",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                }
+            ],
+            "custom_column_multisettings": [
+                {
+                    "multisetting_type": "4",
+                    "options": {
+                        "share_trigger_type": [
+                            "1",
+                            "2"
+                        ],
+                        "share_permission": "2",
+                        "share_table_name": "ga_inspection",
+                        "share_column_name": "owner"
+                    }
+                }
+            ]
+        }
+    ],
+    "custom_relations": [],
+    "custom_forms": [],
+    "admin_menu": [
+        {
+            "order": "55",
+            "title": "総務",
+            "icon": "fa-building-o",
+            "uri": "#",
+            "options": {
+                "visible_role_group_names": [
+                    "ga_admin_group",
+                    "ga_member_group"
+                ]
+            },
+            "menu_type": "parent_node",
+            "menu_name": "ga",
+            "parent_name": null,
+            "menu_target_name": null
+        },
+        {
+            "order": "1",
+            "title": "契約書・文書",
+            "icon": "fa-file-text-o",
+            "uri": "ga_contract",
+            "options": null,
+            "menu_type": "table",
+            "menu_name": "ga_contract",
+            "parent_name": "ga",
+            "menu_target_name": "ga_contract"
+        },
+        {
+            "order": "2",
+            "title": "点検の予定",
+            "icon": "fa-wrench",
+            "uri": "ga_inspection",
+            "options": null,
+            "menu_type": "table",
+            "menu_name": "ga_inspection",
+            "parent_name": "ga",
+            "menu_target_name": "ga_inspection"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "ga_admin_group",
+            "role_group_view_name": "総務",
+            "role_group_order": "0",
+            "description": "契約書・文書と点検の予定を、すべて見て、作り、直す人。",
+            "role_group_permissions": [
+                {
+                    "role_group_permission_type": "1",
+                    "permissions": [
+                        "custom_value_edit_all"
+                    ],
+                    "role_group_target_name": "ga_contract"
+                },
+                {
+                    "role_group_permission_type": "1",
+                    "permissions": [
+                        "custom_value_edit_all"
+                    ],
+                    "role_group_target_name": "ga_inspection"
+                }
+            ]
+        },
+        {
+            "role_group_name": "ga_member_group",
+            "role_group_view_name": "社員",
+            "role_group_order": "0",
+            "description": "自分が担当の契約書・文書と点検の予定だけを見る人（担当者の列で共有されたもの）。ほかの人の契約書は見ません。",
+            "role_group_permissions": [
+                {
+                    "role_group_permission_type": "1",
+                    "permissions": [
+                        "custom_value_view"
+                    ],
+                    "role_group_target_name": "ga_contract"
+                },
+                {
+                    "role_group_permission_type": "1",
+                    "permissions": [
+                        "custom_value_view"
+                    ],
+                    "role_group_target_name": "ga_inspection"
+                }
+            ]
+        }
+    ],
+    "workflows": [],
+    "thumbnail": "thumbnail.png",
+    "notifies": [
+        {
+            "suuid": "c4d67a7859526c7fda3f",
+            "notify_name": null,
+            "notify_view_name": "契約書の終わりの日の 60 日前",
+            "active_flg": "1",
+            "notify_trigger": "1",
+            "target_name": "ga_contract",
+            "trigger_settings": {
+                "notify_target_table_name": "ga_contract",
+                "notify_target_column_name": "end_date",
+                "notify_day": "60",
+                "notify_beforeafter": "-1",
+                "notify_hour": "9"
+            },
+            "action_settings": [
+                {
+                    "notify_action": "2",
+                    "notify_action_target": [
+                        "column:ga_contract.owner"
+                    ]
+                }
+            ],
+            "mail_key_name": "time_notify"
+        },
+        {
+            "suuid": "4435acad23af2371d541",
+            "notify_name": null,
+            "notify_view_name": "点検の日の 7 日前",
+            "active_flg": "1",
+            "notify_trigger": "1",
+            "target_name": "ga_inspection",
+            "trigger_settings": {
+                "notify_target_table_name": "ga_inspection",
+                "notify_target_column_name": "next_date",
+                "notify_day": "7",
+                "notify_beforeafter": "-1",
+                "notify_hour": "9"
+            },
+            "action_settings": [
+                {
+                    "notify_action": "2",
+                    "notify_action_target": [
+                        "column:ga_inspection.owner"
+                    ]
+                }
+            ],
+            "mail_key_name": "time_notify"
+        }
+    ]
+}

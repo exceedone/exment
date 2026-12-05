@@ -1,0 +1,158 @@
+{
+    "template_view_name": "Verwaltungspaket",
+    "description": "Verträge und Dokumente (Enddatum und Frist für Verlängerung oder Kündigung) sowie Prüftermine, Rollengruppen für Verwaltung und Mitarbeitende, ein Menü „Verwaltung“ und Erinnerungen. Die Verwaltung sieht alles; Mitarbeitende sehen nur das, wofür sie zuständig sind.",
+    "custom_tables": [
+        {
+            "table_name": "ga_contract",
+            "table_view_name": "Verträge & Dokumente",
+            "description": "Die Verträge und befristeten Dokumente des Unternehmens. Die zuständige Person wird an das Enddatum und die Frist für Verlängerung oder Kündigung erinnert. Mitarbeitende sehen nur ihre eigenen Verträge.",
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "Vertragsnr."
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "Betreff"
+                },
+                {
+                    "column_name": "counterparty",
+                    "column_view_name": "Vertragspartner"
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "Art",
+                    "options": {
+                        "select_item_valtext": "lease,Miete/Leasing\nservice,Dienstleistung\nmaintenance,Wartung\nlicense,Lizenz\nnda,Geheimhaltung\npurchase,Kauf\nother,Sonstiges"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Zuständig"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "Abteilung"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Beginn"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "Ende"
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "Automatische Verlängerung"
+                },
+                {
+                    "column_name": "notice_days",
+                    "column_view_name": "Frist für Verlängerung oder Kündigung (Tage vor dem Ende)"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Betrag"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "draft,Entwurf\nactive,Aktiv\nending,Endet bald\nended,Beendet"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "Vertragsdokument"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Notiz"
+                }
+            ]
+        },
+        {
+            "table_name": "ga_inspection",
+            "table_view_name": "Prüftermine",
+            "description": "Prüfungen und Erneuerungen von Einrichtungen, Anlagen, Fahrzeugen usw. Die zuständige Person wird an den nächsten Prüftermin erinnert. Mitarbeitende sehen nur ihre eigenen Termine.",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "Betreff"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "Gegenstand (Einrichtung, Anlage)"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Zuständig"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "Turnus",
+                    "options": {
+                        "select_item_valtext": "monthly,Monatlich\nquarterly,Alle 3 Monate\nhalf,Alle 6 Monate\nyearly,Jährlich\nonce,Einmalig"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Nächste Prüfung"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "Letzte Prüfung"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "Dienstleister"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Notiz"
+                }
+            ]
+        }
+    ],
+    "custom_forms": [],
+    "admin_menu": [
+        {
+            "title": "Verwaltung",
+            "menu_type": "parent_node",
+            "menu_name": "ga"
+        },
+        {
+            "title": "Verträge & Dokumente",
+            "menu_type": "table",
+            "menu_name": "ga_contract"
+        },
+        {
+            "title": "Prüftermine",
+            "menu_type": "table",
+            "menu_name": "ga_inspection"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "ga_admin_group",
+            "role_group_view_name": "Verwaltung",
+            "description": "Personen, die alle Verträge, Dokumente und Prüftermine sehen, anlegen und bearbeiten."
+        },
+        {
+            "role_group_name": "ga_member_group",
+            "role_group_view_name": "Mitarbeitende",
+            "description": "Personen, die nur die Verträge, Dokumente und Prüftermine sehen, für die sie zuständig sind (über die Spalte „Zuständig“ geteilt). Verträge anderer sehen sie nicht."
+        }
+    ],
+    "workflows": [],
+    "notifies": [
+        {
+            "suuid": "c4d67a7859526c7fda3f",
+            "notify_view_name": "60 Tage vor Vertragsende"
+        },
+        {
+            "suuid": "4435acad23af2371d541",
+            "notify_view_name": "7 Tage vor einer Prüfung"
+        }
+    ]
+}

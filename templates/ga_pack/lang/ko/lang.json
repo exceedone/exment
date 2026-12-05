@@ -1,0 +1,158 @@
+{
+    "template_view_name": "총무 팩",
+    "description": "계약서·문서(종료일과 갱신·해지 연락 기한)와 점검 일정, 총무와 사원의 역할 그룹, \"총무\" 메뉴, 기한 알림의 세트입니다. 총무는 전부를, 사원은 자신이 담당하는 것만 봅니다.",
+    "custom_tables": [
+        {
+            "table_name": "ga_contract",
+            "table_view_name": "계약서·문서",
+            "description": "회사의 계약서와 기한이 있는 문서입니다. 종료일과 갱신·해지 연락 기한을 담당자에게 알립니다. 사원은 자신이 담당하는 계약서만 봅니다.",
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "계약 번호"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "제목"
+                },
+                {
+                    "column_name": "counterparty",
+                    "column_view_name": "상대방"
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "종류",
+                    "options": {
+                        "select_item_valtext": "lease,임대차\nservice,업무 위탁\nmaintenance,유지보수\nlicense,라이선스\nnda,비밀 유지\npurchase,매매\nother,기타"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "담당자"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "담당 부서"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "시작일"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "종료일"
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "자동 갱신"
+                },
+                {
+                    "column_name": "notice_days",
+                    "column_view_name": "갱신·해지 연락 (종료 며칠 전까지)"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "금액"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "상태",
+                    "options": {
+                        "select_item_valtext": "draft,준비 중\nactive,유효\nending,종료 예정\nended,종료"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "계약서"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                }
+            ]
+        },
+        {
+            "table_name": "ga_inspection",
+            "table_view_name": "점검 일정",
+            "description": "시설·설비·차량 등의 점검과 갱신 일정입니다. 다음 점검일을 담당자에게 알립니다. 사원은 자신이 담당하는 일정만 봅니다.",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "제목"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "대상 (시설·설비)"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "담당자"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "주기",
+                    "options": {
+                        "select_item_valtext": "monthly,매월\nquarterly,3개월마다\nhalf,반년마다\nyearly,매년\nonce,1회만"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "다음 점검일"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "이전 점검일"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "업체"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                }
+            ]
+        }
+    ],
+    "custom_forms": [],
+    "admin_menu": [
+        {
+            "title": "총무",
+            "menu_type": "parent_node",
+            "menu_name": "ga"
+        },
+        {
+            "title": "계약서·문서",
+            "menu_type": "table",
+            "menu_name": "ga_contract"
+        },
+        {
+            "title": "점검 일정",
+            "menu_type": "table",
+            "menu_name": "ga_inspection"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "ga_admin_group",
+            "role_group_view_name": "총무",
+            "description": "계약서·문서와 점검 일정을 모두 보고, 만들고, 고치는 사람."
+        },
+        {
+            "role_group_name": "ga_member_group",
+            "role_group_view_name": "사원",
+            "description": "자신이 담당하는 계약서·문서와 점검 일정만 보는 사람 (담당자 열로 공유된 것). 다른 사람의 계약서는 보지 않습니다."
+        }
+    ],
+    "workflows": [],
+    "notifies": [
+        {
+            "suuid": "c4d67a7859526c7fda3f",
+            "notify_view_name": "계약 종료 60일 전"
+        },
+        {
+            "suuid": "4435acad23af2371d541",
+            "notify_view_name": "점검 7일 전"
+        }
+    ]
+}

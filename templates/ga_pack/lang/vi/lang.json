@@ -1,0 +1,158 @@
+{
+    "template_view_name": "Gói hành chính tổng hợp",
+    "description": "Hợp đồng và văn bản (ngày kết thúc và hạn báo gia hạn hoặc hủy), lịch kiểm tra, các nhóm vai trò hành chính và nhân viên, menu \"Hành chính tổng hợp\" và các nhắc nhở. Bộ phận hành chính xem tất cả; nhân viên chỉ xem những gì mình phụ trách.",
+    "custom_tables": [
+        {
+            "table_name": "ga_contract",
+            "table_view_name": "Hợp đồng & văn bản",
+            "description": "Các hợp đồng và văn bản có thời hạn của công ty. Người phụ trách được nhắc ngày kết thúc và hạn báo gia hạn hoặc hủy. Nhân viên chỉ xem các hợp đồng mình phụ trách.",
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "Số hợp đồng"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "Tiêu đề"
+                },
+                {
+                    "column_name": "counterparty",
+                    "column_view_name": "Đối tác"
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "Loại",
+                    "options": {
+                        "select_item_valtext": "lease,Thuê\nservice,Dịch vụ\nmaintenance,Bảo trì\nlicense,Giấy phép\nnda,Bảo mật\npurchase,Mua bán\nother,Khác"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Người phụ trách"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "Bộ phận phụ trách"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Ngày bắt đầu"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "Ngày kết thúc"
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "Tự động gia hạn"
+                },
+                {
+                    "column_name": "notice_days",
+                    "column_view_name": "Báo gia hạn hoặc hủy (trước ngày kết thúc bao nhiêu ngày)"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Số tiền"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Trạng thái",
+                    "options": {
+                        "select_item_valtext": "draft,Đang chuẩn bị\nactive,Hiệu lực\nending,Sắp kết thúc\nended,Đã kết thúc"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "Bản hợp đồng"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        },
+        {
+            "table_name": "ga_inspection",
+            "table_view_name": "Lịch kiểm tra",
+            "description": "Lịch kiểm tra và thay mới cơ sở, thiết bị, xe cộ... Người phụ trách được nhắc ngày kiểm tra tiếp theo. Nhân viên chỉ xem lịch mình phụ trách.",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "Tiêu đề"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "Đối tượng (cơ sở, thiết bị)"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Người phụ trách"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "Chu kỳ",
+                    "options": {
+                        "select_item_valtext": "monthly,Hằng tháng\nquarterly,3 tháng một lần\nhalf,6 tháng một lần\nyearly,Hằng năm\nonce,Một lần"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Lần kiểm tra tới"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "Lần kiểm tra trước"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "Nhà cung cấp"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        }
+    ],
+    "custom_forms": [],
+    "admin_menu": [
+        {
+            "title": "Hành chính tổng hợp",
+            "menu_type": "parent_node",
+            "menu_name": "ga"
+        },
+        {
+            "title": "Hợp đồng & văn bản",
+            "menu_type": "table",
+            "menu_name": "ga_contract"
+        },
+        {
+            "title": "Lịch kiểm tra",
+            "menu_type": "table",
+            "menu_name": "ga_inspection"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "ga_admin_group",
+            "role_group_view_name": "Hành chính tổng hợp",
+            "description": "Người xem, tạo và sửa tất cả hợp đồng, văn bản và lịch kiểm tra."
+        },
+        {
+            "role_group_name": "ga_member_group",
+            "role_group_view_name": "Nhân viên",
+            "description": "Người chỉ xem hợp đồng, văn bản và lịch kiểm tra mình phụ trách (được chia sẻ qua cột \"Người phụ trách\"). Không xem hợp đồng của người khác."
+        }
+    ],
+    "workflows": [],
+    "notifies": [
+        {
+            "suuid": "c4d67a7859526c7fda3f",
+            "notify_view_name": "60 ngày trước khi hợp đồng kết thúc"
+        },
+        {
+            "suuid": "4435acad23af2371d541",
+            "notify_view_name": "7 ngày trước ngày kiểm tra"
+        }
+    ]
+}

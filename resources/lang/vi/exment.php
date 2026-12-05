@@ -4660,6 +4660,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'project' => 'Dự án',
             'it_support' => 'Bộ phận hỗ trợ',
             'hr' => 'Nhân sự & hành chính',
+            'ga' => 'Hành chính tổng hợp',
             'admin_data' => 'Cài đặt: Dữ liệu và màn hình',
             'admin_user' => 'Cài đặt: Người dùng và quyền',
             'admin_system' => 'Cài đặt: Hệ thống',

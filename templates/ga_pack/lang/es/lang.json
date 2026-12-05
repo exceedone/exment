@@ -1,0 +1,158 @@
+{
+    "template_view_name": "Paquete de administración general",
+    "description": "Contratos y documentos (fecha de fin y plazo para renovar o cancelar) y calendario de inspecciones, grupos de roles de administración y personal, un menú «Administración general» y avisos. Administración ve todo; el personal solo lo que tiene a su cargo.",
+    "custom_tables": [
+        {
+            "table_name": "ga_contract",
+            "table_view_name": "Contratos y documentos",
+            "description": "Los contratos y documentos con plazo de la empresa. Se avisa al responsable de la fecha de fin y del plazo para renovar o cancelar. El personal solo ve los contratos a su cargo.",
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "N.º de contrato"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "Asunto"
+                },
+                {
+                    "column_name": "counterparty",
+                    "column_view_name": "Contraparte"
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "Tipo",
+                    "options": {
+                        "select_item_valtext": "lease,Arrendamiento\nservice,Servicio\nmaintenance,Mantenimiento\nlicense,Licencia\nnda,Confidencialidad\npurchase,Compraventa\nother,Otro"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Responsable"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "Departamento"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Fecha de inicio"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "Fecha de fin"
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "Renovación automática"
+                },
+                {
+                    "column_name": "notice_days",
+                    "column_view_name": "Aviso para renovar o cancelar (días antes del fin)"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Importe"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Estado",
+                    "options": {
+                        "select_item_valtext": "draft,Borrador\nactive,Vigente\nending,Por terminar\nended,Terminado"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "Documento del contrato"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Nota"
+                }
+            ]
+        },
+        {
+            "table_name": "ga_inspection",
+            "table_view_name": "Calendario de inspecciones",
+            "description": "Inspecciones y renovaciones de instalaciones, equipos, vehículos, etc. Se avisa al responsable de la próxima fecha. El personal solo ve las inspecciones a su cargo.",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "Asunto"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "Objeto (instalación, equipo)"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Responsable"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "Periodicidad",
+                    "options": {
+                        "select_item_valtext": "monthly,Mensual\nquarterly,Cada 3 meses\nhalf,Cada 6 meses\nyearly,Anual\nonce,Una vez"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Próxima inspección"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "Última inspección"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "Proveedor"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Nota"
+                }
+            ]
+        }
+    ],
+    "custom_forms": [],
+    "admin_menu": [
+        {
+            "title": "Administración general",
+            "menu_type": "parent_node",
+            "menu_name": "ga"
+        },
+        {
+            "title": "Contratos y documentos",
+            "menu_type": "table",
+            "menu_name": "ga_contract"
+        },
+        {
+            "title": "Calendario de inspecciones",
+            "menu_type": "table",
+            "menu_name": "ga_inspection"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "ga_admin_group",
+            "role_group_view_name": "Administración general",
+            "description": "Personas que ven, crean y editan todos los contratos, documentos e inspecciones."
+        },
+        {
+            "role_group_name": "ga_member_group",
+            "role_group_view_name": "Personal",
+            "description": "Personas que solo ven los contratos, documentos e inspecciones a su cargo (compartidos por la columna «Responsable»). No ven los contratos de otros."
+        }
+    ],
+    "workflows": [],
+    "notifies": [
+        {
+            "suuid": "c4d67a7859526c7fda3f",
+            "notify_view_name": "60 días antes del fin de un contrato"
+        },
+        {
+            "suuid": "4435acad23af2371d541",
+            "notify_view_name": "7 días antes de una inspección"
+        }
+    ]
+}

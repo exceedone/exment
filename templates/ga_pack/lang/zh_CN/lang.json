@@ -1,0 +1,158 @@
+{
+    "template_view_name": "总务包",
+    "description": "合同·文件（到期日和续约·解约的通知期限）与点检计划、总务和员工的角色组、“总务”菜单以及期限提醒。总务查看全部，员工只查看自己负责的部分。",
+    "custom_tables": [
+        {
+            "table_name": "ga_contract",
+            "table_view_name": "合同·文件",
+            "description": "公司的合同和有期限的文件。向负责人提醒到期日和续约·解约的通知期限。员工只查看自己负责的合同。",
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "合同编号"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "标题"
+                },
+                {
+                    "column_name": "counterparty",
+                    "column_view_name": "对方"
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "类型",
+                    "options": {
+                        "select_item_valtext": "lease,租赁\nservice,业务委托\nmaintenance,维护\nlicense,许可\nnda,保密\npurchase,买卖\nother,其他"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "负责人"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "负责部门"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "开始日"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "到期日"
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "自动续约"
+                },
+                {
+                    "column_name": "notice_days",
+                    "column_view_name": "续约·解约通知（到期前几天）"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "金额"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "状态",
+                    "options": {
+                        "select_item_valtext": "draft,准备中\nactive,有效\nending,即将结束\nended,已结束"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "合同文件"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "备注"
+                }
+            ]
+        },
+        {
+            "table_name": "ga_inspection",
+            "table_view_name": "点检计划",
+            "description": "设施、设备、车辆等的点检和更新计划。向负责人提醒下次点检日。员工只查看自己负责的计划。",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "标题"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "对象（设施·设备）"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "负责人"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "周期",
+                    "options": {
+                        "select_item_valtext": "monthly,每月\nquarterly,每 3 个月\nhalf,每半年\nyearly,每年\nonce,仅一次"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "下次点检日"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "上次点检日"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "业者"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "备注"
+                }
+            ]
+        }
+    ],
+    "custom_forms": [],
+    "admin_menu": [
+        {
+            "title": "总务",
+            "menu_type": "parent_node",
+            "menu_name": "ga"
+        },
+        {
+            "title": "合同·文件",
+            "menu_type": "table",
+            "menu_name": "ga_contract"
+        },
+        {
+            "title": "点检计划",
+            "menu_type": "table",
+            "menu_name": "ga_inspection"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "ga_admin_group",
+            "role_group_view_name": "总务",
+            "description": "查看、创建并修改所有合同·文件和点检计划的人。"
+        },
+        {
+            "role_group_name": "ga_member_group",
+            "role_group_view_name": "员工",
+            "description": "只查看自己负责的合同·文件和点检计划的人（通过“负责人”列共享）。不查看他人的合同。"
+        }
+    ],
+    "workflows": [],
+    "notifies": [
+        {
+            "suuid": "c4d67a7859526c7fda3f",
+            "notify_view_name": "合同到期前 60 天"
+        },
+        {
+            "suuid": "4435acad23af2371d541",
+            "notify_view_name": "点检前 7 天"
+        }
+    ]
+}

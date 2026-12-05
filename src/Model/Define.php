@@ -467,6 +467,7 @@ class Define
         'project' => ['icon' => 'fa-tasks', 'order' => 30],
         'it_support' => ['icon' => 'fa-life-ring', 'order' => 40],
         'hr' => ['icon' => 'fa-users', 'order' => 50],
+        'ga' => ['icon' => 'fa-building-o', 'order' => 55],
         'master' => ['icon' => 'fa-database', 'order' => 90],
     ];
 

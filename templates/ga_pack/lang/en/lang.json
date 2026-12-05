@@ -1,0 +1,158 @@
+{
+    "template_view_name": "General affairs pack",
+    "description": "Contracts and documents (end dates and the deadline to renew or cancel) and inspection schedules, general affairs and staff role groups, a \"General affairs\" menu and reminders. General affairs sees everything; staff see only what they are in charge of.",
+    "custom_tables": [
+        {
+            "table_name": "ga_contract",
+            "table_view_name": "Contracts & documents",
+            "description": "The company's contracts and documents with deadlines. The person in charge is reminded of the end date and of the deadline to renew or cancel. Staff see only the contracts they are in charge of.",
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "Contract no."
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "Title"
+                },
+                {
+                    "column_name": "counterparty",
+                    "column_view_name": "Counterparty"
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "Type",
+                    "options": {
+                        "select_item_valtext": "lease,Lease\nservice,Service\nmaintenance,Maintenance\nlicense,License\nnda,NDA\npurchase,Purchase\nother,Other"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Person in charge"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "Department"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Start date"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "End date"
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "Auto renewal"
+                },
+                {
+                    "column_name": "notice_days",
+                    "column_view_name": "Notice to renew or cancel (days before the end)"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Amount"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "draft,Draft\nactive,Active\nending,Ending\nended,Ended"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "Contract document"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
+        },
+        {
+            "table_name": "ga_inspection",
+            "table_view_name": "Inspection schedules",
+            "description": "Inspections and renewals of facilities, equipment, vehicles and so on. The person in charge is reminded of the next inspection date. Staff see only the schedules they are in charge of.",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "Title"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "Target (facility, equipment)"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Person in charge"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "Cycle",
+                    "options": {
+                        "select_item_valtext": "monthly,Monthly\nquarterly,Every 3 months\nhalf,Every 6 months\nyearly,Yearly\nonce,Once"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Next inspection"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "Last inspection"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "Vendor"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
+        }
+    ],
+    "custom_forms": [],
+    "admin_menu": [
+        {
+            "title": "General affairs",
+            "menu_type": "parent_node",
+            "menu_name": "ga"
+        },
+        {
+            "title": "Contracts & documents",
+            "menu_type": "table",
+            "menu_name": "ga_contract"
+        },
+        {
+            "title": "Inspection schedules",
+            "menu_type": "table",
+            "menu_name": "ga_inspection"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "ga_admin_group",
+            "role_group_view_name": "General affairs",
+            "description": "People who see, make and edit every contract, document and inspection schedule."
+        },
+        {
+            "role_group_name": "ga_member_group",
+            "role_group_view_name": "Staff",
+            "description": "People who see only the contracts, documents and inspection schedules they are in charge of (shared through the column \"Person in charge\"). They do not see the contracts of others."
+        }
+    ],
+    "workflows": [],
+    "notifies": [
+        {
+            "suuid": "c4d67a7859526c7fda3f",
+            "notify_view_name": "60 days before the end of a contract"
+        },
+        {
+            "suuid": "4435acad23af2371d541",
+            "notify_view_name": "7 days before an inspection"
+        }
+    ]
+}
