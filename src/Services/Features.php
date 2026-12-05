@@ -385,6 +385,14 @@ class Features
             'manual' => 'version_thinning',
             'who' => false,
         ]);
+        // the design document of the site (ISS02953): off until it is turned on (the system administrators only)
+        $core[\Exceedone\Exment\Services\DesignDocument::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.design_document',
+            'description' => 'exment::exment.feature.features.design_document_help',
+            'endpoints' => ['design_document'],
+            'manual' => 'design_document',
+            'who' => false,
+        ]);
         // the periodic review of the permissions (Services\AccessReviews, ISS00151): off until it is
         // turned on; the system administrators start it, the reviewers chosen decide
         $core[AccessReviews::FEATURE] = static::definition([

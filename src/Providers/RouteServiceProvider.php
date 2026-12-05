@@ -384,6 +384,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('account_inactivity/settings', 'AccountInactivityController@settings');
             $router->post('account_inactivity/suspend', 'AccountInactivityController@suspend');
             $router->post('account_inactivity/{id}/restore', 'AccountInactivityController@restore');
+            // the design document of the site (ISS02953)
+            $router->get('design_document', 'DesignDocumentController@index');
+            $router->post('design_document/download', 'DesignDocumentController@download');
             // the thinning of the older versions of the attachments (ISS02982)
             $router->get('version_thinning', 'VersionThinningController@index');
             $router->post('version_thinning/settings', 'VersionThinningController@settings');

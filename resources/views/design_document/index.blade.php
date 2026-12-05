@@ -1,0 +1,38 @@
+{{-- The design document of the site (ISS02953): choose the tables and the parts, download Markdown. Data from DesignDocumentController::index. --}}
+<div class="box card">
+    <form method="POST" action="{{ $action }}" class="form-horizontal">
+        @csrf
+        <div class="box-body">
+            <p>{{ exmtrans('design_document.description') }}</p>
+            <p class="help-block">{{ exmtrans('design_document.secrets_note') }}</p>
+            @if ($errors->any())
+                <div class="alert alert-danger">{{ $errors->first() }}</div>
+            @endif
+            <div class="form-group">
+                <label class="col-sm-2 control-label">{{ exmtrans('design_document.cover_scope') }}</label>
+                <div class="col-sm-8">
+                    <label style="font-weight:normal;display:block"><input type="radio" name="scope" value="all" checked> {{ exmtrans('design_document.scope_all') }}</label>
+                    <label style="font-weight:normal;display:block"><input type="radio" name="scope" value="tables"> {{ exmtrans('design_document.scope_tables') }}</label>
+                    <select name="tables[]" multiple size="8" class="form-control" aria-label="{{ exmtrans('design_document.scope_tables') }}">
+                        @foreach ($tables as $table)
+                            <option value="{{ $table->table_name }}">{{ $table->table_view_name }} ({{ $table->table_name }})</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="col-sm-2 control-label">{{ exmtrans('design_document.parts') }}</label>
+                <div class="col-sm-8">
+                    @foreach ($sections as $section)
+                        <label style="font-weight:normal;display:inline-block;margin-right:12px"><input type="checkbox" name="sections[]" value="{{ $section }}" checked @if ($section === 'tables') onclick="return false" @endif> {{ exmtrans('design_document.sections.' . $section) }}</label>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+        <div class="box-footer">
+            <div class="col-sm-offset-2 col-sm-8">
+                <button type="submit" class="btn btn-primary"><i class="fa fa-download" aria-hidden="true"></i> {{ exmtrans('design_document.download') }}</button>
+            </div>
+        </div>
+    </form>
+</div>

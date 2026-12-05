@@ -110,6 +110,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\GuestDailyCommand::class,
         \Exceedone\Exment\Console\AccountInactivityCommand::class,
         \Exceedone\Exment\Console\VersionThinningCommand::class,
+        \Exceedone\Exment\Console\DesignDocumentCommand::class,
         \Exceedone\Exment\Console\AccessReviewCommand::class,
         \Exceedone\Exment\Console\FileServerIndexCommand::class,
         \Exceedone\Exment\Console\FileColumnImportCommand::class,

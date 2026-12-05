@@ -108,6 +108,12 @@ class SystemController extends AdminControllerBase
         // Version infomation: always (ISS02828). The system requirements are on the tuning page.
         $content->row(new Box(exmtrans("system.version_header"), $this->getVersionInfo()));
 
+        // the design document of the site (ISS02953), while the feature is on
+        if (\Exceedone\Exment\Services\DesignDocument::enabled() && \Exment::user()?->hasPermission(\Exceedone\Exment\Enums\Permission::SYSTEM)) {
+            $content->row(new Box(exmtrans('design_document.title'), '<p>' . e(exmtrans('design_document.description')) . '</p>'
+                . '<a class="btn btn-default" href="' . e(admin_url('design_document')) . '"><i class="fa fa-file-text-o" aria-hidden="true"></i> ' . e(exmtrans('design_document.open')) . '</a>'));
+        }
+
         return $content;
     }
 
