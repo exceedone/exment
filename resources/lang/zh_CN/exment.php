@@ -1529,6 +1529,7 @@ return [
             'view' => '视图',
             'crud' => 'CRUD 页面',
             'theme' => '主题',
+            'column' => '列类型',
         ],
     ],
     'plugincode' => [

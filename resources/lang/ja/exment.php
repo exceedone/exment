@@ -1574,6 +1574,7 @@ return [
             'view' => 'ビュー',
             'crud' => 'CRUDページ',
             'theme' => 'テーマ',
+            'column' => '列の種類',
         ],
     ],
 

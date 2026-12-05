@@ -1529,6 +1529,7 @@ return [
             'view' => '뷰',
             'crud' => 'CRUD 페이지',
             'theme' => '테마',
+            'column' => '열 종류',
         ],
     ],
     'plugincode' => [

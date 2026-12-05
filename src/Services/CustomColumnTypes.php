@@ -33,6 +33,42 @@ class CustomColumnTypes
      */
     protected static array $types = [];
 
+    /** whether the types of the plugins were read in this request */
+    protected static bool $booted = false;
+
+    /**
+     * Read the column types of the active plugins of the type "column" (ISS02874, PR 2), once a
+     * request, when the types are first needed. A plugin that cannot be read is logged once and
+     * left out; the others are registered. Nothing happens before the database is there.
+     */
+    public static function boot(): void
+    {
+        if (static::$booted) {
+            return;
+        }
+        static::$booted = true;
+        try {
+            $plugins = \Exceedone\Exment\Model\Plugin::getByPluginTypes([\Exceedone\Exment\Enums\PluginType::COLUMN], true);
+        } catch (\Throwable $e) {
+            // no database yet (install, a command before the setup): the core types only
+            return;
+        }
+        foreach ($plugins as $instance) {
+            if (!($instance instanceof Plugin\PluginColumnBase)) {
+                continue;
+            }
+            try {
+                foreach ($instance->columnTypes() as $key => $definition) {
+                    if (!static::register(strval($key), (array)$definition)) {
+                        \Log::warning('column type of a plugin not registered (the key or the class is refused)', ['key' => strval($key)]);
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('column types of a plugin could not be read', ['exception' => $e]);
+            }
+        }
+    }
+
     /**
      * Register a type; false (and nothing changes) when the key or the class is refused.
      *
@@ -69,6 +105,7 @@ class CustomColumnTypes
      */
     public static function has($key): bool
     {
+        static::boot();
         return is_string($key) && isset(static::$types[$key]);
     }
 
@@ -79,6 +116,7 @@ class CustomColumnTypes
      */
     public static function keys(): array
     {
+        static::boot();
         return array_keys(static::$types);
     }
 
@@ -98,6 +136,7 @@ class CustomColumnTypes
 
     public static function icon(string $key): ?string
     {
+        static::boot();
         return static::$types[$key]['icon'] ?? null;
     }
 
@@ -108,6 +147,7 @@ class CustomColumnTypes
      */
     public static function labels(): array
     {
+        static::boot();
         $out = [];
         foreach (array_keys(static::$types) as $key) {
             $out[$key] = static::label($key);
@@ -118,8 +158,10 @@ class CustomColumnTypes
     /**
      * For the tests: forget what was registered (the classes stay given to CustomItem).
      */
-    public static function reset(): void
+    public static function reset(bool $booted = true): void
     {
         static::$types = [];
+        // the tests: true = do not read the plugins again (only what the test registers)
+        static::$booted = $booted;
     }
 }

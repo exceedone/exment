@@ -1574,6 +1574,7 @@ return [
             'view' => 'View',
             'crud' => 'CRUD Page',
             'theme' => 'Theme',
+            'column' => 'Column type',
         ],
     ],
 

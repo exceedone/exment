@@ -1529,6 +1529,7 @@ return [
             'view' => 'Chế độ xem',
             'crud' => 'Trang CRUD',
             'theme' => 'Giao diện',
+            'column' => 'Loại cột',
         ],
     ],
     'plugincode' => [

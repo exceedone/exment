@@ -1529,6 +1529,7 @@ return [
             'view' => 'Vista',
             'crud' => 'Página CRUD',
             'theme' => 'Tema',
+            'column' => 'Tipo de columna',
         ],
     ],
     'plugincode' => [

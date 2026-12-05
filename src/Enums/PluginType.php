@@ -44,6 +44,8 @@ class PluginType extends EnumBase
     public const CRUD = '14';
     /** The look of the site: theme.json, views and assets (ISS03011). */
     public const THEME = '15';
+    /** Column types: a CustomItem class per type (ISS02874; Services\Plugin\PluginColumnBase). */
+    public const COLUMN = '16';
 
     /**
      * Plugin type. Can call from endpoint.
@@ -271,6 +273,7 @@ class PluginType extends EnumBase
                 case PluginType::PAGE:
                 case PluginType::API:
                 case PluginType::CRUD:
+                case PluginType::COLUMN:
                     return new $classname($plugin);
                 case PluginType::DASHBOARD:
                     return new $classname($plugin, array_get($options, 'dashboard_box'));

@@ -1529,6 +1529,7 @@ return [
             'view' => 'Ansicht',
             'crud' => 'CRUD-Seite',
             'theme' => 'Theme',
+            'column' => 'Spaltentyp',
         ],
     ],
     'plugincode' => [
