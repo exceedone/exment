@@ -38,6 +38,8 @@ class AutomationTriggersTest extends FeatureTestBase
         $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         RunLimits::reset();
         Triggers::reset();
+        // only the flows of each test run (the others turned off, in the transaction of the test)
+        AutomationFlow::query()->update(['enabled' => false]);
     }
 
     protected function tearDown(): void
