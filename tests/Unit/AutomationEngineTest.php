@@ -131,6 +131,37 @@ class AutomationEngineTest extends UnitTestBase
         RunLimits::end();
     }
 
+    public function testFlowsSideBySideOfOneTriggerCountTogether(): void
+    {
+        // one trigger running many flows one after the other (each back to depth 0): the 20 runs
+        // are over all of them, the ones past it are not run
+        $results = RunLimits::chain(function () {
+            $results = [];
+            for ($i = 1; $i <= RunLimits::MAX_RUNS + 5; $i++) {
+                $reason = RunLimits::begin('flow' . $i, 't:1');
+                $results[] = $reason;
+                if ($reason === null) {
+                    RunLimits::end();
+                }
+            }
+            return $results;
+        });
+        $this->assertCount(RunLimits::MAX_RUNS, array_filter($results, fn ($r) => $r === null));
+        $this->assertSame(array_fill(0, 5, 'runs'), array_slice($results, RunLimits::MAX_RUNS));
+
+        // the same flow on the same record, side by side in one trigger: once
+        $again = RunLimits::chain(function () {
+            $first = RunLimits::begin('flow', 't:9');
+            RunLimits::end();
+            return [$first, RunLimits::begin('flow', 't:9')];
+        });
+        $this->assertSame([null, 'again'], $again);
+
+        // the trigger is over: the next one starts fresh
+        $this->assertNull(RunLimits::begin('flow1', 't:1'));
+        RunLimits::end();
+    }
+
     public function testAFlowInsideTooManyLevelsIsSkippedAndChangesNothing(): void
     {
         $record = $this->record(['text' => 'Before']);
