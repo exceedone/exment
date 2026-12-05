@@ -204,7 +204,7 @@ class AutomationEngineTest extends UnitTestBase
             $this->update(['index_text' => 'Updated by ${id}']),
             ['type' => 'create_record', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'values' => ['text' => 'Made after ${prev:id}', 'odd_even' => '${action.1:status}']],
         ]), 'f', TestDefine::TESTDATA_USER_LOGINID_ADMIN, new RunContext($record));
-        $this->assertSame('success', $result['status'], json_encode($result));
+        $this->assertSame('success', $result['status'], strval(json_encode($result)));
         $this->assertSame('Updated by ' . $record->id, $this->fresh($record)->getValue('index_text'));
         $made = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->getValueModel()->query()->where('value->text', 'Made after ' . $record->id)->first();
         $this->assertNotNull($made);
@@ -280,7 +280,7 @@ class AutomationEngineTest extends UnitTestBase
         $result = FlowRunner::run($this->flow([
             ['type' => 'webhook', 'target' => 'accounting', 'body' => ['name' => '${value:text}', 'mail' => '${value:email}']],
         ]), 'f', TestDefine::TESTDATA_USER_LOGINID_ADMIN, new RunContext($record), $this->destinations());
-        $this->assertSame('success', $result['status'], json_encode($result));
+        $this->assertSame('success', $result['status'], strval(json_encode($result)));
         $this->assertSame(['${value:email}'], $result['left_out']);
         $this->assertCount(1, $this->sent);
         $sent = $this->sent[0];
