@@ -169,6 +169,17 @@ class MeiliFileTextTest extends UnitTestBase
         $this->hideFileColumn(false);
         System::clearRequestSession();
         $this->assertNull(FileText::readableKeys($table));
+
+        // a text column hidden, every file readable: the files are still searched, each key by its
+        // name (Meilisearch matches nothing for "files" alone in attributesToSearchOn)
+        $this->hideFileColumn(true, 'text');
+        $paths = ReadableAttributes::forTable($table);
+        $this->assertIsArray($paths);
+        $this->assertNotContains('fields.text', $paths);
+        $this->assertContains('files.' . FileText::ATTACHMENTS, $paths);
+        $this->assertContains('files.' . FileText::COLUMN_PREFIX . 'file', $paths);
+        $this->assertNotContains(FileText::ATTRIBUTE, $paths);
+        $this->hideFileColumn(false, 'text');
     }
 
     public function testTheExcerptOfAFileIsEscaped(): void
@@ -272,10 +283,10 @@ class MeiliFileTextTest extends UnitTestBase
         return (new DocumentMapper())->map($record, $table->getFreewordSearchColumns(), $table->table_name, $table->table_view_name);
     }
 
-    protected function hideFileColumn(bool $hidden): void
+    protected function hideFileColumn(bool $hidden, string $columnName = 'file'): void
     {
         $table = CustomTable::getEloquent(self::TABLE);
-        $column = CustomColumn::getEloquent('file', $table);
+        $column = CustomColumn::getEloquent($columnName, $table);
         $form = $table->getPriorityForm();
         $block = $form->custom_form_blocks->first();
         $formColumn = CustomFormColumn::where('custom_form_block_id', $block->id)->where('form_column_type', FormColumnType::COLUMN)->where('form_column_target_id', $column->id)->first();

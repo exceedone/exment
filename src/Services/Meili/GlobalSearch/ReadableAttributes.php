@@ -84,13 +84,11 @@ class ReadableAttributes
                     }
                 }
                 if ($fileText) {
+                    // each key by its name: Meilisearch matches nothing for "files" alone in
+                    // attributesToSearchOn, only for "files.__attachments" and the like
                     $attribute = \Exceedone\Exment\Services\Meili\FileText::ATTRIBUTE;
-                    if ($fileKeys === null) {
-                        $paths[] = $attribute;
-                    } else {
-                        foreach ($fileKeys as $key) {
-                            $paths[] = $attribute . '.' . $key;
-                        }
+                    foreach ($fileKeys ?? \Exceedone\Exment\Services\Meili\FileText::allKeys($table) as $key) {
+                        $paths[] = $attribute . '.' . $key;
                     }
                 }
 

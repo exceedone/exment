@@ -180,6 +180,24 @@ class FileText
     }
 
     /**
+     * All the keys of "files" in a table: the attachments and every file column. Meilisearch matches
+     * nested names in attributesToSearchOn ("files.__attachments"), but nothing for the parent
+     * alone ("files"): a list of what to search on names each key.
+     *
+     * @return array<int, string>
+     */
+    public static function allKeys(CustomTable $table): array
+    {
+        $keys = [static::ATTACHMENTS];
+        foreach ($table->custom_columns as $column) {
+            if ($column->column_type === \Exceedone\Exment\Enums\ColumnType::FILE) {
+                $keys[] = static::COLUMN_PREFIX . $column->column_name;
+            }
+        }
+        return $keys;
+    }
+
+    /**
      * Whether a file column is hidden from the viewer: not in the form the viewer gets, or there
      * as hidden or internal. Fails closed (an error: hidden).
      */
