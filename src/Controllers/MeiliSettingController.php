@@ -2,7 +2,10 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Services\Meili\MeiliStatus;
+use ExmentAdminCore\Admin\Layout\Content;
 use ExmentAdminCore\Admin\Widgets\Form as WidgetForm;
+use Illuminate\Http\Request;
 
 /**
  * The settings of the full-text search (Meilisearch; the system settings of the group "meili"),
@@ -14,6 +17,66 @@ class MeiliSettingController extends SystemSettingPageControllerBase
     public function __construct()
     {
         $this->setPageInfo(exmtrans('system.meili'), exmtrans('system.meili'), exmtrans('system.meili_description'), 'fa-search');
+    }
+
+    /**
+     * The state of the search in plain words, what to do, and the commands to paste (ISS02836),
+     * above the settings.
+     *
+     * @return Content
+     */
+    public function index(Request $request, Content $content)
+    {
+        $this->AdminContent($content);
+        $checks = MeiliStatus::checks();
+        $content->row(view('exment::meili_setting.status', [
+            'checks' => $checks,
+            'overall' => MeiliStatus::overall($checks),
+            'basePath' => base_path(),
+            'tables' => MeiliStatus::searchableTables(),
+        ]));
+        // the settings, as on the other pages of the system settings
+        $box = new \ExmentAdminCore\Admin\Widgets\Box($this->title(), $this->form());
+        $box->tools(new \Exceedone\Exment\Form\Tools\SystemChangePageMenu());
+        $content->row($box);
+        return $content;
+    }
+
+    /**
+     * [Test the connection]: the checks again, the result as a message.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function test(Request $request)
+    {
+        $checks = MeiliStatus::checks();
+        $overall = MeiliStatus::overall($checks);
+        $failed = array_values(array_filter($checks, fn ($check) => explode('_', $check['state'])[0] === MeiliStatus::NG));
+        if ($overall === MeiliStatus::NG) {
+            admin_toastr(exmtrans('meili_status.test_ng', ['what' => $failed[0]['text'] ?? '']), 'error');
+        } else {
+            admin_toastr(exmtrans($overall === MeiliStatus::OK ? 'meili_status.test_ok' : 'meili_status.test_warn'));
+        }
+        return redirect()->to(admin_url('meili_setting'));
+    }
+
+    /**
+     * [Build the index]: every table searched sent to be indexed again (refused when the server
+     * cannot be used).
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function reindex(Request $request)
+    {
+        $checks = MeiliStatus::checks();
+        $blocking = array_filter($checks, fn ($check) => in_array($check['key'], ['sdk', 'host', 'reach', 'key'], true) && $check['state'] === MeiliStatus::NG);
+        if (count($blocking) > 0) {
+            admin_toastr(exmtrans('meili_status.reindex_cannot'), 'error');
+            return redirect()->to(admin_url('meili_setting'));
+        }
+        $count = MeiliStatus::reindex();
+        admin_toastr(exmtrans('meili_status.reindex_sent', ['count' => $count]));
+        return redirect()->to(admin_url('meili_setting'));
     }
 
     protected function uri(): string

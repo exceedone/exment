@@ -8270,4 +8270,92 @@ This link can be used until ${document_expires}. If you do not know why you rece
             ],
         ],
     ],
+    'meili_status' => [
+        'title' => 'State of the full-text search (Meilisearch)',
+        'overall' => [
+            'ok' => 'The full-text search is ready.',
+            'warn' => 'The full-text search works, but something needs a look.',
+            'ng' => 'The full-text search cannot be used now. Fix the items marked × below.',
+        ],
+        'check' => [
+            'sdk' => [
+                'ng' => 'The package to use Meilisearch (meilisearch/meilisearch-php) is not installed.',
+            ],
+            'host' => [
+                'ng' => 'No address of Meilisearch is set.',
+                'ok' => 'Address of Meilisearch: :host',
+                'warn' => 'Address of Meilisearch: :host (the full-text search is turned off)',
+            ],
+            'reach' => [
+                'ok' => 'Meilisearch answers.',
+                'ng' => 'Meilisearch (:host) does not answer.',
+            ],
+            'key' => [
+                'ok' => 'The key is right; the index can be read.',
+                'ng' => 'The key is wrong, or the index cannot be read.',
+            ],
+            'index' => [
+                'ok' => 'The index ":index" has :docs documents (:tables tables searched).',
+                'warn' => 'The index ":index" is empty.',
+                'warn_indexing' => 'The index ":index" is being filled (:docs documents so far).',
+            ],
+            'worker' => [
+                'ok' => 'The background work (the queue worker) runs.',
+                'ng' => 'The background work (the queue worker) has stopped.',
+                'warn' => 'Whether the background work (the queue worker) runs is not known yet.',
+                'warn_sync' => 'The background work runs without a queue, inside the requests of the screens.',
+            ],
+            'pdf' => [
+                'ok' => 'The contents of PDF files can be read too.',
+                'warn' => 'The contents of PDF files cannot be read (no poppler-utils).',
+            ],
+        ],
+        'hint' => [
+            'sdk' => [
+                'ng' => 'Run composer require meilisearch/meilisearch-php on the server, or use a command of "How to install" below.',
+            ],
+            'host' => [
+                'ng' => 'Install Meilisearch with "How to install" below, or put the address and the key of Meilisearch Cloud in the settings below.',
+                'warn' => 'To use it, turn on "full-text search" in the settings below.',
+            ],
+            'reach' => [
+                'ng' => 'Check that Meilisearch runs and that the address is right (on Linux: systemctl status meilisearch).',
+            ],
+            'key' => [
+                'ng' => 'Set the key in the settings below to the master key of Meilisearch (or a key that may search and write).',
+            ],
+            'index' => [
+                'warn' => 'Press "Build the index". With much data, it takes a while.',
+                'warn_indexing' => 'Wait until it is done: open this page again to see the count grow.',
+            ],
+            'worker' => [
+                'ng' => 'Run the queue worker (php artisan queue:work). The command of the Linux tab installs the worker as a service too.',
+                'warn' => 'With cron running php artisan schedule:run every minute, it is known in a few minutes.',
+                'warn_sync' => 'With much data, saving may be slow. To make it faster, use a queue (QUEUE_CONNECTION=database) and a worker.',
+            ],
+            'pdf' => [
+                'warn' => 'To search PDF attachments too, install poppler-utils on the server (Ubuntu, Debian: apt install poppler-utils).',
+            ],
+        ],
+        'button_test' => 'Test the connection',
+        'button_reindex' => 'Build the index',
+        'confirm_reindex' => 'Build the index of the :count tables searched again? With much data, it takes a while.',
+        'test_ok' => 'The full-text search is ready.',
+        'test_warn' => 'Connected, but something needs a look (see the items marked △ above).',
+        'test_ng' => 'Cannot be used: :what',
+        'reindex_cannot' => 'Meilisearch cannot be reached, so the index cannot be built. Fix the items marked × above first.',
+        'reindex_sent' => 'The index of :count tables is being built. Open this page again to see how far it is.',
+        'install_title' => 'How to install',
+        'install_help' => 'Paste and run the command for your server. It installs Meilisearch, makes its key, and sets up Exment and the queue worker.',
+        'install' => [
+            'linux' => 'Linux (Ubuntu, Debian, RHEL)',
+            'windows' => 'Windows',
+            'docker' => 'Docker',
+            'cloud' => 'Meilisearch Cloud',
+        ],
+        'install_linux_help' => 'Run it as root (sudo), on a server with systemd.',
+        'install_windows_help' => 'Run it in PowerShell as an administrator.',
+        'install_docker_help' => 'Run it in the folder of docker-exment.',
+        'install_cloud_help' => 'Nothing to install on the server: make a project on Meilisearch Cloud, paste its URL (https) and its key in the address and the key of the settings below, save, and press "Test the connection".',
+    ],
 ];
