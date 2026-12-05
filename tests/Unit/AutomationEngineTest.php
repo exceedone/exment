@@ -386,7 +386,10 @@ class AutomationEngineTest extends UnitTestBase
 
     // ---- helpers
 
-    /** @param array<int, array<string, mixed>>|null $actions */
+    /**
+     * @param array<int, array<string, mixed>>|null $actions
+     * @return array<string, mixed>
+     */
     protected function flow(?array $actions = null): array
     {
         return [
