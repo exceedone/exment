@@ -93,8 +93,9 @@ class PasswordNotFlashedFixedTest extends TestCase
             $exment . 'Controllers/LoginUserController.php' => 1,
             $exment . 'Controllers/ResetPasswordController.php' => 1,
             $exment . 'PartialCrudItems/Providers/LoginUserItem.php' => 2,
-            // the system settings, and the API rate limit refused (ISS03022)
-            $exment . 'Services/Installer/InitializeFormTrait.php' => 2,
+            // the system settings, the API rate limit refused (ISS03022), and the limit of the wrong
+            // logins refused (ISS00441)
+            $exment . 'Services/Installer/InitializeFormTrait.php' => 3,
             $exment . 'Services/Login/LoginService.php' => 1,
         ];
         $adminCore = dirname((string) (new \ReflectionClass(AdminForm::class))->getFileName()) . '/';
