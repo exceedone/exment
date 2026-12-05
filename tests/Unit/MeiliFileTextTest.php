@@ -435,6 +435,7 @@ class MeiliFileTextTest extends UnitTestBase
     protected function temp(string $content): string
     {
         $path = tempnam(sys_get_temp_dir(), 'exm_ft_');
+        $this->assertIsString($path);
         file_put_contents($path, $content);
         $this->temps[] = $path;
         return $path;
