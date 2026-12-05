@@ -110,7 +110,8 @@ class Triggers
                 continue;
             }
             try {
-                $results[] = Automations::run($flow, new RunContext(null, 'schedule'), Destinations::all());
+                // each schedule is a trigger of its own (its chain)
+                $results[] = RunLimits::chain(fn () => Automations::run($flow, new RunContext(null, 'schedule'), Destinations::all()));
             } catch (\Throwable $ex) {
                 \Log::warning('[Exment] automation ' . $flow->key() . ': ' . $ex->getMessage());
             }
@@ -127,19 +128,25 @@ class Triggers
      */
     public static function runAll(callable $matches, callable $context): array
     {
-        $results = [];
-        foreach (static::flows() as $flow) {
+        $flows = static::flows()->filter(function (AutomationFlow $flow) use ($matches) {
             $trigger = $flow->flow()['trigger'] ?? null;
-            if (!is_array($trigger) || !$matches($trigger)) {
-                continue;
-            }
-            try {
-                $results[] = Automations::run($flow, $context(), Destinations::all());
-            } catch (\Throwable $ex) {
-                \Log::warning('[Exment] automation ' . $flow->key() . ': ' . $ex->getMessage());
-            }
+            return is_array($trigger) && $matches($trigger);
+        });
+        if ($flows->isEmpty()) {
+            return [];
         }
-        return $results;
+        // all the flows of this trigger, and what they start, are one chain (RunLimits::MAX_RUNS)
+        return RunLimits::chain(function () use ($flows, $context) {
+            $results = [];
+            foreach ($flows as $flow) {
+                try {
+                    $results[] = Automations::run($flow, $context(), Destinations::all());
+                } catch (\Throwable $ex) {
+                    \Log::warning('[Exment] automation ' . $flow->key() . ': ' . $ex->getMessage());
+                }
+            }
+            return $results;
+        });
     }
 
     /**

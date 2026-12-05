@@ -33,7 +33,7 @@ class AutomationButtonController extends AdminControllerBase
             abort(404);
         }
 
-        $result = Automations::run($flow, new RunContext($record, 'button'), Destinations::all());
+        $result = \Exceedone\Exment\Services\Automation\RunLimits::chain(fn () => Automations::run($flow, new RunContext($record, 'button'), Destinations::all()));
         if ($result['status'] === 'success' && $result['reason'] === '') {
             admin_toastr(exmtrans('automation.screen.button_done', ['name' => $flow->name]));
         } else {

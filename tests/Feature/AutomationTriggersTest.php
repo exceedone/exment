@@ -306,6 +306,30 @@ class AutomationTriggersTest extends FeatureTestBase
         $this->post($url($flow->id))->assertNotFound();
     }
 
+    public function testManyFlowsOfOneSaveStopAtTheRuns(): void
+    {
+        // 25 flows on "created", each making a record of another table: one save runs 20 of them,
+        // the 5 others are skipped with the reason "runs"
+        $flows = [];
+        for ($i = 0; $i < RunLimits::MAX_RUNS + 5; $i++) {
+            $flows[] = $this->flowOf(['type' => 'record_saved', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'events' => ['created']],
+                [['type' => 'create_record', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT, 'values' => ['text' => 'made by a flow']]]);
+        }
+        $made = fn () => CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT)->getValueModel()->query()->where('value->text', 'made by a flow')->count();
+        $before = $made();
+        $this->create('many flows ' . uniqid());
+
+        $runs = AutomationRun::query()->whereIn('flow_id', collect($flows)->pluck('id'))->get();
+        $this->assertSame(RunLimits::MAX_RUNS, $runs->where('status', 'success')->count());
+        $this->assertSame(5, $runs->where('status', 'skipped')->where('reason', 'runs')->count());
+        $this->assertSame($before + RunLimits::MAX_RUNS, $made());
+        $this->assertSame(0, RunLimits::depth());
+
+        // the next save is a trigger of its own: it runs again (20)
+        $this->create('many flows again ' . uniqid());
+        $this->assertSame($before + 2 * RunLimits::MAX_RUNS, $made());
+    }
+
     public function testTheWebhookDestinations(): void
     {
         $this->assertSame('name', Destinations::put('has space', self::PUBLIC_URL, null));
