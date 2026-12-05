@@ -68,7 +68,10 @@ class AutomationScreensTest extends FeatureTestBase
         ], $override);
     }
 
-    /** @param array<string, mixed> $flow */
+    /**
+     * @param array<string, mixed> $flow
+     * @return \Illuminate\Testing\TestResponse<\Symfony\Component\HttpFoundation\Response>
+     */
     protected function save(string $name, array $flow, ?int $id = null): \Illuminate\Testing\TestResponse
     {
         $params = ['name' => $name, 'definition' => json_encode($flow)];

@@ -94,7 +94,7 @@ class AutomationController extends AdminControllerBase
 
         $content->row(view('exment::automation.form', [
             'flow' => $flow,
-            'name' => strval(old('name', isset($flow) ? $flow->name : '')),
+            'name' => is_string($oldName = old('name')) ? $oldName : (isset($flow) ? $flow->name : ''),
             'definition' => $definition,
             'lines' => is_array($decoded) ? FlowText::describe($decoded) : [],
             'tables' => CustomTable::allRecords()->mapWithKeys(fn ($table) => [strval($table->table_name) => strval($table->table_view_name)])->all(),
@@ -133,7 +133,7 @@ class AutomationController extends AdminControllerBase
         $flow->save();
 
         admin_toastr(exmtrans('automation.screen.saved'));
-        return redirect(admin_urls('automations', $flow->id, 'edit'));
+        return redirect()->to(admin_urls('automations', $flow->id, 'edit'));
     }
 
     /**
@@ -150,7 +150,7 @@ class AutomationController extends AdminControllerBase
         $flow->save();
 
         admin_toastr(exmtrans($flow->enabled ? 'automation.screen.turned_on' : 'automation.screen.turned_off'));
-        return redirect(admin_url('automations'));
+        return redirect()->to(admin_url('automations'));
     }
 
     /**
@@ -166,7 +166,7 @@ class AutomationController extends AdminControllerBase
         $flow->delete();
 
         admin_toastr(exmtrans('automation.screen.deleted'));
-        return redirect(admin_url('automations'));
+        return redirect()->to(admin_url('automations'));
     }
 
     /**
@@ -278,7 +278,7 @@ class AutomationController extends AdminControllerBase
      */
     protected static function back(array $errors, ?string $to = null): \Illuminate\Http\RedirectResponse
     {
-        $response = isset($to) ? redirect($to) : redirect()->back();
+        $response = isset($to) ? redirect()->to($to) : redirect()->back();
         return $response->withInput()->with('automation_errors', $errors);
     }
 
