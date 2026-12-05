@@ -218,6 +218,8 @@ class MeiliFileTextTest extends UnitTestBase
         // with the search of Meilisearch on, no button (the index reads the files of before)
         System::meili_global_search(true);
         System::clearRequestSession();
+        System::clearCache();
+        $this->assertFalse(\Exceedone\Exment\Services\Meili\FileTextDb::searched());
         $this->assertStringNotContainsString('meili-file-text-backfill-button', strval($this->get(admin_url('meili_setting'))->getContent()));
         $backfill::reset();
     }
