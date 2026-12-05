@@ -51,6 +51,9 @@ class FlowReferences
                         static::columns($table, (array) ($action['values'] ?? []), $here);
                     }
                     break;
+                case 'notify':
+                    $here = array_merge($here, NotifyAction::problems($action, $triggerTable));
+                    break;
             }
             foreach ($here as $problem) {
                 $problems[] = exmtrans('automation.error.action_prefix', ['n' => $i + 1, 'message' => $problem]);

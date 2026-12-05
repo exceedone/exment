@@ -13,6 +13,8 @@ namespace Exceedone\Exment\Services\Automation;
  * - actions: a list of
  *   - ['type' => 'update_value', 'target' => 'trigger', 'values' => [column => template]]
  *   - ['type' => 'create_record', 'table' => table name, 'values' => [column => template]]
+ *   - ['type' => 'notify', 'template' => mail template key, 'channels' => [mail, navbar],
+ *     'to' => [created_user, updated_user, user:<id>, organization:<id>, column:<name>]] (NotifyAction)
  *   - ['type' => 'webhook', 'target' => name of a destination an administrator allowed,
  *     'body' => [key => template]]
  *   each with 'on_error' => stop (default) | continue
@@ -22,7 +24,7 @@ namespace Exceedone\Exment\Services\Automation;
 class FlowDefinition
 {
     public const TRIGGERS = ['record_saved', 'workflow', 'schedule', 'button'];
-    public const ACTIONS = ['update_value', 'create_record', 'webhook'];
+    public const ACTIONS = ['update_value', 'create_record', 'webhook', 'notify'];
     public const EVENTS = ['created', 'updated'];
     public const ON_ERROR = ['stop', 'continue'];
 
@@ -134,6 +136,19 @@ class FlowDefinition
                     $errors[] = 'target';
                 }
                 $errors = array_merge($errors, static::valuesErrors($action['body'] ?? null, 'body'));
+                break;
+            case 'notify':
+                $template = $action['template'] ?? null;
+                if (!is_string($template) || trim($template) === '' || mb_strlen($template) > 100) {
+                    $errors[] = 'template';
+                }
+                if (isset($action['channels']) && (!is_array($action['channels']) || count($action['channels']) === 0 || count(array_diff($action['channels'], NotifyAction::CHANNELS)) > 0)) {
+                    $errors[] = 'channels';
+                }
+                $to = $action['to'] ?? null;
+                if (!is_array($to) || count($to) === 0 || count($to) > 50 || count(array_filter($to, fn ($t) => !NotifyAction::validRecipient($t))) > 0) {
+                    $errors[] = 'to';
+                }
                 break;
         }
 

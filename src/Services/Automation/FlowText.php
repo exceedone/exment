@@ -53,6 +53,14 @@ class FlowText
                     $detail = exmtrans('automation.detail_create', ['table' => static::tableName($table), 'columns' => static::columnNames($table, $action['values'] ?? [])]);
                     $gives = ['id', 'table', 'status'];
                     break;
+                case 'notify':
+                    $template = NotifyAction::template(strval($action['template'] ?? ''));
+                    $detail = exmtrans('automation.detail_notify', [
+                        'template' => isset($template) ? strval($template->getLabel()) : strval($action['template'] ?? ''),
+                        'to' => implode(', ', array_map(fn ($to) => static::recipient(strval($to), $triggerTable), (array) ($action['to'] ?? []))),
+                    ]);
+                    $gives = ['sent'];
+                    break;
                 default:
                     $detail = exmtrans('automation.detail_webhook', ['target' => strval($action['target'] ?? ''), 'keys' => implode(', ', array_map('strval', array_keys(is_array($action['body'] ?? null) ? $action['body'] : [])))]);
                     $gives = ['status'];
@@ -132,6 +140,20 @@ class FlowText
             return '';
         }
         return exmtrans('automation.left_out', ['columns' => implode(', ', $placeholders)]);
+    }
+
+    /** A recipient of a notify action, in words. */
+    protected static function recipient(string $to, string $tableName): string
+    {
+        if ($to === 'created_user' || $to === 'updated_user') {
+            return exmtrans('automation.recipient.' . $to);
+        }
+        if (str_starts_with($to, 'column:')) {
+            return static::columnNames($tableName, [substr($to, 7) => '']);
+        }
+        [$kind, $id] = array_pad(explode(':', $to, 2), 2, '');
+        $model = in_array($kind, ['user', 'organization'], true) ? getModelName($kind)::find(intval($id)) : null;
+        return isset($model) ? strval($model->getLabel()) : $to;
     }
 
     protected static function tableName(string $name): string
