@@ -98,7 +98,7 @@ class AutomationNotifyTest extends FeatureTestBase
         $this->assertSame([], $flow->setFlow($this->flow(['template' => $this->templateKey, 'channels' => ['navbar'], 'to' => ['user:' . $user1->id, 'user:' . $user1->id]])));
         $flow->save();
 
-        $navbar = fn () => getModelName(SystemTableName::NOTIFY_NAVBAR)::query()->withoutGlobalScopes()->where('value->target_user_id', $user1->id)->count();
+        $navbar = fn () => xceedonexmentModelNotifyNavbar::query()->withoutGlobalScopes()->where('target_user_id', $user1->id)->count();
         $before = $navbar();
 
         // a test run: who, nothing sent
