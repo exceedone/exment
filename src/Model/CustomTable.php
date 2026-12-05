@@ -3573,6 +3573,35 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
     /**
+     * Whether a value can never be the id of a row: a string that is not a number and, on SQL Server, a number that is not
+     * a 32-bit whole number. SQL Server raises a conversion or overflow error where MySQL compares and finds nothing.
+     * (ISS00064: an import value of 12345678901 or 1.5 for a select-table column was a 500 error on SQL Server.)
+     *
+     * @param mixed $id
+     * @return bool
+     */
+    public static function isImpossibleId($id): bool
+    {
+        if (!is_string($id)) {
+            return false;
+        }
+        if (!is_numeric($id)) {
+            return true;
+        }
+        // MySQL compares any number with the id (1.0 is the row 1, 12345678901234567890 matches nothing): no error
+        if (\DB::connection()->getDriverName() !== 'sqlsrv') {
+            return false;
+        }
+        // SQL Server converts the text to the 32-bit integer id (the value table is a copy of custom_values): a whole number
+        // outside the range overflows it, 1.5 or 1e3 cannot be converted
+        $trimmed = trim($id);
+        if (preg_match('/^[+-]?\d+$/', $trimmed) === 1) {
+            return filter_var($trimmed, FILTER_VALIDATE_INT, ['options' => ['min_range' => -2147483648, 'max_range' => 2147483647]]) === false;
+        }
+        return true;
+    }
+
+    /**
      * Get CustomValue's model.
      *
      * @param null|int|string|CustomValue $id CustomValue's id
@@ -3587,8 +3616,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
         $modelname = getModelName($this);
         if (isset($id)) {
-            // the id column is an integer: a non-numeric value matches no row (SQL Server would raise a conversion error)
-            if (is_string($id) && !is_numeric($id)) {
+            // the id column is an integer: a value that cannot be one matches no row (SQL Server would raise a conversion error)
+            if (static::isImpossibleId($id)) {
                 return null;
             }
             System::syncModelCacheUser();
@@ -3876,8 +3905,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     // @phpstan-ignore-next-line
     public function hasCustomValueInDB($custom_value_id)
     {
-        // the id column is an integer: a non-numeric value matches no row
-        if (is_string($custom_value_id) && !is_numeric($custom_value_id)) {
+        // the id column is an integer: a value that cannot be one matches no row
+        if (static::isImpossibleId($custom_value_id)) {
             return false;
         }
         return $this->getValueModel()->withoutGlobalScopes([CustomValueModelScope::class])->where('id', $custom_value_id)->count() > 0;

@@ -15,6 +15,7 @@ use Exceedone\Exment\Model\CustomViewSort;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\DriverSql;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Database\QueryException;
 
@@ -32,6 +33,7 @@ use Illuminate\Database\QueryException;
 class KanbanQueryKeyTest extends UnitTestBase
 {
     use DatabaseTransactions;
+    use DriverSql;
 
     protected function setUp(): void
     {
@@ -58,12 +60,62 @@ class KanbanQueryKeyTest extends UnitTestBase
 
     protected function idx(string $name): string
     {
-        return '`' . $this->db() . '`.`column_' . $this->column($name)->suuid . '`';
+        return static::q($this->db() . '.column_' . $this->column($name)->suuid);
     }
 
     protected function jsonKey(string $name): string
     {
-        return 'json_unquote(json_extract(`' . $this->db() . "`.`value`, '$.\"" . $name . "\"'))";
+        return static::jsonText(static::q($this->db() . '.value'), $name);
+    }
+
+    /** the table, quoted */
+    protected function qdb(): string
+    {
+        return static::q($this->db());
+    }
+
+    /** a column of the table, quoted: `db`.`col` */
+    protected function qcol(string $column): string
+    {
+        return static::q($this->db() . '.' . $column);
+    }
+
+    /** the argument of sum(): SQL Server converts the text of a JSON / varchar column */
+    protected function num(string $expression): string
+    {
+        return static::sqlServer() ? "try_convert(float, {$expression})" : $expression;
+    }
+
+    protected function intCast(): string
+    {
+        return static::sqlServer() ? 'int' : 'signed';
+    }
+
+    /** the start of the date the grid writes for "now" */
+    protected function nowExpr(): string
+    {
+        return static::sqlServer() ? "convert(datetime2, '" : "cast('";
+    }
+
+    protected function secondsDiff(): string
+    {
+        return static::sqlServer() ? 'datediff_big(second, ' : 'timestampdiff(second, ';
+    }
+
+    /** a board query that takes one page of cards: `limit 201 offset 0` on MySQL, `top 201` on SQL Server */
+    protected function pageSql(string $where, ?string $order = null): string
+    {
+        $order = $order ?? ($this->qcol('id') . ' asc');
+        $from = " from {$this->qdb()} where {$where} and {$this->qcol('deleted_at')} is null order by {$order}";
+        return static::sqlServer()
+            ? "select top 201 {$this->storedSelect()}{$from}"
+            : "select {$this->storedSelect()}{$from} limit 201 offset 0";
+    }
+
+    /** what the query log is searched for to find the page query */
+    protected function pageNeedle(): string
+    {
+        return static::sqlServer() ? 'select top 201' : ' limit ';
     }
 
     /** index_enabled turned off in the options only (no DDL, no model events). */
@@ -230,7 +282,7 @@ class KanbanQueryKeyTest extends UnitTestBase
         $this->assertCount(1, $stats);
         $sql = $stats[0]['query'];
         $this->assertStringContainsString('select ' . $this->idx('select') . ' as kb_key, count(*) as kb_count, ', $sql);
-        $this->assertStringContainsString(', sum(' . $this->idx('integer') . ') as kb_sum, sum(' . $this->idx('decimal') . ') as kb_load from `' . $this->db() . '`', $sql);
+        $this->assertStringContainsString(', sum(' . $this->num($this->idx('integer')) . ') as kb_sum, sum(' . $this->num($this->idx('decimal')) . ') as kb_load from ' . $this->qdb(), $sql);
         $this->assertStringEndsWith(' group by ' . $this->idx('select'), $sql);
         $this->assertSame([], $stats[0]['bindings']);
         $this->assertFigures($this->expected('integer', 'decimal'), $this->figures($flat));
@@ -247,7 +299,7 @@ class KanbanQueryKeyTest extends UnitTestBase
 
         $this->assertCount(1, $stats);
         $sql = $stats[0]['query'];
-        $this->assertStringContainsString(', sum(' . $this->jsonKey('integer') . ') as kb_sum, sum(' . $this->jsonKey('decimal') . ') as kb_load from `' . $this->db() . '`', $sql);
+        $this->assertStringContainsString(', sum(' . $this->num($this->jsonKey('integer')) . ') as kb_sum, sum(' . $this->num($this->jsonKey('decimal')) . ') as kb_load from ' . $this->qdb(), $sql);
         $this->assertStringEndsWith(' group by ' . $this->idx('select'), $sql);
         $this->assertFigures($this->expected('integer', 'decimal'), $this->figures($flat));
     }
@@ -289,7 +341,7 @@ class KanbanQueryKeyTest extends UnitTestBase
         $this->assertCount(1, $stats);
         $sql = $stats[0]['query'];
         $this->assertStringContainsString('select ' . $this->jsonKey('select') . ' as kb_key, count(*) as kb_count, ', $sql);
-        $this->assertStringContainsString(', ' . $this->idx('select_valtext') . ' as kb_lane from `' . $this->db() . '`', $sql);
+        $this->assertStringContainsString(', ' . $this->idx('select_valtext') . ' as kb_lane from ' . $this->qdb(), $sql);
         $this->assertStringEndsWith(' group by ' . $this->jsonKey('select') . ', ' . $this->idx('select_valtext'), $sql);
 
         $lanes = json_decode(json_encode($result['lanes']), true);
@@ -319,8 +371,8 @@ class KanbanQueryKeyTest extends UnitTestBase
         $d = $this->idx('date');
         $sql = $stats[0]['query'];
         $this->assertStringContainsString("sum(case when $u is null or $u = '' then 1 else 0 end) as kb_unassigned", $sql);
-        $this->assertStringContainsString("sum(case when $d is not null and $d <> '' and $d < cast('", $sql);
-        $this->assertStringContainsString("sum(case when $d is null or $d = '' then 0 when timestampdiff(second, $d, cast('", $sql);
+        $this->assertStringContainsString("sum(case when $d is not null and $d <> '' and $d < {$this->nowExpr()}", $sql);
+        $this->assertStringContainsString("sum(case when $d is null or $d = '' then 0 when {$this->secondsDiff()}$d, {$this->nowExpr()}", $sql);
 
         $unassigned = 0;
         $breach = 0;
@@ -343,7 +395,7 @@ class KanbanQueryKeyTest extends UnitTestBase
         $d = $this->jsonKey('date');
         $sql = $stats[0]['query'];
         $this->assertStringContainsString("sum(case when $u is null or $u = '' then 1 else 0 end) as kb_unassigned", $sql);
-        $this->assertStringContainsString("sum(case when $d is not null and $d <> '' and $d < cast('", $sql);
+        $this->assertStringContainsString("sum(case when $d is not null and $d <> '' and $d < {$this->nowExpr()}", $sql);
         foreach ($indexed as $key => $stat) {
             foreach (['total', 'unassigned', 'breach', 'agen'] as $name) {
                 $this->assertSame($stat[$name], $json[$key][$name], "$name of $key");
@@ -362,7 +414,7 @@ class KanbanQueryKeyTest extends UnitTestBase
         }, $flat);
 
         $c = $this->idx('select');
-        $this->assertStringEndsWith(" from `{$this->db()}` where ($c not in (?) or $c is null) and `{$this->db()}`.`deleted_at` is null group by $c", $stats[0]['query']);
+        $this->assertStringEndsWith(" from {$this->qdb()} where ($c not in (?) or $c is null) and {$this->qcol('deleted_at')} is null group by $c", $stats[0]['query']);
         $this->assertSame([$hide], $stats[0]['bindings']);
         $expected = $this->expected('integer', 'decimal');
         unset($expected[$hide]);
@@ -381,7 +433,7 @@ class KanbanQueryKeyTest extends UnitTestBase
             return strpos($column, 'column_') !== 0;
         }));
         return implode(', ', array_map(function ($column) use ($db) {
-            return "`$db`.`$column`";
+            return static::q("$db.$column");
         }, $columns));
     }
     public function testMoreCardsNarrowsToBoardKeyAndLane(): void
@@ -399,15 +451,15 @@ class KanbanQueryKeyTest extends UnitTestBase
             }
             $g = $json ? $this->jsonKey('select') : $this->idx('select');
             $l = $json ? $this->jsonKey('select_valtext') : $this->idx('select_valtext');
-            $q = $this->queries(' limit ', function () use ($view, $key, $lane) {
+            $q = $this->queries($this->pageNeedle(), function () use ($view, $key, $lane) {
                 return $this->grid($view)->moreCards($key, 0, $lane);
             }, $result);
             $q = array_values(array_filter($q, function ($q) {
-                return strpos($q['query'], 'from `' . $this->db() . '`') !== false && strpos($q['query'], $this->db() . '`.`id` asc') !== false;
+                return strpos($q['query'], 'from ' . $this->qdb()) !== false && strpos($q['query'], $this->qcol('id') . ' asc') !== false;
             }));
             $this->assertCount(1, $q);
             $db = $this->db();
-            $this->assertSame("select {$this->storedSelect()} from `$db` where ($g in (?)) and $l = ? and `$db`.`deleted_at` is null order by `$db`.`id` asc limit 201 offset 0", $q[0]['query']);
+            $this->assertSame($this->pageSql("($g in (?)) and $l = ?"), $q[0]['query']);
             $this->assertSame([$key, $lane], $q[0]['bindings']);
 
             $expected = $this->table()->getValueQuery()->get()->filter(function ($row) use ($key, $lane) {
@@ -416,18 +468,19 @@ class KanbanQueryKeyTest extends UnitTestBase
             $this->assertSame($expected, collect($result['cards'])->pluck('id')->all(), $json ? 'json' : 'indexed');
 
             // the empty board column and the empty lane
-            $q = $this->queries(' limit ', function () use ($view) {
+            $q = $this->queries($this->pageNeedle(), function () use ($view) {
                 return $this->grid($view)->moreCards(KanbanGrid::EMPTY_KEY, 0, KanbanGrid::EMPTY_KEY);
             });
             $q = array_values(array_filter($q, function ($q) {
-                return strpos($q['query'], $this->db() . '`.`id` asc') !== false;
+                return strpos($q['query'], $this->qcol('id') . ' asc') !== false;
             }));
             // whereNull() on a JSON path is Laravel's JSON null check, not "is null" on the unquoted value
-            $null = $json
+            // (SQL Server: json_value() is NULL for a missing key and for a JSON null)
+            $null = $json && !static::sqlServer()
                 ? "(json_extract(`$db`.`value`, '$.\"select\"') is null OR json_type(json_extract(`$db`.`value`, '$.\"select\"')) = 'NULL')"
                 : "$g is null";
-            $this->assertStringContainsString("select {$this->storedSelect()} from `$db` where ($null or $g not in (", $q[0]['query']);
-            $this->assertStringEndsWith(")) and ($l is null or $l = '') and `$db`.`deleted_at` is null order by `$db`.`id` asc limit 201 offset 0", $q[0]['query']);
+            $this->assertStringContainsString((static::sqlServer() ? 'select top 201 ' : 'select ') . "{$this->storedSelect()} from {$this->qdb()} where ($null or $g not in (", $q[0]['query']);
+            $this->assertStringEndsWith(")) and ($l is null or $l = '') and {$this->qcol('deleted_at')} is null order by {$this->qcol('id')} asc" . (static::sqlServer() ? '' : ' limit 201 offset 0'), $q[0]['query']);
         }
     }
 
@@ -437,15 +490,15 @@ class KanbanQueryKeyTest extends UnitTestBase
     {
         $key = $this->realKeys()[0];
         $view = $this->kanbanView(['kanban_group_column_id' => 'select'], [], 'integer');
-        $q = $this->queries(' limit ', function () use ($view, $key) {
+        $q = $this->queries($this->pageNeedle(), function () use ($view, $key) {
             return $this->grid($view)->moreCards($key, 0);
         }, $result);
         $q = array_values(array_filter($q, function ($q) {
-            return strpos($q['query'], $this->db() . '`.`id` asc') !== false;
+            return strpos($q['query'], $this->qcol('id') . ' asc') !== false;
         }));
         $this->assertCount(1, $q);
         $db = $this->db();
-        $this->assertSame("select {$this->storedSelect()} from `$db` where ({$this->idx('select')} in (?)) and `$db`.`deleted_at` is null order by CAST({$this->idx('integer')} AS signed) asc, `$db`.`id` asc limit 201 offset 0", $q[0]['query']);
+        $this->assertSame($this->pageSql("({$this->idx('select')} in (?))", "CAST({$this->idx('integer')} AS {$this->intCast()}) asc, {$this->qcol('id')} asc"), $q[0]['query']);
         $this->assertSame([$key], $q[0]['bindings']);
 
         $expected = $this->table()->getValueQuery()->get()->filter(function ($row) use ($key) {
@@ -540,7 +593,7 @@ class KanbanQueryKeyTest extends UnitTestBase
             $grid->columnStats();
             $this->fail('expected the missing index column to fail the aggregate');
         } catch (QueryException $ex) {
-            $this->assertStringContainsString('sum(`' . $this->db() . '`.`column_p6missing0000000000`) as kb_sum', $ex->getSql());
+            $this->assertStringContainsString('sum(' . $this->num($this->qcol('column_p6missing0000000000')) . ') as kb_sum', $ex->getSql());
         }
         $this->assertSame(1, $counting->alterCount);
     }

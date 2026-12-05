@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Search\SearchService;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\DriverSql;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -21,6 +22,7 @@ use Exceedone\Exment\Tests\TestDefine;
 class SearchServiceOrderByQueryTest extends UnitTestBase
 {
     use DatabaseTransactions;
+    use DriverSql;
 
     protected function setUp(): void
     {
@@ -79,7 +81,7 @@ class SearchServiceOrderByQueryTest extends UnitTestBase
 
         [$sql, $bindings, $ids] = $this->orderBy($table, 'text', 'desc');
 
-        $this->assertSame("select `{$db}`.* from `{$db}` where `{$db}`.`deleted_at` is null order by json_unquote(json_extract(`value`, '$.\"text\"')) desc", $sql);
+        $this->assertSame(static::quoted("select `{$db}`.* from `{$db}` where `{$db}`.`deleted_at` is null order by ") . static::jsonText(static::q('value'), 'text') . ' desc', $sql);
         $this->assertSame([], $bindings);
         $this->assertSame($this->allIds($table), $ids, 'order by does not change the result set');
     }
@@ -92,7 +94,7 @@ class SearchServiceOrderByQueryTest extends UnitTestBase
 
         [$sql, $bindings, $ids] = $this->orderBy($table, $index, 'asc');
 
-        $this->assertSame("select `{$db}`.* from `{$db}` where `{$db}`.`deleted_at` is null order by `column_{$index->suuid}` asc", $sql);
+        $this->assertSame(static::quoted("select `{$db}`.* from `{$db}` where `{$db}`.`deleted_at` is null order by `column_{$index->suuid}` asc"), $sql);
         $this->assertSame([], $bindings);
         $this->assertSame($this->allIds($table), $ids);
     }
@@ -105,7 +107,7 @@ class SearchServiceOrderByQueryTest extends UnitTestBase
 
         [$sql] = $this->orderBy($table, $column, 'asc', false);
 
-        $this->assertSame("select `{$db}`.* from `{$db}` where `{$db}`.`deleted_at` is null order by json_unquote(json_extract(`value`, '$.\"p4_plain\"')) asc", $sql);
+        $this->assertSame(static::quoted("select `{$db}`.* from `{$db}` where `{$db}`.`deleted_at` is null order by ") . static::jsonText(static::q('value'), 'p4_plain') . ' asc', $sql);
         $this->assertSame(0, $column->alterCount);
     }
 
@@ -118,7 +120,7 @@ class SearchServiceOrderByQueryTest extends UnitTestBase
 
         [$sql] = $this->orderBy($table, $column, 'asc', false);
 
-        $this->assertSame("select `{$db}`.* from `{$db}` where `{$db}`.`deleted_at` is null order by `column_{$column->suuid}` asc", $sql);
+        $this->assertSame(static::quoted("select `{$db}`.* from `{$db}` where `{$db}`.`deleted_at` is null order by `column_{$column->suuid}` asc"), $sql);
         $this->assertSame(1, $column->alterCount, 'orderBy() keeps the auto-DDL of getQueryKey()');
     }
 }

@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\ViewFilter\ViewFilterBase;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\DriverSql;
 
 /**
  * Hybrid storage P1 slice 2: purpose-aware query key of a custom column.
@@ -18,12 +19,13 @@ use Exceedone\Exment\Tests\DatabaseTransactions;
  * Pins, through the production callers, the SQL that CustomItem::sqlname(), getSortName(),
  * getCastColumn() (sort / number filter) and the "empty" / "not empty" view filters build
  * for a custom column, and when the index-column DDL (alterColumn) runs.
- * Expected strings are written out literally (MySQL / MariaDB grammar).
+ * Expected strings are written out literally, per driver (DriverSql: MySQL / MariaDB, and SQL Server).
  * No DDL is executed: alterColumn is replaced by a counter.
  */
 class CustomItemQueryPurposeTest extends UnitTestBase
 {
     use DatabaseTransactions;
+    use DriverSql;
 
     protected function setUp(): void
     {
@@ -63,15 +65,33 @@ class CustomItemQueryPurposeTest extends UnitTestBase
         return getDBTableName(SystemTableName::USER);
     }
 
-    protected function jsonExpr(string $name): string
+    /** the table's column in the grammar of the driver: `table`.`col` or [table].[col] */
+    protected function col(string $column): string
     {
-        return "json_unquote(json_extract(`{$this->table()}`.`value`, '$.\"{$name}\"'))";
+        return static::q($this->table() . '.' . $column);
     }
 
-    /** Laravel MySqlGrammar::whereNull / whereNotNull on a JSON selector. */
+    /** the type of CAST(... AS x) that the grammar uses for an integer */
+    protected function intCast(): string
+    {
+        return static::sqlServer() ? 'int' : 'signed';
+    }
+
+    protected function jsonExpr(string $name): string
+    {
+        return static::jsonText($this->col('value'), $name);
+    }
+
+    /**
+     * MySQL: Laravel MySqlGrammar::whereNull / whereNotNull on a JSON selector.
+     * SQL Server: json_value() is NULL for a missing key and for a JSON null.
+     */
     protected function jsonNullExpr(string $name, bool $not = false): string
     {
-        $e = "json_extract(`{$this->table()}`.`value`, '$.\"{$name}\"')";
+        if (static::sqlServer()) {
+            return static::jsonText($this->col('value'), $name) . ($not ? ' is not null' : ' is null');
+        }
+        $e = static::jsonExtract($this->col('value'), $name);
         return $not ? "({$e} is not null AND json_type({$e}) != 'NULL')" : "({$e} is null OR json_type({$e}) = 'NULL')";
     }
 
@@ -128,25 +148,25 @@ class CustomItemQueryPurposeTest extends UnitTestBase
         $this->assertSame($this->jsonExpr('p2_text'), $this->item($text)->getSortWrapTableColumn());
 
         $integer = $this->makeColumn('p2_int', false, false, ColumnType::INTEGER);
-        $this->assertSame('CAST(' . $this->jsonExpr('p2_int') . ' AS signed)', $this->item($integer)->getSortWrapTableColumn());
+        $this->assertSame('CAST(' . $this->jsonExpr('p2_int') . ' AS ' . $this->intCast() . ')', $this->item($integer)->getSortWrapTableColumn());
         $this->assertSame(0, $text->alterCount + $integer->alterCount);
 
         $indexed = $this->makeColumn('p2_int_idx', true, false, ColumnType::INTEGER);
-        $this->assertSame("CAST(`{$this->table()}`.`column_{$indexed->suuid}` AS signed)", $this->item($indexed)->getSortWrapTableColumn());
+        $this->assertSame('CAST(' . $this->col("column_{$indexed->suuid}") . ' AS ' . $this->intCast() . ')', $this->item($indexed)->getSortWrapTableColumn());
         $this->assertSame(1, $indexed->alterCount, 'the cast column of an indexed column keeps the auto-DDL of index()');
     }
 
     public function testCastColumnWithExplicitNameIsUnchanged(): void
     {
         $integer = $this->makeColumn('p2_int2', false, false, ColumnType::INTEGER);
-        $this->assertSame("CAST(`{$this->table()}`.`parent_id` AS signed)", $this->item($integer)->getCastWrapTableColumn('parent_id'));
+        $this->assertSame('CAST(' . $this->col('parent_id') . ' AS ' . $this->intCast() . ')', $this->item($integer)->getCastWrapTableColumn('parent_id'));
         $this->assertSame(0, $integer->alterCount);
     }
 
     public function testSystemItemCastColumnUsesItsOwnIndexName(): void
     {
         $item = SystemItem::getItem(CustomTable::getEloquent(SystemTableName::USER), 'id', null);
-        $this->assertSame("`{$this->table()}`.`id`", $item->getSortWrapTableColumn());
+        $this->assertSame($this->col('id'), $item->getSortWrapTableColumn());
     }
 
     // ---------------------------------------------------------------- view filters
@@ -156,7 +176,7 @@ class CustomItemQueryPurposeTest extends UnitTestBase
         $column = $this->makeColumn('p2_num', false, false, ColumnType::INTEGER);
         [$where, $bindings] = $this->filterSql(FilterOption::NUMBER_GT, $this->item($column), 5);
 
-        $this->assertSame('CAST(' . $this->jsonExpr('p2_num') . ' AS signed) > ?', $where);
+        $this->assertSame('CAST(' . $this->jsonExpr('p2_num') . ' AS ' . $this->intCast() . ') > ?', $where);
         $this->assertSame([5], $bindings);
         $this->assertSame(0, $column->alterCount);
     }
@@ -188,7 +208,7 @@ class CustomItemQueryPurposeTest extends UnitTestBase
     {
         $column = $this->makeColumn('p2_null_idx', true);
         $item = $this->item($column);
-        $c = "`{$this->table()}`.`column_{$column->suuid}`";
+        $c = $this->col("column_{$column->suuid}");
 
         $this->assertSame(["{$c} is null", []], $this->filterSql(FilterOption::NULL, $item));
         $this->assertSame(1, $column->alterCount, 'the empty filter keeps the auto-DDL of getTableColumn()');

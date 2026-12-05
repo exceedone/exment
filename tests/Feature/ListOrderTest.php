@@ -7,6 +7,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\ListOrder;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\DriverSql;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 class ListOrderTest extends FeatureTestBase
 {
     use DatabaseTransactions;
+    use DriverSql;
 
     protected function setUp(): void
     {
@@ -94,13 +96,13 @@ class ListOrderTest extends FeatureTestBase
         $db = getDBTableName($table);
         $sqls = [];
         DB::listen(function ($query) use (&$sqls, $db) {
-            if (str_contains($query->sql, $db) && str_contains($query->sql, 'limit')) {
+            if (str_contains($query->sql, $db) && str_contains($query->sql, static::sqlServer() ? ' top ' : 'limit')) {
                 $sqls[] = $query->sql;
             }
         });
         $this->get(admin_url('data/' . $table->table_name) . '?' . http_build_query(['_sort' => ['column' => 'created_at', 'type' => -1]]), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
         $this->assertNotEmpty($sqls);
-        $sql = str_replace('`', '', $sqls[0]);
+        $sql = str_replace(['`', '[', ']'], '', $sqls[0]);
         // the id in the direction of the sort: MySQL can then read an index of the column backwards
         $this->assertStringContainsString('order by created_at desc, ' . $db . '.id desc', $sql);
         $this->assertStringNotContainsString($db . '.id asc', $sql);
@@ -109,7 +111,7 @@ class ListOrderTest extends FeatureTestBase
         $sqls = [];
         $this->get(admin_url('data/' . $table->table_name) . '?' . http_build_query(['_sort' => ['column' => 'created_at', 'type' => 1]]), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
         $this->assertNotEmpty($sqls);
-        $this->assertStringContainsString('order by created_at asc, ' . $db . '.id asc', str_replace('`', '', $sqls[0]));
+        $this->assertStringContainsString('order by created_at asc, ' . $db . '.id asc', str_replace(['`', '[', ']'], '', $sqls[0]));
     }
 
     public function testTheSettingIsOnThePageOfTheSystem(): void
@@ -126,14 +128,14 @@ class ListOrderTest extends FeatureTestBase
         $db = getDBTableName($this->table());
         $sqls = [];
         DB::listen(function ($query) use (&$sqls, $db) {
-            if (str_contains($query->sql, $db) && str_contains($query->sql, 'limit')) {
+            if (str_contains($query->sql, $db) && str_contains($query->sql, static::sqlServer() ? ' top ' : 'limit')) {
                 $sqls[] = $query->sql;
             }
         });
         System::clearRequestSession();
         $this->get($url, ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
         $this->assertNotEmpty($sqls);
-        return str_replace('`', '', $sqls[0]);
+        return str_replace(['`', '[', ']'], '', $sqls[0]);
     }
 
     /** An indexed column of the table (its sorts go through orderByRaw). */

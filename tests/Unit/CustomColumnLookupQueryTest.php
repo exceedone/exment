@@ -10,6 +10,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\DriverSql;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ use Illuminate\Http\Request;
 class CustomColumnLookupQueryTest extends UnitTestBase
 {
     use DatabaseTransactions;
+    use DriverSql;
 
     protected function setUp(): void
     {
@@ -68,7 +70,7 @@ class CustomColumnLookupQueryTest extends UnitTestBase
         }
         $result = [];
         foreach ($log as $q) {
-            if (strpos($q['query'], "from `{$dbTable}`") !== false) {
+            if (strpos($q['query'], static::quoted("from `{$dbTable}`")) !== false) {
                 $result[] = [$q['query'], $q['bindings']];
             }
         }
@@ -77,7 +79,24 @@ class CustomColumnLookupQueryTest extends UnitTestBase
 
     protected function jsonEq(string $name): string
     {
-        return "json_unquote(json_extract(`value`, '$.\"{$name}\"')) = ?";
+        return static::jsonText(static::q('value'), $name) . ' = ?';
+    }
+
+    /**
+     * A lookup of one row: `select cols from t where ... limit 1` on MySQL, `select top 1 cols from t where ...` on SQL Server.
+     *
+     * @param string $columns the columns, quoted
+     * @param string $where the condition on the column, quoted
+     */
+    protected function lookupSql(string $columns, string $db, string $where): string
+    {
+        return $this->lookupStart($columns, $db, $where) . ' and ' . static::q("{$db}.deleted_at") . (static::sqlServer() ? ' is null' : ' is null limit 1');
+    }
+
+    /** the lookup up to and including its condition */
+    protected function lookupStart(string $columns, string $db, string $where): string
+    {
+        return 'select ' . (static::sqlServer() ? 'top 1 ' : '') . "{$columns} from " . static::q($db) . " where {$where}";
     }
 
     // ---------------------------------------------------------------- CustomTable::findValue
@@ -93,7 +112,7 @@ class CustomColumnLookupQueryTest extends UnitTestBase
         });
 
         $this->assertSame([[
-            "select * from `{$db}` where {$this->jsonEq('p3_plain')} and `{$db}`.`deleted_at` is null limit 1",
+            $this->lookupSql('*', $db, $this->jsonEq('p3_plain')),
             ['no such value'],
         ]], $queries);
         $this->assertSame(0, $column->alterCount);
@@ -114,7 +133,7 @@ class CustomColumnLookupQueryTest extends UnitTestBase
 
         $this->assertSame($expected->id, $found->id);
         $this->assertSame([[
-            "select * from `{$db}` where `column_{$userCode->suuid}` = ? and `{$db}`.`deleted_at` is null limit 1",
+            $this->lookupSql('*', $db, static::q("column_{$userCode->suuid}") . ' = ?'),
             [$code],
         ]], $queries);
     }
@@ -130,7 +149,7 @@ class CustomColumnLookupQueryTest extends UnitTestBase
             $table->findValue($column, 'x');
             $this->fail('the index column does not exist (alterColumn is a counter), so the query must fail');
         } catch (QueryException $ex) {
-            $this->assertSame("select * from `{$db}` where `column_{$column->suuid}` = ? and `{$db}`.`deleted_at` is null limit 1", $ex->getSql());
+            $this->assertSame($this->lookupSql('*', $db, static::q("column_{$column->suuid}") . ' = ?'), $ex->getSql());
             $this->assertSame(['x'], $ex->getBindings());
         }
         $this->assertSame(1, $column->alterCount, 'findValue() keeps the auto-DDL of getQueryKey()');
@@ -173,7 +192,7 @@ class CustomColumnLookupQueryTest extends UnitTestBase
         $first = $target->getValueModel()->query()->withoutGlobalScopes()->where('value->text', $text)->orderBy('id')->first();
         $this->assertSame($first->id, $result['value']);
         $this->assertSame([[
-            "select `id` from `{$db}` where {$this->jsonEq('text')} and `{$db}`.`deleted_at` is null limit 1",
+            $this->lookupSql(static::q('id'), $db, $this->jsonEq('text')),
             [$text],
         ]], $queries);
     }
@@ -190,7 +209,7 @@ class CustomColumnLookupQueryTest extends UnitTestBase
 
         $this->assertTrue($result['result']);
         $this->assertSame([[
-            "select `id` from `{$db}` where `column_{$index->suuid}` = ? and `{$db}`.`deleted_at` is null limit 1",
+            $this->lookupSql(static::q('id'), $db, static::q("column_{$index->suuid}") . ' = ?'),
             [$label],
         ]], $queries);
 
@@ -223,11 +242,11 @@ class CustomColumnLookupQueryTest extends UnitTestBase
         $this->assertSame(200, $response->getStatusCode(), (string)$response->getContent());
         $this->assertFalse($body['created']);
         $lookups = array_values(array_filter($queries, function ($q) use ($index) {
-            return strpos($q[0], "`column_{$index->suuid}` = ?") !== false;
+            return strpos($q[0], static::quoted("`column_{$index->suuid}` = ?")) !== false;
         }));
         $this->assertCount(1, $lookups, json_encode($queries));
         $this->assertSame([$label], $lookups[0][1]);
-        $this->assertStringStartsWith("select * from `{$db}` where `column_{$index->suuid}` = ?", $lookups[0][0]);
+        $this->assertStringStartsWith($this->lookupStart('*', $db, static::q("column_{$index->suuid}") . ' = ?'), $lookups[0][0]);
         $this->assertSame($row->id, $body['id']);
     }
 
@@ -267,7 +286,7 @@ class CustomColumnLookupQueryTest extends UnitTestBase
         }));
         $this->assertCount(1, $lookups, json_encode($queries));
         $this->assertSame([$label], $lookups[0][1]);
-        $this->assertStringStartsWith("select * from `{$db}` where {$this->jsonEq('index_text')}", $lookups[0][0]);
+        $this->assertStringStartsWith($this->lookupStart('*', $db, $this->jsonEq('index_text')), $lookups[0][0]);
         $this->assertStringNotContainsString("column_{$index->suuid}", $lookups[0][0]);
         $this->assertSame($row->id, $body['id']);
     }

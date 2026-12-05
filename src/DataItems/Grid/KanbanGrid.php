@@ -2597,7 +2597,13 @@ class KanbanGrid extends GridBase
                     continue;
                 }
 
-                $q->orWhere($expr, 'LIKE', $like);
+                if (\DB::connection()->getDriverName() === 'sqlsrv') {
+                    // SQL Server has no default escape character: without ESCAPE the backslashes above are searched for,
+                    // and a keyword with an underscore or a percent sign found nothing
+                    $q->orWhereRaw($grammar->wrap($this->columnKey($custom_column)) . " LIKE ? ESCAPE '\\'", [$like]);
+                } else {
+                    $q->orWhere($expr, 'LIKE', $like);
+                }
                 $applied++;
             }
         });

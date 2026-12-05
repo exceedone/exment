@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\DriverSql;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Database\QueryException;
 
@@ -31,6 +32,7 @@ use Illuminate\Database\QueryException;
 class R1ReadPathQueryTest extends UnitTestBase
 {
     use DatabaseTransactions;
+    use DriverSql;
 
     protected function setUp(): void
     {
@@ -122,17 +124,17 @@ class R1ReadPathQueryTest extends UnitTestBase
     protected function labelSql(string $key): string
     {
         $db = getDBTableName($this->viewAll());
-        return "select `id` from `$db` where $key LIKE ? and `$db`.`deleted_at` is null";
+        return static::quoted("select `id` from `$db` where ") . $key . static::quoted(" LIKE ? and `$db`.`deleted_at` is null");
     }
 
     protected function labelIndexKey(): string
     {
-        return '`column_' . CustomColumn::getEloquent('index_text', $this->viewAll())->suuid . '`';
+        return static::q('column_' . CustomColumn::getEloquent('index_text', $this->viewAll())->suuid);
     }
 
     protected function labelJsonKey(): string
     {
-        return "json_unquote(json_extract(`value`, '$.\"index_text\"'))";
+        return static::jsonText(static::q('value'), 'index_text');
     }
 
     /** @return array<int> ids of view_all whose label matches, as the current user sees them */
@@ -271,7 +273,7 @@ class R1ReadPathQueryTest extends UnitTestBase
         $this->assertTrue($method->invoke($item, $query, $label, 'abc'));
         $this->assertSame(1, $label->alterCount);
         $db = getDBTableName($this->viewAll());
-        $this->assertSame("select * from `$db` where `{$this->idxName($label)}` LIKE ? and `$db`.`deleted_at` is null", $query->toSql());
+        $this->assertSame(static::quoted("select * from `$db` where `{$this->idxName($label)}` LIKE ? and `$db`.`deleted_at` is null"), $query->toSql());
     }
 
     protected function idxName(CustomColumn $column): string
@@ -285,11 +287,11 @@ class R1ReadPathQueryTest extends UnitTestBase
     {
         $now = \Carbon\Carbon::now();
         $parent_id = \DB::table(getDBTableName($this->parentTable()))->insertGetId([
-            'value' => json_encode(['text' => 'p8-parent']), 'created_at' => $now, 'updated_at' => $now,
+            'suuid' => short_uuid(), 'value' => json_encode(['text' => 'p8-parent']), 'created_at' => $now, 'updated_at' => $now,
         ]);
         foreach ($values as $value) {
             \DB::table(getDBTableName($this->childTable()))->insert([
-                'value' => json_encode($value), 'parent_id' => $parent_id, 'parent_type' => $this->parentTable()->table_name,
+                'suuid' => short_uuid(), 'value' => json_encode($value), 'parent_id' => $parent_id, 'parent_type' => $this->parentTable()->table_name,
                 'created_at' => $now, 'updated_at' => $now,
             ]);
         }
@@ -297,11 +299,23 @@ class R1ReadPathQueryTest extends UnitTestBase
         return $this->parentTable()->getValueModel()->query()->find($parent_id);
     }
 
+    /** SQL Server cannot sum the text json_value() gives: the argument is converted to a number there */
     protected function sumSql(string $key): string
     {
         $db = getDBTableName($this->childTable());
-        return "select sum($key) as aggregate from `$db` where `$db`.`parent_type` = ? and `$db`.`parent_id` = ?"
-            . " and `$db`.`parent_id` is not null and `$db`.`deleted_at` is null";
+        $key = static::sqlServer() ? "try_convert(float, $key)" : $key;
+        return static::quoted("select sum($key) as aggregate from `$db` where `$db`.`parent_type` = ? and `$db`.`parent_id` = ?"
+            . " and `$db`.`parent_id` is not null and `$db`.`deleted_at` is null");
+    }
+
+    /** MySQL gives the aggregate as the driver's string; SQL Server as a number: the value is compared there */
+    protected function assertSum(string $expected, $actual): void
+    {
+        if (static::sqlServer()) {
+            $this->assertEquals(floatval($expected), floatval($actual));
+            return;
+        }
+        $this->assertSame($expected, $actual);
     }
 
     protected function childColumn(string $name): CustomColumn
@@ -322,11 +336,11 @@ class R1ReadPathQueryTest extends UnitTestBase
             return $parent->getSum($this->childColumn('integer'));
         }, 'aggregate');
         $this->assertCount(1, $log);
-        $this->assertSame($this->sumSql("json_unquote(json_extract(`value`, '$.\"integer\"'))"), $log[0]['query']);
+        $this->assertSame($this->sumSql(static::jsonText(static::q('value'), 'integer')), $log[0]['query']);
         $this->assertSame([$this->parentTable()->table_name, $parent->id], $log[0]['bindings']);
         // the aggregate comes back as the driver's string
-        $this->assertSame('12', $sum);
-        $this->assertSame('3.75', $parent->getSum($this->childColumn('decimal')));
+        $this->assertSum('12', $sum);
+        $this->assertSum('3.75', $parent->getSum($this->childColumn('decimal')));
     }
 
     public function testSumOfIndexedColumn(): void
@@ -338,15 +352,15 @@ class R1ReadPathQueryTest extends UnitTestBase
         [$sum, $log] = $this->logged(function () use ($parent, $column) {
             return $parent->getSum($column);
         }, 'aggregate');
-        $this->assertSame($this->sumSql('`column_' . $column->suuid . '`'), $log[0]['query']);
-        $this->assertSame('2', $sum);
+        $this->assertSame($this->sumSql(static::q('column_' . $column->suuid)), $log[0]['query']);
+        $this->assertSum('2', $sum);
 
         $this->unindex($this->childTable(), 'multiples_of_3');
         [$json, $log] = $this->logged(function () use ($parent) {
             return $parent->getSum($this->childColumn('multiples_of_3'));
         }, 'aggregate');
-        $this->assertSame($this->sumSql("json_unquote(json_extract(`value`, '$.\"multiples_of_3\"'))"), $log[0]['query']);
-        $this->assertSame('2', $json);
+        $this->assertSame($this->sumSql(static::jsonText(static::q('value'), 'multiples_of_3')), $log[0]['query']);
+        $this->assertSum('2', $json);
     }
 
     public function testSumOfEmptySetIsZero(): void
@@ -361,8 +375,8 @@ class R1ReadPathQueryTest extends UnitTestBase
         $parent = $this->parentWithChildren([['integer' => '4'], ['integer' => '6']]);
         $item = CustomItem::getItem($this->childColumn('integer'))->options(['summary_child' => true]);
         $item->setCustomValue($parent);
-        $this->assertSame('10', $item->value());
-        $this->assertSame('10', $parent->getSum($this->childColumn('integer')));
+        $this->assertSum('10', $item->value());
+        $this->assertSum('10', $parent->getSum($this->childColumn('integer')));
     }
 
     public function testSumForRestrictedUserCoversVisibleChildrenOnly(): void
@@ -402,7 +416,7 @@ class R1ReadPathQueryTest extends UnitTestBase
             $parent->getSum($column);
             $this->fail('expected the missing index column to fail the aggregate');
         } catch (QueryException $ex) {
-            $this->assertSame($this->sumSql('`' . $this->idxName($column) . '`'), $ex->getSql());
+            $this->assertSame($this->sumSql(static::q($this->idxName($column))), $ex->getSql());
         }
         $this->assertSame(1, $column->alterCount);
     }

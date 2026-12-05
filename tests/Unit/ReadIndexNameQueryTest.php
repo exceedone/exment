@@ -17,6 +17,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Dashboard\ColumnOptions;
 use Exceedone\Exment\Services\Dashboard\FilterValue;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\DriverSql;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,6 +38,7 @@ use Symfony\Component\HttpFoundation\Response;
 class ReadIndexNameQueryTest extends UnitTestBase
 {
     use DatabaseTransactions;
+    use DriverSql;
 
     protected function setUp(): void
     {
@@ -141,14 +143,14 @@ class ReadIndexNameQueryTest extends UnitTestBase
         $this->assertNotNull($value);
 
         [$queries] = CustomItem::getItem($column)->getSearchQueries('=', $value, 7, null);
-        $this->assertSame("select `id` from `$db` where `$index` = ? and `$db`.`deleted_at` is null limit 7", $queries->toSql());
+        $this->assertSame(static::sqlServer() ? "select top 7 [id] from [$db] where [$index] = ? and [$db].[deleted_at] is null" : "select `id` from `$db` where `$index` = ? and `$db`.`deleted_at` is null limit 7", $queries->toSql());
         $this->assertSame([$value], $queries->getBindings());
         $expected = \DB::table($db)->whereNull('deleted_at')->where($index, $value)->orderBy('id')->limit(7)->pluck('id');
         $this->assertSame($this->ids($expected), $this->ids($queries->get()));
 
         // a list: whereIn on the same column
         [$queries] = CustomItem::getItem($column)->getSearchQueries('=', [$value, 'p14 none'], 7, null);
-        $this->assertSame("select `id` from `$db` where `$index` in (?, ?) and `$db`.`deleted_at` is null limit 7", $queries->toSql());
+        $this->assertSame(static::sqlServer() ? "select top 7 [id] from [$db] where [$index] in (?, ?) and [$db].[deleted_at] is null" : "select `id` from `$db` where `$index` in (?, ?) and `$db`.`deleted_at` is null limit 7", $queries->toSql());
         $this->assertSame([$value, 'p14 none'], $queries->getBindings());
     }
 
@@ -162,14 +164,14 @@ class ReadIndexNameQueryTest extends UnitTestBase
         $missing = $this->counting(null, $table);
         [$queries] = CustomItem::getItem($missing)->getSearchQueries('like', '%x%', 5, null);
         $this->assertSame(1, $missing->alterCount);
-        $this->assertStringContainsString('where `column_p14missing000000000` like ?', $queries->toSql());
+        $this->assertStringContainsString(static::quoted('where `column_p14missing000000000` like ?'), $queries->toSql());
 
         // no index_enabled gate: an unindexed column is still searched by its index-column name
         $textarea = CustomColumn::getEloquent('textarea', $table);
         $this->assertFalse((bool)$textarea->index_enabled);
         $unindexed = $this->counting($textarea);
         [$queries] = CustomItem::getItem($unindexed)->getSearchQueries('like', '%x%', 5, null);
-        $this->assertStringContainsString('where `column_' . $textarea->suuid . '` like ?', $queries->toSql());
+        $this->assertStringContainsString(static::quoted('where `column_' . $textarea->suuid . '` like ?'), $queries->toSql());
     }
 
     public function testSearchOrWhereNamesTheIndexColumnOncePerCall(): void
@@ -183,7 +185,7 @@ class ReadIndexNameQueryTest extends UnitTestBase
         $item = CustomItem::getItem($column);
         $item->setSearchOrWhere($query, 'like', '%a%', null);
         $item->setSearchOrWhere($query, '=', ['b', 'c'], null);
-        $this->assertSame("select * from `$db` where (`$index` like ? or `$index` in (?, ?)) and `$db`.`deleted_at` is null", $query->toSql());
+        $this->assertSame(static::quoted("select * from `$db` where (`$index` like ? or `$index` in (?, ?)) and `$db`.`deleted_at` is null"), $query->toSql());
         $this->assertSame(['%a%', 'b', 'c'], $query->getBindings());
         $this->assertSame(0, $column->alterCount);
 
@@ -191,7 +193,7 @@ class ReadIndexNameQueryTest extends UnitTestBase
         $value = \DB::table($db)->whereNull('deleted_at')->whereNotNull($index)->orderBy('id')->value($index);
         $query = $table->getValueModel()->query();
         $table->getValueModel()->setSearchQueryOrWhere($query, $value, ['searchColumns' => collect([CustomColumn::getEloquent('text', $table)]), 'isLike' => false]);
-        $this->assertStringContainsString("(`$index` = ?)", $query->toSql());
+        $this->assertStringContainsString(static::quoted("(`$index` = ?)"), $query->toSql());
         $expected = \DB::table($db)->whereNull('deleted_at')->where($index, $value)->pluck('id');
         $this->assertSame($this->ids($expected), $this->ids($query->get()));
 
@@ -217,12 +219,14 @@ class ReadIndexNameQueryTest extends UnitTestBase
             return $controller->dataQueryColumn($request, $table->table_name);
         });
         $this->assertNotInstanceOf(Response::class, $response);
-        $select = $this->matching($log, "`$index` <> ?");
+        $select = $this->matching($log, static::quoted("`$index` <> ?"));
         $this->assertNotEmpty($select, 'filter on the index column');
-        $main = $this->matching($log, "order by `$index` desc, `id` asc limit 5 offset 0) s on");
+        $main = $this->matching($log, static::sqlServer() ? "order by [$index] desc, [id] asc) s on" : "order by `$index` desc, `id` asc limit 5 offset 0) s on");
         $this->assertCount(1, $main);
         // paginate(): the page's ids in a derived table (value inlined by the pager), then the rows
-        $this->assertSame("select * from `$db` inner join (select `$db`.`id` as `sid` from `$db` where (`$index` <> 'index_002_001') and `$db`.`deleted_at` is null order by `$index` desc, `id` asc limit 5 offset 0) s on $db.id in (s.sid) where (`$index` <> ?) and `$db`.`deleted_at` is null order by `$index` desc, `id` asc", $main[0]['query']);
+        $this->assertSame(static::sqlServer()
+            ? "select * from [$db] inner join (select top 5 [$db].[id] as [sid] from [$db] where ([$index] <> 'index_002_001') and [$db].[deleted_at] is null order by [$index] desc, [id] asc) s on $db.id in (s.sid) where ([$index] <> ?) and [$db].[deleted_at] is null order by [$index] desc, [id] asc"
+            : "select * from `$db` inner join (select `$db`.`id` as `sid` from `$db` where (`$index` <> 'index_002_001') and `$db`.`deleted_at` is null order by `$index` desc, `id` asc limit 5 offset 0) s on $db.id in (s.sid) where (`$index` <> ?) and `$db`.`deleted_at` is null order by `$index` desc, `id` asc", $main[0]['query']);
         $this->assertSame(['index_002_001'], $main[0]['bindings']);
         $expected = \DB::table($db)->whereNull('deleted_at')->where($index, '<>', 'index_002_001')->orderBy($index, 'desc')->orderBy('id')->limit(5)->pluck('id');
         $this->assertSame($expected->map(function ($v) {
@@ -275,9 +279,9 @@ class ReadIndexNameQueryTest extends UnitTestBase
         });
         $tasks = json_decode($tasks, true);
         $this->assertIsArray($tasks);
-        $start = $this->matching($log, "`$db`.`$index` >= ? and `$db`.`$index` < ?");
+        $start = $this->matching($log, static::quoted("`$db`.`$index` >= ? and `$db`.`$index` < ?"));
         $this->assertNotEmpty($start, 'start date filter on the index column');
-        $this->assertNotEmpty($this->matching($log, "`$db`.`$index` <= ? and `$db`.`$index` >= ?"), 'start-end filter on the index column');
+        $this->assertNotEmpty($this->matching($log, static::quoted("`$db`.`$index` <= ? and `$db`.`$index` >= ?")), 'start-end filter on the index column');
         $task = collect($tasks)->first(function ($task) use ($value) {
             return $task['id'] == $value->id;
         });
@@ -298,7 +302,7 @@ class ReadIndexNameQueryTest extends UnitTestBase
         [$json, $log] = $this->logged(function () use ($table, $request) {
             return (new ApiDataController($table, $request))->columnData($request, $table->table_name, 'index_text');
         });
-        $search = $this->matching($log, "(select `id` from `$db` where `$index` LIKE ? and `$db`.`deleted_at` is null limit 5)");
+        $search = $this->matching($log, static::sqlServer() ? "(select top 5 [id] from [$db] where [$index] LIKE ? and [$db].[deleted_at] is null)" : "(select `id` from `$db` where `$index` LIKE ? and `$db`.`deleted_at` is null limit 5)");
         $this->assertCount(1, $search, json_encode(array_column($log, 'query')));
         $this->assertSame(['index_002%'], $search[0]['bindings'], 'forward match');
         // searchValue() keeps maxCount (5) rows in no fixed order: the values come from matching rows
@@ -334,6 +338,13 @@ class ReadIndexNameQueryTest extends UnitTestBase
         });
         $this->assertSame(array_values(array_slice($codes, 1)), $live);
         $this->assertSame(0, $column->alterCount);
+        if (static::sqlServer()) {
+            // one statement, a (select top 1 1 ...) per value: the equality on the index column answers it
+            $probe = $this->matching($log, 'select top 1 (select top 1 1 from');
+            $this->assertCount(1, $probe);
+            $this->assertStringContainsString("from [$db] where [$index] = ? and [deleted_at] is null", $probe[0]['query']);
+            return;
+        }
         $probe = $this->matching($log, 'USE INDEX');
         $this->assertCount(1, $probe);
         $this->assertStringContainsString("from `$db` USE INDEX (`index_$index`) where `$index` = ? and `deleted_at` is null limit 1", $probe[0]['query']);
@@ -349,7 +360,7 @@ class ReadIndexNameQueryTest extends UnitTestBase
         $query = $table->getValueModel()->query();
         FilterValue::apply($query, $column, ['in' => ['a']]);
         FilterValue::apply($query, $column, ['in' => ['b', 'c']]);
-        $this->assertSame("select * from `$db` where `$db`.`$index` = ? and `$db`.`$index` in (?, ?) and `$db`.`deleted_at` is null", $query->toSql());
+        $this->assertSame(static::quoted("select * from `$db` where `$db`.`$index` = ? and `$db`.`$index` in (?, ?) and `$db`.`deleted_at` is null"), $query->toSql());
         $this->assertSame(['a', 'b', 'c'], $query->getBindings());
         $this->assertSame(0, $column->alterCount);
     }

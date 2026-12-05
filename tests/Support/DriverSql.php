@@ -27,6 +27,21 @@ trait DriverSql
         return \DB::getQueryGrammar()->wrap($identifier);
     }
 
+    /**
+     * A text written with MySQL identifier quotes (`name`), with the quotes of the driver's grammar.
+     * Only the quoting changes: where the dialects differ in structure (limit / top, JSON accessors, casts) the
+     * test states each text itself.
+     */
+    protected static function quoted(string $mysqlText): string
+    {
+        if (!static::sqlServer()) {
+            return $mysqlText;
+        }
+        return (string)preg_replace_callback('/`([^`]+)`/', function ($m) {
+            return static::q($m[1]);
+        }, $mysqlText);
+    }
+
     /** The text value of a JSON key of a (already quoted) column, as the engine reads it for comparison. */
     protected static function jsonText(string $quotedColumn, string $key): string
     {

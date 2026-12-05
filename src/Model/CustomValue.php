@@ -1992,8 +1992,12 @@ abstract class CustomValue extends ModelBase
         if (!isset($name)) {
             return 0;
         }
-        return $this->getChildrenValues($custom_column, true)
-            ->sum($name);
+        $query = $this->getChildrenValues($custom_column, true);
+        if (\DB::connection()->getDriverName() === 'sqlsrv') {
+            // json_value() is text, and SQL Server cannot sum text (a column without the index setting reads the JSON)
+            return $query->sum(\DB::raw('try_convert(float, ' . \DB::connection()->getQueryGrammar()->wrap($name) . ')'));
+        }
+        return $query->sum($name);
     }
 
     /**
