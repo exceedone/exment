@@ -153,6 +153,29 @@ class MailQueuePageTest extends FeatureTestBase
         $this->assertTrue(Features::hidesSystemMenu('mail_queue'));
     }
 
+    public function testAFailedMailIsRecordedWhenItCannotBeEncrypted(): void
+    {
+        config(['queue.default' => 'database', 'queue.connections.database.driver' => 'database']);
+        Queue::fake();
+        // the service of the keys of the columns not reached: the mail cannot be encrypted (ISS00152)
+        $before = [config('exment.data_key_provider'), config('exment.data_encryption_keys')];
+        config(['exment.data_key_provider' => 'somewhere']);
+        \Exceedone\Exment\Services\Encryption\DataKeys::reset();
+        try {
+            $subject = 'mq no key ' . uniqid();
+            $log = $this->failMail($subject);
+            $content = $this->contentOf($log->id);
+            // the record is kept all the same, without the mail
+            $this->assertNotNull($content);
+            $this->assertNull($content->content);
+            $this->assertSame(FailedMails::REASON_NO_KEY, $content->reason);
+            $this->assertSame(FailedMails::REASON_NO_KEY, FailedMails::unavailable($content));
+        } finally {
+            config(['exment.data_key_provider' => $before[0], 'exment.data_encryption_keys' => $before[1]]);
+            \Exceedone\Exment\Services\Encryption\DataKeys::reset();
+        }
+    }
+
     public function testAFailedMailIsKeptEncrypted(): void
     {
         config(['queue.default' => 'database', 'queue.connections.database.driver' => 'database']);

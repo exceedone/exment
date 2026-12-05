@@ -265,6 +265,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | File stream max bytes
+    |--------------------------------------------------------------------------
+    |
+    | A file of a cloud storage asked with ?stream=1 (a page that reads it with JavaScript, e.g.
+    | the preview of an attachment) is sent through the server up to this size, because the
+    | storage does not let the page read it (CORS). A larger one is sent from the storage.
+    | 0: never.
+    |
+    */
+    'file_stream_max_bytes' => env('EXMENT_FILE_STREAM_MAX_BYTES', 20 * 1024 * 1024),
+
+    /*
+    |--------------------------------------------------------------------------
     | password rule
     |--------------------------------------------------------------------------
     |
@@ -373,7 +386,7 @@ return [
     |
     */
     'show_default_login_provider' => env('EXMENT_SHOW_DEFAULT_LOGIN_PROVIDER', true),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Disabled custom login
@@ -383,7 +396,7 @@ return [
     |
     */
     'custom_login_disabled' => env('EXMENT_CUSTOM_LOGIN_DISABLED', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | exment use 2 factor
@@ -415,7 +428,7 @@ return [
     |
     */
     'login_providers' => env('EXMENT_LOGIN_PROVIDERS', []),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Disable login header logo
@@ -423,7 +436,7 @@ return [
     |
     */
     'disable_login_header_logo' => env('EXMENT_DISABLE_LOGIN_HEADER_LOGO', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Revision Count Default
@@ -433,7 +446,7 @@ return [
     |
     */
     'revision_count_default' => env('EXMENT_REVISION_COUNT', 100),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Backup info
@@ -588,7 +601,7 @@ return [
     |
     */
     'search_list_link_filter' => env('EXMENT_SEARCH_LIST_LINK_FILTER', true),
-  
+
     /*
     |--------------------------------------------------------------------------
     | Filter Search Full
@@ -599,7 +612,7 @@ return [
     |
     */
     'filter_search_full' => env('EXMENT_FILTER_SEARCH_FULL', false),
-  
+
     /*
     |--------------------------------------------------------------------------
     | Keyword Search Count
@@ -660,7 +673,7 @@ return [
     |
     */
     'custom_value_filter_ajax' => env('EXMENT_CUSTOM_VALUE_FILTER_AJAX', true),
-  
+
     /*
     |--------------------------------------------------------------------------
     | search document
@@ -670,7 +683,7 @@ return [
     |
     */
     'search_document' => env('EXMENT_SEARCH_DOCUMENT', false),
-  
+
     /*
     |--------------------------------------------------------------------------
     | Mail Setting From env file
@@ -699,6 +712,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The access by country (ISS00103)
+    |--------------------------------------------------------------------------
+    |
+    | disabled: true turns the access by country off whatever the settings say (the way back when
+    | the administrators shut themselves out; or php artisan exment:country-filter --disable).
+    | data_path: where the data of the countries is kept (a SaaS: one place for all its sites).
+    | auto_update: false when the data is taken elsewhere (a SaaS: once, on the host).
+    |
+    */
+    'country_filter' => [
+        'disabled' => env('EXMENT_COUNTRY_FILTER_DISABLED', false),
+        'data_path' => env('EXMENT_GEOIP_DATA_PATH'),
+        'auto_update' => env('EXMENT_GEOIP_AUTO_UPDATE', true),
+        // the .htaccess the lines are written in (stage 2): public/.htaccess when empty
+        'htaccess_path' => env('EXMENT_COUNTRY_FILTER_HTACCESS_PATH'),
+        // the blocks written in .htaccess at most (Apache reads it at every request); more: Laravel alone
+        'htaccess_max' => env('EXMENT_COUNTRY_FILTER_HTACCESS_MAX', 5000),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | features locked
     |--------------------------------------------------------------------------
     |
@@ -708,6 +742,21 @@ return [
     |
     */
     'features_locked' => env('EXMENT_FEATURES_LOCKED', ''),
+
+    /*
+    |--------------------------------------------------------------------------
+    | The scheduled jobs shifted per site
+    |--------------------------------------------------------------------------
+    |
+    | For a server with many sites (a SaaS): the jobs of Exment at a time of the day or of the hour
+    | start 0 to schedule_spread_minutes minutes later, the same for a site every time (from
+    | schedule_spread_seed, else APP_URL), so that the sites do not all start at once. 0: not shifted.
+    | A daily job set near midnight may so start after midnight, on the next date (a job that reads
+    | "today" then reads the next day); a monthly or weekly one is not moved past midnight.
+    |
+    */
+    'schedule_spread_minutes' => env('EXMENT_SCHEDULE_SPREAD_MINUTES', 0),
+    'schedule_spread_seed' => env('EXMENT_SCHEDULE_SPREAD_SEED'),
 
     /*
     |--------------------------------------------------------------------------
@@ -907,7 +956,7 @@ return [
     |
     */
     'file_drag_drop_disabled' => env('EXMENT_FILE_DRAG_DROP_DISABLED', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Custom Value Show Hide hidefield
@@ -998,6 +1047,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Site theme (ISS03011)
+    |--------------------------------------------------------------------------
+    |
+    | With the feature "site_theme", the theme of the screens of the site. Not set (default): the
+    | theme chosen on Appearance decides ("standard", the look of Exment as it is, at first). Set:
+    | the server decides, and Appearance shows it read-only. A theme is a plugin of the type "theme", or a folder of
+    | site_theme_paths (name => folder with theme.json, views/ and assets/).
+    |
+    */
+    'site_theme' => env('EXMENT_SITE_THEME'),
+    'site_theme_paths' => [],
+
+    /*
+    |--------------------------------------------------------------------------
     | Disabled ip filter
     |--------------------------------------------------------------------------
     |
@@ -1005,7 +1068,7 @@ return [
     |
     */
     'ip_filter_disabled' => env('EXMENT_DISABLE_IP_FILTER', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Impoer row max count
@@ -1015,7 +1078,7 @@ return [
     |
     */
     'import_max_row_count' => env('EXMENT_IMPORT_MAX_ROW_COUNT', 5000),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Disabled import & export csv
@@ -1117,7 +1180,7 @@ return [
     */
     'system_update_display_disabled' => env('EXMENT_SYSTEM_UPDATE_DISPLAY_DISABLED', false),
 
-    
+
     /*
     |--------------------------------------------------------------------------
     | Textarea html space to tag
@@ -1127,7 +1190,7 @@ return [
     |
     */
     'textarea_space_tag' => env('EXMENT_TEXTAREA_SPACE_TAG', true),
-    
+
     /*
     |--------------------------------------------------------------------------
     | API default get data count
@@ -1138,7 +1201,7 @@ return [
     |
     */
     'api_default_data_count' => env('EXMENT_API_DEFAULT_DATA_COUNT', env('API_DEFAULT_DATA_COUNT', 20)),
-    
+
     /*
     |--------------------------------------------------------------------------
     | API max get data count
@@ -1148,7 +1211,7 @@ return [
     |
     */
     'api_max_data_count' => env('EXMENT_API_MAX_DATA_COUNT', 100),
-    
+
     /*
     |--------------------------------------------------------------------------
     | API max create count
@@ -1158,7 +1221,7 @@ return [
     |
     */
     'api_max_create_count' => env('EXMENT_API_MAX_CREATE_COUNT', 100),
-    
+
     /*
     |--------------------------------------------------------------------------
     | API max delete count
@@ -1168,7 +1231,7 @@ return [
     |
     */
     'api_max_delete_count' => env('EXMENT_API_MAX_DELETE_COUNT', 100),
-    
+
     /*
     |--------------------------------------------------------------------------
     | API append label
@@ -1178,7 +1241,7 @@ return [
     |
     */
     'api_append_label' => env('EXMENT_API_APPEND_LABEL', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Custom Column Index Enabled count
@@ -1188,7 +1251,7 @@ return [
     |
     */
     'column_index_enabled_count' => env('EXMENT_COLUMN_INDEX_ENABLED_COUNT', 20),
-    
+
     /*
     |--------------------------------------------------------------------------
     | 7-zip path(for Windows)
@@ -1288,7 +1351,7 @@ return [
     |
     */
     'datalist_view_button_disabled_user' => env('EXMENT_VIEW_BUTTON_DISABLED_USER', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | html allowed tags(for HTML Purifier)
@@ -1318,7 +1381,7 @@ return [
     |
     */
     'css_allowed_properties' => env('EXMENT_CSS_ALLOWED_PROPERTIES', null),
-    
+
     /*
     |--------------------------------------------------------------------------
     | html allowed tags(for TinyMCE)
@@ -1423,7 +1486,7 @@ return [
     'disable_show_field_viewonly' => env('EXMENT_DISABLE_SHOW_FIELD_VIEWONLY', false),
 
 
-  
+
     /*
     |--------------------------------------------------------------------------
     | Reverse Proxy IPs
@@ -1433,7 +1496,7 @@ return [
     | *This config doesn't want to copy backup restore, so set key is ADMIN_, not EXMENT_.*
     */
     'trust_proxy_ips' => env('ADMIN_TRUST_PROXY_IPS', null),
-  
+
     /*
     |--------------------------------------------------------------------------
     | Reverse Proxy headers
@@ -1466,6 +1529,17 @@ return [
     | SSO (shorter: Exment does not hear when the IdP stops the user), and the keys a user has at once.
     */
     'api_key_max_days' => env('EXMENT_API_KEY_MAX_DAYS', 365),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Guests: how many at most (a plan of the SaaS)
+    |--------------------------------------------------------------------------
+    |
+    | The guests are not counted as users. At most as many guests as users by default, or the
+    | number the administrators set; never more than this (null: no plan).
+    |
+    */
+    'guest_max' => env('EXMENT_GUEST_MAX', null),
     'api_key_max_days_sso' => env('EXMENT_API_KEY_MAX_DAYS_SSO', 30),
     'api_key_max_per_user' => env('EXMENT_API_KEY_MAX_PER_USER', 10),
 
@@ -1479,6 +1553,17 @@ return [
     | (cache:clear, a deploy), so the count is then about, not exact.
     */
     'api_key_touch_seconds' => env('EXMENT_API_KEY_TOUCH_SECONDS', 0),
+
+    /*
+    |--------------------------------------------------------------------------
+    | The features of the AI
+    |--------------------------------------------------------------------------
+    |
+    | ai_enable: false hides the features of the category "ai" (MCP, the log of MCP) on Feature
+    | management and keeps them off (what was set is kept). On by default: an Exment site has
+    | them as before. A SaaS can set EXMENT_AI_ENABLE=false for tenants without the AI.
+    */
+    'ai_enable' => env('EXMENT_AI_ENABLE', true),
 
     /*
     |--------------------------------------------------------------------------
@@ -1522,7 +1607,7 @@ return [
     */
     'form_column_option_group' => env('EXMENT_FORM_COLUMN_OPTION_GROUP', false),
 
-    
+
     /*
     |--------------------------------------------------------------------------
     | Workflow show id
@@ -1555,7 +1640,7 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | class type of default show page 
+    | class type of default show page
     |--------------------------------------------------------------------------
     |
     | set class for container of default show page.
@@ -1724,14 +1809,20 @@ return [
     |
     */
     'allow_delete_attachment' => env('EXMENT_ALLOW_DELETE_ATTACHMENT', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | API rate limit per minute
     |--------------------------------------------------------------------------
-    |
+    | api_max_rate_limit: the requests (points) per minute of the API. When it is set here
+    |   (.env), it is used and the system setting is not (sites set up before keep theirs).
+    |   Empty: the system setting "API rate limit (per minute)", else 60 (ApiRateRaises::base).
+    | api_max_rate_limit_setting: whether system administrators may change it on the page of
+    |   the system settings. A SaaS turns it off (a raise of one tenant reaches the shared
+    |   server); api_max_rate_limit_ceiling below also caps the value of the page.
     */
-    'api_max_rate_limit' => env('EXMENT_API_MAX_RATE_LIMIT', 60),
+    'api_max_rate_limit' => env('EXMENT_API_MAX_RATE_LIMIT'),
+    'api_max_rate_limit_setting' => env('EXMENT_API_MAX_RATE_LIMIT_SETTING', true),
 
     /*
     |--------------------------------------------------------------------------
@@ -1760,6 +1851,16 @@ return [
     |   the points counted beside, and a client over the limit in points is logged.
     */
     'api_rate_cost' => env('EXMENT_API_RATE_COST', false),
+
+    /*
+    | The keys APP_KEY had before (ISS00152): still read while the values move to the new one
+    | (exment:app-key). "base64:...,base64:..." Set in app.previous_keys when the config of the
+    | application has none (the config/app.php of an Exment site before Laravel 11 has no such line).
+    */
+    'app_previous_keys' => env('APP_PREVIOUS_KEYS', ''),
+    // a backup the server took itself (a snapshot of the database: a SaaS), confirmed at this time
+    // ("2026-12-01 10:00"): exment:app-key migrate goes on without a backup of Exment for 7 days
+    'app_key_external_backup_confirmed_at' => env('EXMENT_APPKEY_EXTERNAL_BACKUP_CONFIRMED_AT', ''),
 
     /*
     |--------------------------------------------------------------------------
@@ -1807,6 +1908,36 @@ return [
     'data_key_vault_secret_id' => env('DATA_KEY_VAULT_SECRET_ID', ''),
     'data_key_cache_seconds' => env('EXMENT_DATA_KEY_CACHE_SECONDS', 300),
 
+    /*
+    |--------------------------------------------------------------------------
+    | The secrets of the server from a service (ISS00152)
+    |--------------------------------------------------------------------------
+    |
+    | provider: env (the default: .env), aws_secrets_manager (one secret, a JSON object
+    | {"DB_PASSWORD": "...", "MAIL_PASSWORD": "..."}; the role of the server), vault (a KV version 2
+    | secret). Read when Exment starts; each name found sets its settings (Encryption\ServerSecrets
+    | ::map: DB_PASSWORD, MAIL_PASSWORD, REDIS_PASSWORD, DATA_ENCRYPTION_KEYS, EXMENT_LOG_INTEGRITY_KEYS,
+    | AWS_SECRET_ACCESS_KEY; more with EXMENT_SECRETS_MAP="NAME:config.key,..." in .env, or map:
+    | ['NAME' => ['config.key']]). Not reached: as .env says.
+    | The token of Vault is SECRETS_VAULT_TOKEN (not EXMENT_: a backup does not keep it).
+    |
+    */
+    'secrets' => [
+        'provider' => env('EXMENT_SECRETS_PROVIDER', 'env'),
+        'secret_id' => env('EXMENT_SECRETS_ID', ''),
+        'aws_region' => env('EXMENT_SECRETS_AWS_REGION', env('AWS_DEFAULT_REGION', '')),
+        'vault_addr' => env('EXMENT_SECRETS_VAULT_ADDR', ''),
+        'vault_mount' => env('EXMENT_SECRETS_VAULT_MOUNT', 'secret'),
+        'vault_path' => env('EXMENT_SECRETS_VAULT_PATH', ''),
+        'vault_namespace' => env('EXMENT_SECRETS_VAULT_NAMESPACE', ''),
+        'vault_token' => env('SECRETS_VAULT_TOKEN', ''),
+        'cache_seconds' => env('EXMENT_SECRETS_CACHE_SECONDS', 300),
+        'map' => [],
+        // more names in .env, without changing this file: "NAME:config.key,NAME2:config.key2"
+        // (a name twice for two settings)
+        'map_env' => env('EXMENT_SECRETS_MAP', ''),
+    ],
+
     // the seconds a value shown with the "show" button stays shown before it is masked again
     'encrypted_reveal_seconds' => env('EXMENT_ENCRYPTED_REVEAL_SECONDS', 30),
 
@@ -1844,6 +1975,27 @@ return [
     */
     'log_db_connection' => env('EXMENT_LOG_DB_CONNECTION'),
     'log_size_warn_mb' => env('EXMENT_LOG_SIZE_WARN_MB', 1024),
+
+    /*
+    |--------------------------------------------------------------------------
+    | The chain of the logs and the copies sent out (ISS00150, stage 2)
+    |--------------------------------------------------------------------------
+    |
+    | log_integrity_keys: the keys of the HMAC of the chain (not APP_KEY), "id:base64key", several
+    | with commas: the first makes the new entries, the others are kept to check the old ones (a
+    | key 32 bytes or longer: php -r "echo 'k1:'.base64_encode(random_bytes(32));"). Without a key,
+    | no chain is made. Never shown nor written in a log.
+    | log_forward: where each row sealed is also sent, out of the reach of the site: none, syslog
+    | (the server's; or a syslog server over UDP with HOST and PORT), file (PATH). Only here, on
+    | the server: no page of the site can change it (a SaaS keeps these keys from its tenants).
+    */
+    'log_integrity_keys' => env('EXMENT_LOG_INTEGRITY_KEYS', ''),
+    'log_forward' => [
+        'driver' => env('EXMENT_LOG_FORWARD_DRIVER', 'none'),
+        'host' => env('EXMENT_LOG_FORWARD_HOST', ''),
+        'port' => env('EXMENT_LOG_FORWARD_PORT', 514),
+        'path' => env('EXMENT_LOG_FORWARD_PATH', ''),
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -2040,6 +2192,9 @@ return [
     'file_server_soffice_url' => env('EXMENT_FILE_SERVER_SOFFICE_URL'),
     'file_server_soffice_max_pdf_bytes' => env('EXMENT_FILE_SERVER_SOFFICE_MAX_PDF_BYTES', 209715200),
     'file_server_soffice_timeout' => env('EXMENT_FILE_SERVER_SOFFICE_TIMEOUT', 120),
+    // the file server in WebDAV answers over https only (the app password is in every request);
+    // true lets it answer plain http too, for a test site of its own only
+    'file_server_dav_allow_http' => env('EXMENT_FILE_SERVER_DAV_ALLOW_HTTP', false),
     // share links for people outside (phase 3): false stops them.
     // file_server_share_max_days: the latest end of a new link, in days (0: none, an end is not needed).
     // file_server_share_default_days: the end of a new link given none, and the date the dialog starts with
@@ -2048,6 +2203,9 @@ return [
     'file_server_share_max_days' => env('EXMENT_FILE_SERVER_SHARE_MAX_DAYS', 90),
     'file_server_share_default_days' => env('EXMENT_FILE_SERVER_SHARE_DEFAULT_DAYS', 30),
     'file_server_share_path' => env('EXMENT_FILE_SERVER_SHARE_PATH', 'share'),
+
+    // the first part of the address of the documents sent by mail (ISS02990, S5): /receive/{key}
+    'document_receive_path' => env('EXMENT_DOCUMENT_RECEIVE_PATH', 'receive'),
     // the limits of each request link (0: none), and the types it does not take (ISS00410)
     'file_server_request_max_files' => env('EXMENT_FILE_SERVER_REQUEST_MAX_FILES', 100),
     'file_server_request_max_bytes' => env('EXMENT_FILE_SERVER_REQUEST_MAX_BYTES', 1073741824),
@@ -2102,16 +2260,33 @@ return [
     |--------------------------------------------------------------------------
     | Document layouts (forms without templates)
     |--------------------------------------------------------------------------
-    | font_file: the TrueType font a layout with "font": "embedded" embeds (a
-    | subset: only the letters used), as an OFL Japanese font (Noto Sans JP,
-    | IPAex Gothic). Without it, the PDF uses the CID font cid0jp (no font in
-    | the PDF: smaller, the letters as the viewer has them).
+    | font_file: the path of a TrueType font (.ttf) every layout embeds (a
+    | subset: only the letters used), as Noto Sans JP or IPAex Gothic; all the
+    | presets and the documents of the sales pack use it. Only a layout whose
+    | definition says "font": "cid0jp" does not. It is read only; it is made
+    | into the font of TCPDF once, in storage/app/document_fonts (writable by
+    | the web server; a font replaced, or two of the same file name, are fonts of
+    | their own there). Without it (or if it cannot be read), the PDF uses the CID font
+    | cid0jp (no font in the PDF: smaller, the letters as the viewer has them).
+    | font_files: a font of a language instead of font_file (the letters of the language may not be in
+    | it: Vietnamese needs a font with its accented letters, as Noto Sans), by
+    | EXMENT_DOCUMENT_FONT_FILE_<LANGUAGE> (EXMENT_DOCUMENT_FONT_FILE_VI, ..._ZH_CN); the language is
+    | the document's (its layout's, else APP_LOCALE), not the viewer's. A letter the font has not is logged (DocumentRenderer).
     | number_formats: the formats of the numbers of each kind of document, as
     | ['invoice' => 'INV-{YYYY}{MM}-{SEQ:4}'] (Services\Document\DocumentNumbers;
     | the kinds not here keep DocumentNumbers::DEFAULT_FORMATS).
     */
     'document_layout' => [
         'font_file' => env('EXMENT_DOCUMENT_FONT_FILE'),
+        'font_files' => [
+            'ja' => env('EXMENT_DOCUMENT_FONT_FILE_JA'),
+            'en' => env('EXMENT_DOCUMENT_FONT_FILE_EN'),
+            'vi' => env('EXMENT_DOCUMENT_FONT_FILE_VI'),
+            'de' => env('EXMENT_DOCUMENT_FONT_FILE_DE'),
+            'es' => env('EXMENT_DOCUMENT_FONT_FILE_ES'),
+            'ko' => env('EXMENT_DOCUMENT_FONT_FILE_KO'),
+            'zh_CN' => env('EXMENT_DOCUMENT_FONT_FILE_ZH_CN'),
+        ],
         'number_formats' => [],
     ],
 ];

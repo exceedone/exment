@@ -992,6 +992,19 @@ class CustomValueController extends AdminControllerTableBase
     }
 
     /**
+     * The mark "keep" of an older version of an attachment (ISS02982).
+     */
+    // @phpstan-ignore-next-line
+    public function documentVersionKeep(Request $request, $tableKey, $id, $documentId, $versionId)
+    {
+        if (($response = $this->firstFlow($request, CustomValuePageType::SHOW, $id)) instanceof Response) {
+            return $response;
+        }
+        $show_item = $this->custom_form->show_item->id($id);
+        return $show_item->documentVersionKeep($documentId, $versionId, $request->boolean('keep'));
+    }
+
+    /**
      * file delete custom column.
      */
     // @phpstan-ignore-next-line
@@ -1680,7 +1693,9 @@ class CustomValueController extends AdminControllerTableBase
         $form->setWidth(10, 2);
 
         // get label
-        if (!is_null(array_get($copy, 'options.label'))) {
+        if ($copy instanceof CustomCopy && !is_null($copy->label())) {
+            $label = $copy->label();
+        } elseif (!is_null(array_get($copy, 'options.label'))) {
             $label = array_get($copy, 'options.label');
         } else {
             $label = exmtrans('common.copy');

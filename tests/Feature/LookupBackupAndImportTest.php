@@ -97,7 +97,7 @@ class LookupBackupAndImportTest extends FeatureTestBase
         $log = $dir . '/calls.log';
         foreach (['mysqldump', 'mysql'] as $name) {
             $script = "#!/bin/sh\ncase \"\$1\" in\n  --version) echo '{$name}  Ver 8.0.0 (fake)'; exit 0;;\n  --help) echo 'fake'; exit 0;;\nesac\n"
-                . "for a in \"\$@\"; do printf '[%s]' \"\$a\" >> '{$log}'; done\necho >> '{$log}'\necho '-- fake dump'\n";
+                . "for a in \"\$@\"; do printf '[%s]' \"\$a\" >> '{$log}'; done\necho >> '{$log}'\necho '-- fake dump'\necho '-- Dump completed on 2026-12-02  9:00:00'\n";
             file_put_contents("{$dir}/{$name}", $script);
             chmod("{$dir}/{$name}", 0700);
         }

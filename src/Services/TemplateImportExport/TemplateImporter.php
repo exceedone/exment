@@ -1115,6 +1115,13 @@ class TemplateImporter
                     }
                 }
             }
+            // the labels of the buttons of the copies (the same copy: its suuid)
+            foreach ((array) array_get($json, 'custom_copies', []) as $i => $copy) {
+                $otherCopy = array_get($other, "custom_copies.$i");
+                if (is_array($copy) && is_array($otherCopy) && array_get($otherCopy, 'suuid') === array_get($copy, 'suuid')) {
+                    $putField($json['custom_copies'][$i], 'label', array_get($otherCopy, 'options.label'), array_get($copy, 'options.label'), strval($loc));
+                }
+            }
             foreach ((array) array_get($json, 'custom_views', []) as $v => $view) {
                 $otherView = array_get($other, "custom_views.$v");
                 if (!is_array($view) || !is_array($otherView)) {
