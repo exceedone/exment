@@ -236,7 +236,7 @@ class AutomationController extends AdminControllerBase
                     'dry_run' => $run->dry_run,
                     'trigger' => isset($run->trigger_table) ? $run->trigger_table . ' #' . $run->trigger_id : '',
                     'actions' => array_map(function ($action) {
-                        return $action['index'] . '. ' . exmtrans('automation.action.' . $action['type']) . ' : ' . $action['status']
+                        return $action['index'] . '. ' . exmtrans('automation.action.' . $action['type']) . ' : ' . exmtrans('automation.screen.action_status.' . $action['status'])
                             . ($action['error'] !== '' ? ' (' . FlowText::actionError($action['error']) . ')' : '');
                     }, $run->actionResults()),
                     'duration_ms' => $run->duration_ms,
