@@ -187,9 +187,6 @@ class FileText
     {
         try {
             $form = $table->getPriorityForm();
-            if (!isset($form)) {
-                return true;
-            }
             foreach ($form->custom_form_blocks as $block) {
                 if (!boolval($block->available)) {
                     continue;

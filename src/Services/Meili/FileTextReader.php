@@ -52,7 +52,7 @@ class FileTextReader
         try {
             $stream = $disk->readStream($path);
             $out = fopen($local, 'wb');
-            if ($stream === null || $stream === false || $out === false) {
+            if (!is_resource($stream) || !is_resource($out)) {
                 return ['', 'failed'];
             }
             stream_copy_to_stream($stream, $out, FileText::MAX_FILE_BYTES + 1);

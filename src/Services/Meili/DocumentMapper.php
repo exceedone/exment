@@ -85,7 +85,7 @@ class DocumentMapper
 
         // the text of the files of the record (ISS00051), from the cache only: a file not read
         // yet is queued, and comes with the next sync of the record
-        if (FileText::enabled() && $record instanceof \Exceedone\Exment\Model\CustomValue) {
+        if (FileText::enabled()) {
             $files = FileText::documentFiles($record);
             if (count($files) > 0) {
                 $extra[FileText::ATTRIBUTE] = $files;

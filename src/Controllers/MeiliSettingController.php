@@ -35,7 +35,7 @@ class MeiliSettingController extends SystemSettingPageControllerBase
      * Turning the text of the files on or off changes what the index searches and what the
      * documents carry: the settings of the index are sent again and every table is indexed again.
      *
-     * @return \Illuminate\Http\RedirectResponse|\Symfony\Component\HttpFoundation\Response
+     * @return \Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector|\Symfony\Component\HttpFoundation\Response
      * @throws \Throwable
      */
     public function post(\Illuminate\Http\Request $request)

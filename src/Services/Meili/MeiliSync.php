@@ -253,11 +253,6 @@ class MeiliSync
     }
 
     /**
-     * Only sync records of a search-enabled custom table that has freeword columns.
-     *
-     * @param  mixed  $model
-     */
-    /**
      * An attachment (a record of the table document) changes the text of the files of its record
      * (ISS00051): sync the record.
      *
@@ -282,6 +277,11 @@ class MeiliSync
         }
     }
 
+    /**
+     * Only sync records of a search-enabled custom table that has freeword columns.
+     *
+     * @param  mixed  $model
+     */
     public static function shouldSync($model): bool
     {
         if (!($model instanceof CustomValue)) {
