@@ -32,7 +32,7 @@ class FlowReferences
         if (($trigger['type'] ?? null) === 'workflow') {
             foreach ((array) ($trigger['statuses'] ?? []) as $status) {
                 if (strval($status) !== 'start' && WorkflowStatus::query()->find(intval($status)) === null) {
-                    $problems[] = exmtrans('automation.error.no_status', ['status' => strval($status)]);
+                    $problems[] = strval(exmtrans('automation.error.no_status', ['status' => strval($status)]));
                 }
             }
         }
@@ -56,7 +56,7 @@ class FlowReferences
                     break;
             }
             foreach ($here as $problem) {
-                $problems[] = exmtrans('automation.error.action_prefix', ['n' => $i + 1, 'message' => $problem]);
+                $problems[] = strval(exmtrans('automation.error.action_prefix', ['n' => $i + 1, 'message' => $problem]));
             }
         }
 
@@ -70,7 +70,7 @@ class FlowReferences
     {
         $table = $name !== '' ? CustomTable::getEloquent($name) : null;
         if (!isset($table)) {
-            $problems[] = exmtrans('automation.error.no_table', ['table' => $name]);
+            $problems[] = strval(exmtrans('automation.error.no_table', ['table' => $name]));
             return null;
         }
         return $table;
@@ -84,7 +84,7 @@ class FlowReferences
     {
         foreach (array_keys($values) as $column) {
             if (CustomColumn::getEloquent(strval($column), $table) === null) {
-                $problems[] = exmtrans('automation.error.no_column', ['column' => strval($column), 'table' => strval($table->table_view_name)]);
+                $problems[] = strval(exmtrans('automation.error.no_column', ['column' => strval($column), 'table' => strval($table->table_view_name)]));
             }
         }
     }
