@@ -92,6 +92,21 @@ class NotifyNavbarCoverageTest extends FeatureTestBase
     /**
      * An unread notification addressed to a login user.
      */
+    public function testTheListHasCardsAndAMoreButtonForAPhone(): void
+    {
+        $notify = $this->notification(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $notify->notify_subject = '<b>subject</b> ' . short_uuid();
+        $notify->save();
+
+        $this->get(admin_url('notify_navbar'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
+            ->assertSee('<div class="exm-notify-list">', false)
+            ->assertSee('@media (max-width: 767px)', false)
+            ->assertSee('<a href="' . e(admin_url("notify_navbar/{$notify->id}") . '?content=1') . '" class="btn btn-default exm-notify-more">' . e(exmtrans('notify_navbar.show_more')) . '</a>', false)
+            // the subject is escaped
+            ->assertSee(e($notify->notify_subject), false)
+            ->assertDontSee($notify->notify_subject, false);
+    }
+
     protected function notification(string $login_id): NotifyNavbar
     {
         $notify = new NotifyNavbar();

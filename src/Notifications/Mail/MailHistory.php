@@ -175,6 +175,22 @@ class MailHistory
     }
 
     /**
+     * The data the mail is about, by its id and the name of its table (a mail sent again).
+     *
+     * @param string|int|null $parent_id
+     * @param string|null $parent_type
+     * @return self
+     */
+    public function setParent($parent_id, $parent_type)
+    {
+        $this->custom_value = null;
+        $this->parent_id = is_nullorempty($parent_id) ? null : strval($parent_id);
+        $this->parent_type = is_nullorempty($parent_type) ? null : strval($parent_type);
+
+        return $this;
+    }
+
+    /**
      * @param bool $isSetHistory
      * @return self
      */

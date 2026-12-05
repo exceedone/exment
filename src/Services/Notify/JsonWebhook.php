@@ -178,7 +178,8 @@ class JsonWebhook
         if (is_nullorempty($secret) || str_starts_with(strval($secret), static::SECRET_PREFIX)) {
             return $secret;
         }
-        return static::SECRET_PREFIX . encrypt(strval($secret));
+        // with the keys of the columns when the site has them (ISS00152)
+        return static::SECRET_PREFIX . \Exceedone\Exment\Services\Encryption\Secrets::encrypt(strval($secret));
     }
 
     public static function plainSecret(?string $stored): ?string
@@ -190,12 +191,9 @@ class JsonWebhook
         if (!str_starts_with($stored, static::SECRET_PREFIX)) {
             return $stored;
         }
-        try {
-            return strval(decrypt(substr($stored, strlen(static::SECRET_PREFIX))));
-        } catch (\Throwable $ex) {
-            // APP_KEY changed: not signed with a wrong secret
-            return null;
-        }
+        // every form (encrypt() with APP_KEY before, ISS00152); not read (APP_KEY changed): null, not
+        // signed with a wrong secret
+        return \Exceedone\Exment\Services\Encryption\Secrets::decrypt(substr($stored, strlen(static::SECRET_PREFIX)));
     }
 
     /**
@@ -208,6 +206,8 @@ class JsonWebhook
         // the address may carry a token (as a Slack one does): only its host is told
         $error = str_replace($url, $host, $error);
         \Log::warning('[Exment] a webhook was not sent (notify ' . $notifyId . ', ' . $host . '): ' . $error);
+        // counted for the page "Insights" (ISS02964): no log keeps it
+        \Exceedone\Exment\Services\Insights\Insights::hit('webhook_failed', $host);
 
         $notify = isset($notifyId) ? Notify::find($notifyId) : null;
         $userIds = [];

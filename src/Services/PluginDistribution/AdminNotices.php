@@ -154,6 +154,19 @@ class AdminNotices
                 'mail' => true,
             ];
         }
+        // a bundled plugin that cannot be used (a broken or changed file, a version that does not fit)
+        // keyed by the reason code (zip, version...), not by the text: the web and the schedule
+        // may run in other languages, and the same reason must not be told again
+        $codes = BundledPlugins::unusableReasons();
+        foreach (BundledPlugins::unusable() as $file => $reason) {
+            $code = $codes[$file] ?? 'other';
+            $notices['unusable:' . $file . ':' . $code] = [
+                'subject' => strval(exmtrans('plugin_distribution.notice_unusable_subject', ['name' => $file])),
+                'body' => strval(exmtrans('plugin_distribution.notice_unusable', ['name' => $file, 'reason' => $reason])) . "\n\n" . admin_url('feature'),
+                'mail' => false,
+            ];
+        }
+
         $features = static::newFeatures();
         if (count($features) > 0) {
             sort($features);

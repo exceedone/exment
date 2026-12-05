@@ -118,6 +118,30 @@ class SystemChangePageMenu extends ModalTileMenuButton
                 'description' => exmtrans('system.mail_oauth.description'),
                 'permission' => \Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MAIL_OAUTH) && \Exment::user()->hasPermission(Permission::SYSTEM),
             ],
+            // the postal code, the company search, the invoice number check, while one is used
+            [
+                'href' => admin_url('lookup_setting'),
+                'icon' => 'fa-map-marker',
+                'header' => exmtrans('lookup.setting.header'),
+                'description' => exmtrans('lookup.setting.description'),
+                'permission' => \Exceedone\Exment\Services\Lookup\Lookup::anyEnabled() && \Exment::user()->hasPermission(Permission::SYSTEM),
+            ],
+            // the layouts of the documents, while they are used
+            [
+                'href' => admin_url('document_layout'),
+                'icon' => 'fa-file-pdf-o',
+                'header' => exmtrans('document_layout.manage.header'),
+                'description' => exmtrans('document_layout.manage.description'),
+                'permission' => \Exceedone\Exment\Services\Document\DocumentLayouts::enabled() && \Exment::user()->hasPermission(Permission::SYSTEM),
+            ],
+            // the issuer printed on the documents, while the document layouts are used
+            [
+                'href' => admin_url('document_issuer'),
+                'icon' => 'fa-building',
+                'header' => exmtrans('document_layout.issuer.header'),
+                'description' => exmtrans('document_layout.issuer.description'),
+                'permission' => \Exceedone\Exment\Services\Document\DocumentLayouts::enabled() && \Exment::user()->hasPermission(Permission::SYSTEM),
+            ],
         ])->filter(function ($item) {
             return $item['permission'];
         })->toArray();

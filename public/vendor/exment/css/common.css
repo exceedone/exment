@@ -3353,6 +3353,16 @@
   }
 }
 
+.main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header {
+  background-color: #263544;
+  color: #fff;
+}
+.main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header > p,
+.main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header > p > small,
+.main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header > p > small * {
+  color: #fff;
+}
+
 .main-header .user-menu > .dropdown-menu > .user-body,
 .main-header .user-menu > .dropdown-menu > .user-footer {
   background-color: #eceff1;
@@ -4187,4 +4197,169 @@ label.checkboxone-label:has(input[readonly][type=checkbox]) {
 .content-header > h1 .exm-back-to-list:hover, .content-header > h1 .exm-back-to-list:focus {
   color: #fff;
   background-color: #367fa9;
+}
+
+/* The tables of the system pages (scheduled jobs, logs, IT audit, archive, mail queue):
+   their text wraps, as the table of the grids does not (`.table tr td { white-space: nowrap }`
+   of the admin pages), so the last columns (the buttons) stay in the box */
+.content-wrapper table.exm-wrap > tbody > tr > td,
+.content-wrapper table.exm-wrap > thead > tr > th {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+/* a phone: a column is not narrower than a few letters (the table scrolls sideways in its box
+   instead of breaking each word into single letters) */
+@media (max-width: 767px) {
+  .content-wrapper table.exm-wrap > tbody > tr > td,
+  .content-wrapper table.exm-wrap > thead > tr > th {
+    min-width: 6em;
+  }
+}
+/* The trees (the menu): a row is a flex line, its name and address cut with "..." when the
+   row is narrow, the edit and delete buttons at the right, never over the text, and big
+   enough to press on a phone */
+.content-wrapper .dd .dd-handle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  min-height: 38px;
+}
+.content-wrapper .dd .dd-handle > strong,
+.content-wrapper .dd .dd-handle > a.dd-nodrag {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.content-wrapper .dd .dd-handle > a.dd-nodrag {
+  flex: 1 1 auto;
+}
+.content-wrapper .dd .dd-handle > .pull-right.dd-nodrag {
+  float: none !important;
+  margin-left: auto;
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+.content-wrapper .dd .dd-handle > .pull-right.dd-nodrag > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+}
+@media (max-width: 767px) {
+  .content-wrapper .dd .dd-handle {
+    min-height: 44px;
+  }
+  .content-wrapper .dd .dd-handle > .pull-right.dd-nodrag > a {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  /* the save button of the order says "save" on a phone too (not only the icon) */
+  .content-wrapper a.btn[onclick^="admin.tree.save"] > span.d-none {
+    display: inline !important;
+  }
+}
+/* The filters of the system pages are Bootstrap 3 inline forms (form.form-inline,
+   input-sm), which Bootstrap 5 shows full width, one field a row. Back on one row
+   (wrapping on a phone); the small select is high enough for its text. */
+.content-wrapper form.form-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.content-wrapper form.form-inline .form-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.content-wrapper form.form-inline .form-group > label {
+  margin: 0;
+}
+.content-wrapper form.form-inline .form-control {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+}
+.content-wrapper select.form-control.input-sm {
+  height: auto;
+  line-height: 1.5;
+}
+/* the state of the queue: the long help wraps in its box */
+.content-wrapper .mail-queue-status-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Readable boxes, labels and warnings on white (WCAG AA 4.5:1), and a focus
+   ring that shows where the keyboard is. Both designs; the colors only. */
+.content-wrapper .callout.callout-info,
+.content-wrapper .callout.callout-warning,
+.content-wrapper .callout.callout-danger,
+.content-wrapper .callout.callout-success {
+  color: #1f2933 !important;
+  border-width: 0 0 0 4px;
+  border-style: solid;
+}
+.content-wrapper .callout.callout-info {
+  background-color: #e8f4fb !important;
+  border-color: #0b7fb3 !important;
+}
+.content-wrapper .callout.callout-warning {
+  background-color: #fff6e5 !important;
+  border-color: #c77700 !important;
+}
+.content-wrapper .callout.callout-danger {
+  background-color: #fdecea !important;
+  border-color: #c62828 !important;
+}
+.content-wrapper .callout.callout-success {
+  background-color: #e8f6ee !important;
+  border-color: #1b7f4a !important;
+}
+.content-wrapper .callout a,
+.content-wrapper .callout a:hover {
+  color: #0b5c86 !important;
+  text-decoration: underline;
+}
+.content-wrapper .label-success,
+.content-wrapper .badge.bg-success {
+  background-color: #1b7f4a !important;
+}
+.content-wrapper .label-danger,
+.content-wrapper .badge.bg-danger {
+  background-color: #c62828 !important;
+}
+.content-wrapper .text-warning {
+  color: #9a5b00 !important;
+}
+.btn.btn-twitter {
+  background-color: #1f6fa8;
+  border-color: #1a5f90;
+  color: #fff;
+}
+.btn.btn-twitter:hover,
+.btn.btn-twitter:focus {
+  background-color: #1a5f90;
+  border-color: #154e77;
+  color: #fff;
+}
+.main-header a:focus-visible,
+.main-header input:focus-visible,
+.main-header button:focus-visible,
+.main-sidebar a:focus-visible,
+.content-wrapper a:focus-visible,
+.content-wrapper .btn:focus-visible,
+.content-wrapper input:focus-visible,
+.content-wrapper select:focus-visible,
+.content-wrapper textarea:focus-visible,
+.content-wrapper [tabindex]:focus-visible,
+.modal a:focus-visible,
+.modal .btn:focus-visible {
+  outline: 2px solid #1d4ed8 !important;
+  outline-offset: 2px;
 }

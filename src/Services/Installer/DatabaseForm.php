@@ -46,6 +46,9 @@ class DatabaseForm
         foreach (static::settings as $s) {
             $args[$s] = array_get($database_connection, $s);
         }
+        // the password is never sent back to the browser: only whether one is set
+        $args['password_set'] = !is_nullorempty(array_get($database_connection, 'password'));
+        $args['password'] = null;
 
         return view('exment::install.database', $args);
     }
@@ -58,6 +61,11 @@ class DatabaseForm
 
         $request = request();
 
+        // an empty password keeps the one already set (the .env, or the one entered before), but only
+        // for the same server, database and user: the password is never sent to another server
+        $current = (array) config('database.connections.' . strval($request->get('connection')), []);
+        $request->merge(['password' => static::passwordToUse($request->get('password'), static::currentPasswordFor($request->all(), $current))]);
+
         $rules = [];
         foreach (static::settings as $s) {
             if ($s == 'password') {
@@ -69,11 +77,11 @@ class DatabaseForm
 
         $validation = \Validator::make($request->all(), $rules);
         if ($validation->fails()) {
-            return back()->withInput()->withErrors($validation);
+            return back()->withInput($request->except('password'))->withErrors($validation);
         }
 
         if (($result = $this->checkPhpVersion()) !== true) {
-            return back()->withInput()->withErrors([
+            return back()->withInput($request->except('password'))->withErrors([
                 'database_canconnection' => $result,
             ]);
         }
@@ -83,19 +91,19 @@ class DatabaseForm
             if (!is_nullorempty($this->connection_error)) {
                 $message .= ' (' . $this->connection_error . ')';
             }
-            return back()->withInput()->withErrors([
+            return back()->withInput($request->except('password'))->withErrors([
                 'database_canconnection' => $message,
             ]);
         }
 
         if (($result = $this->checkDatabaseMatch()) !== true) {
-            return back()->withInput()->withErrors([
+            return back()->withInput($request->except('password'))->withErrors([
                 'database_canconnection' => $result,
             ]);
         }
 
         if (($result = $this->checkDatabaseVersion()) !== true) {
-            return back()->withInput()->withErrors([
+            return back()->withInput($request->except('password'))->withErrors([
                 'database_canconnection' => $result,
             ]);
         }
@@ -121,6 +129,38 @@ class DatabaseForm
         // \Artisan::call('config:clear');
 
         return redirect(admin_url('install'));
+    }
+
+    /**
+     * The password already set, when the host, the port, the database and the user entered are the
+     * ones it was set for; else null (a changed one: the password is not given to it).
+     *
+     * @param array<string, mixed> $entered
+     * @param array<string, mixed> $current the connection already set (config database.connections.*)
+     */
+    public static function currentPasswordFor(array $entered, array $current): ?string
+    {
+        foreach (['host', 'port', 'database', 'username'] as $key) {
+            if (trim(strval(array_get($entered, $key))) !== trim(strval(array_get($current, $key)))) {
+                return null;
+            }
+        }
+        $password = array_get($current, 'password');
+        return is_null($password) ? null : strval($password);
+    }
+
+    /**
+     * The password to use: the one entered, or, when the field is left empty, the one already set.
+     */
+    public static function passwordToUse(mixed $entered, mixed $current): ?string
+    {
+        if (!is_nullorempty($entered)) {
+            return strval($entered);
+        }
+        if (is_nullorempty($current)) {
+            return is_null($entered) ? null : strval($entered);
+        }
+        return strval($current);
     }
 
     /**

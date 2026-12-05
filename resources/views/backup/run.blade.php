@@ -58,7 +58,9 @@
         </div>
 
         <h4 style="margin-top: 16px;">{{ exmtrans('backup.run.screen.log_header') }}</h4>
-        @if(!$hasLog)
+        @if(!$hasLog && !empty($logUnreadable))
+            <p class="text-danger backup-run-log-unreadable">{{ exmtrans('backup.run.screen.log_unreadable') }}</p>
+        @elseif(!$hasLog)
             <p class="text-muted backup-run-nolog">{{ exmtrans('backup.run.screen.log_none') }}</p>
         @else
             @if($cut)

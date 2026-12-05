@@ -130,12 +130,12 @@ class MailChannel
      * @param MailMessage $mailMessage
      * @param string $result RESULT_SENT or RESULT_FAILED (ISS00161)
      * @param string|null $error the short reason of a failure
-     * @return void
+     * @return \Exceedone\Exment\Model\CustomValue|null the row of the send log
      */
     public function saveHistory(MailMessage $mailMessage, string $result = self::RESULT_SENT, ?string $error = null)
     {
         if (!$mailMessage->isSetHistory()) {
-            return;
+            return null;
         }
 
         $modelname = getModelName(SystemTableName::MAIL_SEND_LOG);
@@ -180,6 +180,8 @@ class MailChannel
         }
 
         $model->save();
+
+        return $model;
     }
 
     /**

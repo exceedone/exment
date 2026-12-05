@@ -26,6 +26,20 @@ class NotifyNavbarController extends AdminControllerBase
     }
 
     /**
+     * The list of the notifications: the grid, shown as cards on a phone.
+     *
+     * @param Request $request
+     * @param Content $content
+     * @return Content
+     */
+    public function index(Request $request, Content $content)
+    {
+        return $this->AdminContent($content)->body(view('exment::notify_navbar.index', [
+            'grid' => $this->grid(),
+        ]));
+    }
+
+    /**
      * Make a grid builder.
      *
      * @return Grid
@@ -42,7 +56,17 @@ class NotifyNavbarController extends AdminControllerBase
             }
             return $custom_table->table_view_name;
         });
-        $grid->column('notify_subject', exmtrans('notify_navbar.notify_subject'))->sortable();
+        // on a phone the rows are cards (resources/views/notify_navbar/index.blade.php): the subject
+        // has a "more" button there, a larger target than the icons of the actions
+        $grid->column('notify_subject', exmtrans('notify_navbar.notify_subject'))->sortable()->display(function ($notify_subject, $column = null, $row = null) {
+            $html = '<span class="exm-notify-subject">' . esc_html($notify_subject) . '</span>';
+            $id = $row instanceof NotifyNavbar ? $row->id : null;
+            if (isset($id)) {
+                $html .= '<a href="' . esc_html(admin_url("notify_navbar/{$id}") . '?content=1') . '" class="btn btn-default exm-notify-more">'
+                    . esc_html(exmtrans('notify_navbar.show_more')) . '</a>';
+            }
+            return $html;
+        })->escape(false);
         // in the time zone of the user (ISS02835)
         $grid->column('created_at', exmtrans('common.created_at'))->sortable()->display(function ($created_at) {
             return UserTimezone::display($created_at);

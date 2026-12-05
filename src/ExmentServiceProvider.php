@@ -62,6 +62,7 @@ class ExmentServiceProvider extends ServiceProvider
         ExmentProviders\PasswordResetServiceProvider::class,
         ExmentProviders\RoutePublicFormServiceProvider::class,
         ExmentProviders\RouteFileShareServiceProvider::class,
+        ExmentProviders\RouteDocumentReceiveServiceProvider::class,
         ExmentProviders\PluginServiceProvider::class,
     ];
 
@@ -105,6 +106,11 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\CheckConnectionCommand::class,
         \Exceedone\Exment\Console\TotalUpdateCommand::class,
         \Exceedone\Exment\Console\FileServerPurgeCommand::class,
+        \Exceedone\Exment\Console\InvoiceScheduleCommand::class,
+        \Exceedone\Exment\Console\GuestDailyCommand::class,
+        \Exceedone\Exment\Console\AccountInactivityCommand::class,
+        \Exceedone\Exment\Console\VersionThinningCommand::class,
+        \Exceedone\Exment\Console\AccessReviewCommand::class,
         \Exceedone\Exment\Console\FileServerIndexCommand::class,
         \Exceedone\Exment\Console\FileColumnImportCommand::class,
         \Exceedone\Exment\Console\DocumentImportCommand::class,
@@ -112,10 +118,20 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\SetupDirCommand::class,
         \Exceedone\Exment\Console\LogClearCommand::class,
         \Exceedone\Exment\Console\LogMaintenanceCommand::class,
+        \Exceedone\Exment\Console\LogAlertsCommand::class,
+        \Exceedone\Exment\Console\LogSealCommand::class,
+        \Exceedone\Exment\Console\LogVerifyCommand::class,
+        \Exceedone\Exment\Console\CountryFilterCommand::class,
+        \Exceedone\Exment\Console\GeoipUpdateCommand::class,
+        \Exceedone\Exment\Console\AppKeyCommand::class,
         \Exceedone\Exment\Console\LogDbCommand::class,
         \Exceedone\Exment\Console\TrashPurgeCommand::class,
+        \Exceedone\Exment\Console\DataArchiveCommand::class,
+        \Exceedone\Exment\Console\DbMaintenanceCommand::class,
+        \Exceedone\Exment\Console\PostalImportCommand::class,
         \Exceedone\Exment\Console\QueueHeartbeatCommand::class,
         \Exceedone\Exment\Console\TuningDataCommand::class,
+        \Exceedone\Exment\Console\InsightsCommand::class,
         \Exceedone\Exment\Console\DataKeyCommand::class,
         \Exceedone\Exment\Console\SyncCommand::class,
         \Exceedone\Exment\Console\EncryptColumnCommand::class,
@@ -170,6 +186,8 @@ class ExmentServiceProvider extends ServiceProvider
         'admin.browser'  => \Exceedone\Exment\Middleware\Browser::class,
         'admin.web-ipfilter'  => \Exceedone\Exment\Middleware\WebIPFilter::class,
         'admin.api-ipfilter'  => \Exceedone\Exment\Middleware\ApiIPFilter::class,
+        // the access by country (ISS00103)
+        'admin.country-filter' => \Exceedone\Exment\Middleware\CountryFilterMiddleware::class,
         'admin.log'        => \Exceedone\Exment\Middleware\LogOperation::class,
 
         'admin.pjax'       => AdminMiddleware\Pjax::class,
@@ -208,6 +226,7 @@ class ExmentServiceProvider extends ServiceProvider
             'admin.security-headers',
             'admin.browser',
             'admin.web-ipfilter',
+            'admin.country-filter:web',
             'admin.initialize',
             'admin.auth',
             // the language and the time zone of the user: after the login is known
@@ -235,6 +254,7 @@ class ExmentServiceProvider extends ServiceProvider
             'admin.browser',
             // the login pages: shown to a user exempt from the IP filter (ISS02915)
             'admin.web-ipfilter:login',
+            'admin.country-filter:login',
             'admin.initialize',
             'exment.maintenance:anonymous',
             // the language of the login page (cookie, browser)
@@ -281,6 +301,7 @@ class ExmentServiceProvider extends ServiceProvider
         // Exment API page
         'adminapi' => [
             'admin.api-ipfilter',
+            'admin.country-filter:api',
             'adminapi.auth',
             'exment.user-locale:api',
             'exment.maintenance:api',
@@ -301,6 +322,7 @@ class ExmentServiceProvider extends ServiceProvider
         // Exment API not login page. (Ex. get token)
         'adminapi_anonymous' => [
             'admin.api-ipfilter',
+            'admin.country-filter:api',
             'exment.maintenance:api_anonymous',
             // 'throttle:60,1',
             'admin.morph',
@@ -490,6 +512,23 @@ class ExmentServiceProvider extends ServiceProvider
             __DIR__.'/../config/meilisearch.php',
             'meilisearch'
         );
+
+        // the secrets of the server from a service, not .env (ISS00152): before anything connects.
+        // Not for a command that writes or shows the settings (config:cache, also from Artisan::call,
+        // makes a fresh application in this process: it must not write them)
+        $this->app->make('events')->listen(\Illuminate\Console\Events\CommandStarting::class, function ($event) {
+            Services\Encryption\ServerSecrets::onCommand($event->command);
+        });
+        try {
+            Services\Encryption\ServerSecrets::apply();
+        } catch (\Throwable $e) {
+            // as .env says (the security check tells why)
+        }
+
+        // the keys APP_KEY had before, read too (ISS00152): before the encrypter is made
+        if (empty(config('app.previous_keys')) && strval(config('exment.app_previous_keys', '')) !== '') {
+            config(['app.previous_keys' => array_values(array_filter(array_map('trim', explode(',', strval(config('exment.app_previous_keys'))))))]);
+        }
 
         // maintenance mode: the queue workers wait (a listener of Looping that answers false)
         $this->app->make('events')->listen(\Illuminate\Queue\Events\Looping::class, function () {
@@ -709,6 +748,14 @@ class ExmentServiceProvider extends ServiceProvider
         });
         // file server: empty the trash past the days of each workspace (ISS00293)
         $schedule->command('exment:file-server-purge')->dailyAt('03:30')->withoutOverlapping(60);
+        // the sales pack: the invoices made every month (ISS02990, S6)
+        $schedule->command('exment:invoice-schedule')->dailyAt('05:00')->withoutOverlapping(60);
+        // the guests: tell before a guest ends, end the guests who do not sign in (ISS02980)
+        $schedule->command('exment:guest-daily')->dailyAt('04:25')->withoutOverlapping(30);
+        $schedule->command('exment:account-inactivity')->dailyAt('04:20')->withoutOverlapping(30);
+        // the thinning of the older versions of the attachments (ISS02982): nothing while the feature is off
+        $schedule->command('exment:version-thin schedule')->dailyAt('04:25')->withoutOverlapping(120);
+        $schedule->command('exment:access-review')->dailyAt('04:40')->withoutOverlapping(30);
 
         // Daily index repair (fix drift accumulated from missed/failed sync
         // jobs). Uses exment:meili-reconcile (only re-indexes missing docs + removes
@@ -752,16 +799,38 @@ class ExmentServiceProvider extends ServiceProvider
 
         // the logs older than they are kept (ISS02839)
         $schedule->command('exment:log-maintenance')->dailyAt('03:40')->withoutOverlapping(60);
+        // the alerts of the logs (ISS00150): the hour before, a few minutes after the hour
+        $schedule->command('exment:log-alerts')->hourlyAt(5)->withoutOverlapping(30);
+        // the chain of the logs (ISS00150, stage 2): the new rows every 5 minutes, the check at night (after the retention at 03:40 deletes, outside 04:00-05:00)
+        $schedule->command('exment:log-seal')->everyFiveMinutes()->withoutOverlapping(30);
+        $schedule->command('exment:log-verify')->dailyAt('05:10')->withoutOverlapping(120);
+        // the data of the countries of the addresses (ISS00103): before the jobs of the night
+        $schedule->command('exment:geoip-update')->dailyAt('02:40')->withoutOverlapping(60);
 
         // the deleted data past the days of its table: archived, then deleted for good (ISS00147)
         $schedule->command('exment:trash-purge')->dailyAt('03:50')->withoutOverlapping(120);
+        // the data archive (ISS02970): the sources with a policy, then the purge of its trash (only
+        // while the feature is used)
+        $schedule->command('exment:data-archive schedule')->dailyAt('04:00')->withoutOverlapping(180);
         // the IT audit report of the month or the quarter before, when it is set (ISS02840)
         $schedule->command('exment:audit-report')->dailyAt('04:10')->withoutOverlapping(60);
         // the counts of the data for the tuning page (ISS02927)
         $schedule->command('exment:tuning-data')->dailyAt('04:30')->withoutOverlapping(120);
+        // the upkeep of the database at the hour of its plan (ISS02989): nothing without a plan
+        $schedule->command('exment:db-maintenance scheduled')->hourlyAt(15)->withoutOverlapping(360);
+        // the numbers of the page "Insights", after the counts of the data (ISS02964)
+        $schedule->command('exment:insights')->dailyAt('04:50')->withoutOverlapping(120);
+        // the postal code data of Japan Post (updated by Japan Post at the end of a month): imported
+        // again when it changed, while the feature is used with the data on the server
+        $schedule->command('exment:postal-import --scheduled')->monthlyOn(3, '05:20')->withoutOverlapping(120)->when(function () {
+            return \Exceedone\Exment\Console\PostalImportCommand::scheduled();
+        });
 
         // maintenance mode: the planned start and end (never skipped in a maintenance)
         $schedule->command('exment:maintenance tick')->everyMinute()->withoutOverlapping(5);
+
+        // a SaaS: the sites of one server shifted by a few minutes, the same each time (off when not set)
+        \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::spread($schedule);
     }
 
     /**
@@ -925,6 +994,9 @@ class ExmentServiceProvider extends ServiceProvider
         foreach ($middleware as &$m) {
             if ($m == 'admin.web-ipfilter') {
                 $m = 'admin.api-ipfilter';
+            }
+            if ($m == 'admin.country-filter:web') {
+                $m = 'admin.country-filter:api';
             }
         }
         $middlewareGroups['adminapioauth'] = $middleware;

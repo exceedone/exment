@@ -265,7 +265,7 @@ class LdapService implements LoginServiceInterface
 
         $form->exmheader(exmtrans('login.ldap_setting'))->hr()
             ->attribute(['data-filter' => json_encode(['key' => 'login_type', 'parent' => 1, 'value' => [LoginType::LDAP]])]);
-        $form->select('ldap_schema', "スキーマ")->options(["OpenLDAP" => "OpenLDAP", "ActiveDirectory" => "ActiveDirectory"])
+        $form->select('ldap_schema', exmtrans('login.ldap_schema'))->options(["OpenLDAP" => "OpenLDAP", "ActiveDirectory" => "ActiveDirectory"])
             ->required()
             ->attribute(['data-filter' => json_encode(['key' => 'login_type', 'parent' => 1, 'value' => [LoginType::LDAP]])])
             ->default('ActiveDirectory');

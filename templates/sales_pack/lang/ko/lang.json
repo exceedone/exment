@@ -45,6 +45,46 @@
                 {
                     "column_name": "note",
                     "column_view_name": "비고"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "유입 경로",
+                    "options": {
+                        "select_item_valtext": "inquiry,문의\nreferral,소개\nevent,전시회\nweb,웹\nother,기타"
+                    }
+                },
+                {
+                    "column_name": "document_name",
+                    "column_view_name": "서류에 쓰는 이름"
+                },
+                {
+                    "column_name": "honorific",
+                    "column_view_name": "경칭",
+                    "options": {
+                        "select_item_valtext": "onchu,귀중 (御中)\nsama,님 (様)"
+                    }
+                },
+                {
+                    "column_name": "billing_email",
+                    "column_view_name": "청구서 받는 메일"
+                },
+                {
+                    "column_name": "registration_number",
+                    "column_view_name": "등록번호"
+                },
+                {
+                    "column_name": "closing_day",
+                    "column_view_name": "마감일",
+                    "options": {
+                        "select_item_valtext": "end,말일\n5,5일\n10,10일\n15,15일\n20,20일\n25,25일"
+                    }
+                },
+                {
+                    "column_name": "payment_term",
+                    "column_view_name": "지불 조건",
+                    "options": {
+                        "select_item_valtext": "next_month_end,다음 달 말\nnext_next_month_end,다다음 달 말\nmonth_end,이번 달 말\ndays_30,30일 후"
+                    }
                 }
             ]
         },
@@ -117,6 +157,28 @@
                 {
                     "column_name": "detail",
                     "column_view_name": "내용"
+                },
+                {
+                    "column_name": "won_date",
+                    "column_view_name": "수주일"
+                },
+                {
+                    "column_name": "lost_reason",
+                    "column_view_name": "실주 사유",
+                    "options": {
+                        "select_item_valtext": "price,가격\nfeature,기능\ntiming,시기\ncompetitor,경쟁사\nother,기타"
+                    }
+                },
+                {
+                    "column_name": "next_action_date",
+                    "column_view_name": "다음 액션일"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "유입 경로",
+                    "options": {
+                        "select_item_valtext": "inquiry,문의\nreferral,소개\nevent,전시회\nweb,웹\nother,기타"
+                    }
                 }
             ]
         },
@@ -151,7 +213,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "합계"
+                    "column_view_name": "합계(세금 포함)"
+                },
+                {
+                    "column_name": "quote_no",
+                    "column_view_name": "견적 번호"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "소계"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "소비세"
                 }
             ]
         },
@@ -162,7 +236,7 @@
             "custom_columns": [
                 {
                     "column_name": "item_name",
-                    "column_view_name": "품목"
+                    "column_view_name": "품명"
                 },
                 {
                     "column_name": "quantity",
@@ -183,6 +257,32 @@
                 {
                     "column_name": "amount",
                     "column_view_name": "금액"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "세율",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8%(경감)\n0,0%(비과세)"
+                    }
+                },
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "순서"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "행 종류",
+                    "options": {
+                        "select_item_valtext": "normal,일반\ntext,텍스트\ndiscount,할인"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "품목"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "품번"
                 }
             ]
         },
@@ -268,6 +368,575 @@
                 {
                     "column_name": "note",
                     "column_view_name": "내용"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "상태",
+                    "options": {
+                        "select_item_valtext": "planned,예정\ndone,완료"
+                    }
+                },
+                {
+                    "column_name": "contact",
+                    "column_view_name": "상대 담당자"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_item",
+            "table_view_name": "품목",
+            "description": "견적서와 청구서에 쓰는 품목과 단가입니다.",
+            "custom_columns": [
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "품번"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "품명"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "단위"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "단가"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "세율",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8%(경감 세율)\n0,0%(대상 외)"
+                    }
+                },
+                {
+                    "column_name": "price_included",
+                    "column_view_name": "단가는 세금 포함"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "사용"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_order",
+            "table_view_name": "수주",
+            "description": "수주와 명세입니다.",
+            "custom_columns": [
+                {
+                    "column_name": "order_no",
+                    "column_view_name": "수주 번호"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "고객"
+                },
+                {
+                    "column_name": "deal",
+                    "column_view_name": "안건"
+                },
+                {
+                    "column_name": "quote_ref",
+                    "column_view_name": "견적"
+                },
+                {
+                    "column_name": "order_date",
+                    "column_view_name": "수주일"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "건명"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "상태",
+                    "options": {
+                        "select_item_valtext": "received,수주\ndelivered,납품 완료\ninvoiced,청구 완료\ncanceled,취소"
+                    }
+                },
+                {
+                    "column_name": "total",
+                    "column_view_name": "합계(세금 포함)"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "소계"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "소비세"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_delivery",
+            "table_view_name": "납품서",
+            "description": "납품서와 명세입니다.",
+            "custom_columns": [
+                {
+                    "column_name": "delivery_no",
+                    "column_view_name": "납품 번호"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "고객"
+                },
+                {
+                    "column_name": "order_ref",
+                    "column_view_name": "수주"
+                },
+                {
+                    "column_name": "delivery_date",
+                    "column_view_name": "납품일"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "건명"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "상태",
+                    "options": {
+                        "select_item_valtext": "draft,초안\nissued,발행 완료\nsent,송부 완료"
+                    }
+                },
+                {
+                    "column_name": "total",
+                    "column_view_name": "합계(세금 포함)"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "소계"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "소비세"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice",
+            "table_view_name": "청구서",
+            "description": "청구서와 명세입니다. 번호와 지불 기한은 비워 둔 채 저장하면 자동으로 들어갑니다.",
+            "custom_columns": [
+                {
+                    "column_name": "invoice_no",
+                    "column_view_name": "청구 번호"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "고객"
+                },
+                {
+                    "column_name": "order_ref",
+                    "column_view_name": "수주"
+                },
+                {
+                    "column_name": "delivery_ref",
+                    "column_view_name": "납품서"
+                },
+                {
+                    "column_name": "invoice_date",
+                    "column_view_name": "청구일"
+                },
+                {
+                    "column_name": "due_date",
+                    "column_view_name": "지불 기한"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "건명"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "상태",
+                    "options": {
+                        "select_item_valtext": "draft,초안\nissued,발행 완료\nsent,송부 완료\npaid,입금 완료\npartially_paid,일부 입금\noverdue,기한 초과\ncanceled,취소"
+                    }
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "세금 계산",
+                    "options": {
+                        "select_item_valtext": "exclusive,세금 별도\ninclusive,세금 포함"
+                    }
+                },
+                {
+                    "column_name": "total",
+                    "column_view_name": "합계(세금 포함)"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "소계"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "소비세"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_receipt",
+            "table_view_name": "영수증",
+            "description": "영수증입니다.",
+            "custom_columns": [
+                {
+                    "column_name": "receipt_no",
+                    "column_view_name": "영수 번호"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "고객"
+                },
+                {
+                    "column_name": "invoice_ref",
+                    "column_view_name": "청구서"
+                },
+                {
+                    "column_name": "receipt_date",
+                    "column_view_name": "수령일"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "금액"
+                },
+                {
+                    "column_name": "receipt_for",
+                    "column_view_name": "단서"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_order_detail",
+            "table_view_name": "수주 명세",
+            "description": "수주의 명세입니다.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "순서"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "행 종류",
+                    "options": {
+                        "select_item_valtext": "normal,일반\ntext,텍스트\ndiscount,할인"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "품목"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "품번"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "품명"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "수량"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "단위"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "단가"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "금액"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "세율",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8%(경감 세율)\n0,0%(대상 외)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_delivery_detail",
+            "table_view_name": "납품서 명세",
+            "description": "납품서의 명세입니다.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "순서"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "행 종류",
+                    "options": {
+                        "select_item_valtext": "normal,일반\ntext,텍스트\ndiscount,할인"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "품목"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "품번"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "품명"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "수량"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "단위"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "단가"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "금액"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "세율",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8%(경감 세율)\n0,0%(대상 외)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_detail",
+            "table_view_name": "청구서 명세",
+            "description": "청구서의 명세입니다.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "순서"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "행 종류",
+                    "options": {
+                        "select_item_valtext": "normal,일반\ntext,텍스트\ndiscount,할인"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "품목"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "품번"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "품명"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "수량"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "단위"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "단가"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "금액"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "세율",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8%(경감 세율)\n0,0%(대상 외)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_schedule",
+            "table_view_name": "청구서 자동 작성",
+            "description": "매월 청구서를 자동으로 작성하는 예약입니다. 작성된 청구서는 초안이며, 사람이 보내기를 눌렀을 때만 보냅니다.",
+            "custom_columns": [
+                {
+                    "column_name": "schedule_name",
+                    "column_view_name": "예약 이름"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "고객"
+                },
+                {
+                    "column_name": "contract",
+                    "column_view_name": "계약"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "청구서 제목"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "시작일"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "종료일"
+                },
+                {
+                    "column_name": "invoice_day",
+                    "column_view_name": "청구일",
+                    "options": {
+                        "select_item_valtext": "1,1일\n2,2일\n3,3일\n4,4일\n5,5일\n6,6일\n7,7일\n8,8일\n9,9일\n10,10일\n11,11일\n12,12일\n13,13일\n14,14일\n15,15일\n16,16일\n17,17일\n18,18일\n19,19일\n20,20일\n21,21일\n22,22일\n23,23일\n24,24일\n25,25일\n26,26일\n27,27일\n28,28일\nend,말일"
+                    }
+                },
+                {
+                    "column_name": "interval_months",
+                    "column_view_name": "몇 개월마다"
+                },
+                {
+                    "column_name": "due_months",
+                    "column_view_name": "지불 기한(몇 개월 후)"
+                },
+                {
+                    "column_name": "due_day",
+                    "column_view_name": "지불 기한(일)",
+                    "options": {
+                        "select_item_valtext": "1,1일\n2,2일\n3,3일\n4,4일\n5,5일\n6,6일\n7,7일\n8,8일\n9,9일\n10,10일\n11,11일\n12,12일\n13,13일\n14,14일\n15,15일\n16,16일\n17,17일\n18,18일\n19,19일\n20,20일\n21,21일\n22,22일\n23,23일\n24,24일\n25,25일\n26,26일\n27,27일\n28,28일\nend,말일"
+                    }
+                },
+                {
+                    "column_name": "create_days_before",
+                    "column_view_name": "며칠 전에 작성"
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "다음 청구일"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "사용"
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "세금 계산",
+                    "options": {
+                        "select_item_valtext": "exclusive,세금 별도\ninclusive,세금 포함"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                },
+                {
+                    "column_name": "last_invoice",
+                    "column_view_name": "마지막으로 작성한 청구서"
+                },
+                {
+                    "column_name": "last_created_at",
+                    "column_view_name": "마지막 작성 일시"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_schedule_detail",
+            "table_view_name": "청구서 자동 작성 명세",
+            "description": "자동으로 작성하는 청구서의 명세입니다.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "순서"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "행 종류",
+                    "options": {
+                        "select_item_valtext": "normal,일반\ntext,텍스트\ndiscount,할인"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "품목"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "품번"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "품명"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "수량"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "단위"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "단가"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "금액"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "세율",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8%(경감 세율)\n0,0%(대상 외)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
                 }
             ]
         }
@@ -279,6 +948,50 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
+            "form_view_name": "폼",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_quote_detail",
+                    "form_block_view_name": "견적 명세"
+                }
+            ]
+        },
+        {
+            "suuid": "f0ae00967e983f28887f",
+            "form_view_name": "폼"
+        },
+        {
+            "suuid": "04a807f4a2dd377c26bf",
+            "form_view_name": "폼",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_order_detail",
+                    "form_block_view_name": "수주 명세"
+                }
+            ]
+        },
+        {
+            "suuid": "5dce60524587059e6015",
+            "form_view_name": "폼",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_delivery_detail",
+                    "form_block_view_name": "납품서 명세"
+                }
+            ]
+        },
+        {
+            "suuid": "bf7f48026e0db98906b7",
+            "form_view_name": "폼",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_invoice_detail",
+                    "form_block_view_name": "청구서 명세"
+                }
+            ]
+        },
+        {
+            "suuid": "63164e908190c60b7685",
             "form_view_name": "폼"
         }
     ],
@@ -325,6 +1038,38 @@
         {
             "suuid": "5a1e5c0a7b3d4e2f9a06",
             "view_view_name": "종료일이 가까운 계약 (30일)"
+        },
+        {
+            "suuid": "e9a0b39e8f88f764ba90",
+            "view_view_name": "목록"
+        },
+        {
+            "suuid": "0253024d8e23c1096f0a",
+            "view_view_name": "목록"
+        },
+        {
+            "suuid": "5d420564aad8119ce156",
+            "view_view_name": "목록"
+        },
+        {
+            "suuid": "83601c662829da8b340c",
+            "view_view_name": "목록"
+        },
+        {
+            "suuid": "8a44e0a38d3e4d22b4dc",
+            "view_view_name": "목록"
+        },
+        {
+            "suuid": "e28911b6d7ed7c288f8e",
+            "view_view_name": "목록"
+        },
+        {
+            "suuid": "ba9c2aa9bd76cf6de7aa",
+            "view_view_name": "목록"
+        },
+        {
+            "suuid": "cc5fb5106731e86b90c5",
+            "view_view_name": "목록"
         }
     ],
     "dashboards": [
@@ -395,19 +1140,117 @@
             "menu_type": "table",
             "menu_name": "sales_activity",
             "title": "활동 기록"
+        },
+        {
+            "title": "수주",
+            "menu_type": "table",
+            "menu_name": "sales_order"
+        },
+        {
+            "title": "납품서",
+            "menu_type": "table",
+            "menu_name": "sales_delivery"
+        },
+        {
+            "title": "청구서",
+            "menu_type": "table",
+            "menu_name": "sales_invoice"
+        },
+        {
+            "title": "청구서 자동 작성",
+            "menu_type": "table",
+            "menu_name": "sales_invoice_schedule"
+        },
+        {
+            "title": "영수증",
+            "menu_type": "table",
+            "menu_name": "sales_receipt"
+        },
+        {
+            "title": "품목",
+            "menu_type": "table",
+            "menu_name": "sales_item"
         }
     ],
     "roles": [
         {
             "role_group_name": "sales_member_group",
             "role_group_view_name": "영업",
-            "description": "고객, 영업 기회, 견적, 계약, 활동 기록을 조회·작성·편집할 수 있는 사람입니다."
+            "description": "고객·안건·견적·수주·납품서·청구서·영수증·품목·계약·활동 기록을 보고, 만들고, 고치는 사람."
         }
     ],
     "notifies": [
         {
             "suuid": "e5967aaf67c9ae4b4398",
             "notify_view_name": "계약 만료 임박 (30일 전)"
+        }
+    ],
+    "custom_copies": [
+        {
+            "suuid": "a7c31e0b5d2f4e6a9b10",
+            "options": {
+                "label": "명세 복사"
+            }
+        },
+        {
+            "suuid": "b8d42f1c6e3a5f7b0c21",
+            "options": {
+                "label": "명세 복사"
+            }
+        },
+        {
+            "suuid": "c9e5301d7f4b6a8c1d32",
+            "options": {
+                "label": "명세 복사"
+            }
+        },
+        {
+            "suuid": "d0f6412e8a5c7b9d2e43",
+            "options": {
+                "label": "명세 복사"
+            }
+        },
+        {
+            "suuid": "e1a7523f9b6d8c0e3f54",
+            "options": {
+                "label": "명세 복사"
+            }
+        },
+        {
+            "suuid": "f2b8634a0c7e9d1f4a65",
+            "options": {
+                "label": "수주로 만들기"
+            }
+        },
+        {
+            "suuid": "a3c9745b1d8f0e2a5b76",
+            "options": {
+                "label": "청구서로 만들기"
+            }
+        },
+        {
+            "suuid": "b4d0856c2e9a1f3b6c87",
+            "options": {
+                "label": "납품서로 만들기"
+            }
+        },
+        {
+            "suuid": "c5e1967d3f0b2a4c7d98",
+            "options": {
+                "label": "청구서로 만들기"
+            }
+        },
+        {
+            "suuid": "d6f2a78e4a1c3b5d8e09",
+            "options": {
+                "label": "청구서로 만들기"
+            }
+        },
+        {
+            "suuid": "e7a3b89f5b2d4c6e9f1a",
+            "options": {
+                "label": "영수증으로 만들기"
+            }
         }
     ]
 }

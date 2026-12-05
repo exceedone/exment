@@ -154,6 +154,30 @@ trait NotifyTrait
                 'data-filter' => json_encode(['key' => 'notify_action', 'value' => [NotifyAction::LINE_WORKS, NotifyAction::LINE_WORKS_PERSONAL]])
             ]);
 
+        // Chatwork: the room, and a token of its own (else the one of the system setting)
+        /** @phpstan-ignore-next-line */
+        $form->text('chatwork_room_id', exmtrans('notify.chatwork_room_id'))
+            ->required()
+            ->rules(['max:20', 'regex:/\A[0-9]+\z/'])
+            /** @phpstan-ignore-next-line */
+            ->help(exmtrans('notify.help.chatwork_room_id'))
+            ->attribute([
+                'data-filter' => json_encode(['key' => 'notify_action', 'value' => [NotifyAction::CHATWORK]])
+            ]);
+        /** @phpstan-ignore-next-line */
+        $form->password('chatwork_api_token', exmtrans('notify.chatwork_api_token'))
+            ->rules(['nullable', 'max:1000'])
+            /** @phpstan-ignore-next-line */
+            ->help(exmtrans('notify.help.chatwork_api_token'))
+            ->attribute([
+                'data-filter' => json_encode(['key' => 'notify_action', 'value' => [NotifyAction::CHATWORK]])
+            ]);
+        /** @phpstan-ignore-next-line */
+        $form->descriptionHtml(esc_html(exmtrans('notify.help.chatwork')) . ' <a href="' . esc_html(admin_url('system?advanced=1')) . '">' . esc_html(exmtrans('notify.chatwork_setting_link')) . '</a>')
+            ->attribute([
+                'data-filter' => json_encode(['key' => 'notify_action', 'value' => [NotifyAction::CHATWORK]])
+            ]);
+
         // a JSON webhook (ISS02912): the columns sent, and the secret of the signature
         /** @phpstan-ignore-next-line */
         $form->multipleSelect('webhook_columns', exmtrans('notify.webhook_columns'))
@@ -189,6 +213,10 @@ trait NotifyTrait
 
         $system_slack_user_column = CustomColumn::getEloquent(System::system_slack_user_column());
         $notify_action_target_filter = isset($system_slack_user_column) ? [NotifyAction::EMAIL, NotifyAction::SHOW_PAGE, NotifyAction::SLACK, NotifyAction::LINE, NotifyAction::TEAMS_PERSONAL, NotifyAction::LINE_WORKS_PERSONAL] : [NotifyAction::EMAIL, NotifyAction::SHOW_PAGE, NotifyAction::LINE, NotifyAction::TEAMS_PERSONAL, NotifyAction::LINE_WORKS_PERSONAL];
+        // Chatwork: the users notified are mentioned, when their Chatwork account id has a column
+        if (!is_nullorempty(System::system_chatwork_user_column())) {
+            $notify_action_target_filter[] = NotifyAction::CHATWORK;
+        }
 
         /** @phpstan-ignore-next-line */
         $help = exmtrans("notify.help.notify_action_target");

@@ -291,7 +291,7 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
     protected function settingForm()
     {
         $login_user = LoginUser::class;
-        return $login_user::form(function (Form $form) {
+        $form = $login_user::form(function (Form $form) {
             // $form->display('base_user.value.user_code', exmtrans('user.user_code'));
             // $form->display('base_user.value.email', exmtrans('user.email'));
 
@@ -387,14 +387,26 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
                 ->default(\Exment::user()->getSettingValue(MenuOpen::SETTING_KEY))
                 ->placeholder(exmtrans('user.menu_open_site', ['value' => array_get(MenuOpen::options(), MenuOpen::site())]))
                 ->help(exmtrans('user.help.menu_open'));
+            // the dark mode (ISS00357, stage 2), while it is used
+            if (\Exceedone\Exment\Services\DarkMode::on()) {
+                $form->select('user_color_mode', exmtrans('dark_mode.label'))
+                    ->options(\Exceedone\Exment\Services\DarkMode::options())
+                    ->default(\Exceedone\Exment\Services\DarkMode::current())
+                    ->disableClear()
+                    ->help(exmtrans('dark_mode.help'));
+            }
 
             $form->setAction(admin_url('auth/setting'));
-            $form->ignore(['password_confirmation', 'current_password', 'login_2factor_provider', 'user_locale', 'user_timezone', 'user_menu_open']);
+            $form->ignore(['password_confirmation', 'current_password', 'login_2factor_provider', 'user_locale', 'user_timezone', 'user_menu_open', 'user_color_mode']);
             $form->tools(function (Form\Tools $tools) {
                 $tools->disableDelete();
                 // the API keys of the user, when the administrators allow it (ISS00437)
                 if (\Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\Features::API_KEYS)) {
                     $tools->append('<a class="btn btn-sm btn-default" href="' . esc_html(admin_url('auth/api_keys')) . '" title="' . esc_html(exmtrans('api_key.button_tooltip')) . '"><i class="fa fa-key"></i> ' . esc_html(exmtrans('api_key.button')) . '</a>');
+                }
+                // "My insights", when the administrators allow it (ISS02964)
+                if (\Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\Insights\Insights::MY_FEATURE)) {
+                    $tools->append('<a class="btn btn-sm btn-default" href="' . esc_html(admin_url('auth/insights')) . '"><i class="fa fa-line-chart"></i> ' . esc_html(exmtrans('my_insights.header')) . '</a>');
                 }
             });
 
@@ -414,6 +426,9 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
 
                 static::saveLocaleTimezone(request()->get('user_locale'), request()->get('user_timezone'));
                 MenuOpen::save(request()->get('user_menu_open'));
+                if (\Exceedone\Exment\Services\DarkMode::on() && request()->has('user_color_mode')) {
+                    \Exceedone\Exment\Services\DarkMode::save(request()->get('user_color_mode'));
+                }
             });
 
             $form->saved(function ($form) {
@@ -422,6 +437,13 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
                 return redirect(admin_url('auth/setting'));
             });
         });
+
+        // a full page load after the save: pjax changes only the content, and the menu and
+        // the header would stay in the language before (the language of the user is saved here)
+        $form->disablePjax();
+        $form->removeAttribute('pjax-container');
+
+        return $form;
     }
 
     /**

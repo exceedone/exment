@@ -41,6 +41,21 @@ class BundledPlugins
 {
     public const PACKAGE = 'exceedone/exment-plugins-release';
 
+    /**
+     * The bundled releases that could not be used (releases()): [file name => reason].
+     *
+     * @var array<string, string>
+     */
+    protected static $unusable = [];
+
+    /**
+     * The reason codes of $unusable (ReleaseException::reason(), "other" for another error):
+     * [file name => code]. Not translated, so the same in every language.
+     *
+     * @var array<string, string>
+     */
+    protected static $unusableReasons = [];
+
     /** The versions kept to go back to (on the admin disk). */
     public const PREVIOUS_DIR = 'plugin_distribution/previous';
 
@@ -78,6 +93,8 @@ class BundledPlugins
      */
     public static function releases(): array
     {
+        static::$unusable = [];
+        static::$unusableReasons = [];
         $dir = static::path();
         if (!isset($dir)) {
             return [];
@@ -92,7 +109,8 @@ class BundledPlugins
             try {
                 static::verifyOnce($record, $zip, $json);
             } catch (\Throwable $e) {
-                \Log::warning('[Exment] a bundled plugin is not used: ' . basename($json) . ': ' . $e->getMessage());
+                static::$unusable[basename($json)] = $e->getMessage();
+                static::$unusableReasons[basename($json)] = $e instanceof ReleaseException ? $e->reason() : 'other';
                 continue;
             }
             $uuid = strval($record['uuid']);
@@ -110,12 +128,12 @@ class BundledPlugins
      * checks it again in any case (installRelease).
      *
      * @param array<string, mixed> $record
-     * @throws ReleaseException
+     * @throws ReleaseException|\RuntimeException (a release that could not be used, kept for a day)
      */
     protected static function verifyOnce(array $record, string $zip, string $json): void
     {
         clearstatcache(true, $zip);
-        $key = 'exment_bundled_release_ok_' . md5(implode('|', [
+        $state = md5(implode('|', [
             $json,
             md5(strval(json_encode($record))),
             strval(@filemtime($zip)),
@@ -123,19 +141,69 @@ class BundledPlugins
             strval(\Exment::version(false)),
             PHP_VERSION,
         ]));
+        $key = 'exment_bundled_release_ok_' . $state;
+        // a release that could not be used is not checked (and logged) again for a day either
+        $ngKey = 'exment_bundled_release_ng_' . $state;
+        $ng = null;
         try {
             if (Cache::get($key) === true) {
                 return;
             }
+            $ng = Cache::get($ngKey);
         } catch (\Throwable $e) {
             // no cache: checked
         }
-        ReleaseVerifier::verify($record, $zip);
+        // kept as the reason code (and its detail): told again in the language of this request
+        if (is_array($ng) && isset($ng['reason']) && is_string($ng['reason'])) {
+            throw new ReleaseException($ng['reason'], strval($ng['detail'] ?? ''));
+        }
+        if (is_array($ng) && isset($ng['message'])) {
+            throw new \RuntimeException(strval($ng['message']));
+        }
+        if (is_string($ng)) {
+            throw new \RuntimeException($ng);
+        }
+        try {
+            ReleaseVerifier::verify($record, $zip);
+        } catch (\Throwable $e) {
+            // one line in the log, once a day (the system administrators are told by AdminNotices)
+            \Log::warning('[Exment] a bundled plugin is not used: ' . basename($json) . ': ' . $e->getMessage());
+            try {
+                Cache::put($ngKey, $e instanceof ReleaseException
+                    ? ['reason' => $e->reason(), 'detail' => $e->detail()]
+                    : ['message' => $e->getMessage()], now()->addDay());
+            } catch (\Throwable $ex) {
+                // not kept: checked again next time
+            }
+            throw $e;
+        }
         try {
             Cache::put($key, true, now()->addDay());
         } catch (\Throwable $e) {
             // not kept: checked again next time
         }
+    }
+
+    /**
+     * The bundled releases of this request that could not be used (releases()), as
+     * [file name => reason]. AdminNotices tells the system administrators of them.
+     *
+     * @return array<string, string>
+     */
+    public static function unusable(): array
+    {
+        return static::$unusable;
+    }
+
+    /**
+     * The reason codes of unusable(): [file name => code] (zip, version, signature, ...; "other"
+     * for another error). They do not change with the language, so a notice is keyed by them.
+     *
+     * @return array<string, string>
+     */
+    public static function unusableReasons(): array
+    {
+        return static::$unusableReasons;
     }
 
     /**
@@ -170,8 +238,8 @@ class BundledPlugins
                 'security' => $security,
                 'security_note' => $security && is_string($record['security_note'] ?? null) ? mb_substr($record['security_note'], 0, 500) : null,
                 'name' => strval($record['name']),
-                'label' => strval($config['plugin_view_name'] ?? $record['name']),
-                'description' => strval($config['description'] ?? ''),
+                'label' => static::localized($config, 'plugin_view_name') ?? strval($record['name']),
+                'description' => static::localized($config, 'description') ?? '',
                 'version' => strval($record['version']),
                 'installed_version' => $installed,
                 'active' => isset($plugin) && boolval($plugin->active_flg),
@@ -193,6 +261,27 @@ class BundledPlugins
     /**
      * The plugin of the uuid installed on the site (active or not).
      */
+    /**
+     * A text of the config.json of a plugin in the language of the user: "<field>_<locale>"
+     * (description_vi, plugin_view_name_en...), then "<field>_<language>" (zh for zh_CN), then
+     * "<field>" itself. Null when there is none.
+     *
+     * @param array<string, mixed> $config
+     */
+    public static function localized(array $config, string $field, ?string $locale = null): ?string
+    {
+        $locale = $locale ?? strval(app()->getLocale());
+        $tries = array_unique(array_filter([$locale, explode('_', $locale)[0]], fn ($v) => $v !== ''));
+        foreach ($tries as $loc) {
+            $text = $config[$field . '_' . $loc] ?? null;
+            if (is_string($text) && trim($text) !== '') {
+                return $text;
+            }
+        }
+        $text = $config[$field] ?? null;
+        return is_string($text) && trim($text) !== '' ? $text : null;
+    }
+
     public static function installed(string $uuid): ?Plugin
     {
         return Plugin::query()->where('uuid', $uuid)->first();

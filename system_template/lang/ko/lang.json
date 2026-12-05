@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "버전 정리"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "튜닝"
         },
@@ -612,13 +617,43 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "게스트"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "사용하지 않는 계정"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "권한 검토"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "로그 관리"
         },
         {
             "menu_type": "system",
+            "menu_name": "mail_queue",
+            "title": "실패한 메일과 큐"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "인사이트"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "maintenance",
             "title": "유지보수 모드"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "외관"
         }
     ]
 }

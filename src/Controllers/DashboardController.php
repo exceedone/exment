@@ -654,6 +654,24 @@ class DashboardController extends AdminControllerBase
                         . ($item['note'] !== '' ? '<br>' . e($item['note']) : '') . '<br>' . $link . $only)
                 );
             }
+            // a formula of a total the site changed, kept by the update of the pack (the server writes the total with the tax)
+            foreach (\Exceedone\Exment\Services\FeaturePacks::notices() as $notice) {
+                if (!str_starts_with($notice, 'formula:')) {
+                    continue;
+                }
+                [$tableName, $columnName] = array_pad(explode('.', substr($notice, 8), 2), 2, '');
+                $table = \Exceedone\Exment\Model\CustomTable::getEloquent($tableName);
+                $column = isset($table) ? \Exceedone\Exment\Model\CustomColumn::getEloquent($columnName, $table) : null;
+                if (!isset($table, $column)) {
+                    continue;
+                }
+                admin_warning(
+                    exmtrans('feature.pack_formula_kept_subject'),
+                    admin_html_message(e(exmtrans('feature.pack_formula_kept', ['table' => $table->table_view_name, 'column' => $column->column_view_name]))
+                        . '<br><a href="' . e(admin_urls('column', $table->table_name, $column->id, 'edit')) . '">' . e(exmtrans('feature.pack_formula_open')) . '</a>'
+                        . $only . static::noticesKnownScript())
+                );
+            }
             $features = \Exceedone\Exment\Services\PluginDistribution\AdminNotices::newFeatures();
             if (count($features) > 0) {
                 admin_info(exmtrans('plugin_distribution.notice_features_subject'), admin_html_message(e(exmtrans('plugin_distribution.notice_features', ['names' => implode(', ', $features)])) . '<br>' . $link . $only . static::noticesKnownScript()));

@@ -1,0 +1,32 @@
+{
+  "lastUpdateDate": "2026-11-27",
+  "count": "1",
+  "divideNumber": "1",
+  "divideSize": "1",
+  "announcement": [{
+    "sequenceNumber": "1",
+    "registratedNumber": "T2040001999902",
+    "process": "01",
+    "correct": "0",
+    "kind": "2",
+    "country": "1",
+    "latest": "1",
+    "registrationDate": "2023-10-01",
+    "updateDate": "2023-10-01",
+    "disposalDate": "",
+    "expireDate": "",
+    "address": "千葉県千葉市中央区蘇我５丁目９番１号",
+    "addressPrefectureCode": "12",
+    "addressCityCode": "101",
+    "addressRequest": "",
+    "addressRequestPrefectureCode": "",
+    "addressRequestCityCode": "",
+    "kana": "",
+    "name": "株式会社国税商事",
+    "addressInside": "",
+    "addressInsidePrefectureCode": "",
+    "addressInsideCityCode": "",
+    "tradeName": "",
+    "popularName_previousName": ""
+  }]
+}

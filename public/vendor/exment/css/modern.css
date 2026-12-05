@@ -518,15 +518,22 @@ body[class*="skin-"] .main-header .search-form input[type="text"]::placeholder {
   color: var(--exm-ui-text-faint);
 }
 
-/* The panel at the top of the user menu. */
-body[class*="skin-"] .main-header li.user-header {
+/* The panel at the top of the user menu: dark text on the light panel.
+   The selectors are as strong as the ones of the theme and common.css
+   (which paint the panel dark with white text), so these win. */
+body[class*="skin-"] .main-header li.user-header,
+body[class*="skin-"] .main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header {
   background-color: var(--exm-ui-bg-sub);
   color: var(--exm-ui-text);
 }
 
-body[class*="skin-"] .main-header li.user-header > p,
-body[class*="skin-"] .main-header li.user-header > p > small {
+body[class*="skin-"] .main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header > p {
   color: var(--exm-ui-text);
+}
+
+body[class*="skin-"] .main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header > p > small,
+body[class*="skin-"] .main-header .navbar-nav > .user-menu > .dropdown-menu > li.user-header > p > small * {
+  color: var(--exm-ui-text-sub);
 }
 
 /* The lower part of the user menu (LINE, setting, logout): gray, so the
@@ -937,8 +944,8 @@ body[class*="skin-"] .modal .col-form-label {
 
 body[class*="skin-"] .content-wrapper .help-block,
 body[class*="skin-"] .modal .help-block {
-  font-size: var(--exm-ui-fs-xs);
-  color: var(--exm-ui-text-faint);
+  font-size: var(--exm-ui-fs-sm);
+  color: var(--exm-ui-text-sub);
 }
 
 body[class*="skin-"] .content-wrapper .form-control,
@@ -1543,7 +1550,7 @@ body[class*="skin-"] .file-drop-zone.clickable:focus {
 body[class*="skin-"] .file-drop-zone .file-drop-zone-title {
   padding: 18px 10px;
   font-size: var(--exm-ui-fs-sm);
-  color: var(--exm-ui-text-faint);
+  color: var(--exm-ui-text-sub);
 }
 
 body[class*="skin-"] .file-caption .form-control,
@@ -1573,10 +1580,10 @@ body[class*="skin-"] .btn.btn-primary.btn-file:focus {
   border-color: var(--exm-ui-line);
 }
 
-/* the help line under the upload field */
+/* the help line under the fields (readable: 4.5:1 on white) */
 body[class*="skin-"] .box .form-group > div > span.text-secondary {
-  font-size: var(--exm-ui-fs-xs);
-  color: var(--exm-ui-text-faint) !important; /* beats `text-secondary` */
+  font-size: var(--exm-ui-fs-sm);
+  color: var(--exm-ui-text-sub) !important; /* beats `text-secondary` */
 }
 
 /* --------------------------------------------- revisions, comments --- */
@@ -1924,4 +1931,26 @@ body[class*="skin-"] .content-header > h1 .exm-back-to-list:focus {
   color: #fff;
   background-color: var(--exm-ui-accent-strong);
   border-color: var(--exm-ui-accent-strong);
+}
+
+/* The tabs of the system pages (plain nav-tabs): the link color of the
+   design, not the old blue. The focus ring: the accent color. */
+body[class*="skin-"] .content-wrapper .nav-tabs:not(.nav-tabs-custom > .nav-tabs) > li > a,
+body[class*="skin-"] .content-wrapper .nav-tabs:not(.nav-tabs-custom > .nav-tabs) > .nav-item > .nav-link {
+  color: var(--exm-ui-link);
+}
+body[class*="skin-"] .content-wrapper .nav-tabs:not(.nav-tabs-custom > .nav-tabs) > li.active > a,
+body[class*="skin-"] .content-wrapper .nav-tabs:not(.nav-tabs-custom > .nav-tabs) > .nav-item > .nav-link.active {
+  color: var(--exm-ui-text);
+}
+body[class*="skin-"] .main-header a:focus-visible,
+body[class*="skin-"] .main-header input:focus-visible,
+body[class*="skin-"] .main-header button:focus-visible,
+body[class*="skin-"] .main-sidebar a:focus-visible,
+body[class*="skin-"] .content-wrapper a:focus-visible,
+body[class*="skin-"] .content-wrapper input:focus-visible,
+body[class*="skin-"] .content-wrapper select:focus-visible,
+body[class*="skin-"] .content-wrapper textarea:focus-visible {
+  outline: 2px solid var(--exm-ui-accent-strong) !important;
+  outline-offset: 2px;
 }

@@ -45,6 +45,46 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Note"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "Source",
+                    "options": {
+                        "select_item_valtext": "inquiry,Inquiry\nreferral,Referral\nevent,Trade show\nweb,Web\nother,Other"
+                    }
+                },
+                {
+                    "column_name": "document_name",
+                    "column_view_name": "Name on documents"
+                },
+                {
+                    "column_name": "honorific",
+                    "column_view_name": "Honorific",
+                    "options": {
+                        "select_item_valtext": "onchu,Messrs. (御中)\nsama,Mr./Ms. (様)"
+                    }
+                },
+                {
+                    "column_name": "billing_email",
+                    "column_view_name": "Billing email"
+                },
+                {
+                    "column_name": "registration_number",
+                    "column_view_name": "Registration number"
+                },
+                {
+                    "column_name": "closing_day",
+                    "column_view_name": "Closing day",
+                    "options": {
+                        "select_item_valtext": "end,End of month\n5,5th\n10,10th\n15,15th\n20,20th\n25,25th"
+                    }
+                },
+                {
+                    "column_name": "payment_term",
+                    "column_view_name": "Payment terms",
+                    "options": {
+                        "select_item_valtext": "next_month_end,End of next month\nnext_next_month_end,End of the month after next\nmonth_end,End of this month\ndays_30,30 days"
+                    }
                 }
             ]
         },
@@ -117,6 +157,28 @@
                 {
                     "column_name": "detail",
                     "column_view_name": "Details"
+                },
+                {
+                    "column_name": "won_date",
+                    "column_view_name": "Won date"
+                },
+                {
+                    "column_name": "lost_reason",
+                    "column_view_name": "Lost reason",
+                    "options": {
+                        "select_item_valtext": "price,Price\nfeature,Features\ntiming,Timing\ncompetitor,Competitor\nother,Other"
+                    }
+                },
+                {
+                    "column_name": "next_action_date",
+                    "column_view_name": "Next action date"
+                },
+                {
+                    "column_name": "source",
+                    "column_view_name": "Source",
+                    "options": {
+                        "select_item_valtext": "inquiry,Inquiry\nreferral,Referral\nevent,Trade show\nweb,Web\nother,Other"
+                    }
                 }
             ]
         },
@@ -151,7 +213,19 @@
                 },
                 {
                     "column_name": "total",
-                    "column_view_name": "Total"
+                    "column_view_name": "Total (tax incl.)"
+                },
+                {
+                    "column_name": "quote_no",
+                    "column_view_name": "Quote No."
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Subtotal"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Tax"
                 }
             ]
         },
@@ -162,7 +236,7 @@
             "custom_columns": [
                 {
                     "column_name": "item_name",
-                    "column_view_name": "Item"
+                    "column_view_name": "Item name"
                 },
                 {
                     "column_name": "quantity",
@@ -183,6 +257,32 @@
                 {
                     "column_name": "amount",
                     "column_view_name": "Amount"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Tax rate",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (reduced)\n0,0% (exempt)"
+                    }
+                },
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Order"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Line type",
+                    "options": {
+                        "select_item_valtext": "normal,Normal\ntext,Text\ndiscount,Discount"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Item"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Item code"
                 }
             ]
         },
@@ -268,6 +368,575 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Notes"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "planned,Planned\ndone,Done"
+                    }
+                },
+                {
+                    "column_name": "contact",
+                    "column_view_name": "Contact"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_item",
+            "table_view_name": "Items",
+            "description": "The items and their prices for quotes and invoices.",
+            "custom_columns": [
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Item code"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Item name"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Unit"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Unit price"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Tax rate",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (reduced)\n0,0% (exempt)"
+                    }
+                },
+                {
+                    "column_name": "price_included",
+                    "column_view_name": "Price includes tax"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "In use"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_order",
+            "table_view_name": "Orders",
+            "description": "Orders and their lines.",
+            "custom_columns": [
+                {
+                    "column_name": "order_no",
+                    "column_view_name": "Order No."
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Customer"
+                },
+                {
+                    "column_name": "deal",
+                    "column_view_name": "Deal"
+                },
+                {
+                    "column_name": "quote_ref",
+                    "column_view_name": "Quote"
+                },
+                {
+                    "column_name": "order_date",
+                    "column_view_name": "Order date"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Subject"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "received,Received\ndelivered,Delivered\ninvoiced,Invoiced\ncanceled,Canceled"
+                    }
+                },
+                {
+                    "column_name": "total",
+                    "column_view_name": "Total (tax incl.)"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Subtotal"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Tax"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_delivery",
+            "table_view_name": "Delivery notes",
+            "description": "Delivery notes and their lines.",
+            "custom_columns": [
+                {
+                    "column_name": "delivery_no",
+                    "column_view_name": "Delivery No."
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Customer"
+                },
+                {
+                    "column_name": "order_ref",
+                    "column_view_name": "Order"
+                },
+                {
+                    "column_name": "delivery_date",
+                    "column_view_name": "Delivery date"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Subject"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "draft,Draft\nissued,Issued\nsent,Sent"
+                    }
+                },
+                {
+                    "column_name": "total",
+                    "column_view_name": "Total (tax incl.)"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Subtotal"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Tax"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice",
+            "table_view_name": "Invoices",
+            "description": "Invoices and their lines. The number and the due date are filled in when they are saved empty.",
+            "custom_columns": [
+                {
+                    "column_name": "invoice_no",
+                    "column_view_name": "Invoice No."
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Customer"
+                },
+                {
+                    "column_name": "order_ref",
+                    "column_view_name": "Order"
+                },
+                {
+                    "column_name": "delivery_ref",
+                    "column_view_name": "Delivery note"
+                },
+                {
+                    "column_name": "invoice_date",
+                    "column_view_name": "Invoice date"
+                },
+                {
+                    "column_name": "due_date",
+                    "column_view_name": "Due date"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Subject"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "draft,Draft\nissued,Issued\nsent,Sent\npaid,Paid\npartially_paid,Partly paid\noverdue,Overdue\ncanceled,Canceled"
+                    }
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "Tax",
+                    "options": {
+                        "select_item_valtext": "exclusive,Tax excluded\ninclusive,Tax included"
+                    }
+                },
+                {
+                    "column_name": "total",
+                    "column_view_name": "Total (tax incl.)"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                },
+                {
+                    "column_name": "subtotal",
+                    "column_view_name": "Subtotal"
+                },
+                {
+                    "column_name": "tax",
+                    "column_view_name": "Tax"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_receipt",
+            "table_view_name": "Receipts",
+            "description": "Receipts.",
+            "custom_columns": [
+                {
+                    "column_name": "receipt_no",
+                    "column_view_name": "Receipt No."
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Customer"
+                },
+                {
+                    "column_name": "invoice_ref",
+                    "column_view_name": "Invoice"
+                },
+                {
+                    "column_name": "receipt_date",
+                    "column_view_name": "Date received"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Amount"
+                },
+                {
+                    "column_name": "receipt_for",
+                    "column_view_name": "For"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_order_detail",
+            "table_view_name": "Order lines",
+            "description": "A line of an order.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Order"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Line type",
+                    "options": {
+                        "select_item_valtext": "normal,Normal\ntext,Text\ndiscount,Discount"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Item"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Item code"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Item name"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Quantity"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Unit"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Unit price"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Amount"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Tax rate",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (reduced)\n0,0% (exempt)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_delivery_detail",
+            "table_view_name": "Delivery note lines",
+            "description": "A line of a delivery note.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Order"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Line type",
+                    "options": {
+                        "select_item_valtext": "normal,Normal\ntext,Text\ndiscount,Discount"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Item"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Item code"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Item name"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Quantity"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Unit"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Unit price"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Amount"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Tax rate",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (reduced)\n0,0% (exempt)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_detail",
+            "table_view_name": "Invoice lines",
+            "description": "A line of an invoice.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Order"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Line type",
+                    "options": {
+                        "select_item_valtext": "normal,Normal\ntext,Text\ndiscount,Discount"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Item"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Item code"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Item name"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Quantity"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Unit"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Unit price"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Amount"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Tax rate",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (reduced)\n0,0% (exempt)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_schedule",
+            "table_view_name": "Invoice schedules",
+            "description": "Schedules that make the monthly invoices. The invoices made are drafts; they are sent only when someone presses Send.",
+            "custom_columns": [
+                {
+                    "column_name": "schedule_name",
+                    "column_view_name": "Schedule name"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Customer"
+                },
+                {
+                    "column_name": "contract",
+                    "column_view_name": "Contract"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Invoice subject"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Start date"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "End date"
+                },
+                {
+                    "column_name": "invoice_day",
+                    "column_view_name": "Invoice day",
+                    "options": {
+                        "select_item_valtext": "1,1\n2,2\n3,3\n4,4\n5,5\n6,6\n7,7\n8,8\n9,9\n10,10\n11,11\n12,12\n13,13\n14,14\n15,15\n16,16\n17,17\n18,18\n19,19\n20,20\n21,21\n22,22\n23,23\n24,24\n25,25\n26,26\n27,27\n28,28\nend,End of month"
+                    }
+                },
+                {
+                    "column_name": "interval_months",
+                    "column_view_name": "Every how many months"
+                },
+                {
+                    "column_name": "due_months",
+                    "column_view_name": "Due (months after)"
+                },
+                {
+                    "column_name": "due_day",
+                    "column_view_name": "Due (day)",
+                    "options": {
+                        "select_item_valtext": "1,1\n2,2\n3,3\n4,4\n5,5\n6,6\n7,7\n8,8\n9,9\n10,10\n11,11\n12,12\n13,13\n14,14\n15,15\n16,16\n17,17\n18,18\n19,19\n20,20\n21,21\n22,22\n23,23\n24,24\n25,25\n26,26\n27,27\n28,28\nend,End of month"
+                    }
+                },
+                {
+                    "column_name": "create_days_before",
+                    "column_view_name": "Made how many days before"
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Next invoice date"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "Active"
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "Tax",
+                    "options": {
+                        "select_item_valtext": "exclusive,Tax excluded\ninclusive,Tax included"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                },
+                {
+                    "column_name": "last_invoice",
+                    "column_view_name": "Last invoice made"
+                },
+                {
+                    "column_name": "last_created_at",
+                    "column_view_name": "Last made at"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_schedule_detail",
+            "table_view_name": "Invoice schedule lines",
+            "description": "The lines of the invoices a schedule makes.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Order"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Line type",
+                    "options": {
+                        "select_item_valtext": "normal,Normal\ntext,Text\ndiscount,Discount"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Item"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Item code"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Item name"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Quantity"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Unit"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Unit price"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Amount"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Tax rate",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (reduced)\n0,0% (exempt)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
                 }
             ]
         }
@@ -279,6 +948,50 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
+            "form_view_name": "Form",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_quote_detail",
+                    "form_block_view_name": "Quote lines"
+                }
+            ]
+        },
+        {
+            "suuid": "f0ae00967e983f28887f",
+            "form_view_name": "Form"
+        },
+        {
+            "suuid": "04a807f4a2dd377c26bf",
+            "form_view_name": "Form",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_order_detail",
+                    "form_block_view_name": "Order lines"
+                }
+            ]
+        },
+        {
+            "suuid": "5dce60524587059e6015",
+            "form_view_name": "Form",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_delivery_detail",
+                    "form_block_view_name": "Delivery note lines"
+                }
+            ]
+        },
+        {
+            "suuid": "bf7f48026e0db98906b7",
+            "form_view_name": "Form",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_invoice_detail",
+                    "form_block_view_name": "Invoice lines"
+                }
+            ]
+        },
+        {
+            "suuid": "63164e908190c60b7685",
             "form_view_name": "Form"
         }
     ],
@@ -325,6 +1038,38 @@
         {
             "suuid": "5a1e5c0a7b3d4e2f9a06",
             "view_view_name": "Contracts ending soon (30 days)"
+        },
+        {
+            "suuid": "e9a0b39e8f88f764ba90",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "0253024d8e23c1096f0a",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "5d420564aad8119ce156",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "83601c662829da8b340c",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "8a44e0a38d3e4d22b4dc",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "e28911b6d7ed7c288f8e",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "ba9c2aa9bd76cf6de7aa",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "cc5fb5106731e86b90c5",
+            "view_view_name": "List"
         }
     ],
     "dashboards": [
@@ -395,19 +1140,117 @@
             "menu_type": "table",
             "menu_name": "sales_activity",
             "title": "Activities"
+        },
+        {
+            "title": "Orders",
+            "menu_type": "table",
+            "menu_name": "sales_order"
+        },
+        {
+            "title": "Delivery notes",
+            "menu_type": "table",
+            "menu_name": "sales_delivery"
+        },
+        {
+            "title": "Invoices",
+            "menu_type": "table",
+            "menu_name": "sales_invoice"
+        },
+        {
+            "title": "Invoice schedules",
+            "menu_type": "table",
+            "menu_name": "sales_invoice_schedule"
+        },
+        {
+            "title": "Receipts",
+            "menu_type": "table",
+            "menu_name": "sales_receipt"
+        },
+        {
+            "title": "Items",
+            "menu_type": "table",
+            "menu_name": "sales_item"
         }
     ],
     "roles": [
         {
             "role_group_name": "sales_member_group",
             "role_group_view_name": "Sales",
-            "description": "People who see, make and edit customers, deals, quotes, contracts and activities."
+            "description": "People who see, make and edit customers, deals, quotes, orders, delivery notes, invoices, receipts, items, contracts and activities."
         }
     ],
     "notifies": [
         {
             "suuid": "e5967aaf67c9ae4b4398",
             "notify_view_name": "Contract ending soon (30 days before)"
+        }
+    ],
+    "custom_copies": [
+        {
+            "suuid": "a7c31e0b5d2f4e6a9b10",
+            "options": {
+                "label": "Copy the lines"
+            }
+        },
+        {
+            "suuid": "b8d42f1c6e3a5f7b0c21",
+            "options": {
+                "label": "Copy the lines"
+            }
+        },
+        {
+            "suuid": "c9e5301d7f4b6a8c1d32",
+            "options": {
+                "label": "Copy the lines"
+            }
+        },
+        {
+            "suuid": "d0f6412e8a5c7b9d2e43",
+            "options": {
+                "label": "Copy the lines"
+            }
+        },
+        {
+            "suuid": "e1a7523f9b6d8c0e3f54",
+            "options": {
+                "label": "Copy the lines"
+            }
+        },
+        {
+            "suuid": "f2b8634a0c7e9d1f4a65",
+            "options": {
+                "label": "Make an order"
+            }
+        },
+        {
+            "suuid": "a3c9745b1d8f0e2a5b76",
+            "options": {
+                "label": "Make an invoice"
+            }
+        },
+        {
+            "suuid": "b4d0856c2e9a1f3b6c87",
+            "options": {
+                "label": "Make a delivery note"
+            }
+        },
+        {
+            "suuid": "c5e1967d3f0b2a4c7d98",
+            "options": {
+                "label": "Make an invoice"
+            }
+        },
+        {
+            "suuid": "d6f2a78e4a1c3b5d8e09",
+            "options": {
+                "label": "Make an invoice"
+            }
+        },
+        {
+            "suuid": "e7a3b89f5b2d4c6e9f1a",
+            "options": {
+                "label": "Make a receipt"
+            }
         }
     ]
 }

@@ -64,7 +64,7 @@ class MaintenanceController extends AdminControllerBase
         }
         MaintenanceMode::save($values);
         MaintenanceMode::log('save', intval(\Exment::user()->id), array_only($values, ['start_at', 'end_at', 'api', 'stop_public', 'stop_schedule', 'stop_queue']));
-        admin_toastr(exmtrans('common.message.success_execute'));
+        admin_toastr(exmtrans('maintenance.message.saved'));
         return redirect(admin_url('maintenance'));
     }
 

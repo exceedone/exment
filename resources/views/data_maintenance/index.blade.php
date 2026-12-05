@@ -78,7 +78,7 @@
             <p>{{ exmtrans('data_maintenance.attachments.nothing') }}</p>
         @else
         <form method="post" action="{{ $deleteUrl }}" id="data-maintenance-delete"
-            onsubmit="return window.confirm({{ json_encode(exmtrans('data_maintenance.attachments.confirm'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) }});">
+            data-exment-confirm="{{ exmtrans('data_maintenance.attachments.confirm') }}" data-exment-confirm-cancel="{{ trans('admin.cancel') }}" data-exment-confirm-danger="1">
             <input type="hidden" name="_token" value="{{ csrf_token() }}">
             @foreach($kinds as $kind)
             <input type="hidden" name="kinds[]" value="{{ $kind }}">

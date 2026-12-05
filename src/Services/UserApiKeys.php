@@ -34,6 +34,12 @@ use Illuminate\Support\Facades\RateLimiter;
 class UserApiKeys
 {
     public const PREFIX = 'exk_';
+
+    /**
+     * The scope of an app password of WebDAV (ISS02981): a key with it opens the file server in
+     * WebDAV only (FileServerDavController), and no key without it does; it is never a key of the API.
+     */
+    public const DAV_SCOPE = 'file_server_dav';
     public const DEFAULT_DAYS = 90;
     public const MAX_DAYS = 365;
 
@@ -128,7 +134,12 @@ class UserApiKeys
         }
 
         $scopes = array_values(array_unique(array_map('strval', $scopes)));
-        if (count($scopes) === 0 || count(array_diff($scopes, static::availableScopes())) > 0) {
+        // an app password of WebDAV: that scope alone, on no table
+        $dav = in_array(static::DAV_SCOPE, $scopes, true);
+        if ($dav && ($scopes !== [static::DAV_SCOPE] || isset($tables))) {
+            throw new \InvalidArgumentException('scopes');
+        }
+        if (count($scopes) === 0 || (!$dav && count(array_diff($scopes, static::availableScopes())) > 0)) {
             throw new \InvalidArgumentException('scopes');
         }
 
@@ -318,6 +329,8 @@ class UserApiKeys
                     ->update(['last_refused_at' => $now, 'last_refused_reason' => $why]);
                 if ($written > 0) {
                     \Log::info('[Exment] an API key was refused: ' . $why . " (key {$key->id})");
+                    // counted for the page "Insights" (ISS02964): as written on the key, at most once a minute a key
+                    \Exceedone\Exment\Services\Insights\Insights::hit('api_key_refused', $why);
                 }
             }
             return null;
@@ -344,6 +357,10 @@ class UserApiKeys
         }
         if (!$key->expires_at->isFuture()) {
             return $refuse('expired', $key);
+        }
+        // an app password of WebDAV is not a key of the API
+        if (in_array(static::DAV_SCOPE, (array)$key->scopes, true)) {
+            return $refuse('route', $key);
         }
 
         // only the API (not the OAuth pages under the same middleware, as oauth/personal-access-tokens:
@@ -384,6 +401,41 @@ class UserApiKeys
 
         $login_user->withAccessToken(new UserApiKeyToken($key));
         return $login_user;
+    }
+
+    /**
+     * The login of a request of WebDAV signed in with an app password (ISS02981): a key with the
+     * scope DAV_SCOPE, not stopped, not ended, from an address it allows, whose user has $name as its
+     * mail address or code. Null otherwise (nothing tells why).
+     *
+     * @return array{0: LoginUser, 1: UserApiKey}|null
+     */
+    public static function authenticateDav(Request $request, string $name, string $plain): ?array
+    {
+        if (!static::looksLikeKey($plain) || strlen($plain) > 128) {
+            return null;
+        }
+        /** @var UserApiKey|null $key */
+        $key = UserApiKey::where('key_hash', static::hash($plain))->first();
+        if (!isset($key) || isset($key->revoked_at) || !$key->expires_at->isFuture() || !in_array(static::DAV_SCOPE, (array)$key->scopes, true)) {
+            return null;
+        }
+        $user = getModelName(SystemTableName::USER)::find($key->user_id);
+        $login_user = static::loginUserOf($key, $user);
+        if (!isset($user, $login_user)) {
+            return null;
+        }
+        $name = mb_strtolower(trim($name));
+        $names = array_filter([mb_strtolower(strval($user->getValue('email'))), mb_strtolower(strval($user->getValue('user_code')))], fn ($v) => $v !== '');
+        if ($name === '' || !in_array($name, $names, true)) {
+            return null;
+        }
+        $ips = $key->ipList();
+        if (count($ips) > 0 && !IpAddress::matches((string)$request->ip(), $ips)) {
+            return null;
+        }
+        static::touch($key, $request);
+        return [$login_user, $key];
     }
 
     /**

@@ -193,6 +193,79 @@ class BackupCoverageTest extends FeatureTestBase
         $this->assertNotNull($run);
         $this->assertSame(\Exceedone\Exment\Model\BackupRun::STATUS_FAILED, $run->status);
         $this->assertSame($before, $this->backupFiles(), 'no backup file is written');
+        // the message tells where the log of the run is
+        $this->assertStringContainsString(esc_html(\Exceedone\Exment\Services\BackupRestore\BackupRuns::logRelativePath($run)), $message);
+    }
+
+    public function testBackupCommandFailsWhenTheDefinitionDumpStopsPartWay(): void
+    {
+        // a mysqldump that ends with 0 but stops part way: no "-- Dump completed" at the end
+        $this->fakeMysqlBin("echo '-- MySQL dump'
+echo 'CREATE TABLE `a` (`id` int);'
+exit 0");
+        $before = $this->backupFiles();
+
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->expectsOutputToContain(strval(exmtrans('backup.message.dump_incomplete', ['file' => config('exment.backup_info.def_file', 'table_definition.sql')])))
+            ->assertExitCode(1)
+            ->run();
+
+        $this->assertSame($before, $this->backupFiles(), 'no backup file is written');
+    }
+
+    public function testBackupCommandFailsWhenTheDumpOfATableStopsPartWay(): void
+    {
+        // the definition (-d) is written to the end, the data of a table (-t) is not
+        $this->fakeMysqlBin(implode("
+", [
+            "case \" $* \" in",
+            "  *' -d '*) echo '-- MySQL dump'; echo 'CREATE TABLE `a` (`id` int);'; echo '-- Dump completed on 2026-12-02  9:00:00';;",
+            "  *) echo '-- MySQL dump'; echo 'INSERT INTO `a` VALUES (1);';;",
+            "esac",
+            "exit 0",
+        ]));
+        $before = $this->backupFiles();
+
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->expectsOutputToContain(strval(exmtrans('backup.message.backup_error')))
+            ->assertExitCode(1)
+            ->run();
+
+        $this->assertSame($before, $this->backupFiles(), 'no backup file is written');
+    }
+
+    public function testTheDumpAsksForTheLineAtTheEnd(): void
+    {
+        // the fake mysqldump tells its arguments, then fails: --comments comes after the options of .env
+        config(['exment.backup_info.dump_options' => '--skip-comments']);
+        $this->fakeMysqlBin("echo \"ARGS: \$*\" >&2
+exit 2");
+
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->expectsOutputToContain('--comments -d')
+            ->assertExitCode(1)
+            ->run();
+    }
+
+    public function testTheLogOfAFailedBackupHasNoPassword(): void
+    {
+        // a password with the characters of a shell and of JSON
+        $password = "p'a\"ss \w$(rd)";
+        config(['database.connections.mysql.password' => $password]);
+        $this->fakeMysqlBin("echo \"mysqldump: Got error: 1045: Access denied (\$*)\" >&2
+exit 2");
+
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->assertExitCode(1)
+            ->run();
+
+        $run = \Exceedone\Exment\Model\BackupRun::query()->orderByDesc('id')->first();
+        $this->assertNotNull($run);
+        $log = strval(@file_get_contents(\Exceedone\Exment\Services\BackupRestore\BackupRuns::logFullPath($run)));
+        $this->assertNotSame('', $log);
+        foreach ([$password, escapeshellarg($password), substr(strval(json_encode($password)), 1, -1)] as $secret) {
+            $this->assertStringNotContainsString($secret, $log);
+        }
     }
 
     public function testTheErrorOfTheDumpHasNoPassword(): void
@@ -268,6 +341,19 @@ class BackupCoverageTest extends FeatureTestBase
         // the path is one argument of mysqldump
         $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
             ->expectsOutputToContain("[--ssl-ca={$ca}]")
+            ->assertExitCode(1)
+            ->run();
+    }
+
+    public function testTheDefinitionDumpLeavesOutTheViews(): void
+    {
+        // the fake mysqldump tells its --ignore-table arguments, then fails
+        $this->fakeMysqlBin("for a in \"\$@\"; do case \"\$a\" in --ignore-table=*) printf '[%s] ' \"\$a\" >&2;; esac; done\nexit 2");
+        $database = strval(config('database.connections.mysql.database'));
+
+        // the table definition is dumped first: without the views, which need the SHOW VIEW privilege
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->expectsOutputToContain("[--ignore-table={$database}.view_workflow_start] [--ignore-table={$database}.view_workflow_value_unions]")
             ->assertExitCode(1)
             ->run();
     }
@@ -601,7 +687,7 @@ class BackupCoverageTest extends FeatureTestBase
     public function testARestoreWithoutLocalInfileChangesNothing(): void
     {
         $this->fakeMysqlBin('exit 0', 'exit 0');
-        $dir = $this->restoreFolder(['table_definition.sql' => '-- definition', 'exm__abc.tsv' => "id\n1\n"]);
+        $dir = $this->restoreFolder(['table_definition.sql' => "-- definition\n-- Dump completed on 2026-11-29  7:05:41\n", 'exm__abc.tsv' => "id\n1\n"]);
 
         // the server does not allow it (local_infile=OFF, the default of MySQL 8)
         \Exceedone\Exment\Database\MySqlConnection::localInfileUsing(function () {

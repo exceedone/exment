@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "バージョンの間引き"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "チューニング"
         },
@@ -603,7 +608,7 @@
         {
             "menu_type": "system",
             "menu_name": "scheduled_jobs",
-            "title": "決まった時間の処理"
+            "title": "スケジュール処理"
         },
         {
             "menu_type": "system",
@@ -612,13 +617,43 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "ゲスト"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "使っていないアカウント"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "権限の見直し"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "ログの管理"
         },
         {
             "menu_type": "system",
+            "menu_name": "mail_queue",
+            "title": "メールの再送とキュー"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "インサイト"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "maintenance",
             "title": "メンテナンスモード"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "外観"
         }
     ]
 }

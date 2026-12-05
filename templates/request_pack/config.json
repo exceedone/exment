@@ -914,7 +914,9 @@
                     "form_block_view_name": "経費明細",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1"
+                    },
                     "custom_form_columns": [
                         {
                             "suuid": "fb35db6f745fae067219",

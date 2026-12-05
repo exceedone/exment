@@ -65,6 +65,10 @@
                             </form>
                         </li>
                         @endif
+                        {{-- the help button of the header is not shown on narrow screens: the manual is here (the same page as the button) --}}
+                        <li class="user-body d-lg-none">
+                            <a href="{{ getManualUrl() }}" target="_blank" rel="noopener" id="manual_link_menu" class="btn btn-default btn-flat btn-block"><i class="fa fa-question-circle" aria-hidden="true"></i> {{ exmtrans('common.manual') }}</a>
+                        </li>
                         <li class="user-footer">
                             @if(Admin::user()->visible('auth/setting'))
                             <div class="pull-left">

@@ -377,7 +377,10 @@ trait DataImportExportServiceTrait
             $options['custom_table'] = $custom_table;
         }
         $batch = $plugin->getClass(PluginType::IMPORT, $options);
-        $result = $batch->execute();
+        // an import: the records the plugin saves do not ask the Web-APIs for each
+        $result = \Exceedone\Exment\Services\Lookup\InvoiceCheck::batch(function () use ($batch) {
+            return $batch->execute();
+        });
         if (gettype($result) == 'boolean') {
             if ($result === false) {
                 return [

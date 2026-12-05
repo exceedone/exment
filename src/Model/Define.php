@@ -61,8 +61,12 @@ class Define
         'site_skin' => ['config' => 'admin.skin', 'group' => 'initialize'],
         'site_layout' => ['default' => 'layout_default', 'group' => 'initialize'],
         'ui_design' => ['default' => 'modern', 'group' => 'initialize'],
+        // the theme of the site (ISS03011, Appearance); EXMENT_SITE_THEME wins over it
+        'site_theme' => ['default' => null],
 
         'api_available' => ['type' => 'boolean', 'config' => 'exment.api', 'group' => 'initialize'],
+        // requests per minute of the API, when .env has no EXMENT_API_MAX_RATE_LIMIT (ApiRateRaises::base)
+        'api_max_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
         'outside_api' => ['type' => 'boolean', 'group' => 'initialize', 'default' => true],
         'permission_available' => ['type' => 'boolean', 'default' => '1', 'group' => 'initialize'],
         'organization_available' => ['type' => 'boolean', 'default' => '1', 'group' => 'initialize'],
@@ -80,6 +84,8 @@ class Define
         'datalist_pager_count' => ['type' => 'int', 'default' => '5', 'group' => 'advanced'],
         // how an item of the left menu with items under it opens: "flyout" (to the side) or "inline" (ISS02958)
         'menu_open' => ['type' => 'string', 'default' => 'flyout', 'group' => 'advanced'],
+        // the order of a list of data nobody sorted: "desc" (newest first) or "asc" (ISS02977)
+        'grid_default_order' => ['type' => 'string', 'default' => 'desc', 'group' => 'advanced'],
         'data_submit_redirect' => ['type' => 'string', 'default' => null, 'group' => 'advanced'],
         'header_user_info' => ['type' => 'array', 'default' => SystemColumn::CREATED_AT, 'group' => 'advanced'],
         // the languages the users can choose (ISS02835). Empty: all the installed languages
@@ -112,6 +118,22 @@ class Define
         'publicform_available' => ['type' => 'boolean', 'default' => false, 'group' => 'advanced'],
         // the features an administrator turns on (Services\Features; Admin setting → Feature management)
         'features' => ['type' => 'json', 'default' => []],
+        // the rules of the guests (Services\Guest\GuestRules: domains, how many, two factors)
+        'guest_policy' => ['type' => 'json', 'default' => []],
+        // the accounts not used (ISS00151): Services\AccountInactivity::settings
+        'account_inactivity' => ['type' => 'json', 'default' => []],
+        // the night the care of the accounts not used first ran: nobody counted from before it
+        'account_inactivity_since' => ['type' => 'string', 'default' => null],
+        // the last night it ran: a gap (the feature off, or no cron) starts the counting again
+        'account_inactivity_ran' => ['type' => 'string', 'default' => null],
+        // the periodic review of the permissions (ISS00151): Services\AccessReviews::settings
+        'access_review' => ['type' => 'json', 'default' => []],
+        // the thinning of the older versions of the attachments (ISS02982): Services\VersionThinning::settings, and the record of the nights
+        'version_thinning' => ['type' => 'json', 'default' => []],
+        'version_thinning_log' => ['type' => 'json', 'default' => []],
+        // the storage of the older versions (counted every night) and what went by month (ISS02982, stage 2b)
+        'version_thinning_stats' => ['type' => 'json', 'default' => []],
+        'version_thinning_monthly' => ['type' => 'json', 'default' => []],
         // the menu before "Arrange in the standard order" (Services\MenuArranger), for undoing it
         'menu_arrange_backup' => ['type' => 'json', 'default' => []],
         // maintenance mode of the site (Services\MaintenanceMode)
@@ -126,6 +148,12 @@ class Define
         'scheduled_job_alerted' => ['type' => 'json', 'default' => []],
         // the counts of the data for the tuning page, made every night (Services\SystemRequire\Tuning\DataStats)
         'tuning_data_stats' => ['type' => 'json', 'default' => []],
+        // the data archive (ISS02970): per source, the days the rows are kept and the days an archive stays in the trash
+        'data_archive_policies' => ['type' => 'json', 'default' => []],
+        // the upkeep of the database (ISS02989): the plan an administrator set, and the last runs
+        'db_maintenance_plan' => ['type' => 'json', 'default' => []],
+        'db_maintenance_log' => ['type' => 'json', 'default' => []],
+        'data_archive_driver' => ['default' => 'local'],
         // the columns whose index the tuning page is adding: column id => since when (AddColumnIndexJob)
         'tuning_index_pending' => ['type' => 'json', 'default' => []],
         'recaptcha_type' => ['type' => 'string', 'group' => 'advanced'],
@@ -204,7 +232,27 @@ class Define
         'system_lineworks_bot_id' => ['group' => 'notify'],
         // the column of the users with their LINE WORKS id (the mail address by default)
         'system_lineworks_user_column' => ['group' => 'notify'],
+        // Chatwork: the API token of the site (a notification may have its own), kept encrypted and
+        // never shown again; the column of the users with their Chatwork account id (mentions)
+        'system_chatwork_api_token' => ['type' => 'password', 'group' => 'notify', 'data_key' => true],
+        'system_chatwork_user_column' => ['group' => 'notify'],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
+
+        // the postal code, the corporate number and the invoice number (Services\Lookup): its page
+        // (LookupSettingController). The secrets kept encrypted, never shown again ("lookup_secret":
+        // saved by the page itself, not with the others); what the import did ("lookup_state")
+        'lookup_postal_source' => ['default' => 'local', 'group' => 'lookup'],
+        'lookup_postal_auto_update' => ['type' => 'boolean', 'default' => '1', 'group' => 'lookup'],
+        'lookup_postal_office' => ['type' => 'boolean', 'default' => '0', 'group' => 'lookup'],
+        'lookup_japanpost_client_id' => ['group' => 'lookup'],
+        'lookup_japanpost_forwarded_for' => ['group' => 'lookup'],
+        'lookup_japanpost_secret_key' => ['type' => 'password', 'group' => 'lookup_secret', 'data_key' => true],
+        'lookup_nta_app_id' => ['type' => 'password', 'group' => 'lookup_secret', 'data_key' => true],
+        'lookup_postal_import_id' => ['type' => 'int', 'group' => 'lookup_state'],
+        'lookup_postal_imported_at' => ['group' => 'lookup_state'],
+        'lookup_postal_rows' => ['type' => 'int', 'group' => 'lookup_state'],
+        'lookup_postal_sha256' => ['group' => 'lookup_state'],
+        'lookup_postal_last_error' => ['group' => 'lookup_state'],
 
         // Group "safety_check": the page of its own (SafetyCheckSettingController, #2157)
         'safety_check_auto_enabled' => ['type' => 'boolean', 'default' => '0', 'group' => 'safety_check'],
@@ -261,6 +309,21 @@ class Define
         // what the logs keep of personal data (part 4)
         'log_store_input' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'log_ip_mode' => ['default' => 'keep', 'group' => 'log_management'],
+        // the alerts of the logs (ISS00150): Services\LogManagement\LogAlerts::settings
+        'log_alerts' => ['type' => 'json', 'default' => []],
+        // the end of the last hour the alerts read
+        'log_alerts_until' => ['type' => 'datetime'],
+        // the chain of the logs (ISS00150, stage 2): the end of each chain, the last check
+        'log_chain_heads' => ['type' => 'json', 'default' => []],
+        'log_chain_verified' => ['type' => 'json', 'default' => []],
+        'log_chain_pass' => ['type' => 'json', 'default' => []],
+        // the access by country (ISS00103): Services\CountryFilter\CountryFilter::settings
+        'country_filter' => ['type' => 'json', 'default' => []],
+        'country_filter_failures' => ['type' => 'int', 'default' => 0],
+        'country_filter_htaccess' => ['type' => 'json', 'default' => []],
+        'country_filter_told' => ['type' => 'boolean', 'default' => false],
+        // where exment:app-key migrate is (ISS00152): kind => the last id, or true when done
+        'app_key_migrate' => ['type' => 'json', 'default' => []],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'mail_log_no_body' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         // the log of the browsers (ISS02904): the pages opened too, the days kept
@@ -271,6 +334,9 @@ class Define
         // the reads and the writes of the data (ISS02905): the days their rows and their counts are kept
         'log_retention_data_access' => ['type' => 'int', 'group' => 'log_management'],
         'log_retention_data_access_daily' => ['type' => 'int', 'group' => 'log_management'],
+        'log_retention_log_alerts' => ['type' => 'int', 'group' => 'log_management'],
+        // the system performance log (ISS00155): empty or 0, kept until deleted (as before)
+        'log_retention_performance_log' => ['type' => 'int', 'group' => 'log_management'],
         'data_access_summarized_until' => [],
         'log_privacy_notice_shown' => ['type' => 'boolean', 'default' => '0'],
 
@@ -454,6 +520,23 @@ class Define
             'uri' => 'log_management',
             'icon' => 'fa-archive',
         ],
+        'log_alerts' => [
+            'uri' => 'log_alerts',
+            'icon' => 'fa-bell',
+        ],
+        'mail_queue' => [
+            'uri' => 'mail_queue',
+            'icon' => 'fa-envelope',
+        ],
+        'log_integrity' => [
+            'uri' => 'log_integrity',
+            'icon' => 'fa-lock',
+        ],
+        // the insights from the logs (ISS02964)
+        'insights' => [
+            'uri' => 'insights',
+            'icon' => 'fa-line-chart',
+        ],
         'scheduled_jobs' => [
             'uri' => 'scheduled_jobs',
             'icon' => 'fa-clock-o',
@@ -463,9 +546,34 @@ class Define
             'uri' => 'sync',
             'icon' => 'fa-refresh',
         ],
+        // the guests (ISS02980)
+        'guests' => [
+            'uri' => 'guests',
+            'icon' => 'fa-user-secret',
+        ],
+        // the accounts not used and stopped (ISS00151)
+        'account_inactivity' => [
+            'uri' => 'account_inactivity',
+            'icon' => 'fa-user-times',
+        ],
+        // the thinning of the older versions of the attachments (ISS02982)
+        'version_thinning' => [
+            'uri' => 'version_thinning',
+            'icon' => 'fa-scissors',
+        ],
+        // the periodic review of the permissions (ISS00151)
+        'access_reviews' => [
+            'uri' => 'access_reviews',
+            'icon' => 'fa-check-square-o',
+        ],
         'maintenance' => [
             'uri' => 'maintenance',
             'icon' => 'fa-wrench',
+        ],
+        // the site design (ISS03011): the themes, the screen design and the colors
+        'appearance' => [
+            'uri' => 'appearance',
+            'icon' => 'fa-paint-brush',
         ],
         'role_group' => [
             'uri' => 'role_group',
@@ -486,6 +594,20 @@ class Define
         'cell_style_preset' => [
             'uri' => 'cell_style_preset',
             'icon' => 'fa-paint-brush',
+        ],
+        // the access by country (ISS00103): the system administrators only
+        'country_filter' => [
+            'uri' => 'country_filter',
+            'icon' => 'fa-globe',
+        ],
+        // the layouts of the documents and their issuer (Document\DocumentLayouts)
+        'document_layout' => [
+            'uri' => 'document_layout',
+            'icon' => 'fa-file-pdf-o',
+        ],
+        'document_issuer' => [
+            'uri' => 'document_issuer',
+            'icon' => 'fa-building',
         ],
         // the deleted rows of all the tables (ISS00334)
         'trash' => [
@@ -733,8 +855,16 @@ class Define
         ['uri'=> 'security_check', 'help_uri'=> 'security_check'],
         ['uri'=> 'scheduled_jobs', 'help_uri'=> 'scheduled_jobs'],
         ['uri'=> 'sync', 'help_uri'=> 'sync'],
+        ['uri'=> 'guests', 'help_uri'=> 'guest'],
+        ['uri'=> 'account_inactivity', 'help_uri'=> 'account_inactivity'],
+        ['uri'=> 'version_thinning', 'help_uri'=> 'version_thinning'],
+        ['uri'=> 'access_reviews', 'help_uri'=> 'access_review'],
         ['uri'=> 'log_management', 'help_uri'=> 'log_management'],
         ['uri'=> 'feature', 'help_uri'=> 'feature'],
+        ['uri'=> 'maintenance', 'help_uri'=> 'maintenance'],
+        ['uri'=> 'trash', 'help_uri'=> 'trash'],
+        ['uri'=> 'lookup_setting', 'help_uri'=> 'lookup'],
+        ['uri'=> 'mail_queue', 'help_uri'=> 'additional_queue'],
         ['uri'=> '/', 'help_uri'=> 'dashboard'],
     ];
 

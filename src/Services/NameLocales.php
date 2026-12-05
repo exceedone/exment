@@ -104,6 +104,61 @@ class NameLocales
     }
 
     /**
+     * The key in the options of another field in one language: description_locale_<locale>,
+     * select_item_valtext_locale_<locale> (the templates give them: TemplateImporter, TemplateNames).
+     */
+    public static function fieldKey(string $field, string $locale): string
+    {
+        return $field . '_locale_' . $locale;
+    }
+
+    /**
+     * The texts of another field in the other languages, when the field is changed (a settings
+     * page, an import): they were for the old text, so they go and every language shows the new
+     * one. Those given in the same save (a template imported again: changed with it) stay.
+     *
+     * @param mixed $oldOptions the options before the save (array or JSON)
+     * @param array<string, mixed> $newOptions the options to save
+     * @param mixed $oldValue the field before the save
+     * @param mixed $newValue the field to save
+     * @return array<string, mixed> the options to save (the old texts null)
+     */
+    public static function forgetOld($oldOptions, array $newOptions, string $field, $oldValue, $newValue): array
+    {
+        $flat = fn ($v) => is_scalar($v) ? trim(str_replace(["\r\n", "\r"], "\n", strval($v))) : '';
+        if ($flat($oldValue) === $flat($newValue)) {
+            return $newOptions;
+        }
+        $old = is_string($oldOptions) ? json_decode($oldOptions, true) : $oldOptions;
+        $old = is_array($old) ? $old : [];
+        $prefix = $field . '_locale_';
+        // null, not left out: the saving of the options puts back a key left out (prepareJson) and forgets a null
+        foreach ($newOptions as $key => $value) {
+            if (str_starts_with(strval($key), $prefix) && ($old[$key] ?? null) === $value) {
+                $newOptions[$key] = null;
+            }
+        }
+        return $newOptions;
+    }
+
+    /**
+     * Another field in the language of the page: the one of the options, or the stored one.
+     *
+     * @param array<string, mixed>|null $options
+     * @param mixed $stored
+     * @return mixed
+     */
+    public static function pickField(?array $options, string $field, $stored, ?string $locale = null)
+    {
+        if (!static::active() || empty($options)) {
+            return $stored;
+        }
+        $locale = $locale ?? strval(app()->getLocale());
+        $value = $options[static::fieldKey($field, $locale)] ?? null;
+        return is_string($value) && trim($value) !== '' ? $value : $stored;
+    }
+
+    /**
      * The names of the languages an object has: locale => name (for the API).
      *
      * @param array<string, mixed>|null $options

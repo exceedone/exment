@@ -110,8 +110,16 @@ class Exment
 
         $tree = $this->menu();
 
+        // the site design (ISS03011): the menu of the settings or of the screens of every day
+        $area = null;
+        if (\Exceedone\Exment\Services\Site\SiteMenu::enabled()) {
+            $area = \Exceedone\Exment\Services\Site\SiteMenu::currentArea();
+            $tree = \Exceedone\Exment\Services\Site\SiteMenu::filter($tree, $area);
+        }
+
         $key = 'exment_sidebar_menu_html_' . md5(strval(json_encode([
             $tree,
+            $area,
             $user instanceof \Exceedone\Exment\Model\LoginUser ? $user->getUserId() : array_get($user, 'id'),
             System::permission_available(),
             System::organization_available(),
@@ -680,7 +688,7 @@ class Exment
             }
             // the installed version, read again: this command runs after "composer update"
             $installed = $this->getVersionFromComposerLock();
-            if (!is_null($installed) && $this->classifyVersion($latest, $installed) === SystemVersion::LATEST) {
+            if (!is_null($installed) && in_array($this->classifyVersion($latest, $installed), [SystemVersion::LATEST, SystemVersion::PRE_RELEASE], true)) {
                 return [];
             }
             if (!$this->needsManualUpdate(false)) {
@@ -845,11 +853,28 @@ class Exment
         if ($this->isDevVersion($current)) {
             return SystemVersion::DEV;
         }
+        // a pre-release (7.3.0-rc1) newer than the latest stable version (7.2.8): not "the latest",
+        // and no update either
+        if ($this->isPreReleaseVersion($current) && version_compare($latest, $current, '<')) {
+            return SystemVersion::PRE_RELEASE;
+        }
         // LATEST when the installed version is at least as new as the latest released one
         if (version_compare($latest, $current, '<=')) {
             return SystemVersion::LATEST;
         }
         return SystemVersion::HAS_NEXT;
+    }
+
+    /**
+     * Whether the given version is a pre-release: alpha, beta or RC (7.3.0-rc1, 7.3.0-beta2).
+     *
+     * @param string|null $version
+     * @return bool
+     */
+    public function isPreReleaseVersion($version): bool
+    {
+        $version = ltrim((string)($version ?? ''), 'vV');
+        return preg_match('/\d[-.]?(alpha|beta|rc)\.?\d*$/i', $version) === 1;
     }
 
     /**

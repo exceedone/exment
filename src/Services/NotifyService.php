@@ -347,6 +347,11 @@ class NotifyService
         })) > 0) {
             $targets->push(exmtrans('notify.notify_action_options.webhook'));
         }
+        if (count(array_filter((array)$this->notify->action_settings, function ($action_setting) {
+            return isMatchString(NotifyAction::CHATWORK, array_get($action_setting, 'notify_action'));
+        })) > 0) {
+            $targets->push(exmtrans('notify.notify_action_options.chatwork'));
+        }
 
         return $targets->implode(exmtrans("common.separate_word"));
     }
@@ -482,6 +487,10 @@ class NotifyService
                 case NotifyAction::LINE_WORKS_PERSONAL:
                     static::notifyLineWorksPersonal($params);
                     break;
+
+                case NotifyAction::CHATWORK:
+                    static::notifyChatwork($params, (array)$action_setting);
+                    break;
             }
             // call notified trigger operations
             //CustomOperation::operationExecuteEvent(CustomOperationType::NOTIFIED, $custom_value, true);
@@ -567,6 +576,46 @@ class NotifyService
         return \Exceedone\Exment\Services\LineWorks\LineWorks::send(
             \Exceedone\Exment\Services\LineWorks\LineWorks::toChannel($channel),
             \Exceedone\Exment\Services\LineWorks\LineWorks::content(strval($subject), strval($body), is_null($url) ? null : strval($url)),
+            $params['notify'] instanceof Notify ? $params['notify'] : null
+        );
+    }
+
+    /**
+     * A message to a Chatwork room: the subject and the body of the mail template in an [info]
+     * box, with the link to the data and a mention of the users notified who have a Chatwork
+     * account id. The token of the notification, else the one of the site. Nothing while the
+     * feature is off, or without the id of the room.
+     *
+     * @param array<string, mixed> $params
+     * @param array<string, mixed> $action_setting
+     */
+    public static function notifyChatwork(array $params, array $action_setting): ?\Exceedone\Exment\Jobs\ChatworkSendJob
+    {
+        $room = trim(strval(array_get($action_setting, 'chatwork_room_id')));
+        if ($room === '' || !\Exceedone\Exment\Services\Chatwork\Chatwork::featureEnabled()) {
+            return null;
+        }
+        $params = array_merge([
+            'notify' => null, 'mail_template' => null, 'prms' => [], 'custom_value' => null,
+            'subject' => null, 'body' => null, 'replaceOptions' => [], 'url' => null,
+            'chatwork_mentions' => [],
+        ], $params);
+        static::replaceSubjectBody($params);
+        $subject = static::replaceWord($params['subject'], $params['custom_value'], $params['prms'], $params['replaceOptions']);
+        $body = static::replaceWord($params['body'], $params['custom_value'], $params['prms'], $params['replaceOptions']);
+        $custom_value = $params['custom_value'];
+        $url = $params['url'] ?? ($custom_value instanceof CustomValue ? $custom_value->getUrl() : null);
+        $message = \Exceedone\Exment\Services\Chatwork\Chatwork::message(
+            strval($subject),
+            strval($body),
+            is_null($url) ? null : strval($url),
+            (array)$params['chatwork_mentions']
+        );
+        $token = array_get($action_setting, 'chatwork_api_token');
+        return \Exceedone\Exment\Services\Chatwork\Chatwork::send(
+            $room,
+            $message,
+            is_nullorempty($token) ? null : strval($token),
             $params['notify'] instanceof Notify ? $params['notify'] : null
         );
     }

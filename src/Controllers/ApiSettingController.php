@@ -26,6 +26,30 @@ class ApiSettingController extends AdminControllerBase
     }
 
     /**
+     * While the API is off, nothing of this page is used: the list says so (with the way to
+     * the system settings) instead of "no permission", and the other actions stop as before.
+     *
+     * @param string $method
+     * @param array<mixed> $parameters
+     * @return mixed
+     */
+    public function callAction($method, $parameters)
+    {
+        if (!boolval(\Exceedone\Exment\Model\System::api_available())) {
+            if ($method === 'index' && request()->isMethod('get')) {
+                $content = $this->AdminContent(app(\ExmentAdminCore\Admin\Layout\Content::class));
+                return $content->row(view('exment::api_setting.api_off', [
+                    'system_url' => admin_url('system'),
+                ]));
+            }
+            Checker::error(exmtrans('api.api_off_page'));
+            abort(403, exmtrans('api.api_off_page'));
+        }
+
+        return parent::callAction($method, $parameters);
+    }
+
+    /**
      * The clients of the API, under what the site says about its MCP server (ISS02879).
      *
      * @param \Illuminate\Http\Request $request

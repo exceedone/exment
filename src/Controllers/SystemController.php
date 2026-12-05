@@ -220,6 +220,13 @@ class SystemController extends AdminControllerBase
             ->default(5)
             ->help(exmtrans("system.help.datalist_pager_count"));
 
+        // the order of a list nobody sorted (ISS02977): newest first by default
+        $form->select('grid_default_order', exmtrans("system.grid_default_order"))
+            ->options(\Exceedone\Exment\Services\ListOrder::options())
+            ->disableClear()
+            ->default(\Exceedone\Exment\Services\ListOrder::NEWEST)
+            ->help(exmtrans("system.help.grid_default_order"));
+
         // the default of how the left menu opens (ISS02958); a user's own choice wins
         $form->select('menu_open', exmtrans("system.menu_open"))
             ->options(\Exceedone\Exment\Services\MenuOpen::options())
@@ -472,7 +479,7 @@ class SystemController extends AdminControllerBase
         $form = new WidgetForm();
         $form->disableReset()->disableSubmit();
 
-        $form->display('version_latest', exmtrans('system.version_latest_label'))
+        $form->display('version_latest', exmtrans($version == SystemVersion::PRE_RELEASE ? 'system.version_latest_stable_label' : 'system.version_latest_label'))
             ->default($latest);
 
         $updateButton = false;
@@ -482,6 +489,9 @@ class SystemController extends AdminControllerBase
             $message = exmtrans("system.version_develope");
         } elseif ($version == SystemVersion::LATEST) {
             $message = exmtrans("system.version_latest");
+        } elseif ($version == SystemVersion::PRE_RELEASE) {
+            // the latest stable version is older than this one: not an update
+            $message = exmtrans("system.version_pre_release", ['version' => $latest]);
         } else {
             $message = exmtrans("system.version_old") . '(' . $latest . ')';
             $updateButton = true;

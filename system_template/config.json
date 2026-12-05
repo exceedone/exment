@@ -1610,6 +1610,14 @@
             "menu_target_name": "backup"
         },
         {
+            "order": "6",
+            "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "Thinning of versions",
+            "parent_name": "admin",
+            "menu_target_name": "version_thinning"
+        },
+        {
             "order": "7",
             "menu_type": "system",
             "menu_name": "tuning",
@@ -1642,6 +1650,30 @@
             "menu_target_name": "sync"
         },
         {
+            "order": "10",
+            "menu_type": "system",
+            "menu_name": "guests",
+            "title": "Guests",
+            "parent_name": "admin",
+            "menu_target_name": "guests"
+        },
+        {
+            "order": "10",
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "Accounts not used",
+            "parent_name": "admin",
+            "menu_target_name": "account_inactivity"
+        },
+        {
+            "order": "10",
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "Review of permissions",
+            "parent_name": "admin",
+            "menu_target_name": "access_reviews"
+        },
+        {
             "order": "11",
             "menu_type": "system",
             "menu_name": "log_management",
@@ -1652,10 +1684,34 @@
         {
             "order": "12",
             "menu_type": "system",
+            "menu_name": "mail_queue",
+            "title": "Failed Mails and Queue",
+            "parent_name": "admin",
+            "menu_target_name": "mail_queue"
+        },
+        {
+            "order": "13",
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "Insights",
+            "parent_name": "admin",
+            "menu_target_name": "insights"
+        },
+        {
+            "order": "14",
+            "menu_type": "system",
             "menu_name": "maintenance",
             "title": "Maintenance Mode",
             "parent_name": "admin",
             "menu_target_name": "maintenance"
+        },
+        {
+            "order": "15",
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "Appearance",
+            "parent_name": "admin",
+            "menu_target_name": "appearance"
         }
     ],
     "thumbnail": "thumbnail.png"

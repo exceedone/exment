@@ -80,6 +80,8 @@ class DemoMode
         Controllers\ApiController::class => ['authLogs', 'authLog'],
         // "Run now" of the scheduled jobs: it starts commands on the server (cron still runs them)
         Controllers\ScheduledJobController::class => ['run'],
+        // sending the failed mails again, and the failed jobs of the queue
+        Controllers\MailQueueController::class => ['resend', 'retryJob', 'forgetJob'],
         // the API rate limit of the site (ISS00442)
         Controllers\ApiRateRaiseController::class => ['store', 'delete'],
     ];
@@ -131,6 +133,14 @@ class DemoMode
         'system_lineworks_private_key',
         'system_lineworks_bot_id',
         'system_lineworks_user_column',
+        // the postal code, the corporate number and the invoice number
+        'lookup_japanpost_client_id',
+        'lookup_japanpost_forwarded_for',
+        'lookup_japanpost_secret_key',
+        'lookup_nta_app_id',
+        // Chatwork
+        'system_chatwork_api_token',
+        'system_chatwork_user_column',
         // automatic safety check sends by itself
         'safety_check_auto_enabled',
         // full-text search server
@@ -173,6 +183,9 @@ class DemoMode
         'system_teams_workflow_url',
         'system_lineworks_client_secret',
         'system_lineworks_private_key',
+        'lookup_japanpost_secret_key',
+        'lookup_nta_app_id',
+        'system_chatwork_api_token',
         'meili_key',
         'recaptcha_site_key',
         'recaptcha_secret_key',

@@ -1,0 +1,3 @@
+# the data of Japan Post as it is downloaded: Shift_JIS, CRLF (kept byte for byte)
+* -text
+.gitattributes text

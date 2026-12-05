@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "Tinh giản phiên bản"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "Tinh chỉnh hiệu năng"
         },
@@ -612,13 +617,43 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "Khách"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "Tài khoản không dùng"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "Rà soát quyền"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "Quản lý log"
         },
         {
             "menu_type": "system",
+            "menu_name": "mail_queue",
+            "title": "Email thất bại và hàng đợi"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "Thông tin chi tiết"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "maintenance",
             "title": "Chế độ bảo trì"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "Giao diện"
         }
     ]
 }

@@ -26,6 +26,7 @@ class LangForm
             'timezone_options' => Timezone::TIMEZONE,
             'locale_default' => config('exment.default_locale', 'ja'),
             'timezone_default' => config('exment.default_timezone', 'Asia_Tokyo'),
+            'setup_token_required' => SetupToken::required(),
         ]);
     }
 
@@ -43,7 +44,18 @@ class LangForm
 
         $validation = \Validator::make($request->all(), $rules);
         if ($validation->fails()) {
-            return back()->withInput()->withErrors($validation);
+            return back()->withInput($request->except('setup_token'))->withErrors($validation);
+        }
+
+        // the one-time setup token, when the server asks for it (it is never shown back)
+        if (SetupToken::required()) {
+            if (!SetupToken::matches(strval($request->get('setup_token', '')), SetupToken::expectedHash())) {
+                \Log::warning('Exment install: a wrong setup token was entered.');
+                return back()->withInput($request->except('setup_token'))->withErrors([
+                    'setup_token' => exmtrans('install.setup_token.wrong'),
+                ]);
+            }
+            SetupToken::pass();
         }
 
         $inputs = [

@@ -31,10 +31,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # "default": the PHP of docker-exment's .env. An axis of its own, so that the jobs of 8.4 and
+        # 8.5 below are jobs of their own (an "include" whose keys match a job of the matrix is
+        # merged into that job instead)
+        php: ["default"]
         # a pull request to master is most often the copy of one to 7.2, which runs both
         # databases: master runs MySQL only (fewer jobs waiting for a runner)
         db: ${{ github.base_ref == 'master' && fromJSON('["mysql"]') || fromJSON('["mysql", "mariadb"]') }}
         test: ["feature", "unit", "browser"]
+        # one more host: its App\Http\Controllers\Controller is the empty abstract class of the
+        # Laravel 11/12 skeleton (the zip of exment.net, "composer create-project laravel/laravel"),
+        # not exment-boilerplate's, which extends Illuminate\Routing\Controller. The admin screens
+        # and exment:publish outside the console are run on it (one database, one PHP version).
+        include:
+          - db: mysql
+            test: skeleton
+          # PHP 8.4 too (ISS00171: PHP 8.2's support ends on 2026-12-31): unit and feature, MySQL
+          # only (fewer jobs). The other jobs run on the PHP of docker-exment's .env. Not PHP 8.5:
+          # 7.3.x cannot be installed on it (phpoffice/phpspreadsheet 1.30 and lcobucci/clock 3.3
+          # need PHP below 8.5); 8.5 comes with 7.4.
+          - {php: "8.4", db: mysql, test: unit}
+          - {php: "8.4", db: mysql, test: feature}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,9 +101,15 @@ jobs:
       # the php image of docker-exment, built with its layers kept between runs (the OS packages
       # and the SQL Server drivers are not made again each time). Tagged with the name docker
       # compose gives it (docker-exment-php), so "up" uses it and does not build it again.
+      # matrix.php, when given, is written into docker-exment's .env: the image is built with it
+      # (build-args below) and docker compose uses the same value.
       - name: The PHP version of docker-exment
         id: php
-        run: echo "version=$(grep -E '^EXMENT_DOCKER_PHP_VERSION=' docker-exment/.env | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ -n "${{ matrix.php }}" ] && [ "${{ matrix.php }}" != "default" ]; then
+            sed -i -E 's/^EXMENT_DOCKER_PHP_VERSION=.*/EXMENT_DOCKER_PHP_VERSION=${{ matrix.php }}/' docker-exment/.env
+          fi
+          echo "version=$(grep -E '^EXMENT_DOCKER_PHP_VERSION=' docker-exment/.env | cut -d= -f2)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -99,6 +122,12 @@ jobs:
           load: true
           cache-from: type=gha,scope=docker-exment-php-${{ steps.php.outputs.version }}
           cache-to: type=gha,mode=max,scope=docker-exment-php-${{ steps.php.outputs.version }}
+
+      - name: The host's base controller is the Laravel 11/12 skeleton's
+        if: matrix.test == 'skeleton'
+        run: |
+          printf '%s\n' '<?php' '' 'namespace App\Http\Controllers;' '' 'abstract class Controller' '{' '    //' '}' > docker-exment/exment-boilerplate/app/Http/Controllers/Controller.php
+          cat docker-exment/exment-boilerplate/app/Http/Controllers/Controller.php
 
       - name: Docker Compose Version
         run: docker compose --version
@@ -118,6 +147,14 @@ jobs:
           # of exment it keeps), so exment's ^2.1.1 is met.
           git -C exment-boilerplate/exment-admin-core checkout -B master
           docker compose -f docker-compose.yml exec -T php sed -i -E -e 's/"dev-master as 1\.[0-9.]+"/"dev-master as 2.99.0"/' -e 's/"alias": "1\.[0-9.]+"/"alias": "2.99.0"/' -e 's/"alias_normalized": "1\.[0-9.]+"/"alias_normalized": "2.99.0.0"/' -e 's#"exceedone/exment-admin-core": "\^1\.[0-9.]+"#"exceedone/exment-admin-core": "^2.0"#' composer.json composer.lock
+
+      - name: The tests run on the PHP asked for
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php php -v
+          want="${{ steps.php.outputs.version }}"
+          got=$(docker compose -f docker-compose.yml exec -T php php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
+          if [ "$got" != "$want" ]; then echo "::error::PHP $got runs, $want was asked for"; exit 1; fi
 
       - name: Make ${{ matrix.db }} Initialize
         working-directory: docker-exment
@@ -148,6 +185,7 @@ jobs:
           exit 1
 
       - name: PHPUnit Test
+        if: matrix.test != 'skeleton'
         working-directory: docker-exment
         # A test that ends the process (exit in the code it calls) stops PHPUnit with code 0 and
         # no summary, so the job looked green with half of the tests not run. The job now also
@@ -160,3 +198,35 @@ jobs:
             tail -20 "$RUNNER_TEMP/phpunit.log"
             exit 1
           fi
+
+      # the skeleton's host: every admin screen (AdminScreensSmokeTest: no 5xx, the dashboard among
+      # them) and the files to publish known in a web request (PublishOnWebTest, when it is there)
+      - name: PHPUnit Test (the skeleton's base controller)
+        if: matrix.test == 'skeleton'
+        working-directory: docker-exment
+        run: |
+          set -o pipefail
+          docker compose -f docker-compose.yml exec -T php composer run exment:test:init
+          docker compose -f docker-compose.yml exec -T php ./vendor/bin/phpunit --filter '(AdminScreensSmokeTest|PublishOnWebTest)' ./vendor/exceedone/exment/tests/Feature 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
+          if ! grep -qE '^(OK \(|Tests: [0-9]+)' "$RUNNER_TEMP/phpunit.log"; then
+            echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
+            tail -20 "$RUNNER_TEMP/phpunit.log"
+            exit 1
+          fi
+
+      # the web installer and the update screens run exment:publish inside a web request, where
+      # runningInConsole() is false: APP_RUNNING_IN_CONSOLE=false makes it so here. The published
+      # files are removed first, so the check sees only what this run copies.
+      - name: exment:publish outside the console copies the files
+        # also after a failure of the tests: the two checks are told apart
+        if: ${{ !cancelled() && matrix.test == 'skeleton' }}
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php rm -rf public/vendor/exment public/vendor/open-admin
+          docker compose -f docker-compose.yml exec -T -e APP_RUNNING_IN_CONSOLE=false php php artisan exment:publish
+          docker compose -f docker-compose.yml exec -T php sh -c '
+            missing=0
+            for f in public/vendor/exment/chartjs/chart.min.js public/vendor/open-admin/open-admin/open-admin.js; do
+              if [ -s "$f" ]; then echo "published: $f"; else echo "::error::exment:publish outside the console did not publish $f"; missing=1; fi
+            done
+            exit $missing'

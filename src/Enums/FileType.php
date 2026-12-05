@@ -33,4 +33,16 @@ class FileType extends EnumBase
      * Public form logo etc.
      */
     public const PUBLIC_FORM = '6';
+
+    /*
+     * '7' is used by Exment SaaS (its AI OCR files): Exment does not use it.
+     * '50' to '99' are kept for Exment SaaS and the plugins: Exment does not use them.
+     */
+
+    /**
+     * The logo and the seal of the issuer of the documents (document_issuer): only the system
+     * administrators open them by their URL (the seal is not a public image). It was '7' in the
+     * release candidates of 7.3.0: the migration 2026_12_19 makes those files '8'.
+     */
+    public const DOCUMENT_ISSUER = '8';
 }

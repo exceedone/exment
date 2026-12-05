@@ -31,6 +31,14 @@ class LogOperation extends BaseLogOperation
                 'ip'      => \Exceedone\Exment\Services\LogManagement\LogPrivacy::ip($request->getClientIp()),
                 'input'   => json_encode(static::maskInputArray((array)$request->input(), $request->path())),
             ];
+            // through an AI (ISS00150): known when the row is written (after the response, by
+            // default), so that an AI assistant that marks the request while it runs is kept too
+            $table = (new OperationLogModel())->getTable();
+            if (\Exceedone\Exment\Services\AiVia::tableHasColumn($table)) {
+                $log[\Exceedone\Exment\Services\AiVia::COLUMN] = function () use ($request) {
+                    return \Exceedone\Exment\Services\AiVia::of($request);
+                };
+            }
 
             // written after the response (ISS02903); a row that cannot be written is kept in a file
             try {
@@ -201,10 +209,19 @@ class LogOperation extends BaseLogOperation
             'system_lineworks_client_secret_new',
             'system_lineworks_private_key',
             'system_lineworks_private_key_new',
+            // the Chatwork API token: whoever has it posts as its account
+            'system_chatwork_api_token',
+            'system_chatwork_api_token_new',
+            'chatwork_api_token',
             // the application of the mail with OAuth (ISS02913)
             'system_mail_oauth_client_secret',
             // the refresh token of the mailbox (Google): whoever has it sends mail as the mailbox
             'system_mail_oauth_refresh_token',
+            // the secret of the Japan Post API and the application ID of the National Tax Agency
+            'lookup_japanpost_secret_key',
+            'lookup_japanpost_secret_key_new',
+            'lookup_nta_app_id',
+            'lookup_nta_app_id_new',
         ];
     }
 

@@ -2,18 +2,36 @@
 
 namespace Exceedone\Exment\Services\BackupRestore;
 
+use Exceedone\Exment\Database\MySqlConnection;
+use Exceedone\Exment\Database\View;
 use Exceedone\Exment\Enums\BackupTarget;
 use Exceedone\Exment\Exceptions\InvalidZipEntryException;
+use Exceedone\Exment\Exceptions\RestoreFailedException;
 use Exceedone\Exment\Services\CoreExtensions;
 use Exceedone\Exment\Services\Installer\EnvTrait;
 use Exceedone\Exment\Services\ZipService;
 use Exceedone\Exment\Storage\Disk\BackupDiskService;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Model\CustomTable;
 use File;
 
 class Restore
 {
+    /**
+     * The warnings that some values may not be read after the restore (secrets not on this server,
+     * another APP_KEY): the run ends as "warning" and the end screen shows them.
+     *
+     * @var array<int, string>
+     */
+    protected $keyWarnings = [];
+
+    /** @return array<int, string> */
+    public function keyWarnings(): array
+    {
+        return $this->keyWarnings;
+    }
+
     use BackupRestoreTrait;
     use EnvTrait;
 
@@ -23,6 +41,21 @@ class Restore
      * @var bool
      */
     protected $configSkipped = false;
+
+    /**
+     * Whether the last restore was of a backup whose table definition is cut short.
+     *
+     * @var bool
+     */
+    protected $definitionCutShort = false;
+
+    /**
+     * What the last restore changed so that the backup fits this version (tables made, index
+     * columns made, the migrations run): told on the screen, each one in the log of the run.
+     *
+     * @var int
+     */
+    protected $conversions = 0;
 
     /**
      * Create a new command instance.
@@ -75,6 +108,7 @@ class Restore
     {
         $this->configSkipped = false;
         $progress = $this->progress();
+        $this->definitionCutShort = false;
 
         try {
             $progress->stage('verify');
@@ -100,8 +134,15 @@ class Restore
             // unzip backup file (the stage "extract" starts when the file is checked)
             $this->unzipFile($file, $tmp);
 
+            // a backup of a newer Exment is not restored: nothing is changed yet
+            $this->refuseNewerBackup();
+
             // before anything is changed: every file to import has data, and the client connects
             \ExmentDB::checkRestore($this->diskService->tmpDiskItem()->dirFullPath());
+            $this->definitionCutShort = $this->hasDefinitionCutShort();
+            // what the check found, in the log of the run (names and counts, never a value)
+            $this->logRestoreChecks($progress);
+            $this->conversions = 0;
 
             $result = 0;
 
@@ -115,6 +156,7 @@ class Restore
 
             // restore table definition
             $this->restoreDatabase();
+            $this->logTablesMade($progress);
 
             // import tsv file to table
             $this->importTsv();
@@ -129,8 +171,26 @@ class Restore
             // copy env
             $progress->stage('finish', 2);
             $this->updateEnv();
+            // the secrets the backup did not carry, and this server does not have (ISS00152)
+            $missing = $this->missingSecrets();
+            if (count($missing) > 0) {
+                $this->keyWarnings[] = strval(exmtrans('backup.message.restore_secrets_missing', ['names' => implode(', ', $missing)]));
+                $progress->warn(end($this->keyWarnings));
+            }
+            // the values encrypted with APP_KEY in the data: unreadable with another one
+            if ($this->appKeyDiffers()) {
+                $this->keyWarnings[] = strval(exmtrans('backup.message.restore_app_key_differs'));
+                $progress->warn(end($this->keyWarnings));
+            }
 
             $this->runRestoreRules('after');
+
+            // the data left out of a backup (Backup::DATA_EXCLUDED_TABLES) is imported again
+            try {
+                \Exceedone\Exment\Services\Lookup\PostalImporter::afterRestore();
+            } catch (\Throwable $e) {
+                $progress->error('the state of the postal code data was not reset: ' . $e->getMessage());
+            }
 
             // Everything cached so far describes rows that no longer exist, and the migrations
             // below read Exment's own models - clear before, and again after, so the caller
@@ -138,9 +198,34 @@ class Restore
             System::clearCache();
             $progress->advance(1);
 
-            if (!$this->migrateToCurrentSchema()) {
+            if (!$this->settleAppMigrations($progress)) {
+                // a table with rows in the way of a migration of the application: a person decides
+                $result = -1;
+            } elseif (!$this->migrateToCurrentSchema()) {
                 $progress->error('migrate failed after the database was restored: the schema is still at the version of the backup');
                 $result = -1;
+            } elseif (!$this->checkTables($progress)) {
+                // the tables of Exment are not all there: the site cannot be used as it is
+                $result = -1;
+            } else {
+                // the tables made for an older backup: their index columns, as the settings say
+                $this->makeIndexColumns($progress);
+            }
+
+            // after migrate: the views read the columns of the current schema
+            if (!$this->rebuildViews()) {
+                $progress->error('the views could not be made after the database was restored');
+                $result = -1;
+            }
+
+            // the log of the run, the command and the history of the screen. Here: the log files
+            // of the backup replace the log (copyFiles())
+            if ($this->definitionCutShort) {
+                $progress->warn(strval(exmtrans('backup.message.restore_definition_incomplete')));
+            }
+            // the backup was changed to fit this version: said on the screen, the details in the log
+            if ($this->conversions > 0) {
+                $progress->warn(strval(exmtrans('backup.message.restore_converted', ['count' => $this->conversions])));
             }
 
             System::clearCache();
@@ -314,6 +399,7 @@ class Restore
         try {
             // --force: this runs unattended (queue worker, cron applier, CLI restore), and
             // migrate refuses to touch a production database without it.
+            $before = static::ranMigrations();
             $exitCode = \Artisan::call('migrate', ['--force' => true]);
             $output = \Artisan::output();
 
@@ -326,12 +412,103 @@ class Restore
             }
 
             \Log::info('Restore: migrate finished after restoring the database.', ['output' => $output]);
+            // the migrations run for the version of the backup, in the log of the run
+            // from the table of the migrations (the output of migrate differs between the versions
+            // of Laravel; it is read too, for a migration the table does not show)
+            $ran = array_values(array_unique(array_merge(array_values(array_diff(static::ranMigrations(), $before)), static::migrationsRan(strval($output)))));
+            if (count($ran) > 0) {
+                $this->progress()->info('migrate: the database brought to this version', ['migrations' => $ran]);
+                $this->conversions++;
+            }
             return true;
         } catch (\Throwable $e) {
             // Console commands run with catchExceptions disabled, so a migration that throws
             // lands here. Do not rethrow: the data restore itself did succeed, and the finally
             // block of execute() still has to bring the application back up.
             \Log::error('Restore: migrate threw after restoring the database. The schema is still at the version of the backup.', [
+                'exception' => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
+    /**
+     * Before migrate: the migrations of the application (the default ones of the Laravel skeleton)
+     * whose tables the backup of an older Exment has under other records (SchemaCheck). In the log;
+     * false when a table with rows is in the way.
+     */
+    protected function settleAppMigrations(RunProgress $progress): bool
+    {
+        try {
+            $settled = SchemaCheck::settleAppMigrations();
+        } catch (\Throwable $e) {
+            $progress->error('the migrations of the application could not be checked: ' . $e->getMessage());
+            return false;
+        }
+        if (count($settled['recorded']) > 0 || count($settled['dropped']) > 0) {
+            $progress->info('migrations of the application whose tables the backup has: recorded as run, or their empty tables made again', $settled);
+            $this->conversions++;
+        }
+        if (count($settled['conflicts']) > 0) {
+            $tables = implode(', ', array_unique(array_merge(...array_values($settled['conflicts']))));
+            $progress->error(strval(exmtrans('backup.message.restore_app_migration_conflict', ['tables' => $tables, 'migrations' => implode(', ', array_keys($settled['conflicts']))])));
+            \Log::error('Restore: migrations of the application in the way of tables with rows.', $settled['conflicts']);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * After migrate: the tables of Exment's migrations are all there. A migration recorded as run
+     * whose tables are missing (the backup had its record, not its table) is run again; a table
+     * still missing after that is an error, with the tables named (SchemaCheck).
+     */
+    protected function checkTables(RunProgress $progress): bool
+    {
+        try {
+            $missing = SchemaCheck::missing();
+            if (count($missing) === 0) {
+                return true;
+            }
+            $forgotten = SchemaCheck::forget($missing);
+            $progress->info('tables missing although their migrations are recorded: the migrations run again', ['missing' => $missing, 'run again' => $forgotten]);
+            if (count($forgotten) > 0) {
+                $this->conversions++;
+                if (!$this->migrateToCurrentSchema()) {
+                    $progress->error('migrate failed after the database was restored: the schema is still at the version of the backup');
+                    return false;
+                }
+                $missing = SchemaCheck::missing();
+            }
+            if (count($missing) === 0) {
+                return true;
+            }
+            $tables = implode(', ', array_unique(array_merge(...array_values($missing))));
+            $progress->error(strval(exmtrans('backup.message.restore_tables_missing', ['tables' => $tables])));
+            \Log::error('Restore: tables of Exment missing after migrate.', ['missing' => $missing]);
+            return false;
+        } catch (\Throwable $e) {
+            $progress->error('the tables could not be checked after the database was restored: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Make Exment's views (view_workflow_*) again.
+     *
+     * A backup has the tables only (MySqlConnection::dumpDatabase()): dumping a view needs the
+     * SHOW VIEW privilege, which the database user may not have. The views are replaced
+     * (CREATE OR REPLACE), so a view an older backup brought back is made again too.
+     *
+     * @return bool true when the views are made
+     */
+    protected function rebuildViews(): bool
+    {
+        try {
+            View\SystemViews::rebuild();
+            return true;
+        } catch (\Throwable $e) {
+            \Log::error('Restore: the views could not be made after restoring the database.', [
                 'exception' => $e->getMessage(),
             ]);
             return false;
@@ -655,6 +832,123 @@ class Restore
     }
 
     /**
+     * Whether the last restore was of a backup whose table definition is cut short (a backup
+     * before 7.2.9): the tables it does not have were kept, and their data loaded into them.
+     *
+     * @return bool
+     */
+    public function isDefinitionCutShort(): bool
+    {
+        return $this->definitionCutShort;
+    }
+
+    /**
+     * Whether the table definition of the unzipped backup is cut short.
+     *
+     * @return bool
+     */
+    /**
+     * The check before a restore, in the log of the run: the definition (complete or cut short,
+     * and how many tables), and each table it does not have with what is done with it.
+     */
+    protected function logRestoreChecks(RunProgress $progress): void
+    {
+        $connection = \DB::connection();
+        if (!$connection instanceof MySqlConnection) {
+            return;
+        }
+        foreach ($connection->restoreChecks() as $check) {
+            $progress->info('check: ' . strval($check['check'] ?? ''), $check);
+        }
+    }
+
+    /**
+     * The tables made because the definition of the backup did not have them, in the log.
+     */
+    protected function logTablesMade(RunProgress $progress): void
+    {
+        $connection = \DB::connection();
+        if (!$connection instanceof MySqlConnection) {
+            return;
+        }
+        foreach ($connection->tablesMade() as $table => $like) {
+            $progress->info('converted: table made', ['table' => $table, 'like' => $like, 'reason' => 'not in the table definition of the backup']);
+            $this->conversions++;
+        }
+    }
+
+    /**
+     * The index columns of the custom tables whose table was made by this restore, as their
+     * columns say (index_enabled), after the schema is at this version.
+     */
+    protected function makeIndexColumns(RunProgress $progress): void
+    {
+        $connection = \DB::connection();
+        if (!$connection instanceof MySqlConnection) {
+            return;
+        }
+        foreach (array_keys($connection->tablesMade()) as $table) {
+            if (!preg_match('/^exm__(.+)$/', $table, $m)) {
+                continue;
+            }
+            try {
+                $customTable = CustomTable::query()->where('suuid', $m[1])->first();
+                if (!isset($customTable)) {
+                    $progress->warn('converted: no table settings for the table made', ['table' => $table]);
+                    continue;
+                }
+                foreach ($customTable->custom_columns as $column) {
+                    if (!boolval($column->index_enabled)) {
+                        continue;
+                    }
+                    $column->alterColumn();
+                    $progress->info('converted: index column made', ['table' => $table, 'column' => strval($column->column_name)]);
+                    $this->conversions++;
+                }
+            } catch (\Throwable $e) {
+                // the data is restored: the index columns can be made again by saving the columns
+                $progress->error('the index columns of a table made were not made', ['table' => $table, 'reason' => get_class($e)]);
+            }
+        }
+    }
+
+    /**
+     * The migrations recorded as run ([] when the table is not there).
+     *
+     * @return array<int, string>
+     */
+    protected static function ranMigrations(): array
+    {
+        try {
+            if (!\Schema::hasTable('migrations')) {
+                return [];
+            }
+            return array_map('strval', \DB::table('migrations')->pluck('migration')->all());
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * The names of the migrations in the output of migrate.
+     *
+     * @return array<int, string>
+     */
+    protected static function migrationsRan(string $output): array
+    {
+        preg_match_all('/^\s*(\d{4}_\d{2}_\d{2}_\d{6}_[A-Za-z0-9_]+)/m', $output, $m);
+
+        return array_values(array_unique($m[1]));
+    }
+
+    protected function hasDefinitionCutShort(): bool
+    {
+        $def = path_join($this->diskService->tmpDiskItem()->dirFullPath(), config('exment.backup_info.def_file', 'table_definition.sql'));
+
+        return \File::exists($def) && \DB::connection() instanceof MySqlConnection && !MySqlConnection::isDefinitionComplete($def);
+    }
+
+    /**
      * Whether the backup's config files fit this installation.
      *
      * Only a backup taken on the same Laravel major version restores them. A backup without
@@ -680,15 +974,149 @@ class Restore
      */
     protected function getBackupLaravelVersion(): ?string
     {
+        return $this->getBackupRecordedVersion('laravel');
+    }
+
+    /**
+     * Get the Exment version the backup was taken on, null if the backup does not record it.
+     */
+    protected function getBackupExmentVersion(): ?string
+    {
+        return $this->getBackupRecordedVersion('exment');
+    }
+
+    /**
+     * A version written in the version file of the unzipped backup ('exment', 'laravel').
+     */
+    protected function getBackupRecordedVersion(string $key): ?string
+    {
         $file = path_join($this->diskService->tmpDiskItem()->dirFullPath(), Define::BACKUP_VERSION_FILE);
         if (!\File::exists($file)) {
             return null;
         }
 
-        $versions = json_decode_ex(\File::get($file), true);
-        $laravel = is_array($versions) ? array_get($versions, 'laravel') : null;
+        return static::versionOf(\File::get($file), $key);
+    }
 
-        return is_string($laravel) ? $laravel : null;
+    /**
+     * A version in the text of a version file, null when it is not there.
+     */
+    protected static function versionOf(?string $json, string $key): ?string
+    {
+        $versions = is_string($json) ? json_decode_ex($json, true) : null;
+        $version = is_array($versions) ? array_get($versions, $key) : null;
+
+        return is_string($version) && $version !== '' ? $version : null;
+    }
+
+    /**
+     * Stop the restore of a backup made by a newer Exment than the one running.
+     *
+     * The tables of a newer Exment have the migrations and columns of that version: this code
+     * cannot use them, and `migrate` cannot take them back. A backup that does not say its
+     * version (made before it was recorded), or a version that cannot be compared (a development
+     * build), is restored all the same with a warning: an existing backup is never blocked.
+     *
+     * @throws RestoreFailedException nothing was restored
+     */
+    protected function refuseNewerBackup(): void
+    {
+        $backup = $this->getBackupExmentVersion();
+        $current = \Exment::getExmentCurrentVersion();
+        $newer = static::isNewerExmentVersion($backup, $current);
+        if ($newer === true) {
+            throw static::newerBackupException(strval($backup), strval($current));
+        }
+        if ($newer === null) {
+            $context = ['backup' => $backup ?? '(not recorded)', 'current' => $current ?? '(unknown)'];
+            \Log::warning('Restore: the Exment version of the backup could not be compared with the running one. The backup is restored all the same.', $context);
+            $this->progress()->warn('the Exment version of the backup could not be compared', $context);
+        }
+    }
+
+    /**
+     * The same check before the restore starts (before the backup of the data now and the
+     * maintenance), read from the zip without extracting it: a stored backup of this server, or
+     * an uploaded file (with $tmp). Nothing is said when the file cannot be read here: execute()
+     * checks it again once it is extracted.
+     *
+     * @throws RestoreFailedException nothing was restored
+     */
+    public static function refuseNewerBackupFile(?string $file, ?bool $tmp = null): void
+    {
+        $path = static::localZipPath($file, $tmp);
+        if (is_null($path)) {
+            return;
+        }
+        // read only: closing an archive without entries (a file of 0 bytes) would delete it
+        $zip = new \ZipArchive();
+        if ($zip->open($path, \ZipArchive::RDONLY) !== true) {
+            return;
+        }
+        try {
+            $json = $zip->getFromName(Define::BACKUP_VERSION_FILE);
+        } finally {
+            $zip->close();
+        }
+        $backup = static::versionOf(is_string($json) ? $json : null, 'exment');
+        $current = \Exment::getExmentCurrentVersion();
+        if (static::isNewerExmentVersion($backup, $current) === true) {
+            throw static::newerBackupException(strval($backup), strval($current));
+        }
+    }
+
+    /**
+     * The path of the zip of a restore on this server, null when it is not here (a backup on
+     * another disk is read once it is downloaded, in execute()).
+     */
+    protected static function localZipPath(?string $file, ?bool $tmp): ?string
+    {
+        if (is_nullorempty($file)) {
+            return null;
+        }
+        try {
+            if (boolval($tmp)) {
+                $path = getFullpath(strval($file), Define::DISKNAME_ADMIN_TMP);
+            } else {
+                $fileKey = strval(pathinfo(strval($file), PATHINFO_FILENAME));
+                if (!preg_match('/^' . Define::RULES_REGEX_BACKUP_FILENAME . '$/u', $fileKey)) {
+                    return null;
+                }
+                $restore = (new self())->initBackupRestore($fileKey);
+                $path = $restore->disk()->path($restore->diskService()->diskItem()->filePath());
+            }
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return is_string($path) && is_file($path) ? $path : null;
+    }
+
+    /**
+     * Whether a backup made by Exment $backup is newer than the running Exment $current. Compared
+     * as Exment::classifyVersion() does (version_compare, without the leading "v"): a pre-release
+     * is older than its release (7.3.0-rc2 < 7.3.0). Null when they cannot be compared: a version
+     * that is not known, or a development build (dev-*, *-dev).
+     */
+    public static function isNewerExmentVersion(?string $backup, ?string $current): ?bool
+    {
+        $backup = ltrim(trim(strval($backup)), 'vV');
+        $current = ltrim(trim(strval($current)), 'vV');
+        foreach ([$backup, $current] as $version) {
+            if ($version === '' || \Exment::isDevVersion($version) || preg_match('/^\d+\.\d+/', $version) !== 1) {
+                return null;
+            }
+        }
+
+        return version_compare($backup, $current, '>');
+    }
+
+    protected static function newerBackupException(string $backup, string $current): RestoreFailedException
+    {
+        return RestoreFailedException::nothingChanged(strval(exmtrans('backup.message.restore_newer_version', [
+            'backup' => $backup,
+            'current' => $current,
+        ])));
     }
 
     /**
@@ -706,6 +1134,75 @@ class Restore
     protected function getMajorVersion(string $version): ?int
     {
         return preg_match('/^v?(\d+)/', $version, $matches) ? intval($matches[1]) : null;
+    }
+
+    /**
+     * The names of the secrets of .env a backup left out (Backup::ENV_LEFT_OUT) that the .env of
+     * this server does not have: to be set again by hand (their values were never in the backup).
+     *
+     * @return array<int, string>
+     */
+    public function missingSecrets(): array
+    {
+        $file = path_join($this->diskService->tmpDiskItem()->dirFullPath(), Backup::ENV_LEFT_OUT);
+        if (!\File::exists($file)) {
+            return [];
+        }
+        $env = \File::exists(base_path('.env')) ? strval(\File::get(base_path('.env'))) : '';
+        return static::missingNames(strval(\File::get($file)), $env);
+    }
+
+    /**
+     * Whether the APP_KEY of this site (after the restore of .env) is not the one that encrypted
+     * the data of the backup (its fingerprint in the file of the versions); false when it is not known.
+     */
+    public function appKeyDiffers(): bool
+    {
+        $file = path_join($this->diskService->tmpDiskItem()->dirFullPath(), Define::BACKUP_VERSION_FILE);
+        $versions = \File::exists($file) ? json_decode(strval(\File::get($file)), true) : null;
+        // the .env as the restore left it (the config of this process is the one before)
+        $env = \File::exists(base_path('.env')) ? strval(\File::get(base_path('.env'))) : '';
+        return static::appKeyDiffersFrom(is_array($versions) ? $versions : null, $env, strval(config('app.key')));
+    }
+
+    /**
+     * @param array<string, mixed>|null $versions the file of the versions of a backup
+     * @param string $env the text of the .env of this site
+     * @param string $configKey the APP_KEY of the config, when .env has none
+     */
+    public static function appKeyDiffersFrom(?array $versions, string $env, string $configKey): bool
+    {
+        $backup = is_array($versions) ? ($versions['app_key'] ?? null) : null;
+        if (!is_string($backup) || $backup === '') {
+            return false;
+        }
+        $key = null;
+        if (preg_match('/^[ \t]*APP_KEY[ \t]*=[ \t]*"?([^"\r\n]*)"?/m', $env, $m) === 1) {
+            $key = trim($m[1]);
+        }
+        $key = $key ?: $configKey;
+        return !hash_equals($backup, strval(Backup::appKeyFingerprint($key)));
+    }
+
+    /**
+     * The names of a list (one a line) not set in a .env (a line "NAME=...") nor in the environment.
+     *
+     * @return array<int, string>
+     */
+    public static function missingNames(string $names, string $env): array
+    {
+        $missing = [];
+        foreach (preg_split('/\r?\n/', $names) ?: [] as $name) {
+            $name = trim($name);
+            if (preg_match('/^[A-Z][A-Z0-9_]*$/', $name) !== 1) {
+                continue;
+            }
+            if (preg_match('/^\s*(export\s+)?' . preg_quote($name, '/') . '[ \t]*=[ \t]*\S/m', $env) === 1 || getenv($name) !== false) {
+                continue;
+            }
+            $missing[] = $name;
+        }
+        return array_values(array_unique($missing));
     }
 
     /**

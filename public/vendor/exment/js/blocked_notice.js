@@ -33,9 +33,57 @@
         }
     }
 
-    // not an answer of Exment, and one a firewall gives
-    function isBlocked(status, hasMark) {
-        return !hasMark && STATUSES.indexOf(Number(status)) >= 0;
+    // not an answer of Exment, and one a firewall gives. An answer without the mark of Exment that
+    // is JSON is still taken as Exment's (an answer of an older server, of a route without the mark):
+    // a firewall answers with a page of its own. `isJson` is left out when the body is not known.
+    function isBlocked(status, hasMark, isJson) {
+        return !hasMark && isJson !== true && STATUSES.indexOf(Number(status)) >= 0;
+    }
+
+    // whether the text of an answer is JSON (an answer of Exment), without reading all of it
+    function looksJson(text) {
+        var head = String(text || '').replace(/^\s+/, '').charAt(0);
+        if (head !== '{' && head !== '[') {
+            return false;
+        }
+        try {
+            JSON.parse(String(text));
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    // an ajax answer: Exment's, or one of something in front of the site. Also an answer with no
+    // error status that is not JSON though JSON was asked (a proxy that answered with a page of its
+    // own: its sign-in page, a page of a block), which jQuery fails as a parse error.
+    function isBlockedXhr(xhr, expectsJson) {
+        if (!xhr || !xhr.status) {
+            return false;
+        }
+        var mark = false;
+        try { mark = !!xhr.getResponseHeader('X-Exment'); } catch (e) { mark = false; }
+        if (mark) {
+            return false;
+        }
+        var text = '';
+        try { text = typeof xhr.responseText === 'string' ? xhr.responseText : ''; } catch (e) { text = ''; }
+        var json = xhr.responseJSON !== undefined || looksJson(text);
+        if (isBlocked(xhr.status, false, json)) {
+            return true;
+        }
+        return !!expectsJson && !json && Number(xhr.status) >= 200 && Number(xhr.status) < 300 && String(text).trim() !== '';
+    }
+
+    function expectsJsonOf(settings) {
+        if (!settings) {
+            return false;
+        }
+        if (String(settings.dataType || '').toLowerCase() === 'json') {
+            return true;
+        }
+        var accept = settings.headers && (settings.headers.Accept || settings.headers.accept);
+        return !!accept && String(accept).indexOf('json') >= 0;
     }
 
     // the text of an answer, read without running or loading anything of it (DOMParser)
@@ -118,15 +166,16 @@
         }
     }
 
-    function fromXhr(xhr, method, url) {
-        if (!xhr || !xhr.status) {
+    // shows the notice for an answer that is not Exment's: once for each answer (the handler of the
+    // call and the handler of the page may both ask)
+    function fromXhr(xhr, method, url, expectsJson) {
+        if (!isBlockedXhr(xhr, expectsJson)) {
             return false;
         }
-        var mark = false;
-        try { mark = !!xhr.getResponseHeader('X-Exment'); } catch (e) { mark = false; }
-        if (!isBlocked(xhr.status, mark)) {
-            return false;
+        if (xhr.exmentBlockedShown) {
+            return true;
         }
+        xhr.exmentBlockedShown = true;
         var text = '';
         try { text = typeof xhr.responseText === 'string' ? xhr.responseText : ''; } catch (e) { text = ''; }
         show({status: xhr.status, method: method, path: pathOf(url), headers: headerNames(xhr), text: firstLines(text)});
@@ -137,7 +186,7 @@
         var $ = window.jQuery;
         if ($) {
             $(document).on('ajaxError', function (ev, xhr, settings) {
-                fromXhr(xhr, settings && settings.type, settings && settings.url);
+                fromXhr(xhr, settings && settings.type, settings && settings.url, expectsJsonOf(settings));
             });
             $(document).on('pjax:error', function (ev, xhr, textStatus, error, options) {
                 // jquery-pjax loads the whole address on an error: the firewall's page would replace
@@ -157,7 +206,9 @@
                         var names = [];
                         response.headers.forEach(function (v, k) { names.push(k); });
                         response.clone().text().then(function (text) {
-                            show({status: response.status, method: method, path: pathOf(url), headers: names, text: firstLines(text)});
+                            if (!looksJson(text)) {
+                                show({status: response.status, method: method, path: pathOf(url), headers: names, text: firstLines(text)});
+                            }
                         }, function () {
                             show({status: response.status, method: method, path: pathOf(url), headers: names, text: ''});
                         });
@@ -215,6 +266,10 @@
         },
         // for the security check: whether an answer is Exment's
         isBlocked: isBlocked,
+        // for the handlers of the calls: whether a failed ajax answer is not Exment's (then the
+        // notice is shown, and the handler does not say "no permission" or "an error")
+        isBlockedXhr: isBlockedXhr,
+        fromXhr: fromXhr,
         show: show
     };
 })(window, document);
