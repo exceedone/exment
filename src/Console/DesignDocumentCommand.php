@@ -41,7 +41,8 @@ class DesignDocumentCommand extends Command
         }
         $markdown = DesignDocument::markdown($tables, $sections, 'CLI');
         DesignDocument::log($tables, $sections, null);
-        $output = strval($this->option('output') ?? '');
+        $output = $this->option('output');
+        $output = is_string($output) ? $output : '';
         if ($output === '') {
             $this->getOutput()->write($markdown);
             return 0;
@@ -59,7 +60,8 @@ class DesignDocumentCommand extends Command
      */
     protected function listOption(string $name): ?array
     {
-        $value = trim(strval($this->option($name) ?? ''));
+        $value = $this->option($name);
+        $value = is_string($value) ? trim($value) : '';
         if ($value === '') {
             return null;
         }

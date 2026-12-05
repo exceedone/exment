@@ -155,10 +155,14 @@ class DesignDocumentTest extends FeatureTestBase
     {
         $file = tempnam(sys_get_temp_dir(), 'dd') ?: sys_get_temp_dir() . '/dd-test.md';
         try {
-            $this->artisan('exment:design-doc', ['--tables' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, '--sections' => 'tables', '--output' => $file])->assertExitCode(0);
+            $command = $this->artisan('exment:design-doc', ['--tables' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, '--sections' => 'tables', '--output' => $file]);
+            $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
+            $command->assertExitCode(0)->run();
             $text = strval(file_get_contents($file));
             $this->assertStringContainsString('`' . TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL . '`', $text);
-            $this->artisan('exment:design-doc', ['--sections' => 'nothing'])->assertExitCode(1);
+            $command = $this->artisan('exment:design-doc', ['--sections' => 'nothing']);
+            $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
+            $command->assertExitCode(1)->run();
         } finally {
             @unlink($file);
         }

@@ -254,7 +254,8 @@ class DesignDocument
             }
             foreach ($workflow->workflow_actions as $action) {
                 $from = strval($action->status_from);
-                foreach (collect($action->workflow_condition_headers ?? []) as $header) {
+                $headers = $action->workflow_condition_headers;
+                foreach ((is_iterable($headers) ? $headers : []) as $header) {
                     $to = strval(array_get($header, 'status_to'));
                     if (isset($statuses[$from], $statuses[$to])) {
                         $out[] = '    s_' . $from . ' --> s_' . $to . ' : ' . static::mermaidText(strval($action->action_name));
