@@ -1038,6 +1038,38 @@
         {
             "suuid": "5a1e5c0a7b3d4e2f9a06",
             "view_view_name": "Hợp đồng sắp kết thúc (30 ngày)"
+        },
+        {
+            "suuid": "e9a0b39e8f88f764ba90",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "0253024d8e23c1096f0a",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "5d420564aad8119ce156",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "83601c662829da8b340c",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "8a44e0a38d3e4d22b4dc",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "e28911b6d7ed7c288f8e",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "ba9c2aa9bd76cf6de7aa",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "cc5fb5106731e86b90c5",
+            "view_view_name": "Danh sách"
         }
     ],
     "dashboards": [

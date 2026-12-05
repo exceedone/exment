@@ -1321,6 +1321,13 @@ return [
     ],
 
     'dashboard' => [
+        'guideline' => [
+            'intro' => 'Exment is an easy, affordable open-source system.',
+            'intro_more' => 'New features are being added all the time!',
+            'official_site' => 'Official site',
+            'document' => 'Document',
+            'here' => 'here',
+        ],
         'header' => 'Dashboard',
         'dashboard_name' => 'Dashboard Name',
         'dashboard_view_name' => 'Dashboard View Name',
@@ -1464,6 +1471,16 @@ return [
     ],
 
     'plugin' => [
+        'database_ex' => [
+            'header' => 'External database',
+            'driver' => 'Database type',
+            'host' => 'Host name',
+            'port' => 'Port',
+            'database' => 'Database name',
+            'user' => 'User name',
+            'password' => 'Password',
+            'table' => 'Target table',
+        ],
         'header' => 'Plugin Setting',
         'description' => 'Manage installed plugins and upload new plugins.',
         'upload_header' => 'Plugin Upload',
@@ -1875,6 +1892,7 @@ return [
     ],
 
     'login' => [
+        'ldap_schema' => 'Schema',
         'email_or_usercode' => 'Email or UserCode',
         'forget_password' => 'I forgot my password',
         'password_reset' => 'Password Reset',
@@ -5106,6 +5124,16 @@ If it was not you, change your password and tell the administrators.",
         'help' => 'Done through an AI: the MCP server of Exment, or an AI assistant. The user and the permissions are those of the key or the login.',
     ],
     'operation_log' => [
+        'schedule_weekdays' => [
+            'mon' => 'Monday',
+            'tue' => 'Tuesday',
+            'wed' => 'Wednesday',
+            'thu' => 'Thursday',
+            'fri' => 'Friday',
+            'sat' => 'Saturday',
+            'sun' => 'Sunday',
+        ],
+        'schedule_month' => ':month',
         'description' => 'View operation log list.',
         'user_id' => 'User ID',
         'user_name' => 'User name',
@@ -5343,6 +5371,24 @@ If it was not you, change your password and tell the administrators.",
     ],
 
     'line' => [
+        'tables' => [
+            'flex_template' => 'LINE Flex templates',
+            'flex_key' => 'Flex key',
+            'template_name' => 'Template name',
+            'title' => 'Title',
+            'body_items' => 'Body items',
+            'description' => 'Description',
+            'send_log' => 'LINE send history',
+            'line_user_id' => 'LINE user ID',
+            'message_type' => 'Message type',
+            'flex_template_column' => 'Flex template sent',
+            'subject' => 'Subject',
+            'body' => 'Body',
+            'user' => 'Recipient',
+            'send_datetime' => 'Sent at',
+            'status' => 'Result',
+            'error_message' => 'Error',
+        ],
         'link_menu_title'     => 'LINE Link',
         'link_linked'         => 'LINE account linked',
         'link_unlink'         => 'Unlink',

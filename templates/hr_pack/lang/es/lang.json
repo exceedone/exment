@@ -164,5 +164,11 @@
             "suuid": "06e4a6e35f688ae4fecc",
             "notify_view_name": "Fecha del trámite próxima (7 días antes)"
         }
+    ],
+    "custom_views": [
+        {
+            "suuid": "55941960e0a8fd9bb660",
+            "view_view_name": "Lista"
+        }
     ]
 }

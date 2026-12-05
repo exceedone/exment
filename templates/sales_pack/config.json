@@ -1005,7 +1005,8 @@
                         "select_import_table_name": null,
                         "select_import_column_name": null,
                         "select_export_table_name": null,
-                        "select_export_column_name": null
+                        "select_export_column_name": null,
+                        "number_format": "1"
                     }
                 },
                 {
@@ -2722,7 +2723,8 @@
                         "select_import_table_name": null,
                         "select_import_column_name": null,
                         "select_export_table_name": null,
-                        "select_export_column_name": null
+                        "select_export_column_name": null,
+                        "number_format": "1"
                     }
                 },
                 {
@@ -2940,7 +2942,8 @@
                         "select_import_table_name": null,
                         "select_import_column_name": null,
                         "select_export_table_name": null,
-                        "select_export_column_name": null
+                        "select_export_column_name": null,
+                        "number_format": "1"
                     }
                 },
                 {
@@ -3158,7 +3161,8 @@
                         "select_import_table_name": null,
                         "select_import_column_name": null,
                         "select_export_table_name": null,
-                        "select_export_column_name": null
+                        "select_export_column_name": null,
+                        "number_format": "1"
                     }
                 },
                 {
@@ -3709,7 +3713,8 @@
                         "select_import_table_name": null,
                         "select_import_column_name": null,
                         "select_export_table_name": null,
-                        "select_export_column_name": null
+                        "select_export_column_name": null,
+                        "number_format": "1"
                     }
                 },
                 {
@@ -4019,23 +4024,6 @@
                             "form_column_target_name": "owner"
                         },
                         {
-                            "suuid": "08b805e375aa461673ff",
-                            "form_column_type": "0",
-                            "row_no": "1",
-                            "column_no": "1",
-                            "width": "2",
-                            "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
-                                "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
-                            },
-                            "order": "509",
-                            "form_column_target_name": "note"
-                        },
-                        {
                             "suuid": "b23cc02104b00d92afb6",
                             "form_column_type": "0",
                             "row_no": "1",
@@ -4049,7 +4037,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "510",
+                            "order": "509",
                             "form_column_target_name": "source"
                         },
                         {
@@ -4066,7 +4054,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "511",
+                            "order": "510",
                             "form_column_target_name": "document_name"
                         },
                         {
@@ -4083,7 +4071,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "512",
+                            "order": "511",
                             "form_column_target_name": "honorific"
                         },
                         {
@@ -4100,7 +4088,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "513",
+                            "order": "512",
                             "form_column_target_name": "billing_email"
                         },
                         {
@@ -4117,7 +4105,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "514",
+                            "order": "513",
                             "form_column_target_name": "registration_number"
                         },
                         {
@@ -4134,7 +4122,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "515",
+                            "order": "514",
                             "form_column_target_name": "closing_day"
                         },
                         {
@@ -4151,8 +4139,25 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "516",
+                            "order": "515",
                             "form_column_target_name": "payment_term"
+                        },
+                        {
+                            "suuid": "08b805e375aa461673ff",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "516",
+                            "form_column_target_name": "note"
                         }
                     ],
                     "form_block_target_table_name": "sales_customer"
@@ -4161,7 +4166,9 @@
                     "form_block_view_name": "顧客の担当者",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1"
+                    },
                     "custom_form_columns": [
                         {
                             "suuid": "d671f45f4fb01209fa6c",
@@ -4267,7 +4274,7 @@
                     "options": null,
                     "custom_form_columns": [
                         {
-                            "suuid": "407f2542d1e732d9008f",
+                            "suuid": "77d5bd2cf71ef547d125",
                             "form_column_type": "0",
                             "row_no": "1",
                             "column_no": "1",
@@ -4281,6 +4288,23 @@
                                 "relation_filter_target_column_name": null
                             },
                             "order": "425",
+                            "form_column_target_name": "quote_no"
+                        },
+                        {
+                            "suuid": "407f2542d1e732d9008f",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "426",
                             "form_column_target_name": "quote_title"
                         },
                         {
@@ -4297,7 +4321,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "426",
+                            "order": "427",
                             "form_column_target_name": "customer"
                         },
                         {
@@ -4314,7 +4338,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "427",
+                            "order": "428",
                             "form_column_target_name": "deal"
                         },
                         {
@@ -4331,7 +4355,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "428",
+                            "order": "429",
                             "form_column_target_name": "quote_date"
                         },
                         {
@@ -4348,25 +4372,8 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "429",
-                            "form_column_target_name": "valid_until"
-                        },
-                        {
-                            "suuid": "d7230e8cd4eaba0d7d1d",
-                            "form_column_type": "0",
-                            "row_no": "1",
-                            "column_no": "1",
-                            "width": "2",
-                            "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
-                                "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
-                            },
                             "order": "430",
-                            "form_column_target_name": "total"
+                            "form_column_target_name": "valid_until"
                         },
                         {
                             "suuid": "a191f24da0f6b74ed426",
@@ -4386,23 +4393,6 @@
                             "form_column_target_name": "note"
                         },
                         {
-                            "suuid": "77d5bd2cf71ef547d125",
-                            "form_column_type": "0",
-                            "row_no": "1",
-                            "column_no": "1",
-                            "width": "2",
-                            "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
-                                "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
-                            },
-                            "order": "432",
-                            "form_column_target_name": "quote_no"
-                        },
-                        {
                             "suuid": "d66d5ab6d6ebcb34d113",
                             "form_column_type": "0",
                             "row_no": "1",
@@ -4416,7 +4406,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "433",
+                            "order": "432",
                             "form_column_target_name": "subtotal"
                         },
                         {
@@ -4433,20 +4423,11 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "434",
+                            "order": "433",
                             "form_column_target_name": "tax"
-                        }
-                    ],
-                    "form_block_target_table_name": "sales_quote"
-                },
-                {
-                    "form_block_view_name": "見積明細",
-                    "form_block_type": "1",
-                    "available": "1",
-                    "options": null,
-                    "custom_form_columns": [
+                        },
                         {
-                            "suuid": "c98af71e31cfd4c672e7",
+                            "suuid": "d7230e8cd4eaba0d7d1d",
                             "form_column_type": "0",
                             "row_no": "1",
                             "column_no": "1",
@@ -4459,6 +4440,35 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null,
                                 "table_width": "wide"
+                            },
+                            "order": "434",
+                            "form_column_target_name": "total"
+                        }
+                    ],
+                    "form_block_target_table_name": "sales_quote"
+                },
+                {
+                    "form_block_view_name": "見積明細",
+                    "form_block_type": "1",
+                    "available": "1",
+                    "options": {
+                        "hasmany_type": "1",
+                        "sort_column": "sort_no"
+                    },
+                    "custom_form_columns": [
+                        {
+                            "suuid": "c98af71e31cfd4c672e7",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "item_name",
+                                "changedata_target_table_name": "sales_quote_detail",
+                                "changedata_target_column_name": "item",
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
                             },
                             "order": "1",
                             "form_column_target_name": "item_name"
@@ -4488,10 +4498,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "unit",
+                                "changedata_target_table_name": "sales_quote_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null,
                                 "table_width": "narrow"
@@ -4506,10 +4516,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "unit_price",
+                                "changedata_target_table_name": "sales_quote_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
@@ -4557,10 +4567,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "tax_rate",
+                                "changedata_target_table_name": "sales_quote_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null,
                                 "table_width": "narrow"
@@ -4609,10 +4619,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "item_code",
+                                "changedata_target_table_name": "sales_quote_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
@@ -4810,7 +4820,7 @@
                             "form_column_target_name": "order_no"
                         },
                         {
-                            "suuid": "b8fec8a4a4608df56e2c",
+                            "suuid": "b204334da5fc9c32d812",
                             "form_column_type": "0",
                             "row_no": "1",
                             "column_no": "1",
@@ -4824,6 +4834,23 @@
                                 "relation_filter_target_column_name": null
                             },
                             "order": "2",
+                            "form_column_target_name": "subject"
+                        },
+                        {
+                            "suuid": "b8fec8a4a4608df56e2c",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "3",
                             "form_column_target_name": "customer"
                         },
                         {
@@ -4840,7 +4867,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "3",
+                            "order": "4",
                             "form_column_target_name": "deal"
                         },
                         {
@@ -4857,7 +4884,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "4",
+                            "order": "5",
                             "form_column_target_name": "quote_ref"
                         },
                         {
@@ -4874,25 +4901,8 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "5",
-                            "form_column_target_name": "order_date"
-                        },
-                        {
-                            "suuid": "b204334da5fc9c32d812",
-                            "form_column_type": "0",
-                            "row_no": "1",
-                            "column_no": "1",
-                            "width": "2",
-                            "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
-                                "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
-                            },
                             "order": "6",
-                            "form_column_target_name": "subject"
+                            "form_column_target_name": "order_date"
                         },
                         {
                             "suuid": "aff3cd2495f9177f383f",
@@ -4912,23 +4922,6 @@
                             "form_column_target_name": "status"
                         },
                         {
-                            "suuid": "6d5ca0f7778d14c5a12e",
-                            "form_column_type": "0",
-                            "row_no": "1",
-                            "column_no": "1",
-                            "width": "2",
-                            "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
-                                "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
-                            },
-                            "order": "8",
-                            "form_column_target_name": "total"
-                        },
-                        {
                             "suuid": "af17e4492d583303a173",
                             "form_column_type": "0",
                             "row_no": "1",
@@ -4942,7 +4935,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "9",
+                            "order": "8",
                             "form_column_target_name": "note"
                         },
                         {
@@ -4959,7 +4952,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "10",
+                            "order": "9",
                             "form_column_target_name": "subtotal"
                         },
                         {
@@ -4976,8 +4969,25 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "11",
+                            "order": "10",
                             "form_column_target_name": "tax"
+                        },
+                        {
+                            "suuid": "6d5ca0f7778d14c5a12e",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "11",
+                            "form_column_target_name": "total"
                         }
                     ]
                 },
@@ -4985,7 +4995,10 @@
                     "form_block_view_name": "受注明細",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1",
+                        "sort_column": "sort_no"
+                    },
                     "form_block_target_table_name": "sales_order_detail",
                     "custom_form_columns": [
                         {
@@ -5029,10 +5042,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "item_code",
+                                "changedata_target_table_name": "sales_order_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
@@ -5046,10 +5059,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "item_name",
+                                "changedata_target_table_name": "sales_order_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null,
                                 "table_width": "wide"
@@ -5082,10 +5095,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "unit",
+                                "changedata_target_table_name": "sales_order_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null,
                                 "table_width": "narrow"
@@ -5100,10 +5113,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "unit_price",
+                                "changedata_target_table_name": "sales_order_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
@@ -5134,10 +5147,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "tax_rate",
+                                "changedata_target_table_name": "sales_order_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null,
                                 "table_width": "narrow"
@@ -5198,7 +5211,7 @@
                             "form_column_target_name": "delivery_no"
                         },
                         {
-                            "suuid": "29c59524c0b2fded2a2b",
+                            "suuid": "7b29763b56895f785e9e",
                             "form_column_type": "0",
                             "row_no": "1",
                             "column_no": "1",
@@ -5212,6 +5225,23 @@
                                 "relation_filter_target_column_name": null
                             },
                             "order": "2",
+                            "form_column_target_name": "subject"
+                        },
+                        {
+                            "suuid": "29c59524c0b2fded2a2b",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "3",
                             "form_column_target_name": "customer"
                         },
                         {
@@ -5228,7 +5258,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "3",
+                            "order": "4",
                             "form_column_target_name": "order_ref"
                         },
                         {
@@ -5245,25 +5275,8 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "4",
-                            "form_column_target_name": "delivery_date"
-                        },
-                        {
-                            "suuid": "7b29763b56895f785e9e",
-                            "form_column_type": "0",
-                            "row_no": "1",
-                            "column_no": "1",
-                            "width": "2",
-                            "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
-                                "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
-                            },
                             "order": "5",
-                            "form_column_target_name": "subject"
+                            "form_column_target_name": "delivery_date"
                         },
                         {
                             "suuid": "ecc0f68b792a3797cff5",
@@ -5283,23 +5296,6 @@
                             "form_column_target_name": "status"
                         },
                         {
-                            "suuid": "3b244eb40ac649862d68",
-                            "form_column_type": "0",
-                            "row_no": "1",
-                            "column_no": "1",
-                            "width": "2",
-                            "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
-                                "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
-                            },
-                            "order": "7",
-                            "form_column_target_name": "total"
-                        },
-                        {
                             "suuid": "20c62e605a011ac45cab",
                             "form_column_type": "0",
                             "row_no": "1",
@@ -5313,7 +5309,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "8",
+                            "order": "7",
                             "form_column_target_name": "note"
                         },
                         {
@@ -5330,7 +5326,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "9",
+                            "order": "8",
                             "form_column_target_name": "subtotal"
                         },
                         {
@@ -5347,8 +5343,25 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "10",
+                            "order": "9",
                             "form_column_target_name": "tax"
+                        },
+                        {
+                            "suuid": "3b244eb40ac649862d68",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "10",
+                            "form_column_target_name": "total"
                         }
                     ]
                 },
@@ -5356,7 +5369,10 @@
                     "form_block_view_name": "納品書明細",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1",
+                        "sort_column": "sort_no"
+                    },
                     "form_block_target_table_name": "sales_delivery_detail",
                     "custom_form_columns": [
                         {
@@ -5400,10 +5416,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "item_code",
+                                "changedata_target_table_name": "sales_delivery_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
@@ -5417,10 +5433,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "item_name",
+                                "changedata_target_table_name": "sales_delivery_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null,
                                 "table_width": "wide"
@@ -5453,10 +5469,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "unit",
+                                "changedata_target_table_name": "sales_delivery_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null,
                                 "table_width": "narrow"
@@ -5471,10 +5487,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "unit_price",
+                                "changedata_target_table_name": "sales_delivery_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
@@ -5505,10 +5521,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "tax_rate",
+                                "changedata_target_table_name": "sales_delivery_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null,
                                 "table_width": "narrow"
@@ -5569,7 +5585,7 @@
                             "form_column_target_name": "invoice_no"
                         },
                         {
-                            "suuid": "555c0f056eedfcfb25e6",
+                            "suuid": "6308ae732c5d80304f31",
                             "form_column_type": "0",
                             "row_no": "1",
                             "column_no": "1",
@@ -5583,6 +5599,23 @@
                                 "relation_filter_target_column_name": null
                             },
                             "order": "2",
+                            "form_column_target_name": "subject"
+                        },
+                        {
+                            "suuid": "555c0f056eedfcfb25e6",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "3",
                             "form_column_target_name": "customer"
                         },
                         {
@@ -5599,7 +5632,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "3",
+                            "order": "4",
                             "form_column_target_name": "order_ref"
                         },
                         {
@@ -5616,7 +5649,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "4",
+                            "order": "5",
                             "form_column_target_name": "delivery_ref"
                         },
                         {
@@ -5633,7 +5666,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "5",
+                            "order": "6",
                             "form_column_target_name": "invoice_date"
                         },
                         {
@@ -5650,25 +5683,8 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "6",
-                            "form_column_target_name": "due_date"
-                        },
-                        {
-                            "suuid": "6308ae732c5d80304f31",
-                            "form_column_type": "0",
-                            "row_no": "1",
-                            "column_no": "1",
-                            "width": "2",
-                            "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
-                                "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
-                            },
                             "order": "7",
-                            "form_column_target_name": "subject"
+                            "form_column_target_name": "due_date"
                         },
                         {
                             "suuid": "40bd02cad3e19c15a6c9",
@@ -5705,23 +5721,6 @@
                             "form_column_target_name": "price_mode"
                         },
                         {
-                            "suuid": "81cd634908a440f8633c",
-                            "form_column_type": "0",
-                            "row_no": "1",
-                            "column_no": "1",
-                            "width": "2",
-                            "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
-                                "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
-                            },
-                            "order": "10",
-                            "form_column_target_name": "total"
-                        },
-                        {
                             "suuid": "cef885951c6bef32940a",
                             "form_column_type": "0",
                             "row_no": "1",
@@ -5735,7 +5734,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "11",
+                            "order": "10",
                             "form_column_target_name": "note"
                         },
                         {
@@ -5752,7 +5751,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "12",
+                            "order": "11",
                             "form_column_target_name": "subtotal"
                         },
                         {
@@ -5769,8 +5768,25 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "13",
+                            "order": "12",
                             "form_column_target_name": "tax"
+                        },
+                        {
+                            "suuid": "81cd634908a440f8633c",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "13",
+                            "form_column_target_name": "total"
                         }
                     ]
                 },
@@ -5778,7 +5794,10 @@
                     "form_block_view_name": "請求書明細",
                     "form_block_type": "1",
                     "available": "1",
-                    "options": null,
+                    "options": {
+                        "hasmany_type": "1",
+                        "sort_column": "sort_no"
+                    },
                     "form_block_target_table_name": "sales_invoice_detail",
                     "custom_form_columns": [
                         {
@@ -5822,10 +5841,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "item_code",
+                                "changedata_target_table_name": "sales_invoice_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
@@ -5839,10 +5858,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "item_name",
+                                "changedata_target_table_name": "sales_invoice_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null,
                                 "table_width": "wide"
@@ -5875,10 +5894,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "unit",
+                                "changedata_target_table_name": "sales_invoice_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null,
                                 "table_width": "narrow"
@@ -5893,10 +5912,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "unit_price",
+                                "changedata_target_table_name": "sales_invoice_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
@@ -5927,10 +5946,10 @@
                             "column_no": "1",
                             "width": "2",
                             "options": {
-                                "changedata_column_table_name": null,
-                                "changedata_column_name": null,
-                                "changedata_target_table_name": null,
-                                "changedata_target_column_name": null,
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "tax_rate",
+                                "changedata_target_table_name": "sales_invoice_detail",
+                                "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null,
                                 "table_width": "narrow"
@@ -6467,6 +6486,511 @@
             ],
             "custom_view_summaries": [],
             "table_name": "sales_contract"
+        },
+        {
+            "suuid": "e9a0b39e8f88f764ba90",
+            "view_type": "0",
+            "view_kind_type": "0",
+            "view_view_name": "一覧",
+            "default_flg": "1",
+            "options": null,
+            "custom_view_summaries": [],
+            "table_name": "sales_customer",
+            "custom_view_columns": [
+                {
+                    "view_column_type": "0",
+                    "order": "1",
+                    "options": null,
+                    "view_column_table_name": "sales_customer",
+                    "view_column_target_name": "customer_name"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "2",
+                    "options": null,
+                    "view_column_table_name": "sales_customer",
+                    "view_column_target_name": "customer_type"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "3",
+                    "options": null,
+                    "view_column_table_name": "sales_customer",
+                    "view_column_target_name": "tel"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "4",
+                    "options": null,
+                    "view_column_table_name": "sales_customer",
+                    "view_column_target_name": "email"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "5",
+                    "options": null,
+                    "view_column_table_name": "sales_customer",
+                    "view_column_target_name": "owner"
+                }
+            ],
+            "custom_view_filters": [],
+            "custom_view_sorts": [
+                {
+                    "view_column_type": "0",
+                    "sort": "1",
+                    "priority": "1",
+                    "view_column_table_name": "sales_customer",
+                    "view_column_target_name": "customer_name"
+                }
+            ]
+        },
+        {
+            "suuid": "0253024d8e23c1096f0a",
+            "view_type": "0",
+            "view_kind_type": "0",
+            "view_view_name": "一覧",
+            "default_flg": "1",
+            "options": null,
+            "custom_view_summaries": [],
+            "table_name": "sales_quote",
+            "custom_view_columns": [
+                {
+                    "view_column_type": "0",
+                    "order": "1",
+                    "options": null,
+                    "view_column_table_name": "sales_quote",
+                    "view_column_target_name": "quote_no"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "2",
+                    "options": null,
+                    "view_column_table_name": "sales_quote",
+                    "view_column_target_name": "quote_title"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "3",
+                    "options": null,
+                    "view_column_table_name": "sales_quote",
+                    "view_column_target_name": "customer"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "4",
+                    "options": null,
+                    "view_column_table_name": "sales_quote",
+                    "view_column_target_name": "quote_date"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "5",
+                    "options": null,
+                    "view_column_table_name": "sales_quote",
+                    "view_column_target_name": "valid_until"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "6",
+                    "options": null,
+                    "view_column_table_name": "sales_quote",
+                    "view_column_target_name": "total"
+                }
+            ],
+            "custom_view_filters": [],
+            "custom_view_sorts": [
+                {
+                    "view_column_type": "0",
+                    "sort": "-1",
+                    "priority": "1",
+                    "view_column_table_name": "sales_quote",
+                    "view_column_target_name": "quote_date"
+                }
+            ]
+        },
+        {
+            "suuid": "5d420564aad8119ce156",
+            "view_type": "0",
+            "view_kind_type": "0",
+            "view_view_name": "一覧",
+            "default_flg": "1",
+            "options": null,
+            "custom_view_summaries": [],
+            "table_name": "sales_order",
+            "custom_view_columns": [
+                {
+                    "view_column_type": "0",
+                    "order": "1",
+                    "options": null,
+                    "view_column_table_name": "sales_order",
+                    "view_column_target_name": "order_no"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "2",
+                    "options": null,
+                    "view_column_table_name": "sales_order",
+                    "view_column_target_name": "subject"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "3",
+                    "options": null,
+                    "view_column_table_name": "sales_order",
+                    "view_column_target_name": "customer"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "4",
+                    "options": null,
+                    "view_column_table_name": "sales_order",
+                    "view_column_target_name": "order_date"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "5",
+                    "options": null,
+                    "view_column_table_name": "sales_order",
+                    "view_column_target_name": "status"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "6",
+                    "options": null,
+                    "view_column_table_name": "sales_order",
+                    "view_column_target_name": "total"
+                }
+            ],
+            "custom_view_filters": [],
+            "custom_view_sorts": [
+                {
+                    "view_column_type": "0",
+                    "sort": "-1",
+                    "priority": "1",
+                    "view_column_table_name": "sales_order",
+                    "view_column_target_name": "order_date"
+                }
+            ]
+        },
+        {
+            "suuid": "83601c662829da8b340c",
+            "view_type": "0",
+            "view_kind_type": "0",
+            "view_view_name": "一覧",
+            "default_flg": "1",
+            "options": null,
+            "custom_view_summaries": [],
+            "table_name": "sales_delivery",
+            "custom_view_columns": [
+                {
+                    "view_column_type": "0",
+                    "order": "1",
+                    "options": null,
+                    "view_column_table_name": "sales_delivery",
+                    "view_column_target_name": "delivery_no"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "2",
+                    "options": null,
+                    "view_column_table_name": "sales_delivery",
+                    "view_column_target_name": "subject"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "3",
+                    "options": null,
+                    "view_column_table_name": "sales_delivery",
+                    "view_column_target_name": "customer"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "4",
+                    "options": null,
+                    "view_column_table_name": "sales_delivery",
+                    "view_column_target_name": "delivery_date"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "5",
+                    "options": null,
+                    "view_column_table_name": "sales_delivery",
+                    "view_column_target_name": "status"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "6",
+                    "options": null,
+                    "view_column_table_name": "sales_delivery",
+                    "view_column_target_name": "total"
+                }
+            ],
+            "custom_view_filters": [],
+            "custom_view_sorts": [
+                {
+                    "view_column_type": "0",
+                    "sort": "-1",
+                    "priority": "1",
+                    "view_column_table_name": "sales_delivery",
+                    "view_column_target_name": "delivery_date"
+                }
+            ]
+        },
+        {
+            "suuid": "8a44e0a38d3e4d22b4dc",
+            "view_type": "0",
+            "view_kind_type": "0",
+            "view_view_name": "一覧",
+            "default_flg": "1",
+            "options": null,
+            "custom_view_summaries": [],
+            "table_name": "sales_invoice",
+            "custom_view_columns": [
+                {
+                    "view_column_type": "0",
+                    "order": "1",
+                    "options": null,
+                    "view_column_table_name": "sales_invoice",
+                    "view_column_target_name": "invoice_no"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "2",
+                    "options": null,
+                    "view_column_table_name": "sales_invoice",
+                    "view_column_target_name": "subject"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "3",
+                    "options": null,
+                    "view_column_table_name": "sales_invoice",
+                    "view_column_target_name": "customer"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "4",
+                    "options": null,
+                    "view_column_table_name": "sales_invoice",
+                    "view_column_target_name": "invoice_date"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "5",
+                    "options": null,
+                    "view_column_table_name": "sales_invoice",
+                    "view_column_target_name": "due_date"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "6",
+                    "options": null,
+                    "view_column_table_name": "sales_invoice",
+                    "view_column_target_name": "status"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "7",
+                    "options": null,
+                    "view_column_table_name": "sales_invoice",
+                    "view_column_target_name": "total"
+                }
+            ],
+            "custom_view_filters": [],
+            "custom_view_sorts": [
+                {
+                    "view_column_type": "0",
+                    "sort": "-1",
+                    "priority": "1",
+                    "view_column_table_name": "sales_invoice",
+                    "view_column_target_name": "invoice_date"
+                }
+            ]
+        },
+        {
+            "suuid": "e28911b6d7ed7c288f8e",
+            "view_type": "0",
+            "view_kind_type": "0",
+            "view_view_name": "一覧",
+            "default_flg": "1",
+            "options": null,
+            "custom_view_summaries": [],
+            "table_name": "sales_receipt",
+            "custom_view_columns": [
+                {
+                    "view_column_type": "0",
+                    "order": "1",
+                    "options": null,
+                    "view_column_table_name": "sales_receipt",
+                    "view_column_target_name": "receipt_no"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "2",
+                    "options": null,
+                    "view_column_table_name": "sales_receipt",
+                    "view_column_target_name": "customer"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "3",
+                    "options": null,
+                    "view_column_table_name": "sales_receipt",
+                    "view_column_target_name": "receipt_date"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "4",
+                    "options": null,
+                    "view_column_table_name": "sales_receipt",
+                    "view_column_target_name": "amount"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "5",
+                    "options": null,
+                    "view_column_table_name": "sales_receipt",
+                    "view_column_target_name": "receipt_for"
+                }
+            ],
+            "custom_view_filters": [],
+            "custom_view_sorts": [
+                {
+                    "view_column_type": "0",
+                    "sort": "-1",
+                    "priority": "1",
+                    "view_column_table_name": "sales_receipt",
+                    "view_column_target_name": "receipt_date"
+                }
+            ]
+        },
+        {
+            "suuid": "ba9c2aa9bd76cf6de7aa",
+            "view_type": "0",
+            "view_kind_type": "0",
+            "view_view_name": "一覧",
+            "default_flg": "1",
+            "options": null,
+            "custom_view_summaries": [],
+            "table_name": "sales_contract",
+            "custom_view_columns": [
+                {
+                    "view_column_type": "0",
+                    "order": "1",
+                    "options": null,
+                    "view_column_table_name": "sales_contract",
+                    "view_column_target_name": "contract_name"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "2",
+                    "options": null,
+                    "view_column_table_name": "sales_contract",
+                    "view_column_target_name": "customer"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "3",
+                    "options": null,
+                    "view_column_table_name": "sales_contract",
+                    "view_column_target_name": "start_date"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "4",
+                    "options": null,
+                    "view_column_table_name": "sales_contract",
+                    "view_column_target_name": "end_date"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "5",
+                    "options": null,
+                    "view_column_table_name": "sales_contract",
+                    "view_column_target_name": "auto_renewal"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "6",
+                    "options": null,
+                    "view_column_table_name": "sales_contract",
+                    "view_column_target_name": "amount"
+                }
+            ],
+            "custom_view_filters": [],
+            "custom_view_sorts": [
+                {
+                    "view_column_type": "0",
+                    "sort": "1",
+                    "priority": "1",
+                    "view_column_table_name": "sales_contract",
+                    "view_column_target_name": "end_date"
+                }
+            ]
+        },
+        {
+            "suuid": "cc5fb5106731e86b90c5",
+            "view_type": "0",
+            "view_kind_type": "0",
+            "view_view_name": "一覧",
+            "default_flg": "1",
+            "options": null,
+            "custom_view_summaries": [],
+            "table_name": "sales_item",
+            "custom_view_columns": [
+                {
+                    "view_column_type": "0",
+                    "order": "1",
+                    "options": null,
+                    "view_column_table_name": "sales_item",
+                    "view_column_target_name": "item_code"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "2",
+                    "options": null,
+                    "view_column_table_name": "sales_item",
+                    "view_column_target_name": "item_name"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "3",
+                    "options": null,
+                    "view_column_table_name": "sales_item",
+                    "view_column_target_name": "unit"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "4",
+                    "options": null,
+                    "view_column_table_name": "sales_item",
+                    "view_column_target_name": "unit_price"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "5",
+                    "options": null,
+                    "view_column_table_name": "sales_item",
+                    "view_column_target_name": "tax_rate"
+                },
+                {
+                    "view_column_type": "0",
+                    "order": "6",
+                    "options": null,
+                    "view_column_table_name": "sales_item",
+                    "view_column_target_name": "active"
+                }
+            ],
+            "custom_view_filters": [],
+            "custom_view_sorts": [
+                {
+                    "view_column_type": "0",
+                    "sort": "1",
+                    "priority": "1",
+                    "view_column_table_name": "sales_item",
+                    "view_column_target_name": "item_code"
+                }
+            ]
         }
     ],
     "dashboards": [
