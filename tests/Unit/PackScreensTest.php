@@ -76,6 +76,7 @@ class PackScreensTest extends UnitTestBase
             if (!isset($numbers[$form['table_name']])) {
                 continue;
             }
+            $number = $numbers[$form['table_name']];
             foreach ($form['custom_form_blocks'] as $block) {
                 if (strval($block['form_block_type']) !== '0') {
                     continue;
@@ -85,7 +86,7 @@ class PackScreensTest extends UnitTestBase
                     return intval($a['order']) <=> intval($b['order']);
                 });
                 $names = array_column($columns, 'form_column_target_name');
-                $this->assertSame($numbers[$form['table_name']], $names[0], $form['table_name']);
+                $this->assertSame($number, $names[0], $form['table_name']);
                 $this->assertSame(['note', 'subtotal', 'tax', 'total'], array_slice($names, -4), $form['table_name']);
                 unset($numbers[$form['table_name']]);
             }
