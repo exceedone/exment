@@ -926,6 +926,10 @@ class BackupRuns
      */
     public static function lastBackupCheck(): ?array
     {
+        // the table of the runs not there (a restore of an old backup, before exment:update): nothing to tell
+        if (!static::tableReady()) {
+            return null;
+        }
         /** @var BackupRun|null $run */
         $run = BackupRun::query()
             ->where('kind', BackupRun::KIND_BACKUP)
