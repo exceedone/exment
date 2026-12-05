@@ -139,16 +139,16 @@ class LineInstaller
         }
 
         $columns = [
-            ['flex_key',      'Flexキー',       ColumnType::TEXT,     []],
-            ['template_name', 'テンプレート名', ColumnType::TEXT,     []],
-            ['title',         'タイトル',       ColumnType::TEXT,     ['default' => LineFlexBuilder::defaultTitle()]],
-            ['body_items',    '本文項目',       ColumnType::TEXTAREA, ['default' => LineFlexBuilder::defaultBodyItems()]],
-            ['description',   '説明',           ColumnType::TEXTAREA, []],
+            ['flex_key', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.flex_key'),       ColumnType::TEXT,     []],
+            ['template_name', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.template_name'), ColumnType::TEXT,     []],
+            ['title', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.title'),       ColumnType::TEXT,     ['default' => LineFlexBuilder::defaultTitle()]],
+            ['body_items', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.body_items'),       ColumnType::TEXTAREA, ['default' => LineFlexBuilder::defaultBodyItems()]],
+            ['description', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.description'),           ColumnType::TEXTAREA, []],
         ];
 
         $table = CustomTable::create([
             'table_name'      => 'line_flex_template',
-            'table_view_name' => 'LINE Flexテンプレート',
+            'table_view_name' => \Exceedone\Exment\Services\UserLocale::siteText('line.tables.flex_template'),
             'options'         => ['search_enabled' => 1],
         ]);
         $table->createTable();
@@ -191,20 +191,20 @@ class LineInstaller
         $flexTemplate = CustomTable::getEloquent('line_flex_template');
 
         $columns = [
-            ['line_user_id',  'LINEユーザーID',       ColumnType::TEXT,         ['index_enabled' => 1]],
-            ['message_type',  'メッセージ種別',       ColumnType::SELECT,       ['index_enabled' => 1, 'select_item' => "text\nflex"]],
-            ['flex_template', '送信Flexテンプレート', ColumnType::SELECT_TABLE, ['index_enabled' => 1, 'select_target_table' => $flexTemplate ? $flexTemplate->id : null]],
-            ['subject',       '件名',                 ColumnType::TEXT,         []],
-            ['body',          '本文',                 ColumnType::TEXTAREA,     []],
-            ['user',          '送信対象ユーザー',     ColumnType::USER,         ['index_enabled' => 1]],
-            ['send_datetime', '送信日時',             ColumnType::DATETIME,     ['index_enabled' => 1]],
-            ['status',        '送信結果',             ColumnType::SELECT,       ['index_enabled' => 1, 'select_item' => "success\nfailed"]],
-            ['error_message', 'エラー内容',           ColumnType::TEXTAREA,     []],
+            ['line_user_id', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.line_user_id'),       ColumnType::TEXT,         ['index_enabled' => 1]],
+            ['message_type', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.message_type'),       ColumnType::SELECT,       ['index_enabled' => 1, 'select_item' => "text\nflex"]],
+            ['flex_template', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.flex_template_column'), ColumnType::SELECT_TABLE, ['index_enabled' => 1, 'select_target_table' => $flexTemplate ? $flexTemplate->id : null]],
+            ['subject', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.subject'),                 ColumnType::TEXT,         []],
+            ['body', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.body'),                 ColumnType::TEXTAREA,     []],
+            ['user', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.user'),     ColumnType::USER,         ['index_enabled' => 1]],
+            ['send_datetime', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.send_datetime'),             ColumnType::DATETIME,     ['index_enabled' => 1]],
+            ['status', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.status'),             ColumnType::SELECT,       ['index_enabled' => 1, 'select_item' => "success\nfailed"]],
+            ['error_message', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.error_message'),           ColumnType::TEXTAREA,     []],
         ];
 
         $table = CustomTable::create([
             'table_name'      => 'line_send_log',
-            'table_view_name' => 'LINE送信履歴',
+            'table_view_name' => \Exceedone\Exment\Services\UserLocale::siteText('line.tables.send_log'),
             'options'         => ['search_enabled' => 1],
         ]);
         $table->createTable();
