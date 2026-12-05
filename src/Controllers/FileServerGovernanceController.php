@@ -211,6 +211,21 @@ class FileServerGovernanceController extends FileServerController
             $input = ['legal_hold' => $request->boolean('legal_hold')];
             if ($item->isFolder()) {
                 $input['requires_approval'] = $request->boolean('requires_approval');
+                // the policy of the versions, while the thinning is used (the form has it then)
+                if ($request->has('version_policy_mode')) {
+                    $request->validate([
+                        'version_policy_mode' => 'required|in:' . implode(',', \Exceedone\Exment\Services\VersionThinning::POLICY_MODES),
+                        'version_policy_count' => 'nullable|integer|min:1|max:10000',
+                        'version_policy_days' => 'nullable|integer|min:0|max:36500',
+                        'version_policy_max' => 'nullable|integer|min:1|max:10000',
+                    ]);
+                    $input['version_policy'] = [
+                        'mode' => strval($request->get('version_policy_mode')),
+                        'count' => $request->get('version_policy_count'),
+                        'days' => $request->get('version_policy_days'),
+                        'max' => $request->get('version_policy_max'),
+                    ];
+                }
             }
             Governance::setRules($this->library(), $ws, $item, $input);
             return ['message' => exmtrans('common.message.success_execute')];

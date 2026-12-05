@@ -1,0 +1,26 @@
+{
+    "name": "standard",
+    "label": "Standard",
+    "label_ja": "標準",
+    "label_vi": "Chuẩn",
+    "label_zh_CN": "标准",
+    "label_ko": "표준",
+    "label_de": "Standard",
+    "label_es": "Estándar",
+    "description": "The look of Exment as it is (classic and modern). It overrides no view.",
+    "description_ja": "Exment の今の見た目（クラシック・モダン）です。ビューを差し替えません。",
+    "description_vi": "Giao diện hiện tại của Exment (cổ điển và hiện đại). Không thay thế view nào.",
+    "description_zh_CN": "Exment 现在的外观（经典和现代）。不替换任何视图。",
+    "description_ko": "Exment의 현재 모습(클래식·모던)입니다. 뷰를 바꾸지 않습니다.",
+    "description_de": "Das Aussehen von Exment, wie es ist (klassisch und modern). Ersetzt keine Ansicht.",
+    "description_es": "El aspecto de Exment tal como es (clásico y moderno). No reemplaza ninguna vista.",
+    "areas": [
+        "site"
+    ],
+    "parent": null,
+    "requires": {
+        "exment": ">=7.3.3"
+    },
+    "variables": {},
+    "settings": {}
+}

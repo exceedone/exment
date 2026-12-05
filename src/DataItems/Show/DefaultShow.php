@@ -251,6 +251,8 @@ class DefaultShow extends ShowBase
 
                         // the documents of the active layouts of the table (forms without templates)
                         $tools->append(new Tools\DocumentLayoutButton($this->custom_value, \Exceedone\Exment\Services\Document\DocumentIssues::buttonsOf($this->custom_value)));
+                        // the export of the data sync: "Send to ..." (system administrators, while it is on)
+                        $tools->append(new Tools\SyncExportButton($this->custom_value));
 
                         foreach ($copyButtons as $copyButton) {
                             $b = new Tools\CopyMenuButton($copyButton, $this->custom_table, $this->custom_value->id);
@@ -1028,9 +1030,13 @@ EOT;
         if (!$document) {
             return response()->json(['result' => false, 'message' => exmtrans('common.message.notfound')], 404);
         }
-        $versions = DocumentVersionService::versions(intval($document->id))->map(function ($version) {
+        // the mark "keep" of the thinning (ISS02982): who may delete the record, while the thinning is used
+        $canKeep = \Exceedone\Exment\Services\VersionThinning::enabled() && $this->custom_value->enableDelete(true) === true;
+        $versions = DocumentVersionService::versions(intval($document->id))->map(function ($version) use ($canKeep, $document_id) {
             $user = isset($version->created_user_id) ? getModelName(SystemTableName::USER)::find($version->created_user_id) : null;
             return [
+                'keep' => boolval($version->keep ?? false),
+                'keep_url' => $canKeep ? admin_urls('data', $this->custom_table->table_name, $this->custom_value->id, 'documents', $document_id, 'versions', $version->id, 'keep') : null,
                 'version_no' => $version->version_no,
                 'name' => strval($version->document_name),
                 'url' => admin_urls('files', $version->file_uuid),
@@ -1043,6 +1049,27 @@ EOT;
             'result' => true,
             'html' => view('exment::form.field.documentversions', ['versions' => $versions])->render(),
         ]);
+    }
+
+    /**
+     * Mark an older version "keep" (never removed by the thinning, ISS02982), or not.
+     *
+     * @param int|string $document_id
+     * @param int|string $version_id
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function documentVersionKeep($document_id, $version_id, bool $keep)
+    {
+        if (!\Exceedone\Exment\Services\VersionThinning::enabled() || !$this->custom_value || $this->custom_value->enableDelete(true) !== true) {
+            return response()->json(['result' => false, 'message' => trans('admin.deny')], 403);
+        }
+        $document = DocumentVersionService::findDocument($this->custom_value, $document_id);
+        $version = isset($document) ? DocumentVersionService::findVersion($document, $version_id) : null;
+        if (!$version) {
+            return response()->json(['result' => false, 'message' => exmtrans('common.message.notfound')], 404);
+        }
+        \Exceedone\Exment\Services\VersionThinning::mark($version, $keep);
+        return getAjaxResponse(['result' => true, 'message' => exmtrans('custom_value.document_version_keep_saved')]);
     }
 
     /**
@@ -1083,6 +1110,16 @@ EOT;
                 if (res && res.result) { box.html(res.html).css('display', 'block').data('open', true); return; }
                 toastr.error((res && res.message) || {$failed});
             }).fail(function () { toastr.error({$failed}); });
+        });
+        // the mark "keep" of an older version (ISS02982): the list is read again
+        $(document).off('click.exmdocverkeep').on('click.exmdocverkeep', '[data-exment-version-keep]', function (e) {
+            e.preventDefault();
+            var box = $(this).closest('.exment-document-versions');
+            var listUrl = box.closest('p').find('[data-exment-document-versions]').data('url');
+            $.post($(this).data('url'), { _token: LA.token, keep: $(this).data('keep') }).done(function (res) {
+                if (!(res && res.result)) { toastr.error((res && res.message) || {$failed}); return; }
+                $.get(listUrl).done(function (list) { if (list && list.result) { box.html(list.html); } });
+            }).fail(function (xhr) { toastr.error((xhr.responseJSON && xhr.responseJSON.message) || {$failed}); });
         });
 EOT;
     }

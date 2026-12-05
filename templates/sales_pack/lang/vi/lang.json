@@ -236,7 +236,7 @@
             "custom_columns": [
                 {
                     "column_name": "item_name",
-                    "column_view_name": "Mặt hàng"
+                    "column_view_name": "Tên hàng"
                 },
                 {
                     "column_name": "quantity",
@@ -798,6 +798,147 @@
                     "column_view_name": "Ghi chú"
                 }
             ]
+        },
+        {
+            "table_name": "sales_invoice_schedule",
+            "table_view_name": "Tự động tạo hóa đơn",
+            "description": "Lịch tạo hóa đơn hằng tháng. Hóa đơn được tạo là bản nháp; chỉ gửi khi có người nhấn Gửi.",
+            "custom_columns": [
+                {
+                    "column_name": "schedule_name",
+                    "column_view_name": "Tên lịch"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Khách hàng"
+                },
+                {
+                    "column_name": "contract",
+                    "column_view_name": "Hợp đồng"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Tiêu đề hóa đơn"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Ngày bắt đầu"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "Ngày kết thúc"
+                },
+                {
+                    "column_name": "invoice_day",
+                    "column_view_name": "Ngày lập hóa đơn",
+                    "options": {
+                        "select_item_valtext": "1,Ngày 1\n2,Ngày 2\n3,Ngày 3\n4,Ngày 4\n5,Ngày 5\n6,Ngày 6\n7,Ngày 7\n8,Ngày 8\n9,Ngày 9\n10,Ngày 10\n11,Ngày 11\n12,Ngày 12\n13,Ngày 13\n14,Ngày 14\n15,Ngày 15\n16,Ngày 16\n17,Ngày 17\n18,Ngày 18\n19,Ngày 19\n20,Ngày 20\n21,Ngày 21\n22,Ngày 22\n23,Ngày 23\n24,Ngày 24\n25,Ngày 25\n26,Ngày 26\n27,Ngày 27\n28,Ngày 28\nend,Cuối tháng"
+                    }
+                },
+                {
+                    "column_name": "interval_months",
+                    "column_view_name": "Mấy tháng một lần"
+                },
+                {
+                    "column_name": "due_months",
+                    "column_view_name": "Hạn thanh toán (sau mấy tháng)"
+                },
+                {
+                    "column_name": "due_day",
+                    "column_view_name": "Hạn thanh toán (ngày)",
+                    "options": {
+                        "select_item_valtext": "1,Ngày 1\n2,Ngày 2\n3,Ngày 3\n4,Ngày 4\n5,Ngày 5\n6,Ngày 6\n7,Ngày 7\n8,Ngày 8\n9,Ngày 9\n10,Ngày 10\n11,Ngày 11\n12,Ngày 12\n13,Ngày 13\n14,Ngày 14\n15,Ngày 15\n16,Ngày 16\n17,Ngày 17\n18,Ngày 18\n19,Ngày 19\n20,Ngày 20\n21,Ngày 21\n22,Ngày 22\n23,Ngày 23\n24,Ngày 24\n25,Ngày 25\n26,Ngày 26\n27,Ngày 27\n28,Ngày 28\nend,Cuối tháng"
+                    }
+                },
+                {
+                    "column_name": "create_days_before",
+                    "column_view_name": "Tạo trước mấy ngày"
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Ngày lập hóa đơn kế tiếp"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "Sử dụng"
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "Thuế",
+                    "options": {
+                        "select_item_valtext": "exclusive,Chưa gồm thuế\ninclusive,Đã gồm thuế"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                },
+                {
+                    "column_name": "last_invoice",
+                    "column_view_name": "Hóa đơn tạo gần nhất"
+                },
+                {
+                    "column_name": "last_created_at",
+                    "column_view_name": "Thời điểm tạo gần nhất"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_schedule_detail",
+            "table_view_name": "Chi tiết tự động tạo hóa đơn",
+            "description": "Các dòng của hóa đơn được tạo tự động.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Thứ tự"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Loại dòng",
+                    "options": {
+                        "select_item_valtext": "normal,Thường\ntext,Văn bản\ndiscount,Giảm giá"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Mặt hàng"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Mã hàng"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Tên hàng"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Số lượng"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Đơn vị"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Đơn giá"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Thành tiền"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Thuế suất",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (giảm)\n0,0% (không chịu thuế)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
         }
     ],
     "custom_forms": [
@@ -807,7 +948,13 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
-            "form_view_name": "Biểu mẫu"
+            "form_view_name": "Biểu mẫu",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_quote_detail",
+                    "form_block_view_name": "Chi tiết báo giá"
+                }
+            ]
         },
         {
             "suuid": "f0ae00967e983f28887f",
@@ -891,6 +1038,38 @@
         {
             "suuid": "5a1e5c0a7b3d4e2f9a06",
             "view_view_name": "Hợp đồng sắp kết thúc (30 ngày)"
+        },
+        {
+            "suuid": "e9a0b39e8f88f764ba90",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "0253024d8e23c1096f0a",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "5d420564aad8119ce156",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "83601c662829da8b340c",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "8a44e0a38d3e4d22b4dc",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "e28911b6d7ed7c288f8e",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "ba9c2aa9bd76cf6de7aa",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "cc5fb5106731e86b90c5",
+            "view_view_name": "Danh sách"
         }
     ],
     "dashboards": [
@@ -978,6 +1157,11 @@
             "menu_name": "sales_invoice"
         },
         {
+            "title": "Tự động tạo hóa đơn",
+            "menu_type": "table",
+            "menu_name": "sales_invoice_schedule"
+        },
+        {
             "title": "Biên lai",
             "menu_type": "table",
             "menu_name": "sales_receipt"
@@ -999,6 +1183,74 @@
         {
             "suuid": "e5967aaf67c9ae4b4398",
             "notify_view_name": "Hợp đồng sắp hết hạn (trước 30 ngày)"
+        }
+    ],
+    "custom_copies": [
+        {
+            "suuid": "a7c31e0b5d2f4e6a9b10",
+            "options": {
+                "label": "Sao chép các dòng"
+            }
+        },
+        {
+            "suuid": "b8d42f1c6e3a5f7b0c21",
+            "options": {
+                "label": "Sao chép các dòng"
+            }
+        },
+        {
+            "suuid": "c9e5301d7f4b6a8c1d32",
+            "options": {
+                "label": "Sao chép các dòng"
+            }
+        },
+        {
+            "suuid": "d0f6412e8a5c7b9d2e43",
+            "options": {
+                "label": "Sao chép các dòng"
+            }
+        },
+        {
+            "suuid": "e1a7523f9b6d8c0e3f54",
+            "options": {
+                "label": "Sao chép các dòng"
+            }
+        },
+        {
+            "suuid": "f2b8634a0c7e9d1f4a65",
+            "options": {
+                "label": "Tạo đơn đặt hàng"
+            }
+        },
+        {
+            "suuid": "a3c9745b1d8f0e2a5b76",
+            "options": {
+                "label": "Tạo hóa đơn"
+            }
+        },
+        {
+            "suuid": "b4d0856c2e9a1f3b6c87",
+            "options": {
+                "label": "Tạo phiếu giao hàng"
+            }
+        },
+        {
+            "suuid": "c5e1967d3f0b2a4c7d98",
+            "options": {
+                "label": "Tạo hóa đơn"
+            }
+        },
+        {
+            "suuid": "d6f2a78e4a1c3b5d8e09",
+            "options": {
+                "label": "Tạo hóa đơn"
+            }
+        },
+        {
+            "suuid": "e7a3b89f5b2d4c6e9f1a",
+            "options": {
+                "label": "Tạo biên nhận"
+            }
         }
     ]
 }
