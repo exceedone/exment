@@ -3,6 +3,7 @@
 return [
     'label' => 'English',
     'common' => [
+        'toggle_dropdown' => 'Open the menu',
         'notice_admin_only' => 'Only the system administrators see this notice (the other users do not).',
         'home' => 'HOME',
         'success' => 'Success',
@@ -5069,6 +5070,9 @@ If it was not you, change your password and tell the administrators.",
             'create_update_data' => 'Data Create/Update',
             'button' => 'Button',
             'workflow' => 'Workflow',
+            'public_form_complete_user' => 'Public form: completed (to the person who filled it in)',
+            'public_form_complete_admin' => 'Public form: completed (to administrators)',
+            'public_form_error' => 'Public form: error (to administrators)',
         ],
         'notify_beforeafter_options' => [
             'before' => 'Before',

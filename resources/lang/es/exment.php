@@ -3,6 +3,7 @@
 return [
     'label' => 'Español',
     'common' => [
+        'toggle_dropdown' => 'Abrir el menú',
         'notice_admin_only' => 'Solo los administradores del sistema ven este aviso (los demás usuarios no lo ven).',
         'home' => 'INICIO',
         'success' => 'Éxito',
@@ -5032,6 +5033,9 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'create_update_data' => 'Creación/actualización de datos',
             'button' => 'Botón',
             'workflow' => 'Flujo de trabajo',
+            'public_form_complete_user' => 'Formulario público: completado (a quien lo rellenó)',
+            'public_form_complete_admin' => 'Formulario público: completado (a los administradores)',
+            'public_form_error' => 'Formulario público: error (a los administradores)',
         ],
         'notify_beforeafter_options' => [
             'before' => 'Antes',

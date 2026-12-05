@@ -3,6 +3,7 @@
 return [
     'label' => '简体中文',
     'common' => [
+        'toggle_dropdown' => '打开菜单',
         'notice_admin_only' => '此通知仅系统管理员可见（其他用户看不到）。',
         'home' => '首页',
         'success' => '成功',
@@ -5032,6 +5033,9 @@ IP 地址: :ip
             'create_update_data' => '数据新建/更新',
             'button' => '按钮',
             'workflow' => '工作流',
+            'public_form_complete_user' => '公开表单：完成通知（填写人）',
+            'public_form_complete_admin' => '公开表单：完成通知（管理员）',
+            'public_form_error' => '公开表单：错误通知（管理员）',
         ],
         'notify_beforeafter_options' => [
             'before' => '之前',

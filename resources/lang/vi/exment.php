@@ -3,6 +3,7 @@
 return [
     'label' => 'Tiếng Việt',
     'common' => [
+        'toggle_dropdown' => 'Mở menu',
         'notice_admin_only' => 'Chỉ quản trị viên hệ thống mới thấy thông báo này (người dùng khác không thấy).',
         'home' => 'TRANG CHỦ',
         'success' => 'Thành công',
@@ -5032,6 +5033,9 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'create_update_data' => 'Tạo mới/cập nhật/chia sẻ/bình luận dữ liệu',
             'button' => 'Nút',
             'workflow' => 'Thực hiện quy trình làm việc',
+            'public_form_complete_user' => 'Biểu mẫu công khai: hoàn tất (gửi người đã nhập)',
+            'public_form_complete_admin' => 'Biểu mẫu công khai: hoàn tất (gửi quản trị viên)',
+            'public_form_error' => 'Biểu mẫu công khai: lỗi (gửi quản trị viên)',
         ],
         'notify_beforeafter_options' => [
             'before' => 'Trước',
