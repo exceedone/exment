@@ -3,7 +3,6 @@
 namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Enums\NotifyTrigger;
-use Exceedone\Exment\Tests\TestCase;
 
 /**
  * Words of the screens that were shown as their keys: every trigger of a notification (the
