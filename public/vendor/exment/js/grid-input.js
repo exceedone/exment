@@ -66,8 +66,15 @@
         }
     }
 
+    // the box of a table of lines, with its "new" button and the template of a new line
+    // (class "has-many-table-div", or "has-many-table-<name>" in the form of a custom table)
+    function containerOf($table) {
+        var $box = $table.closest('.has-many-table-div');
+        return $box.length ? $box : $table.parent().closest('[class^="has-many-table-"], [class*=" has-many-table-"]');
+    }
+
     function addRow($table) {
-        var $container = $table.closest('.has-many-table-div');
+        var $container = containerOf($table);
         var before = rowsOf($table).length;
         $container.find('.add').first().trigger('click');
         var $rows = rowsOf($table);
