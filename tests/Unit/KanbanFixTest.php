@@ -195,12 +195,21 @@ class KanbanFixTest extends UnitTestBase
             'view_filter_condition_value_text' => '6',
         ]);
 
+        // the records whose latest step is status 6: two in the test data, more when a test before
+        // moved one there (Api3WorkflowTest, not in a transaction)
+        $table = CustomTable::getEloquent(static::WORKFLOW_TABLE);
+        $ids = \Exceedone\Exment\Model\WorkflowValue::query()
+            ->where('morph_type', static::WORKFLOW_TABLE)->where('latest_flg', 1)->where('workflow_status_to_id', 6)
+            ->pluck('morph_id')->unique()->all();
+        $expected = $table->getValueModel()->query()->withoutGlobalScopes()->whereIn('id', $ids)->whereNull('deleted_at')->count();
+        $this->assertGreaterThanOrEqual(2, $expected, 'Two fixture records stand on status 6.');
+
         $stats = $this->gridOf($view)->columnStats();
         $flat = $this->plain($stats['flat']);
-        $this->assertSame(2, intval(array_sum(array_column($flat, 'total'))), 'Two fixture records stand on status 6.');
+        $this->assertSame($expected, intval(array_sum(array_column($flat, 'total'))), 'The records on status 6.');
 
         $cards = $this->gridOf($view)->moreCards('6', 0);
-        $this->assertCount(2, $cards['cards'], 'The status 6 column must load its two records.');
+        $this->assertCount(min($expected, 20), $cards['cards'], 'The status 6 column must load its records.');
     }
 
     /**
