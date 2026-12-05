@@ -205,7 +205,7 @@ class DesignDocument
                 $out[] = '### ' . static::cell($table->table_view_name) . ' — ' . static::cell($view->view_view_name);
                 $out[] = '';
                 $columns = $view->custom_view_columns->map(fn ($c) => static::viewTargetLabel($c->view_column_type, $c->view_column_target_id, $table))->filter()->all();
-                $filters = $view->custom_view_filters->map(fn ($f) => static::viewTargetLabel($f->view_column_type, $f->view_column_target_id, $table) . ' ' . strval($f->view_filter_condition) . (is_nullorempty($f->view_filter_condition_value_text) ? '' : ' ' . static::scalarText($f->view_filter_condition_value_text)))->all();
+                $filters = $view->custom_view_filters->map(fn ($f) => static::viewTargetLabel($f->view_column_type, $f->view_column_target_id, $table) . ' ' . strval(\Exceedone\Exment\Enums\FilterOption::getFilterOptionText($f->view_filter_condition) ?? $f->view_filter_condition) . (is_nullorempty($f->view_filter_condition_value_text) ? '' : ' ' . static::scalarText($f->view_filter_condition_value_text)))->all();
                 $sorts = $view->custom_view_sorts->map(fn ($s) => static::viewTargetLabel($s->view_column_type, $s->view_column_target_id, $table) . (intval($s->sort) < 0 ? ' ↓' : ' ↑'))->all();
                 $summaries = $view->custom_view_summaries->map(fn ($s) => static::viewTargetLabel($s->view_column_type, $s->view_column_target_id, $table) . ' (' . strval($s->view_summary_condition) . ')')->all();
                 $out[] = '- ' . exmtrans('design_document.view_columns') . ': ' . static::cell(implode(', ', $columns));
@@ -506,6 +506,15 @@ class DesignDocument
         if (strval($type) === strval(\Exceedone\Exment\Enums\ConditionType::COLUMN)) {
             $column = CustomColumn::getEloquent($targetId);
             return isset($column) ? strval($column->column_view_name) : strval($targetId);
+        }
+        // a column of the system (id, created at...): its name on the screens
+        if (strval($type) === strval(\Exceedone\Exment\Enums\ConditionType::SYSTEM)) {
+            $enum = \Exceedone\Exment\Enums\SystemColumn::getEnum($targetId);
+            if (isset($enum)) {
+                $key = 'common.' . $enum->getValue();
+                $label = exmtrans($key);
+                return $label === $key || str_ends_with(strval($label), $key) ? strval($enum->getValue()) : strval($label);
+            }
         }
         return strval($targetId);
     }
