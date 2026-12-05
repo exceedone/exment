@@ -49,6 +49,7 @@ class DesignDocumentController extends AdminControllerBase
         $user = static::guard();
         $request->validate([
             'scope' => 'nullable|in:all,tables',
+            'format' => 'nullable|in:md,xlsx',
             'tables' => 'nullable|array',
             'tables.*' => 'string|max:255',
             'sections' => 'nullable|array',
@@ -64,9 +65,19 @@ class DesignDocumentController extends AdminControllerBase
             array_unshift($sections, 'tables');
         }
         $by = strval($user->user_name ?? '');
+        $name = 'design-document-' . now()->format('Ymd-His');
+        // Excel (ISS02953, PR 2): the same contents, a sheet per part and per table
+        if ($request->get('format') === 'xlsx') {
+            $path = \Exceedone\Exment\Services\DesignDocumentSheets::xlsx($tables, $sections, $by);
+            DesignDocument::log($tables, $sections, intval($user->base_user_id), 'xlsx');
+            return response()->download($path, $name . '.xlsx', [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'X-Content-Type-Options' => 'nosniff',
+            ])->deleteFileAfterSend(true);
+        }
         $markdown = DesignDocument::markdown($tables, $sections, $by);
         DesignDocument::log($tables, $sections, intval($user->base_user_id));
-        $name = 'design-document-' . now()->format('Ymd-His') . '.md';
+        $name .= '.md';
         return response($markdown, 200, [
             'Content-Type' => 'text/markdown; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="' . $name . '"',

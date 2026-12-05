@@ -559,9 +559,9 @@ class DesignDocument
      * @param string[]|null $tableNames
      * @param string[]|null $sections
      */
-    public static function log(?array $tableNames, ?array $sections, ?int $userId): void
+    public static function log(?array $tableNames, ?array $sections, ?int $userId, string $format = 'md'): void
     {
-        $detail = ['tables' => $tableNames ?? 'all', 'sections' => $sections ?? 'all'];
+        $detail = ['tables' => $tableNames ?? 'all', 'sections' => $sections ?? 'all', 'format' => $format];
         \Log::info('[design document]', $detail);
         try {
             $request = app()->runningInConsole() ? null : request();

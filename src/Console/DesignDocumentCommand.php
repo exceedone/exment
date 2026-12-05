@@ -18,7 +18,7 @@ class DesignDocumentCommand extends Command
 {
     use CommandTrait;
 
-    protected $signature = 'exment:design-doc {--tables= : table names, separated by commas (default: all)} {--sections= : the parts, separated by commas (default: all)} {--output= : a file to write (default: the standard output)}';
+    protected $signature = 'exment:design-doc {--tables= : table names, separated by commas (default: all)} {--sections= : the parts, separated by commas (default: all)} {--output= : a file to write (default: the standard output)} {--format=md : md (Markdown) or xlsx (Excel; needs --output)}';
 
     protected $description = 'Write the design document of the site (tables, forms, views, workflows, notices, role groups, menu, plugins, features) as Markdown; secrets are masked.';
 
@@ -39,10 +39,26 @@ class DesignDocumentCommand extends Command
                 return 1;
             }
         }
-        $markdown = DesignDocument::markdown($tables, $sections, 'CLI');
-        DesignDocument::log($tables, $sections, null);
         $output = $this->option('output');
         $output = is_string($output) ? $output : '';
+        $format = $this->option('format');
+        $format = is_string($format) && $format !== '' ? $format : 'md';
+        if (!in_array($format, ['md', 'xlsx'], true)) {
+            $this->error('unknown format: ' . $format . ' (use: md, xlsx)');
+            return 1;
+        }
+        if ($format === 'xlsx') {
+            if ($output === '') {
+                $this->error('--format=xlsx needs --output');
+                return 1;
+            }
+            \Exceedone\Exment\Services\DesignDocumentSheets::xlsx($tables, $sections, 'CLI', $output);
+            DesignDocument::log($tables, $sections, null, 'xlsx');
+            $this->info('written: ' . $output);
+            return 0;
+        }
+        $markdown = DesignDocument::markdown($tables, $sections, 'CLI');
+        DesignDocument::log($tables, $sections, null);
         if ($output === '') {
             $this->getOutput()->write($markdown);
             return 0;

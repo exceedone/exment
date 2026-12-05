@@ -139,7 +139,7 @@ class DesignDocumentTest extends FeatureTestBase
         $this->withHeaders(['X-Requested-With' => '', 'Accept' => 'text/html']);
         $this->be($this->admin());
         System::clearRequestSession();
-        $this->get(admin_url('design_document'))->assertOk()->assertSee(exmtrans('design_document.download'));
+        $this->get(admin_url('design_document'))->assertOk()->assertSee(exmtrans('design_document.download_button'));
         $response = $this->post(admin_url('design_document/download'), ['scope' => 'tables', 'tables' => [TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL], 'sections' => ['views']]);
         $response->assertOk();
         $this->assertStringContainsString('attachment; filename="design-document-', strval($response->headers->get('Content-Disposition')));
@@ -166,5 +166,75 @@ class DesignDocumentTest extends FeatureTestBase
         } finally {
             @unlink($file);
         }
+    }
+
+    /**
+     * The Excel book (ISS02953, PR 2): a sheet per part and per table, the secrets masked in every
+     * cell, a value that begins with "=" kept as text (not a formula).
+     */
+    public function testTheExcelBookHasTheSheetsAndNoSecretNorFormula(): void
+    {
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL);
+        $notify = new Notify();
+        $notify->notify_view_name = 'design doc notice xlsx';
+        $notify->target_id = $table->id;
+        $notify->notify_trigger = NotifyTrigger::CREATE_UPDATE_DATA;
+        $notify->mail_template_id = 6;
+        $notify->active_flg = 1;
+        $notify->trigger_settings = [];
+        $notify->action_settings = [['notify_action' => 'webhook', 'webhook_url' => 'https://example.invalid/hooks/XLSX-HOOK-1', 'password' => 'XLSX-PASS-2']];
+        $notify->save();
+        $column = $table->custom_columns()->where('column_type', 'text')->first();
+        $column->column_view_name = '=HYPERLINK("https://example.invalid","x")';
+        $column->setOption('encrypted', true);
+        $column->setOption('default', 'XLSX-DEFAULT-3');
+        $column->save();
+        System::clearCache();
+
+        $path = \Exceedone\Exment\Services\DesignDocumentSheets::xlsx([$table->table_name], null, 'tester');
+        try {
+            $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+            $names = $book->getSheetNames();
+            foreach ([exmtrans('design_document.sheet_cover'), exmtrans('design_document.sections.tables'), exmtrans('design_document.relations'), exmtrans('design_document.sections.views'), exmtrans('design_document.sections.role_groups')] as $name) {
+                $this->assertContains($name, $names, $name);
+            }
+            $this->assertContains(mb_substr(strval($table->table_view_name), 0, 31), $names, 'a sheet for the table');
+            $all = '';
+            $formula = false;
+            $kept = false;
+            foreach ($book->getAllSheets() as $sheet) {
+                foreach ($sheet->getRowIterator() as $row) {
+                    foreach ($row->getCellIterator() as $cell) {
+                        $value = strval($cell->getValue());
+                        $all .= $value . "\n";
+                        if ($cell->getDataType() === \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_FORMULA) {
+                            $formula = true;
+                        }
+                        if ($value === '=HYPERLINK("https://example.invalid","x")') {
+                            $kept = true;
+                        }
+                    }
+                }
+            }
+            $this->assertFalse($formula, 'no cell is a formula');
+            $this->assertTrue($kept, 'the value beginning with = is kept as text');
+            $this->assertStringContainsString('design doc notice xlsx', $all);
+            foreach (['XLSX-HOOK-1', 'XLSX-PASS-2', 'XLSX-DEFAULT-3'] as $secret) {
+                $this->assertStringNotContainsString($secret, $all, $secret);
+            }
+        } finally {
+            @unlink($path);
+        }
+
+        // the page gives the book; the command needs --output for it
+        $this->turn(true);
+        $this->be($this->admin());
+        System::clearRequestSession();
+        $response = $this->post(admin_url('design_document/download'), ['scope' => 'tables', 'tables' => [$table->table_name], 'format' => 'xlsx']);
+        $response->assertOk();
+        $this->assertStringContainsString('.xlsx', strval($response->headers->get('Content-Disposition')));
+        $command = $this->artisan('exment:design-doc', ['--format' => 'xlsx']);
+        $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
+        $command->assertExitCode(1)->run();
     }
 }

@@ -21,6 +21,13 @@
                 </div>
             </div>
             <div class="form-group">
+                <label class="col-sm-2 control-label">{{ exmtrans('design_document.format') }}</label>
+                <div class="col-sm-8">
+                    <label style="font-weight:normal;display:inline-block;margin-right:12px"><input type="radio" name="format" value="md" checked> {{ exmtrans('design_document.format_md') }}</label>
+                    <label style="font-weight:normal;display:inline-block;margin-right:12px"><input type="radio" name="format" value="xlsx"> {{ exmtrans('design_document.format_xlsx') }}</label>
+                </div>
+            </div>
+            <div class="form-group">
                 <label class="col-sm-2 control-label">{{ exmtrans('design_document.parts') }}</label>
                 <div class="col-sm-8">
                     @foreach ($sections as $section)
@@ -31,7 +38,7 @@
         </div>
         <div class="box-footer">
             <div class="col-sm-offset-2 col-sm-8">
-                <button type="submit" class="btn btn-primary"><i class="fa fa-download" aria-hidden="true"></i> {{ exmtrans('design_document.download') }}</button>
+                <button type="submit" class="btn btn-primary"><i class="fa fa-download" aria-hidden="true"></i> {{ exmtrans('design_document.download_button') }}</button>
             </div>
         </div>
     </form>
