@@ -52,6 +52,18 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Notiz"
+                },
+                {
+                    "column_name": "contract_end",
+                    "column_view_name": "Vertragsende"
+                },
+                {
+                    "column_name": "qualification",
+                    "column_view_name": "Qualifikation"
+                },
+                {
+                    "column_name": "qualification_expiry",
+                    "column_view_name": "Qualifikation läuft ab"
                 }
             ]
         },
@@ -156,7 +168,7 @@
         {
             "role_group_name": "hr_member_group",
             "role_group_view_name": "Mitarbeiter",
-            "description": "Personen, die die Mitarbeiterliste sehen."
+            "description": "Mitarbeitende. Sie sehen die Mitarbeiterliste über die HR-App (Exment Plugin HR): nur Name, Abteilung, Position, Durchwahl und Arbeitsort. Die Tabelle der Mitarbeiterliste selbst sehen sie nicht."
         }
     ],
     "notifies": [

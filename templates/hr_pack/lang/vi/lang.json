@@ -52,6 +52,18 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Ghi chú"
+                },
+                {
+                    "column_name": "contract_end",
+                    "column_view_name": "Hết hợp đồng"
+                },
+                {
+                    "column_name": "qualification",
+                    "column_view_name": "Chứng chỉ"
+                },
+                {
+                    "column_name": "qualification_expiry",
+                    "column_view_name": "Hết hạn chứng chỉ"
                 }
             ]
         },
@@ -156,7 +168,7 @@
         {
             "role_group_name": "hr_member_group",
             "role_group_view_name": "Nhân viên",
-            "description": "Người xem danh sách nhân viên."
+            "description": "Nhân viên. Xem danh bạ nhân viên qua ứng dụng nhân sự (Exment Plugin HR): chỉ tên, bộ phận, chức vụ, số máy lẻ và nơi làm việc. Không xem chính bảng danh bạ nhân viên."
         }
     ],
     "notifies": [

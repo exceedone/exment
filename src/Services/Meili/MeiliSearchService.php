@@ -861,6 +861,12 @@ class MeiliSearchService
             'highlightPostTag' => self::highlightPost(),
             'showMatchesPosition' => true,
         ];
+        // the text of the files is long: only the words around the keyword (ISS00051)
+        $crop = FileText::cropAttributes();
+        if (count($crop) > 0) {
+            $options['attributesToCrop'] = $crop;
+            $options['cropLength'] = FileText::CROP_WORDS;
+        }
 
         // Filtering here rather than only after the fact.
         $expr = self::buildFilterExpression(null, $filters);
@@ -897,6 +903,12 @@ class MeiliSearchService
         }
 
         foreach (($formatted['fields'] ?? []) as $value) {
+            if (is_string($value) && strpos($value, $preTag) !== false) {
+                return $value;
+            }
+        }
+        // then the text of the files of the record (ISS00051)
+        foreach (($formatted[FileText::ATTRIBUTE] ?? []) as $value) {
             if (is_string($value) && strpos($value, $preTag) !== false) {
                 return $value;
             }

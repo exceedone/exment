@@ -1,5 +1,6 @@
 {
     "template_name": "sales_pack",
+    "version": "7.4.0",
     "locale": "ja",
     "template_view_name": "営業パック",
     "description": "顧客（担当者）・案件・見積（明細）・契約・活動の記録と、案件のかんばん、営業のダッシュボード、営業の役割グループ、「営業・顧客」のメニューのセットです。",
@@ -4438,7 +4439,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "wide"
                             },
                             "order": "434",
                             "form_column_target_name": "total"
@@ -4467,7 +4469,8 @@
                                 "changedata_target_table_name": "sales_quote_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "wide"
                             },
                             "order": "1",
                             "form_column_target_name": "item_name"
@@ -4484,7 +4487,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "2",
                             "form_column_target_name": "quantity"
@@ -4501,7 +4505,8 @@
                                 "changedata_target_table_name": "sales_quote_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "3",
                             "form_column_target_name": "unit"
@@ -4569,7 +4574,8 @@
                                 "changedata_target_table_name": "sales_quote_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "7",
                             "form_column_target_name": "tax_rate"
@@ -5060,7 +5066,8 @@
                                 "changedata_target_table_name": "sales_order_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "wide"
                             },
                             "order": "5",
                             "form_column_target_name": "item_name"
@@ -5077,7 +5084,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "6",
                             "form_column_target_name": "quantity"
@@ -5094,7 +5102,8 @@
                                 "changedata_target_table_name": "sales_order_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "7",
                             "form_column_target_name": "unit"
@@ -5145,7 +5154,8 @@
                                 "changedata_target_table_name": "sales_order_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "10",
                             "form_column_target_name": "tax_rate"
@@ -5430,7 +5440,8 @@
                                 "changedata_target_table_name": "sales_delivery_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "wide"
                             },
                             "order": "5",
                             "form_column_target_name": "item_name"
@@ -5447,7 +5458,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "6",
                             "form_column_target_name": "quantity"
@@ -5464,7 +5476,8 @@
                                 "changedata_target_table_name": "sales_delivery_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "7",
                             "form_column_target_name": "unit"
@@ -5515,7 +5528,8 @@
                                 "changedata_target_table_name": "sales_delivery_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "10",
                             "form_column_target_name": "tax_rate"
@@ -5851,7 +5865,8 @@
                                 "changedata_target_table_name": "sales_invoice_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "wide"
                             },
                             "order": "5",
                             "form_column_target_name": "item_name"
@@ -5868,7 +5883,8 @@
                                 "changedata_target_table_name": null,
                                 "changedata_target_column_name": null,
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "6",
                             "form_column_target_name": "quantity"
@@ -5885,7 +5901,8 @@
                                 "changedata_target_table_name": "sales_invoice_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "7",
                             "form_column_target_name": "unit"
@@ -5936,7 +5953,8 @@
                                 "changedata_target_table_name": "sales_invoice_detail",
                                 "changedata_target_column_name": "item",
                                 "relation_filter_target_table_name": null,
-                                "relation_filter_target_column_name": null
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
                             },
                             "order": "10",
                             "form_column_target_name": "tax_rate"

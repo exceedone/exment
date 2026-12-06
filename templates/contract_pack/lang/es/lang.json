@@ -1,0 +1,173 @@
+{
+    "template_view_name": "Paquete de contratos",
+    "description": "Contratos (compraventa, servicios, arrendamiento, licencias, confidencialidad...) con sus modificaciones y anexos, avisos 90 y 30 días antes del fin, un flujo de solicitud, revisión legal y decisión, grupos de roles legal y de responsables y un menú «Contratos».",
+    "custom_tables": [
+        {
+            "table_name": "legal_contract",
+            "table_view_name": "Contratos",
+            "description": "Contratos con clientes, proveedores, arrendadores y otros (compraventa, servicios, arrendamiento, licencias, confidencialidad...). Avisa cuando se acerca el fin; se aprueban por solicitud, revisión legal y decisión.",
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "N.º de contrato"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "Título"
+                },
+                {
+                    "column_name": "partner",
+                    "column_view_name": "Contraparte"
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "Tipo",
+                    "options": {
+                        "select_item_valtext": "sales,Compraventa\nservice,Servicios\nlease,Arrendamiento\nlicense,Licencia\nnda,Confidencialidad\nemployment,Empleo / cesión de personal\nother,Otro"
+                    }
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Fecha de inicio"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "Fecha de fin"
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "Renovación automática"
+                },
+                {
+                    "column_name": "notice_period",
+                    "column_view_name": "Preaviso (días antes del fin)"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Importe"
+                },
+                {
+                    "column_name": "staff",
+                    "column_view_name": "Responsable"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "Departamento"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Estado",
+                    "options": {
+                        "select_item_valtext": "draft,En redacción\nactive,Vigente\nrenewing,En renovación\nended,Finalizado\ncancelled,Rescindido"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "Documento del contrato"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Nota"
+                }
+            ]
+        },
+        {
+            "table_name": "legal_contract_revision",
+            "table_view_name": "Modificaciones de contratos",
+            "description": "Las modificaciones, anexos y renovaciones de cada contrato, con sus documentos.",
+            "custom_columns": [
+                {
+                    "column_name": "revision_type",
+                    "column_view_name": "Tipo",
+                    "options": {
+                        "select_item_valtext": "amendment,Modificación\nmemorandum,Anexo\nrenewal,Renovación"
+                    }
+                },
+                {
+                    "column_name": "revision_date",
+                    "column_view_name": "Fecha"
+                },
+                {
+                    "column_name": "summary",
+                    "column_view_name": "Contenido"
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "Documento"
+                }
+            ]
+        }
+    ],
+    "custom_forms": [
+        {
+            "suuid": "a9fdf1774142674526d9",
+            "form_view_name": "Formulario"
+        }
+    ],
+    "admin_menu": [
+        {
+            "title": "Contratos",
+            "menu_type": "parent_node",
+            "menu_name": "legal_contract_menu"
+        },
+        {
+            "title": "Contratos",
+            "menu_type": "table",
+            "menu_name": "legal_contract"
+        },
+        {
+            "title": "Modificaciones de contratos",
+            "menu_type": "table",
+            "menu_name": "legal_contract_revision"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "legal_admin_group",
+            "role_group_view_name": "Legal y administración",
+            "description": "Ven, crean y editan todos los contratos y modificaciones."
+        },
+        {
+            "role_group_name": "legal_member_group",
+            "role_group_view_name": "Responsables de contratos",
+            "description": "Crean y solicitan sus propios contratos y registran sus modificaciones (no ven los de otros)."
+        }
+    ],
+    "workflows": [
+        {
+            "workflow_view_name": "Aprobación de contratos (revisión legal, decisión)"
+        }
+    ],
+    "notifies": [
+        {
+            "suuid": "9030814b91d4c16c23d6",
+            "notify_view_name": "El contrato termina pronto (90 días antes)"
+        },
+        {
+            "suuid": "f8565835da75c537527d",
+            "notify_view_name": "El contrato termina pronto (30 días antes)"
+        },
+        {
+            "suuid": "39da62dd91751abd93c1",
+            "notify_view_name": "Aprobación de contratos (solicitado, revisado, decidido, devuelto)"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "d4ad6ffc38885010d7c0",
+            "view_view_name": "Lista"
+        },
+        {
+            "suuid": "41ba9afe6f067f0c4ebf",
+            "view_view_name": "Contratos que terminan pronto (90 días)"
+        },
+        {
+            "suuid": "f37f734f0dbe9cd05af7",
+            "view_view_name": "Kanban por estado"
+        },
+        {
+            "suuid": "5cf4e54fdd90e8b8a7ad",
+            "view_view_name": "Lista"
+        }
+    ]
+}

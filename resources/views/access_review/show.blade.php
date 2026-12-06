@@ -10,6 +10,9 @@
             ・ {{ exmtrans('access_review.decisions.change') }} {{ $progress['change'] }}
             @if(isset($review->due_on)) ・ {{ exmtrans('access_review.due_on') }} {{ $review->due_on->format('Y-m-d') }}@endif</p>
         <p class="help-block">{{ exmtrans($review->isOpen() ? 'access_review.show_help' : 'access_review.closed_help') }}</p>
+        @if($admin)
+        <a href="{{ admin_urls('access_reviews', $review->id, 'export') }}" class="btn btn-default btn-sm" id="access-review-export" style="margin-bottom:6px"><i class="fa fa-download"></i> {{ exmtrans('access_review.export') }}</a>
+        @endif
         @if($admin && $review->isOpen())
         <form method="post" action="{{ admin_urls('access_reviews', $review->id, 'close') }}" style="margin:0" data-exment-confirm="{{ exmtrans('access_review.close_confirm') }}">
             <input type="hidden" name="_token" value="{{ csrf_token() }}">
@@ -34,11 +37,12 @@
                     @php($s = (array) $item->snapshot)
                     <tr data-access-review-item="{{ $item->id }}" data-decision="{{ $item->decision }}">
                         <td>{{ $name($item->base_user_id) }}@if(!empty($s['administrator'])) <span class="label label-warning">{{ exmtrans('access_review.administrator') }}</span>@endif
+                            @if(!empty($s['wide'])) <span class="label label-danger" data-access-review-wide="{{ $item->id }}" title="{{ exmtrans('access_review.wide_title') }}: {{ implode('、', array_map(fn ($p) => \Exceedone\Exment\Services\AccessReviews::widePermissionLabel(strval($p)), (array) $s['wide'])) }}">{{ exmtrans('access_review.wide') }}</span>@endif
                             @if(in_array(intval($item->base_user_id), $stopped, true)) <span class="label label-default">{{ exmtrans('account_inactivity.states.suspended') }}</span>@endif</td>
                         <td>{{ implode('、', (array)($s['role_groups'] ?? [])) ?: '-' }}</td>
                         <td>{{ implode('、', (array)($s['organizations'] ?? [])) ?: '-' }}</td>
                         <td>{{ isset($s['last_sign_in']) ? substr(strval($s['last_sign_in']), 0, 10) : exmtrans('access_review.never') }}</td>
-                        <td>{{ intval($s['api_keys'] ?? 0) }}</td>
+                        <td>{{ intval($s['api_keys'] ?? 0) }}@if(intval($s['unused_api_keys'] ?? 0) > 0) <span class="text-warning small" data-access-review-unused-keys="{{ $item->id }}">{{ exmtrans('access_review.unused_api_keys', ['count' => intval($s['unused_api_keys']), 'days' => \Exceedone\Exment\Services\AccessReviews::UNUSED_KEY_DAYS]) }}</span>@endif</td>
                         @if($admin)<td>{{ $name($item->reviewer_user_id) }}</td>@endif
                         <td style="white-space:nowrap">
                             @if($review->isOpen() && \Exceedone\Exment\Services\AccessReviews::isOwn($item, $me))

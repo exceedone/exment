@@ -1,5 +1,6 @@
 {
     "template_name": "asset_pack",
+    "version": "7.4.0",
     "template_view_name": "資産パック",
     "description": "資産（QR コード）・資産の申請（購入・移転・廃棄の承認）・棚卸（明細）・貸出と、資産管理者・利用者の役割グループ、「資産管理」のメニューのセットです。",
     "custom_tables": [
@@ -213,6 +214,40 @@
                     "options": {
                         "required": "0",
                         "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "warranty_end",
+                    "column_view_name": "保証の期限",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "12",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "next_maintenance",
+                    "column_view_name": "次の保守日",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "13",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
                         "freeword_search": "0",
                         "select_import_table_name": null,
                         "select_import_column_name": null,

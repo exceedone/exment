@@ -1,0 +1,186 @@
+<?php
+
+namespace Exceedone\Exment\Services\Automation;
+
+use Exceedone\Exment\Model\AutomationFlow;
+use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Services\Features;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * What starts the automations by themselves (ISS00165, PR 4): only while the feature is used, only
+ * the flows turned on. Each run goes through Automations::run(), so as in PR 1 the flow runs as the
+ * person who made it, checked at each run (FlowRunner::creator), within the limits of RunLimits.
+ * An automation never stops what started it: an error is logged, and the save goes on.
+ */
+class Triggers
+{
+    /** @var bool|null are the tables there (an update not migrated yet: nothing runs) */
+    protected static ?bool $tables = null;
+
+    /**
+     * A record was created or updated: the flows of trigger "record_saved" on its table, for this
+     * event. A save made by an action of a flow starts the next flows too, deeper (RunLimits).
+     */
+    public static function recordSaved(CustomValue $record, bool $isCreate): void
+    {
+        $event = $isCreate ? 'created' : 'updated';
+        $table = strval($record->custom_table->table_name ?? '');
+        if ($table === '') {
+            return;
+        }
+        static::runAll(function (array $trigger) use ($table, $event) {
+            return ($trigger['type'] ?? null) === 'record_saved'
+                && ($trigger['table'] ?? null) === $table
+                && in_array($event, (array) ($trigger['events'] ?? []), true);
+        }, fn () => new RunContext($record, $event));
+    }
+
+    /**
+     * A step of a workflow moved a record on: the flows of trigger "workflow" on its table, and
+     * when the flow names statuses ("statuses": ids of workflow statuses, "start" for the first),
+     * only for those reached.
+     */
+    public static function workflowMoved(CustomValue $record, mixed $statusTo): void
+    {
+        $table = strval($record->custom_table->table_name ?? '');
+        if ($table === '') {
+            return;
+        }
+        $status = (is_null($statusTo) || $statusTo === Define::WORKFLOW_START_KEYNAME) ? 'start' : strval($statusTo);
+        static::runAll(function (array $trigger) use ($table, $status) {
+            if (($trigger['type'] ?? null) !== 'workflow' || ($trigger['table'] ?? null) !== $table) {
+                return false;
+            }
+            $statuses = array_map('strval', (array) ($trigger['statuses'] ?? []));
+            return count($statuses) === 0 || in_array($status, $statuses, true);
+        }, fn () => new RunContext($record->fresh() ?? $record, 'workflow'));
+    }
+
+    /**
+     * The flows of trigger "button" on the table of a record, for its page: only for a person who
+     * may change the record (the flow runs as its maker, but it is started on this record).
+     *
+     * @return \Illuminate\Support\Collection<int, AutomationFlow>
+     */
+    public static function buttonsFor(CustomValue $record)
+    {
+        $table = strval($record->custom_table->table_name ?? '');
+        if ($table === '' || $record->trashed() || $record->enableEdit(true) !== true) {
+            return collect();
+        }
+        return static::flows()->filter(function (AutomationFlow $flow) use ($table) {
+            $trigger = $flow->flow()['trigger'] ?? null;
+            return is_array($trigger) && ($trigger['type'] ?? null) === 'button' && ($trigger['table'] ?? null) === $table;
+        })->values();
+    }
+
+    /** The job of the schedules runs every this many minutes (ExmentServiceProvider). */
+    public const SCHEDULE_EVERY = 5;
+
+    /**
+     * The flows of trigger "schedule" whose cron fell due since the job before (within
+     * SCHEDULE_EVERY minutes, and not run for that time yet): each runs once, with no record.
+     *
+     * @return array<int, array<string, mixed>> the results
+     */
+    public static function scheduleDue(?\Carbon\Carbon $now = null): array
+    {
+        $now = ($now ?? \Carbon\Carbon::now())->copy()->second(0);
+        $since = $now->copy()->subMinutes(static::SCHEDULE_EVERY);
+        $results = [];
+        foreach (static::flows() as $flow) {
+            $trigger = $flow->flow()['trigger'] ?? null;
+            if (!is_array($trigger) || ($trigger['type'] ?? null) !== 'schedule' || !is_string($trigger['cron'] ?? null)) {
+                continue;
+            }
+            try {
+                $due = (new \Cron\CronExpression($trigger['cron']))->getPreviousRunDate($now->toDateTime(), 0, true);
+            } catch (\Throwable $ex) {
+                continue;
+            }
+            $dueAt = \Carbon\Carbon::instance($due);
+            if ($dueAt->lte($since)) {
+                continue;
+            }
+            // once for that time, even when the job runs again (a retry, two servers)
+            $key = 'exment_automation_schedule_' . $flow->id . '_' . $dueAt->format('YmdHi');
+            if (!\Cache::add($key, true, now()->addDay())) {
+                continue;
+            }
+            try {
+                // each schedule is a trigger of its own (its chain)
+                $results[] = RunLimits::chain(fn () => Automations::run($flow, new RunContext(null, 'schedule'), Destinations::all()));
+            } catch (\Throwable $ex) {
+                \Log::warning('[Exment] automation ' . $flow->key() . ': ' . $ex->getMessage());
+            }
+        }
+        return $results;
+    }
+
+    /**
+     * The flows turned on whose trigger matches, each run in turn.
+     *
+     * @param callable(array<string, mixed>): bool $matches
+     * @param callable(): RunContext $context a context for each run
+     * @return array<int, array<string, mixed>> the results (Automations::run)
+     */
+    public static function runAll(callable $matches, callable $context): array
+    {
+        $flows = static::flows()->filter(function (AutomationFlow $flow) use ($matches) {
+            $trigger = $flow->flow()['trigger'] ?? null;
+            return is_array($trigger) && $matches($trigger);
+        });
+        if ($flows->isEmpty()) {
+            return [];
+        }
+        // all the flows of this trigger, and what they start, are one chain (RunLimits::MAX_RUNS)
+        return RunLimits::chain(function () use ($flows, $context) {
+            $results = [];
+            foreach ($flows as $flow) {
+                try {
+                    $results[] = Automations::run($flow, $context(), Destinations::all());
+                } catch (\Throwable $ex) {
+                    \Log::warning('[Exment] automation ' . $flow->key() . ': ' . $ex->getMessage());
+                }
+            }
+            return $results;
+        });
+    }
+
+    /**
+     * The flows turned on, while the feature is used (none otherwise).
+     *
+     * @return \Illuminate\Support\Collection<int, AutomationFlow>
+     */
+    public static function flows()
+    {
+        if (!static::used()) {
+            return collect();
+        }
+        return AutomationFlow::query()->where('enabled', true)->orderBy('id')->get();
+    }
+
+    /** Is the feature used, and are its tables there? */
+    public static function used(): bool
+    {
+        try {
+            if (!Features::enabled(Automations::FEATURE)) {
+                return false;
+            }
+            if (static::$tables === null) {
+                static::$tables = Schema::hasTable('automation_flows') && Schema::hasTable('automation_runs');
+            }
+            return static::$tables;
+        } catch (\Throwable $ex) {
+            return false;
+        }
+    }
+
+    /** For the tests. */
+    public static function reset(): void
+    {
+        static::$tables = null;
+    }
+}

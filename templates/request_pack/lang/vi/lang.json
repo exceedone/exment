@@ -49,6 +49,10 @@
                 {
                     "column_name": "total",
                     "column_view_name": "Tổng cộng"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "Phòng ban"
                 }
             ]
         },
