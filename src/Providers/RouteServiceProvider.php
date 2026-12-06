@@ -403,6 +403,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('guests', 'GuestController@index');
             // the periodic review of the permissions (ISS00151, stage 2)
             $router->get('access_reviews', 'AccessReviewController@index');
+            // the page of the contracts (ContractApp)
+            $router->get('contracts', 'ContractAppController@index');
             $router->post('access_reviews/start', 'AccessReviewController@start');
             $router->post('access_reviews/settings', 'AccessReviewController@settings');
             $router->get('access_reviews/{id}', 'AccessReviewController@review');
