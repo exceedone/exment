@@ -8677,6 +8677,10 @@ ${document_summary}
                 'ng' => '백그라운드 처리 (큐 워커) 가 멈췄습니다.',
                 'warn' => '백그라운드 처리 (큐 워커) 가 동작하는지는 아직 모릅니다.',
                 'warn_sync' => '백그라운드 처리는 큐 없이 화면 조작 안에서 동작합니다.',
+                'ok_cron' => '백그라운드 처리는 cron 만으로 동작합니다 (상주 워커 없음).',
+                'ng_cron' => '백그라운드 처리를 cron 으로 돌리는 설정이지만 멈췄습니다.',
+                'warn_cron' => '백그라운드 처리를 cron 으로 돌리는 설정입니다. 동작하는지는 아직 모릅니다.',
+                'warn_cronsync' => '백그라운드 처리를 cron 으로 돌리는 설정이지만 큐를 쓰지 않습니다 (QUEUE_CONNECTION=sync).',
             ],
             'pdf' => [
                 'ok' => 'PDF 내용도 읽을 수 있습니다.',
@@ -8705,6 +8709,10 @@ ${document_summary}
                 'ng' => '큐 워커 (php artisan queue:work) 를 실행하세요. Linux 탭의 명령은 워커도 서비스로 설치합니다.',
                 'warn' => 'cron 에서 php artisan schedule:run 이 매분 동작하면 몇 분 안에 알 수 있습니다.',
                 'warn_sync' => '데이터가 많으면 저장이 느려질 수 있습니다. 빠르게 하려면 큐 (QUEUE_CONNECTION=database) 와 워커를 쓰세요.',
+                'ok_cron' => '검색에 반영되는 것은 1 분 정도 늦어집니다.',
+                'ng_cron' => 'cron 에서 php artisan schedule:run 이 매분 동작하는지 확인하세요.',
+                'warn_cron' => 'cron 에서 php artisan schedule:run 이 매분 동작하면 몇 분 안에 알 수 있습니다.',
+                'warn_cronsync' => '.env 의 QUEUE_CONNECTION 을 database 로 하세요 (php artisan exment:meili-setup 으로도 바뀝니다).',
             ],
             'pdf' => [
                 'warn' => '첨부 파일의 PDF 도 검색하려면 서버에 poppler-utils 를 설치하세요 (Ubuntu・Debian: apt install poppler-utils).',
@@ -8934,101 +8942,5 @@ ${document_summary}
                 'failed' => '실패',
             ],
         ],
-    ],
-    'meili_status' => [
-        'title' => '전문 검색 (Meilisearch) 상태',
-        'overall' => [
-            'ok' => '전문 검색을 사용할 수 있습니다.',
-            'warn' => '전문 검색은 동작하지만 확인할 곳이 있습니다.',
-            'ng' => '지금은 전문 검색을 사용할 수 없습니다. 아래의 × 표시를 고쳐 주세요.',
-        ],
-        'check' => [
-            'sdk' => [
-                'ng' => 'Meilisearch 를 쓰기 위한 패키지 (meilisearch/meilisearch-php) 가 설치되어 있지 않습니다.',
-            ],
-            'host' => [
-                'ng' => 'Meilisearch 주소가 정해져 있지 않습니다.',
-                'ok' => 'Meilisearch 주소: :host',
-                'warn' => 'Meilisearch 주소: :host (전문 검색이 "사용 안 함" 입니다)',
-            ],
-            'reach' => [
-                'ok' => 'Meilisearch 에 연결됩니다.',
-                'ng' => 'Meilisearch (:host) 에 연결되지 않습니다.',
-            ],
-            'key' => [
-                'ok' => '키가 맞고 인덱스를 읽을 수 있습니다.',
-                'ng' => '키가 틀리거나 인덱스를 읽을 수 없습니다.',
-            ],
-            'index' => [
-                'ok' => '인덱스 ":index" 에 :docs 건이 있습니다 (검색하는 테이블 :tables 개).',
-                'warn' => '인덱스 ":index" 가 비어 있습니다.',
-                'warn_indexing' => '인덱스 ":index" 를 지금 넣는 중입니다 (:docs 건).',
-            ],
-            'worker' => [
-                'ok' => '백그라운드 처리 (큐 워커) 가 동작합니다.',
-                'ng' => '백그라운드 처리 (큐 워커) 가 멈췄습니다.',
-                'warn' => '백그라운드 처리 (큐 워커) 가 동작하는지는 아직 모릅니다.',
-                'warn_sync' => '백그라운드 처리는 큐 없이 화면 조작 안에서 동작합니다.',
-                'ok_cron' => '백그라운드 처리는 cron 만으로 동작합니다 (상주 워커 없음).',
-                'ng_cron' => '백그라운드 처리를 cron 으로 돌리는 설정이지만 멈췄습니다.',
-                'warn_cron' => '백그라운드 처리를 cron 으로 돌리는 설정입니다. 동작하는지는 아직 모릅니다.',
-                'warn_cronsync' => '백그라운드 처리를 cron 으로 돌리는 설정이지만 큐를 쓰지 않습니다 (QUEUE_CONNECTION=sync).',
-            ],
-            'pdf' => [
-                'ok' => 'PDF 내용도 읽을 수 있습니다.',
-                'warn' => 'PDF 내용은 읽을 수 없습니다 (poppler-utils 가 없습니다).',
-            ],
-        ],
-        'hint' => [
-            'sdk' => [
-                'ng' => '서버에서 composer require meilisearch/meilisearch-php 를 실행하거나, 아래 "설치 방법" 의 명령을 사용하세요.',
-            ],
-            'host' => [
-                'ng' => '아래 "설치 방법" 으로 Meilisearch 를 설치하거나, Meilisearch Cloud 의 주소와 키를 아래 설정에 넣으세요.',
-                'warn' => '사용하려면 아래 설정의 "전문 검색" 을 켜세요.',
-            ],
-            'reach' => [
-                'ng' => 'Meilisearch 가 동작하는지, 주소가 맞는지 확인하세요 (Linux: systemctl status meilisearch).',
-            ],
-            'key' => [
-                'ng' => '아래 설정의 키를 Meilisearch 의 마스터 키 (또는 검색과 쓰기가 되는 키) 로 하세요.',
-            ],
-            'index' => [
-                'warn' => '"인덱스 만들기" 를 누르세요. 데이터가 많으면 시간이 걸립니다.',
-                'warn_indexing' => '끝날 때까지 기다리세요. 이 화면을 다시 열면 건수가 늘어납니다.',
-            ],
-            'worker' => [
-                'ng' => '큐 워커 (php artisan queue:work) 를 실행하세요. Linux 탭의 명령은 워커도 서비스로 설치합니다.',
-                'warn' => 'cron 에서 php artisan schedule:run 이 매분 동작하면 몇 분 안에 알 수 있습니다.',
-                'warn_sync' => '데이터가 많으면 저장이 느려질 수 있습니다. 빠르게 하려면 큐 (QUEUE_CONNECTION=database) 와 워커를 쓰세요.',
-                'ok_cron' => '검색에 반영되는 것은 1 분 정도 늦어집니다.',
-                'ng_cron' => 'cron 에서 php artisan schedule:run 이 매분 동작하는지 확인하세요.',
-                'warn_cron' => 'cron 에서 php artisan schedule:run 이 매분 동작하면 몇 분 안에 알 수 있습니다.',
-                'warn_cronsync' => '.env 의 QUEUE_CONNECTION 을 database 로 하세요 (php artisan exment:meili-setup 으로도 바뀝니다).',
-            ],
-            'pdf' => [
-                'warn' => '첨부 파일의 PDF 도 검색하려면 서버에 poppler-utils 를 설치하세요 (Ubuntu・Debian: apt install poppler-utils).',
-            ],
-        ],
-        'button_test' => '연결 시험',
-        'button_reindex' => '인덱스 만들기',
-        'confirm_reindex' => '검색하는 테이블 :count 개의 인덱스를 다시 만드시겠습니까? 데이터가 많으면 시간이 걸립니다.',
-        'test_ok' => '전문 검색을 사용할 수 있습니다.',
-        'test_warn' => '연결되었지만 확인할 곳이 있습니다 (위의 △ 를 보세요).',
-        'test_ng' => '사용할 수 없습니다: :what',
-        'reindex_cannot' => 'Meilisearch 에 연결되지 않아 인덱스를 만들 수 없습니다. 위의 × 를 먼저 고쳐 주세요.',
-        'reindex_sent' => ':count 개 테이블의 인덱스를 만들기 시작했습니다. 이 화면을 다시 열면 진행 상황을 볼 수 있습니다.',
-        'install_title' => '설치 방법',
-        'install_help' => '서버에 맞는 명령을 붙여 넣어 실행하세요. Meilisearch 를 설치하고 키를 만들고 Exment 설정과 큐 워커까지 갖춥니다.',
-        'install' => [
-            'linux' => 'Linux (Ubuntu・Debian・RHEL)',
-            'windows' => 'Windows',
-            'docker' => 'Docker',
-            'cloud' => 'Meilisearch Cloud',
-        ],
-        'install_linux_help' => 'root (sudo) 로 실행합니다. systemd 서버용입니다.',
-        'install_windows_help' => '관리자 PowerShell 에서 실행합니다.',
-        'install_docker_help' => 'docker-exment 폴더에서 실행합니다.',
-        'install_cloud_help' => '서버에 설치하지 않고 쓸 수 있습니다. Meilisearch Cloud 에서 프로젝트를 만들고, 그 URL (https) 과 키를 아래 설정의 주소와 키에 붙여 넣어 저장한 뒤 "연결 시험" 을 누르세요.',
     ],
 ];

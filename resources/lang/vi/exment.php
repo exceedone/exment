@@ -8677,6 +8677,10 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
                 'ng' => 'Xử lý nền (worker của hàng đợi) đã dừng.',
                 'warn' => 'Chưa biết xử lý nền (worker của hàng đợi) có chạy hay không.',
                 'warn_sync' => 'Xử lý nền chạy không qua hàng đợi, ngay trong thao tác trên màn hình.',
+                'ok_cron' => 'Xử lý nền chỉ chạy bằng cron (không có worker thường trú).',
+                'ng_cron' => 'Xử lý nền được đặt chạy bằng cron nhưng đã dừng.',
+                'warn_cron' => 'Xử lý nền được đặt chạy bằng cron. Chưa biết có chạy hay không.',
+                'warn_cronsync' => 'Xử lý nền được đặt chạy bằng cron nhưng không dùng hàng đợi (QUEUE_CONNECTION=sync).',
             ],
             'pdf' => [
                 'ok' => 'Đọc được cả nội dung PDF.',
@@ -8705,6 +8709,10 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
                 'ng' => 'Hãy chạy worker của hàng đợi (php artisan queue:work). Lệnh ở thẻ Linux cũng cài worker dưới dạng dịch vụ.',
                 'warn' => 'Nếu cron chạy php artisan schedule:run mỗi phút, sau vài phút sẽ biết.',
                 'warn_sync' => 'Dữ liệu nhiều có thể làm việc lưu chậm. Để nhanh hơn, hãy dùng hàng đợi (QUEUE_CONNECTION=database) và worker.',
+                'ok_cron' => 'Tìm kiếm cập nhật thay đổi chậm khoảng 1 phút.',
+                'ng_cron' => 'Hãy kiểm tra cron có chạy php artisan schedule:run mỗi phút không.',
+                'warn_cron' => 'Nếu cron chạy php artisan schedule:run mỗi phút, sau vài phút sẽ biết.',
+                'warn_cronsync' => 'Hãy đặt QUEUE_CONNECTION trong .env thành database (php artisan exment:meili-setup cũng thay đổi).',
             ],
             'pdf' => [
                 'warn' => 'Để tìm cả trong tệp PDF đính kèm, hãy cài poppler-utils trên máy chủ (Ubuntu, Debian: apt install poppler-utils).',
@@ -8934,101 +8942,5 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
                 'failed' => 'Thất bại',
             ],
         ],
-    ],
-    'meili_status' => [
-        'title' => 'Tình trạng tìm kiếm toàn văn (Meilisearch)',
-        'overall' => [
-            'ok' => 'Tìm kiếm toàn văn đã sẵn sàng.',
-            'warn' => 'Tìm kiếm toàn văn đang chạy, nhưng có chỗ cần kiểm tra.',
-            'ng' => 'Hiện không dùng được tìm kiếm toàn văn. Hãy sửa các mục có dấu × bên dưới.',
-        ],
-        'check' => [
-            'sdk' => [
-                'ng' => 'Chưa cài gói để dùng Meilisearch (meilisearch/meilisearch-php).',
-            ],
-            'host' => [
-                'ng' => 'Chưa đặt địa chỉ của Meilisearch.',
-                'ok' => 'Địa chỉ Meilisearch: :host',
-                'warn' => 'Địa chỉ Meilisearch: :host (tìm kiếm toàn văn đang tắt)',
-            ],
-            'reach' => [
-                'ok' => 'Kết nối được Meilisearch.',
-                'ng' => 'Không kết nối được Meilisearch (:host).',
-            ],
-            'key' => [
-                'ok' => 'Khóa đúng, đọc được chỉ mục.',
-                'ng' => 'Khóa sai, hoặc không đọc được chỉ mục.',
-            ],
-            'index' => [
-                'ok' => 'Chỉ mục ":index" có :docs mục (:tables bảng được tìm kiếm).',
-                'warn' => 'Chỉ mục ":index" đang trống.',
-                'warn_indexing' => 'Chỉ mục ":index" đang được nạp (:docs mục).',
-            ],
-            'worker' => [
-                'ok' => 'Xử lý nền (worker của hàng đợi) đang chạy.',
-                'ng' => 'Xử lý nền (worker của hàng đợi) đã dừng.',
-                'warn' => 'Chưa biết xử lý nền (worker của hàng đợi) có chạy hay không.',
-                'warn_sync' => 'Xử lý nền chạy không qua hàng đợi, ngay trong thao tác trên màn hình.',
-                'ok_cron' => 'Xử lý nền chỉ chạy bằng cron (không có worker thường trú).',
-                'ng_cron' => 'Xử lý nền được đặt chạy bằng cron nhưng đã dừng.',
-                'warn_cron' => 'Xử lý nền được đặt chạy bằng cron. Chưa biết có chạy hay không.',
-                'warn_cronsync' => 'Xử lý nền được đặt chạy bằng cron nhưng không dùng hàng đợi (QUEUE_CONNECTION=sync).',
-            ],
-            'pdf' => [
-                'ok' => 'Đọc được cả nội dung PDF.',
-                'warn' => 'Không đọc được nội dung PDF (không có poppler-utils).',
-            ],
-        ],
-        'hint' => [
-            'sdk' => [
-                'ng' => 'Chạy composer require meilisearch/meilisearch-php trên máy chủ, hoặc dùng lệnh ở "Cách cài đặt" bên dưới.',
-            ],
-            'host' => [
-                'ng' => 'Cài Meilisearch theo "Cách cài đặt" bên dưới, hoặc nhập địa chỉ và khóa của Meilisearch Cloud vào phần cài đặt bên dưới.',
-                'warn' => 'Khi muốn dùng, hãy bật "tìm kiếm toàn văn" trong phần cài đặt bên dưới.',
-            ],
-            'reach' => [
-                'ng' => 'Hãy kiểm tra Meilisearch có đang chạy và địa chỉ có đúng không (Linux: systemctl status meilisearch).',
-            ],
-            'key' => [
-                'ng' => 'Hãy đặt khóa trong phần cài đặt bên dưới là khóa chính của Meilisearch (hoặc khóa có quyền tìm kiếm và ghi).',
-            ],
-            'index' => [
-                'warn' => 'Hãy bấm "Tạo chỉ mục". Dữ liệu nhiều thì sẽ mất thời gian.',
-                'warn_indexing' => 'Hãy đợi đến khi xong: mở lại màn hình này để thấy số lượng tăng lên.',
-            ],
-            'worker' => [
-                'ng' => 'Hãy chạy worker của hàng đợi (php artisan queue:work). Lệnh ở thẻ Linux cũng cài worker dưới dạng dịch vụ.',
-                'warn' => 'Nếu cron chạy php artisan schedule:run mỗi phút, sau vài phút sẽ biết.',
-                'warn_sync' => 'Dữ liệu nhiều có thể làm việc lưu chậm. Để nhanh hơn, hãy dùng hàng đợi (QUEUE_CONNECTION=database) và worker.',
-                'ok_cron' => 'Tìm kiếm cập nhật thay đổi chậm khoảng 1 phút.',
-                'ng_cron' => 'Hãy kiểm tra cron có chạy php artisan schedule:run mỗi phút không.',
-                'warn_cron' => 'Nếu cron chạy php artisan schedule:run mỗi phút, sau vài phút sẽ biết.',
-                'warn_cronsync' => 'Hãy đặt QUEUE_CONNECTION trong .env thành database (php artisan exment:meili-setup cũng thay đổi).',
-            ],
-            'pdf' => [
-                'warn' => 'Để tìm cả trong tệp PDF đính kèm, hãy cài poppler-utils trên máy chủ (Ubuntu, Debian: apt install poppler-utils).',
-            ],
-        ],
-        'button_test' => 'Thử kết nối',
-        'button_reindex' => 'Tạo chỉ mục',
-        'confirm_reindex' => 'Tạo lại chỉ mục của :count bảng được tìm kiếm? Dữ liệu nhiều thì sẽ mất thời gian.',
-        'test_ok' => 'Tìm kiếm toàn văn đã sẵn sàng.',
-        'test_warn' => 'Đã kết nối, nhưng có chỗ cần kiểm tra (xem các mục có dấu △ bên trên).',
-        'test_ng' => 'Không dùng được: :what',
-        'reindex_cannot' => 'Không kết nối được Meilisearch nên không tạo được chỉ mục. Hãy sửa các mục có dấu × bên trên trước.',
-        'reindex_sent' => 'Đã bắt đầu tạo chỉ mục của :count bảng. Mở lại màn hình này để xem tiến độ.',
-        'install_title' => 'Cách cài đặt',
-        'install_help' => 'Hãy dán và chạy lệnh phù hợp với máy chủ. Lệnh sẽ cài Meilisearch, tạo khóa, và thiết lập Exment cùng worker của hàng đợi.',
-        'install' => [
-            'linux' => 'Linux (Ubuntu, Debian, RHEL)',
-            'windows' => 'Windows',
-            'docker' => 'Docker',
-            'cloud' => 'Meilisearch Cloud',
-        ],
-        'install_linux_help' => 'Chạy với quyền root (sudo), trên máy chủ có systemd.',
-        'install_windows_help' => 'Chạy trong PowerShell với quyền quản trị.',
-        'install_docker_help' => 'Chạy trong thư mục docker-exment.',
-        'install_cloud_help' => 'Không cần cài gì trên máy chủ: tạo dự án trên Meilisearch Cloud, dán URL (https) và khóa của nó vào địa chỉ và khóa trong phần cài đặt bên dưới, lưu rồi bấm "Thử kết nối".',
     ],
 ];
