@@ -80,10 +80,11 @@ class SchemaUpdates
     public static function missingColumns(array $json, bool $targetsThere = false): array
     {
         $missing = [];
-        // the tables of the site, read once (a pack has many columns that select a table)
-        $siteTables = CustomTable::query()->pluck('table_name')->map(fn ($n) => strval($n))->all();
+        // the tables of the site, read once: their ids by name (a pack has many tables, and many
+        // columns that select a table)
+        $siteTables = CustomTable::query()->pluck('id', 'table_name')->all();
         foreach (static::tablesOf($json) as $name => $table) {
-            $tableId = CustomTable::query()->where('table_name', $name)->value('id');
+            $tableId = $siteTables[$name] ?? null;
             if (!isset($tableId)) {
                 continue;
             }
@@ -91,7 +92,7 @@ class SchemaUpdates
             foreach ((array) array_get($table, 'custom_columns', []) as $column) {
                 $columnName = is_array($column) ? strval(array_get($column, 'column_name')) : '';
                 $target = is_array($column) ? array_get($column, 'options.select_target_table_name') : null;
-                if ($targetsThere && is_string($target) && $target !== '' && !in_array($target, $siteTables, true)) {
+                if ($targetsThere && is_string($target) && $target !== '' && !isset($siteTables[$target])) {
                     continue;
                 }
                 if ($columnName !== '' && !in_array($columnName, $there, true)) {
