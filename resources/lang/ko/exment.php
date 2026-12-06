@@ -3,6 +3,7 @@
 return [
     'label' => '한국어',
     'common' => [
+        'toggle_dropdown' => '메뉴 열기',
         'notice_admin_only' => '이 공지는 시스템 관리자에게만 표시됩니다(다른 사용자에게는 표시되지 않습니다).',
         'home' => 'HOME',
         'success' => '성공',
@@ -1715,6 +1716,15 @@ return [
                 'finished' => '끝났습니다.',
                 'view_log' => '자세한 로그 보기',
                 'download_log' => '로그 다운로드',
+                'last' => [
+                    'header' => '마지막 백업',
+                    'at' => '일시: :at',
+                    'complete' => '데이터베이스 덤프 :count 개가 모두 끝까지 기록되었습니다.',
+                    'incomplete' => '끝까지 기록되지 않은 덤프가 :count 개 있습니다. 이 백업은 쓰지 말고 로그를 본 뒤 다시 받으세요.',
+                    'not_checked' => '이 백업은 끝까지 기록되었는지 확인하지 않았습니다(7.3.2 이전 버전으로 만든 것). 다시 받으면 확인합니다.',
+                    'open_run' => '실행 기록 보기',
+                    'download_log' => '로그 내려받기',
+                ],
                 'history_header' => '실행 이력',
                 'no_table_title' => '실행 기록 테이블이 없습니다',
                 'no_table' => '백업과 복원의 실행 기록 테이블(backup_runs)이 데이터베이스에 없습니다. 데이터베이스가 이 버전의 형태가 되지 않았습니다. 서버에서 php artisan exment:update를 실행하세요. 지금까지의 실행 기록은 파일에서 보여 줍니다.',
@@ -5066,6 +5076,9 @@ IP 주소: :ip
             'create_update_data' => '데이터 생성/업데이트',
             'button' => '버튼',
             'workflow' => '워크플로',
+            'public_form_complete_user' => '공개 폼: 완료 알림 (입력한 사람)',
+            'public_form_complete_admin' => '공개 폼: 완료 알림 (관리자)',
+            'public_form_error' => '공개 폼: 오류 알림 (관리자)',
         ],
         'notify_beforeafter_options' => [
             'before' => '전',

@@ -3,6 +3,7 @@
 return [
     'label' => '简体中文',
     'common' => [
+        'toggle_dropdown' => '打开菜单',
         'notice_admin_only' => '此通知仅系统管理员可见（其他用户看不到）。',
         'home' => '首页',
         'success' => '成功',
@@ -1715,6 +1716,15 @@ return [
                 'finished' => '已结束。',
                 'view_log' => '查看详细日志',
                 'download_log' => '下载日志',
+                'last' => [
+                    'header' => '最近的备份',
+                    'at' => '时间：:at',
+                    'complete' => '数据库转储 :count 个已全部写到最后。',
+                    'incomplete' => '有 :count 个转储没有写到最后。请不要使用此备份：查看日志后重新备份。',
+                    'not_checked' => '此备份没有检查转储是否写到最后（用 7.3.2 之前的版本创建）。重新备份时会检查。',
+                    'open_run' => '查看执行记录',
+                    'download_log' => '下载日志',
+                ],
                 'history_header' => '执行历史',
                 'no_table_title' => '缺少执行记录表',
                 'no_table' => '数据库中没有备份与恢复的执行记录表（backup_runs）：数据库尚未成为此版本的结构。请在服务器上执行 php artisan exment:update。此前的执行记录从文件中显示。',
@@ -5066,6 +5076,9 @@ IP 地址: :ip
             'create_update_data' => '数据新建/更新',
             'button' => '按钮',
             'workflow' => '工作流',
+            'public_form_complete_user' => '公开表单：完成通知（填写人）',
+            'public_form_complete_admin' => '公开表单：完成通知（管理员）',
+            'public_form_error' => '公开表单：错误通知（管理员）',
         ],
         'notify_beforeafter_options' => [
             'before' => '之前',

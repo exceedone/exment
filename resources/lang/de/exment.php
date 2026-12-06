@@ -3,6 +3,7 @@
 return [
     'label' => 'Deutsch',
     'common' => [
+        'toggle_dropdown' => 'Menü öffnen',
         'notice_admin_only' => 'Nur Systemadministratoren sehen diesen Hinweis (andere Benutzer nicht).',
         'home' => 'HOME',
         'success' => 'Erfolg',
@@ -1715,6 +1716,15 @@ return [
                 'finished' => 'Beendet.',
                 'view_log' => 'Ausführliches Protokoll ansehen',
                 'download_log' => 'Protokoll herunterladen',
+                'last' => [
+                    'header' => 'Letzte Sicherung',
+                    'at' => 'Zeit: :at',
+                    'complete' => 'Alle :count Datenbank-Dumps wurden vollständig geschrieben.',
+                    'incomplete' => ':count Datenbank-Dumps wurden nicht vollständig geschrieben. Verwenden Sie diese Sicherung nicht: lesen Sie das Protokoll und erstellen Sie sie erneut.',
+                    'not_checked' => 'Diese Sicherung wurde nicht auf vollständige Dumps geprüft (mit einer Version vor 7.3.2 erstellt). Eine neue Sicherung wird geprüft.',
+                    'open_run' => 'Lauf öffnen',
+                    'download_log' => 'Protokoll herunterladen',
+                ],
                 'history_header' => 'Verlauf',
                 'no_table_title' => 'Die Tabelle der Läufe fehlt',
                 'no_table' => 'Die Tabelle der Läufe von Sicherungen und Wiederherstellungen (backup_runs) fehlt in der Datenbank: Die Datenbank hat noch nicht die Form dieser Version. Führen Sie php artisan exment:update auf dem Server aus. Die bisherigen Läufe werden aus ihren Dateien angezeigt.',
@@ -5066,6 +5076,9 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'create_update_data' => 'Daten erstellen/aktualisieren/teilen/kommentieren',
             'button' => 'Schaltfläche',
             'workflow' => 'Workflow-Ausführung',
+            'public_form_complete_user' => 'Öffentliches Formular: abgeschlossen (an die ausfüllende Person)',
+            'public_form_complete_admin' => 'Öffentliches Formular: abgeschlossen (an Administratoren)',
+            'public_form_error' => 'Öffentliches Formular: Fehler (an Administratoren)',
         ],
         'notify_beforeafter_options' => [
             'before' => 'Vor',

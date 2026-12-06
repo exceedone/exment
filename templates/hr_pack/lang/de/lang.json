@@ -156,7 +156,7 @@
         {
             "role_group_name": "hr_member_group",
             "role_group_view_name": "Mitarbeiter",
-            "description": "Personen, die die Mitarbeiterliste sehen."
+            "description": "Mitarbeitende. Sie sehen die Mitarbeiterliste über die HR-App (Exment Plugin HR): nur Name, Abteilung, Position, Durchwahl und Arbeitsort. Die Tabelle der Mitarbeiterliste selbst sehen sie nicht."
         }
     ],
     "notifies": [
