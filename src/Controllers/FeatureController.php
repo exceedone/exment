@@ -222,6 +222,32 @@ class FeatureController extends AdminControllerBase
         return redirect(admin_url('feature'));
     }
 
+    /**
+     * [Undo what MCP made last] (ISS02962): the table, the columns or the menu item of the last
+     * tool that made something; what holds data is kept and said. Not a tool of MCP: a person
+     * does it here.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function mcpUndo(Request $request)
+    {
+        $owner = \Exceedone\Exment\Services\Mcp\TableBuilder::OWNER;
+        if (\Exceedone\Exment\Services\SchemaUpdates::last($owner) === null) {
+            abort(404);
+        }
+        $result = \Exceedone\Exment\Services\SchemaUpdates::undoLast($owner);
+        $user = \Exment::user();
+        if ($user instanceof \Exceedone\Exment\Model\LoginUser) {
+            \Exceedone\Exment\Services\Mcp\TableBuilder::log('mcp/undo', ['removed' => $result['removed'], 'kept' => $result['kept']], $user);
+        }
+        $message = strval(exmtrans('feature.mcp_undone', ['count' => count($result['removed'])]));
+        if (count($result['kept']) > 0) {
+            $message .= ' ' . strval(exmtrans('feature.pack_undo_kept', ['items' => implode(strval(exmtrans('common.separate_word')), $result['kept'])]));
+        }
+        admin_toastr($message, count($result['kept']) > 0 ? 'warning' : 'success');
+        return redirect(admin_url('feature'));
+    }
+
     /** Whether the site has the pack and lacks something of the version of now. */
     protected function packPending(string $key): bool
     {
@@ -396,6 +422,8 @@ class FeatureController extends AdminControllerBase
             // a pack the site has that lacks something (an update), and its last update (an undo)
             'pack_update' => isset($definition['pack']) && !Features::locked($key) && $this->packPending($key),
             'pack_undo' => isset($definition['pack']) && !Features::locked($key) && FeaturePacks::lastUpdate($key) !== null,
+            // what MCP made last (ISS02962): taken back where no data is, by a person, here
+            'mcp_undo' => $key === Features::MCP_BUILD && \Exceedone\Exment\Services\SchemaUpdates::last(\Exceedone\Exment\Services\Mcp\TableBuilder::OWNER) !== null,
             'action' => Features::action($key),
             // a feature of AI: the policy and the consent the first time (ISS00136)
             'ai' => !empty($definition['ai']),

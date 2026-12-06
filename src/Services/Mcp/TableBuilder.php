@@ -23,6 +23,9 @@ class TableBuilder
         'select', 'select_valtext', 'yesno', 'user', 'organization', 'file', 'image',
     ];
 
+    /** The owner of what MCP made in SchemaUpdates: its last one is taken back in Feature management. */
+    public const OWNER = 'mcp';
+
     public const MAX_COLUMNS = 50;
     public const MAX_CHOICES = 100;
 
@@ -180,6 +183,7 @@ class TableBuilder
         });
         \Exceedone\Exment\Model\System::clearCache();
         static::log('mcp/add_columns', ['table' => $plan['table'], 'columns' => $added], $user);
+        \Exceedone\Exment\Services\SchemaUpdates::record(static::OWNER, ['columns' => array_map(fn ($name) => $plan['table'] . '.' . $name, $added)]);
         return $added;
     }
 
@@ -240,6 +244,7 @@ class TableBuilder
             throw new ToolError('The table could not be made.');
         }
         static::log('mcp/create_table', ['table' => $plan['table'], 'columns' => array_column($plan['columns'], 'name')], $user);
+        \Exceedone\Exment\Services\SchemaUpdates::record(static::OWNER, ['tables' => [$plan['table']]]);
         return $table;
     }
 }

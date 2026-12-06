@@ -492,6 +492,7 @@ class RouteServiceProvider extends ServiceProvider
             // a pack: bring it up to date, or undo its last update
             $router->post('feature/pack/{key}/update', 'FeatureController@packUpdate');
             $router->post('feature/pack/{key}/undo', 'FeatureController@packUndo');
+            $router->post('feature/mcp/undo', 'FeatureController@mcpUndo');
             $router->post('feature/bundled/{uuid}/{action}', 'FeatureController@bundled')->where('action', 'install|rollback');
             $router->post('feature/bundled_upload', 'FeatureController@bundledUpload');
             $router->get('studio', 'StudioController@index');
