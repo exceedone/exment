@@ -937,6 +937,21 @@ return [
                 'explain' => 'The webhooks of the notifications do not go to addresses inside the network of the server. A site that sends there on purpose leaves it as it is.',
                 'warning' => 'Webhooks to the inside network are not stopped.',
             ],
+            'secret_age' => [
+                'label' => 'Change of the secrets',
+                'explain' => 'Checks whether APP_KEY and the passwords of the database, the mail and Redis were not changed for a year, whether API keys of the old kind (kept in the database as they are) are left, and whether API keys of the users made more than a year ago can still be used. No value is kept or shown: only whether it changed.',
+                'warning' => 'Change these secrets: :items',
+                'separator' => ', ',
+                'old' => ':name (not changed for :days days)',
+                'legacy_keys' => ':count API key(s) of the old kind ("API key" of the API settings: move to the API keys of the users and delete them)',
+                'old_user_keys' => ':count API key(s) of the users made more than :days days ago and still valid',
+                'names' => [
+                    'app_key' => 'APP_KEY',
+                    'db_password' => 'the password of the database',
+                    'mail_password' => 'the password of the mail',
+                    'redis_password' => 'the password of Redis',
+                ],
+            ],
             'data_key' => [
                 'label' => 'Where the encryption keys are',
                 'explain' => 'When the keys of the encrypted columns are in a key service (AWS KMS, Secrets Manager, Vault), whether they can be read from it now. With the keys in .env (the default), there is nothing to check.',

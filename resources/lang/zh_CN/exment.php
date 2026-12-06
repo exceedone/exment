@@ -917,6 +917,21 @@ return [
                 'explain' => '通知的 Webhook 不发送到服务器内部网络的地址。有意向内部发送的站点可保持现状。',
                 'warning' => '未阻止向内部网络发送 Webhook。',
             ],
+            'secret_age' => [
+                'label' => '密钥的更换',
+                'explain' => '检查 APP_KEY 以及数据库、邮件、Redis 的密码是否超过 1 年未更换，是否残留旧式 API 密钥（原样保存在数据库中），以及 1 年前创建的用户 API 密钥是否仍可使用。不保存也不显示值，只看是否变化。',
+                'warning' => '请更换以下密钥：:items',
+                'separator' => '、',
+                'old' => ':name（:days 天未更换）',
+                'legacy_keys' => '旧式 API 密钥 :count 个（API 设置中的“API 密钥”。请迁移到用户 API 密钥后删除）',
+                'old_user_keys' => ':days 天前创建且仍可使用的用户 API 密钥 :count 个',
+                'names' => [
+                    'app_key' => 'APP_KEY',
+                    'db_password' => '数据库密码',
+                    'mail_password' => '邮件密码',
+                    'redis_password' => 'Redis 密码',
+                ],
+            ],
             'data_key' => [
                 'label' => '加密密钥的存放位置',
                 'explain' => '加密列的密钥存放在密钥服务（AWS KMS、Secrets Manager、Vault）中时，检查现在能否从中读取。密钥存放在 .env 中（默认）时无需检查。',

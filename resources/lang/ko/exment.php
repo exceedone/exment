@@ -917,6 +917,21 @@ return [
                 'explain' => '알림의 Webhook을 서버 내부 네트워크의 주소로 보내지 않도록 합니다. 의도적으로 내부로 보내는 사이트는 그대로 둡니다.',
                 'warning' => '내부 네트워크로의 Webhook이 차단되어 있지 않습니다.',
             ],
+            'secret_age' => [
+                'label' => '비밀 정보의 교체',
+                'explain' => 'APP_KEY 와 DB·메일·Redis 비밀번호를 1 년 이상 바꾸지 않았는지, 예전 형식의 API 키(DB 에 그대로 저장)가 남아 있는지, 1 년보다 전에 만든 사용자 API 키를 아직 쓸 수 있는지 확인합니다. 값은 저장하지도 표시하지도 않고, 바뀌었는지만 봅니다.',
+                'warning' => '다음 비밀 정보를 교체하세요: :items',
+                'separator' => ', ',
+                'old' => ':name(:days 일 동안 바꾸지 않음)',
+                'legacy_keys' => '예전 형식의 API 키 :count 개(API 설정의 "API 키". 사용자 API 키로 옮기고 삭제하세요)',
+                'old_user_keys' => ':days 일보다 전에 만들었고 아직 쓸 수 있는 사용자 API 키 :count 개',
+                'names' => [
+                    'app_key' => 'APP_KEY',
+                    'db_password' => '데이터베이스 비밀번호',
+                    'mail_password' => '메일 비밀번호',
+                    'redis_password' => 'Redis 비밀번호',
+                ],
+            ],
             'data_key' => [
                 'label' => '암호화 키의 위치',
                 'explain' => '암호화된 열의 키를 키 서비스(AWS KMS, Secrets Manager, Vault)에 둔 경우, 지금 거기에서 읽을 수 있는지 확인합니다. .env에 둔 경우(기본값)는 확인할 것이 없습니다.',
