@@ -52,6 +52,8 @@ class ContractAppTest extends FeatureTestBase
         }
         $table = CustomTable::getEloquent(ContractApp::TABLE);
         $this->assertInstanceOf(CustomTable::class, $table);
+        // only the contracts of the test (the pack may have been installed with rows before)
+        \DB::table(getDBTableName($table))->delete();
         return $table;
     }
 
