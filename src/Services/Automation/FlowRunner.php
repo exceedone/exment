@@ -129,7 +129,10 @@ class FlowRunner
             case 'webhook':
                 $body = Template::renderAll($action['body'], $context, true, $left);
                 if ($dryRun) {
-                    // a test run sends nothing outside
+                    // a test run sends nothing outside, but says when the destination is not there
+                    if (!isset($destinations[strval($action['target'])])) {
+                        return ['status' => 'failed', 'error' => 'destination_unknown'];
+                    }
                     return ['status' => 'planned', 'planned' => ['destination' => strval($action['target']), 'body' => $body]];
                 }
                 $sent = WebhookSender::send(strval($action['target']), $body, $destinations);

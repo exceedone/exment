@@ -808,6 +808,12 @@ abstract class CustomValue extends ModelBase
             // set revision
             $this->postSave();
         }
+
+        // the automations started by a save (ISS00165): only while the feature is used, only the
+        // flows turned on; an error of a flow is logged and does not stop the save
+        if ($isCreate || !$this->already_updated) {
+            \Exceedone\Exment\Services\Automation\Triggers::recordSaved($this, $isCreate);
+        }
     }
 
     /**

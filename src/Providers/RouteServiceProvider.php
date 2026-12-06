@@ -385,6 +385,8 @@ class RouteServiceProvider extends ServiceProvider
             // the automations (ISS00165)
             $router->get('automations', 'AutomationController@index');
             $router->get('automations/create', 'AutomationController@create');
+            $router->post('automations/destinations', 'AutomationController@putDestination');
+            $router->post('automations/destinations/delete', 'AutomationController@removeDestination');
             $router->post('automations', 'AutomationController@store');
             $router->get('automations/{id}/edit', 'AutomationController@edit')->where('id', '[0-9]+');
             $router->post('automations/{id}/toggle', 'AutomationController@toggle')->where('id', '[0-9]+');
@@ -707,6 +709,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->post("data/{tableKey}/{id}/document_delivery/{issueId}", 'DocumentDeliveryController@send')->where('issueId', '[0-9]+')->middleware('throttle:30,1');
             $router->post("data/{tableKey}/{id}/document_delivery/{issueId}/{deliveryId}/revoke", 'DocumentDeliveryController@revoke')->where(['issueId' => '[0-9]+', 'deliveryId' => '[0-9]+']);
             $router->post("data/{tableKey}/{id}/operationClick", 'CustomValueController@operationClick');
+            // the button of an automation (ISS00165)
+            $router->post("data/{tableKey}/{id}/automation/{flowId}", 'AutomationButtonController@press')->where('flowId', '[0-9]+');
             $router->get("data/{tableKey}/{id}/actionModal", 'CustomValueController@actionModal');
             $router->post("data/{tableKey}/{id}/actionClick", 'CustomValueController@actionClick');
             $router->get("data/{tableKey}/{id}/notifyClick", 'CustomValueController@notifyClick');

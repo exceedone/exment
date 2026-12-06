@@ -323,10 +323,11 @@ class AutomationEngineTest extends UnitTestBase
             $table = strval(CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->table_view_name);
             $this->assertSame('[Trigger] A record created or updated: ' . $table . ' (created / updated)', $lines[0]);
             $this->assertStringStartsWith('[Action 1] Update values: index_text of the record of the trigger', $lines[1]);
-            $this->assertStringContainsString('${action.1:id}', $lines[2]);
-            $this->assertStringContainsString('[Action 2] Create a record: ' . $table . ' (text) (goes on after a failure)', $lines[3]);
-            $this->assertStringContainsString('[Action 3] Send a webhook: destination "accounting" (name, id)', $lines[5]);
-            $this->assertCount(7, $lines);
+            // an update of the trigger has no line of what it gives (only the trigger itself)
+            $this->assertStringContainsString('[Action 2] Create a record: ' . $table . ' (text) (goes on after a failure)', $lines[2]);
+            $this->assertStringContainsString('${action.2:id}', $lines[3]);
+            $this->assertStringContainsString('[Action 3] Send a webhook: destination "accounting" (name, id)', $lines[4]);
+            $this->assertCount(6, $lines);
         } finally {
             app()->setLocale($before);
         }

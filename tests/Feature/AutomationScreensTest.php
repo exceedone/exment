@@ -177,11 +177,24 @@ class AutomationScreensTest extends FeatureTestBase
             ->assertSessionHas('automation_errors', [exmtrans('automation.error.name'), exmtrans('automation.error.actions')]);
 
         // an action of a schedule updating "the record of the trigger"
-        $this->save($name, $this->flow(['trigger' => ['type' => 'schedule']]))
+        $this->save($name, $this->flow(['trigger' => ['type' => 'schedule', 'cron' => '0 9 * * 1']]))
             ->assertSessionHas('automation_errors', [exmtrans('automation.error.action_prefix', ['n' => 1, 'message' => exmtrans('automation.error.target_schedule')])]);
 
         $this->assertNull($this->saved($name));
         $this->assertNull($this->saved(''));
+
+        // a table, a column, a status that are not on the site: not saved, and said why
+        $this->save($name, $this->flow(['trigger' => ['type' => 'record_saved', 'table' => 'no_such_table', 'events' => ['created']]]))
+            ->assertSessionHas('automation_errors', [exmtrans('automation.error.no_table', ['table' => 'no_such_table'])]);
+        $this->save($name, $this->flow(['actions' => [['type' => 'update_value', 'target' => 'trigger', 'values' => ['no_such_column' => 'x']]]]))
+            ->assertSessionHas('automation_errors', [exmtrans('automation.error.action_prefix', ['n' => 1, 'message' => exmtrans('automation.error.no_column', [
+                'column' => 'no_such_column', 'table' => CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->table_view_name,
+            ])])]);
+        $this->save($name, $this->flow(['actions' => [['type' => 'create_record', 'table' => 'no_such_table', 'values' => ['text' => 'x']]]]))
+            ->assertSessionHas('automation_errors', [exmtrans('automation.error.action_prefix', ['n' => 1, 'message' => exmtrans('automation.error.no_table', ['table' => 'no_such_table'])])]);
+        $this->save($name, $this->flow(['trigger' => ['type' => 'workflow', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'statuses' => ['999999']]]))
+            ->assertSessionHas('automation_errors', [exmtrans('automation.error.no_status', ['status' => '999999'])]);
+        $this->assertNull($this->saved($name));
     }
 
     public function testUseAndDoNotUse(): void

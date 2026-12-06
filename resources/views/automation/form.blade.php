@@ -35,6 +35,7 @@
                             <p class="help-block">{{ exmtrans('automation.screen.definition_help') }}</p>
                         </div>
                     </div>
+                    <p class="text-warning col-sm-offset-2 automation-runs-as-maker"><i class="fa fa-exclamation-triangle"></i> {{ exmtrans('automation.screen.runs_as_maker') }}</p>
                     @if(!isset($flow))
                     <p class="text-muted col-sm-offset-2 automation-new-off">{{ exmtrans('automation.screen.new_is_off') }}</p>
                     @endif

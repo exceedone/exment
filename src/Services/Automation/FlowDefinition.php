@@ -8,7 +8,8 @@ namespace Exceedone\Exment\Services\Automation;
  * A flow is an array (stored as JSON later):
  * - name: string
  * - trigger: ['type' => record_saved | workflow | schedule | button, 'table' => table name,
- *   'events' => [created, updated] (record_saved)]
+ *   'events' => [created, updated] (record_saved), 'statuses' => [workflow status ids, "start"]
+ *   (workflow, optional: every step when left out), 'cron' => five fields (schedule)]
  * - actions: a list of
  *   - ['type' => 'update_value', 'target' => 'trigger', 'values' => [column => template]]
  *   - ['type' => 'create_record', 'table' => table name, 'values' => [column => template]]
@@ -55,6 +56,22 @@ class FlowDefinition
         } else {
             if ($trigger['type'] !== 'schedule' && !static::isName($trigger['table'] ?? null)) {
                 $errors[] = 'trigger.table';
+            }
+            if ($trigger['type'] === 'schedule') {
+                $cron = $trigger['cron'] ?? null;
+                if (!is_string($cron) || !\Cron\CronExpression::isValidExpression($cron) || count(preg_split('/\s+/', trim($cron)) ?: []) !== 5) {
+                    $errors[] = 'trigger.cron';
+                }
+            }
+            if ($trigger['type'] === 'button' && isset($trigger['label']) && (!is_string($trigger['label']) || mb_strlen($trigger['label']) > 50)) {
+                $errors[] = 'trigger.label';
+            }
+            if ($trigger['type'] === 'workflow' && isset($trigger['statuses'])) {
+                $statuses = $trigger['statuses'];
+                $bad = fn ($s) => !(is_int($s) || (is_string($s) && ($s === 'start' || ctype_digit($s))));
+                if (!is_array($statuses) || !array_is_list($statuses) || count(array_filter($statuses, $bad)) > 0) {
+                    $errors[] = 'trigger.statuses';
+                }
             }
             if ($trigger['type'] === 'record_saved') {
                 $events = $trigger['events'] ?? null;

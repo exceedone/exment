@@ -17,6 +17,7 @@ use Cache;
  * @method static string|void site_name($arg = null)
  * @method static boolean|void meili_file_text($arg = null)
  * @method static int|void automation_run_days($arg = null)
+ * @method static mixed automation_webhooks($arg = null)
  * @method static string|void site_name_short($arg = null)
  * @method static string|void site_logo($arg = null)
  * @method static string|void site_logo_mini($arg = null)
