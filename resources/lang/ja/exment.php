@@ -8227,6 +8227,13 @@ ${document_summary}
         ],
     ],
     'general_app' => [
+        'inspections_header' => '点検の予定（:days 日以内と過ぎたもの）',
+        'all_inspections' => 'すべての点検の予定',
+        'next_date' => '次の点検日',
+        'inspection' => '点検',
+        'target' => '対象',
+        'cycle' => '周期',
+        'vendor' => '業者',
         'header' => '総務の見通し',
         'description' => '予約と届け出の今',
         'open' => '総務の見通し',
@@ -8254,7 +8261,7 @@ ${document_summary}
         'all_filings' => 'すべての届け出・更新',
         'all_bookings' => 'すべての予約',
         'none' => 'ありません。',
-        'help' => '届け出・更新は、提出・完了になっていないものです。見る人が読めるデータだけを出します（社員は予約、総務は届け出・更新も）。',
+        'help' => '届け出・更新は、提出・完了になっていないものです。見る人が読めるデータだけを出します（社員は予約と自分が担当の点検、総務は届け出・更新とすべての点検も）。',
     ],
     'expense_app' => [
         'header' => '経費の見通し',

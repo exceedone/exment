@@ -382,7 +382,7 @@ class ExmentServiceProvider extends ServiceProvider
 
         // the page of the contracts: a button on the list of the contracts, while the feature is on
         Services\ScreenExtensions::add('data_grid.tools', function ($tools, $table) {
-            if ($table instanceof Model\CustomTable && in_array($table->table_name, [Services\GeneralApp::BOOKING, Services\GeneralApp::FILING, Services\GeneralApp::RESOURCE], true) && Services\GeneralApp::enabled()) {
+            if ($table instanceof Model\CustomTable && in_array($table->table_name, [Services\GeneralApp::BOOKING, Services\GeneralApp::FILING, Services\GeneralApp::RESOURCE, Services\GeneralApp::INSPECTION], true) && Services\GeneralApp::enabled()) {
                 $tools->append('<a href="' . e(admin_url('general_board')) . '" class="btn btn-sm btn-default" id="general-app-open"><i class="fa fa-building"></i> ' . e(exmtrans('general_app.open')) . '</a>');
             }
             if ($table instanceof Model\CustomTable && $table->table_name === Services\ExpenseApp::EXPENSE && Services\ExpenseApp::enabled()) {

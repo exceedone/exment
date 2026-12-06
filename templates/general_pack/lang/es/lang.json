@@ -111,6 +111,48 @@
                     "column_view_name": "Nota"
                 }
             ]
+        },
+        {
+            "table_name": "general_inspection",
+            "table_view_name": "Calendario de inspecciones",
+            "description": "Inspecciones y renovaciones de salas, instalaciones y vehículos. Se avisa al responsable de la próxima inspección. El personal ve solo las suyas.",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "Asunto"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "Objeto (instalación, equipo)"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Responsable"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "Periodicidad",
+                    "options": {
+                        "select_item_valtext": "monthly,Mensual\nquarterly,Cada 3 meses\nhalf,Cada 6 meses\nyearly,Anual\nonce,Una vez"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Próxima inspección"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "Última inspección"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "Proveedor"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Nota"
+                }
+            ]
         }
     ],
     "admin_menu": [
@@ -133,6 +175,11 @@
             "title": "Trámites y renovaciones",
             "menu_type": "table",
             "menu_name": "general_filing"
+        },
+        {
+            "title": "Calendario de inspecciones",
+            "menu_type": "table",
+            "menu_name": "general_inspection"
         }
     ],
     "roles": [
@@ -151,6 +198,10 @@
         {
             "suuid": "fd6cc083f35272ac1763",
             "notify_view_name": "Trámite próximo a vencer (30 días antes)"
+        },
+        {
+            "suuid": "5b83b51c4d91f144c89d",
+            "notify_view_name": "7 días antes de una inspección"
         }
     ],
     "custom_views": [
@@ -164,6 +215,10 @@
         },
         {
             "suuid": "8d2b3b7a7eeebc39a8b9",
+            "view_view_name": "Lista"
+        },
+        {
+            "suuid": "11b2f103e35f9ecd3c2b",
             "view_view_name": "Lista"
         }
     ]

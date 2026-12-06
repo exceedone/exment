@@ -24,7 +24,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class GeneralAppTest extends FeatureTestBase
 {
-    protected const TABLES = ['general_resource', 'general_booking', 'general_filing'];
+    protected const TABLES = ['general_resource', 'general_booking', 'general_filing', 'general_inspection'];
 
     protected const GROUPS = ['general_admin_group', 'general_member_group'];
 
@@ -112,6 +112,9 @@ class GeneralAppTest extends FeatureTestBase
             'later_filing' => $this->row(GeneralApp::FILING, ['filing_name' => 'F-AUGUST', 'filing_type' => 'insurance', 'due_date' => '2027-08-01', 'status' => 'todo']),
             'far_filing' => $this->row(GeneralApp::FILING, ['filing_name' => 'F-FAR', 'filing_type' => 'insurance', 'due_date' => '2027-12-01', 'status' => 'todo']),
             'done' => $this->row(GeneralApp::FILING, ['filing_name' => 'F-DONE', 'filing_type' => 'inspection', 'due_date' => '2027-06-12', 'status' => 'done']),
+            'i_late' => $this->row(GeneralApp::INSPECTION, ['title' => 'I-ELEVATOR', 'target' => 'Elevator', 'cycle' => 'yearly', 'next_date' => '2027-06-01', 'owner' => 1]),
+            'i_mine' => $this->row(GeneralApp::INSPECTION, ['title' => 'I-EXTINGUISHER', 'target' => 'Fire extinguishers', 'cycle' => 'half', 'next_date' => '2027-07-10', 'owner' => LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2)->base_user_id]),
+            'i_far' => $this->row(GeneralApp::INSPECTION, ['title' => 'I-FAR', 'target' => 'Roof', 'cycle' => 'yearly', 'next_date' => '2027-12-01', 'owner' => 1]),
         ];
     }
 
@@ -125,11 +128,14 @@ class GeneralAppTest extends FeatureTestBase
         $this->assertSame([$ids['now'], $ids['later'], $ids['soon']], array_column($summary['bookings']['list'], 'id'), 'today and the next 7 days');
         $this->assertSame([$ids['late'], $ids['due'], $ids['later_filing']], array_column($summary['filings']['list'], 'id'), 'not done, within 60 days or past');
         $this->assertSame([1, 1], [$summary['filings']['late'], $summary['filings']['soon']]);
+        $this->assertSame([$ids['i_late'], $ids['i_mine']], array_column($summary['inspections']['list'], 'id'), 'within 60 days or past');
+        $this->assertSame(1, $summary['inspections']['late']);
 
         $this->get(admin_url('general_board'))->assertOk()
             ->assertSee('data-general-tile="today"', false)
             ->assertSee('data-general-booking="' . $ids['now'] . '"', false)
             ->assertSee('data-general-filing="' . $ids['late'] . '"', false)
+            ->assertSee('data-general-inspection="' . $ids['i_late'] . '"', false)
             ->assertDontSee('B-FAR')->assertDontSee('F-DONE');
         $this->get(admin_url('data/' . GeneralApp::BOOKING))->assertOk()->assertSee('id="general-app-open"', false);
     }
@@ -138,7 +144,7 @@ class GeneralAppTest extends FeatureTestBase
     public function testTheStaffSeeTheBookingsNotTheFilings(): void
     {
         Carbon::setTestNow(Carbon::parse('2027-06-15 10:00'));
-        $this->data();
+        $ids = $this->data();
         $member = new RoleGroupUserOrganization();
         $member->role_group_id = RoleGroup::query()->where('role_group_name', 'general_member_group')->value('id');
         $member->role_group_user_org_type = 'user';
@@ -149,10 +155,12 @@ class GeneralAppTest extends FeatureTestBase
         $summary = GeneralApp::summary();
         $this->assertSame(2, $summary['bookings']['today']);
         $this->assertNull($summary['filings'], 'the staff do not see the filings');
+        $this->assertSame(['I-EXTINGUISHER'], array_column($summary['inspections']['list'], 'title'), 'the inspections they own only');
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
         $this->get(admin_url('general_board'))->assertOk()
             ->assertSee('B-NOW')
-            ->assertDontSee('F-LATE')->assertDontSee('id="general-app-filings"', false);
+            ->assertDontSee('F-LATE')->assertDontSee('id="general-app-filings"', false)
+            ->assertSee('data-general-inspection="' . $ids['i_mine'] . '"', false)->assertDontSee('I-ELEVATOR');
     }
 
     public function testOffAtFirst(): void

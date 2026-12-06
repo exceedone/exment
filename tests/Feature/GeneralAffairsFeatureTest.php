@@ -20,12 +20,10 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class GeneralAffairsFeatureTest extends FeatureTestBase
 {
-    protected const TABLES = ['general_resource', 'general_booking', 'general_filing'];
+    protected const TABLES = ['general_resource', 'general_booking', 'general_filing', 'general_inspection'];
 
     protected const GROUPS = ['general_admin_group', 'general_member_group'];
 
-    /** The notify of the pack (its suuid in templates/general_pack). */
-    protected const NOTIFY = 'fd6cc083f35272ac1763';
 
     /** @var mixed the features as they were (the pack writes there that it is installed) */
     protected $features;
@@ -64,7 +62,8 @@ class GeneralAffairsFeatureTest extends FeatureTestBase
             $group->delete();
         });
         Menu::query()->whereIn('menu_name', array_merge(['general'], static::TABLES))->delete();
-        Notify::query()->where('suuid', static::NOTIFY)->delete();
+        $config = json_decode((string) file_get_contents(exment_package_path('templates/general_pack/config.json')), true);
+        Notify::query()->whereIn('suuid', array_column($config['notifies'], 'suuid'))->delete();
         System::clearCache();
     }
 
@@ -95,9 +94,10 @@ class GeneralAffairsFeatureTest extends FeatureTestBase
         $this->assertSame(static::GROUPS, RoleGroup::query()->whereIn('role_group_name', static::GROUPS)->orderBy('id')->pluck('role_group_name')->all());
         $parent = Menu::query()->where('menu_name', 'general')->where('menu_type', 'parent_node')->first();
         $this->assertNotNull($parent);
-        $this->assertSame(3, Menu::query()->where('parent_id', $parent->id)->count());
+        $this->assertSame(4, Menu::query()->where('parent_id', $parent->id)->count());
         $filing = CustomTable::getEloquent('general_filing');
         $this->assertSame(1, Notify::query()->where('target_id', $filing->id)->count(), 'the notice before the due date');
+        $this->assertSame(1, Notify::query()->where('target_id', CustomTable::getEloquent('general_inspection')->id)->count(), 'the notice before the inspection');
 
         // a booking refers to a room
         $room = CustomTable::getEloquent('general_resource')->getValueModel();
@@ -121,7 +121,7 @@ class GeneralAffairsFeatureTest extends FeatureTestBase
         $before = $count();
         FeaturePacks::install(Features::GENERAL_AFFAIRS);
         System::clearCache();
-        $this->assertSame([3, 2, 4], $before);
+        $this->assertSame([4, 2, 5], $before);
         $this->assertSame($before, $count());
     }
 }

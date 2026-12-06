@@ -111,6 +111,48 @@
                     "column_view_name": "메모"
                 }
             ]
+        },
+        {
+            "table_name": "general_inspection",
+            "table_view_name": "점검 일정",
+            "description": "시설・설비・차량 등의 점검과 갱신 예정입니다. 다음 점검일을 담당자에게 알립니다. 사원은 자신이 담당인 예정만 봅니다.",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "제목"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "대상 (시설·설비)"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "담당자"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "주기",
+                    "options": {
+                        "select_item_valtext": "monthly,매월\nquarterly,3개월마다\nhalf,반년마다\nyearly,매년\nonce,1회만"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "다음 점검일"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "이전 점검일"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "업체"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                }
+            ]
         }
     ],
     "admin_menu": [
@@ -133,6 +175,11 @@
             "title": "신고・갱신",
             "menu_type": "table",
             "menu_name": "general_filing"
+        },
+        {
+            "title": "점검 일정",
+            "menu_type": "table",
+            "menu_name": "general_inspection"
         }
     ],
     "roles": [
@@ -151,6 +198,10 @@
         {
             "suuid": "fd6cc083f35272ac1763",
             "notify_view_name": "신고・갱신 기한 임박(30일 전)"
+        },
+        {
+            "suuid": "5b83b51c4d91f144c89d",
+            "notify_view_name": "점검 7일 전"
         }
     ],
     "custom_views": [
@@ -164,6 +215,10 @@
         },
         {
             "suuid": "8d2b3b7a7eeebc39a8b9",
+            "view_view_name": "목록"
+        },
+        {
+            "suuid": "11b2f103e35f9ecd3c2b",
             "view_view_name": "목록"
         }
     ]

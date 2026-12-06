@@ -8199,6 +8199,13 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         ],
     ],
     'general_app' => [
+        'inspections_header' => 'Prüfungen (in :days Tagen und überfällig)',
+        'all_inspections' => 'Alle Prüfungen',
+        'next_date' => 'Nächster Termin',
+        'inspection' => 'Prüfung',
+        'target' => 'Gegenstand',
+        'cycle' => 'Turnus',
+        'vendor' => 'Anbieter',
         'header' => 'Verwaltungsübersicht',
         'description' => 'Buchungen und Meldungen jetzt',
         'open' => 'Verwaltungsübersicht',
@@ -8226,7 +8233,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'all_filings' => 'Alle Meldungen',
         'all_bookings' => 'Alle Buchungen',
         'none' => 'Keine.',
-        'help' => 'Meldungen sind die nicht eingereichten oder erledigten. Nur Daten, die der Betrachter lesen darf, werden gezeigt (Mitarbeiter die Buchungen, die Verwaltung auch die Meldungen).',
+        'help' => 'Meldungen sind die nicht eingereichten oder erledigten. Nur Daten, die der Betrachter lesen darf, werden gezeigt (Mitarbeiter die Buchungen und ihre eigenen Prüfungen, die Verwaltung auch die Meldungen und alle Prüfungen).',
     ],
     'expense_app' => [
         'header' => 'Spesenübersicht',

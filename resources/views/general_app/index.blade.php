@@ -1,5 +1,5 @@
 {{-- The page of general affairs (GeneralApp, the general affairs pack made an application) --}}
-@if(!isset($summary['bookings']) && !isset($summary['filings']))
+@if(!isset($summary['bookings']) && !isset($summary['filings']) && !isset($summary['inspections']))
 <div class="box box-default" id="general-app-none">
     <div class="box-body">
         <p>{{ exmtrans('general_app.no_pack') }}</p>
@@ -46,6 +46,31 @@
                     <td style="white-space:nowrap" class="{{ $row['late'] ? 'text-danger' : '' }}">{{ $row['date']->format('Y-m-d') }}</td>
                     <td><a href="{{ $row['url'] }}">{{ $row['name'] !== '' ? $row['name'] : '#' . $row['id'] }}</a></td>
                     <td>{{ $row['type'] }}</td><td>{{ $row['authority'] }}</td><td>{{ $row['status'] }}</td><td>{{ $row['owner'] }}</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+        @endif
+    </div>
+</div>
+@endif
+
+@if(isset($summary['inspections']))
+<div class="box box-default" id="general-app-inspections">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('general_app.inspections_header', ['days' => \Exceedone\Exment\Services\GeneralApp::FILING_DAYS]) }}</h3>
+        <a href="{{ $summary['inspections']['url'] }}" class="btn btn-default btn-xs" style="margin-left:8px">{{ exmtrans('general_app.all_inspections') }}</a></div>
+    <div class="box-body table-responsive">
+        @if(count($summary['inspections']['list']) === 0)
+        <p class="text-muted">{{ exmtrans('general_app.none') }}</p>
+        @else
+        <table class="table table-condensed">
+            <thead><tr><th>{{ exmtrans('general_app.next_date') }}</th><th>{{ exmtrans('general_app.inspection') }}</th><th>{{ exmtrans('general_app.target') }}</th><th>{{ exmtrans('general_app.cycle') }}</th><th>{{ exmtrans('general_app.owner') }}</th><th>{{ exmtrans('general_app.vendor') }}</th></tr></thead>
+            <tbody>
+            @foreach($summary['inspections']['list'] as $row)
+                <tr data-general-inspection="{{ $row['id'] }}">
+                    <td style="white-space:nowrap" class="{{ $row['late'] ? 'text-danger' : '' }}">{{ $row['date']->format('Y-m-d') }}</td>
+                    <td><a href="{{ $row['url'] }}">{{ $row['title'] !== '' ? $row['title'] : '#' . $row['id'] }}</a></td>
+                    <td>{{ $row['target'] }}</td><td>{{ $row['cycle'] }}</td><td>{{ $row['owner'] }}</td><td>{{ $row['vendor'] }}</td>
                 </tr>
             @endforeach
             </tbody>
