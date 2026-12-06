@@ -169,6 +169,73 @@ class McpBuildTest extends FeatureTestBase
         $this->assertStringContainsString('there already', (string) $again['content'][0]['text']);
     }
 
+    /** Make the table of the test with the tools; the key of the administrator. */
+    protected function madeTable(): string
+    {
+        $key = $this->key(TestDefine::TESTDATA_USER_LOGINID_ADMIN, [ApiScope::TABLE_READ, ApiScope::TABLE_WRITE]);
+        $planned = $this->data($this->tool($key, 'plan_table', $this->request()));
+        $this->data($this->tool($key, 'create_table', $this->request() + ['confirmation' => $planned['confirmation']]));
+        System::clearCache();
+        return $key;
+    }
+
+    public function testColumnsAddedFromThePlan(): void
+    {
+        $key = $this->madeTable();
+        $request = ['table' => static::TABLE, 'columns' => [
+            ['name' => 'note', 'label' => 'Note', 'type' => 'textarea'],
+            ['name' => 'grade', 'label' => 'Grade', 'type' => 'select_valtext', 'choices' => ['good', 'bad']],
+        ]];
+        $planned = $this->data($this->tool($key, 'plan_columns', $request));
+        $this->assertSame(['note', 'grade'], array_column($planned['plan']['columns'], 'name'));
+        $table = CustomTable::getEloquent(static::TABLE);
+        $this->assertNull(CustomColumn::getEloquent('note', $table), 'the plan adds nothing');
+
+        // the confirmation of another tool, of another request, or made up: nothing added
+        $tablePlan = $this->data($this->tool($key, 'plan_table', ['table' => 'mcp_build_other'] + $this->request()));
+        $this->assertTrue($this->tool($key, 'add_columns', $request + ['confirmation' => $tablePlan['confirmation']])['isError']);
+        $this->assertTrue($this->tool($key, 'add_columns', $request + ['confirmation' => 'made-up'])['isError']);
+        $other = $request;
+        $other['columns'][0]['type'] = 'text';
+        $this->assertTrue($this->tool($key, 'add_columns', $other + ['confirmation' => $planned['confirmation']])['isError']);
+        System::clearCache();
+        $this->assertNull(CustomColumn::getEloquent('note', CustomTable::getEloquent(static::TABLE)));
+
+        $added = $this->data($this->tool($key, 'add_columns', $request + ['confirmation' => $planned['confirmation']]));
+        $this->assertSame(['note', 'grade'], $added['added']['columns']);
+        System::clearCache();
+        $table = CustomTable::getEloquent(static::TABLE);
+        $note = CustomColumn::getEloquent('note', $table);
+        $this->assertInstanceOf(CustomColumn::class, $note);
+        $this->assertSame('textarea', $note->column_type);
+        $grade = CustomColumn::getEloquent('grade', $table);
+        $this->assertSame("1,good\n2,bad", $grade->getOption('select_item_valtext'));
+        // in the default form and the default view
+        $form = \Exceedone\Exment\Model\CustomForm::getDefault($table);
+        $formTargets = \DB::table('custom_form_columns')->whereIn('custom_form_block_id', $form->custom_form_blocks()->pluck('id'))->where('form_column_type', \Exceedone\Exment\Enums\FormColumnType::COLUMN)->pluck('form_column_target_id')->map(fn ($v) => intval($v))->all();
+        $this->assertContains(intval($note->id), $formTargets);
+        $view = \Exceedone\Exment\Model\CustomView::getDefault($table, false);
+        $this->assertContains(intval($grade->id), \DB::table('custom_view_columns')->where('custom_view_id', $view->id)->pluck('view_column_target_id')->map(fn ($v) => intval($v))->all());
+        // the earlier columns are as they were
+        $this->assertSame('text', CustomColumn::getEloquent('item', $table)->column_type);
+        $this->assertTrue(\DB::table('admin_operation_log')->where('path', 'mcp/add_columns')->exists(), 'kept in the operation log');
+
+        // the same confirmation again: the columns are there, refused
+        $again = $this->tool($key, 'add_columns', $request + ['confirmation' => $planned['confirmation']]);
+        $this->assertTrue($again['isError']);
+        $this->assertStringContainsString('already', (string) $again['content'][0]['text']);
+    }
+
+    public function testColumnsAreNotAddedToTheTablesOfTheSystem(): void
+    {
+        $key = $this->key(TestDefine::TESTDATA_USER_LOGINID_ADMIN, [ApiScope::TABLE_READ, ApiScope::TABLE_WRITE]);
+        $denied = $this->tool($key, 'plan_columns', ['table' => 'user', 'columns' => [['name' => 'mcp_x', 'type' => 'text']]]);
+        $this->assertTrue($denied['isError']);
+        $this->assertStringContainsString('the tables of the system', (string) $denied['content'][0]['text']);
+        $this->assertTrue($this->tool($key, 'plan_columns', ['table' => 'no_such_table', 'columns' => [['name' => 'x', 'type' => 'text']]])['isError']);
+        $this->assertNull(CustomColumn::getEloquent('mcp_x', CustomTable::getEloquent('user')));
+    }
+
     public function testOnlyASystemAdministratorWithTheScope(): void
     {
         $noScope = $this->key(TestDefine::TESTDATA_USER_LOGINID_ADMIN, [ApiScope::TABLE_READ]);
@@ -182,6 +249,7 @@ class McpBuildTest extends FeatureTestBase
         $this->assertStringContainsString('system administrator', (string) $denied['content'][0]['text']);
 
         $this->assertTrue($this->tool($user, 'create_table', $this->request() + ['confirmation' => 'x'])['isError']);
+        $this->assertTrue($this->tool($user, 'plan_columns', ['table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'columns' => [['name' => 'mcp_x', 'type' => 'text']]])['isError']);
         $this->assertNull(CustomTable::getEloquent(static::TABLE));
     }
 }
