@@ -156,7 +156,8 @@ class HrAppTest extends FeatureTestBase
     {
         Carbon::setTestNow(Carbon::parse('2027-06-15 10:00'));
         $ids = $this->people();
-        $user = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        // user2: a plain user (user1 is in the group of the data administrators, who read every row)
+        $user = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
         $group = RoleGroup::create(['role_group_name' => static::GROUP, 'role_group_view_name' => 'hr app test']);
         RoleGroupPermission::create([
             'role_group_id' => $group->id, 'role_group_permission_type' => RoleType::TABLE,
@@ -172,7 +173,7 @@ class HrAppTest extends FeatureTestBase
             'authoritable_user_org_type' => 'user', 'authoritable_target_id' => $user->base_user_id,
             'created_at' => Carbon::now(), 'updated_at' => Carbon::now(),
         ]);
-        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
 
         $summary = HrApp::summary();
@@ -183,6 +184,25 @@ class HrAppTest extends FeatureTestBase
             ->assertSee('E-QUALIFIED')
             ->assertDontSee('E-CONTRACT')->assertDontSee('E-LEAVE')->assertDontSee('P-JOIN')
             ->assertDontSee('id="hr-app-plans"', false);
+    }
+
+    /** The pages of the packs open for a plain user (not only for the system administrators). */
+    public function testThePagesOfThePacksOpenForAUser(): void
+    {
+        $this->installPack();
+        $keys = [\Exceedone\Exment\Services\ContractApp::FEATURE, \Exceedone\Exment\Services\SalesApp::FEATURE, \Exceedone\Exment\Services\AssetApp::FEATURE];
+        Features::save(array_fill_keys($keys, ['enabled' => true, 'role_groups' => null]));
+        Features::reset();
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        try {
+            foreach (['hr_board', 'contracts', 'sales_board', 'asset_board'] as $endpoint) {
+                $this->get(admin_url($endpoint))->assertOk();
+            }
+        } finally {
+            Features::save(array_fill_keys($keys, ['enabled' => false, 'role_groups' => null]));
+            Features::reset();
+        }
     }
 
     public function testOffAtFirst(): void

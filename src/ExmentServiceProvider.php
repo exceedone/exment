@@ -374,6 +374,12 @@ class ExmentServiceProvider extends ServiceProvider
         // again: a provider registered after Exment (an application) may have added its file
         Services\OperatorConfig::apply();
 
+        // the pages of the packs (contracts, sales, assets, people): open to every user; each page
+        // answers 404 while its feature is off and reads only the tables and rows the user may read
+        foreach (['contracts', 'sales_board', 'asset_board', 'hr_board'] as $endpoint) {
+            \Exceedone\Exment\Auth\Permission::extendEndpoint($endpoint, fn () => true);
+        }
+
         // the page of the contracts: a button on the list of the contracts, while the feature is on
         Services\ScreenExtensions::add('data_grid.tools', function ($tools, $table) {
             if ($table instanceof Model\CustomTable && in_array($table->table_name, [Services\HrApp::EMPLOYEE, Services\HrApp::PROCEDURE], true) && Services\HrApp::enabled()) {
