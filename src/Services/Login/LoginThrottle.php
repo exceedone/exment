@@ -54,12 +54,8 @@ class LoginThrottle
         if (!static::settingEnabled()) {
             return null;
         }
-        try {
-            $value = System::{$key}();
-        } catch (\Throwable $e) {
-            // no database yet (the installer)
-            return null;
-        }
+        // no database yet (the installer): as not set
+        $value = rescue(fn () => System::{$key}(), null, false);
         if (is_null($value) || $value === '' || intval($value) <= 0) {
             return null;
         }
