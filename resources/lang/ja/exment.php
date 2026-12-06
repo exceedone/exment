@@ -7892,6 +7892,7 @@ ${document_summary}
         ],
     ],
     'menu_favorites' => [
+        'recent' => '最近使ったもの',
         'title' => 'お気に入り',
         'search' => 'メニューを探す',
         'add' => 'お気に入りに追加する',

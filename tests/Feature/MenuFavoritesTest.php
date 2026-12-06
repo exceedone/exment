@@ -55,6 +55,7 @@ class MenuFavoritesTest extends FeatureTestBase
         $page = strval($this->get(admin_url())->getContent());
         $this->assertStringNotContainsString('id="exm-menu-favorites"', $page);
         $this->assertStringNotContainsString('id="exm-menu-search"', $page);
+        $this->assertStringNotContainsString('id="exm-menu-recent"', $page, 'the items used last come with the favorites');
         $id = array_key_first(MenuFavorites::leaves(\Exment::menu()));
         $this->withHeaders($this->ajax())->post(admin_url('webapi/menu_favorites/toggle'), ['id' => $id])->assertNotFound();
     }
@@ -70,6 +71,8 @@ class MenuFavoritesTest extends FeatureTestBase
         $page = strval($this->get(admin_url())->getContent());
         $this->assertStringContainsString('id="exm-menu-favorites"', $page);
         $this->assertStringContainsString('id="exm-menu-search"', $page);
+        // the box of the items used last (drawn in the browser), hidden until it has one
+        $this->assertStringContainsString('id="exm-menu-recent" data-max="' . MenuFavorites::RECENT_MAX . '" hidden', $page);
         $this->assertStringContainsString('data-menu-id="' . $id . '"', $page);
         $this->assertStringNotContainsString('data-menu-favorite="' . $id . '"', $page);
 

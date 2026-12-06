@@ -7893,6 +7893,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
         ],
     ],
     'menu_favorites' => [
+        'recent' => 'Used last',
         'title' => 'Favorites',
         'search' => 'Search the menu',
         'add' => 'Add to favorites',

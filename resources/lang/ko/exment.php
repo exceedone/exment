@@ -7864,6 +7864,7 @@ ${document_summary}
         ],
     ],
     'menu_favorites' => [
+        'recent' => '최근 사용',
         'title' => '즐겨찾기',
         'search' => '메뉴 찾기',
         'add' => '즐겨찾기에 추가',

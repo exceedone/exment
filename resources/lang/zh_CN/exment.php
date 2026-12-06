@@ -7864,6 +7864,7 @@ ${document_summary}
         ],
     ],
     'menu_favorites' => [
+        'recent' => '最近使用',
         'title' => '收藏',
         'search' => '搜索菜单',
         'add' => '加入收藏',

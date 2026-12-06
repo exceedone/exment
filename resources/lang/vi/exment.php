@@ -7864,6 +7864,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         ],
     ],
     'menu_favorites' => [
+        'recent' => 'Dùng gần đây',
         'title' => 'Yêu thích',
         'search' => 'Tìm menu',
         'add' => 'Thêm vào yêu thích',
