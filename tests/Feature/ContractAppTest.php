@@ -72,7 +72,7 @@ class ContractAppTest extends FeatureTestBase
         $table = $this->installPack();
         $soon = $this->contract($table, ['contract_no' => 'T-1', 'title' => 'ends in 20 days', 'end_date' => '2027-04-21', 'notice_period' => 10, 'amount' => 1000, 'status' => 'active', 'auto_renewal' => 1]);
         $this->contract($table, ['contract_no' => 'T-2', 'title' => 'ends in 60 days', 'end_date' => '2027-05-31', 'notice_period' => 0, 'amount' => 2000, 'status' => 'renewing', 'contract_type' => 'lease']);
-        $this->contract($table, ['contract_no' => 'T-3', 'title' => 'ends in a year', 'end_date' => '2028-03-31', 'notice_period' => 365, 'amount' => 3000, 'status' => 'active']);
+        $this->contract($table, ['contract_no' => 'T-3', 'title' => 'ends in a year', 'end_date' => '2028-03-31', 'notice_period' => 400, 'amount' => 3000, 'status' => 'active']);
         // not in force
         $this->contract($table, ['contract_no' => 'T-4', 'title' => 'ended', 'end_date' => '2027-04-10', 'amount' => 9999, 'status' => 'ended']);
 
@@ -80,7 +80,7 @@ class ContractAppTest extends FeatureTestBase
         $this->assertSame(3, $summary['in_force']);
         $this->assertSame(1, $summary['end_30']);
         $this->assertSame(2, $summary['end_90']);
-        // the notice of T-1 is due on 04-11, of T-3 on 2027-03-31 (passed): only T-1
+        // the notice of T-1 is due on 04-11, of T-3 on 2027-02-25 (passed): only T-1
         $this->assertSame([$soon], array_column($summary['notices'], 'id'));
         $this->assertSame(6000.0, (float) $summary['amount']);
         $this->assertSame(['T-1', 'T-2'], array_column($summary['ending'], 'contract_no'), 'the nearest end first');
