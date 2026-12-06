@@ -75,6 +75,77 @@ class SyncExport
         }
     }
 
+    /** What is shown and kept instead of the value of a secret column. */
+    public const MASK = '***';
+
+    /**
+     * The values as they are shown and kept (the run, the link): the values of the columns that are
+     * encrypted, or whose name tells a secret, masked; long values cut.
+     *
+     * @param array<string, mixed> $values field of the service => value
+     * @return array<string, string>
+     */
+    public static function shown(SyncMapping $mapping, array $values): array
+    {
+        $columns = [];
+        foreach ((array)$mapping->field_map as $pair) {
+            $columns[$pair['remote']] = $pair['column'];
+        }
+        $table = $mapping->customTable();
+        $shown = [];
+        foreach ($values as $field => $value) {
+            $field = strval($field);
+            $columnName = $columns[$field] ?? '';
+            $column = isset($table) && $columnName !== '' ? \Exceedone\Exment\Model\CustomColumn::getEloquent($columnName, $table) : null;
+            if (static::isSecret($field, $columnName, $column)) {
+                $shown[$field] = static::MASK;
+                continue;
+            }
+            $text = is_array($value) ? implode(', ', array_map(fn ($one) => is_scalar($one) ? strval($one) : strval(json_encode($one, JSON_UNESCAPED_UNICODE)), $value)) : (is_scalar($value) || is_null($value) ? strval($value) : strval(json_encode($value, JSON_UNESCAPED_UNICODE)));
+            $shown[$field] = Str::limit($text, 200);
+        }
+        ksort($shown);
+        return $shown;
+    }
+
+    /**
+     * Whether a field is a secret: its column is encrypted, or its name (in the service or in
+     * Exment) tells a password, a secret, a token or a key.
+     *
+     * @param mixed $column
+     */
+    public static function isSecret(string $field, string $columnName, $column): bool
+    {
+        if (isset($column) && \Exceedone\Exment\Services\Encryption\EncryptedColumns::isEncrypted($column)) {
+            return true;
+        }
+        return preg_match('/pass(word)?|secret|token|api_?key|private_?key|credential/i', $field . ' ' . $columnName) === 1;
+    }
+
+    /**
+     * The fields compared with what was sent last (the link keeps it, masked).
+     *
+     * @param array<string, string> $shown shown()
+     * @return array<int, array{field: string, column: string, before: ?string, after: string, state: string}>
+     */
+    public static function changes(SyncMapping $mapping, array $shown, ?SyncLink $link): array
+    {
+        $columns = [];
+        foreach ((array)$mapping->field_map as $pair) {
+            $columns[$pair['remote']] = $pair['column'];
+        }
+        $before = isset($link) && is_array($link->export_values) ? $link->export_values : null;
+        // sent before, its values not kept (past their days, or 0 days): not known, not "new"
+        $sent = isset($link) && isset($link->exported_at);
+        $rows = [];
+        foreach ($shown as $field => $after) {
+            $old = is_null($before) ? null : (array_key_exists($field, $before) ? strval($before[$field]) : null);
+            $state = is_null($before) ? ($sent ? 'unknown' : 'added') : (is_null($old) ? 'added' : ($old === $after ? 'same' : 'changed'));
+            $rows[] = ['field' => strval($field), 'column' => $columns[$field] ?? '', 'before' => $old, 'after' => $after, 'state' => $state];
+        }
+        return $rows;
+    }
+
     /**
      * The hash of the values sent.
      *
@@ -118,6 +189,8 @@ class SyncExport
             try {
                 $values = $exporter->exportValues($mapping, $record);
                 $hash = static::hash($values);
+                $shown = static::shown($mapping, $values);
+                $changes = static::changes($mapping, $shown, $link);
                 if (isset($link) && $link->export_hash === $hash) {
                     $result = new SyncExportResult(SyncExportResult::UNCHANGED, $link->remote_id, $link->remote_url, [strval(exmtrans('sync.export.same'))]);
                 } else {
@@ -127,9 +200,10 @@ class SyncExport
                         throw new SyncException(strval(exmtrans('sync.export.twice')));
                     }
                     if (!$dry && in_array($result->kind, [SyncExportResult::CREATED, SyncExportResult::UPDATED], true)) {
-                        static::keep($mapping, $record, $link, $result, $hash);
+                        static::keep($mapping, $record, $link, $result, $hash, $shown);
                     }
                 }
+                $result->changes = $changes;
             } catch (\Throwable $e) {
                 $message = $e instanceof SyncException ? $e->getMessage() : get_class($e);
                 static::note($run, isset($link) ? $link->remote_id : null, $message);
@@ -144,6 +218,19 @@ class SyncExport
             foreach ($result->notes as $note) {
                 static::note($run, $result->remoteId, strval($note));
             }
+            // the fields in the log of the run: added and changed ones with their values (masked)
+            $changed = array_values(array_filter($result->changes, fn ($row) => $row['state'] !== 'same'));
+            if (count($changed) > 0 && $result->kind !== SyncExportResult::UNCHANGED) {
+                // the names of the fields on the first line; their values on the next one, kept for
+                // the days of the setting (forgetValues() cuts the note at its first line)
+                $message = strval(exmtrans('sync.export.log_fields', ['kind' => exmtrans('sync.export.kind.' . $result->kind), 'fields' => implode(' / ', array_column($changed, 'field'))]));
+                if (static::valuesDays() > 0) {
+                    $message .= static::VALUES_LINE . implode(' / ', array_map(function ($row) {
+                        return $row['field'] . ': ' . ($row['before'] ?? '-') . ' -> ' . $row['after'];
+                    }, $changed));
+                }
+                static::note($run, $result->remoteId, $message);
+            }
             $run->status = SyncRun::STATUS_SUCCEEDED;
             $run->finished_at = Carbon::now();
             $run->save();
@@ -154,7 +241,10 @@ class SyncExport
     }
 
     /** The link after a send: the id in the service, what was sent. */
-    protected static function keep(SyncMapping $mapping, CustomValue $record, ?SyncLink $link, SyncExportResult $result, string $hash): void
+    /**
+     * @param array<string, string> $shown what was sent, as shown (masked): compared the next time
+     */
+    protected static function keep(SyncMapping $mapping, CustomValue $record, ?SyncLink $link, SyncExportResult $result, string $hash, array $shown = []): void
     {
         $remoteId = $result->remoteId ?? (isset($link) ? $link->remote_id : null);
         if (!isset($remoteId) || $remoteId === '') {
@@ -169,9 +259,50 @@ class SyncExport
         // http(s) only: a link of the service is shown as a link (SyncUrls)
         $link->remote_url = SyncUrls::safe($result->url) ?? SyncUrls::safe($link->remote_url);
         $link->export_hash = $hash;
+        // the values as shown, kept for the days of the setting (0: none, the hash tells what changed)
+        $link->export_values = static::valuesDays() > 0 ? $shown : null;
         $link->exported_at = Carbon::now();
         $link->local_updated_at = Carbon::now();
         $link->save();
+    }
+
+    /** What starts the values in a note of the fields (the line after the names). */
+    // only these notes are cut (another note may have a line break of its own)
+    public const VALUES_LINE = "\n↳ ";
+
+    /**
+     * The days the values sent are kept (config exment.sync_export_values_days; 0: none).
+     */
+    public static function valuesDays(): int
+    {
+        return max(0, intval(config('exment.sync_export_values_days', 30)));
+    }
+
+    /**
+     * Remove the values sent older than the days of the setting: from the links (the hash stays)
+     * and from the notes of the runs (their first line, the names of the fields, stays). With 0
+     * days, all of them. Run with the data sync (every few minutes while it is used).
+     *
+     * @return array{links: int, notes: int}
+     */
+    public static function forgetValues(?Carbon $now = null): array
+    {
+        $before = ($now ?? Carbon::now())->copy()->subDays(static::valuesDays());
+        $links = SyncLink::query()->whereNotNull('export_values')
+            ->where(function ($query) use ($before) {
+                $query->whereNull('exported_at')->orWhere('exported_at', '<', $before);
+            })->update(['export_values' => null]);
+        $notes = 0;
+        SyncRunError::query()->where('created_at', '<', $before)->where('message', 'like', '%' . static::VALUES_LINE . '%')
+            ->orderBy('id')->chunkById(500, function ($rows) use (&$notes) {
+                foreach ($rows as $row) {
+                    /** @var SyncRunError $row */
+                    $row->message = strstr(strval($row->message), static::VALUES_LINE, true) ?: strval($row->message);
+                    $row->save();
+                    $notes++;
+                }
+            });
+        return ['links' => intval($links), 'notes' => $notes];
     }
 
     protected static function note(SyncRun $run, ?string $remoteId, string $message): void

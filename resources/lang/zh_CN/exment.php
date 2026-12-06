@@ -7242,6 +7242,16 @@ IP 地址: :ip
             'help_new' => '仅试运行：尚未发送任何内容。请确认后点击“发送”。',
             'help_again' => '已发送或已导入过：发送将更新服务中的记录（不会新建）。',
             'send' => '发送',
+            'field' => '项目',
+            'before' => '上次发送的',
+            'after' => '本次',
+            'log_fields' => ':kind：:fields',
+            'state' => [
+                'added' => '新的',
+                'changed' => '有变化',
+                'same' => '相同',
+                'unknown' => '未保留之前发送的值',
+            ],
             'kind' => [
                 'created' => '新建',
                 'updated' => '更新服务中的记录',

@@ -1314,6 +1314,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Data sync: the values sent from Exment, kept for the days
+    |--------------------------------------------------------------------------
+    |
+    | What a record sent to a service had (shown, secrets masked) is kept on its link and in the
+    | log of the run, to show what changed the next time. After these days it is removed (the
+    | names of the fields stay in the log). 0 keeps none: only a hash tells what changed.
+    |
+    */
+    'sync_export_values_days' => env('EXMENT_SYNC_EXPORT_VALUES_DAYS', 30),
+
+    /*
+    |--------------------------------------------------------------------------
     | Disabled show datalist table button for all user
     |--------------------------------------------------------------------------
     |
