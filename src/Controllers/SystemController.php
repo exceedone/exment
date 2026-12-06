@@ -220,6 +220,10 @@ class SystemController extends AdminControllerBase
             ->default(5)
             ->help(exmtrans("system.help.datalist_pager_count"));
 
+        // two people saving the same record (ISS02991): on at first
+        $form->switchbool('data_optimistic_lock', exmtrans("system.data_optimistic_lock"))
+            ->default(1)
+            ->help(exmtrans("system.help.data_optimistic_lock"));
         // the order of a list nobody sorted (ISS02977): newest first by default
         $form->select('grid_default_order', exmtrans("system.grid_default_order"))
             ->options(\Exceedone\Exment\Services\ListOrder::options())

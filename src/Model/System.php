@@ -61,6 +61,7 @@ use Cache;
  * @method static string|void default_date_format($arg = null)
  * @method static int|void grid_pager_count($arg = null)
  * @method static int|void datalist_pager_count($arg = null)
+ * @method static bool|void data_optimistic_lock($arg = null)
  * @method static string|void grid_default_order($arg = null)
  * @method static mixed db_maintenance_plan($arg = null)
  * @method static mixed db_maintenance_log($arg = null)
@@ -192,6 +193,7 @@ use Cache;
  * @method static string|null|void comment_markdown_start($arg = null)
  * @method static bool|void publicform_available($arg = null)
  * @method static mixed features($arg = null)
+ * @method static bool|void queue_by_cron($arg = null)
  * @method static mixed site_theme($arg = null)
  * @method static mixed guest_policy($arg = null)
  * @method static mixed account_inactivity($arg = null)
@@ -227,6 +229,8 @@ use Cache;
  * @method static array<string, mixed>|void meili_indexed_at($arg = null)
  * @method static array<string, mixed>|string|null|void site_theme_settings($arg = null)
  * @method static mixed ai_policy_consents($arg = null)
+ * @method static string|null|void data_key_backup_at($arg = null)
+ * @method static array<string, mixed>|null|void data_key_backup_confirmed($arg = null)
  * @phpstan-consistent-constructor
  */
 class System extends ModelBase

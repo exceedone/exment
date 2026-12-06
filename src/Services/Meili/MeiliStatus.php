@@ -75,11 +75,20 @@ class MeiliStatus
         }
 
         $worker = QueueWorker::state();
-        $add('worker', match ($worker) {
-            'ok' => static::OK,
-            'stale' => static::NG,
-            default => static::WARN, // unknown: none sent yet; unused: the queue is "sync"
-        } . ($worker === 'unused' ? '_sync' : ''));
+        if (\Exceedone\Exment\Services\QueueByCron::enabled()) {
+            // the queue run by cron (no resident worker): said so; it needs a queue (not "sync")
+            $add('worker', $worker === 'unused' ? static::WARN . '_cronsync' : match ($worker) {
+                'ok' => static::OK . '_cron',
+                'stale' => static::NG . '_cron',
+                default => static::WARN . '_cron',
+            });
+        } else {
+            $add('worker', match ($worker) {
+                'ok' => static::OK,
+                'stale' => static::NG,
+                default => static::WARN, // unknown: none sent yet; unused: the queue is "sync"
+            } . ($worker === 'unused' ? '_sync' : ''));
+        }
 
         $pdf = \Exceedone\Exment\Services\FileServer\TextExtractor::pdftotextPath();
         $add('pdf', $pdf !== null ? static::OK : static::WARN);

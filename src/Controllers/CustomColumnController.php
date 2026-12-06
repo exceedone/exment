@@ -316,12 +316,20 @@ class CustomColumnController extends AdminControllerTableBase
             // already encrypted (so it can be turned off)
             if (EncryptedColumns::featureOn() || EncryptedColumns::isEncrypted($custom_column)) {
                 $form->switchbool('encrypted', exmtrans("custom_column.options.encrypted"))
-                    ->rules([new Validator\EncryptedColumnRule()])
+                    ->rules([new Validator\EncryptedColumnRule(isset($custom_column) && EncryptedColumns::isEncrypted($custom_column))])
                     ->attribute([
                         'data-filtertrigger' => true,
                         'data-filter' => json_encode(['parent' => 1, 'key' => 'column_type', 'value' => EncryptedColumns::TYPES]),
                     ])
                     ->help(exmtrans("custom_column.help.encrypted"));
+                // the first time a column is encrypted: a copy of the key kept apart, said by the
+                // person (ISS03002). A value whose key is lost cannot be read again.
+                if (!(isset($custom_column) && EncryptedColumns::isEncrypted($custom_column))) {
+                    $form->checkboxone('encrypted_key_backup', exmtrans("custom_column.options.encrypted_key_backup"))
+                        ->option(['1' => exmtrans("custom_column.options.encrypted_key_backup_option")])
+                        ->attribute(['data-filter' => json_encode(['parent' => 1, 'key' => 'options_encrypted', 'value' => '1'])])
+                        ->help(exmtrans("custom_column.help.encrypted_key_backup"));
+                }
                 $form->select('encrypted_mask_visible', exmtrans("custom_column.options.encrypted_mask_visible"))
                     ->options([0 => '0', 1 => '1', 2 => '2', 3 => '3', 4 => '4'])
                     ->default(4)
@@ -449,6 +457,14 @@ class CustomColumnController extends AdminControllerTableBase
             $this->addColumnAfterSaved($model);
             if ($model instanceof CustomColumn && EncryptedColumns::isEncrypted($model) !== $wasEncrypted) {
                 EncryptColumnJob::dispatch($model->id, !$wasEncrypted);
+                // who said a copy of the key is kept apart, and when (ISS03002, the security check)
+                if (!$wasEncrypted) {
+                    \Exceedone\Exment\Model\System::data_key_backup_confirmed([
+                        'user_id' => \Exment::getUserId(),
+                        'at' => date('Y-m-d H:i:s'),
+                        'column_id' => $model->id,
+                    ]);
+                }
             }
         });
 

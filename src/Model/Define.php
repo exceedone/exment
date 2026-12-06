@@ -63,6 +63,10 @@ class Define
         'ui_design' => ['default' => 'modern', 'group' => 'initialize'],
         // who agreed to the AI data policy for a feature of AI, and when (ISS00136): key => {user_id, at, url}
         'ai_policy_consents' => ['type' => 'json', 'default' => []],
+        // the keys of the encrypted columns (ISS03002): when a copy was made (exment:data-key export), and
+        // who said a copy is kept apart when a column was encrypted first
+        'data_key_backup_at' => ['type' => 'datetime'],
+        'data_key_backup_confirmed' => ['type' => 'json', 'default' => []],
         // the theme of the site (ISS03011, Appearance); EXMENT_SITE_THEME wins over it
         'site_theme' => ['default' => null],
         // the values of the settings of the themes, by theme (Services\Site\ThemeSettings, ISS03027)
@@ -93,6 +97,8 @@ class Define
         'default_date_format' => ['default' => 'format_default', 'group' => 'advanced'],
         'grid_pager_count' => ['type' => 'int', 'default' => '20', 'group' => 'advanced'],
         'datalist_pager_count' => ['type' => 'int', 'default' => '5', 'group' => 'advanced'],
+        // a save stops when another one came after the page was opened (ISS02991); on at first
+        'data_optimistic_lock' => ['type' => 'boolean', 'default' => '1', 'group' => 'advanced'],
         // how an item of the left menu with items under it opens: "flyout" (to the side) or "inline" (ISS02958)
         'menu_open' => ['type' => 'string', 'default' => 'flyout', 'group' => 'advanced'],
         // the order of a list of data nobody sorted: "desc" (newest first) or "asc" (ISS02977)
@@ -214,6 +220,8 @@ class Define
         'meili_batch_size' => ['type' => 'int', 'config' => 'meilisearch.batch_size', 'group' => 'meili'],
         'meili_repair_enabled' => ['type' => 'boolean', 'config' => 'meilisearch.repair_enabled', 'group' => 'meili'],
         'meili_repair_at' => ['config' => 'meilisearch.repair_at', 'group' => 'meili'],
+        // the queue run by the scheduler of cron, without a resident worker (Services\QueueByCron)
+        'queue_by_cron' => ['type' => 'boolean', 'default' => false, 'group' => 'meili'],
         'meili_filter_mode' => ['config' => 'meilisearch.filter.mode', 'group' => 'meili'],
         'meili_indexed_at' => ['type' => 'json', 'group' => 'meili_state'],
 

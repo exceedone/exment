@@ -918,6 +918,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The groups of a summary view read at once
+    |--------------------------------------------------------------------------
+    |
+    | A summary view reads its groups once and makes its pages from them, up to this many groups
+    | (more: counted, then a page read, as before). 0 turns it off.
+    |
+    */
+    'summary_fetch_all_max' => env('EXMENT_SUMMARY_FETCH_ALL_MAX', 10000),
+
+    /*
+    |--------------------------------------------------------------------------
     | Expart mode
     |--------------------------------------------------------------------------
     |
