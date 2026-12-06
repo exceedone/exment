@@ -124,6 +124,8 @@ use Cache;
  * @method static mixed country_filter_failures($arg = null)
  * @method static mixed country_filter_htaccess($arg = null)
  * @method static mixed country_filter_told($arg = null)
+ * @method static mixed country_filter_checks($arg = null)
+ * @method static mixed country_filter_seen($arg = null)
  * @method static mixed app_key_migrate($arg = null)
  * @method static bool|void log_archive_encrypt($arg = null)
  * @method static bool|void mail_log_no_body($arg = null)
@@ -216,6 +218,7 @@ use Cache;
  * @method static string|void meili_repair_at($arg = null)
  * @method static string|void meili_filter_mode($arg = null)
  * @method static array<string, mixed>|void meili_indexed_at($arg = null)
+ * @method static array<string, mixed>|string|null|void site_theme_settings($arg = null)
  * @phpstan-consistent-constructor
  */
 class System extends ModelBase

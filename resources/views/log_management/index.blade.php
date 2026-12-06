@@ -8,6 +8,29 @@
     <a href="{{ admin_url('data_archive') }}" class="btn btn-default btn-sm" id="log-management-data-archive"><i class="fa fa-archive" aria-hidden="true"></i> {{ exmtrans('data_archive.header') }}</a>
     @endif
 </p>
+@if(isset($recent))
+<div class="box box-default" id="log-management-recent">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('log_recent.header', ['days' => \Exceedone\Exment\Services\LogManagement\RecentEvents::DAYS]) }}</h3>
+        <a href="{{ admin_url('log_alerts') }}" class="btn btn-default btn-xs" style="margin-left:8px">{{ exmtrans('log_recent.alerts') }}</a></div>
+    <div class="box-body table-responsive">
+        @if(count($recent) === 0)
+        <p class="text-muted">{{ exmtrans('log_recent.none') }}</p>
+        @else
+        <table class="table table-condensed">
+            <tbody>
+            @foreach($recent as $event)
+                <tr data-recent-kind="{{ $event['kind'] }}">
+                    <td style="width:9em;white-space:nowrap">{{ \Exceedone\Exment\Services\UserTimezone::display($event['at']) }}</td>
+                    <td><span class="label label-{{ $event['level'] }}">{{ exmtrans('log_recent.levels.' . $event['level']) }}</span> {{ $event['text'] }}</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+        <p class="help-block">{{ exmtrans('log_recent.help') }}</p>
+        @endif
+    </div>
+</div>
+@endif
 <div class="box box-default" id="log-management-types">
     <div class="box-header with-border">
         <h3 class="box-title">{{ exmtrans('log_management.types_header') }}</h3>

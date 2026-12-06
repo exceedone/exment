@@ -63,6 +63,8 @@ class Define
         'ui_design' => ['default' => 'modern', 'group' => 'initialize'],
         // the theme of the site (ISS03011, Appearance); EXMENT_SITE_THEME wins over it
         'site_theme' => ['default' => null],
+        // the values of the settings of the themes, by theme (Services\Site\ThemeSettings, ISS03027)
+        'site_theme_settings' => ['type' => 'json'],
 
         'api_available' => ['type' => 'boolean', 'config' => 'exment.api', 'group' => 'initialize'],
         // requests per minute of the API, when .env has no EXMENT_API_MAX_RATE_LIMIT (ApiRateRaises::base)
@@ -328,6 +330,9 @@ class Define
         'country_filter_failures' => ['type' => 'int', 'default' => 0],
         'country_filter_htaccess' => ['type' => 'json', 'default' => []],
         'country_filter_told' => ['type' => 'boolean', 'default' => false],
+        // the daily runs, and when the addresses that always pass were used (stage 3: CountryFilterChecks)
+        'country_filter_checks' => ['type' => 'json', 'default' => []],
+        'country_filter_seen' => ['type' => 'json', 'default' => []],
         // where exment:app-key migrate is (ISS00152): kind => the last id, or true when done
         'app_key_migrate' => ['type' => 'json', 'default' => []],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],

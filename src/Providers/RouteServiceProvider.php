@@ -390,6 +390,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('access_reviews/start', 'AccessReviewController@start');
             $router->post('access_reviews/settings', 'AccessReviewController@settings');
             $router->get('access_reviews/{id}', 'AccessReviewController@review');
+            $router->get('access_reviews/{id}/export', 'AccessReviewController@export');
             $router->post('access_reviews/{id}/decide', 'AccessReviewController@decide');
             $router->post('access_reviews/{id}/close', 'AccessReviewController@close');
             $router->post('access_reviews/{id}/items/{item}/suspend', 'AccessReviewController@suspend');
@@ -442,6 +443,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('appearance', 'AppearanceController@index');
             $router->post('appearance/theme', 'AppearanceController@theme');
             $router->post('appearance/design', 'AppearanceController@design');
+            $router->post('appearance/settings', 'AppearanceController@settings');
             $router->get('appearance/child/{name}', 'AppearanceController@child')->where('name', '[A-Za-z0-9_-]+');
             $router->get('maintenance', 'MaintenanceController@index');
             $router->post('maintenance', 'MaintenanceController@store');

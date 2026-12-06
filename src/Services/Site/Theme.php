@@ -627,6 +627,18 @@ class Theme
     }
 
     /**
+     * A value of the settings of the theme used on the site (theme.json "settings", set on the
+     * appearance page), for the views of a theme: checked by its type (ThemeSettings).
+     *
+     * @param mixed $default
+     * @return mixed
+     */
+    public static function setting(string $key, $default = null)
+    {
+        return ThemeSettings::get($key, $default);
+    }
+
+    /**
      * A text of theme.json in the language of the screen: "label_<locale>" / "description_<locale>"
      * (as "label_vi", "label_zh_CN"), else the text without a language.
      *
