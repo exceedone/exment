@@ -272,6 +272,14 @@ class Features
         ]);
         // the favorites and the search of the left menu (Services\MenuFavorites, ISS00357): off
         // until it is turned on; for every user, or the role groups chosen
+        // the page of the contracts (Services\ContractApp): the contract pack of 7.4 made an application;
+        // off until it is turned on; the people see the contracts they may read
+        $core[ContractApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.contract_app',
+            'description' => 'exment::exment.feature.features.contract_app_help',
+            'endpoints' => ['contracts'],
+            'manual' => 'contract_app',
+        ]);
         $core[MenuFavorites::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.menu_favorites',
             'description' => 'exment::exment.feature.features.menu_favorites_help',

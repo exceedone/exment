@@ -1,0 +1,104 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Carbon\Carbon;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\ContractApp;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\TestDefine;
+
+/**
+ * The page of the contracts (ContractApp): the contracts in force of the contract pack, the ones
+ * that end soon, the notices due soon and the amounts; off at first; a button on their list; a
+ * site without the pack is told how to get it.
+ */
+class ContractAppTest extends FeatureTestBase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        config(['exment.features_locked' => '']);
+        $this->turn(true);
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+    }
+
+    protected function tearDown(): void
+    {
+        $this->turn(false);
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    protected function turn(bool $on): void
+    {
+        Features::save([ContractApp::FEATURE => ['enabled' => $on, 'role_groups' => null]]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+    }
+
+    protected function installPack(): CustomTable
+    {
+        if (!CustomTable::getEloquent(ContractApp::TABLE)) {
+            (new \Exceedone\Exment\Services\TemplateImportExport\TemplateImporter())->importTemplate([json_encode(['template_type' => 'local', 'template_name' => 'contract_pack'])]);
+            System::clearCache();
+        }
+        $table = CustomTable::getEloquent(ContractApp::TABLE);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        return $table;
+    }
+
+    /** @param array<string, mixed> $values */
+    protected function contract(CustomTable $table, array $values): int
+    {
+        $value = $table->getValueModel();
+        $value->setValue($values + ['partner' => 'Test party', 'staff' => 1, 'contract_type' => 'service']);
+        $value->save();
+        return intval($value->id);
+    }
+
+    public function testTheFiguresAndTheLists(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-04-01 10:00'));
+        $table = $this->installPack();
+        $soon = $this->contract($table, ['contract_no' => 'T-1', 'title' => 'ends in 20 days', 'end_date' => '2027-04-21', 'notice_period' => 10, 'amount' => 1000, 'status' => 'active', 'auto_renewal' => 1]);
+        $this->contract($table, ['contract_no' => 'T-2', 'title' => 'ends in 60 days', 'end_date' => '2027-05-31', 'notice_period' => 0, 'amount' => 2000, 'status' => 'renewing', 'contract_type' => 'lease']);
+        $this->contract($table, ['contract_no' => 'T-3', 'title' => 'ends in a year', 'end_date' => '2028-03-31', 'notice_period' => 365, 'amount' => 3000, 'status' => 'active']);
+        // not in force
+        $this->contract($table, ['contract_no' => 'T-4', 'title' => 'ended', 'end_date' => '2027-04-10', 'amount' => 9999, 'status' => 'ended']);
+
+        $summary = ContractApp::summary($table);
+        $this->assertSame(3, $summary['in_force']);
+        $this->assertSame(1, $summary['end_30']);
+        $this->assertSame(2, $summary['end_90']);
+        // the notice of T-1 is due on 04-11, of T-3 on 2027-03-31 (passed): only T-1
+        $this->assertSame([$soon], array_column($summary['notices'], 'id'));
+        $this->assertSame(6000.0, (float) $summary['amount']);
+        $this->assertSame(['T-1', 'T-2'], array_column($summary['ending'], 'contract_no'), 'the nearest end first');
+
+        $this->get(admin_url('contracts'))->assertOk()
+            ->assertSee('data-contract-tile="in_force"', false)
+            ->assertSee('data-contract-notice="' . $soon . '"', false)
+            ->assertSee('data-contract-total', false)
+            ->assertDontSee('ended</a>', false);
+
+        // the button on the list of the contracts
+        $this->get(admin_url('data/' . ContractApp::TABLE))->assertOk()->assertSee('id="contract-app-open"', false);
+    }
+
+    public function testOffAtFirst(): void
+    {
+        $this->installPack();
+        $this->turn(false);
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->get(admin_url('contracts'))->assertNotFound();
+        $this->get(admin_url('data/' . ContractApp::TABLE))->assertOk()->assertDontSee('id="contract-app-open"', false);
+    }
+}
