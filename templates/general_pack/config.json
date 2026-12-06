@@ -1,5 +1,6 @@
 {
     "template_name": "general_pack",
+    "version": "7.4.0",
     "template_view_name": "総務パック",
     "description": "施設・備品と予約、許認可・保険・官公庁への届け出などの期限、点検の予定と、総務と社員の役割グループ、「総務」のメニューのセットです。",
     "custom_tables": [

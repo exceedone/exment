@@ -413,6 +413,66 @@ class FeaturePacks
      */
     public const INSTALLED = '_packs';
 
+    /** The setting of the versions of the packs as installed: feature => version (config.json "version"). */
+    public const VERSIONS = '_pack_versions';
+
+    /** The version of the pack of now (its config.json), or null. */
+    public static function version(string $key): ?string
+    {
+        $path = static::path($key);
+        if (!isset($path) || !File::exists("$path/config.json")) {
+            return null;
+        }
+        $json = json_decode_ex(File::get("$path/config.json"), true);
+        $version = is_array($json) ? array_get($json, 'version') : null;
+        return is_string($version) && $version !== '' ? $version : null;
+    }
+
+    /** The version of the pack the site installed last (null: before the versions were kept, or from a template). */
+    public static function installedVersion(string $key): ?string
+    {
+        $versions = array_get(Features::settings(), static::VERSIONS);
+        $version = is_array($versions) ? ($versions[$key] ?? null) : null;
+        return is_string($version) && $version !== '' ? $version : null;
+    }
+
+    /**
+     * What turning the feature on would add to the pack the site has: the tables it lacks and the
+     * columns its tables lack, by the names of the language of the page. Empty when the site has
+     * none of the tables (it is an install, not an update).
+     *
+     * @return array{tables: string[], columns: array<string, string[]>}
+     */
+    public static function pendingChanges(string $key): array
+    {
+        $out = ['tables' => [], 'columns' => []];
+        if (!static::exists($key)) {
+            return $out;
+        }
+        $json = static::config($key);
+        $tables = [];
+        foreach ((array) array_get($json, 'custom_tables', []) as $table) {
+            if (is_array($table) && is_string(array_get($table, 'table_name'))) {
+                $tables[strval($table['table_name'])] = $table;
+            }
+        }
+        $there = CustomTable::query()->whereIn('table_name', array_keys($tables))->pluck('table_name')->map('strval')->all();
+        if (count($there) === 0) {
+            return $out;
+        }
+        foreach ($tables as $name => $table) {
+            if (!in_array($name, $there, true)) {
+                $out['tables'][] = strval(array_get($table, 'table_view_name') ?: $name);
+            }
+        }
+        foreach (static::missingColumns($json, true) as $name => $columns) {
+            $labels = array_column((array) array_get($tables[$name] ?? [], 'custom_columns', []), 'column_view_name', 'column_name');
+            $tableLabel = strval(array_get($tables[$name] ?? [], 'table_view_name') ?: $name);
+            $out['columns'][$tableLabel] = array_map(fn ($column) => strval($labels[$column] ?? $column), $columns);
+        }
+        return $out;
+    }
+
     /**
      * When the pack of a feature was installed completely (null: not yet, or an install stopped
      * on the way).
@@ -439,6 +499,13 @@ class FeaturePacks
         $added = is_array($added) ? $added : [];
         $added[$key] = array_values(array_unique(array_merge((array) ($added[$key] ?? []), array_keys(static::ADDED_TABLES[$key] ?? []))));
         $settings[static::ADDED] = $added;
+        $version = static::version($key);
+        if (isset($version)) {
+            $versions = array_get($settings, static::VERSIONS);
+            $versions = is_array($versions) ? $versions : [];
+            $versions[$key] = $version;
+            $settings[static::VERSIONS] = $versions;
+        }
         System::features($settings);
         System::clearCache();
     }

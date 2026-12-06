@@ -33,6 +33,9 @@ use Illuminate\Support\Facades\DB;
  */
 class FeatureController extends AdminControllerBase
 {
+    /** The items shown of what a pack would add. */
+    public const PENDING_MAX = 10;
+
     public function __construct()
     {
         $this->setPageInfo(exmtrans('feature.header'), exmtrans('feature.header'), exmtrans('feature.description'), 'fa-toggle-on');
@@ -336,12 +339,44 @@ class FeatureController extends AdminControllerBase
             if (Features::setting($key)['enabled'] && FeaturePacks::incomplete($key)) {
                 $note .= ' ' . strval(exmtrans('feature.pack_incomplete'));
             } elseif (FeaturePacks::outdated($key)) {
-                $note .= ' ' . strval(exmtrans('feature.pack_outdated'));
+                $note .= ' ' . strval(exmtrans('feature.pack_outdated')) . static::pendingText(FeaturePacks::pendingChanges($key));
+            }
+            // the version of the pack, and the one the site installed when it differs
+            $version = FeaturePacks::version($key);
+            if (isset($version)) {
+                $installed = FeaturePacks::installedVersion($key);
+                $note .= ' ' . (isset($installed) && $installed !== $version
+                    ? strval(exmtrans('feature.pack_version_installed', ['version' => $version, 'installed' => $installed]))
+                    : strval(exmtrans('feature.pack_version', ['version' => $version])));
             }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the pack of ' . $key . ': ' . $e->getMessage());
         }
         return $note;
+    }
+
+    /**
+     * What turning a pack on would add, in words: the tables, then the columns of each table
+     * (at most PENDING_MAX items, then how many more).
+     *
+     * @param array{tables: string[], columns: array<string, string[]>} $changes
+     */
+    protected static function pendingText(array $changes): string
+    {
+        $items = [];
+        foreach ($changes['tables'] as $table) {
+            $items[] = strval(exmtrans('feature.pack_changes_table', ['table' => $table]));
+        }
+        foreach ($changes['columns'] as $table => $columns) {
+            $items[] = strval(exmtrans('feature.pack_changes_columns', ['table' => $table, 'columns' => implode(strval(exmtrans('common.separate_word')), $columns)]));
+        }
+        if (count($items) === 0) {
+            return '';
+        }
+        $more = count($items) - static::PENDING_MAX;
+        $items = array_slice($items, 0, static::PENDING_MAX);
+        return ' ' . strval(exmtrans('feature.pack_changes', ['items' => implode(strval(exmtrans('common.separate_word')), $items)]))
+            . ($more > 0 ? strval(exmtrans('feature.pack_changes_more', ['count' => $more])) : '');
     }
 
     /**
