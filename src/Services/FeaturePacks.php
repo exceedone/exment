@@ -223,31 +223,21 @@ class FeaturePacks
     }
 
     /** The setting of the updates of the packs (what each made), and of what an undo declined. */
-    public const UPDATES = '_pack_updates';
-    public const DECLINED = '_pack_declined';
+    public const UPDATES = SchemaUpdates::UPDATES;
+    public const DECLINED = SchemaUpdates::DECLINED;
 
     /** The updates kept for each pack (the last ones). */
-    public const UPDATES_KEPT = 5;
+    public const UPDATES_KEPT = SchemaUpdates::KEPT;
 
     /**
-     * Keep what an update of a pack made (only when it made something).
+     * Keep what an update of a pack made (only when it made something): SchemaUpdates, the pack
+     * its owner.
      *
      * @param array{from: ?string, to: ?string, tables: string[], columns: string[], menus: string[], notifies: string[]} $made
      */
     protected static function recordUpdate(string $key, array $made): void
     {
-        if (count($made['tables']) + count($made['columns']) + count($made['menus']) + count($made['notifies']) === 0) {
-            return;
-        }
-        $settings = Features::settings();
-        $updates = array_get($settings, static::UPDATES);
-        $updates = is_array($updates) ? $updates : [];
-        $list = is_array($updates[$key] ?? null) ? $updates[$key] : [];
-        $list[] = $made + ['at' => now()->toDateTimeString()];
-        $updates[$key] = array_slice($list, intval(max(0, count($list) - intval(static::UPDATES_KEPT))));
-        $settings[static::UPDATES] = $updates;
-        System::features($settings);
-        System::clearCache();
+        SchemaUpdates::record($key, $made);
     }
 
     /**
@@ -259,10 +249,7 @@ class FeaturePacks
      */
     public static function lastUpdate(string $key): ?array
     {
-        $updates = array_get(Features::settings(), static::UPDATES);
-        $list = is_array($updates) && is_array($updates[$key] ?? null) ? $updates[$key] : [];
-        $last = end($list);
-        return is_array($last) ? $last : null;
+        return SchemaUpdates::last($key);
     }
 
     /**
@@ -275,100 +262,38 @@ class FeaturePacks
      */
     public static function declined(string $key): array
     {
-        $declined = array_get(Features::settings(), static::DECLINED);
-        return is_array($declined) && is_array($declined[$key] ?? null) ? array_values(array_map('strval', $declined[$key])) : [];
+        return SchemaUpdates::declined($key);
     }
 
     /** @param string[] $items */
     protected static function setDeclined(string $key, array $items): void
     {
-        $settings = Features::settings();
-        $declined = array_get($settings, static::DECLINED);
-        $declined = is_array($declined) ? $declined : [];
-        if (count($items) === 0) {
-            if (!array_key_exists($key, $declined)) {
-                return;
-            }
-            unset($declined[$key]);
-        } else {
-            $declined[$key] = array_values(array_unique($items));
-        }
-        $settings[static::DECLINED] = $declined;
-        System::features($settings);
-        System::clearCache();
+        SchemaUpdates::setDeclined($key, $items);
     }
 
     /**
-     * Undo the last update of a pack: what it made and that holds no data is removed (a column no
-     * row has a value in, a table without rows, its menus and notifies); what holds data stays, so
-     * no data is ever lost. The version goes back, and what was removed is declined: the update of
-     * Exment does not make it again by itself.
+     * Undo the last update of a pack (SchemaUpdates::undoLast: what holds no data is removed, what
+     * holds data stays, what was removed is declined), and its version goes back.
      *
      * @return array{removed: string[], kept: string[]}
      */
     public static function undoLastUpdate(string $key): array
     {
-        $out = ['removed' => [], 'kept' => []];
-        $last = static::lastUpdate($key);
-        if (!isset($last)) {
-            return $out;
-        }
-        $declined = static::declined($key);
-        foreach ((array) ($last['columns'] ?? []) as $item) {
-            [$tableName, $columnName] = array_pad(explode('.', strval($item), 2), 2, '');
-            $table = CustomTable::getEloquent($tableName);
-            $column = $table instanceof CustomTable ? CustomColumn::getEloquent($columnName, $table) : null;
-            if (!$column instanceof CustomColumn) {
-                continue;
+        $undone = SchemaUpdates::undoLast($key);
+        $last = $undone['update'];
+        if (isset($last)) {
+            $settings = Features::settings();
+            $versions = is_array($settings[static::VERSIONS] ?? null) ? $settings[static::VERSIONS] : [];
+            if (is_string($last['from'] ?? null) && $last['from'] !== '') {
+                $versions[$key] = $last['from'];
+            } else {
+                unset($versions[$key]);
             }
-            // a value in any row (also in the trash): kept
-            if (\DB::table(getDBTableName($table))->whereNotNull('value->' . $columnName)->exists()) {
-                $out['kept'][] = strval($item);
-                continue;
-            }
-            $column->delete();
-            $out['removed'][] = strval($item);
-            $declined[] = strval($item);
+            $settings[static::VERSIONS] = $versions;
+            System::features($settings);
+            System::clearCache();
         }
-        foreach ((array) ($last['tables'] ?? []) as $tableName) {
-            $table = CustomTable::getEloquent(strval($tableName));
-            if (!$table instanceof CustomTable) {
-                continue;
-            }
-            if (\DB::table(getDBTableName($table))->exists()) {
-                $out['kept'][] = strval($tableName);
-                continue;
-            }
-            $table->delete();
-            $out['removed'][] = strval($tableName);
-            $declined[] = strval($tableName);
-        }
-        foreach ((array) ($last['menus'] ?? []) as $menu) {
-            [$type, $name] = array_pad(explode(':', strval($menu), 2), 2, '');
-            Menu::query()->where('menu_type', $type)->where('menu_name', $name)->get()->each(fn ($m) => $m->delete());
-        }
-        if (count((array) ($last['notifies'] ?? [])) > 0) {
-            Notify::query()->whereIn('suuid', (array) $last['notifies'])->get()->each(fn ($n) => $n->delete());
-        }
-
-        // the update is undone: off the list; the version back; what was removed declined
-        $settings = Features::settings();
-        $updates = is_array($settings[static::UPDATES] ?? null) ? $settings[static::UPDATES] : [];
-        $list = is_array($updates[$key] ?? null) ? $updates[$key] : [];
-        array_pop($list);
-        $updates[$key] = $list;
-        $settings[static::UPDATES] = $updates;
-        $versions = is_array($settings[static::VERSIONS] ?? null) ? $settings[static::VERSIONS] : [];
-        if (is_string($last['from'] ?? null) && $last['from'] !== '') {
-            $versions[$key] = $last['from'];
-        } else {
-            unset($versions[$key]);
-        }
-        $settings[static::VERSIONS] = $versions;
-        System::features($settings);
-        System::clearCache();
-        static::setDeclined($key, $declined);
-        return $out;
+        return ['removed' => $undone['removed'], 'kept' => $undone['kept']];
     }
 
     /**
@@ -394,7 +319,7 @@ class FeaturePacks
         if ($automatic) {
             $declined = static::declined($key);
             foreach ($missing as $table => $columns) {
-                $missing[$table] = array_values(array_filter($columns, fn ($column) => !in_array("$table.$column", $declined, true) && !in_array($table, $declined, true)));
+                $missing[$table] = array_values(array_filter($columns, fn ($column) => !SchemaUpdates::isDeclined($declined, $table, $column)));
                 if (count($missing[$table]) === 0) {
                     unset($missing[$table]);
                 }
@@ -463,28 +388,7 @@ class FeaturePacks
      */
     protected static function missingColumns(array $json, bool $targetsThere = false): array
     {
-        $missing = [];
-        foreach ((array) array_get($json, 'custom_tables', []) as $table) {
-            $name = is_array($table) ? strval(array_get($table, 'table_name')) : '';
-            $tableId = $name === '' ? null : CustomTable::query()->where('table_name', $name)->value('id');
-            if (!isset($tableId)) {
-                continue;
-            }
-            $there = CustomColumn::query()->where('custom_table_id', $tableId)->pluck('column_name')->map('strval')->all();
-            foreach ((array) array_get($table, 'custom_columns', []) as $column) {
-                $columnName = is_array($column) ? strval(array_get($column, 'column_name')) : '';
-                // a column that selects a table the site does not have yet (a table a newer version
-                // added): made later, after that table (addNewTables, then this again)
-                $target = is_array($column) ? array_get($column, 'options.select_target_table_name') : null;
-                if ($targetsThere && is_string($target) && $target !== '' && !CustomTable::query()->where('table_name', $target)->exists()) {
-                    continue;
-                }
-                if ($columnName !== '' && !in_array($columnName, $there, true)) {
-                    $missing[$name][] = $columnName;
-                }
-            }
-        }
-        return $missing;
+        return SchemaUpdates::missingColumns($json, $targetsThere);
     }
 
     /**
@@ -632,25 +536,21 @@ class FeaturePacks
             return $out;
         }
         $json = static::config($key);
-        $tables = [];
-        foreach ((array) array_get($json, 'custom_tables', []) as $table) {
-            if (is_array($table) && is_string(array_get($table, 'table_name'))) {
-                $tables[strval($table['table_name'])] = $table;
-            }
-        }
-        $there = CustomTable::query()->whereIn('table_name', array_keys($tables))->pluck('table_name')->map('strval')->all();
-        if (count($there) === 0) {
+        $names = array_filter(array_map(fn ($table) => is_array($table) ? strval(array_get($table, 'table_name')) : '', (array) array_get($json, 'custom_tables', [])));
+        // none of the tables there: it is an install, not an update
+        if (count($names) === 0 || !CustomTable::query()->whereIn('table_name', $names)->exists()) {
             return $out;
         }
-        foreach ($tables as $name => $table) {
-            if (!in_array($name, $there, true)) {
-                $out['tables'][] = strval(array_get($table, 'table_view_name') ?: $name);
+        $pending = SchemaUpdates::pending($json);
+        $labels = [];
+        foreach ((array) array_get($json, 'custom_tables', []) as $table) {
+            if (is_array($table) && is_string(array_get($table, 'table_name'))) {
+                $labels[strval($table['table_name'])] = strval(array_get($table, 'table_view_name') ?: $table['table_name']);
             }
         }
-        foreach (static::missingColumns($json, true) as $name => $columns) {
-            $labels = array_column((array) array_get($tables[$name] ?? [], 'custom_columns', []), 'column_view_name', 'column_name');
-            $tableLabel = strval(array_get($tables[$name] ?? [], 'table_view_name') ?: $name);
-            $out['columns'][$tableLabel] = array_map(fn ($column) => strval($labels[$column] ?? $column), $columns);
+        $out['tables'] = array_values($pending['tables']);
+        foreach ($pending['columns'] as $table => $columns) {
+            $out['columns'][$labels[$table] ?? $table] = array_values($columns);
         }
         return $out;
     }
