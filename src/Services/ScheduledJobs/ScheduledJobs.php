@@ -39,6 +39,7 @@ class ScheduledJobs
         'exment:version-thin schedule' => 'version_thinning',
         'exment:access-review' => 'access_review',
         'exment:meili-reconcile' => 'meili_reconcile',
+        'exment:file-text-backfill' => 'file_text_backfill',
         'exment:maintenance tick' => 'maintenance_tick',
         'exment:log-maintenance' => 'log_maintenance',
         'exment:log-alerts' => 'log_alerts',
@@ -54,6 +55,7 @@ class ScheduledJobs
         'exment:tuning-data' => 'tuning_data',
         'exment:db-maintenance scheduled' => 'db_maintenance',
         'exment:insights' => 'insights',
+        'exment:automation-schedule' => 'automation_schedule',
         'exment:postal-import --scheduled' => 'postal_import',
     ];
 
@@ -72,6 +74,7 @@ class ScheduledJobs
         'exment:postal-import --scheduled' => \Exceedone\Exment\Services\Lookup\Lookup::POSTAL_FEATURE,
         'exment:data-archive schedule' => \Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE,
         'exment:db-maintenance scheduled' => \Exceedone\Exment\Services\DbMaintenance\DbMaintenance::FEATURE,
+        'exment:automation-schedule' => \Exceedone\Exment\Services\Automation\Automations::FEATURE,
     ];
 
     /** A run of "Run now" still running after this many minutes is not waited for. */

@@ -52,6 +52,8 @@ class HasManyTable extends HasMany
      */
     protected $rowCopy = false;
 
+    use MaxRowsTrait;
+
     /**
      * Options for template.
      *
@@ -375,6 +377,9 @@ $("button[type='submit']").click(function(){
 
 
 EOT;
+        // at most N rows (a relation of one child per parent)
+        $column = is_array($this->column) ? '' : strval($this->column);
+        $script .= $this->maxRowsScript('#has-many-table-' . $column, 'tr.has-many-table-' . $column . '-row');
 
         Admin::script($script);
 

@@ -24,6 +24,12 @@
                 <td>{{ $meta['made_at'] ?? '-' }} ({{ number_format($meta['v4']) }} / {{ number_format($meta['v6']) }})
                     @if($failures > 0)<br><span class="text-danger">{{ exmtrans('country_filter.failures', ['days' => $failures]) }}</span>@endif</td></tr>
             <tr><th>{{ exmtrans('country_filter.blocked_today') }}</th><td data-blocked="{{ $blockedToday }}">{{ number_format($blockedToday) }}</td></tr>
+            <tr><th>{{ exmtrans('country_filter.checked_last') }}</th>
+                <td id="country-filter-checks">@forelse($checks as $i => $check)
+                    <div @if($i > 0) class="small text-muted" @endif data-check-data="{{ $check['data'] }}">{{ $check['at'] }} — {{ exmtrans('country_filter.checks.data.' . $check['data']) }}@if(($check['htaccess'] ?? null) === 'written') ・ {{ exmtrans('country_filter.checks.htaccess_written') }}@elseif(!empty($check['htaccess']) && $check['htaccess'] !== 'same' && $check['htaccess'] !== 'removed') ・ <span class="text-danger">{{ exmtrans('country_filter.checks.htaccess_problem') }}</span>@endif</div>
+                @empty
+                    {{ exmtrans('country_filter.checks.none') }}
+                @endforelse</td></tr>
         </table>
         <p class="help-block">{{ exmtrans('country_filter.data_help') }}</p>
         <p class="help-block">{{ exmtrans('country_filter.error_help') }}</p>
@@ -59,7 +65,16 @@
             </div></div>
             <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('country_filter.fields.ips') }}</label>
                 <div class="col-sm-9"><textarea name="ips" rows="4" class="form-control">{{ old('ips', $settings['ips']) }}</textarea>
-                    <p class="help-block">{{ exmtrans('country_filter.fields.ips_help') }}</p></div></div>
+                    <p class="help-block">{{ exmtrans('country_filter.fields.ips_help') }}</p>
+                    @if(count($ownRules) > 0)
+                    <ul class="list-unstyled small" id="country-filter-seen">
+                        @foreach($ownRules as $rule)
+                        @php($row = $seen[$rule] ?? null)
+                        <li data-seen-rule="{{ $rule }}">{{ $rule }} — @if(isset($row['last'])){{ exmtrans('country_filter.seen_last', ['date' => $row['last']]) }}@elseif(isset($row['first'])){{ exmtrans('country_filter.seen_never', ['date' => $row['first']]) }}@else{{ exmtrans('country_filter.seen_unknown') }}@endif</li>
+                        @endforeach
+                    </ul>
+                    <p class="help-block small">{{ exmtrans('country_filter.seen_help', ['days' => \Exceedone\Exment\Services\CountryFilter\CountryFilterChecks::UNSEEN_DAYS]) }}</p>
+                    @endif</div></div>
             <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('country_filter.fields.scope') }}</label>
                 <div class="col-sm-9"><select name="scope" class="form-control" style="max-width:360px">
                     @foreach(\Exceedone\Exment\Services\CountryFilter\CountryFilter::SCOPES as $scope)

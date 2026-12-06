@@ -33,6 +33,9 @@ use Illuminate\Support\Facades\DB;
  */
 class FeatureController extends AdminControllerBase
 {
+    /** The items shown of what a pack would add. */
+    public const PENDING_MAX = 10;
+
     public function __construct()
     {
         $this->setPageInfo(exmtrans('feature.header'), exmtrans('feature.header'), exmtrans('feature.description'), 'fa-toggle-on');
@@ -175,6 +178,59 @@ class FeatureController extends AdminControllerBase
             admin_toastr(admin_html_message(esc_html($e->getMessage())), 'error');
         }
         return redirect(admin_url('feature'));
+    }
+
+    /**
+     * [Update] of a pack: turned on, and what the site lacks of the version of now is made (also
+     * what an undo declined). What the site has is left as it is.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function packUpdate(Request $request, string $key)
+    {
+        if (!FeaturePacks::exists($key) || Features::locked($key)) {
+            abort(404);
+        }
+        try {
+            FeaturePacks::turnOn($key);
+            FeaturePacks::install($key);
+            admin_toastr(exmtrans('feature.pack_updated', ['name' => Features::label($key)]));
+        } catch (\Throwable $e) {
+            \Log::error('[Exment] the update of the pack of ' . $key . ': ' . $e->getMessage());
+            admin_toastr(exmtrans('feature.pack_update_failed', ['name' => Features::label($key)]), 'error');
+        }
+        return redirect(admin_url('feature'));
+    }
+
+    /**
+     * [Undo the last update] of a pack: what it made and that holds no data is removed; what holds
+     * data is kept and said.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function packUndo(Request $request, string $key)
+    {
+        if (!FeaturePacks::exists($key) || Features::locked($key) || FeaturePacks::lastUpdate($key) === null) {
+            abort(404);
+        }
+        $result = FeaturePacks::undoLastUpdate($key);
+        $message = strval(exmtrans('feature.pack_undone', ['name' => Features::label($key), 'count' => count($result['removed'])]));
+        if (count($result['kept']) > 0) {
+            $message .= ' ' . strval(exmtrans('feature.pack_undo_kept', ['items' => implode(strval(exmtrans('common.separate_word')), $result['kept'])]));
+        }
+        admin_toastr($message, count($result['kept']) > 0 ? 'warning' : 'success');
+        return redirect(admin_url('feature'));
+    }
+
+    /** Whether the site has the pack and lacks something of the version of now. */
+    protected function packPending(string $key): bool
+    {
+        try {
+            $changes = FeaturePacks::pendingChanges($key);
+            return count($changes['tables']) + count($changes['columns']) > 0;
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**
@@ -321,6 +377,9 @@ class FeatureController extends AdminControllerBase
             'manual_url' => Features::manualUrl($key),
             // a feature that installs tables, menus... (FeaturePacks)
             'pack' => isset($definition['pack']),
+            // a pack the site has that lacks something (an update), and its last update (an undo)
+            'pack_update' => isset($definition['pack']) && !Features::locked($key) && $this->packPending($key),
+            'pack_undo' => isset($definition['pack']) && !Features::locked($key) && FeaturePacks::lastUpdate($key) !== null,
             'action' => Features::action($key),
         ];
     }
@@ -336,12 +395,51 @@ class FeatureController extends AdminControllerBase
             if (Features::setting($key)['enabled'] && FeaturePacks::incomplete($key)) {
                 $note .= ' ' . strval(exmtrans('feature.pack_incomplete'));
             } elseif (FeaturePacks::outdated($key)) {
-                $note .= ' ' . strval(exmtrans('feature.pack_outdated'));
+                $note .= ' ' . strval(exmtrans('feature.pack_outdated')) . static::pendingText(FeaturePacks::pendingChanges($key));
+            } elseif (Features::setting($key)['enabled'] && $this->packPending($key)) {
+                $note .= ' ' . strval(exmtrans('feature.pack_pending')) . static::pendingText(FeaturePacks::pendingChanges($key));
+            }
+            // the last update, which can be undone
+            $last = FeaturePacks::lastUpdate($key);
+            if (isset($last)) {
+                $note .= ' ' . strval(exmtrans('feature.pack_last_update', ['at' => strval($last['at'] ?? ''), 'count' => count((array) ($last['tables'] ?? [])) + count((array) ($last['columns'] ?? []))]));
+            }
+            // the version of the pack, and the one the site installed when it differs
+            $version = FeaturePacks::version($key);
+            if (isset($version)) {
+                $installed = FeaturePacks::installedVersion($key);
+                $note .= ' ' . (isset($installed) && $installed !== $version
+                    ? strval(exmtrans('feature.pack_version_installed', ['version' => $version, 'installed' => $installed]))
+                    : strval(exmtrans('feature.pack_version', ['version' => $version])));
             }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the pack of ' . $key . ': ' . $e->getMessage());
         }
         return $note;
+    }
+
+    /**
+     * What turning a pack on would add, in words: the tables, then the columns of each table
+     * (at most PENDING_MAX items, then how many more).
+     *
+     * @param array{tables: string[], columns: array<string, string[]>} $changes
+     */
+    protected static function pendingText(array $changes): string
+    {
+        $items = [];
+        foreach ($changes['tables'] as $table) {
+            $items[] = strval(exmtrans('feature.pack_changes_table', ['table' => $table]));
+        }
+        foreach ($changes['columns'] as $table => $columns) {
+            $items[] = strval(exmtrans('feature.pack_changes_columns', ['table' => $table, 'columns' => implode(strval(exmtrans('common.separate_word')), $columns)]));
+        }
+        if (count($items) === 0) {
+            return '';
+        }
+        $more = count($items) - static::PENDING_MAX;
+        $items = array_slice($items, 0, static::PENDING_MAX);
+        return ' ' . strval(exmtrans('feature.pack_changes', ['items' => implode(strval(exmtrans('common.separate_word')), $items)]))
+            . ($more > 0 ? strval(exmtrans('feature.pack_changes_more', ['count' => $more])) : '');
     }
 
     /**

@@ -59,6 +59,13 @@ class Features
     public const CHATWORK_NOTIFY = 'chatwork_notify';
     public const MAIL_OAUTH = 'mail_oauth';
     public const SALES = 'sales';
+    /** The general affairs pack: rooms and equipment with their bookings, the filings and renewals. */
+    public const GENERAL_AFFAIRS = 'general_affairs';
+    /** The packs that were templates only (ISS03035): installed and brought up to date in Feature management. */
+    public const ASSET = 'asset';
+    public const HR = 'hr';
+    public const REQUEST = 'request';
+    public const CONTRACT = 'contract';
     /** The site design: the settings and the screens of every day apart, themes (ISS03011). */
     public const SITE_THEME = 'site_theme';
 
@@ -272,6 +279,54 @@ class Features
         ]);
         // the favorites and the search of the left menu (Services\MenuFavorites, ISS00357): off
         // until it is turned on; for every user, or the role groups chosen
+        // the page of the contracts (Services\ContractApp): the contract pack of 7.4 made an application;
+        // off until it is turned on; the people see the contracts they may read
+        // the page of the sales outlook (Services\SalesApp): the sales pack made an application; off
+        // until it is turned on; the people see what they may read of its tables
+        // the page of the assets (Services\AssetApp): the asset pack made an application; off until
+        // it is turned on; the people see what they may read of its tables
+        // the page of the people (Services\HrApp): the HR pack made an application; off until it is
+        // turned on; personal data: the people see what they may read of its tables
+        // the page of the expenses (Services\ExpenseApp): the expenses of the request pack made an
+        // application; off until it is turned on; an applicant sees their own claims
+        // the page of general affairs (Services\GeneralApp): the general affairs pack made an
+        // application; off until it is turned on; the staff see the bookings, not the filings
+        $core[GeneralApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.general_app',
+            'description' => 'exment::exment.feature.features.general_app_help',
+            'endpoints' => ['general_board'],
+            'manual' => 'general_app',
+        ]);
+        $core[ExpenseApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.expense_app',
+            'description' => 'exment::exment.feature.features.expense_app_help',
+            'endpoints' => ['expense_board'],
+            'manual' => 'expense_app',
+        ]);
+        $core[HrApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.hr_app',
+            'description' => 'exment::exment.feature.features.hr_app_help',
+            'endpoints' => ['hr_board'],
+            'manual' => 'hr_app',
+        ]);
+        $core[AssetApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.asset_app',
+            'description' => 'exment::exment.feature.features.asset_app_help',
+            'endpoints' => ['asset_board'],
+            'manual' => 'asset_app',
+        ]);
+        $core[SalesApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.sales_app',
+            'description' => 'exment::exment.feature.features.sales_app_help',
+            'endpoints' => ['sales_board'],
+            'manual' => 'sales_app',
+        ]);
+        $core[ContractApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.contract_app',
+            'description' => 'exment::exment.feature.features.contract_app_help',
+            'endpoints' => ['contracts'],
+            'manual' => 'contract_app',
+        ]);
         $core[MenuFavorites::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.menu_favorites',
             'description' => 'exment::exment.feature.features.menu_favorites_help',
@@ -415,6 +470,28 @@ class Features
             'pack' => 'sales_pack',
             'who' => false,
         ]);
+        // general affairs: a feature that installs a set of tables (Services\FeaturePacks), as sales.
+        // Off until it is turned on; turning it on adds the tables, views, menu, notify and role
+        // groups of templates/general_pack. Who may use them is the role groups "General affairs"
+        // and "Staff" (the permissions of the tables), not this page.
+        // the packs that were templates only (ISS03035): a row each, as sales. Off until it is turned
+        // on; a site that read the template before sees in Feature management that its pack lacks
+        // tables or columns of the version of now (FeaturePacks::outdated), and turning the row on
+        // adds only what is missing (what the site changed is kept)
+        foreach ([static::ASSET => 'asset_pack', static::HR => 'hr_pack', static::REQUEST => 'request_pack', static::CONTRACT => 'contract_pack'] as $packKey => $pack) {
+            $core[$packKey] = static::definition([
+                'label' => 'exment::exment.feature.features.' . $packKey,
+                'description' => 'exment::exment.feature.features.' . $packKey . '_help',
+                'pack' => $pack,
+                'who' => false,
+            ]);
+        }
+        $core[static::GENERAL_AFFAIRS] = static::definition([
+            'label' => 'exment::exment.feature.features.general_affairs',
+            'description' => 'exment::exment.feature.features.general_affairs_help',
+            'pack' => 'general_pack',
+            'who' => false,
+        ]);
         // the invoices made every month from the schedules of the sales pack (ISS02990, S6): off
         // until it is turned on (the schedules can be written, nothing is made)
         $core[Sales\InvoiceSchedules::FEATURE] = static::definition([
@@ -514,6 +591,15 @@ class Features
             'description' => 'exment::exment.feature.features.mail_queue_help',
             'endpoints' => ['mail_queue'],
             'menu' => 'mail_queue',
+            'who' => false,
+        ]);
+        // the automations (Automation\Automations, ISS00165): the system administrators only. Off
+        // until it is turned on; a flow made runs only once it is turned on too
+        $core[Automation\Automations::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.automations',
+            'description' => 'exment::exment.feature.features.automations_help',
+            'endpoints' => ['automations'],
+            'menu' => 'automations',
             'who' => false,
         ]);
         // the insights from the logs (Insights\Insights, ISS02964): the system administrators and

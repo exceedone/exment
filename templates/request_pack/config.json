@@ -1,5 +1,6 @@
 {
     "template_name": "request_pack",
+    "version": "7.4.0",
     "template_view_name": "申請パック",
     "description": "稟議・経費精算・出張申請・支払い申請・休暇申請と、申請 → 承認・差し戻しのワークフロー、申請者・承認者の役割グループ、「申請・承認」のメニューのセットです。",
     "custom_tables": [
@@ -222,6 +223,23 @@
                     "options": {
                         "required": "0",
                         "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "部署",
+                    "column_type": "organization",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "5",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
                         "freeword_search": "0",
                         "select_import_table_name": null,
                         "select_import_column_name": null,
@@ -874,7 +892,7 @@
                             "form_column_target_name": "apply_date"
                         },
                         {
-                            "suuid": "c391c10f99b4c3cf5047",
+                            "suuid": "80e2066d802e4d6cf3be",
                             "form_column_type": "0",
                             "row_no": "1",
                             "column_no": "1",
@@ -888,6 +906,23 @@
                                 "relation_filter_target_column_name": null
                             },
                             "order": "425",
+                            "form_column_target_name": "department"
+                        },
+                        {
+                            "suuid": "c391c10f99b4c3cf5047",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "426",
                             "form_column_target_name": "total"
                         },
                         {
@@ -904,7 +939,7 @@
                                 "relation_filter_target_table_name": null,
                                 "relation_filter_target_column_name": null
                             },
-                            "order": "426",
+                            "order": "427",
                             "form_column_target_name": "note"
                         }
                     ],

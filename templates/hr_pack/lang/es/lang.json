@@ -52,6 +52,18 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Nota"
+                },
+                {
+                    "column_name": "contract_end",
+                    "column_view_name": "Fin de contrato"
+                },
+                {
+                    "column_name": "qualification",
+                    "column_view_name": "Titulación"
+                },
+                {
+                    "column_name": "qualification_expiry",
+                    "column_view_name": "Vence la titulación"
                 }
             ]
         },
@@ -156,7 +168,7 @@
         {
             "role_group_name": "hr_member_group",
             "role_group_view_name": "Personal",
-            "description": "Personas que ven la lista de personal."
+            "description": "Personal. Ve la lista del personal a través de la app de RR. HH. (Exment Plugin HR): solo nombre, departamento, puesto, extensión y lugar de trabajo. No ve la tabla de la lista del personal."
         }
     ],
     "notifies": [

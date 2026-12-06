@@ -6,7 +6,7 @@
             @else
                  <a href="{{ admin_url($item['uri']) }}">
             @endif
-                <i class="fa {{$item['icon']}}"></i>
+                @php($exmEmoji = \Exceedone\Exment\Services\TableEmoji::ofMenuItem($item)) @if(isset($exmEmoji))<span class="exm-menu-emoji" aria-hidden="true">{{ $exmEmoji }}</span>@else<i class="fa {{$item['icon']}}"></i>@endif
                 <span>{{$item['title']}}</span>
             </a>
         </li>

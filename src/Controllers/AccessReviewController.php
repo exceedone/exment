@@ -128,6 +128,22 @@ class AccessReviewController extends AdminControllerBase
         return $content;
     }
 
+    /** A review as a CSV file for Excel (a system administrator; stage 4). */
+    public function export(string $id): \Symfony\Component\HttpFoundation\Response
+    {
+        if (!AccessReviews::isAdministrator(static::me())) {
+            abort(403);
+        }
+        /** @var AccessReview $review */
+        $review = AccessReview::query()->findOrFail($id);
+        $file = 'access-review-' . $review->id . '-' . date('Ymd') . '.csv';
+        return response(AccessReviews::csv($review), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $file . '"',
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
     /** The decisions of the rows sent (a reviewer, or a system administrator). */
     public function decide(Request $request, string $id): \Illuminate\Http\RedirectResponse
     {

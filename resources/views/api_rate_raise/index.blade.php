@@ -135,3 +135,79 @@
         @endif
     </div>
 </div>
+
+{{-- The fixed limits of some users or API clients (ISS00441) --}}
+<div class="box box-default" id="api-rate-fixed">
+    <div class="box-header with-border">
+        <h3 class="box-title">{{ exmtrans('api_rate_raise.fixed_header') }}</h3>
+    </div>
+    <div class="box-body">
+        <p class="text-muted">{{ exmtrans('api_rate_raise.fixed_help', ['base' => $base]) }}@if(isset($ceiling)) {{ exmtrans('api_rate_raise.ceiling_help', ['ceiling' => $ceiling]) }}@endif</p>
+        @php($fixedRows = array_merge(array_map(fn ($id, $n) => ['user', strval($id), $n], array_keys($fixed['user']), array_values($fixed['user'])), array_map(fn ($id, $n) => ['client', strval($id), $n], array_keys($fixed['client']), array_values($fixed['client']))))
+        @if(count($fixedRows) === 0)
+            <p data-api-rate-fixed-none>{{ exmtrans('api_rate_raise.fixed_none') }}</p>
+        @else
+        <table class="table table-condensed" style="max-width:720px">
+            <thead><tr><th>{{ exmtrans('api_rate_raise.target_type') }}</th><th>{{ exmtrans('api_rate_raise.fixed_target') }}</th><th>{{ exmtrans('api_rate_raise.per_minute') }}</th><th></th></tr></thead>
+            <tbody>
+            @foreach($fixedRows as [$type, $id, $perMinute])
+                <tr data-api-rate-fixed="{{ $type }}:{{ $id }}">
+                    <td>{{ exmtrans('api_rate_raise.target_type_options.' . $type) }}</td>
+                    <td>{{ $type === 'user' ? ($users[$id] ?? ('#' . $id)) : ($clients[$id] ?? $id) }}</td>
+                    <td>{{ $perMinute }}</td>
+                    <td>
+                        <form method="post" action="{{ $fixedDeleteUrl($type, $id) }}" style="margin:0" data-exment-confirm="{{ exmtrans('api_rate_raise.fixed_delete_confirm') }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-xs btn-default">{{ trans('admin.delete') }}</button>
+                        </form>
+                    </td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+        @endif
+        <form method="post" action="{{ $fixedUrl }}" class="form-inline" id="api-rate-fixed-form" style="margin-top:8px">
+            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+            <select class="form-control input-sm" name="target_type" aria-label="{{ exmtrans('api_rate_raise.target_type') }}">
+                <option value="user">{{ exmtrans('api_rate_raise.target_type_options.user') }}</option>
+                <option value="client">{{ exmtrans('api_rate_raise.target_type_options.client') }}</option>
+            </select>
+            <select class="form-control input-sm" name="user_id" aria-label="{{ exmtrans('api_rate_raise.target_type_options.user') }}">
+                <option value=""></option>
+                @foreach($users as $id => $label)<option value="{{ $id }}">{{ $label }}</option>@endforeach
+            </select>
+            <select class="form-control input-sm" name="client_id" aria-label="{{ exmtrans('api_rate_raise.target_type_options.client') }}">
+                <option value=""></option>
+                @foreach($clients as $id => $label)<option value="{{ $id }}">{{ $label }}</option>@endforeach
+            </select>
+            <input type="number" class="form-control input-sm" name="per_minute" min="1" @if(isset($ceiling)) max="{{ $ceiling }}" @endif required placeholder="{{ exmtrans('api_rate_raise.per_minute') }}" style="width:9em">
+            <button type="submit" class="btn btn-sm btn-primary">{{ exmtrans('api_rate_raise.fixed_add') }}</button>
+        </form>
+    </div>
+</div>
+
+{{-- The calls of the API of the site (ISS00441): by the hour and by the day --}}
+<div class="box box-default" id="api-rate-usage">
+    <div class="box-header with-border">
+        <h3 class="box-title">{{ exmtrans('api_rate_raise.usage_header') }}</h3>
+    </div>
+    <div class="box-body">
+        <p class="text-muted">{{ exmtrans('api_rate_raise.usage_help') }}</p>
+        <p data-api-rate-refused>{{ exmtrans('api_rate_raise.usage_refused', $refused) }}</p>
+        @foreach(['hours' => $callsByHour, 'days' => $callsByDay] as $kind => $calls)
+            @php($most = max(1, max($calls)))
+            <h4 style="font-size:14px;margin-top:16px">{{ exmtrans('api_rate_raise.usage_' . $kind) }}</h4>
+            <table class="table table-condensed" style="max-width:720px" data-api-rate-usage="{{ $kind }}">
+                <tbody>
+                @foreach($calls as $label => $count)
+                    <tr>
+                        <td style="width:9em;white-space:nowrap">{{ $kind === 'hours' ? substr($label, 11) : substr($label, 5) }}</td>
+                        <td><div role="img" aria-label="{{ $count }}" style="height:12px;background:var(--exm-ui-accent, #3c8dbc);width:{{ round($count / $most * 100, 1) }}%;min-width:{{ $count > 0 ? '2px' : '0' }}"></div></td>
+                        <td style="width:6em;text-align:right">{{ number_format($count) }}</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        @endforeach
+    </div>
+</div>

@@ -78,6 +78,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\MeiliReconcileCommand::class,
         \Exceedone\Exment\Console\MeiliSetupCommand::class,
         \Exceedone\Exment\Console\MeiliExtractTextCommand::class,
+        \Exceedone\Exment\Console\FileTextBackfillCommand::class,
         \Exceedone\Exment\Console\VersionCommand::class,
         \Exceedone\Exment\Console\InstallCommand::class,
         \Exceedone\Exment\Console\InstallStepCommand::class,
@@ -134,6 +135,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\TuningDataCommand::class,
         \Exceedone\Exment\Console\InsightsCommand::class,
         \Exceedone\Exment\Console\QueueCronCommand::class,
+        \Exceedone\Exment\Console\AutomationScheduleCommand::class,
         \Exceedone\Exment\Console\DataKeyCommand::class,
         \Exceedone\Exment\Console\SyncCommand::class,
         \Exceedone\Exment\Console\EncryptColumnCommand::class,
@@ -372,6 +374,34 @@ class ExmentServiceProvider extends ServiceProvider
 
         // again: a provider registered after Exment (an application) may have added its file
         Services\OperatorConfig::apply();
+
+        // the pages of the packs (contracts, sales, assets, people, expenses, general affairs): open to every user; each page
+        // answers 404 while its feature is off and reads only the tables and rows the user may read
+        foreach (['contracts', 'sales_board', 'asset_board', 'hr_board', 'expense_board', 'general_board'] as $endpoint) {
+            \Exceedone\Exment\Auth\Permission::extendEndpoint($endpoint, fn () => true);
+        }
+
+        // the page of the contracts: a button on the list of the contracts, while the feature is on
+        Services\ScreenExtensions::add('data_grid.tools', function ($tools, $table) {
+            if ($table instanceof Model\CustomTable && in_array($table->table_name, [Services\GeneralApp::BOOKING, Services\GeneralApp::FILING, Services\GeneralApp::RESOURCE, Services\GeneralApp::INSPECTION], true) && Services\GeneralApp::enabled()) {
+                $tools->append('<a href="' . e(admin_url('general_board')) . '" class="btn btn-sm btn-default" id="general-app-open"><i class="fa fa-building"></i> ' . e(exmtrans('general_app.open')) . '</a>');
+            }
+            if ($table instanceof Model\CustomTable && $table->table_name === Services\ExpenseApp::EXPENSE && Services\ExpenseApp::enabled()) {
+                $tools->append('<a href="' . e(admin_url('expense_board')) . '" class="btn btn-sm btn-default" id="expense-app-open"><i class="fa fa-jpy"></i> ' . e(exmtrans('expense_app.open')) . '</a>');
+            }
+            if ($table instanceof Model\CustomTable && in_array($table->table_name, [Services\HrApp::EMPLOYEE, Services\HrApp::PROCEDURE], true) && Services\HrApp::enabled()) {
+                $tools->append('<a href="' . e(admin_url('hr_board')) . '" class="btn btn-sm btn-default" id="hr-app-open"><i class="fa fa-users"></i> ' . e(exmtrans('hr_app.open')) . '</a>');
+            }
+            if ($table instanceof Model\CustomTable && in_array($table->table_name, [Services\AssetApp::ITEM, Services\AssetApp::LENDING], true) && Services\AssetApp::enabled()) {
+                $tools->append('<a href="' . e(admin_url('asset_board')) . '" class="btn btn-sm btn-default" id="asset-app-open"><i class="fa fa-cubes"></i> ' . e(exmtrans('asset_app.open')) . '</a>');
+            }
+            if ($table instanceof Model\CustomTable && in_array($table->table_name, [Services\SalesApp::DEAL, Services\SalesApp::ORDER, Services\SalesApp::INVOICE], true) && Services\SalesApp::enabled()) {
+                $tools->append('<a href="' . e(admin_url('sales_board')) . '" class="btn btn-sm btn-default" id="sales-app-open"><i class="fa fa-line-chart"></i> ' . e(exmtrans('sales_app.open')) . '</a>');
+            }
+            if ($table instanceof Model\CustomTable && $table->table_name === Services\ContractApp::TABLE && Services\ContractApp::enabled()) {
+                $tools->append('<a href="' . e(admin_url('contracts')) . '" class="btn btn-sm btn-default" id="contract-app-open"><i class="fa fa-file-text-o"></i> ' . e(exmtrans('contract_app.open')) . '</a>');
+            }
+        });
 
         // a site not installed yet without APP_KEY: made before the cookies need it
         if (!$this->app->runningInConsole()) {
@@ -762,6 +792,10 @@ class ExmentServiceProvider extends ServiceProvider
         // the thinning of the older versions of the attachments (ISS02982): nothing while the feature is off
         $schedule->command('exment:version-thin schedule')->dailyAt('04:25')->withoutOverlapping(120);
         $schedule->command('exment:access-review')->dailyAt('04:40')->withoutOverlapping(30);
+        // the fingerprints of the secrets, so that a change is dated on its day (ISS00152, stage 4)
+        $schedule->call(function () {
+            \Exceedone\Exment\Services\Encryption\SecretAges::record();
+        })->dailyAt('04:45')->name('exment:secret-ages')->withoutOverlapping(10);
 
         // Daily index repair (fix drift accumulated from missed/failed sync
         // jobs). Uses exment:meili-reconcile (only re-indexes missing docs + removes
@@ -773,6 +807,19 @@ class ExmentServiceProvider extends ServiceProvider
                 ->withoutOverlapping()
                 ->runInBackground();
         }
+
+        // the text of the files attached before the search of the attachments on the database was
+        // turned on: a step every five minutes, only while it runs (ISS02836)
+        $schedule->command('exment:file-text-backfill')
+            ->everyFiveMinutes()
+            ->withoutOverlapping(10)
+            ->when(function () {
+                try {
+                    return \Exceedone\Exment\Services\Meili\FileTextBackfill::running();
+                } catch (\Throwable $e) {
+                    return false;
+                }
+            });
 
         // set cron event
         try {
@@ -826,6 +873,10 @@ class ExmentServiceProvider extends ServiceProvider
         $schedule->command('exment:db-maintenance scheduled')->hourlyAt(15)->withoutOverlapping(360);
         // the numbers of the page "Insights", after the counts of the data (ISS02964)
         $schedule->command('exment:insights')->dailyAt('04:50')->withoutOverlapping(120);
+        // the automations of trigger "schedule" whose time came (ISS00165), while the feature is used
+        $schedule->command('exment:automation-schedule')->everyFiveMinutes()->withoutOverlapping(10)->when(function () {
+            return \Exceedone\Exment\Services\Automation\Triggers::used();
+        });
         // the postal code data of Japan Post (updated by Japan Post at the end of a month): imported
         // again when it changed, while the feature is used with the data on the server
         $schedule->command('exment:postal-import --scheduled')->monthlyOn(3, '05:20')->withoutOverlapping(120)->when(function () {

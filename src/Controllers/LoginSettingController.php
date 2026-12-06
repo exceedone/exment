@@ -407,6 +407,23 @@ class LoginSettingController extends AdminControllerBase
             ->help(exmtrans("system.help.password_history_cnt"));
 
         // a notice of a login from a new IP address (ISS00104)
+        // the limit of the failed sign-ins (ISS00441): empty = .env as before; a SaaS may keep it on the server
+        if (\Exceedone\Exment\Services\Login\LoginThrottle::settingEnabled()) {
+            $form->exmheader(exmtrans('login.throttle_header'))->hr();
+            $form->number('login_max_attempts', exmtrans('login.login_max_attempts'))
+                ->min(0)
+                ->max(\Exceedone\Exment\Services\Login\LoginThrottle::MAX_ATTEMPTS)
+                ->rules('nullable|integer|min:0|max:' . \Exceedone\Exment\Services\Login\LoginThrottle::MAX_ATTEMPTS)
+                ->attribute(['placeholder' => strval(intval(config('exment.max_attempts', 5)))])
+                ->help(exmtrans('login.help.login_max_attempts', ['min' => \Exceedone\Exment\Services\Login\LoginThrottle::MIN_ATTEMPTS, 'max' => \Exceedone\Exment\Services\Login\LoginThrottle::MAX_ATTEMPTS, 'now' => \Exceedone\Exment\Services\Login\LoginThrottle::maxAttempts()]));
+            $form->number('login_decay_minutes', exmtrans('login.login_decay_minutes'))
+                ->min(0)
+                ->max(\Exceedone\Exment\Services\Login\LoginThrottle::MAX_MINUTES)
+                ->rules('nullable|integer|min:0|max:' . \Exceedone\Exment\Services\Login\LoginThrottle::MAX_MINUTES)
+                ->attribute(['placeholder' => strval(intval(config('exment.decay_minutes', 60)))])
+                ->help(exmtrans('login.help.login_decay_minutes', ['min' => \Exceedone\Exment\Services\Login\LoginThrottle::MIN_MINUTES, 'max' => \Exceedone\Exment\Services\Login\LoginThrottle::MAX_MINUTES, 'now' => \Exceedone\Exment\Services\Login\LoginThrottle::decayMinutes()]));
+        }
+
         $form->exmheader(exmtrans('login.new_ip_header'))->hr();
 
         $form->switchbool('login_notify_new_ip', exmtrans('login.login_notify_new_ip'))

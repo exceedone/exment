@@ -26,6 +26,10 @@ class MeiliSync
      */
     public static function handle($model, string $action): void
     {
+        // the text of an attachment for its search without Meilisearch (ISS02836), whatever the
+        // settings of Meilisearch
+        FileTextDb::handleAttachment($model, $action);
+
         // Disabled via config -> do nothing.
         if (!boolval(config('meilisearch.realtime_sync'))) {
             return;

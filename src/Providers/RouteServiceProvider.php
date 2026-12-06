@@ -31,10 +31,19 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             $rate_limit = ApiRateRaises::base();
             // too many: the answer as before, and an MCP call is kept in the MCP log (ISS02915)
-            $tooMany = function (?int $userId) {
-                return function (Request $request, array $headers) use ($userId) {
+            $tooMany = function (?int $userId, string $kind = 'user') {
+                return function (Request $request, array $headers) use ($userId, $kind) {
+                    ApiRateRaises::countRefused($kind);
                     return \Exceedone\Exment\Services\LogManagement\McpLogs::throttled($request, $userId, $headers);
                 };
+            };
+            // the whole site (ISS00441): all its users and keys together, never over the ceiling of a SaaS
+            $siteLimit = ApiRateRaises::siteLimit();
+            $site = isset($siteLimit) ? [Limit::perMinute($siteLimit)->by('site:' . \Exceedone\Exment\Services\UserApiKeys::siteHash())->response($tooMany(null, 'site'))] : [];
+            // the writes of each user or key (ISS00441), besides all its calls
+            $writeLimit = ApiRateRaises::isWrite($request->method()) ? ApiRateRaises::writeLimit() : null;
+            $write = function (string $who, ?int $userId) use ($writeLimit, $tooMany) {
+                return isset($writeLimit) ? [Limit::perMinute($writeLimit)->by('write:' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . $who)->response($tooMany($userId, 'write'))] : [];
             };
             // an API key of a user: not through the OAuth guard (Passport empties the Authorization
             // header of a bearer that is not its token, and the key would never sign in after it)
@@ -43,10 +52,11 @@ class RouteServiceProvider extends ServiceProvider
                 // a temporary raise of the user of the key (ISS00442)
                 $per_minute = ApiRateRaises::perMinute($rate_limit, ApiRateRaises::userOfApiKey((string)$bearer));
                 // by the IP (a new random key each time, or many keys, do not get more) and by the key
-                return [
+                // the writes first: a write refused by its limit is not counted by the others
+                return array_merge($write('apikey:' . hash('sha256', (string)$bearer), null), [
                     Limit::perMinute($per_minute)->by('apikey-ip:' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()))->response($tooMany(null)),
                     Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::limiterKey((string)$bearer))->response($tooMany(null)),
-                ];
+                ], $site);
             }
             $login_user = \Exment::user()?? \Auth::guard(Define::AUTHENTICATE_KEY_API)->user();
             // a temporary raise of the user or of the API client of the token (ISS00442)
@@ -54,8 +64,10 @@ class RouteServiceProvider extends ServiceProvider
             $client_id = $token instanceof \Laravel\Passport\Token ? $token->client_id : null;
             $per_minute = ApiRateRaises::perMinute($rate_limit, $login_user?->base_user_id, $client_id);
             // by the site too: the same user id or IP on another tenant has its own count
-            return Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . ($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())))
+            $user = Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . ($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())))
                 ->response($tooMany(isset($login_user->base_user_id) ? intval($login_user->base_user_id) : null));
+            $writes = $write(strval($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())), isset($login_user->base_user_id) ? intval($login_user->base_user_id) : null);
+            return count($site) + count($writes) > 0 ? array_merge($writes, [$user], $site) : $user;
         });
     }
     /**
@@ -286,6 +298,7 @@ class RouteServiceProvider extends ServiceProvider
             // the state of the search: test the connection, build the index (ISS02836)
             $router->post('meili_setting/test', 'MeiliSettingController@test');
             $router->post('meili_setting/reindex', 'MeiliSettingController@reindex');
+            $router->post('meili_setting/file-text-backfill', 'MeiliSettingController@fileTextBackfill');
             // mail with OAuth 2.0 (ISS02913)
             $router->get('mail_oauth_setting', 'MailOAuthSettingController@index');
             $router->post('mail_oauth_setting', 'MailOAuthSettingController@post');
@@ -369,17 +382,43 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('mail_queue/resend', 'MailQueueController@resend');
             $router->post('mail_queue/failed_jobs/retry', 'MailQueueController@retryJob');
             $router->post('mail_queue/failed_jobs/forget', 'MailQueueController@forgetJob');
+            // the automations (ISS00165)
+            $router->get('automations', 'AutomationController@index');
+            $router->get('automations/create', 'AutomationController@create');
+            $router->post('automations/destinations', 'AutomationController@putDestination');
+            $router->post('automations/destinations/delete', 'AutomationController@removeDestination');
+            $router->post('automations', 'AutomationController@store');
+            $router->get('automations/{id}/edit', 'AutomationController@edit')->where('id', '[0-9]+');
+            $router->post('automations/{id}/toggle', 'AutomationController@toggle')->where('id', '[0-9]+');
+            $router->post('automations/{id}/delete', 'AutomationController@delete')->where('id', '[0-9]+');
+            $router->post('automations/{id}/test', 'AutomationController@test')->where('id', '[0-9]+');
+            $router->get('automations/{id}/runs', 'AutomationController@runs')->where('id', '[0-9]+');
             // temporary raises of the API rate limit (ISS00442)
             $router->get('api_rate_raises', 'ApiRateRaiseController@index');
             $router->post('api_rate_raises', 'ApiRateRaiseController@store');
             $router->post('api_rate_raises/{id}/delete', 'ApiRateRaiseController@delete');
+            $router->post('api_rate_raises/fixed', 'ApiRateRaiseController@storeFixed');
+            $router->post('api_rate_raises/fixed/{type}/{id}/delete', 'ApiRateRaiseController@deleteFixed')->where(['type' => 'user|client', 'id' => '[A-Za-z0-9-]+']);
             // the data sync (ISS00113)
             $router->get('guests', 'GuestController@index');
             // the periodic review of the permissions (ISS00151, stage 2)
             $router->get('access_reviews', 'AccessReviewController@index');
+            // the page of the contracts (ContractApp)
+            $router->get('contracts', 'ContractAppController@index');
+            // the page of the sales outlook (SalesApp)
+            $router->get('sales_board', 'SalesAppController@index');
+            // the page of the assets (AssetApp)
+            $router->get('asset_board', 'AssetAppController@index');
+            // the page of the people (HrApp)
+            $router->get('hr_board', 'HrAppController@index');
+            // the page of the expenses (ExpenseApp)
+            $router->get('expense_board', 'ExpenseAppController@index');
+            // the page of general affairs (GeneralApp)
+            $router->get('general_board', 'GeneralAppController@index');
             $router->post('access_reviews/start', 'AccessReviewController@start');
             $router->post('access_reviews/settings', 'AccessReviewController@settings');
             $router->get('access_reviews/{id}', 'AccessReviewController@review');
+            $router->get('access_reviews/{id}/export', 'AccessReviewController@export');
             $router->post('access_reviews/{id}/decide', 'AccessReviewController@decide');
             $router->post('access_reviews/{id}/close', 'AccessReviewController@close');
             $router->post('access_reviews/{id}/items/{item}/suspend', 'AccessReviewController@suspend');
@@ -432,6 +471,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('appearance', 'AppearanceController@index');
             $router->post('appearance/theme', 'AppearanceController@theme');
             $router->post('appearance/design', 'AppearanceController@design');
+            $router->post('appearance/settings', 'AppearanceController@settings');
             $router->get('appearance/child/{name}', 'AppearanceController@child')->where('name', '[A-Za-z0-9_-]+');
             $router->get('maintenance', 'MaintenanceController@index');
             $router->post('maintenance', 'MaintenanceController@store');
@@ -446,6 +486,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('feature', 'FeatureController@index');
             $router->post('feature', 'FeatureController@store');
             $router->post('feature/notices_known', 'FeatureController@noticesKnown');
+            // a pack: bring it up to date, or undo its last update
+            $router->post('feature/pack/{key}/update', 'FeatureController@packUpdate');
+            $router->post('feature/pack/{key}/undo', 'FeatureController@packUndo');
             $router->post('feature/bundled/{uuid}/{action}', 'FeatureController@bundled')->where('action', 'install|rollback');
             $router->post('feature/bundled_upload', 'FeatureController@bundledUpload');
             $router->get('studio', 'StudioController@index');
@@ -681,6 +724,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->post("data/{tableKey}/{id}/document_delivery/{issueId}", 'DocumentDeliveryController@send')->where('issueId', '[0-9]+')->middleware('throttle:30,1');
             $router->post("data/{tableKey}/{id}/document_delivery/{issueId}/{deliveryId}/revoke", 'DocumentDeliveryController@revoke')->where(['issueId' => '[0-9]+', 'deliveryId' => '[0-9]+']);
             $router->post("data/{tableKey}/{id}/operationClick", 'CustomValueController@operationClick');
+            // the button of an automation (ISS00165)
+            $router->post("data/{tableKey}/{id}/automation/{flowId}", 'AutomationButtonController@press')->where('flowId', '[0-9]+');
             $router->get("data/{tableKey}/{id}/actionModal", 'CustomValueController@actionModal');
             $router->post("data/{tableKey}/{id}/actionClick", 'CustomValueController@actionClick');
             $router->get("data/{tableKey}/{id}/notifyClick", 'CustomValueController@notifyClick');

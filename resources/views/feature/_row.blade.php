@@ -16,6 +16,11 @@
         @if ($f['description'] !== '')<p class="exm-feature-help exm-feature-desc" data-feature-desc title="{{ $f['description'] }}">{{ $f['description'] }}</p>@endif
         @if (!empty($f['note']))<p class="exm-feature-help">{{ $f['note'] }}</p>@endif
         @if (!empty($f['requires']))<p class="exm-feature-help">{{ exmtrans('feature.requires', ['name' => $f['requires']]) }}</p>@endif
+        {{-- a pack: inside the form of the page, so the buttons post to their own address --}}
+        @if (!empty($f['pack_update']) || !empty($f['pack_undo']))<p>
+            @if (!empty($f['pack_update']))<button type="submit" class="btn btn-xs btn-primary" formaction="{{ admin_url('feature/pack/' . $key . '/update') }}" formmethod="post" formnovalidate onclick="return confirm(this.dataset.confirm);" data-confirm="{{ exmtrans('feature.pack_update_confirm', ['name' => $f['label']]) }}" data-feature-pack-update><i class="fa fa-refresh" aria-hidden="true"></i> {{ exmtrans('feature.pack_update') }}</button>@endif
+            @if (!empty($f['pack_undo']))<button type="submit" class="btn btn-xs btn-default" formaction="{{ admin_url('feature/pack/' . $key . '/undo') }}" formmethod="post" formnovalidate onclick="return confirm(this.dataset.confirm);" data-confirm="{{ exmtrans('feature.pack_undo_confirm', ['name' => $f['label']]) }}" data-feature-pack-undo><i class="fa fa-undo" aria-hidden="true"></i> {{ exmtrans('feature.pack_undo') }}</button>@endif
+        </p>@endif
         @if (!empty($f['action']))<p><a class="btn btn-xs btn-primary" href="{{ $f['action']['url'] }}" data-feature-action>{{ $f['action']['label'] }}</a></p>@endif
         <input type="hidden" name="features[{{ $key }}][present]" value="1">
     </td>

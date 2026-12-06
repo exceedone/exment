@@ -131,6 +131,7 @@ class DefaultForm extends FormBase
                             }
                         )->rowCopy();
                         $this->setRowOrder($hasmany, $custom_form_block);
+                        $this->setMaxRows($hasmany, $custom_form_block);
                     }
                 }
                 // n:n
@@ -246,6 +247,7 @@ EOT;
             }
         )->setTableWidth(12, 0)->rowCopy();
         $this->setRowOrder($hasmany, $customFormBlock);
+        $this->setMaxRows($hasmany, $customFormBlock);
 
         // the lines typed like a spreadsheet (the option of the child table; grid-input.js)
         $targetTable = $customFormBlock->target_table_cache;
@@ -276,6 +278,20 @@ EOT;
             return;
         }
         $hasmany->rowUpDown('value.' . $sortColumn->column_name, 1, true);
+    }
+
+    /**
+     * One row at most in the block of a relation of one child per parent (ISS02875).
+     *
+     * @param \Exceedone\Exment\Form\Field\HasMany|\Exceedone\Exment\Form\Field\HasManyTable $hasmany
+     * @param CustomFormBlock $customFormBlock
+     */
+    protected function setMaxRows($hasmany, $customFormBlock): void
+    {
+        list($relation) = $customFormBlock->getRelationInfo($this->custom_table);
+        if (\Exceedone\Exment\Services\Relation\OneChild::enabled($relation)) {
+            $hasmany->maxRows(1);
+        }
     }
 
     /**
@@ -637,6 +653,9 @@ EOT;
                     return true;
                 });
 
+                // one child per parent: one row at most (ISS02875)
+                $message = $message->merge(\Exceedone\Exment\Services\Relation\OneChild::rowsErrors($custom_relation, $relationValues, $relation_name));
+
                 // loop input's value
                 foreach ($relationValues as $relationK => $relationV) {
                     // get the relation again for every row: findOrNew() adds "where id = ?" to the
@@ -652,6 +671,9 @@ EOT;
                         'uniqueCheckSiblings' => array_values($uniqueCheckSiblings),
                         'uniqueCheckIgnoreIds' => $ignoreIds,
                         'calledType' => ValidateCalledType::FORM,
+                        // the rows of the parent's form are counted instead (OneChild::rowsErrors): a child
+                        // removed and another added in one save is one child
+                        'skipOneChild' => true,
                     ]))) {
                         $message = $message->merge($validateResult);
                     }

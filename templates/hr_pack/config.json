@@ -1,5 +1,6 @@
 {
     "template_name": "hr_pack",
+    "version": "7.4.0",
     "template_view_name": "人事・総務パック",
     "description": "社員名簿・入退社の手続き（やることの明細）と、人事・総務と社員の役割グループ、「人事・総務」のメニューのセットです。",
     "custom_tables": [
@@ -194,6 +195,58 @@
                     "options": {
                         "required": "0",
                         "index_enabled": "0",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "contract_end",
+                    "column_view_name": "契約の期限",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "11",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "qualification",
+                    "column_view_name": "資格",
+                    "column_type": "text",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "12",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "string_length": "128",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "qualification_expiry",
+                    "column_view_name": "資格の期限",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "13",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
                         "freeword_search": "0",
                         "select_import_table_name": null,
                         "select_import_column_name": null,
@@ -835,16 +888,8 @@
             "role_group_name": "hr_member_group",
             "role_group_view_name": "社員",
             "role_group_order": "0",
-            "description": "社員名簿を見る人。",
-            "role_group_permissions": [
-                {
-                    "role_group_permission_type": "1",
-                    "permissions": [
-                        "custom_value_view_all"
-                    ],
-                    "role_group_target_name": "hr_employee"
-                }
-            ]
+            "description": "社員。社員名簿は、人事のアプリ（Exment Plugin HR）の名簿で、名前・所属・役職・内線・勤務地だけを見ます。名簿のテーブルそのものは見ません。",
+            "role_group_permissions": []
         }
     ],
     "thumbnail": "thumbnail.png",
