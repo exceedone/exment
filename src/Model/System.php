@@ -27,6 +27,8 @@ use Cache;
  * @method static string|void ui_design($arg = null)
  * @method static boolean|void api_available($arg = null)
  * @method static int|null|void api_max_rate_limit($arg = null)
+ * @method static int|null|void login_max_attempts($arg = null)
+ * @method static int|null|void login_decay_minutes($arg = null)
  * @method static int|null|void api_site_rate_limit($arg = null)
  * @method static int|null|void api_write_rate_limit($arg = null)
  * @method static mixed api_rate_fixed($arg = null)

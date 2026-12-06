@@ -1887,6 +1887,9 @@ return [
         'organization_tree' => 'Árbol de organizaciones',
     ],
     'login' => [
+        'throttle_header' => 'Límite de inicios de sesión fallidos',
+        'login_max_attempts' => 'Fallos seguidos',
+        'login_decay_minutes' => 'Minutos del bloqueo',
         'ldap_schema' => 'Esquema',
         'email_or_usercode' => 'Correo electrónico o código de usuario',
         'forget_password' => 'He olvidado mi contraseña',
@@ -1974,6 +1977,8 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'login_test' => 'Prueba de inicio de sesión',
         'login_test_redirect' => 'URL de redirección para pruebas',
         'help' => [
+            'login_max_attempts' => 'Tras tantos fallos seguidos, se bloquean los inicios de sesión de ese nombre de usuario desde esa dirección. De :min a :max (un valor menor cuenta como :min). Vacío: la configuración del servidor (.env). Ahora: :now. También para SSO, la verificación en 2 pasos y los tokens de contraseña de la API.',
+            'login_decay_minutes' => 'Los inicios de sesión bloqueados se rechazan durante estos minutos. De :min a :max. Vacío: la configuración del servidor (.env). Ahora: :now minutos.',
             'login_provider_type' => 'Seleccione el tipo de proveedor de inicio de sesión.',
             'login_provider_name' => 'Introduzca con caracteres alfanuméricos el nombre de Socialite del proveedor de inicio de sesión.',
             'scope' => 'Si desea especificar ámbitos, introdúzcalos separados por comas.',

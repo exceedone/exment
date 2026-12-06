@@ -1887,6 +1887,9 @@ return [
         'organization_tree' => 'Cây tổ chức',
     ],
     'login' => [
+        'throttle_header' => 'Giới hạn đăng nhập thất bại',
+        'login_max_attempts' => 'Số lần thất bại liên tiếp',
+        'login_decay_minutes' => 'Thời gian chặn (phút)',
         'ldap_schema' => 'Lược đồ',
         'email_or_usercode' => 'Email hoặc mã người dùng',
         'forget_password' => 'Tôi quên mật khẩu',
@@ -1974,6 +1977,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'login_test' => 'Kiểm tra đăng nhập',
         'login_test_redirect' => 'URL chuyển hướng để kiểm tra',
         'help' => [
+            'login_max_attempts' => 'Sau số lần thất bại liên tiếp này, đăng nhập của tên người dùng đó từ địa chỉ đó bị chặn. Từ :min đến :max (giá trị nhỏ hơn được tính là :min). Để trống: theo cài đặt của server (.env). Hiện tại: :now. Cũng dùng cho SSO, xác thực 2 bước và token mật khẩu của API.',
+            'login_decay_minutes' => 'Đăng nhập bị chặn sẽ bị từ chối trong số phút này. Từ :min đến :max. Để trống: theo cài đặt của server (.env). Hiện tại: :now phút.',
             'login_provider_type' => 'Vui lòng chọn loại nhà cung cấp đăng nhập.',
             'login_provider_name' => 'Vui lòng nhập tên Socialite của nhà cung cấp đăng nhập bằng chữ và số.',
             'scope' => 'Nếu muốn chỉ định phạm vi (scope), vui lòng nhập, phân cách bằng dấu phẩy.',
