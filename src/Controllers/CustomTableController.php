@@ -294,6 +294,11 @@ class CustomTableController extends AdminControllerBase
                 ->help(exmtrans("custom_table.help.one_record_flg"))
                 ->default("0")
             ;
+            // the lines of this table typed like a spreadsheet, where a form shows them as a table
+            $form->switchbool('grid_input', exmtrans("custom_table.grid_input"))
+                ->help(exmtrans("custom_table.help.grid_input"))
+                ->default("0")
+            ;
             $form->switchbool('attachment_flg', exmtrans("custom_table.attachment_flg"))->help(exmtrans("custom_table.help.attachment_flg"))
                 ->default("1")
             ;

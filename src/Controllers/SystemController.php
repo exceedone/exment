@@ -498,6 +498,12 @@ class SystemController extends AdminControllerBase
         }
         $form->display('version_compare', exmtrans('system.version_compare_label'))
             ->default($message);
+        // a new version waits some days after its release before it is told (ISS02936)
+        $waitDays = \Exment::updateNoticeDays();
+        if ($waitDays > 0) {
+            $form->display('version_wait_days', exmtrans('system.update_notice_days'))
+                ->default(exmtrans('system.update_notice_days_now', ['days' => $waitDays]));
+        }
 
         if ($updateButton) {
             // a version that "composer update" cannot reach: the steps of the manual for it
