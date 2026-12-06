@@ -383,6 +383,19 @@ class McpBuildTest extends FeatureTestBase
         $this->assertTrue($menus()->exists());
         $this->post(admin_url('feature/mcp/undo'))->assertRedirect(admin_url('feature'));
         $this->assertFalse($menus()->exists());
+        // a view made by MCP (outside of the order above: the last now) goes, the other views stay
+        \Auth::forgetGuards();
+        $view = ['table' => static::TABLE, 'name' => 'Made by MCP', 'columns' => ['item']];
+        $viewPlan = $this->data($this->tool($key, 'plan_view', $view));
+        $this->data($this->tool($key, 'create_view', $view + ['confirmation' => $viewPlan['confirmation']]));
+        \Auth::forgetGuards();
+        \Auth::shouldUse('admin');
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
+        $views = fn () => \Exceedone\Exment\Model\CustomView::query()->where('custom_table_id', CustomTable::getEloquent(static::TABLE)->id);
+        $before = $views()->count();
+        $this->post(admin_url('feature/mcp/undo'))->assertRedirect(admin_url('feature'));
+        $this->assertFalse($views()->where('view_view_name', 'Made by MCP')->exists());
+        $this->assertSame($before - 1, $views()->count(), 'only the view MCP made');
         // 3. the table: it has a row, so it stays
         $this->post(admin_url('feature/mcp/undo'))->assertRedirect(admin_url('feature'));
         System::clearCache();

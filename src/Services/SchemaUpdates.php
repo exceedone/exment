@@ -125,12 +125,12 @@ class SchemaUpdates
     /**
      * Keep what an update made for its owner (only when it made something).
      *
-     * @param array{from?: ?string, to?: ?string, tables?: string[], columns?: string[], menus?: string[], notifies?: string[]} $made
+     * @param array{from?: ?string, to?: ?string, tables?: string[], columns?: string[], menus?: string[], notifies?: string[], views?: string[]} $made the views by suuid
      */
     public static function record(string $owner, array $made): void
     {
-        $made += ['from' => null, 'to' => null, 'tables' => [], 'columns' => [], 'menus' => [], 'notifies' => []];
-        if (count($made['tables']) + count($made['columns']) + count($made['menus']) + count($made['notifies']) === 0) {
+        $made += ['from' => null, 'to' => null, 'tables' => [], 'columns' => [], 'menus' => [], 'notifies' => [], 'views' => []];
+        if (count($made['tables']) + count($made['columns']) + count($made['menus']) + count($made['notifies']) + count($made['views']) === 0) {
             return;
         }
         $settings = Features::settings();
@@ -242,6 +242,13 @@ class SchemaUpdates
             $table->delete();
             $out['removed'][] = strval($tableName);
             $declined[] = strval($tableName);
+        }
+        // views hold no data: they go (a view of a table removed above went with it)
+        if (count((array) ($last['views'] ?? [])) > 0) {
+            \Exceedone\Exment\Model\CustomView::query()->whereIn('suuid', (array) $last['views'])->get()->each(function ($view) use (&$out) {
+                $out['removed'][] = strval($view->view_view_name);
+                $view->delete();
+            });
         }
         foreach ((array) ($last['menus'] ?? []) as $menu) {
             [$type, $name] = array_pad(explode(':', strval($menu), 2), 2, '');
