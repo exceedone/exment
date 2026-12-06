@@ -244,7 +244,7 @@ class FeaturePacks
         $updates = is_array($updates) ? $updates : [];
         $list = is_array($updates[$key] ?? null) ? $updates[$key] : [];
         $list[] = $made + ['at' => now()->toDateTimeString()];
-        $updates[$key] = array_slice($list, -static::UPDATES_KEPT);
+        $updates[$key] = array_slice($list, max(0, count($list) - static::UPDATES_KEPT));
         $settings[static::UPDATES] = $updates;
         System::features($settings);
         System::clearCache();
@@ -254,6 +254,8 @@ class FeaturePacks
      * The last update of a pack that can be undone, or null.
      *
      * @return array<string, mixed>|null
+     *
+     * @phpstan-impure
      */
     public static function lastUpdate(string $key): ?array
     {
@@ -268,6 +270,8 @@ class FeaturePacks
      * make them again by itself; an update asked for in Feature management does.
      *
      * @return string[]
+     *
+     * @phpstan-impure
      */
     public static function declined(string $key): array
     {
