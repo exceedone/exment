@@ -1,0 +1,170 @@
+{
+    "template_view_name": "总务包",
+    "description": "会议室・车辆・备品及其预约，许可证・保险・政府申报的期限，总务和员工的角色组，以及“总务”菜单。",
+    "custom_tables": [
+        {
+            "table_name": "general_resource",
+            "table_view_name": "设施・备品",
+            "description": "可以预约的会议室・公司车辆・备品。",
+            "custom_columns": [
+                {
+                    "column_name": "resource_name",
+                    "column_view_name": "名称"
+                },
+                {
+                    "column_name": "resource_type",
+                    "column_view_name": "类型",
+                    "options": {
+                        "select_item_valtext": "room,会议室\nvehicle,公司车辆\nequipment,备品\nother,其他"
+                    }
+                },
+                {
+                    "column_name": "location",
+                    "column_view_name": "位置"
+                },
+                {
+                    "column_name": "capacity",
+                    "column_view_name": "容纳・数量"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "可预约"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "备注"
+                }
+            ]
+        },
+        {
+            "table_name": "general_booking",
+            "table_view_name": "预约",
+            "description": "设施・备品的预约。",
+            "custom_columns": [
+                {
+                    "column_name": "resource",
+                    "column_view_name": "设施・备品"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "事由"
+                },
+                {
+                    "column_name": "start_at",
+                    "column_view_name": "开始"
+                },
+                {
+                    "column_name": "end_at",
+                    "column_view_name": "结束"
+                },
+                {
+                    "column_name": "booked_by",
+                    "column_view_name": "预约人"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "备注"
+                }
+            ]
+        },
+        {
+            "table_name": "general_filing",
+            "table_view_name": "申报・更新",
+            "description": "许可证更新・保险更新・政府申报・检查等有期限的总务工作。",
+            "custom_columns": [
+                {
+                    "column_name": "filing_name",
+                    "column_view_name": "标题"
+                },
+                {
+                    "column_name": "filing_type",
+                    "column_view_name": "类型",
+                    "options": {
+                        "select_item_valtext": "license,许可证更新\ninsurance,保险更新\ngovernment,政府申报\ninspection,检查\ncontract,合同更新\nother,其他"
+                    }
+                },
+                {
+                    "column_name": "authority",
+                    "column_view_name": "提交对象"
+                },
+                {
+                    "column_name": "due_date",
+                    "column_view_name": "期限"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "状态",
+                    "options": {
+                        "select_item_valtext": "todo,未开始\ndoing,准备中\ndone,已提交・完成"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "负责人"
+                },
+                {
+                    "column_name": "attachments",
+                    "column_view_name": "文件"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "备注"
+                }
+            ]
+        }
+    ],
+    "admin_menu": [
+        {
+            "title": "总务",
+            "menu_type": "parent_node",
+            "menu_name": "general"
+        },
+        {
+            "title": "设施・备品",
+            "menu_type": "table",
+            "menu_name": "general_resource"
+        },
+        {
+            "title": "预约",
+            "menu_type": "table",
+            "menu_name": "general_booking"
+        },
+        {
+            "title": "申报・更新",
+            "menu_type": "table",
+            "menu_name": "general_filing"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "general_admin_group",
+            "role_group_view_name": "总务",
+            "description": "查看、创建和修改设施・备品、预约、申报・更新的人。"
+        },
+        {
+            "role_group_name": "general_member_group",
+            "role_group_view_name": "员工",
+            "description": "员工。查看设施・备品和所有预约，创建预约并修改自己的预约。不查看申报・更新。"
+        }
+    ],
+    "notifies": [
+        {
+            "suuid": "fd6cc083f35272ac1763",
+            "notify_view_name": "申报・更新期限临近（30 天前）"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "079e7214af5050caf222",
+            "view_view_name": "列表"
+        },
+        {
+            "suuid": "3bd0b1c1f6a0deb4f757",
+            "view_view_name": "列表"
+        },
+        {
+            "suuid": "8d2b3b7a7eeebc39a8b9",
+            "view_view_name": "列表"
+        }
+    ]
+}

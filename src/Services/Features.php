@@ -59,6 +59,8 @@ class Features
     public const CHATWORK_NOTIFY = 'chatwork_notify';
     public const MAIL_OAUTH = 'mail_oauth';
     public const SALES = 'sales';
+    /** The general affairs pack: rooms and equipment with their bookings, the filings and renewals. */
+    public const GENERAL_AFFAIRS = 'general_affairs';
     /** The site design: the settings and the screens of every day apart, themes (ISS03011). */
     public const SITE_THEME = 'site_theme';
 
@@ -453,6 +455,16 @@ class Features
             'label' => 'exment::exment.feature.features.sales',
             'description' => 'exment::exment.feature.features.sales_help',
             'pack' => 'sales_pack',
+            'who' => false,
+        ]);
+        // general affairs: a feature that installs a set of tables (Services\FeaturePacks), as sales.
+        // Off until it is turned on; turning it on adds the tables, views, menu, notify and role
+        // groups of templates/general_pack. Who may use them is the role groups "General affairs"
+        // and "Staff" (the permissions of the tables), not this page.
+        $core[static::GENERAL_AFFAIRS] = static::definition([
+            'label' => 'exment::exment.feature.features.general_affairs',
+            'description' => 'exment::exment.feature.features.general_affairs_help',
+            'pack' => 'general_pack',
             'who' => false,
         ]);
         // the invoices made every month from the schedules of the sales pack (ISS02990, S6): off
