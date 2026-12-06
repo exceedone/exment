@@ -8207,6 +8207,13 @@ ${document_summary}
         ],
     ],
     'general_app' => [
+        'inspections_header' => '점검 일정(:days 일 이내 및 지난 것)',
+        'all_inspections' => '모든 점검 일정',
+        'next_date' => '다음 점검일',
+        'inspection' => '점검',
+        'target' => '대상',
+        'cycle' => '주기',
+        'vendor' => '업체',
         'header' => '총무 현황',
         'description' => '예약과 신고의 현재',
         'open' => '총무 현황',
@@ -8234,7 +8241,7 @@ ${document_summary}
         'all_filings' => '모든 신고・갱신',
         'all_bookings' => '모든 예약',
         'none' => '없습니다.',
-        'help' => '신고・갱신은 제출・완료되지 않은 것입니다. 보는 사람이 읽을 수 있는 데이터만 표시합니다(사원은 예약, 총무는 신고・갱신도).',
+        'help' => '신고・갱신은 제출・완료되지 않은 것입니다. 보는 사람이 읽을 수 있는 데이터만 표시합니다(사원은 예약과 자신이 담당인 점검, 총무는 신고・갱신과 모든 점검도).',
     ],
     'expense_app' => [
         'header' => '경비 현황',

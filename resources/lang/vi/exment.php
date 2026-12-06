@@ -8207,6 +8207,13 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         ],
     ],
     'general_app' => [
+        'inspections_header' => 'Lịch kiểm tra (trong :days ngày và đã qua)',
+        'all_inspections' => 'Tất cả lịch kiểm tra',
+        'next_date' => 'Ngày kiểm tra tiếp theo',
+        'inspection' => 'Kiểm tra',
+        'target' => 'Đối tượng',
+        'cycle' => 'Chu kỳ',
+        'vendor' => 'Nhà cung cấp',
         'header' => 'Tổng quan hành chính',
         'description' => 'Đặt chỗ và hồ sơ hiện tại',
         'open' => 'Tổng quan hành chính',
@@ -8234,7 +8241,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'all_filings' => 'Tất cả hồ sơ',
         'all_bookings' => 'Tất cả đặt chỗ',
         'none' => 'Không có.',
-        'help' => 'Hồ sơ là những hồ sơ chưa nộp hoặc chưa xong. Chỉ hiển thị dữ liệu người xem được phép đọc (nhân viên: đặt chỗ; hành chính: cả hồ sơ).',
+        'help' => 'Hồ sơ là những hồ sơ chưa nộp hoặc chưa xong. Chỉ hiển thị dữ liệu người xem được phép đọc (nhân viên: đặt chỗ và lịch kiểm tra mình phụ trách; hành chính: cả hồ sơ và mọi lịch kiểm tra).',
     ],
     'expense_app' => [
         'header' => 'Tổng quan chi phí',

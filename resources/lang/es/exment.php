@@ -8207,6 +8207,13 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         ],
     ],
     'general_app' => [
+        'inspections_header' => 'Inspecciones (en :days días y vencidas)',
+        'all_inspections' => 'Todas las inspecciones',
+        'next_date' => 'Próxima fecha',
+        'inspection' => 'Inspección',
+        'target' => 'Objeto',
+        'cycle' => 'Periodicidad',
+        'vendor' => 'Proveedor',
         'header' => 'Resumen de servicios generales',
         'description' => 'Reservas y trámites ahora',
         'open' => 'Resumen de servicios generales',
@@ -8234,7 +8241,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'all_filings' => 'Todos los trámites',
         'all_bookings' => 'Todas las reservas',
         'none' => 'Ninguno.',
-        'help' => 'Los trámites son los no presentados o terminados. Solo se muestran los datos que el usuario puede leer (el personal las reservas, servicios generales también los trámites).',
+        'help' => 'Los trámites son los no presentados o terminados. Solo se muestran los datos que el usuario puede leer (el personal las reservas y sus inspecciones, servicios generales también los trámites y todas las inspecciones).',
     ],
     'expense_app' => [
         'header' => 'Resumen de gastos',

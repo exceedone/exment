@@ -111,6 +111,48 @@
                     "column_view_name": "备注"
                 }
             ]
+        },
+        {
+            "table_name": "general_inspection",
+            "table_view_name": "点检计划",
+            "description": "设施・设备・车辆等的检查和更新计划。会提醒负责人下次检查日。员工只看到自己负责的计划。",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "标题"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "对象（设施·设备）"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "负责人"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "周期",
+                    "options": {
+                        "select_item_valtext": "monthly,每月\nquarterly,每 3 个月\nhalf,每半年\nyearly,每年\nonce,仅一次"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "下次点检日"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "上次点检日"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "业者"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "备注"
+                }
+            ]
         }
     ],
     "admin_menu": [
@@ -133,6 +175,11 @@
             "title": "申报・更新",
             "menu_type": "table",
             "menu_name": "general_filing"
+        },
+        {
+            "title": "点检计划",
+            "menu_type": "table",
+            "menu_name": "general_inspection"
         }
     ],
     "roles": [
@@ -151,6 +198,10 @@
         {
             "suuid": "fd6cc083f35272ac1763",
             "notify_view_name": "申报・更新期限临近（30 天前）"
+        },
+        {
+            "suuid": "5b83b51c4d91f144c89d",
+            "notify_view_name": "点检前 7 天"
         }
     ],
     "custom_views": [
@@ -164,6 +215,10 @@
         },
         {
             "suuid": "8d2b3b7a7eeebc39a8b9",
+            "view_view_name": "列表"
+        },
+        {
+            "suuid": "11b2f103e35f9ecd3c2b",
             "view_view_name": "列表"
         }
     ]

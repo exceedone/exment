@@ -8,8 +8,8 @@ use Exceedone\Exment\Model\CustomValue;
 
 /**
  * The page of general affairs (the general affairs pack made an application): the bookings of
- * today and of the next days, the rooms and equipment in use now, and the filings and renewals
- * not done whose due date comes soon or has passed. Read from the tables of the pack, as the
+ * today and of the next days, the rooms and equipment in use now, the filings and renewals not
+ * done whose due date comes soon or has passed, and the inspections coming soon or past. Read from the tables of the pack, as the
  * person who looks may read them (the staff see the bookings, not the filings). Off until it is
  * turned on in Feature management.
  */
@@ -20,6 +20,7 @@ class GeneralApp
     public const RESOURCE = 'general_resource';
     public const BOOKING = 'general_booking';
     public const FILING = 'general_filing';
+    public const INSPECTION = 'general_inspection';
 
     /** The days of bookings shown after today, and the days looked ahead for the filings. */
     public const BOOKING_DAYS = 7;
@@ -50,7 +51,7 @@ class GeneralApp
     {
         $now = ($now ?? Carbon::now())->copy();
         $today = $now->copy()->startOfDay();
-        $out = ['bookings' => null, 'filings' => null];
+        $out = ['bookings' => null, 'filings' => null, 'inspections' => null];
 
         $bookings = static::table(static::BOOKING);
         if (isset($bookings)) {
@@ -123,6 +124,34 @@ class GeneralApp
                 'soon' => count(array_filter($rows, fn ($r) => !$r['late'] && $r['days'] <= 30)),
                 'list' => array_slice($rows, 0, static::LIST_MAX),
                 'url' => admin_url('data/' . static::FILING),
+            ];
+        }
+        // the inspections: the next date within the days of the filings, or past (as the viewer may
+        // read them: the staff see the ones they own, shared by the column of the owner)
+        $inspections = static::table(static::INSPECTION);
+        if (isset($inspections)) {
+            $rows = [];
+            foreach ($inspections->getValueModel()->query()->get() as $inspection) {
+                /** @var CustomValue $inspection */
+                $next = static::time($inspection->getValue('next_date'));
+                if (!isset($next) || $next->startOfDay()->greaterThan($today->copy()->addDays(static::FILING_DAYS))) {
+                    continue;
+                }
+                $rows[] = [
+                    'id' => intval($inspection->id), 'url' => $inspection->getUrl(), 'date' => $next,
+                    'late' => $next->lessThan($today),
+                    'title' => strval($inspection->getValue('title')),
+                    'target' => strval($inspection->getValue('target')),
+                    'cycle' => strval($inspection->getValue('cycle', true)),
+                    'owner' => strval($inspection->getValue('owner', true)),
+                    'vendor' => strval($inspection->getValue('vendor')),
+                ];
+            }
+            usort($rows, fn ($a, $b) => [$a['date'], $a['id']] <=> [$b['date'], $b['id']]);
+            $out['inspections'] = [
+                'late' => count(array_filter($rows, fn ($r) => $r['late'])),
+                'list' => array_slice($rows, 0, static::LIST_MAX),
+                'url' => admin_url('data/' . static::INSPECTION),
             ];
         }
         return $out;
