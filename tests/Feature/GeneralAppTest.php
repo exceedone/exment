@@ -144,12 +144,15 @@ class GeneralAppTest extends FeatureTestBase
     public function testTheStaffSeeTheBookingsNotTheFilings(): void
     {
         Carbon::setTestNow(Carbon::parse('2027-06-15 10:00'));
-        $ids = $this->data();
+        // in the group first: a row is shared with its owner only when the owner may use the table
         $member = new RoleGroupUserOrganization();
         $member->role_group_id = RoleGroup::query()->where('role_group_name', 'general_member_group')->value('id');
         $member->role_group_user_org_type = 'user';
         $member->role_group_target_id = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2)->base_user_id;
         $member->save();
+        System::clearCache();
+        System::clearRequestSession();
+        $ids = $this->data();
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
 
         $summary = GeneralApp::summary();
