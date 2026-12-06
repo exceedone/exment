@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "版本精简"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "性能调优"
         },
@@ -612,6 +617,21 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "访客"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "未使用的账户"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "权限审查"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "日志管理"
         },
@@ -622,6 +642,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "automations",
+            "title": "业务自动化"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "insights",
             "title": "洞察"
         },
@@ -629,6 +654,11 @@
             "menu_type": "system",
             "menu_name": "maintenance",
             "title": "维护模式"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "外观"
         }
     ]
 }

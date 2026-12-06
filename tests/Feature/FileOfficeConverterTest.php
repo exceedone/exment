@@ -159,9 +159,12 @@ class FileOfficeConverterTest extends FeatureTestBase
         $ajax = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'];
         // the page waits for it, and asks
         $this->get($base, ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertSee('data-fs-preview-wait="' . $base . '/rendition"', false);
-        // the first ask converts
+        // the first ask converts; the time limit of the process is put back after it (the
+        // command line has none: one conversion must not leave its limit on a queue worker)
+        $limitBefore = ini_get('max_execution_time');
         $this->post($base . '/rendition', [], $ajax)->assertOk()->assertJson(['status' => 'done', 'pdf_url' => $base . '/content?rendition=pdf']);
         Http::assertSentCount(1);
+        $this->assertSame($limitBefore, ini_get('max_execution_time'));
         $this->assertSame(FileNodeVersion::RENDITION_DONE, $version->refresh()->rendition_status);
         // asked again: kept, not sent again
         $this->post($base . '/rendition', [], $ajax)->assertOk()->assertJson(['status' => 'done']);

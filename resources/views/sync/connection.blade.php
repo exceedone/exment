@@ -32,6 +32,20 @@
                     </div>
                 </div>
             @endforeach
+            @if($connector instanceof \Exceedone\Exment\Services\Sync\SyncOAuth)
+                <div class="form-group" id="sync-oauth">
+                    <label class="col-sm-2 control-label">{{ exmtrans('sync.oauth.title') }}</label>
+                    <div class="col-sm-8">
+                        <p class="form-control-static">{{ exmtrans('sync.oauth.callback') }} <code id="sync-oauth-callback">{{ \Exceedone\Exment\Controllers\SyncController::oauthCallbackUrl($connector->key()) }}</code></p>
+                        <p class="help-block">{{ exmtrans('sync.oauth.callback_help') }}</p>
+                        @if($connection->exists)
+                            <p class="form-control-static">{{ $connection->setting('oauth_connected_at') ? exmtrans('sync.oauth.connected_at', ['at' => $connection->setting('oauth_connected_at'), 'scopes' => $connection->setting('oauth_scopes')]) : exmtrans('sync.oauth.not_connected') }}</p>
+                        @else
+                            <p class="help-block">{{ exmtrans('sync.oauth.save_first') }}</p>
+                        @endif
+                    </div>
+                </div>
+            @endif
             <div class="form-group">
                 <label class="col-sm-2 control-label">{{ exmtrans('sync.enabled') }}</label>
                 <div class="col-sm-8"><label class="checkbox-inline"><input type="checkbox" name="enabled" value="1" @if($connection->enabled) checked @endif> {{ exmtrans('sync.enabled_help') }}</label></div>
@@ -42,4 +56,15 @@
             <button type="submit" class="btn btn-primary pull-right">{{ trans('admin.save') }}</button>
         </div>
     </form>
+    @if($connector instanceof \Exceedone\Exment\Services\Sync\SyncOAuth && $connection->exists)
+        {{-- a form of its own (POST: a link from another site does not start it): the scopes chosen go with the person to the service --}}
+        <form method="post" action="{{ admin_urls('sync', 'connections', $connection->id, 'oauth') }}" class="box-footer" id="sync-oauth-start">
+            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+            @php($scopes = $connector->oauthScopes($connection))
+            @foreach($scopes as $scope => $label)
+                <label class="checkbox-inline"><input type="checkbox" name="scopes[]" value="{{ $scope }}" @if($loop->first || in_array($scope, explode(' ', strval($connection->setting('oauth_scopes'))), true)) checked @endif> {{ $label }}</label>
+            @endforeach
+            <button type="submit" class="btn btn-primary pull-right"><i class="fa fa-plug"></i> {{ $connection->setting('oauth_connected_at') ? exmtrans('sync.oauth.reconnect') : exmtrans('sync.oauth.connect') }}</button>
+        </form>
+    @endif
 </div>

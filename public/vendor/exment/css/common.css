@@ -4363,3 +4363,6 @@ label.checkboxone-label:has(input[readonly][type=checkbox]) {
   outline: 2px solid #1d4ed8 !important;
   outline-offset: 2px;
 }
+
+/* the emoji of a table in place of its icon in the left menu (ISS00357) */
+.sidebar-menu .exm-menu-emoji { display: inline-block; width: 20px; text-align: center; font-style: normal; line-height: 1; }

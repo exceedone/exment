@@ -39,6 +39,12 @@ class BackupRun extends Model
 {
     public const TABLE = 'backup_runs';
 
+    /**
+     * A restore after which some values may not be read (a secret not on this server, another
+     * APP_KEY): in the status file only (the end screen, whatever its language), not a column.
+     */
+    public bool $keyWarning = false;
+
     public const KIND_BACKUP = 'backup';
     public const KIND_RESTORE = 'restore';
 
@@ -226,6 +232,7 @@ class BackupRun extends Model
             'warnings' => $this->warnings,
             'errors' => $this->errors,
             'message' => $this->message,
+            'key_warning' => $this->keyWarning,
         ];
     }
 }

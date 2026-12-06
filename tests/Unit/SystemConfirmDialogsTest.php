@@ -48,5 +48,8 @@ class SystemConfirmDialogsTest extends UnitTestBase
         $this->assertStringContainsString('form.requestSubmit(submitter)', $js);
         // the browser's own question when SweetAlert is not there
         $this->assertStringContainsString('window.confirm(text)', $js);
+        // the cancel button in the language of the user, given by every page (not "Cancel" always)
+        $this->assertStringContainsString('window.exmentCancelLabel', $js);
+        $this->assertStringContainsString("'exmentCancelLabel' => strval(\$cancel)", $this->read('src/Middleware/Bootstrap.php'));
     }
 }

@@ -1,17 +1,17 @@
 @if(Admin::user()->visible($item))
     @if(!isset($item['children']))
-        <li>
+        <li data-menu-id="{{ $item['id'] ?? '' }}">
             @if(admin_is_valid_url($item['uri']))
                 <a href="{{ $item['uri'] }}" target="_blank">
             @else
                  <a href="{{ admin_url($item['uri']) }}">
             @endif
-                <i class="fa {{$item['icon']}}"></i>
+                @php($exmEmoji = \Exceedone\Exment\Services\TableEmoji::ofMenuItem($item)) @if(isset($exmEmoji))<span class="exm-menu-emoji" aria-hidden="true">{{ $exmEmoji }}</span>@else<i class="fa {{$item['icon']}}"></i>@endif
                 <span>{{$item['title']}}</span>
             </a>
         </li>
     @else
-        <li class="treeview">
+        <li class="treeview" data-menu-id="{{ $item['id'] ?? '' }}">
             <a href="#">
                 <i class="fa {{$item['icon']}}"></i>
                 <span>{{$item['title']}}</span>
