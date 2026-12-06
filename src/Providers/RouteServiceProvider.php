@@ -486,6 +486,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('feature', 'FeatureController@index');
             $router->post('feature', 'FeatureController@store');
             $router->post('feature/notices_known', 'FeatureController@noticesKnown');
+            // the design document of the site (SiteSpec)
+            $router->get('site_spec', 'SiteSpecController@index');
+            $router->post('site_spec/download', 'SiteSpecController@download');
             // a pack: bring it up to date, or undo its last update
             $router->post('feature/pack/{key}/update', 'FeatureController@packUpdate');
             $router->post('feature/pack/{key}/undo', 'FeatureController@packUndo');
