@@ -282,11 +282,12 @@ class FeaturePacks
     protected static function missingColumns(array $json, bool $targetsThere = false): array
     {
         $missing = [];
-        // the tables of the site, read once (a pack has many columns that select a table)
-        $siteTables = CustomTable::query()->pluck('table_name')->map(fn ($n) => strval($n))->all();
+        // the tables of the site, read once: their ids by name (a pack has many tables, and many
+        // columns that select a table)
+        $siteTables = CustomTable::query()->pluck('id', 'table_name')->all();
         foreach ((array) array_get($json, 'custom_tables', []) as $table) {
             $name = is_array($table) ? strval(array_get($table, 'table_name')) : '';
-            $tableId = $name === '' ? null : CustomTable::query()->where('table_name', $name)->value('id');
+            $tableId = $name === '' ? null : ($siteTables[$name] ?? null);
             if (!isset($tableId)) {
                 continue;
             }
@@ -296,7 +297,7 @@ class FeaturePacks
                 // a column that selects a table the site does not have yet (a table a newer version
                 // added): made later, after that table (addNewTables, then this again)
                 $target = is_array($column) ? array_get($column, 'options.select_target_table_name') : null;
-                if ($targetsThere && is_string($target) && $target !== '' && !in_array($target, $siteTables, true)) {
+                if ($targetsThere && is_string($target) && $target !== '' && !isset($siteTables[$target])) {
                     continue;
                 }
                 if ($columnName !== '' && !in_array($columnName, $there, true)) {
