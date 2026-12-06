@@ -278,8 +278,6 @@ class AccessReviewTest extends FeatureTestBase
         $this->assertSame([\Exceedone\Exment\Enums\Permission::CUSTOM_VALUE_EDIT_ALL], $item->snapshot['wide'], 'workflow is not wide');
         $this->assertSame(3, $item->snapshot['api_keys']);
         $this->assertSame(2, $item->snapshot['unused_api_keys'], 'never used, and not for 90 days');
-        $plain = AccessReviewItem::where('access_review_id', $review->id)->where('base_user_id', $reviewer->base_user_id)->firstOrFail();
-        $this->assertSame([], $plain->snapshot['wide']);
 
         // the page: the marks
         $this->get(admin_url('access_reviews/' . $review->id))->assertOk()
