@@ -1,5 +1,6 @@
 {
     "template_name": "request_pack",
+    "version": "7.4.0",
     "template_view_name": "申請パック",
     "description": "稟議・経費精算・出張申請・支払い申請・休暇申請と、申請 → 承認・差し戻しのワークフロー、申請者・承認者の役割グループ、「申請・承認」のメニューのセットです。",
     "custom_tables": [

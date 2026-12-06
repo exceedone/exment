@@ -1,5 +1,6 @@
 {
     "template_name": "asset_pack",
+    "version": "7.4.0",
     "template_view_name": "資産パック",
     "description": "資産（QR コード）・資産の申請（購入・移転・廃棄の承認）・棚卸（明細）・貸出と、資産管理者・利用者の役割グループ、「資産管理」のメニューのセットです。",
     "custom_tables": [

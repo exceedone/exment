@@ -73,6 +73,12 @@ class PackFeatureRowsTest extends FeatureTestBase
         CustomColumn::query()->where('custom_table_id', $table->id)->where('column_name', 'qualification')->get()->each(fn ($column) => $column->delete());
         System::clearCache();
         $this->assertTrue(FeaturePacks::outdated(Features::HR), 'Feature management tells the pack is not up to date');
+        // what turning it on adds, by the names of the page; the version of the pack
+        $changes = FeaturePacks::pendingChanges(Features::HR);
+        $this->assertSame([], $changes['tables']);
+        $this->assertSame(['資格'], array_values($changes['columns'])[0] ?? null);
+        $this->assertSame('7.4.0', FeaturePacks::version(Features::HR));
+        $this->get(admin_url('feature'))->assertOk()->assertSee(exmtrans('feature.pack_changes_columns', ['table' => array_keys($changes['columns'])[0], 'columns' => '資格']));
         $groups = RoleGroup::query()->where('role_group_name', 'hr_admin_group')->count();
         $menus = Menu::query()->where('menu_name', 'hr')->count();
 
@@ -80,6 +86,8 @@ class PackFeatureRowsTest extends FeatureTestBase
         System::clearCache();
 
         $this->assertNotNull(CustomColumn::getEloquent('qualification', CustomTable::getEloquent('hr_employee')), 'the column is back');
+        $this->assertSame([], FeaturePacks::pendingChanges(Features::HR)['columns']);
+        $this->assertSame('7.4.0', FeaturePacks::installedVersion(Features::HR), 'the version installed is kept');
         $this->assertFalse(FeaturePacks::outdated(Features::HR));
         $this->assertSame($groups, RoleGroup::query()->where('role_group_name', 'hr_admin_group')->count(), 'no role group twice');
         $this->assertSame($menus, Menu::query()->where('menu_name', 'hr')->count(), 'no menu twice');
