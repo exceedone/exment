@@ -4513,10 +4513,18 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'child_custom_table' => 'Bảng con',
         'parent_import_column_id' => 'Cột khóa khi nhập',
         'parent_export_column_id' => 'Cột khóa khi xuất',
+        'one_child' => 'Mỗi cha chỉ 1 con (1:1)',
+        'one_child_empty' => 'Chưa có dữ liệu con.',
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Ngoài màn hình này, Exment còn một cách khác để thiết lập liên kết giữa các bảng.</span><br />Trước khi đăng ký, vui lòng xem kỹ <a href="%s" target="_blank">hướng dẫn sử dụng</a> và lựa chọn phương pháp phù hợp.',
             'parent_import_column_id' => 'Khi nhập dữ liệu, có thể chỉ định cột tùy chỉnh để xác định dữ liệu của bảng cha. Nếu không thiết lập, id sẽ được sử dụng. Để biết chi tiết, vui lòng xem&nbsp;<a href="%s" target="_blank">tại đây<i class="fa fa-external-link"></i></a>&nbsp;.',
             'parent_export_column_id' => 'Khi xuất dữ liệu, có thể chỉ định cột tùy chỉnh để xuất dữ liệu của bảng cha. Nếu không thiết lập, id sẽ được xuất.',
+            'one_child' => 'Mỗi bản ghi cha chỉ có tối đa 1 bản ghi con (quan hệ 1:1). Không thể lưu con thứ hai từ màn hình, API hay nhập dữ liệu. Không bật được khi đã có cha có từ 2 con trở lên.',
+        ],
+        'message' => [
+            'one_child_taken' => 'Bản ghi này của bảng cha «:parent» đã có dữ liệu con (mỗi cha chỉ 1 con).',
+            'one_child_rows' => '«:child» chỉ được tối đa 1 dòng.',
+            'one_child_existing' => 'Có :count bản ghi cha có từ 2 con trở lên nên không bật được «Mỗi cha chỉ 1 con». Hãy để lại mỗi cha 1 con trước.',
         ],
     ],
     'custom_copy' => [

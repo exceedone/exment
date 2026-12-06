@@ -4513,10 +4513,18 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'child_custom_table' => 'Tabla secundaria',
         'parent_import_column_id' => 'Columna clave al importar',
         'parent_export_column_id' => 'Columna clave al exportar',
+        'one_child' => 'Un hijo por padre (1:1)',
+        'one_child_empty' => 'Todavía no hay ningún registro hijo.',
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Además de esta página, existe otro método para configurar la relación entre tablas de Exment.</span><br />Consulte el <a href="%s" target="_blank">manual</a> y elija la opción adecuada antes de registrar.',
             'parent_import_column_id' => 'Al importar datos, puede indicar columnas personalizadas para identificar los datos de la tabla principal. Si no se establece, se usa el id. Consulte&nbsp;<a href="%s" target="_blank">aquí<i class="fa fa-external-link"></i></a>&nbsp;para más detalles.',
             'parent_export_column_id' => 'Al exportar datos, puede indicar una columna personalizada para emitir los datos de la tabla principal. Si no se establece, se emite el id.',
+            'one_child' => 'Cada registro del padre tiene como máximo un registro del hijo (una relación 1:1). Un segundo hijo no se puede guardar, ni desde las pantallas, ni desde la API ni con una importación. No se puede activar mientras un padre tenga dos hijos o más.',
+        ],
+        'message' => [
+            'one_child_taken' => 'Este registro del padre «:parent» ya tiene un hijo (un hijo por padre).',
+            'one_child_rows' => '«:child» admite una fila como máximo.',
+            'one_child_existing' => ':count padres tienen dos hijos o más: no se puede activar «Un hijo por padre». Deje primero un solo hijo en cada uno.',
         ],
     ],
     'custom_copy' => [

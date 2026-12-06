@@ -4525,11 +4525,19 @@ If it was not you, change your password and tell the administrators.",
         'child_custom_table' => 'Child Table',
         'parent_import_column_id' => 'Key column when importing',
         'parent_export_column_id' => 'Key column when exporting',
+        'one_child' => 'One child per parent (1:1)',
+        'one_child_empty' => 'No child record yet.',
 
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> In addition to this page, there is one more method of setting the association between Exment tables.</span><br />Please be sure to check the <a href="%s" target="_blank">manual</a> and make the appropriate selection before registration.',
             'parent_import_column_id' => 'When importing data, you can specify custom columns to refine the data in the parent table. If not set, use id. Please refer to&nbsp;<a href="%s" target="_blank">here<i class="fa fa-external-link"></i></a>&nbsp;for details.',
             'parent_export_column_id' => 'When exporting data, you can specify a custom column to output parent table data. If not set, id is output.',
+            'one_child' => 'Each record of the parent has one record of the child at most (a 1:1 relation). A second child cannot be saved, from the screens, the API or an import. It cannot be turned on while a parent has two children or more.',
+        ],
+        'message' => [
+            'one_child_taken' => 'This record of the parent ":parent" has a child already (one child per parent).',
+            'one_child_rows' => '":child" takes one row at most.',
+            'one_child_existing' => ':count parents have two children or more: "One child per parent" cannot be turned on. Leave one child for each first.',
         ],
     ],
 
