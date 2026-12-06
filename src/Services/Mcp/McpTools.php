@@ -155,6 +155,20 @@ class McpTools
             ], 'required' => ['name', 'type']]],
         ];
         $required = ['table', 'label', 'columns'];
+        $view = [
+            'table' => ['type' => 'string', 'description' => 'The table name (as list_tables gives).'],
+            'name' => ['type' => 'string', 'description' => 'The name of the new view: 1 to 40 characters, not the name of a view of the table.'],
+            'columns' => ['type' => 'array', 'maxItems' => ViewBuilder::MAX_COLUMNS, 'items' => ['type' => 'string'], 'description' => 'The names of the columns shown, in order (get_table gives them).'],
+            'filters' => ['type' => 'array', 'maxItems' => ViewBuilder::MAX_FILTERS, 'description' => 'The rows shown: all the filters at once. eq, ne, like, not_like for text; eq, ne, gt, lt, gte, lte for numbers; in, not_in (a list of choices) for select columns; on, on_or_after, on_or_before (YYYY-MM-DD), today, this_month, this_year for dates; eq (1 or 0) for yes / no; empty, not_empty (no value) for most.', 'items' => ['type' => 'object', 'properties' => [
+                'column' => ['type' => 'string'],
+                'condition' => ['type' => 'string', 'enum' => array_keys(ViewBuilder::CONDITIONS)],
+                'value' => ['description' => 'A text, a number, a date or a list of choices, as the condition needs.'],
+            ], 'required' => ['column', 'condition']]],
+            'sorts' => ['type' => 'array', 'maxItems' => ViewBuilder::MAX_SORTS, 'items' => ['type' => 'object', 'properties' => [
+                'column' => ['type' => 'string'],
+                'direction' => ['type' => 'string', 'enum' => ['asc', 'desc']],
+            ], 'required' => ['column']]],
+        ];
         $who = ' For the system administrators, with a key or token of the scope "' . ApiScope::TABLE_WRITE . '".';
         return [
             [
@@ -179,6 +193,18 @@ class McpTools
                 'name' => 'add_columns',
                 'description' => 'Add the new columns of a plan to its table, after the person said yes to it: the same request as plan_columns, and its confirmation. Each column is added to the default form and the default view. A column that is there is never changed, and nothing is removed.' . $who,
                 'inputSchema' => ['type' => 'object', 'properties' => ['table' => $request['table'], 'columns' => $request['columns'], 'confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_columns gave for this request.']], 'required' => ['table', 'columns', 'confirmation']],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'plan_view',
+                'description' => 'What create_view would make: a new list view for everyone of a table made by people (its columns, filters and sort), checked. Nothing is made. Show the plan to the person and ask before create_view; give create_view the same request and the confirmation of this answer.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $view, 'required' => ['table', 'name', 'columns']],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'create_view',
+                'description' => 'Make the new view of a plan, after the person said yes to it: the same request as plan_view, and its confirmation. A view that is there is never changed, and nothing is removed.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $view + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_view gave for this request.']], 'required' => ['table', 'name', 'columns', 'confirmation']],
                 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
             ],
         ];
@@ -280,6 +306,19 @@ class McpTools
                     }
                     $added = TableBuilder::addColumns($table, $plan, $this->user);
                     return $this->answer(['added' => ['table' => $table->table_name, 'columns' => $added, 'url' => admin_urls('column', $table->table_name)]]);
+                case 'plan_view':
+                    $this->needBuild();
+                    $plan = ViewBuilder::plan($this->table($args), $args);
+                    return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user, 'create_view')]);
+                case 'create_view':
+                    $this->needBuild();
+                    $table = $this->table($args);
+                    $plan = ViewBuilder::plan($table, $args);
+                    if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'create_view'), strval($args['confirmation'] ?? ''))) {
+                        throw new ToolError('The confirmation is not the one of this request: call plan_view with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    $view = ViewBuilder::create($table, $plan, $this->user);
+                    return $this->answer(['made' => ['table' => $table->table_name, 'view' => $view->view_view_name, 'url' => admin_urls('data', $table->table_name) . '?view=' . $view->suuid]]);
             }
         } catch (ToolError $e) {
             return ['content' => [['type' => 'text', 'text' => $e->getMessage()]], 'isError' => true];

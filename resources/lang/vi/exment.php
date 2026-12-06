@@ -5589,7 +5589,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'mcp' => 'Kết nối từ AI (MCP)',
             'mcp_help' => 'AI như Claude tìm và đọc dữ liệu với tư cách là bạn.',
             'mcp_build' => 'Tạo bảng (MCP)',
-            'mcp_build_help' => 'AI tạo bảng mới hoặc thêm cột vào bảng đã có qua MCP: trước tiên đưa ra kế hoạch để người kiểm tra, sau đó làm đúng như kế hoạch. Không thay đổi cột đã có và không xóa gì. Dành cho quản trị viên hệ thống, dùng khóa có phạm vi "Tạo bảng". Những gì được tạo được ghi vào nhật ký thao tác.',
+            'mcp_build_help' => 'AI tạo bảng mới hoặc thêm cột và chế độ xem danh sách vào bảng đã có qua MCP: trước tiên đưa ra kế hoạch để người kiểm tra, sau đó làm đúng như kế hoạch. Không thay đổi cột hay chế độ xem đã có và không xóa gì. Dành cho quản trị viên hệ thống, dùng khóa có phạm vi "Tạo bảng". Những gì được tạo được ghi vào nhật ký thao tác.',
             'api' => 'Kết nối hệ thống khác bằng API',
             'api_help' => 'Hệ thống khác đọc dữ liệu, thêm hoặc cập nhật dữ liệu.',
             'read_only' => 'Chỉ đọc (tự dùng)',

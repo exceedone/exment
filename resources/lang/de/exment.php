@@ -5589,7 +5589,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'mcp' => 'Aus einer KI verbinden (MCP)',
             'mcp_help' => 'Eine KI wie Claude sucht und liest die Daten in Ihrem Namen.',
             'mcp_build' => 'Tabellen anlegen (MCP)',
-            'mcp_build_help' => 'Eine KI legt über MCP neue Tabellen an oder fügt einer vorhandenen Tabelle Spalten hinzu: erst den Plan, von einer Person geprüft, dann wie geplant. Vorhandene Spalten werden nie geändert, und nichts wird entfernt. Für Systemadministratoren mit einem Schlüssel mit dem Bereich „Tabellen anlegen“. Das Angelegte wird im Betriebsprotokoll festgehalten.',
+            'mcp_build_help' => 'Eine KI legt über MCP neue Tabellen an oder fügt einer vorhandenen Tabelle Spalten und Listenansichten hinzu: erst den Plan, von einer Person geprüft, dann wie geplant. Vorhandene Spalten und Ansichten werden nie geändert, und nichts wird entfernt. Für Systemadministratoren mit einem Schlüssel mit dem Bereich „Tabellen anlegen“. Das Angelegte wird im Betriebsprotokoll festgehalten.',
             'api' => 'Ein anderes System per API verbinden',
             'api_help' => 'Ein anderes System liest die Daten und fügt sie hinzu oder aktualisiert sie.',
             'read_only' => 'Nur lesen (für Sie selbst)',
