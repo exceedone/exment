@@ -5982,6 +5982,499 @@
             "table_name": "sales_invoice"
         },
         {
+            "suuid": "7f21ea1f6adab23bfba8",
+            "form_view_name": "フォーム",
+            "default_flg": "1",
+            "options": null,
+            "custom_form_blocks": [
+                {
+                    "form_block_view_name": null,
+                    "form_block_type": "0",
+                    "available": "1",
+                    "options": null,
+                    "form_block_target_table_name": "sales_invoice_schedule",
+                    "custom_form_columns": [
+                        {
+                            "suuid": "7a2b3dfc08944d591946",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "1",
+                            "form_column_target_name": "schedule_name"
+                        },
+                        {
+                            "suuid": "55a187723f93e0d20e43",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "2",
+                            "form_column_target_name": "customer"
+                        },
+                        {
+                            "suuid": "593d4f13ef90a227a35a",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "3",
+                            "form_column_target_name": "contract"
+                        },
+                        {
+                            "suuid": "415522670afd35de9eaa",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "4",
+                            "form_column_target_name": "subject"
+                        },
+                        {
+                            "suuid": "ef51acb8bc0118143fcf",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "5",
+                            "form_column_target_name": "start_date"
+                        },
+                        {
+                            "suuid": "e64fc2fd12494be34c43",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "6",
+                            "form_column_target_name": "end_date"
+                        },
+                        {
+                            "suuid": "1cebc8d563fa3d582638",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "7",
+                            "form_column_target_name": "invoice_day"
+                        },
+                        {
+                            "suuid": "e6047594c6d95892b4f7",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "8",
+                            "form_column_target_name": "interval_months"
+                        },
+                        {
+                            "suuid": "1814dd844cff34196297",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "9",
+                            "form_column_target_name": "due_months"
+                        },
+                        {
+                            "suuid": "d415cfdbfd089609762a",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "10",
+                            "form_column_target_name": "due_day"
+                        },
+                        {
+                            "suuid": "d471622bcfe682a0c081",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "11",
+                            "form_column_target_name": "create_days_before"
+                        },
+                        {
+                            "suuid": "e14ab9d0580df8587a1b",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "12",
+                            "form_column_target_name": "next_date"
+                        },
+                        {
+                            "suuid": "8e5e6c1d7fd84834fb28",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "13",
+                            "form_column_target_name": "active"
+                        },
+                        {
+                            "suuid": "4cfd099fa060aa3e4e45",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "14",
+                            "form_column_target_name": "price_mode"
+                        },
+                        {
+                            "suuid": "4c0274fedd20564e1ce8",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "15",
+                            "form_column_target_name": "note"
+                        },
+                        {
+                            "suuid": "938387d20a5f25f2e38a",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "16",
+                            "form_column_target_name": "last_invoice"
+                        },
+                        {
+                            "suuid": "160e4f958e4359137002",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "17",
+                            "form_column_target_name": "last_created_at"
+                        }
+                    ]
+                },
+                {
+                    "form_block_view_name": "請求書の自動作成の明細",
+                    "form_block_type": "1",
+                    "available": "1",
+                    "options": {
+                        "hasmany_type": "1",
+                        "sort_column": "sort_no"
+                    },
+                    "form_block_target_table_name": "sales_invoice_schedule_detail",
+                    "custom_form_columns": [
+                        {
+                            "suuid": "98087c22d377597df610",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "1",
+                            "form_column_target_name": "line_type"
+                        },
+                        {
+                            "suuid": "7ee4c6420a1c2336a2e8",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "2",
+                            "form_column_target_name": "item"
+                        },
+                        {
+                            "suuid": "4a47944ec0990f79515a",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "item_code",
+                                "changedata_target_table_name": "sales_invoice_schedule_detail",
+                                "changedata_target_column_name": "item",
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "3",
+                            "form_column_target_name": "item_code"
+                        },
+                        {
+                            "suuid": "576b7b27f390407eb819",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "item_name",
+                                "changedata_target_table_name": "sales_invoice_schedule_detail",
+                                "changedata_target_column_name": "item",
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null,
+                                "table_width": "wide"
+                            },
+                            "order": "4",
+                            "form_column_target_name": "item_name"
+                        },
+                        {
+                            "suuid": "52e7c5ff0249be49d0f6",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
+                            },
+                            "order": "5",
+                            "form_column_target_name": "quantity"
+                        },
+                        {
+                            "suuid": "10022c14740b16cd5891",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "unit",
+                                "changedata_target_table_name": "sales_invoice_schedule_detail",
+                                "changedata_target_column_name": "item",
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
+                            },
+                            "order": "6",
+                            "form_column_target_name": "unit"
+                        },
+                        {
+                            "suuid": "4aed0767f69fa8159281",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "unit_price",
+                                "changedata_target_table_name": "sales_invoice_schedule_detail",
+                                "changedata_target_column_name": "item",
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "7",
+                            "form_column_target_name": "unit_price"
+                        },
+                        {
+                            "suuid": "b7232ff099e66077a123",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "8",
+                            "form_column_target_name": "amount"
+                        },
+                        {
+                            "suuid": "2d4e38c7d528a1aadfa4",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": "sales_item",
+                                "changedata_column_name": "tax_rate",
+                                "changedata_target_table_name": "sales_invoice_schedule_detail",
+                                "changedata_target_column_name": "item",
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null,
+                                "table_width": "narrow"
+                            },
+                            "order": "9",
+                            "form_column_target_name": "tax_rate"
+                        },
+                        {
+                            "suuid": "4c390802085c6d089fb4",
+                            "form_column_type": "0",
+                            "row_no": "1",
+                            "column_no": "1",
+                            "width": "2",
+                            "options": {
+                                "changedata_column_table_name": null,
+                                "changedata_column_name": null,
+                                "changedata_target_table_name": null,
+                                "changedata_target_column_name": null,
+                                "relation_filter_target_table_name": null,
+                                "relation_filter_target_column_name": null
+                            },
+                            "order": "10",
+                            "form_column_target_name": "note"
+                        }
+                    ]
+                }
+            ],
+            "table_name": "sales_invoice_schedule"
+        },
+        {
             "suuid": "63164e908190c60b7685",
             "form_view_name": "フォーム",
             "default_flg": "1",
