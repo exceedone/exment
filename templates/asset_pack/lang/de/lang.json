@@ -56,6 +56,14 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Notiz"
+                },
+                {
+                    "column_name": "warranty_end",
+                    "column_view_name": "Garantieende"
+                },
+                {
+                    "column_name": "next_maintenance",
+                    "column_view_name": "Nächste Wartung"
                 }
             ]
         },

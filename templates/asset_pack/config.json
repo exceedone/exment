@@ -219,6 +219,40 @@
                         "select_export_table_name": null,
                         "select_export_column_name": null
                     }
+                },
+                {
+                    "column_name": "warranty_end",
+                    "column_view_name": "保証の期限",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "12",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
+                },
+                {
+                    "column_name": "next_maintenance",
+                    "column_view_name": "次の保守日",
+                    "column_type": "date",
+                    "description": null,
+                    "system_flg": "0",
+                    "order": "13",
+                    "options": {
+                        "required": "0",
+                        "index_enabled": "1",
+                        "freeword_search": "0",
+                        "select_import_table_name": null,
+                        "select_import_column_name": null,
+                        "select_export_table_name": null,
+                        "select_export_column_name": null
+                    }
                 }
             ],
             "custom_column_multisettings": [
