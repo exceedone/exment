@@ -56,7 +56,7 @@ class AreaMap
 
     /** The first parts of the path of the screens used every day (site). */
     public const SITE_PATHS = [
-        '', 'asset_board', 'contracts', 'dashboard', 'hr_board', 'sales_board', 'dashboardbox', 'data', 'file_server', 'notify_navbar', 'plugins',
+        '', 'asset_board', 'contracts', 'dashboard', 'expense_board', 'general_board', 'hr_board', 'sales_board', 'dashboardbox', 'data', 'file_server', 'notify_navbar', 'plugins',
         'safety', 'safety_check', 'search', 'trash', 'view', 'workflow_task',
     ];
 
