@@ -4,6 +4,8 @@ namespace Exceedone\Exment\Services;
 
 use Carbon\Carbon;
 use Exceedone\Exment\Enums\MailKeyName;
+use Exceedone\Exment\Enums\Permission;
+use Exceedone\Exment\Enums\RoleType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\AccessReview;
 use Exceedone\Exment\Model\AccessReviewItem;
@@ -11,6 +13,7 @@ use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\RoleGroup;
+use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\RoleGroupUserOrganization;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Notifications\MailSender;
@@ -33,6 +36,25 @@ use Illuminate\Support\Facades\Schema;
 class AccessReviews
 {
     public const FEATURE = 'access_review';
+
+    /**
+     * The permissions of the whole site that are wide (stage 4): a person with one of them, through
+     * a role group, is marked on the review and in its file. "system" is not here: the system
+     * administrators have their own mark.
+     */
+    public const WIDE_PERMISSIONS = [
+        Permission::CUSTOM_TABLE,
+        Permission::CUSTOM_VALUE_EDIT_ALL,
+        Permission::LOGIN_USER,
+        Permission::API_ALL,
+        Permission::PLUGIN_ALL,
+        Permission::ROLE_GROUP_ALL,
+        Permission::ROLE_GROUP_PERMISSION,
+        Permission::ROLE_GROUP_USER_ORGANIZATION,
+    ];
+
+    /** An API key that may be used but was not for so many days is "not used" (stage 4). */
+    public const UNUSED_KEY_DAYS = 90;
 
     public static function enabled(): bool
     {
@@ -68,6 +90,7 @@ class AccessReviews
             $people = LoginUser::query()->whereNull('suspended_at')->pluck('base_user_id')->map(fn ($id) => intval($id))->unique()->values()->all();
             $people = array_values(array_diff($people, $guests));
             $groupNames = RoleGroup::query()->pluck('role_group_view_name', 'id')->all();
+            $wideByGroup = static::widePermissionsByGroup();
             $orgModel = getModelName(SystemTableName::ORGANIZATION);
             $orgNames = $orgModel::query()->withoutGlobalScopes()->get()->mapWithKeys(fn ($org) => [intval($org->id) => strval($org->getValue('organization_name'))])->all();
             $pivot = strval(CustomRelation::getRelationNameByTables(SystemTableName::ORGANIZATION, SystemTableName::USER));
@@ -98,7 +121,9 @@ class AccessReviews
                         'organizations' => array_values(array_filter(array_map(fn ($id) => $orgNames[$id] ?? null, $orgs))),
                         'last_sign_in' => isset($last) ? $last->toDateTimeString() : null,
                         'api_keys' => static::activeKeys($userId),
+                        'unused_api_keys' => static::unusedKeys($userId),
                         'administrator' => in_array($userId, $admins, true),
+                        'wide' => static::wideOf($groups, $wideByGroup),
                     ],
                 ]);
             }
@@ -206,6 +231,121 @@ class AccessReviews
             $ids = array_merge($ids, AccountSuspensions::administratorIds());
         }
         static::mail(MailKeyName::ACCESS_REVIEW_REMIND, $review, $ids);
+    }
+
+    /**
+     * The wide permissions of each role group (its permissions of the whole site).
+     *
+     * @return array<int, string[]> role group id => permissions
+     */
+    public static function widePermissionsByGroup(): array
+    {
+        $wide = [];
+        foreach (RoleGroupPermission::query()->where('role_group_permission_type', RoleType::SYSTEM)->get() as $row) {
+            $permissions = $row->permissions;
+            if (is_string($permissions)) {
+                $permissions = json_decode($permissions, true);
+            }
+            $found = array_values(array_intersect(static::WIDE_PERMISSIONS, array_map('strval', (array) $permissions)));
+            if (count($found) > 0) {
+                $id = intval($row->role_group_id);
+                $wide[$id] = array_values(array_unique(array_merge($wide[$id] ?? [], $found)));
+            }
+        }
+        return $wide;
+    }
+
+    /**
+     * The wide permissions a person has through their role groups, in the order of WIDE_PERMISSIONS.
+     *
+     * @param int[] $groups
+     * @param array<int, string[]> $wideByGroup
+     * @return string[]
+     */
+    public static function wideOf(array $groups, array $wideByGroup): array
+    {
+        $found = [];
+        foreach ($groups as $group) {
+            $found = array_merge($found, $wideByGroup[intval($group)] ?? []);
+        }
+        return array_values(array_filter(static::WIDE_PERMISSIONS, fn ($permission) => in_array($permission, $found, true)));
+    }
+
+    /** The name of a wide permission, as on the page of the role groups. */
+    public static function widePermissionLabel(string $permission): string
+    {
+        $group = in_array($permission, Permission::AVAILABLE_ACCESS_ROLE_GROUP, true) ? 'role_type_option_role_group' : 'role_type_option_system';
+        return strval(exmtrans("role_group.$group.$permission.label"));
+    }
+
+    /** The API keys of a person that may be used, but were not for UNUSED_KEY_DAYS days (or never). */
+    protected static function unusedKeys(int $userId): int
+    {
+        if (!Schema::hasTable('user_api_keys')) {
+            return 0;
+        }
+        $since = Carbon::now()->subDays(static::UNUSED_KEY_DAYS);
+        return intval(DB::table('user_api_keys')->where('user_id', $userId)->whereNull('revoked_at')->where('expires_at', '>', Carbon::now())
+            ->where(function ($query) use ($since) {
+                $query->whereNull('last_used_at')->orWhere('last_used_at', '<', $since);
+            })->count());
+    }
+
+    /**
+     * A review as a CSV file for Excel (UTF-8 with a BOM): one row a person, as written down when
+     * the review started, with what was decided. Only for a system administrator (the controller).
+     */
+    public static function csv(AccessReview $review): string
+    {
+        $items = AccessReviewItem::query()->where('access_review_id', $review->id)->orderBy('id')->get();
+        $ids = $items->pluck('base_user_id')->merge($items->pluck('reviewer_user_id'))->merge($items->pluck('decided_user_id'))->filter()->unique()->values();
+        $users = getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->whereIn('id', $ids)->get()->keyBy('id');
+        $name = function ($id) use ($users) {
+            if (!isset($id)) {
+                return '';
+            }
+            $user = $users[$id] ?? null;
+            return isset($user) ? strval($user->getValue('user_name')) : '#' . $id;
+        };
+        $code = fn ($id) => isset($id, $users[$id]) ? strval($users[$id]->getValue('user_code')) : '';
+        $t = fn (string $key) => strval(exmtrans("access_review.$key"));
+
+        $rows = [[
+            $t('person'), $t('user_code'), $t('organizations'), $t('role_groups'), $t('administrator'), $t('wide'),
+            $t('last_sign_in'), $t('api_keys'), $t('unused_api_keys_column'), $t('reviewer'), $t('decision'), $t('comment'), $t('decided_by'), $t('decided_at'),
+        ]];
+        foreach ($items as $item) {
+            $s = (array) $item->snapshot;
+            $rows[] = [
+                $name($item->base_user_id),
+                $code($item->base_user_id),
+                implode(' / ', (array) ($s['organizations'] ?? [])),
+                implode(' / ', (array) ($s['role_groups'] ?? [])),
+                !empty($s['administrator']) ? $t('yes') : '',
+                implode(' / ', array_map(fn ($p) => static::widePermissionLabel(strval($p)), (array) ($s['wide'] ?? []))),
+                isset($s['last_sign_in']) ? substr(strval($s['last_sign_in']), 0, 10) : $t('never'),
+                strval(intval($s['api_keys'] ?? 0)),
+                strval(intval($s['unused_api_keys'] ?? 0)),
+                isset($item->reviewer_user_id) ? $name($item->reviewer_user_id) : $t('administrators'),
+                isset($item->decision) ? $t('decisions.' . $item->decision) : $t('undecided'),
+                strval($item->comment ?? ''),
+                $name($item->decided_user_id),
+                isset($item->decided_at) ? $item->decided_at->format('Y-m-d H:i') : '',
+            ];
+        }
+
+        $out = fopen('php://temp', 'r+');
+        if ($out === false) {
+            return '';
+        }
+        foreach ($rows as $row) {
+            // a cell that a spreadsheet would read as a formula is kept as text
+            fputcsv($out, array_map(fn ($cell) => preg_match('/^[=+\-@\t\r]/', $cell) === 1 ? "'" . $cell : $cell, $row), ',', '"', '');
+        }
+        rewind($out);
+        $csv = strval(stream_get_contents($out));
+        fclose($out);
+        return "\xEF\xBB\xBF" . $csv;
     }
 
     /** The API keys of a person that may be used now. */

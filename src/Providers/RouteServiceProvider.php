@@ -381,6 +381,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('access_reviews/start', 'AccessReviewController@start');
             $router->post('access_reviews/settings', 'AccessReviewController@settings');
             $router->get('access_reviews/{id}', 'AccessReviewController@review');
+            $router->get('access_reviews/{id}/export', 'AccessReviewController@export');
             $router->post('access_reviews/{id}/decide', 'AccessReviewController@decide');
             $router->post('access_reviews/{id}/close', 'AccessReviewController@close');
             $router->post('access_reviews/{id}/items/{item}/suspend', 'AccessReviewController@suspend');

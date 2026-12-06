@@ -244,6 +244,94 @@ class AccessReviewTest extends FeatureTestBase
         $this->assertTrue(AccessReviews::hasOpenItems());
     }
 
+    /**
+     * Stage 4: a person with a wide permission of the whole site through a role group is marked,
+     * the API keys not used for 90 days are counted, and a system administrator gets the review
+     * as a CSV file for Excel; a reviewer does not.
+     */
+    public function testWidePermissionsKeysNotUsedAndTheFileOfAReview(): void
+    {
+        $person = LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER2)->firstOrFail();
+        $group = \Exceedone\Exment\Model\RoleGroup::create(['role_group_name' => 'access_review_wide', 'role_group_view_name' => 'access review wide']);
+        \Exceedone\Exment\Model\RoleGroupPermission::create([
+            'role_group_id' => $group->id,
+            'role_group_permission_type' => \Exceedone\Exment\Enums\RoleType::SYSTEM,
+            'role_group_target_id' => null,
+            'permissions' => [\Exceedone\Exment\Enums\Permission::CUSTOM_VALUE_EDIT_ALL, \Exceedone\Exment\Enums\Permission::WORKFLOW],
+        ]);
+        $member = new \Exceedone\Exment\Model\RoleGroupUserOrganization();
+        $member->role_group_id = $group->id;
+        $member->role_group_user_org_type = 'user';
+        $member->role_group_target_id = $person->base_user_id;
+        $member->save();
+        $key = fn (string $name, ?Carbon $lastUsed) => \DB::table('user_api_keys')->insert([
+            'user_id' => $person->base_user_id, 'name' => $name, 'key_prefix' => 'exm_' . $name, 'key_hash' => hash('sha256', $name . uniqid()),
+            'scopes' => '["value_read"]', 'expires_at' => Carbon::now()->addDays(30), 'last_used_at' => $lastUsed,
+            'created_at' => Carbon::now(), 'updated_at' => Carbon::now(),
+        ]);
+        $key('never', null);
+        $key('old', Carbon::now()->subDays(AccessReviews::UNUSED_KEY_DAYS + 1));
+        $key('recent', Carbon::now()->subDays(3));
+
+        [$review, $reviewer] = $this->started();
+        $item = AccessReviewItem::where('access_review_id', $review->id)->where('base_user_id', $person->base_user_id)->firstOrFail();
+        $this->assertSame([\Exceedone\Exment\Enums\Permission::CUSTOM_VALUE_EDIT_ALL], $item->snapshot['wide'], 'workflow is not wide');
+        $this->assertSame(3, $item->snapshot['api_keys']);
+        $this->assertSame(2, $item->snapshot['unused_api_keys'], 'never used, and not for 90 days');
+        $plain = AccessReviewItem::where('access_review_id', $review->id)->where('base_user_id', $reviewer->base_user_id)->firstOrFail();
+        $this->assertSame([], $plain->snapshot['wide']);
+
+        // the page: the marks
+        $this->get(admin_url('access_reviews/' . $review->id))->assertOk()
+            ->assertSee('data-access-review-wide="' . $item->id . '"', false)
+            ->assertSee('data-access-review-unused-keys="' . $item->id . '"', false)
+            ->assertSee('id="access-review-export"', false);
+
+        // the file, for a system administrator
+        $response = $this->get(admin_url('access_reviews/' . $review->id . '/export'));
+        $response->assertOk();
+        $this->assertStringContainsString('text/csv', strval($response->headers->get('Content-Type')));
+        $this->assertStringContainsString('attachment; filename="access-review-' . $review->id . '-', strval($response->headers->get('Content-Disposition')));
+        $csv = strval($response->getContent());
+        $this->assertStringStartsWith("ï»¿", $csv, 'a BOM: Excel reads it as UTF-8');
+        $lines = array_values(array_filter(explode("
+", substr($csv, 3))));
+        $this->assertCount(AccessReviewItem::where('access_review_id', $review->id)->count() + 1, $lines, 'a heading, then one line a person');
+        $row = null;
+        foreach ($lines as $line) {
+            $cells = str_getcsv($line, ',', '"', '');
+            if (($cells[1] ?? null) === strval(getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->find($person->base_user_id)?->getValue('user_code'))) {
+                $row = $cells;
+            }
+        }
+        $this->assertNotNull($row, 'the line of the person');
+        $this->assertSame(AccessReviews::widePermissionLabel(\Exceedone\Exment\Enums\Permission::CUSTOM_VALUE_EDIT_ALL), $row[5]);
+        $this->assertSame(['3', '2'], [$row[7], $row[8]]);
+
+        // not for a reviewer
+        $this->be($reviewer);
+        System::clearRequestSession();
+        $this->get(admin_url('access_reviews/' . $review->id . '/export'))->assertForbidden();
+        $this->get(admin_url('access_reviews/' . $review->id))->assertOk()->assertDontSee('id="access-review-export"', false);
+
+        // off: the file is not there either
+        $this->be($this->admin());
+        $this->turn(false);
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $this->get(admin_url('access_reviews/' . $review->id . '/export'))->assertNotFound();
+    }
+
+    public function testACellReadAsAFormulaIsKeptAsText(): void
+    {
+        [$review, , $person] = $this->started();
+        $item = AccessReviewItem::where('access_review_id', $review->id)->where('base_user_id', $person->base_user_id)->firstOrFail();
+        $item->snapshot = array_merge((array) $item->snapshot, ['organizations' => ['=HYPERLINK("http://example.com")']]);
+        $item->save();
+        $csv = AccessReviews::csv($review);
+        $this->assertStringContainsString("'=HYPERLINK", $csv);
+        $this->assertStringNotContainsString(',"=HYPERLINK', $csv);
+    }
+
     public function testOffAtFirst(): void
     {
         $this->turn(false);
