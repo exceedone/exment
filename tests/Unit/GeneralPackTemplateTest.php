@@ -58,12 +58,14 @@ class GeneralPackTemplateTest extends UnitTestBase
     public function testTheMenuIsForTheRoleGroupsOfThePack(): void
     {
         $config = $this->config();
-        $group = collect($config['admin_menu'])->firstWhere('menu_name', 'general');
+        $menus = array_column($config['admin_menu'], null, 'menu_name');
+        $group = $menus['general'] ?? null;
         $this->assertIsArray($group);
         $this->assertSame('52', strval($group['order']), 'after HR (50), before the contracts (55)');
         $this->assertSame(['general_admin_group', 'general_member_group'], array_get($group, 'options.visible_role_group_names'));
         $this->assertSame(['general_admin_group', 'general_member_group'], array_column($config['roles'], 'role_group_name'));
-        $this->assertSame(['general_resource', 'general_booking', 'general_filing'], collect($config['admin_menu'])->where('parent_name', 'general')->pluck('menu_target_name')->all());
+        $children = array_values(array_filter($config['admin_menu'], fn ($menu) => ($menu['parent_name'] ?? null) === 'general'));
+        $this->assertSame(['general_resource', 'general_booking', 'general_filing'], array_column($children, 'menu_target_name'));
     }
 
     /**
