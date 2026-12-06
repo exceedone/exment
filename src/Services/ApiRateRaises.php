@@ -141,7 +141,98 @@ class ApiRateRaises
 
     protected static function refusedKey(string $kind): string
     {
-        return 'exment_api_refused_' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . '_' . ($kind === 'site' ? 'site' : 'user') . '_' . date('Ymd');
+        return 'exment_api_refused_' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . '_' . (in_array($kind, ['site', 'write'], true) ? $kind : 'user') . '_' . date('Ymd');
+    }
+
+    /**
+     * The fixed limits of some users or API clients (ISS00441), in place of the limit of the site,
+     * lower (a client that sends too much) or higher (an integration that needs more), never over
+     * the ceiling of a SaaS: [type => [id => requests per minute]]. Kept in the system settings.
+     *
+     * @return array<string, array<string, int>>
+     * @phpstan-impure
+     */
+    public static function fixedLimits(): array
+    {
+        $value = \Exceedone\Exment\Model\System::api_rate_fixed();
+        if (is_string($value)) {
+            $value = json_decode($value, true);
+        }
+        $ceiling = static::ceiling();
+        $out = [ApiRateRaise::TARGET_USER => [], ApiRateRaise::TARGET_CLIENT => []];
+        foreach ((array) json_decode(strval(json_encode($value ?? [])), true) as $type => $rows) {
+            if (!isset($out[$type]) || !is_array($rows)) {
+                continue;
+            }
+            foreach ($rows as $id => $perMinute) {
+                if (is_numeric($perMinute) && intval($perMinute) > 0) {
+                    $out[$type][strval($id)] = is_null($ceiling) ? intval($perMinute) : min(intval($perMinute), $ceiling);
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * A fixed limit set (or changed): an error to show, or null when it is kept.
+     *
+     * @param array<string, mixed> $input target_type, target_id, per_minute
+     */
+    public static function setFixed(array $input, ?int $byUserId): ?string
+    {
+        $type = strval($input['target_type'] ?? '');
+        $id = strval($input['target_id'] ?? '');
+        if (!in_array($type, [ApiRateRaise::TARGET_USER, ApiRateRaise::TARGET_CLIENT], true) || $id === '' || !static::targetExists($type, $id)) {
+            return strval(exmtrans('api_rate_raise.errors.target'));
+        }
+        $perMinute = $input['per_minute'] ?? null;
+        $max = static::ceiling() ?? 100000;
+        if (!is_numeric($perMinute) || intval($perMinute) != $perMinute || intval($perMinute) < 1 || intval($perMinute) > $max) {
+            return strval(exmtrans('api_rate_raise.errors.fixed', ['max' => $max]));
+        }
+        $fixed = static::fixedLimits();
+        $fixed[$type][$id] = intval($perMinute);
+        \Exceedone\Exment\Model\System::api_rate_fixed($fixed);
+        \Exceedone\Exment\Model\System::clearCache();
+        static::forget();
+        \Log::info('[ApiRateRaise] fixed limit set', ['type' => $type, 'id' => $id, 'per_minute' => intval($perMinute), 'by' => $byUserId]);
+        return null;
+    }
+
+    /** A fixed limit taken away (the limit of the site again). */
+    public static function removeFixed(string $type, string $id, ?int $byUserId): void
+    {
+        $fixed = static::fixedLimits();
+        if (!isset($fixed[$type][$id])) {
+            return;
+        }
+        unset($fixed[$type][$id]);
+        \Exceedone\Exment\Model\System::api_rate_fixed($fixed);
+        \Exceedone\Exment\Model\System::clearCache();
+        static::forget();
+        \Log::info('[ApiRateRaise] fixed limit removed', ['type' => $type, 'id' => $id, 'by' => $byUserId]);
+    }
+
+    /**
+     * The writes (POST, PUT, PATCH, DELETE) per minute of each user or key (ISS00441), besides the
+     * limit of all its calls; never over the ceiling of a SaaS. Null: no limit of the writes.
+     *
+     * @phpstan-impure
+     */
+    public static function writeLimit(): ?int
+    {
+        $value = static::settingEnabled() ? intval(\Exceedone\Exment\Model\System::api_write_rate_limit()) : 0;
+        if ($value <= 0) {
+            return null;
+        }
+        $ceiling = static::ceiling();
+        return is_null($ceiling) ? $value : min($value, $ceiling);
+    }
+
+    /** Whether a request writes (its method). */
+    public static function isWrite(string $method): bool
+    {
+        return !in_array(strtoupper($method), ['GET', 'HEAD', 'OPTIONS'], true);
     }
 
     /** The longest a raise may last (hours). */
@@ -165,6 +256,12 @@ class ApiRateRaises
         if (!static::used()) {
             return $base;
         }
+        // a fixed limit of the API client, else of the user, in place of the limit of the site (ISS00441)
+        $fixed = static::fixedLimits();
+        $own = $fixed[ApiRateRaise::TARGET_CLIENT][strval($clientId)] ?? $fixed[ApiRateRaise::TARGET_USER][strval($userId)] ?? null;
+        if (isset($own)) {
+            $base = $own;
+        }
         $raised = max(
             static::raisedFor(ApiRateRaise::TARGET_USER, $userId),
             static::raisedFor(ApiRateRaise::TARGET_CLIENT, $clientId)
@@ -182,7 +279,7 @@ class ApiRateRaises
      */
     public static function userOfApiKey(string $plain): ?int
     {
-        if (!static::used() || count(static::active()[ApiRateRaise::TARGET_USER] ?? []) === 0) {
+        if (!static::used() || (count(static::active()[ApiRateRaise::TARGET_USER] ?? []) === 0 && count(static::fixedLimits()[ApiRateRaise::TARGET_USER] ?? []) === 0)) {
             return null;
         }
         $userId = UserApiKey::where('key_hash', UserApiKeys::hash($plain))->whereNull('revoked_at')->value('user_id');
