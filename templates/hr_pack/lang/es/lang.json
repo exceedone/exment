@@ -52,6 +52,18 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Nota"
+                },
+                {
+                    "column_name": "contract_end",
+                    "column_view_name": "Fin de contrato"
+                },
+                {
+                    "column_name": "qualification",
+                    "column_view_name": "Titulación"
+                },
+                {
+                    "column_name": "qualification_expiry",
+                    "column_view_name": "Vence la titulación"
                 }
             ]
         },

@@ -278,6 +278,14 @@ class Features
         // until it is turned on; the people see what they may read of its tables
         // the page of the assets (Services\AssetApp): the asset pack made an application; off until
         // it is turned on; the people see what they may read of its tables
+        // the page of the people (Services\HrApp): the HR pack made an application; off until it is
+        // turned on; personal data: the people see what they may read of its tables
+        $core[HrApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.hr_app',
+            'description' => 'exment::exment.feature.features.hr_app_help',
+            'endpoints' => ['hr_board'],
+            'manual' => 'hr_app',
+        ]);
         $core[AssetApp::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.asset_app',
             'description' => 'exment::exment.feature.features.asset_app_help',
