@@ -91,6 +91,55 @@ class ApiRateRaises
         return intval($value);
     }
 
+    /**
+     * The requests (points) per minute of the whole site, all its users and keys together
+     * (ISS00441): the system setting "API rate limit of the whole site", never over the ceiling
+     * of a SaaS; the ceiling itself when the setting is empty. Null: no limit of the whole site
+     * (on premises without a setting: as before, only the limit of each user). A raise does not
+     * go over it either.
+     */
+    public static function siteLimit(): ?int
+    {
+        $ceiling = static::siteCeiling();
+        $value = static::settingEnabled() ? intval(\Exceedone\Exment\Model\System::api_site_rate_limit()) : 0;
+        if ($value <= 0) {
+            return $ceiling;
+        }
+        return is_null($ceiling) ? $value : min($value, $ceiling);
+    }
+
+    /**
+     * The most requests per minute of a whole site a SaaS allows its tenants: set by the SaaS
+     * (config exment.api_site_rate_limit_ceiling, from the settings of the SaaS); null: none.
+     */
+    public static function siteCeiling(): ?int
+    {
+        $value = config('exment.api_site_rate_limit_ceiling');
+        if (is_null($value) || $value === '' || intval($value) <= 0) {
+            return null;
+        }
+        return intval($value);
+    }
+
+    /** The requests refused today ("user": the limit of a user or a key; "site": the whole site). */
+    public static function refusedToday(string $kind): int
+    {
+        return intval(\Cache::get(static::refusedKey($kind), 0));
+    }
+
+    /** A request refused: counted for the day (nothing of the request is kept). */
+    public static function countRefused(string $kind): void
+    {
+        $key = static::refusedKey($kind);
+        \Cache::add($key, 0, 2 * 86400);
+        \Cache::increment($key);
+    }
+
+    protected static function refusedKey(string $kind): string
+    {
+        return 'exment_api_refused_' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . '_' . ($kind === 'site' ? 'site' : 'user') . '_' . date('Ymd');
+    }
+
     /** The longest a raise may last (hours). */
     public static function maxHours(): int
     {
