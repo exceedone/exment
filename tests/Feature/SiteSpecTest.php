@@ -98,7 +98,9 @@ class SiteSpecTest extends FeatureTestBase
 
         $excel = $this->post(admin_url('site_spec/download'), ['format' => 'xlsx', 'scope' => 'tables', 'tables' => [TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL]])->assertOk();
         $this->assertStringContainsString('.xlsx', strval($excel->headers->get('Content-Disposition')));
-        $file = $excel->getFile();
+        $base = $excel->baseResponse;
+        $this->assertInstanceOf(\Symfony\Component\HttpFoundation\BinaryFileResponse::class, $base);
+        $file = $base->getFile();
         $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getPathname());
         $this->assertContains(exmtrans('site_spec.sections.tables'), $book->getSheetNames());
     }
