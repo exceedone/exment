@@ -5120,6 +5120,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'help' => 'Hecho a través de una IA: el servidor MCP de Exment o un asistente de IA. El usuario y los permisos son los de la clave o del inicio de sesión.',
     ],
     'operation_log' => [
+        'delete_kept' => 'Este sitio protege el registro de operaciones contra alteraciones: no se puede borrar desde la página (los registros vencidos se borran según la gestión de registros).',
         'schedule_weekdays' => [
             'mon' => 'Lunes',
             'tue' => 'Martes',
@@ -8113,6 +8114,27 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'auto' => 'Seguir el sistema',
             'light' => 'Claro',
             'dark' => 'Oscuro',
+        ],
+    ],
+    'log_recent' => [
+        'header' => 'Operaciones importantes de los últimos :days días',
+        'alerts' => 'Alertas de los registros',
+        'none' => 'No hay operaciones importantes.',
+        'help' => 'Datos borrados o exportados, permisos cambiados, inicios de sesión fallidos y bloqueos, y alertas, del más reciente al más antiguo (hasta 30). Vea cada registro para más detalle.',
+        'system' => 'Sistema',
+        'levels' => [
+            'danger' => 'Importante',
+            'warning' => 'Atención',
+            'info' => 'Info',
+        ],
+        'kinds' => [
+            'data_delete' => ':user borró el registro :id de ":table"',
+            'data_force_delete' => ':user borró definitivamente el registro :id de ":table"',
+            'data_export' => ':user exportó ":table"',
+            'permission_added' => ':user añadió el permiso :what al grupo de roles ":group"',
+            'permission_removed' => ':user quitó el permiso :what del grupo de roles ":group"',
+            'login_failure' => 'Inicio de sesión fallido de ":name" (:ip)',
+            'login_lockout' => '":name" fue bloqueado (:ip)',
         ],
     ],
     'log_alerts' => [

@@ -5120,6 +5120,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'help' => 'Thao tác qua AI (máy chủ MCP của Exment hoặc trợ lý AI). Người dùng và quyền là của khóa hoặc lần đăng nhập.',
     ],
     'operation_log' => [
+        'delete_kept' => 'Site này chống sửa đổi nhật ký thao tác nên không thể xóa trên màn hình (nhật ký quá hạn lưu sẽ tự xóa theo cài đặt quản lý nhật ký).',
         'schedule_weekdays' => [
             'mon' => 'Thứ Hai',
             'tue' => 'Thứ Ba',
@@ -8113,6 +8114,27 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'auto' => 'Theo hệ điều hành',
             'light' => 'Sáng',
             'dark' => 'Tối',
+        ],
+    ],
+    'log_recent' => [
+        'header' => 'Thao tác quan trọng trong :days ngày gần đây',
+        'alerts' => 'Cảnh báo nhật ký',
+        'none' => 'Không có thao tác quan trọng.',
+        'help' => 'Hiển thị xóa / xuất dữ liệu, thay đổi quyền, đăng nhập thất bại / bị khóa và cảnh báo, mới nhất trước (tối đa 30). Xem chi tiết ở từng màn hình nhật ký.',
+        'system' => 'Hệ thống',
+        'levels' => [
+            'danger' => 'Quan trọng',
+            'warning' => 'Chú ý',
+            'info' => 'Thông tin',
+        ],
+        'kinds' => [
+            'data_delete' => ':user đã xóa dữ liệu :id của ":table"',
+            'data_force_delete' => ':user đã xóa hẳn dữ liệu :id của ":table"',
+            'data_export' => ':user đã xuất ":table"',
+            'permission_added' => ':user đã thêm quyền :what vào nhóm vai trò ":group"',
+            'permission_removed' => ':user đã gỡ quyền :what khỏi nhóm vai trò ":group"',
+            'login_failure' => 'Đăng nhập thất bại của ":name" (:ip)',
+            'login_lockout' => '":name" đã bị khóa (:ip)',
         ],
     ],
     'log_alerts' => [

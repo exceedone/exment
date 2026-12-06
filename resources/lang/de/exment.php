@@ -5120,6 +5120,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'help' => 'Über eine KI ausgeführt: den MCP-Server von Exment oder einen KI-Assistenten. Benutzer und Berechtigungen sind die des Schlüssels oder der Anmeldung.',
     ],
     'operation_log' => [
+        'delete_kept' => 'Diese Site schützt das Vorgangsprotokoll vor Manipulation: es kann nicht auf der Seite gelöscht werden (ältere Protokolle löscht die Protokollverwaltung nach ihrer Aufbewahrung).',
         'schedule_weekdays' => [
             'mon' => 'Montag',
             'tue' => 'Dienstag',
@@ -8113,6 +8114,27 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'auto' => 'Wie das Betriebssystem',
             'light' => 'Hell',
             'dark' => 'Dunkel',
+        ],
+    ],
+    'log_recent' => [
+        'header' => 'Wichtige Vorgänge der letzten :days Tage',
+        'alerts' => 'Warnungen der Protokolle',
+        'none' => 'Keine wichtigen Vorgänge.',
+        'help' => 'Gelöschte oder exportierte Daten, geänderte Rechte, fehlgeschlagene Anmeldungen und Sperren sowie Warnungen, die neuesten zuerst (bis 30). Details in den einzelnen Protokollen.',
+        'system' => 'System',
+        'levels' => [
+            'danger' => 'Wichtig',
+            'warning' => 'Achtung',
+            'info' => 'Info',
+        ],
+        'kinds' => [
+            'data_delete' => ':user hat den Datensatz :id von ":table" gelöscht',
+            'data_force_delete' => ':user hat den Datensatz :id von ":table" endgültig gelöscht',
+            'data_export' => ':user hat ":table" exportiert',
+            'permission_added' => ':user hat der Rollengruppe ":group" das Recht :what gegeben',
+            'permission_removed' => ':user hat der Rollengruppe ":group" das Recht :what genommen',
+            'login_failure' => 'Fehlgeschlagene Anmeldung von ":name" (:ip)',
+            'login_lockout' => '":name" wurde gesperrt (:ip)',
         ],
     ],
     'log_alerts' => [
