@@ -155,6 +155,10 @@ class McpTools
             ], 'required' => ['name', 'type']]],
         ];
         $required = ['table', 'label', 'columns'];
+        $menu = [
+            'table' => ['type' => 'string', 'description' => 'The table name (as list_tables gives).'],
+            'folder' => ['type' => 'string', 'description' => 'The name of a folder of the menu to put it in (plan_menu says which there are); none for the top.'],
+        ];
         $view = [
             'table' => ['type' => 'string', 'description' => 'The table name (as list_tables gives).'],
             'name' => ['type' => 'string', 'description' => 'The name of the new view: 1 to 40 characters, not the name of a view of the table.'],
@@ -205,6 +209,18 @@ class McpTools
                 'name' => 'create_view',
                 'description' => 'Make the new view of a plan, after the person said yes to it: the same request as plan_view, and its confirmation. A view that is there is never changed, and nothing is removed.' . $who,
                 'inputSchema' => ['type' => 'object', 'properties' => $view + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_view gave for this request.']], 'required' => ['table', 'name', 'columns', 'confirmation']],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'plan_menu',
+                'description' => 'What add_menu would add: the item of a table made by people in the menu, at the top or in a folder of the menu that is there, checked. Nothing is added. Show the plan to the person and ask before add_menu; give add_menu the same request and the confirmation of this answer.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $menu, 'required' => ['table']],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'add_menu',
+                'description' => 'Add the item of a plan to the menu, after the person said yes to it: the same request as plan_menu, and its confirmation. A table in the menu already is refused; nothing that is there is moved or removed.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $menu + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_menu gave for this request.']], 'required' => ['table', 'confirmation']],
                 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
             ],
         ];
@@ -306,6 +322,19 @@ class McpTools
                     }
                     $added = TableBuilder::addColumns($table, $plan, $this->user);
                     return $this->answer(['added' => ['table' => $table->table_name, 'columns' => $added, 'url' => admin_urls('column', $table->table_name)]]);
+                case 'plan_menu':
+                    $this->needBuild();
+                    $plan = MenuBuilder::plan($this->table($args), $args);
+                    return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user, 'add_menu')]);
+                case 'add_menu':
+                    $this->needBuild();
+                    $table = $this->table($args);
+                    $plan = MenuBuilder::plan($table, $args);
+                    if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_menu'), strval($args['confirmation'] ?? ''))) {
+                        throw new ToolError('The confirmation is not the one of this request: call plan_menu with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    MenuBuilder::add($table, $plan, $this->user);
+                    return $this->answer(['added' => ['table' => $table->table_name, 'folder' => $plan['folder'], 'url' => admin_urls('data', $table->table_name)]]);
                 case 'plan_view':
                     $this->needBuild();
                     $plan = ViewBuilder::plan($this->table($args), $args);
