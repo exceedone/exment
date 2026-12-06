@@ -8,7 +8,8 @@ class ApiScope extends EnumBase
     //public const SYSTEM_READ = 'system_read';
     //public const SYSTEM_WRITE = 'system_write';
     public const TABLE_READ = 'table_read';
-    //public const TABLE_WRITE = 'table_write';
+    // make a table (MCP create_table, ISS02962): system administrators only
+    public const TABLE_WRITE = 'table_write';
     public const VIEW_READ = 'view_read';
     public const VALUE_READ = 'value_read';
     public const VALUE_WRITE = 'value_write';

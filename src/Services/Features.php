@@ -51,6 +51,8 @@ class Features
     public const TUNING = 'tuning';
     public const API_KEYS = 'api_keys';
     public const MCP = 'mcp';
+    /** Making tables from MCP (ISS02962): plan_table, create_table. */
+    public const MCP_BUILD = 'mcp_build';
     public const SAFETY_CHECK = 'safety_check';
     public const DATA_MAINTENANCE = 'data_maintenance';
     public const TEAMS_NOTIFY = 'teams_notify';
@@ -197,6 +199,17 @@ class Features
             'description' => 'exment::exment.feature.features.mcp_help',
             'api' => ['mcp'],
             // an AI (a client of MCP) reads and writes the data
+            'ai' => true,
+        ]);
+        // making tables from MCP (ISS02962): the plan first, then the table as planned; for the
+        // system administrators with a key of the scope table_write; off until it is turned on
+        $core[static::MCP_BUILD] = static::definition([
+            'label' => 'exment::exment.feature.features.mcp_build',
+            'category' => static::CATEGORY_AI,
+            'description' => 'exment::exment.feature.features.mcp_build_help',
+            'requires' => static::MCP,
+            'manual' => 'mcp',
+            'who' => false,
             'ai' => true,
         ]);
         // the safety check: its page, the answer page (SafetyCheckAnswerController),
