@@ -1938,6 +1938,9 @@ return [
     ],
 
     'login' => [
+        'throttle_header' => 'ログインの失敗の制限',
+        'login_max_attempts' => '続けて失敗できる回数',
+        'login_decay_minutes' => '止める時間（分）',
         'ldap_schema' => 'スキーマ',
         'email_or_usercode' => 'メールアドレスorユーザーコード',
         'forget_password' => 'パスワードを忘れた',
@@ -2037,6 +2040,8 @@ IPアドレス: :ip
         'login_test_redirect' => 'テスト用リダイレクトURL',
 
         'help' => [
+            'login_max_attempts' => 'この回数を続けて失敗すると、そのユーザー名と IP アドレスからのログインを止めます。:min〜:max 回で決めます（:min より小さい値は :min）。空のときはサーバーの設定（.env）のままです。今は :now 回です。SSO・2 段階認証・API のパスワードでのトークンにも使います。',
+            'login_decay_minutes' => '止めたログインを、この分のあいだ受け付けません。:min〜:max 分で決めます。空のときはサーバーの設定（.env）のままです。今は :now 分です。',
             'login_provider_type' => 'ログインのプロバイダの種類を選択してください。',
             'login_provider_name' => 'ログインのプロバイダのSocialite名を、英数字で入力してください。',
             'scope' => 'スコープを指定したい場合、カンマ区切りで入力してください。',

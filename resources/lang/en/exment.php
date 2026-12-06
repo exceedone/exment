@@ -1938,6 +1938,9 @@ return [
     ],
 
     'login' => [
+        'throttle_header' => 'Limit of the failed sign-ins',
+        'login_max_attempts' => 'Failures in a row',
+        'login_decay_minutes' => 'Minutes of the stop',
         'ldap_schema' => 'Schema',
         'email_or_usercode' => 'Email or UserCode',
         'forget_password' => 'I forgot my password',
@@ -2037,6 +2040,8 @@ If it was not you, change your password and tell the administrators.",
         'login_test_redirect' => 'Redirect URL for Test',
 
         'help' => [
+            'login_max_attempts' => 'After this many failures in a row, the sign-ins of that user name from that address are stopped. From :min to :max (a smaller value counts as :min). Empty: the setting of the server (.env). Now: :now. Also for SSO, the 2-step verification and the password tokens of the API.',
+            'login_decay_minutes' => 'The stopped sign-ins are refused for these minutes. From :min to :max. Empty: the setting of the server (.env). Now: :now minutes.',
             'login_provider_type' => 'Please select the type of login provider.',
             'login_provider_name' => 'Enter the Socialite name of the login provider using alphanumeric characters.',
             'scope' => 'If you want to specify the scope, please enter them separated by commas.',

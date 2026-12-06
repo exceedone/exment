@@ -1887,6 +1887,9 @@ return [
         'organization_tree' => '组织层级',
     ],
     'login' => [
+        'throttle_header' => '登录失败的限制',
+        'login_max_attempts' => '连续失败次数',
+        'login_decay_minutes' => '阻止时间（分钟）',
         'ldap_schema' => '架构',
         'email_or_usercode' => '电子邮件地址或用户代码',
         'forget_password' => '忘记密码',
@@ -1974,6 +1977,8 @@ IP 地址: :ip
         'login_test' => '登录测试',
         'login_test_redirect' => '测试用重定向 URL',
         'help' => [
+            'login_max_attempts' => '连续失败此次数后，将阻止该用户名从该地址登录。:min〜:max 次（小于 :min 的值按 :min）。为空时按服务器设置（.env）。当前为 :now 次。也用于 SSO、两步验证和 API 的密码令牌。',
+            'login_decay_minutes' => '被阻止的登录在此分钟数内不予受理。:min〜:max 分钟。为空时按服务器设置（.env）。当前为 :now 分钟。',
             'login_provider_type' => '请选择登录提供商的类型。',
             'login_provider_name' => '请用字母数字输入登录提供商的 Socialite 名称。',
             'scope' => '如需指定范围，请以逗号分隔输入。',

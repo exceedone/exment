@@ -1887,6 +1887,9 @@ return [
         'organization_tree' => 'Organisationsstruktur',
     ],
     'login' => [
+        'throttle_header' => 'Limit der fehlgeschlagenen Anmeldungen',
+        'login_max_attempts' => 'Fehlversuche in Folge',
+        'login_decay_minutes' => 'Minuten der Sperre',
         'ldap_schema' => 'Schema',
         'email_or_usercode' => 'E-Mail oder Benutzercode',
         'forget_password' => 'Passwort vergessen',
@@ -1974,6 +1977,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'login_test' => 'Anmeldetest',
         'login_test_redirect' => 'Weiterleitungs-URL für den Test',
         'help' => [
+            'login_max_attempts' => 'Nach so vielen Fehlversuchen in Folge werden die Anmeldungen dieses Benutzernamens von dieser Adresse gesperrt. Von :min bis :max (ein kleinerer Wert zählt als :min). Leer: die Einstellung des Servers (.env). Jetzt: :now. Auch für SSO, die 2-Schritt-Verifizierung und die Passwort-Token der API.',
+            'login_decay_minutes' => 'Gesperrte Anmeldungen werden so viele Minuten abgelehnt. Von :min bis :max. Leer: die Einstellung des Servers (.env). Jetzt: :now Minuten.',
             'login_provider_type' => 'Bitte wählen Sie den Typ des Anmeldeanbieters aus.',
             'login_provider_name' => 'Geben Sie den Socialite-Namen des Anmeldeanbieters in alphanumerischen Zeichen ein.',
             'scope' => 'Wenn Sie Scopes angeben möchten, geben Sie diese bitte durch Kommas getrennt ein.',

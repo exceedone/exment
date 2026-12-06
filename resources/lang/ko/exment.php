@@ -1887,6 +1887,9 @@ return [
         'organization_tree' => '조직 계층',
     ],
     'login' => [
+        'throttle_header' => '로그인 실패 제한',
+        'login_max_attempts' => '연속 실패 횟수',
+        'login_decay_minutes' => '차단 시간(분)',
         'ldap_schema' => '스키마',
         'email_or_usercode' => '이메일 주소 또는 사용자 코드',
         'forget_password' => '비밀번호를 잊어버렸습니다',
@@ -1974,6 +1977,8 @@ IP 주소: :ip
         'login_test' => '로그인 테스트',
         'login_test_redirect' => '테스트용 리디렉션 URL',
         'help' => [
+            'login_max_attempts' => '이 횟수만큼 연속으로 실패하면 그 사용자 이름과 IP 주소의 로그인을 차단합니다. :min〜:max 회(:min 보다 작은 값은 :min). 비어 있으면 서버 설정(.env)을 따릅니다. 현재 :now 회입니다. SSO・2 단계 인증・API 의 비밀번호 토큰에도 사용합니다.',
+            'login_decay_minutes' => '차단된 로그인을 이 시간(분) 동안 받지 않습니다. :min〜:max 분. 비어 있으면 서버 설정(.env)을 따릅니다. 현재 :now 분입니다.',
             'login_provider_type' => '로그인 공급자의 유형을 선택하십시오.',
             'login_provider_name' => '로그인 공급자의 Socialite 이름을 영숫자로 입력하십시오.',
             'scope' => '범위를 지정하려면 쉼표로 구분하여 입력하십시오.',
