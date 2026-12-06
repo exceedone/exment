@@ -3,6 +3,7 @@
 return [
     'label' => '日本語',
     'common' => [
+        'toggle_dropdown' => 'メニューを開く',
         'notice_admin_only' => 'このお知らせは、システム管理者にのみ表示されています（他のユーザーには表示されません）。',
         'home' => 'HOME',
         'success' => '成功',
@@ -1762,6 +1763,15 @@ return [
                 'finished' => '終わりました。',
                 'view_log' => '詳しいログを表示',
                 'download_log' => 'ログをダウンロード',
+                'last' => [
+                    'header' => '最後のバックアップ',
+                    'at' => '日時：:at',
+                    'complete' => 'データベースの書き出し :count 個が、すべて最後まで書けています。',
+                    'incomplete' => '最後まで書けていない書き出しが :count 個あります。このバックアップは使わず、ログを見てから取りなおしてください。',
+                    'not_checked' => 'このバックアップは、最後まで書けたかを確かめていません（7.3.2 より前の版で取ったもの）。取りなおすと確かめます。',
+                    'open_run' => '実行の記録を見る',
+                    'download_log' => 'ログをダウンロード',
+                ],
                 'history_header' => '実行の履歴',
                 'no_table_title' => '実行の記録の表がありません',
                 'no_table' => 'バックアップとリストアの実行記録のテーブル（backup_runs）がデータベースにありません。データベースが、このバージョンの構成になっていません。サーバーで php artisan exment:update を実行してください。それまでの実行記録は、ファイルから表示しています。',
@@ -5102,6 +5112,9 @@ IPアドレス: :ip
             'create_update_data' => 'データ新規作成・更新・共有・コメント',
             'button' => 'ボタン',
             'workflow' => 'ワークフロー実行',
+            'public_form_complete_user' => '公開フォーム：完了通知（入力した人）',
+            'public_form_complete_admin' => '公開フォーム：完了通知（管理者）',
+            'public_form_error' => '公開フォーム：エラー通知（管理者）',
         ],
         'notify_beforeafter_options' => [
             'before' => '前',

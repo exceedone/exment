@@ -3,6 +3,7 @@
 return [
     'label' => 'Español',
     'common' => [
+        'toggle_dropdown' => 'Abrir el menú',
         'notice_admin_only' => 'Solo los administradores del sistema ven este aviso (los demás usuarios no lo ven).',
         'home' => 'INICIO',
         'success' => 'Éxito',
@@ -1715,6 +1716,15 @@ return [
                 'finished' => 'Terminado.',
                 'view_log' => 'Ver el registro detallado',
                 'download_log' => 'Descargar el registro',
+                'last' => [
+                    'header' => 'Última copia de seguridad',
+                    'at' => 'Fecha: :at',
+                    'complete' => 'Los :count volcados de la base de datos se escribieron completos.',
+                    'incomplete' => ':count volcados de la base de datos no se escribieron completos. No use esta copia: lea el registro y hágala de nuevo.',
+                    'not_checked' => 'No se comprobó si esta copia tiene volcados completos (hecha con una versión anterior a 7.3.2). Una copia nueva se comprueba.',
+                    'open_run' => 'Abrir la ejecución',
+                    'download_log' => 'Descargar el registro',
+                ],
                 'history_header' => 'Historial de ejecuciones',
                 'no_table_title' => 'Falta la tabla de las ejecuciones',
                 'no_table' => 'La tabla de las ejecuciones de copias y restauraciones (backup_runs) no está en la base de datos: la base de datos no tiene aún la forma de esta versión. Ejecute php artisan exment:update en el servidor. Las ejecuciones anteriores se muestran desde sus archivos.',
@@ -5066,6 +5076,9 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'create_update_data' => 'Creación/actualización de datos',
             'button' => 'Botón',
             'workflow' => 'Flujo de trabajo',
+            'public_form_complete_user' => 'Formulario público: completado (a quien lo rellenó)',
+            'public_form_complete_admin' => 'Formulario público: completado (a los administradores)',
+            'public_form_error' => 'Formulario público: error (a los administradores)',
         ],
         'notify_beforeafter_options' => [
             'before' => 'Antes',

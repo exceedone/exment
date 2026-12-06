@@ -3,6 +3,7 @@
 return [
     'label' => 'Tiếng Việt',
     'common' => [
+        'toggle_dropdown' => 'Mở menu',
         'notice_admin_only' => 'Chỉ quản trị viên hệ thống mới thấy thông báo này (người dùng khác không thấy).',
         'home' => 'TRANG CHỦ',
         'success' => 'Thành công',
@@ -1715,6 +1716,15 @@ return [
                 'finished' => 'Đã xong.',
                 'view_log' => 'Xem nhật ký chi tiết',
                 'download_log' => 'Tải nhật ký',
+                'last' => [
+                    'header' => 'Bản sao lưu gần nhất',
+                    'at' => 'Thời điểm: :at',
+                    'complete' => 'Tất cả :count bản dump cơ sở dữ liệu đã được ghi đến cuối.',
+                    'incomplete' => 'Có :count bản dump không được ghi đến cuối. Đừng dùng bản sao lưu này: hãy xem nhật ký và sao lưu lại.',
+                    'not_checked' => 'Bản sao lưu này chưa được kiểm tra dump có ghi đến cuối hay không (tạo bằng phiên bản trước 7.3.2). Sao lưu mới sẽ được kiểm tra.',
+                    'open_run' => 'Xem lần chạy',
+                    'download_log' => 'Tải nhật ký',
+                ],
                 'history_header' => 'Lịch sử chạy',
                 'no_table_title' => 'Thiếu bảng nhật ký thực thi',
                 'no_table' => 'Cơ sở dữ liệu không có bảng nhật ký thực thi sao lưu và khôi phục (backup_runs): cơ sở dữ liệu chưa ở dạng của phiên bản này. Hãy chạy php artisan exment:update trên máy chủ. Các lần thực thi trước đó được hiển thị từ tệp.',
@@ -5066,6 +5076,9 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'create_update_data' => 'Tạo mới/cập nhật/chia sẻ/bình luận dữ liệu',
             'button' => 'Nút',
             'workflow' => 'Thực hiện quy trình làm việc',
+            'public_form_complete_user' => 'Biểu mẫu công khai: hoàn tất (gửi người đã nhập)',
+            'public_form_complete_admin' => 'Biểu mẫu công khai: hoàn tất (gửi quản trị viên)',
+            'public_form_error' => 'Biểu mẫu công khai: lỗi (gửi quản trị viên)',
         ],
         'notify_beforeafter_options' => [
             'before' => 'Trước',

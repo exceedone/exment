@@ -714,7 +714,9 @@ class Exment
             }
             // the installed version, read again: this command runs after "composer update"
             $installed = $this->getVersionFromComposerLock();
-            if (!is_null($installed) && in_array($this->classifyVersion($latest, $installed), [SystemVersion::LATEST, SystemVersion::PRE_RELEASE], true)) {
+            // nothing to tell when the installed one is the latest, newer (a pre-release), or a
+            // development install (a branch: not updated with composer update to a release anyway)
+            if (!is_null($installed) && in_array($this->classifyVersion($latest, $installed), [SystemVersion::LATEST, SystemVersion::PRE_RELEASE, SystemVersion::DEV], true)) {
                 return [];
             }
             if (!$this->needsManualUpdate(false)) {

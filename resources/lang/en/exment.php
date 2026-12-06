@@ -3,6 +3,7 @@
 return [
     'label' => 'English',
     'common' => [
+        'toggle_dropdown' => 'Open the menu',
         'notice_admin_only' => 'Only the system administrators see this notice (the other users do not).',
         'home' => 'HOME',
         'success' => 'Success',
@@ -1762,6 +1763,15 @@ return [
                 'finished' => 'Finished.',
                 'view_log' => 'View the detailed log',
                 'download_log' => 'Download the log',
+                'last' => [
+                    'header' => 'Last backup',
+                    'at' => 'At: :at',
+                    'complete' => 'All :count database dumps were written to the end.',
+                    'incomplete' => ':count database dumps were not written to the end. Do not use this backup: read the log and make it again.',
+                    'not_checked' => 'This backup was not checked for complete dumps (made by a version before 7.3.2). A new backup is checked.',
+                    'open_run' => 'Open the run',
+                    'download_log' => 'Download the log',
+                ],
                 'history_header' => 'Run history',
                 'no_table_title' => 'The table of the runs is missing',
                 'no_table' => 'The table of the runs of the backups and restores (backup_runs) is not in the database: the database is not fully in the form of this version. Run php artisan exment:update on the server. The runs until now are shown from their files.',
@@ -5103,6 +5113,9 @@ If it was not you, change your password and tell the administrators.",
             'create_update_data' => 'Data Create/Update',
             'button' => 'Button',
             'workflow' => 'Workflow',
+            'public_form_complete_user' => 'Public form: completed (to the person who filled it in)',
+            'public_form_complete_admin' => 'Public form: completed (to administrators)',
+            'public_form_error' => 'Public form: error (to administrators)',
         ],
         'notify_beforeafter_options' => [
             'before' => 'Before',
