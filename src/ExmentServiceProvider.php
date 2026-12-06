@@ -759,6 +759,10 @@ class ExmentServiceProvider extends ServiceProvider
         // the thinning of the older versions of the attachments (ISS02982): nothing while the feature is off
         $schedule->command('exment:version-thin schedule')->dailyAt('04:25')->withoutOverlapping(120);
         $schedule->command('exment:access-review')->dailyAt('04:40')->withoutOverlapping(30);
+        // the fingerprints of the secrets, so that a change is dated on its day (ISS00152, stage 4)
+        $schedule->call(function () {
+            \Exceedone\Exment\Services\Encryption\SecretAges::record();
+        })->dailyAt('04:45')->name('exment:secret-ages')->withoutOverlapping(10);
 
         // Daily index repair (fix drift accumulated from missed/failed sync
         // jobs). Uses exment:meili-reconcile (only re-indexes missing docs + removes

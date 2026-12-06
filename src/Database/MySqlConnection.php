@@ -689,7 +689,8 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         }
 
         $columns = [];
-        foreach (preg_split('/\R/', $m[1]) ?: [] as $line) {
+        // not '/\R/': without u it takes the byte 0x85 inside a character of UTF-8 (a Japanese comment)
+        foreach (preg_split('/\r\n|\r|\n/', $m[1]) ?: [] as $line) {
             if (preg_match('/^\s*`((?:[^`]|``)+)`\s/', $line, $c) && stripos($line, ' GENERATED ALWAYS ') === false) {
                 $columns[] = strtolower(str_replace('``', '`', $c[1]));
             }

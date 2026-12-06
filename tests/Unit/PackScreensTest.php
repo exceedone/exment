@@ -31,6 +31,7 @@ class PackScreensTest extends UnitTestBase
             'sales' => ['sales_pack', ['sales_customer', 'sales_quote', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_contract', 'sales_item']],
             'asset' => ['asset_pack', ['asset_item', 'asset_lending']],
             'hr' => ['hr_pack', ['hr_employee']],
+            'contract' => ['contract_pack', ['legal_contract']],
         ];
     }
 

@@ -7,11 +7,16 @@
  * - the search: the items whose name has the words, with their groups opened
  * - the groups opened below ("open below"): kept in the browser (localStorage), opened again on
  *   the next page
+ * - the items used last (#exm-menu-recent, stage 5): the item of the page opened is kept in the
+ *   browser (the newest first, a few), and shown under the favorites as copies of the items of
+ *   the menu: an item the user no longer sees is not in the menu, so it is not shown either; a
+ *   favorite is not shown twice
  */
 (function () {
     'use strict';
 
     var STORE = 'exment.menu.open';
+    var RECENT = 'exment.menu.recent';
 
     function ready(fn) {
         if (document.readyState !== 'loading') {
@@ -183,5 +188,85 @@
                 }, 400);
             });
         }
+
+        // ---- the items used last
+        var recentBox = document.getElementById('exm-menu-recent');
+        if (recentBox) {
+            showRecent(recentBox, menu, ids);
+        }
     });
+
+    function readList(key) {
+        try {
+            var v = JSON.parse(window.localStorage.getItem(key) || '[]');
+            return Array.isArray(v) ? v.map(String) : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function writeList(key, list) {
+        try {
+            window.localStorage.setItem(key, JSON.stringify(list));
+        } catch (e) {
+            // a private window: not kept
+        }
+    }
+
+    /** The item of the menu of this page: the link whose path is the longest start of the page's. */
+    function currentItem(menu) {
+        var here = window.location.pathname.replace(/\/+$/, '');
+        var best = null;
+        var bestLength = 0;
+        menu.querySelectorAll('li[data-menu-id]:not(.treeview) > a[href]').forEach(function (a) {
+            var path;
+            try {
+                var url = new URL(a.getAttribute('href'), window.location.href);
+                if (url.origin !== window.location.origin) {
+                    return;
+                }
+                path = url.pathname.replace(/\/+$/, '');
+            } catch (e) {
+                return;
+            }
+            if (path === '' || (here !== path && here.indexOf(path + '/') !== 0)) {
+                return;
+            }
+            if (path.length > bestLength) {
+                best = a.parentNode;
+                bestLength = path.length;
+            }
+        });
+        return best;
+    }
+
+    function showRecent(box, menu, favorites) {
+        var max = parseInt(box.getAttribute('data-max') || '5', 10);
+        var list = readList(RECENT);
+        var current = currentItem(menu);
+        if (current) {
+            var id = current.getAttribute('data-menu-id');
+            list = [id].concat(list.filter(function (x) {
+                return x !== id;
+            })).slice(0, 20);
+            writeList(RECENT, list);
+        }
+        var shown = 0;
+        list.forEach(function (id) {
+            if (shown >= max || favorites.indexOf(id) >= 0) {
+                return;
+            }
+            var item = menu.querySelector('li[data-menu-id="' + id.replace(/[^0-9]/g, '') + '"]:not(.treeview)');
+            var link = item ? item.querySelector(':scope > a') : null;
+            if (!link) {
+                return;
+            }
+            var li = document.createElement('li');
+            li.setAttribute('data-menu-recent', id);
+            li.appendChild(link.cloneNode(true));
+            box.appendChild(li);
+            shown++;
+        });
+        box.hidden = shown === 0;
+    }
 })();

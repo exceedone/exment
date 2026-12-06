@@ -20,6 +20,7 @@ class PackDetailFormsTest extends UnitTestBase
             'request' => ['request_pack'],
             'asset' => ['asset_pack'],
             'hr' => ['hr_pack'],
+            'contract' => ['contract_pack'],
         ];
     }
 
