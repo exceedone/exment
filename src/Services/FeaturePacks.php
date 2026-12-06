@@ -244,7 +244,7 @@ class FeaturePacks
         $updates = is_array($updates) ? $updates : [];
         $list = is_array($updates[$key] ?? null) ? $updates[$key] : [];
         $list[] = $made + ['at' => now()->toDateTimeString()];
-        $updates[$key] = array_slice($list, max(0, count($list) - static::UPDATES_KEPT));
+        $updates[$key] = array_slice($list, intval(max(0, count($list) - intval(static::UPDATES_KEPT))));
         $settings[static::UPDATES] = $updates;
         System::features($settings);
         System::clearCache();
