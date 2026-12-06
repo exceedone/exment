@@ -326,6 +326,9 @@ class Define
         'country_filter_failures' => ['type' => 'int', 'default' => 0],
         'country_filter_htaccess' => ['type' => 'json', 'default' => []],
         'country_filter_told' => ['type' => 'boolean', 'default' => false],
+        // the daily runs, and when the addresses that always pass were used (stage 3: CountryFilterChecks)
+        'country_filter_checks' => ['type' => 'json', 'default' => []],
+        'country_filter_seen' => ['type' => 'json', 'default' => []],
         // where exment:app-key migrate is (ISS00152): kind => the last id, or true when done
         'app_key_migrate' => ['type' => 'json', 'default' => []],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],

@@ -118,6 +118,11 @@ class CountryFilter
         $rules = IpAddress::splitRules($settings['ips']);
         $listed = static::trustsEveryProxy() && !is_null($remote) ? $remote : $ip;
         if (count($rules) > 0 && IpAddress::matches($listed, $rules)) {
+            try {
+                CountryFilterChecks::seen(strval($listed), $rules);
+            } catch (\Throwable $e) {
+                // only a record: the request passes anyway
+            }
             return true;
         }
         $country = static::country($ip);
@@ -192,11 +197,25 @@ class CountryFilter
      */
     public static function daily(): bool
     {
+        $madeAt = CountryData::meta()['made_at'];
         $ok = static::update();
-        // written again (or, turned off on the server or the feature not used, taken away; never written then)
-        if (static::settings()['target'] === 'htaccess' || !is_null(Htaccess::current())) {
-            Htaccess::write(static::settings(), !Htaccess::filterTurnedOff());
+        if (!boolval(config('exment.country_filter.auto_update', true)) || !boolval(System::outside_api())) {
+            $data = 'skipped';
+        } elseif (CountryData::meta()['made_at'] !== $madeAt) {
+            $data = 'updated';
+        } elseif (intval(System::country_filter_failures()) > 0) {
+            $data = 'failed';
+        } else {
+            $data = 'same';
         }
+        // written again (or, turned off on the server or the feature not used, taken away; never written then)
+        $htaccess = null;
+        if (static::settings()['target'] === 'htaccess' || !is_null(Htaccess::current())) {
+            $htaccess = strval(Htaccess::write(static::settings(), !Htaccess::filterTurnedOff())['message'] ?? '');
+        }
+        // the run kept, and the addresses that always pass and are not used any more asked about
+        CountryFilterChecks::record($data, $htaccess);
+        CountryFilterChecks::checkSeen(static::settings());
         return $ok;
     }
 
