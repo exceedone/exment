@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property \Carbon\Carbon|null $local_updated_at
  * @property string|null $hash
  * @property \Carbon\Carbon|null $remote_deleted_at
+ * @property array<string, string>|null $export_values what was sent last, as shown (secrets masked)
  */
 class SyncLink extends Model
 {
@@ -25,6 +26,7 @@ class SyncLink extends Model
     protected $guarded = ['id'];
 
     protected $casts = [
+        'export_values' => 'array',
         'remote_updated_at' => 'datetime',
         'local_updated_at' => 'datetime',
         'remote_deleted_at' => 'datetime',

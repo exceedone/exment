@@ -12,7 +12,28 @@
                     <a href="{{ $remoteUrl }}" target="_blank" rel="noopener noreferrer">{{ $link->remote_id }}</a>
                 @endif
             </p>
-            @if(count($result->summary) > 0)
+            @if(count($result->changes) > 0)
+                <table class="table table-condensed" id="sync-export-changes">
+                    <thead>
+                        <tr>
+                            <th>{{ exmtrans('sync.export.field') }}</th>
+                            <th>{{ exmtrans('sync.export.before') }}</th>
+                            <th>{{ exmtrans('sync.export.after') }}</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach($result->changes as $row)
+                        <tr class="{{ $row['state'] === 'changed' ? 'warning' : '' }}" data-state="{{ $row['state'] }}">
+                            <th>{{ $row['field'] }}@if($row['column'] !== '')<div class="small text-muted">{{ $row['column'] }}</div>@endif</th>
+                            <td>{{ $row['before'] ?? '-' }}</td>
+                            <td>{{ $row['after'] }}</td>
+                            <td><span class="label label-{{ $row['state'] === 'changed' ? 'warning' : ($row['state'] === 'added' ? 'info' : 'default') }}">{{ exmtrans('sync.export.state.' . $row['state']) }}</span></td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            @elseif(count($result->summary) > 0)
                 <table class="table table-condensed">
                     @foreach($result->summary as $label => $text)
                         <tr><th>{{ $label }}</th><td>{{ $text }}</td></tr>
