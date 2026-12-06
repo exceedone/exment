@@ -102,7 +102,8 @@ class SalesAppTest extends FeatureTestBase
             ->assertSee('data-sales-next="' . $next . '"', false)
             ->assertSee('data-sales-overdue="' . $late . '"', false)
             ->assertSee('data-sales-month="2027-06"', false);
-        $this->get(admin_url('data/' . SalesApp::DEAL))->assertOk()->assertSee('id="sales-app-open"', false);
+        // the button on the lists of the pack (the deals open as a board at first: the list of the orders)
+        $this->get(admin_url('data/' . SalesApp::ORDER))->assertOk()->assertSee('id="sales-app-open"', false);
     }
 
     public function testOffAtFirst(): void
@@ -111,6 +112,6 @@ class SalesAppTest extends FeatureTestBase
         $this->turn(false);
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
         $this->get(admin_url('sales_board'))->assertNotFound();
-        $this->get(admin_url('data/' . SalesApp::DEAL))->assertOk()->assertDontSee('id="sales-app-open"', false);
+        $this->get(admin_url('data/' . SalesApp::ORDER))->assertOk()->assertDontSee('id="sales-app-open"', false);
     }
 }
