@@ -918,6 +918,21 @@ return [
                 'explain' => 'Die Webhooks der Benachrichtigungen werden nicht an Adressen im internen Netzwerk des Servers gesendet. Websites, die absichtlich dorthin senden, lassen die Einstellung unverändert.',
                 'warning' => 'Webhooks an das interne Netzwerk werden nicht blockiert.',
             ],
+            'secret_age' => [
+                'label' => 'Wechsel der Geheimnisse',
+                'explain' => 'Prüft, ob APP_KEY und die Passwörter der Datenbank, der Mail und von Redis seit einem Jahr nicht geändert wurden, ob API-Schlüssel der alten Art (unverändert in der Datenbank) übrig sind und ob API-Schlüssel der Benutzer, die vor mehr als einem Jahr erstellt wurden, noch gültig sind. Kein Wert wird gespeichert oder gezeigt: nur, ob er sich geändert hat.',
+                'warning' => 'Wechseln Sie diese Geheimnisse: :items',
+                'separator' => ', ',
+                'old' => ':name (seit :days Tagen nicht geändert)',
+                'legacy_keys' => ':count API-Schlüssel der alten Art ("API-Schlüssel" der API-Einstellungen: zu den API-Schlüsseln der Benutzer wechseln und löschen)',
+                'old_user_keys' => ':count API-Schlüssel der Benutzer, vor mehr als :days Tagen erstellt und noch gültig',
+                'names' => [
+                    'app_key' => 'APP_KEY',
+                    'db_password' => 'das Passwort der Datenbank',
+                    'mail_password' => 'das Passwort der Mail',
+                    'redis_password' => 'das Passwort von Redis',
+                ],
+            ],
             'data_key' => [
                 'label' => 'Ort der Verschlüsselungsschlüssel',
                 'explain' => 'Wenn die Schlüssel der verschlüsselten Spalten in einem Schlüsseldienst liegen (AWS KMS, Secrets Manager, Vault): ob sie jetzt daraus gelesen werden können. Mit den Schlüsseln in .env (Standard) gibt es nichts zu prüfen.',

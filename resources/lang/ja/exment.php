@@ -938,6 +938,21 @@ return [
                 'explain' => '通知の Webhook を、サーバーの内部ネットワークのアドレスに送信しないようにします。内部ネットワークに送信する運用をしているサイトは、そのままにします。',
                 'warning' => '内部ネットワークへの Webhook を制限していません。',
             ],
+            'secret_age' => [
+                'label' => '秘密の入れ替え',
+                'explain' => 'APP_KEY と DB・メール・Redis のパスワードを 1 年以上変えていないか、古い形の API キー（データベースにそのまま保存）が残っていないか、1 年より前に作ったユーザーの API キーがまだ使えるかを確認します。値は保存も表示もせず、変わったかどうかだけを見ます。',
+                'warning' => '次の秘密を入れ替えてください：:items',
+                'separator' => '、',
+                'old' => ':name（:days 日変えていません）',
+                'legacy_keys' => '古い形の API キー :count 件（API 設定の「API キー」。ユーザーの API キーに移して削除してください）',
+                'old_user_keys' => ':days 日より前に作った、まだ使えるユーザーの API キー :count 件',
+                'names' => [
+                    'app_key' => 'APP_KEY',
+                    'db_password' => 'データベースのパスワード',
+                    'mail_password' => 'メールのパスワード',
+                    'redis_password' => 'Redis のパスワード',
+                ],
+            ],
             'data_key' => [
                 'label' => '暗号化の鍵の保管場所',
                 'explain' => '暗号化した列の鍵を、鍵管理サービス（AWS KMS・Secrets Manager・Vault）に保管している場合、そこから現在読み取れるかを確認します。.env に保管している場合（初期値）は確認しません。',

@@ -918,6 +918,21 @@ return [
                 'explain' => 'Không gửi Webhook thông báo tới các địa chỉ thuộc mạng nội bộ của máy chủ. Những trang có chủ ý gửi vào mạng nội bộ thì giữ nguyên.',
                 'warning' => 'Chưa chặn Webhook gửi tới mạng nội bộ.',
             ],
+            'secret_age' => [
+                'label' => 'Thay đổi bí mật',
+                'explain' => 'Kiểm tra APP_KEY và mật khẩu của DB, mail, Redis có quá 1 năm chưa đổi không, còn API key kiểu cũ (lưu nguyên trong DB) không, và API key của người dùng tạo hơn 1 năm trước còn dùng được không. Không lưu cũng không hiển thị giá trị, chỉ xem có đổi hay không.',
+                'warning' => 'Hãy thay các bí mật sau: :items',
+                'separator' => ', ',
+                'old' => ':name (chưa đổi trong :days ngày)',
+                'legacy_keys' => ':count API key kiểu cũ ("API key" trong cài đặt API: chuyển sang API key của người dùng rồi xóa)',
+                'old_user_keys' => ':count API key của người dùng tạo hơn :days ngày trước và vẫn dùng được',
+                'names' => [
+                    'app_key' => 'APP_KEY',
+                    'db_password' => 'mật khẩu cơ sở dữ liệu',
+                    'mail_password' => 'mật khẩu mail',
+                    'redis_password' => 'mật khẩu Redis',
+                ],
+            ],
             'data_key' => [
                 'label' => 'Nơi đặt khóa mã hóa',
                 'explain' => 'Khi khóa của các cột được mã hóa nằm trong dịch vụ khóa (AWS KMS, Secrets Manager, Vault), kiểm tra xem hiện có đọc được từ đó không. Khi khóa nằm trong .env (mặc định), không có gì để kiểm tra.',

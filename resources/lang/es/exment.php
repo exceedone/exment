@@ -918,6 +918,21 @@ return [
                 'explain' => 'Los webhooks de las notificaciones no se envían a direcciones de la red interna del servidor. Si su sitio los envía allí intencionadamente, déjelo como está.',
                 'warning' => 'No se bloquean los webhooks dirigidos a la red interna.',
             ],
+            'secret_age' => [
+                'label' => 'Cambio de los secretos',
+                'explain' => 'Comprueba si APP_KEY y las contraseñas de la base de datos, el correo y Redis no se cambiaron en un año, si quedan claves API del tipo antiguo (guardadas tal cual en la base de datos) y si las claves API de usuarios creadas hace más de un año aún se pueden usar. No se guarda ni se muestra ningún valor: solo si cambió.',
+                'warning' => 'Cambie estos secretos: :items',
+                'separator' => ', ',
+                'old' => ':name (sin cambiar en :days días)',
+                'legacy_keys' => ':count clave(s) API del tipo antiguo ("clave API" de la configuración de API: páselas a claves API de usuario y bórrelas)',
+                'old_user_keys' => ':count clave(s) API de usuarios creadas hace más de :days días y aún válidas',
+                'names' => [
+                    'app_key' => 'APP_KEY',
+                    'db_password' => 'la contraseña de la base de datos',
+                    'mail_password' => 'la contraseña del correo',
+                    'redis_password' => 'la contraseña de Redis',
+                ],
+            ],
             'data_key' => [
                 'label' => 'Dónde están las claves de cifrado',
                 'explain' => 'Cuando las claves de las columnas cifradas están en un servicio de claves (AWS KMS, Secrets Manager, Vault), si se pueden leer de él ahora. Con las claves en .env (predeterminado), no hay nada que comprobar.',
