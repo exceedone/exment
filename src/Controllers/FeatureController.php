@@ -181,6 +181,59 @@ class FeatureController extends AdminControllerBase
     }
 
     /**
+     * [Update] of a pack: turned on, and what the site lacks of the version of now is made (also
+     * what an undo declined). What the site has is left as it is.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function packUpdate(Request $request, string $key)
+    {
+        if (!FeaturePacks::exists($key) || Features::locked($key)) {
+            abort(404);
+        }
+        try {
+            FeaturePacks::turnOn($key);
+            FeaturePacks::install($key);
+            admin_toastr(exmtrans('feature.pack_updated', ['name' => Features::label($key)]));
+        } catch (\Throwable $e) {
+            \Log::error('[Exment] the update of the pack of ' . $key . ': ' . $e->getMessage());
+            admin_toastr(exmtrans('feature.pack_update_failed', ['name' => Features::label($key)]), 'error');
+        }
+        return redirect(admin_url('feature'));
+    }
+
+    /**
+     * [Undo the last update] of a pack: what it made and that holds no data is removed; what holds
+     * data is kept and said.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function packUndo(Request $request, string $key)
+    {
+        if (!FeaturePacks::exists($key) || Features::locked($key) || FeaturePacks::lastUpdate($key) === null) {
+            abort(404);
+        }
+        $result = FeaturePacks::undoLastUpdate($key);
+        $message = strval(exmtrans('feature.pack_undone', ['name' => Features::label($key), 'count' => count($result['removed'])]));
+        if (count($result['kept']) > 0) {
+            $message .= ' ' . strval(exmtrans('feature.pack_undo_kept', ['items' => implode(strval(exmtrans('common.separate_word')), $result['kept'])]));
+        }
+        admin_toastr($message, count($result['kept']) > 0 ? 'warning' : 'success');
+        return redirect(admin_url('feature'));
+    }
+
+    /** Whether the site has the pack and lacks something of the version of now. */
+    protected function packPending(string $key): bool
+    {
+        try {
+            $changes = FeaturePacks::pendingChanges($key);
+            return count($changes['tables']) + count($changes['columns']) > 0;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
      * The × of the notice of new features (the dashboard): not told of again.
      *
      * @return \Illuminate\Http\JsonResponse
@@ -324,6 +377,9 @@ class FeatureController extends AdminControllerBase
             'manual_url' => Features::manualUrl($key),
             // a feature that installs tables, menus... (FeaturePacks)
             'pack' => isset($definition['pack']),
+            // a pack the site has that lacks something (an update), and its last update (an undo)
+            'pack_update' => isset($definition['pack']) && !Features::locked($key) && $this->packPending($key),
+            'pack_undo' => isset($definition['pack']) && !Features::locked($key) && FeaturePacks::lastUpdate($key) !== null,
             'action' => Features::action($key),
         ];
     }
@@ -340,6 +396,13 @@ class FeatureController extends AdminControllerBase
                 $note .= ' ' . strval(exmtrans('feature.pack_incomplete'));
             } elseif (FeaturePacks::outdated($key)) {
                 $note .= ' ' . strval(exmtrans('feature.pack_outdated')) . static::pendingText(FeaturePacks::pendingChanges($key));
+            } elseif (Features::setting($key)['enabled'] && $this->packPending($key)) {
+                $note .= ' ' . strval(exmtrans('feature.pack_pending')) . static::pendingText(FeaturePacks::pendingChanges($key));
+            }
+            // the last update, which can be undone
+            $last = FeaturePacks::lastUpdate($key);
+            if (isset($last)) {
+                $note .= ' ' . strval(exmtrans('feature.pack_last_update', ['at' => strval($last['at'] ?? ''), 'count' => count((array) ($last['tables'] ?? [])) + count((array) ($last['columns'] ?? []))]));
             }
             // the version of the pack, and the one the site installed when it differs
             $version = FeaturePacks::version($key);
