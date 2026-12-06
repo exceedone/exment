@@ -42,10 +42,38 @@ class SecurityCheckPageTest extends FeatureTestBase
         }
     }
 
+    /**
+     * The page comes at once with the names; each item is checked when the page asks for it, and
+     * its result is kept for a while (?refresh=1 checks again).
+     */
+    public function testEachItemIsCheckedWhenAskedAndKept(): void
+    {
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        \Exceedone\Exment\Controllers\SecurityCheckController::forgetKept();
+        $this->get(admin_url('security_check'), self::AJAX)->assertOk()
+            ->assertSee('data-security-pending', false)
+            ->assertSee('__KEY__', false);
+
+        $first = $this->get(admin_url('security_check/item/app_debug'), self::AJAX)->assertOk()->json();
+        $this->assertStringContainsString('require_item_header', $first['html']);
+        $this->assertStringContainsString(exmtrans('security_check.now'), $first['html']);
+        $this->assertIsInt($first['checked_at']);
+        // kept: the same answer, not checked again
+        $this->assertSame($first, $this->get(admin_url('security_check/item/app_debug'), self::AJAX)->json());
+        // checked again
+        sleep(1);
+        $again = $this->get(admin_url('security_check/item/app_debug?refresh=1'), self::AJAX)->assertOk()->json();
+        $this->assertGreaterThan($first['checked_at'], $again['checked_at']);
+
+        $this->get(admin_url('security_check/item/no_such_item'), self::AJAX)->assertNotFound();
+        \Exceedone\Exment\Controllers\SecurityCheckController::forgetKept();
+    }
+
     public function testOthersMayNotOpenIt(): void
     {
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2));
         $this->get(admin_url('security_check'), self::AJAX)->assertStatus(403);
+        $this->get(admin_url('security_check/item/app_debug'), self::AJAX)->assertStatus(403);
         $this->post(admin_url('security_check/fix'), ['item' => 'app_debug'], self::AJAX)->assertStatus(403);
     }
 
