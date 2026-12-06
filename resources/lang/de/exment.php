@@ -2384,6 +2384,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
     ],
     'custom_table' => [
+        'emoji' => 'Emoji',
+        'emoji_invalid' => 'Geben Sie ein Emoji ein (Buchstaben und Zeichen gehen nicht).',
         'header' => 'Einstellungen der benutzerdefinierten Tabelle',
         'description' => 'Legen Sie Einstellungen für benutzerdefinierte Tabellen fest, die individuell geändert werden können.',
         'table' => 'Tabelle',
@@ -2488,6 +2490,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'camera' => 'Kamera',
         ],
         'help' => [
+            'emoji' => 'Wenn gesetzt, zeigt das linke Menü dieses Emoji statt des Symbols. Leer: das Symbol.',
             'color' => 'Legen Sie die Farbe der Tabelle fest, die z. B. bei der Suche verwendet wird.',
             'icon' => 'Wählen Sie das Symbol, das z. B. im Menü angezeigt wird.',
             'search_enabled' => 'Bei YES kann über die Suchseite gesucht werden.',

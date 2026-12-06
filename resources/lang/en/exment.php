@@ -2469,6 +2469,8 @@ If it was not you, change your password and tell the administrators.",
     ],
 
     'custom_table' => [
+        'emoji' => 'Emoji',
+        'emoji_invalid' => 'Enter one emoji (letters and marks cannot be used).',
         'header' => 'Custom Table Setting',
         'description' => 'Define custom table settings that can be changed independently.',
         'table' => 'Table',
@@ -2573,6 +2575,7 @@ If it was not you, change your password and tell the administrators.",
             'camera'     => 'Camera',
         ],
         'help' => [
+            'emoji' => 'When set, the left menu shows this emoji in place of the icon. Empty: the icon.',
             'color' => 'Select table color. this color uses for example search.',
             'icon' => 'Select icons. these use for example menu.',
             'search_enabled' => 'If set on, can search from search display.',
