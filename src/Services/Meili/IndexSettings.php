@@ -65,6 +65,13 @@ class IndexSettings
         // let an empty config array through and leave Meilisearch with no
         // searchable attributes (search returns nothing) or no ranking rules.
         $searchable = $opts['searchable_attributes'] ?? [];
+        // the text of the files of the records (ISS00051), after the record's own words
+        if (FileText::enabled()) {
+            $searchable = empty($searchable) ? self::DEFAULT_SEARCHABLE : $searchable;
+            if (!in_array(FileText::ATTRIBUTE, $searchable, true)) {
+                $searchable[] = FileText::ATTRIBUTE;
+            }
+        }
         $ranking = $opts['ranking_rules'] ?? [];
         $maxTotalHits = max(self::DEFAULT_MAX_TOTAL_HITS, (int) ($opts['max_total_hits'] ?? 0));
         $maxFacetValues = max(self::DEFAULT_MAX_FACET_VALUES, (int) ($opts['max_facet_values'] ?? 0));

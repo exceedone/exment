@@ -83,6 +83,15 @@ class DocumentMapper
             $extra['facets'] = array_values(array_unique($facets));
         }
 
+        // the text of the files of the record (ISS00051), from the cache only: a file not read
+        // yet is queued, and comes with the next sync of the record
+        if (FileText::enabled()) {
+            $files = FileText::documentFiles($record);
+            if (count($files) > 0) {
+                $extra[FileText::ATTRIBUTE] = $files;
+            }
+        }
+
         // n_<table::col>: numeric field for range filtering.
         foreach ($rangeColumns as $column) {
             $num = self::rangeValue($record->getValue($column), (string) $column->column_type);
