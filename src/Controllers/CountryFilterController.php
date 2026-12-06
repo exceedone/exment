@@ -66,6 +66,9 @@ class CountryFilterController extends AdminControllerBase
             'htaccessCanSay' => Htaccess::canSay($settings),
             'apache' => Htaccess::isApache(strval($request->server->get('SERVER_SOFTWARE', ''))),
             'inside' => CountryFilter::isInside($request->ip()),
+            'checks' => array_slice(\Exceedone\Exment\Services\CountryFilter\CountryFilterChecks::history(), 0, 7),
+            'ownRules' => \Exceedone\Exment\Services\CountryFilter\CountryFilterChecks::ownRules($settings),
+            'seen' => \Exceedone\Exment\Services\CountryFilter\CountryFilterChecks::seenMap(),
         ]));
         return $content;
     }
