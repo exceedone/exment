@@ -255,6 +255,8 @@ class DefaultShow extends ShowBase
                         $tools->append(new Tools\SyncExportButton($this->custom_value));
                         // the buttons of the automations of the table (ISS00165)
                         $tools->append(new Tools\AutomationButton($this->custom_value));
+                        // the buttons of the packages and the plugins (as data_form.tools of the form)
+                        \Exceedone\Exment\Services\ScreenExtensions::call('data_show.tools', $tools, $this->custom_table, $this->custom_value);
 
                         foreach ($copyButtons as $copyButton) {
                             $b = new Tools\CopyMenuButton($copyButton, $this->custom_table, $this->custom_value->id);
