@@ -1238,14 +1238,37 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     // @phpstan-ignore-next-line
     public function validatorLock($input, $custom_value = null, bool $asApi = false)
     {
+        // the system setting "data_optimistic_lock" (on at first) turns it off (ISS02991)
+        if (is_nullorempty($custom_value) || !\Exceedone\Exment\Services\EditConflict::enabled()) {
+            return [];
+        }
+
+        // the version the edit page opened (ISS02991): the values too, so two saves in the same
+        // second are told apart, and the child rows of the form
+        $version = array_get($input, \Exceedone\Exment\Services\EditConflict::FIELD);
+        if (!is_nullorempty($version)) {
+            // "overwrite anyway", chosen on the page after it was told: kept in the log
+            if (!$asApi && boolval(array_get($input, \Exceedone\Exment\Services\EditConflict::OVERWRITE))) {
+                \Exceedone\Exment\Services\EditConflict::recordOverwrite($custom_value, 'form');
+                return [];
+            }
+            $fresh = $this->getValueModel()->find($custom_value->id);
+            $fresh = $fresh instanceof CustomValue ? $fresh : null;
+            $conflict = isset($fresh) ? \Exceedone\Exment\Services\EditConflict::conflictOf($fresh, strval($version)) : null;
+            if (!isset($conflict)) {
+                return [];
+            }
+            if (!$asApi) {
+                \Exceedone\Exment\Services\EditConflict::tellThePage($fresh, $conflict);
+            }
+            return ['updated_at' => [$asApi ? exmtrans('custom_value.help.lock_error_api') : exmtrans('custom_value.help.lock_error')]];
+        }
+
+        // as before: the time it was updated (to the second), sent by the kanban, the API
         if (!array_key_value_exists('updated_at', $input)) {
             return [];
         }
         $display_updated_at = \Carbon\Carbon::parse($input['updated_at']);
-
-        if (is_nullorempty($custom_value)) {
-            return [];
-        }
         // re-get updated_at value
         $data_updated_at = $this->getValueQuery()->select(['updated_at'])->find($custom_value->id)->updated_at ?? null;
         if (!isset($data_updated_at)) {

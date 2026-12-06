@@ -91,6 +91,8 @@ class Define
         'default_date_format' => ['default' => 'format_default', 'group' => 'advanced'],
         'grid_pager_count' => ['type' => 'int', 'default' => '20', 'group' => 'advanced'],
         'datalist_pager_count' => ['type' => 'int', 'default' => '5', 'group' => 'advanced'],
+        // a save stops when another one came after the page was opened (ISS02991); on at first
+        'data_optimistic_lock' => ['type' => 'boolean', 'default' => '1', 'group' => 'advanced'],
         // how an item of the left menu with items under it opens: "flyout" (to the side) or "inline" (ISS02958)
         'menu_open' => ['type' => 'string', 'default' => 'flyout', 'group' => 'advanced'],
         // the order of a list of data nobody sorted: "desc" (newest first) or "asc" (ISS02977)
