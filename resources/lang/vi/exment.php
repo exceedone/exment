@@ -2384,6 +2384,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
     ],
     'custom_table' => [
+        'emoji' => 'Emoji',
+        'emoji_invalid' => 'Hãy nhập một emoji (không dùng được chữ và ký hiệu).',
         'header' => 'Cài đặt bảng tùy chỉnh',
         'description' => 'Thiết lập các cài đặt của bảng tùy chỉnh có thể thay đổi độc lập.',
         'table' => 'Bảng',
@@ -2488,6 +2490,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'camera' => 'Mở camera',
         ],
         'help' => [
+            'emoji' => 'Khi đặt, menu bên trái hiển thị emoji này thay cho biểu tượng. Để trống: biểu tượng.',
             'color' => 'Thiết lập màu của bảng, được dùng trong tìm kiếm...',
             'icon' => 'Vui lòng chọn biểu tượng hiển thị trên menu...',
             'search_enabled' => 'Nếu chọn YES, có thể tìm kiếm từ màn hình tìm kiếm.',

@@ -283,6 +283,15 @@ class CustomTableController extends AdminControllerBase
         $form->embeds('options', exmtrans("custom_column.options.header"), function ($form) use ($has_parent, $id) {
             $form->color('color', exmtrans("custom_table.color"))->help(exmtrans("custom_table.help.color"));
             $form->icon('icon', exmtrans("custom_table.icon"))->help(exmtrans("custom_table.help.icon"));
+            // an emoji in place of the icon in the left menu (ISS00357)
+            $form->text('emoji', exmtrans("custom_table.emoji"))
+                ->attribute(['maxlength' => \Exceedone\Exment\Services\TableEmoji::MAX_LENGTH, 'style' => 'max-width:8em', 'placeholder' => '📁'])
+                ->rules([function ($attribute, $value, $fail) {
+                    if (!\Exceedone\Exment\Services\TableEmoji::valid(is_string($value) ? $value : null)) {
+                        $fail(exmtrans('custom_table.emoji_invalid'));
+                    }
+                }])
+                ->help(exmtrans("custom_table.help.emoji"));
             \Exceedone\Exment\Services\ScreenExtensions::call('custom_table.options', $form, $id);
             $form->switchbool('search_enabled', exmtrans("custom_table.search_enabled"))->help(exmtrans("custom_table.help.search_enabled"))->default("1")
             ;
