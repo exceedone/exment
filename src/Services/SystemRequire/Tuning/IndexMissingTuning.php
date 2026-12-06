@@ -33,6 +33,9 @@ class IndexMissingTuning extends TuningBase
         // the names of the indexes of each table, read once per table (Schema::hasCustomIndex
         // asks the database whether the table exists and reads its indexes for every column)
         $indexes = [];
+        // MySQL and MariaDB: the columns and the indexes of every table of the data in two
+        // queries (a site has a table for each custom table: two queries for each was slow)
+        $maps = static::schemaMaps();
         try {
             foreach (CustomColumn::indexEnabled()->get() as $column) {
                 $table = $column->custom_table_cache;
@@ -40,11 +43,23 @@ class IndexMissingTuning extends TuningBase
                     continue;
                 }
                 $dbTable = getDBTableName($table);
+                $dbColumn = $column->getIndexColumnName(false);
+                if (isset($maps)) {
+                    $key = strtolower($dbTable);
+                    // the table of the data is made with its first column: none yet, no rows to read
+                    if (!isset($maps['columns'][$key])) {
+                        continue;
+                    }
+                    if (!in_array(strtolower($dbColumn), $maps['columns'][$key], true)
+                        || !in_array(strtolower("index_{$dbColumn}"), $maps['indexes'][$key] ?? [], true)) {
+                        $this->missing[] = $table->table_view_name . ' / ' . $column->column_view_name;
+                    }
+                    continue;
+                }
                 // the table of the data is made with its first column: none yet, no rows to read
                 if (!hasTable($dbTable)) {
                     continue;
                 }
-                $dbColumn = $column->getIndexColumnName(false);
                 if (!hasColumn($dbTable, $dbColumn)) {
                     $this->missing[] = $table->table_view_name . ' / ' . $column->column_view_name;
                     continue;
@@ -62,6 +77,34 @@ class IndexMissingTuning extends TuningBase
             // before the install, there are no tables
         }
         return $this->missing;
+    }
+
+    /**
+     * The columns and the index names of the tables of the data (exm__...), lower-cased, by
+     * table: two queries of information_schema. Null on another database (each table is read).
+     *
+     * @return array{columns: array<string, array<int, string>>, indexes: array<string, array<int, string>>}|null
+     */
+    protected static function schemaMaps(): ?array
+    {
+        try {
+            if (!in_array(\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+                return null;
+            }
+            $out = ['columns' => [], 'indexes' => []];
+            $like = 'exm\_\_%';
+            foreach (\DB::select('select table_name as t, column_name as c from information_schema.columns where table_schema = database() and table_name like ?', [$like]) as $row) {
+                $row = array_change_key_case((array) $row, CASE_LOWER);
+                $out['columns'][strtolower(strval($row['t']))][] = strtolower(strval($row['c']));
+            }
+            foreach (\DB::select('select distinct table_name as t, index_name as i from information_schema.statistics where table_schema = database() and table_name like ?', [$like]) as $row) {
+                $row = array_change_key_case((array) $row, CASE_LOWER);
+                $out['indexes'][strtolower(strval($row['t']))][] = strtolower(strval($row['i']));
+            }
+            return $out;
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     public function checkResult(): string
