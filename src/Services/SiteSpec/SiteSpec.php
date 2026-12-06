@@ -117,9 +117,9 @@ class SiteSpec
         $type = strval($column->column_type);
         $choices = '';
         if (isset($options['select_item_valtext'])) {
-            $choices = str_replace(["\r\n", "\n"], ' / ', strval($options['select_item_valtext']));
+            $choices = static::text($options['select_item_valtext']);
         } elseif (isset($options['select_item'])) {
-            $choices = str_replace(["\r\n", "\n"], ' / ', strval($options['select_item']));
+            $choices = static::text($options['select_item']);
         } elseif (isset($options['select_target_table'])) {
             $target = CustomTable::getEloquent($options['select_target_table']);
             $choices = $target instanceof CustomTable ? strval($target->table_view_name) . ' (' . $target->table_name . ')' : '';
@@ -134,10 +134,25 @@ class SiteSpec
             'index' => boolval($options['index_enabled'] ?? false),
             'multiple' => boolval($options['multiple_enabled'] ?? false),
             'choices' => $choices,
-            'formula' => strval($options['calc_formula'] ?? ''),
+            'formula' => static::text($options['calc_formula'] ?? ''),
             'encrypted' => boolval($options['encrypted'] ?? false),
-            'description' => strval($column->description ?? ''),
+            'description' => static::text($column->description ?? ''),
         ];
+    }
+
+    /** A value of a setting as one line of text (a list joined, anything else as JSON). */
+    protected static function text(mixed $value): string
+    {
+        if (is_null($value)) {
+            return '';
+        }
+        if (is_scalar($value)) {
+            return str_replace(["\r\n", "\n", "\r"], ' / ', strval($value));
+        }
+        if (is_array($value) && array_is_list($value) && count(array_filter($value, fn ($v) => !is_scalar($v))) === 0) {
+            return implode(' / ', array_map('strval', $value));
+        }
+        return strval(json_encode($value, JSON_UNESCAPED_UNICODE));
     }
 
     protected static function typeLabel(string $type): string
