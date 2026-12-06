@@ -63,7 +63,11 @@ class RecordTemplates
         return $out;
     }
 
-    /** The views a table may name for its templates: id => name. @return array<int|string, string> */
+    /**
+     * The views a table may name for its templates: id => name.
+     *
+     * @return array<int|string, string>
+     */
     public static function viewOptions(CustomTable $table): array
     {
         return CustomView::query()->where('custom_table_id', $table->id)->orderBy('id')->pluck('view_view_name', 'id')->map('strval')->all();
