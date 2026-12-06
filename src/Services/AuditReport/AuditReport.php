@@ -387,7 +387,7 @@ class AuditReport
 
     protected function tableName(int $tableId): string
     {
-        $table = CustomTable::getEloquent($tableId);
+        $table = $this->tableById($tableId);
         return isset($table) ? strval($table->table_view_name) : '#' . $tableId;
     }
 
@@ -496,7 +496,7 @@ class AuditReport
         });
         $rows = [];
         foreach (array_slice($cells, 0, static::MAX_LOG_ROWS) as $cell) {
-            $table = CustomTable::getEloquent($cell['table']);
+            $table = $this->tableById($cell['table']);
             [$code, $name] = is_null($cell['user']) ? ['', static::text('made_by_job')] : $this->userOf($cell['user']);
             $row = [isset($table) ? strval($table->table_view_name) : '#' . $cell['table'], $code, $name];
             foreach ($kinds as $kind) {
@@ -1115,7 +1115,46 @@ class AuditReport
     /**
      * @return array<int, array<int, string>>
      */
+    /** @var \Illuminate\Support\Collection<int|string, CustomTable>|null the tables of the site by id */
+    protected $tablesById;
+
+    /**
+     * A table by its id, from the tables of the site read once. The logs name tables deleted
+     * since; looking up an id that is not found reads every table again (CustomTable::getEloquent),
+     * for each row.
+     *
+     * @param mixed $id
+     */
+    protected function tableById($id): ?CustomTable
+    {
+        if (!isset($this->tablesById)) {
+            $this->tablesById = CustomTable::allRecords()->keyBy('id');
+        }
+        $table = $this->tablesById->get(intval($id));
+        return $table instanceof CustomTable ? $table : null;
+    }
+
+    /** How long the security of the report is kept (the checks ask the site itself and the backups). */
+    public const SECURITY_KEEP_SECONDS = 600;
+
+    /**
+     * The security: the checks of the security check and the last backup, kept
+     * SECURITY_KEEP_SECONDS for this site (it is the state now, not of the period).
+     *
+     * @return array<int, array<int, string>>
+     */
     protected function rowsSecurity(): array
+    {
+        $key = 'exment_audit_security:' . substr(hash('sha256', strval(config('app.key'))), 0, 16) . ':' . app()->getLocale();
+        return \Cache::remember($key, static::SECURITY_KEEP_SECONDS, function () {
+            return $this->securityRows();
+        });
+    }
+
+    /**
+     * @return array<int, array<int, string>>
+     */
+    protected function securityRows(): array
     {
         $rows = [];
         $rows[] = [static::text('security.version'), strval(\Exment::version(false)), 'PHP ' . PHP_VERSION];
@@ -1361,7 +1400,7 @@ class AuditReport
             return '';
         }
         if ($type === RoleType::TABLE) {
-            $table = CustomTable::getEloquent($targetId);
+            $table = $this->tableById($targetId);
             return isset($table) ? strval($table->table_view_name) : '#' . strval($targetId);
         }
         if ($type === RoleType::PLUGIN) {
