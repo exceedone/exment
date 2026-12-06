@@ -748,6 +748,7 @@ return [
             'grid_default_order' => 'Thứ tự của danh sách dữ liệu khi cả chế độ xem lẫn tiêu đề cột đều không sắp xếp. Với "Mới nhất trước", dòng vừa tạo sẽ hiện ở trang 1. Các dòng có cùng giá trị luôn theo thứ tự ID.',
             'menu_open' => 'Giá trị mặc định cho cách mở mục có menu con ở menu bên trái. Nếu người dùng chọn trong thiết lập cá nhân thì dùng lựa chọn đó. Trên điện thoại và màn hình cảm ứng, menu luôn mở xuống dưới.',
             'meili_host' => 'Ví dụ: http://127.0.0.1:7700',
+            'meili_host_hidden' => 'Đang dùng Meilisearch do máy chủ thiết lập; địa chỉ không được hiển thị. Chỉ nhập khi dùng Meilisearch khác (ví dụ http://127.0.0.1:7700).',
             'meili_key' => 'Khóa API chính của máy chủ Meilisearch. Được lưu ở dạng mã hóa. Nếu xóa trống trường này, khóa rỗng sẽ được lưu và giá trị MEILISEARCH_KEY trong .env sẽ được sử dụng thay thế.',
             'meili_index' => 'Tên chỉ mục tổng hợp, ví dụ exment_global. Sau khi thay đổi, vui lòng chạy `php artisan exment:meili-index` để xây dựng lại.',
             'meili_global_search' => 'Tắt: quay lại tìm kiếm MySQL mặc định của Exment.',
@@ -8574,6 +8575,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'unseen_body' => 'Trong :days ngày không có truy cập từ các địa chỉ sau. Hãy kiểm tra xem chúng còn được dùng không; nếu không, hãy xóa khỏi "IP được phép từ mọi quốc gia": :ips',
     ],
     'meili_status' => [
+        'host_hidden' => '(do máy chủ thiết lập)',
         'title' => 'Tình trạng tìm kiếm toàn văn (Meilisearch)',
         'overall' => [
             'ok' => 'Tìm kiếm toàn văn đã sẵn sàng.',

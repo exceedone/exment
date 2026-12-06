@@ -93,13 +93,47 @@ class MeiliStatusPageTest extends FeatureTestBase
         $this->probe(false, new \RuntimeException('down'));
         $this->get(admin_url('meili_setting'))->assertOk()
             ->assertSee('id="meili-status" data-state="ng"', false)
-            ->assertSee(exmtrans('meili_status.check.reach.ng', ['host' => 'http://127.0.0.1:7799']))
+            // the address the server gives is not shown (MeiliStatus::hostShown)
+            ->assertSee(exmtrans('meili_status.check.reach.ng', ['host' => exmtrans('meili_status.host_hidden')]))
+            ->assertDontSee('127.0.0.1:7799')
             ->assertSee(exmtrans('meili_status.hint.reach.ng'))
             ->assertSee('install-meilisearch.sh')
             ->assertSee('install-meilisearch.ps1')
             ->assertSee(exmtrans('meili_status.button_test'))
             // the settings are still there, below
             ->assertSee('name="meili_host"', false);
+    }
+
+    /**
+     * The address of Meilisearch: hidden when the server gives it (a shared service); shown when
+     * the operator allows it, or when the site saved it itself on the settings page.
+     */
+    public function testTheAddressOfTheServerIsHiddenUnlessAllowed(): void
+    {
+        $this->probe(true, ['numberOfDocuments' => 1, 'isIndexing' => false]);
+        \DB::table('systems')->where('system_name', 'meili_host')->delete();
+        System::clearCache();
+
+        $this->assertFalse(MeiliStatus::hostShown());
+        $host = collect(MeiliStatus::checks())->firstWhere('key', 'host');
+        $this->assertStringNotContainsString('7799', $host['text']);
+        $this->assertStringContainsString(exmtrans('meili_status.host_hidden'), $host['text']);
+        $this->get(admin_url('meili_setting'))->assertOk()
+            ->assertDontSee('127.0.0.1:7799')
+            ->assertSee(exmtrans('system.help.meili_host_hidden'));
+
+        // the operator allows it (exment.meili_show_host, e.g. in /etc/exment/exment.php)
+        config(['exment.meili_show_host' => true]);
+        $this->assertTrue(MeiliStatus::hostShown());
+        $this->get(admin_url('meili_setting'))->assertOk()->assertSee('127.0.0.1:7799');
+        config(['exment.meili_show_host' => false]);
+
+        // the site saved its own address: shown (the administrator of the site set it)
+        System::meili_host('http://127.0.0.1:7788');
+        System::clearCache();
+        config(['meilisearch.host' => 'http://127.0.0.1:7788']);
+        $this->assertTrue(MeiliStatus::hostShown());
+        $this->get(admin_url('meili_setting'))->assertOk()->assertSee('127.0.0.1:7788');
     }
 
     public function testTheButtons(): void

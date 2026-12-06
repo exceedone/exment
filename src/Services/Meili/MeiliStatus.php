@@ -46,6 +46,8 @@ class MeiliStatus
             $add('host', static::NG);
             return $checks;
         }
+        // the address as shown to the administrator of the site (a host of the server: hidden)
+        $host = static::shownHost();
         $add('host', boolval(System::meili_global_search()) ? static::OK : static::WARN, ['host' => $host]);
 
         [$healthy, $stats] = static::probe();
@@ -83,6 +85,37 @@ class MeiliStatus
         $add('pdf', $pdf !== null ? static::OK : static::WARN);
 
         return $checks;
+    }
+
+    /**
+     * Whether the address of Meilisearch is shown on the pages of the site: when the site set it
+     * itself (the settings page), or when the operator of the server allows it
+     * (exment.meili_show_host, e.g. in /etc/exment/exment.php). A host the server gives (.env, the
+     * operator's file) is hidden otherwise: on a shared service it is the address of a server
+     * inside, not for the administrators of the sites.
+     */
+    public static function hostShown(): bool
+    {
+        if (boolval(config('exment.meili_show_host', false))) {
+            return true;
+        }
+        return static::siteHost() !== '';
+    }
+
+    /** The address as the pages show it: the host, or a word saying that the server sets it. */
+    public static function shownHost(): string
+    {
+        return static::hostShown() ? strval(config('meilisearch.host')) : strval(exmtrans('meili_status.host_hidden'));
+    }
+
+    /** The address the site saved itself on the settings page ('' when none). */
+    public static function siteHost(): string
+    {
+        try {
+            return trim(strval(\DB::table(\Exceedone\Exment\Enums\SystemTableName::SYSTEM)->where('system_name', 'meili_host')->value('system_value')));
+        } catch (\Throwable $e) {
+            return '';
+        }
     }
 
     /**
