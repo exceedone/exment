@@ -66,6 +66,7 @@ class MenuBuilder
         $menu->save();
         \Exceedone\Exment\Model\System::clearCache();
         TableBuilder::log('mcp/add_menu', ['table' => $plan['table'], 'folder' => $plan['folder']], $user);
+        \Exceedone\Exment\Services\SchemaUpdates::record(TableBuilder::OWNER, ['menus' => [MenuType::TABLE . ':' . $table->table_name]]);
         return $menu;
     }
 

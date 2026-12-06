@@ -350,6 +350,49 @@ class McpBuildTest extends FeatureTestBase
         $this->assertTrue($this->tool($key, 'plan_menu', ['table' => 'user'])['isError']);
     }
 
+    public function testWhatMcpMadeIsTakenBackInFeatureManagement(): void
+    {
+        $key = $this->madeTable();
+        $menu = $this->data($this->tool($key, 'plan_menu', ['table' => static::TABLE]));
+        $this->data($this->tool($key, 'add_menu', ['table' => static::TABLE, 'confirmation' => $menu['confirmation']]));
+        $columns = ['table' => static::TABLE, 'columns' => [['name' => 'note', 'type' => 'text'], ['name' => 'kept', 'type' => 'text']]];
+        $planned = $this->data($this->tool($key, 'plan_columns', $columns));
+        $this->data($this->tool($key, 'add_columns', $columns + ['confirmation' => $planned['confirmation']]));
+        System::clearCache();
+        $table = CustomTable::getEloquent(static::TABLE);
+        $row = $table->getValueModel();
+        $row->setValue(['item' => 'x', 'kept' => 'a value']);
+        $row->save();
+
+        // the row of the feature has the button; the tools have no such thing (the pages of the
+        // administrators: their guard again, after the calls of MCP)
+        \Auth::forgetGuards();
+        \Auth::shouldUse('admin');
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
+        $this->get(admin_url('feature'))->assertOk()->assertSee('data-feature-mcp-undo', false);
+        $this->assertNotContains('undo', array_map(fn ($n) => explode('_', $n)[0], McpTools::names()));
+
+        // 1. the columns: the empty one goes, the one with a value stays
+        $this->post(admin_url('feature/mcp/undo'))->assertRedirect(admin_url('feature'));
+        System::clearCache();
+        $table = CustomTable::getEloquent(static::TABLE);
+        $this->assertNull(CustomColumn::getEloquent('note', $table));
+        $this->assertInstanceOf(CustomColumn::class, CustomColumn::getEloquent('kept', $table));
+        // 2. the menu item
+        $menus = fn () => \Exceedone\Exment\Model\Menu::query()->where('menu_type', 'table')->where('menu_name', static::TABLE);
+        $this->assertTrue($menus()->exists());
+        $this->post(admin_url('feature/mcp/undo'))->assertRedirect(admin_url('feature'));
+        $this->assertFalse($menus()->exists());
+        // 3. the table: it has a row, so it stays
+        $this->post(admin_url('feature/mcp/undo'))->assertRedirect(admin_url('feature'));
+        System::clearCache();
+        $this->assertInstanceOf(CustomTable::class, CustomTable::getEloquent(static::TABLE));
+        $this->assertTrue(\DB::table('admin_operation_log')->where('path', 'mcp/undo')->exists(), 'kept in the operation log');
+        // nothing more: no button, and the address answers 404
+        $this->get(admin_url('feature'))->assertOk()->assertDontSee('data-feature-mcp-undo', false);
+        $this->post(admin_url('feature/mcp/undo'))->assertNotFound();
+    }
+
     public function testOnlyASystemAdministratorWithTheScope(): void
     {
         $noScope = $this->key(TestDefine::TESTDATA_USER_LOGINID_ADMIN, [ApiScope::TABLE_READ]);
