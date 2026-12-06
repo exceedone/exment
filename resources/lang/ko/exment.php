@@ -748,6 +748,7 @@ return [
             'grid_default_order' => '뷰에도 열 머리글에도 정렬이 없을 때 데이터 목록의 순서입니다. "새로운 순"이면 방금 만든 데이터가 1페이지에 나옵니다. 같은 값의 데이터는 항상 ID 순으로 나열됩니다.',
             'menu_open' => '왼쪽 메뉴에서 아래에 메뉴가 있는 항목을 여는 방식의 기본값입니다. 사용자가 개인 설정에서 고른 경우에는 그것을 씁니다. 스마트폰 등 손가락으로 조작하는 화면에서는 항상 아래로 열립니다.',
             'meili_host' => '예: http://127.0.0.1:7700',
+            'meili_host_hidden' => '서버에서 설정한 Meilisearch를 사용합니다. 주소는 표시하지 않습니다. 다른 Meilisearch를 사용할 때만 입력하세요(예: http://127.0.0.1:7700).',
             'meili_key' => 'Meilisearch 서버의 마스터 API 키입니다. 암호화되어 저장됩니다. 이 필드를 비우고 저장하면 빈 키가 저장되고 .env의 MEILISEARCH_KEY 값이 대신 사용됩니다.',
             'meili_index' => '통합 인덱스 이름(예: exment_global)입니다. 변경한 후에는 `php artisan exment:meili-index`를 실행하여 다시 구축하십시오.',
             'meili_global_search' => '끄면 Exment 기본 MySQL 검색으로 돌아갑니다.',
@@ -8608,6 +8609,7 @@ ${document_summary}
         'unseen_body' => ':days 일 동안 다음 주소에서 접근이 없었습니다. 아직 사용하는지 확인하고, 사용하지 않으면 "국가와 관계없이 허용하는 IP" 에서 빼 주세요: :ips',
     ],
     'meili_status' => [
+        'host_hidden' => '(서버 설정)',
         'title' => '전문 검색 (Meilisearch) 상태',
         'overall' => [
             'ok' => '전문 검색을 사용할 수 있습니다.',

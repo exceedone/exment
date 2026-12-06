@@ -170,9 +170,24 @@ class MeiliSettingController extends SystemSettingPageControllerBase
             . '</form></div>';
     }
 
+    /**
+     * The address of a server the site did not set itself is not shown (MeiliStatus::hostShown):
+     * the field is empty, and saving it empty keeps the address of the server.
+     *
+     * @return array<string, mixed>
+     */
+    protected function values(): array
+    {
+        $values = parent::values();
+        if (!MeiliStatus::hostShown()) {
+            $values['meili_host'] = '';
+        }
+        return $values;
+    }
+
     protected function setFields(WidgetForm $form): void
     {
-        $form->text('meili_host', exmtrans('system.meili_host'))->help(exmtrans('system.help.meili_host'));
+        $form->text('meili_host', exmtrans('system.meili_host'))->help(exmtrans(MeiliStatus::hostShown() ? 'system.help.meili_host' : 'system.help.meili_host_hidden'));
         $form->password('meili_key', exmtrans('system.meili_key'))->help(exmtrans('system.help.meili_key'));
         $form->text('meili_index', exmtrans('system.meili_index'))->help(exmtrans('system.help.meili_index'));
         $form->switchbool('meili_global_search', exmtrans('system.meili_global_search'))->help(exmtrans('system.help.meili_global_search'));

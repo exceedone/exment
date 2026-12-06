@@ -748,6 +748,7 @@ return [
             'grid_default_order' => 'El orden de una lista de datos cuando ni la vista ni los encabezados de columna la ordenan. Con «Más recientes primero», una fila recién creada aparece en la página 1. Las filas con el mismo valor siempre siguen el orden de su ID.',
             'menu_open' => 'El valor predeterminado de cómo se abre un elemento del menú izquierdo que tiene elementos debajo. Si un usuario elige en su configuración personal, se usa su elección. En el móvil u otras pantallas táctiles siempre se abren debajo.',
             'meili_host' => 'p. ej.: http://127.0.0.1:7700',
+            'meili_host_hidden' => 'Se usa el Meilisearch definido por el servidor; su dirección no se muestra. Introduzca una solo para usar otro Meilisearch (p. ej. http://127.0.0.1:7700).',
             'meili_key' => 'Clave de API maestra del servidor Meilisearch. Se guarda cifrada. Si deja este campo vacío, se guarda una clave vacía y se utiliza en su lugar el valor MEILISEARCH_KEY de .env.',
             'meili_index' => 'Nombre del índice combinado, p. ej. exment_global. Después de cambiarlo, ejecute `php artisan exment:meili-index` para reconstruirlo.',
             'meili_global_search' => 'Desactivado: se vuelve a la búsqueda MySQL predeterminada de Exment.',
@@ -8608,6 +8609,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'unseen_body' => 'No llegó ninguna petición de estas direcciones en :days días. Compruebe que siguen siendo suyas; si no, quítelas de "IP permitidas desde cualquier país": :ips',
     ],
     'meili_status' => [
+        'host_hidden' => '(definido por el servidor)',
         'title' => 'Estado de la búsqueda de texto completo (Meilisearch)',
         'overall' => [
             'ok' => 'La búsqueda de texto completo está lista.',

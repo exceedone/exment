@@ -767,6 +767,7 @@ return [
             'grid_default_order' => 'データ一覧で、ビューにも見出しにも並べ替えがない場合の並び順です。「新しい順」の場合、作成したばかりのデータが 1 ページ目に表示されます。同じ値のデータは、常に ID の順に並びます。',
             'menu_open' => '左のメニューで、下位メニューがある項目の開き方の初期値です。ユーザーが個人設定で選択した場合は、そちらを使用します。スマートフォンなどタッチ操作の画面では、常に下に開きます。',
             'meili_host' => '例: http://127.0.0.1:7700',
+            'meili_host_hidden' => 'サーバーの設定の Meilisearch を使っています。アドレスは表示しません。別の Meilisearch を使うときだけ入力します（例: http://127.0.0.1:7700）。',
             'meili_key' => 'Meilisearch サーバーのマスター API キーです。暗号化して保存されます。空欄で保存すると空のキーが保存され、.env の MEILISEARCH_KEY が使用されます。',
             'meili_index' => '統合インデックス名（例: exment_global）。変更後は `php artisan exment:meili-index` で再構築してください。',
             'meili_global_search' => 'オフにすると Exment 標準の MySQL 検索に戻ります。',
@@ -8636,6 +8637,7 @@ ${document_summary}
         'unseen_body' => ':days 日のあいだ、次のアドレスからのアクセスがありません。今も使っているか確認し、使っていなければ「国別のアクセス制限」の「国に関係なく許す IP」から外してください：:ips',
     ],
     'meili_status' => [
+        'host_hidden' => '（サーバーの設定）',
         'title' => '全文検索（Meilisearch）の状態',
         'overall' => [
             'ok' => '全文検索は使える状態です。',
