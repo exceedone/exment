@@ -767,6 +767,7 @@ return [
             'grid_default_order' => 'The order of a data list when neither the view nor the column headers sort it. With "Newest first", a row just made shows on page 1. Rows with the same value are always in the order of their ID.',
             'menu_open' => 'The default of how an item of the left menu with items under it opens. When a user chooses in the personal settings, their choice is used. On a phone or other touch screen they always open below.',
             'meili_host' => 'e.g. http://127.0.0.1:7700',
+            'meili_host_hidden' => 'The Meilisearch set by the server is used; its address is not shown. Enter one only to use another Meilisearch (e.g. http://127.0.0.1:7700).',
             'meili_key' => 'Master API key of the Meilisearch server. Stored encrypted. Clearing this field saves an empty key, and the MEILISEARCH_KEY value in .env is used instead.',
             'meili_index' => 'Combined index name, e.g. exment_global. After changing it, run `php artisan exment:meili-index` to rebuild.',
             'meili_global_search' => 'Off: fall back to Exment default MySQL search.',
@@ -8605,6 +8606,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'unseen_body' => 'No request came from these addresses for :days days. Check that they are still yours; if not, remove them from "IP addresses allowed from any country" of the access by country: :ips',
     ],
     'meili_status' => [
+        'host_hidden' => '(set by the server)',
         'title' => 'State of the full-text search (Meilisearch)',
         'overall' => [
             'ok' => 'The full-text search is ready.',

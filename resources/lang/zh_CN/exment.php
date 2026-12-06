@@ -748,6 +748,7 @@ return [
             'grid_default_order' => '视图和列标题都未排序时数据列表的顺序。选择“最新优先”时，刚创建的数据会显示在第 1 页。值相同的数据总是按 ID 顺序排列。',
             'menu_open' => '左侧菜单中带有子菜单的项目的打开方式的默认值。用户在个人设置中选择后，以用户的选择为准。在手机等触摸屏上总是向下展开。',
             'meili_host' => '例如：http://127.0.0.1:7700',
+            'meili_host_hidden' => '使用服务器设置的 Meilisearch，不显示其地址。仅在使用其他 Meilisearch 时输入（例: http://127.0.0.1:7700）。',
             'meili_key' => 'Meilisearch 服务器的主 API 密钥。将加密保存。清空此字段后保存会保存空密钥，此时将使用 .env 中的 MEILISEARCH_KEY。',
             'meili_index' => '统合索引名称（例如：exment_global）。更改后请运行 `php artisan exment:meili-index` 进行重建。',
             'meili_global_search' => '关闭时将恢复为 Exment 默认的 MySQL 搜索。',
@@ -8576,6 +8577,7 @@ ${document_summary}
         'unseen_body' => ':days 天内没有来自以下地址的访问。请确认是否仍在使用；若不再使用，请从“不限国家允许的 IP”中删除：:ips',
     ],
     'meili_status' => [
+        'host_hidden' => '（服务器设置）',
         'title' => '全文搜索（Meilisearch）的状态',
         'overall' => [
             'ok' => '全文搜索可以使用。',
