@@ -12,6 +12,9 @@ use Exceedone\Exment\Model\AutomationRun;
  */
 class Automations
 {
+    /** The feature of the automations (Features): off at first, the system administrators only. */
+    public const FEATURE = 'automations';
+
     /**
      * Run a flow and keep the record of the run (a test run too: the record says so).
      *
