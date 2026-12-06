@@ -274,6 +274,14 @@ class Features
         // until it is turned on; for every user, or the role groups chosen
         // the page of the contracts (Services\ContractApp): the contract pack of 7.4 made an application;
         // off until it is turned on; the people see the contracts they may read
+        // the page of the sales outlook (Services\SalesApp): the sales pack made an application; off
+        // until it is turned on; the people see what they may read of its tables
+        $core[SalesApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.sales_app',
+            'description' => 'exment::exment.feature.features.sales_app_help',
+            'endpoints' => ['sales_board'],
+            'manual' => 'sales_app',
+        ]);
         $core[ContractApp::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.contract_app',
             'description' => 'exment::exment.feature.features.contract_app_help',

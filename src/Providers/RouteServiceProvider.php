@@ -405,6 +405,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('access_reviews', 'AccessReviewController@index');
             // the page of the contracts (ContractApp)
             $router->get('contracts', 'ContractAppController@index');
+            // the page of the sales outlook (SalesApp)
+            $router->get('sales_board', 'SalesAppController@index');
             $router->post('access_reviews/start', 'AccessReviewController@start');
             $router->post('access_reviews/settings', 'AccessReviewController@settings');
             $router->get('access_reviews/{id}', 'AccessReviewController@review');
