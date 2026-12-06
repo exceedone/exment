@@ -69,6 +69,8 @@ class Define
         'api_available' => ['type' => 'boolean', 'config' => 'exment.api', 'group' => 'initialize'],
         // requests per minute of the API, when .env has no EXMENT_API_MAX_RATE_LIMIT (ApiRateRaises::base)
         'api_max_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
+        // the whole site together (ISS00441): ApiRateRaises::siteLimit
+        'api_site_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
         'outside_api' => ['type' => 'boolean', 'group' => 'initialize', 'default' => true],
         // a new version is told this many days after its release (ISS02936): 0, at once (as before)
         'update_notice_days' => ['type' => 'int', 'group' => 'initialize', 'default' => '0'],

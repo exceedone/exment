@@ -26,6 +26,7 @@ use Cache;
  * @method static string|void ui_design($arg = null)
  * @method static boolean|void api_available($arg = null)
  * @method static int|null|void api_max_rate_limit($arg = null)
+ * @method static int|null|void api_site_rate_limit($arg = null)
  * @method static string|null|void site_theme($arg = null)
  * @method static boolean|void outside_api($arg = null)
  * @method static int|string|void update_notice_days($arg = null)
