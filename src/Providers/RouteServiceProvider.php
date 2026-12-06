@@ -283,6 +283,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('safety_check_setting', 'SafetyCheckSettingController@post');
             $router->get('meili_setting', 'MeiliSettingController@index');
             $router->post('meili_setting', 'MeiliSettingController@post');
+            // the state of the search: test the connection, build the index (ISS02836)
+            $router->post('meili_setting/test', 'MeiliSettingController@test');
+            $router->post('meili_setting/reindex', 'MeiliSettingController@reindex');
             $router->post('meili_setting/file-text-backfill', 'MeiliSettingController@fileTextBackfill');
             // mail with OAuth 2.0 (ISS02913)
             $router->get('mail_oauth_setting', 'MailOAuthSettingController@index');

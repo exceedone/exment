@@ -842,6 +842,9 @@ abstract class CustomValue extends ModelBase
         // demo mode: the login ID of a user who can log in stays
         $errors = array_merge($errors, DemoMode::userLoginErrors($this->custom_table, $input, $this, $options));
 
+        // a parent that has its one child already (a relation of one child per parent, ISS02875)
+        $errors = array_merge($errors, \Exceedone\Exment\Services\Relation\OneChild::childErrors($this->custom_table, (array) $input, $this, $options));
+
         return count($errors) > 0 ? $errors : true;
     }
 

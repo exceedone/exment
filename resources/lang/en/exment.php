@@ -450,6 +450,8 @@ return [
         'api_max_rate_limit_env' => 'The value of EXMENT_API_MAX_RATE_LIMIT in .env (%s) is used. To change it, edit .env.',
         'api_max_rate_limit_invalid' => 'Enter a number from 1 to %s.',
         'outside_api' => 'Perform server external communication',
+        'update_notice_days' => 'Days before a new version is told',
+        'update_notice_days_now' => 'A new version is told :days days after its release.',
         'permission_available' => 'Use Role Management',
         'organization_available' => 'Use Organization Management',
         'logging_toggle_available' => 'Enable System Performance Log',
@@ -752,6 +754,7 @@ return [
             'api_available' => 'Please create a Laravel key before selecting YES. Please refer to <a href="%suse-api" target="_blank">here<i class="fa fa-external-link"></i></a>. If set to YES, you can use the API.',
             'api_max_rate_limit' => 'How many times the API may be called in a minute (a heavy call counts more). Over it, the API answers 429 (Too Many Requests). Empty or 0: 60. See <a href="%s" target="_blank">here</a>.',
             'outside_api' => 'When set to YES, you can perform processing that performs external server communication, such as notification of the latest version of Exment. It only receives data. * If you do not perform communication, such as when using in an environment where you can not connect to an external network, set this to NO.',
+            'update_notice_days' => 'A new version is not told ("a newer version is available") until these days have passed since its release (to keep away from the problems of a version just released). 0: at once (as before). 90 days at most.',
             'grid_pager_count' => 'This is the default number of items displayed on the list page. It is reflected in the whole system.',
             'datalist_pager_count' => 'It is the default number of display of data that is displayed in keyword search and data list of dashboard. It is reflected in the whole system.',
             'grid_default_order' => 'The order of a data list when neither the view nor the column headers sort it. With "Newest first", a row just made shows on page 1. Rows with the same value are always in the order of their ID.',
@@ -4525,11 +4528,19 @@ If it was not you, change your password and tell the administrators.",
         'child_custom_table' => 'Child Table',
         'parent_import_column_id' => 'Key column when importing',
         'parent_export_column_id' => 'Key column when exporting',
+        'one_child' => 'One child per parent (1:1)',
+        'one_child_empty' => 'No child record yet.',
 
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> In addition to this page, there is one more method of setting the association between Exment tables.</span><br />Please be sure to check the <a href="%s" target="_blank">manual</a> and make the appropriate selection before registration.',
             'parent_import_column_id' => 'When importing data, you can specify custom columns to refine the data in the parent table. If not set, use id. Please refer to&nbsp;<a href="%s" target="_blank">here<i class="fa fa-external-link"></i></a>&nbsp;for details.',
             'parent_export_column_id' => 'When exporting data, you can specify a custom column to output parent table data. If not set, id is output.',
+            'one_child' => 'Each record of the parent has one record of the child at most (a 1:1 relation). A second child cannot be saved, from the screens, the API or an import. It cannot be turned on while a parent has two children or more.',
+        ],
+        'message' => [
+            'one_child_taken' => 'This record of the parent ":parent" has a child already (one child per parent).',
+            'one_child_rows' => '":child" takes one row at most.',
+            'one_child_existing' => ':count parents have two children or more: "One child per parent" cannot be turned on. Leave one child for each first.',
         ],
     ],
 
@@ -8293,6 +8304,94 @@ This link can be used until ${document_expires}. If you do not know why you rece
                 'too_many' => 'The ranges of the countries allowed are too many (:blocks, at most :max). .htaccess is read at every request, so it is not written; Exment stops the requests.',
             ],
         ],
+    ],
+    'meili_status' => [
+        'title' => 'State of the full-text search (Meilisearch)',
+        'overall' => [
+            'ok' => 'The full-text search is ready.',
+            'warn' => 'The full-text search works, but something needs a look.',
+            'ng' => 'The full-text search cannot be used now. Fix the items marked × below.',
+        ],
+        'check' => [
+            'sdk' => [
+                'ng' => 'The package to use Meilisearch (meilisearch/meilisearch-php) is not installed.',
+            ],
+            'host' => [
+                'ng' => 'No address of Meilisearch is set.',
+                'ok' => 'Address of Meilisearch: :host',
+                'warn' => 'Address of Meilisearch: :host (the full-text search is turned off)',
+            ],
+            'reach' => [
+                'ok' => 'Meilisearch answers.',
+                'ng' => 'Meilisearch (:host) does not answer.',
+            ],
+            'key' => [
+                'ok' => 'The key is right; the index can be read.',
+                'ng' => 'The key is wrong, or the index cannot be read.',
+            ],
+            'index' => [
+                'ok' => 'The index ":index" has :docs documents (:tables tables searched).',
+                'warn' => 'The index ":index" is empty.',
+                'warn_indexing' => 'The index ":index" is being filled (:docs documents so far).',
+            ],
+            'worker' => [
+                'ok' => 'The background work (the queue worker) runs.',
+                'ng' => 'The background work (the queue worker) has stopped.',
+                'warn' => 'Whether the background work (the queue worker) runs is not known yet.',
+                'warn_sync' => 'The background work runs without a queue, inside the requests of the screens.',
+            ],
+            'pdf' => [
+                'ok' => 'The contents of PDF files can be read too.',
+                'warn' => 'The contents of PDF files cannot be read (no poppler-utils).',
+            ],
+        ],
+        'hint' => [
+            'sdk' => [
+                'ng' => 'Run composer require meilisearch/meilisearch-php on the server, or use a command of "How to install" below.',
+            ],
+            'host' => [
+                'ng' => 'Install Meilisearch with "How to install" below, or put the address and the key of Meilisearch Cloud in the settings below.',
+                'warn' => 'To use it, turn on "full-text search" in the settings below.',
+            ],
+            'reach' => [
+                'ng' => 'Check that Meilisearch runs and that the address is right (on Linux: systemctl status meilisearch).',
+            ],
+            'key' => [
+                'ng' => 'Set the key in the settings below to the master key of Meilisearch (or a key that may search and write).',
+            ],
+            'index' => [
+                'warn' => 'Press "Build the index". With much data, it takes a while.',
+                'warn_indexing' => 'Wait until it is done: open this page again to see the count grow.',
+            ],
+            'worker' => [
+                'ng' => 'Run the queue worker (php artisan queue:work). The command of the Linux tab installs the worker as a service too.',
+                'warn' => 'With cron running php artisan schedule:run every minute, it is known in a few minutes.',
+                'warn_sync' => 'With much data, saving may be slow. To make it faster, use a queue (QUEUE_CONNECTION=database) and a worker.',
+            ],
+            'pdf' => [
+                'warn' => 'To search PDF attachments too, install poppler-utils on the server (Ubuntu, Debian: apt install poppler-utils).',
+            ],
+        ],
+        'button_test' => 'Test the connection',
+        'button_reindex' => 'Build the index',
+        'confirm_reindex' => 'Build the index of the :count tables searched again? With much data, it takes a while.',
+        'test_ok' => 'The full-text search is ready.',
+        'test_warn' => 'Connected, but something needs a look (see the items marked △ above).',
+        'test_ng' => 'Cannot be used: :what',
+        'reindex_cannot' => 'Meilisearch cannot be reached, so the index cannot be built. Fix the items marked × above first.',
+        'reindex_sent' => 'The index of :count tables is being built. Open this page again to see how far it is.',
+        'install_title' => 'How to install',
+        'install_help' => 'Paste and run the command for your server. It installs Meilisearch, makes its key, and sets up Exment and the queue worker.',
+        'install' => [
+            'linux' => 'Linux (Ubuntu, Debian, RHEL)',
+            'windows' => 'Windows',
+            'docker' => 'Docker',
+            'cloud' => 'Meilisearch Cloud',
+        ],
+        'install_linux_help' => 'Run it as root (sudo), on a server with systemd.',
+        'install_windows_help' => 'Run it in PowerShell as an administrator.',
+        'install_docker_help' => 'Run it in the folder of docker-exment.',
+        'install_cloud_help' => 'Nothing to install on the server: make a project on Meilisearch Cloud, paste its URL (https) and its key in the address and the key of the settings below, save, and press "Test the connection".',
     ],
     'automation' => [
         'trigger' => [

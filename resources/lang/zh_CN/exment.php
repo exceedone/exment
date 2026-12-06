@@ -435,6 +435,8 @@ return [
         'api_max_rate_limit_env' => '正在使用 .env 中 EXMENT_API_MAX_RATE_LIMIT 的值（%s）。如需更改，请编辑 .env。',
         'api_max_rate_limit_invalid' => '请输入 1 到 %s 之间的数字。',
         'outside_api' => '允许服务器外部通信',
+        'update_notice_days' => '通知新版本前的天数',
+        'update_notice_days_now' => '新版本在发布 :days 天后通知。',
         'permission_available' => '使用权限管理',
         'organization_available' => '使用组织管理',
         'logging_toggle_available' => '启用系统性能日志',
@@ -733,6 +735,7 @@ return [
             'api_available' => '选择“是”之前，请先创建 Laravel 密钥。创建方法请参阅<a href="%suse-api" target="_blank">此处<i class="fa fa-external-link"></i></a>。选择“是”后即可使用 API。',
             'api_max_rate_limit' => '每分钟可调用 API 的次数上限（较重的调用计数更多）。超过时 API 返回 429（Too Many Requests）。为空时为 60。详情请见<a href="%s" target="_blank">这里</a>。',
             'outside_api' => '选择“是”后，可以执行与外部服务器通信的处理，例如 Exment 最新版本的通知。仅接收数据。※在无法连接外部网络的环境中使用等不进行通信的情况下，请设置为“否”。',
+            'update_notice_days' => '新版本发布后，直到过了这个天数才通知「有新版本」（避免刚发布的版本的问题）。0 表示一发布就通知（与以前相同）。最多 90 天。',
             'grid_pager_count' => '列表页面中数据的默认显示条数。将应用于整个系统。',
             'datalist_pager_count' => '关键字搜索和仪表板数据列表中数据的默认显示条数。将应用于整个系统。',
             'grid_default_order' => '视图和列标题都未排序时数据列表的顺序。选择“最新优先”时，刚创建的数据会显示在第 1 页。值相同的数据总是按 ID 顺序排列。',
@@ -4513,10 +4516,18 @@ IP 地址: :ip
         'child_custom_table' => '子表',
         'parent_import_column_id' => '导入时的键列',
         'parent_export_column_id' => '导出时的键列',
+        'one_child' => '子数据最多 1 条（1 对 1）',
+        'one_child_empty' => '还没有子数据。',
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> 除本画面外，Exment 还有另一种设置表间关联的方法。</span><br />登记前请务必查看<a href="%s" target="_blank">手册</a>，并做出合适的选择。',
             'parent_import_column_id' => '导入数据时，可以指定用于筛选父表数据的自定义列。未设置时使用 id。详细信息请参阅&nbsp;<a href="%s" target="_blank">此处<i class="fa fa-external-link"></i></a>&nbsp;。',
             'parent_export_column_id' => '导出数据时，可以指定输出父表数据的自定义列。未设置时输出 id。',
+            'one_child' => '每条父数据最多只有 1 条子数据（1 对 1 关系）。第 2 条子数据无论从画面、API 还是导入都不能保存。已有父数据拥有 2 条以上子数据时，不能开启。',
+        ],
+        'message' => [
+            'one_child_taken' => '父表「:parent」的这条数据已经有子数据了（子数据最多 1 条）。',
+            'one_child_rows' => '「:child」最多 1 行。',
+            'one_child_existing' => '有 :count 条父数据拥有 2 条以上的子数据，不能设为「子数据最多 1 条」。请先把子数据减到 1 条。',
         ],
     ],
     'custom_copy' => [
@@ -8264,6 +8275,94 @@ ${document_summary}
                 'too_many' => '允许的国家/地区的 IP 范围过多（:blocks 个，上限 :max 个）。每次请求都会读取 .htaccess，因此不写入，由 Exment 拦截。',
             ],
         ],
+    ],
+    'meili_status' => [
+        'title' => '全文搜索（Meilisearch）的状态',
+        'overall' => [
+            'ok' => '全文搜索可以使用。',
+            'warn' => '全文搜索在运行，但有需要确认的地方。',
+            'ng' => '现在无法使用全文搜索。请修正下面标有 × 的项目。',
+        ],
+        'check' => [
+            'sdk' => [
+                'ng' => '没有安装使用 Meilisearch 的组件（meilisearch/meilisearch-php）。',
+            ],
+            'host' => [
+                'ng' => '没有设置 Meilisearch 的地址。',
+                'ok' => 'Meilisearch 的地址：:host',
+                'warn' => 'Meilisearch 的地址：:host（全文搜索为"不使用"）',
+            ],
+            'reach' => [
+                'ok' => '可以连接 Meilisearch。',
+                'ng' => '无法连接 Meilisearch（:host）。',
+            ],
+            'key' => [
+                'ok' => '密钥正确，可以读取索引。',
+                'ng' => '密钥错误，或无法读取索引。',
+            ],
+            'index' => [
+                'ok' => '索引":index"中有 :docs 条（搜索的表 :tables 个）。',
+                'warn' => '索引":index"是空的。',
+                'warn_indexing' => '索引":index"正在写入（:docs 条）。',
+            ],
+            'worker' => [
+                'ok' => '后台处理（队列的 worker）在运行。',
+                'ng' => '后台处理（队列的 worker）已停止。',
+                'warn' => '还不知道后台处理（队列的 worker）是否在运行。',
+                'warn_sync' => '后台处理不使用队列，在画面操作中运行。',
+            ],
+            'pdf' => [
+                'ok' => '也可以读取 PDF 的内容。',
+                'warn' => '无法读取 PDF 的内容（没有 poppler-utils）。',
+            ],
+        ],
+        'hint' => [
+            'sdk' => [
+                'ng' => '请在服务器上运行 composer require meilisearch/meilisearch-php，或使用下面"安装方法"中的命令。',
+            ],
+            'host' => [
+                'ng' => '请用下面的"安装方法"安装 Meilisearch，或将 Meilisearch Cloud 的地址和密钥填入下面的设置。',
+                'warn' => '使用时，请在下面的设置中打开"全文搜索"。',
+            ],
+            'reach' => [
+                'ng' => '请确认 Meilisearch 是否在运行、地址是否正确（Linux：systemctl status meilisearch）。',
+            ],
+            'key' => [
+                'ng' => '请将下面设置中的密钥设为 Meilisearch 的主密钥（或可以搜索和写入的密钥）。',
+            ],
+            'index' => [
+                'warn' => '请点击"创建索引"。数据多时需要一些时间。',
+                'warn_indexing' => '请等待完成：重新打开本画面可以看到条数增加。',
+            ],
+            'worker' => [
+                'ng' => '请运行队列的 worker（php artisan queue:work）。Linux 页签的命令也会把 worker 安装为服务。',
+                'warn' => '如果 cron 每分钟运行 php artisan schedule:run，几分钟后就能知道。',
+                'warn_sync' => '数据多时保存可能变慢。要加快速度，请使用队列（QUEUE_CONNECTION=database）和 worker。',
+            ],
+            'pdf' => [
+                'warn' => '要搜索附件中的 PDF，请在服务器上安装 poppler-utils（Ubuntu、Debian：apt install poppler-utils）。',
+            ],
+        ],
+        'button_test' => '测试连接',
+        'button_reindex' => '创建索引',
+        'confirm_reindex' => '要重新创建 :count 个搜索表的索引吗？数据多时需要一些时间。',
+        'test_ok' => '全文搜索可以使用。',
+        'test_warn' => '已连接，但有需要确认的地方（请看上面标有 △ 的项目）。',
+        'test_ng' => '无法使用：:what',
+        'reindex_cannot' => '无法连接 Meilisearch，因此无法创建索引。请先修正上面标有 × 的项目。',
+        'reindex_sent' => '已开始创建 :count 个表的索引。重新打开本画面可以查看进度。',
+        'install_title' => '安装方法',
+        'install_help' => '请根据服务器粘贴并运行命令。它会安装 Meilisearch、创建密钥，并设置好 Exment 和队列的 worker。',
+        'install' => [
+            'linux' => 'Linux（Ubuntu、Debian、RHEL）',
+            'windows' => 'Windows',
+            'docker' => 'Docker',
+            'cloud' => 'Meilisearch Cloud',
+        ],
+        'install_linux_help' => '用 root（sudo）运行，适用于有 systemd 的服务器。',
+        'install_windows_help' => '在管理员的 PowerShell 中运行。',
+        'install_docker_help' => '在 docker-exment 的文件夹中运行。',
+        'install_cloud_help' => '无需在服务器上安装：在 Meilisearch Cloud 创建项目，将其 URL（https）和密钥粘贴到下面设置的地址和密钥中，保存后点击"测试连接"。',
     ],
     'automation' => [
         'trigger' => [

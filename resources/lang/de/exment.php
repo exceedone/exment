@@ -435,6 +435,8 @@ return [
         'api_max_rate_limit_env' => 'Der Wert von EXMENT_API_MAX_RATE_LIMIT in .env (%s) wird verwendet. Zum Ändern bearbeiten Sie .env.',
         'api_max_rate_limit_invalid' => 'Geben Sie eine Zahl von 1 bis %s ein.',
         'outside_api' => 'Externe Serverkommunikation durchführen',
+        'update_notice_days' => 'Tage, bis eine neue Version gemeldet wird',
+        'update_notice_days_now' => 'Eine neue Version wird :days Tage nach ihrer Veröffentlichung gemeldet.',
         'permission_available' => 'Rollenverwaltung verwenden',
         'organization_available' => 'Organisationsverwaltung verwenden',
         'logging_toggle_available' => 'System-Performance-Protokoll aktivieren',
@@ -733,6 +735,7 @@ return [
             'api_available' => 'Bitte erstellen Sie einen Laravel-Schlüssel, bevor Sie JA wählen. Weitere Informationen finden Sie <a href="%suse-api" target="_blank">hier<i class="fa fa-external-link"></i></a>. Bei JA können Sie die API verwenden.',
             'api_max_rate_limit' => 'Wie oft die API pro Minute aufgerufen werden darf (aufwendige Aufrufe zählen mehr). Darüber antwortet die API mit 429 (Too Many Requests). Leer: 60. Siehe <a href="%s" target="_blank">hier</a>.',
             'outside_api' => 'Bei JA können Vorgänge mit externer Serverkommunikation ausgeführt werden, z. B. die Benachrichtigung über die neueste Exment-Version. Es werden nur Daten empfangen. * Wenn keine Kommunikation erfolgen soll, z. B. in einer Umgebung ohne Verbindung zu einem externen Netzwerk, wählen Sie NEIN.',
+            'update_notice_days' => 'Eine neue Version wird erst gemeldet („eine neuere Version ist verfügbar“), wenn diese Anzahl Tage seit ihrer Veröffentlichung vergangen ist (um Fehler einer gerade erschienenen Version zu vermeiden). 0: sofort (wie bisher). Höchstens 90 Tage.',
             'grid_pager_count' => 'Standardanzahl der auf der Listenseite angezeigten Einträge. Gilt für das gesamte System.',
             'datalist_pager_count' => 'Standardanzahl der angezeigten Einträge in der Stichwortsuche und in Datenlisten des Dashboards. Gilt für das gesamte System.',
             'grid_default_order' => 'Die Reihenfolge einer Datenliste, wenn weder die Ansicht noch die Spaltenköpfe sortieren. Mit „Neueste zuerst“ erscheint eine gerade erstellte Zeile auf Seite 1. Zeilen mit gleichem Wert stehen immer in der Reihenfolge ihrer ID.',
@@ -4513,10 +4516,18 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'child_custom_table' => 'Untergeordnete Tabelle',
         'parent_import_column_id' => 'Schlüsselspalte beim Import',
         'parent_export_column_id' => 'Schlüsselspalte beim Export',
+        'one_child' => 'Ein Kind pro Elternteil (1:1)',
+        'one_child_empty' => 'Noch kein untergeordneter Datensatz.',
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Neben dieser Seite gibt es eine weitere Möglichkeit, Verknüpfungen zwischen Exment-Tabellen festzulegen.</span><br />Bitte lesen Sie vor der Registrierung unbedingt das <a href="%s" target="_blank">Handbuch</a> und treffen Sie die passende Wahl.',
             'parent_import_column_id' => 'Beim Datenimport können Sie benutzerdefinierte Spalten angeben, um die Daten der übergeordneten Tabelle einzugrenzen. Ohne Angabe wird die id verwendet. Einzelheiten finden Sie&nbsp;<a href="%s" target="_blank">hier<i class="fa fa-external-link"></i></a>.',
             'parent_export_column_id' => 'Beim Datenexport können Sie eine benutzerdefinierte Spalte angeben, mit der die Daten der übergeordneten Tabelle ausgegeben werden. Ohne Angabe wird die id ausgegeben.',
+            'one_child' => 'Jeder Datensatz der Elterntabelle hat höchstens einen Datensatz der Kindtabelle (eine 1:1-Beziehung). Ein zweites Kind kann weder über die Oberfläche noch über die API oder einen Import gespeichert werden. Solange ein Elternteil zwei oder mehr Kinder hat, kann es nicht eingeschaltet werden.',
+        ],
+        'message' => [
+            'one_child_taken' => 'Dieser Datensatz der Elterntabelle „:parent“ hat bereits ein Kind (ein Kind pro Elternteil).',
+            'one_child_rows' => '„:child“ erlaubt höchstens eine Zeile.',
+            'one_child_existing' => ':count Elternteile haben zwei oder mehr Kinder: „Ein Kind pro Elternteil“ kann nicht eingeschaltet werden. Lassen Sie zuerst je ein Kind übrig.',
         ],
     ],
     'custom_copy' => [
@@ -8264,6 +8275,94 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
                 'too_many' => 'Die IP-Bereiche der zugelassenen Länder sind zu viele (:blocks, höchstens :max). .htaccess wird bei jeder Anfrage gelesen, daher wird nichts geschrieben; Exment blockiert.',
             ],
         ],
+    ],
+    'meili_status' => [
+        'title' => 'Zustand der Volltextsuche (Meilisearch)',
+        'overall' => [
+            'ok' => 'Die Volltextsuche ist bereit.',
+            'warn' => 'Die Volltextsuche funktioniert, aber etwas sollte geprüft werden.',
+            'ng' => 'Die Volltextsuche kann jetzt nicht verwendet werden. Beheben Sie die mit × markierten Punkte unten.',
+        ],
+        'check' => [
+            'sdk' => [
+                'ng' => 'Das Paket für Meilisearch (meilisearch/meilisearch-php) ist nicht installiert.',
+            ],
+            'host' => [
+                'ng' => 'Es ist keine Adresse von Meilisearch festgelegt.',
+                'ok' => 'Adresse von Meilisearch: :host',
+                'warn' => 'Adresse von Meilisearch: :host (die Volltextsuche ist ausgeschaltet)',
+            ],
+            'reach' => [
+                'ok' => 'Meilisearch antwortet.',
+                'ng' => 'Meilisearch (:host) antwortet nicht.',
+            ],
+            'key' => [
+                'ok' => 'Der Schlüssel stimmt; der Index kann gelesen werden.',
+                'ng' => 'Der Schlüssel ist falsch, oder der Index kann nicht gelesen werden.',
+            ],
+            'index' => [
+                'ok' => 'Der Index ":index" enthält :docs Dokumente (:tables durchsuchte Tabellen).',
+                'warn' => 'Der Index ":index" ist leer.',
+                'warn_indexing' => 'Der Index ":index" wird gerade gefüllt (bisher :docs Dokumente).',
+            ],
+            'worker' => [
+                'ok' => 'Die Hintergrundarbeit (der Queue-Worker) läuft.',
+                'ng' => 'Die Hintergrundarbeit (der Queue-Worker) ist angehalten.',
+                'warn' => 'Ob die Hintergrundarbeit (der Queue-Worker) läuft, ist noch nicht bekannt.',
+                'warn_sync' => 'Die Hintergrundarbeit läuft ohne Queue, innerhalb der Anfragen der Bildschirme.',
+            ],
+            'pdf' => [
+                'ok' => 'Auch der Inhalt von PDF-Dateien kann gelesen werden.',
+                'warn' => 'Der Inhalt von PDF-Dateien kann nicht gelesen werden (kein poppler-utils).',
+            ],
+        ],
+        'hint' => [
+            'sdk' => [
+                'ng' => 'Führen Sie auf dem Server composer require meilisearch/meilisearch-php aus, oder verwenden Sie einen Befehl unter "Installation" unten.',
+            ],
+            'host' => [
+                'ng' => 'Installieren Sie Meilisearch über "Installation" unten, oder tragen Sie Adresse und Schlüssel von Meilisearch Cloud in die Einstellungen unten ein.',
+                'warn' => 'Zum Verwenden schalten Sie in den Einstellungen unten "Volltextsuche" ein.',
+            ],
+            'reach' => [
+                'ng' => 'Prüfen Sie, ob Meilisearch läuft und die Adresse stimmt (unter Linux: systemctl status meilisearch).',
+            ],
+            'key' => [
+                'ng' => 'Setzen Sie den Schlüssel in den Einstellungen unten auf den Master-Schlüssel von Meilisearch (oder einen Schlüssel, der suchen und schreiben darf).',
+            ],
+            'index' => [
+                'warn' => 'Klicken Sie auf "Index erstellen". Bei vielen Daten dauert es eine Weile.',
+                'warn_indexing' => 'Warten Sie, bis es fertig ist: Öffnen Sie diese Seite erneut, um die Zahl wachsen zu sehen.',
+            ],
+            'worker' => [
+                'ng' => 'Starten Sie den Queue-Worker (php artisan queue:work). Der Befehl des Linux-Reiters installiert den Worker auch als Dienst.',
+                'warn' => 'Wenn cron php artisan schedule:run jede Minute ausführt, ist es in wenigen Minuten bekannt.',
+                'warn_sync' => 'Bei vielen Daten kann das Speichern langsam sein. Für mehr Geschwindigkeit verwenden Sie eine Queue (QUEUE_CONNECTION=database) und einen Worker.',
+            ],
+            'pdf' => [
+                'warn' => 'Um auch PDF-Anhänge zu durchsuchen, installieren Sie poppler-utils auf dem Server (Ubuntu, Debian: apt install poppler-utils).',
+            ],
+        ],
+        'button_test' => 'Verbindung testen',
+        'button_reindex' => 'Index erstellen',
+        'confirm_reindex' => 'Den Index der :count durchsuchten Tabellen neu erstellen? Bei vielen Daten dauert es eine Weile.',
+        'test_ok' => 'Die Volltextsuche ist bereit.',
+        'test_warn' => 'Verbunden, aber etwas sollte geprüft werden (siehe die mit △ markierten Punkte oben).',
+        'test_ng' => 'Kann nicht verwendet werden: :what',
+        'reindex_cannot' => 'Meilisearch ist nicht erreichbar, daher kann der Index nicht erstellt werden. Beheben Sie zuerst die mit × markierten Punkte oben.',
+        'reindex_sent' => 'Der Index von :count Tabellen wird erstellt. Öffnen Sie diese Seite erneut, um den Fortschritt zu sehen.',
+        'install_title' => 'Installation',
+        'install_help' => 'Fügen Sie den Befehl für Ihren Server ein und führen Sie ihn aus. Er installiert Meilisearch, erstellt den Schlüssel und richtet Exment und den Queue-Worker ein.',
+        'install' => [
+            'linux' => 'Linux (Ubuntu, Debian, RHEL)',
+            'windows' => 'Windows',
+            'docker' => 'Docker',
+            'cloud' => 'Meilisearch Cloud',
+        ],
+        'install_linux_help' => 'Als root (sudo) ausführen, auf einem Server mit systemd.',
+        'install_windows_help' => 'In PowerShell als Administrator ausführen.',
+        'install_docker_help' => 'Im Ordner von docker-exment ausführen.',
+        'install_cloud_help' => 'Nichts auf dem Server zu installieren: Erstellen Sie ein Projekt in Meilisearch Cloud, fügen Sie dessen URL (https) und Schlüssel in Adresse und Schlüssel der Einstellungen unten ein, speichern Sie und klicken Sie auf "Verbindung testen".',
     ],
     'automation' => [
         'trigger' => [

@@ -450,6 +450,8 @@ return [
         'api_max_rate_limit_env' => '.env の EXMENT_API_MAX_RATE_LIMIT の値（%s）を使用しています。変更する場合は .env を修正してください。',
         'api_max_rate_limit_invalid' => '1 から %s までの数値を入力してください。',
         'outside_api' => 'サーバー外部通信を行う',
+        'update_notice_days' => '新しい版を知らせるまでの日数',
+        'update_notice_days_now' => '新しい版は、出てから :days 日たってから知らせます。',
         'permission_available' => '権限管理を使用する',
         'organization_available' => '組織管理を使用する',
         'logging_toggle_available' => 'システムパフォーマンスログを有効にする',
@@ -752,6 +754,7 @@ return [
             'api_available' => 'YESにする前に、Laravelキーを作成ください。作成方法は<a href="%sapiを使用する" target="_blank">こちら</a>です。YESにした場合、APIを使用することができます。',
             'api_max_rate_limit' => 'API を 1 分間に呼べる回数の上限です（重い呼び出しは多めに数えます）。上限を超えると 429（Too Many Requests）になります。空または 0 のときは 60 です。くわしくは<a href="%s" target="_blank">こちら</a>。',
             'outside_api' => 'YESにした場合、Exmentの最新バージョンの通知など、外部サーバー通信を行う処理を実行できます。データの受信のみ行います。※外部ネットワークに接続できない環境で使用する場合など、通信を行わない場合には、NOに設定してください。',
+            'update_notice_days' => '新しい版が出てから、この日数がたつまでは「新しいバージョンがあります」と知らせません（出てすぐの版の不具合を避けるため）。0 は出たらすぐ（今までどおり）。最大 90 日。',
             'grid_pager_count' => '一覧ページで表示されるデータの、既定の表示件数です。システム全体に反映されます。',
             'datalist_pager_count' => 'キーワード検索や、ダッシュボードのデータ一覧で表示されるデータの、既定の表示件数です。システム全体に反映されます。',
             'grid_default_order' => 'データ一覧で、ビューにも見出しにも並べ替えがない場合の並び順です。「新しい順」の場合、作成したばかりのデータが 1 ページ目に表示されます。同じ値のデータは、常に ID の順に並びます。',
@@ -4525,11 +4528,19 @@ IPアドレス: :ip
         'child_custom_table' => '子テーブル',
         'parent_import_column_id' => 'インポート時のキー列',
         'parent_export_column_id' => 'エクスポート時のキー列',
+        'one_child' => '子は 1 件まで（1 対 1）',
+        'one_child_empty' => 'まだ子のデータはありません。',
 
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Exmentのテーブル間の関連付け設定方法は、この画面の他に、もう1種類あります。</span><br />登録前に、必ず<a href="%s" target="_blank">マニュアル</a>をご確認いただき、適切な選択を行うようにしてください。',
             'parent_import_column_id' => 'データのインポート時、親テーブルのデータを絞り込むための、カスタム列を指定することができます。未設定の場合は、idを使用します。詳細は&nbsp;<a href="%s" target="_blank">こちら<i class="fa fa-external-link"></i></a>&nbsp;をご参照ください。',
             'parent_export_column_id' => 'データのエクスポート時、親テーブルのデータの出力するカスタム列を指定することができます。未設定の場合は、idを出力します。',
+            'one_child' => '親のデータ 1 件に、子のデータを 1 件だけ持たせます（1 対 1 のリレーション）。2 件目の子は、画面・API・インポートのどこからも保存できません。すでに子が 2 件以上ある親があるときは、オンにできません。',
+        ],
+        'message' => [
+            'one_child_taken' => '親「:parent」のこのデータには、もう子のデータがあります（子は 1 件までです）。',
+            'one_child_rows' => '「:child」は 1 件までです。',
+            'one_child_existing' => '子のデータが 2 件以上ある親が :count 件あるので、「子は 1 件まで」にできません。先に子のデータを 1 件にしてください。',
         ],
     ],
 
@@ -8292,6 +8303,94 @@ ${document_summary}
                 'too_many' => '許可する国の IP の範囲が多すぎます（:blocks 個、上限 :max 個）。.htaccess は毎回読まれて重くなるので書かず、Exment で止めます。',
             ],
         ],
+    ],
+    'meili_status' => [
+        'title' => '全文検索（Meilisearch）の状態',
+        'overall' => [
+            'ok' => '全文検索は使える状態です。',
+            'warn' => '全文検索は動いていますが、確かめてほしいところがあります。',
+            'ng' => '全文検索は今は使えません。下の × のところを直してください。',
+        ],
+        'check' => [
+            'sdk' => [
+                'ng' => 'Meilisearch を使うための部品（meilisearch/meilisearch-php）が入っていません。',
+            ],
+            'host' => [
+                'ng' => 'Meilisearch のアドレスが決まっていません。',
+                'ok' => 'Meilisearch のアドレス：:host',
+                'warn' => 'Meilisearch のアドレス：:host（全文検索は「使わない」になっています）',
+            ],
+            'reach' => [
+                'ok' => 'Meilisearch につながります。',
+                'ng' => 'Meilisearch（:host）につながりません。',
+            ],
+            'key' => [
+                'ok' => '鍵は正しく、インデックスを読めます。',
+                'ng' => '鍵がちがうか、インデックスを読めません。',
+            ],
+            'index' => [
+                'ok' => 'インデックス「:index」に :docs 件入っています（検索するテーブル :tables 個）。',
+                'warn' => 'インデックス「:index」は空です。',
+                'warn_indexing' => 'インデックス「:index」は今、入れている途中です（:docs 件）。',
+            ],
+            'worker' => [
+                'ok' => '裏の処理（キューのワーカー）は動いています。',
+                'ng' => '裏の処理（キューのワーカー）が止まっています。',
+                'warn' => '裏の処理（キューのワーカー）が動いているかは、まだわかりません。',
+                'warn_sync' => '裏の処理はキューを使わず、画面の操作の中で動きます。',
+            ],
+            'pdf' => [
+                'ok' => 'PDF の中身も読めます。',
+                'warn' => 'PDF の中身は読めません（poppler-utils がありません）。',
+            ],
+        ],
+        'hint' => [
+            'sdk' => [
+                'ng' => 'サーバーで composer require meilisearch/meilisearch-php を実行するか、下の「入れ方」のコマンドを使ってください。',
+            ],
+            'host' => [
+                'ng' => '下の「入れ方」で Meilisearch を入れるか、Meilisearch Cloud のアドレスと鍵を下の設定に入れてください。',
+                'warn' => '使うときは、下の設定の「全文検索」をオンにしてください。',
+            ],
+            'reach' => [
+                'ng' => 'Meilisearch が動いているか、アドレスが正しいかを確かめてください（Linux なら systemctl status meilisearch）。',
+            ],
+            'key' => [
+                'ng' => '下の設定の鍵を、Meilisearch のマスターキー（または検索と書きこみのできるキー）にしてください。',
+            ],
+            'index' => [
+                'warn' => '「インデックスを作る」を押してください。データが多いときは時間がかかります。',
+                'warn_indexing' => '終わるまで待ってください。この画面を開きなおすと、件数が増えていきます。',
+            ],
+            'worker' => [
+                'ng' => 'キューのワーカー（php artisan queue:work）を動かしてください。Linux の入れ方のコマンドは、ワーカーもサービスとして入れます。',
+                'warn' => 'cron で php artisan schedule:run が毎分動いていれば、数分でわかります。',
+                'warn_sync' => 'データが多いと保存が遅くなることがあります。速くするときは、キュー（QUEUE_CONNECTION=database）とワーカーを使ってください。',
+            ],
+            'pdf' => [
+                'warn' => '添付ファイルの PDF も検索するときは、サーバーに poppler-utils を入れてください（Ubuntu・Debian: apt install poppler-utils）。',
+            ],
+        ],
+        'button_test' => '接続を試す',
+        'button_reindex' => 'インデックスを作る',
+        'confirm_reindex' => '検索するテーブル :count 個のインデックスを作り直しますか？ データが多いと時間がかかります。',
+        'test_ok' => '全文検索は使える状態です。',
+        'test_warn' => 'つながりましたが、確かめてほしいところがあります（上の △ をご覧ください）。',
+        'test_ng' => '使えません：:what',
+        'reindex_cannot' => 'Meilisearch につながらないので、インデックスを作れません。上の × のところを先に直してください。',
+        'reindex_sent' => ':count 個のテーブルのインデックスを作り始めました。この画面を開きなおすと、進み具合がわかります。',
+        'install_title' => '入れ方',
+        'install_help' => 'サーバーに合わせて、コマンドを貼りつけて実行してください。Meilisearch を入れ、鍵を作り、Exment の設定とキューのワーカーまでそろえます。',
+        'install' => [
+            'linux' => 'Linux（Ubuntu・Debian・RHEL）',
+            'windows' => 'Windows',
+            'docker' => 'Docker',
+            'cloud' => 'Meilisearch Cloud',
+        ],
+        'install_linux_help' => 'root（sudo）で実行します。systemd のサーバー向けです。',
+        'install_windows_help' => '管理者の PowerShell で実行します。',
+        'install_docker_help' => 'docker-exment のフォルダーで実行します。',
+        'install_cloud_help' => 'サーバーに入れずに使えます。Meilisearch Cloud でプロジェクトを作り、その URL（https）と鍵を下の設定のアドレスと鍵に貼って保存し、「接続を試す」を押してください。',
     ],
     'automation' => [
         'trigger' => [

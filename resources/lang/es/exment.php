@@ -435,6 +435,8 @@ return [
         'api_max_rate_limit_env' => 'Se usa el valor de EXMENT_API_MAX_RATE_LIMIT en .env (%s). Para cambiarlo, edite .env.',
         'api_max_rate_limit_invalid' => 'Introduzca un número de 1 a %s.',
         'outside_api' => 'Permitir comunicación externa del servidor',
+        'update_notice_days' => 'Días antes de avisar de una nueva versión',
+        'update_notice_days_now' => 'Se avisa de una nueva versión :days días después de su publicación.',
         'permission_available' => 'Usar la gestión de permisos',
         'organization_available' => 'Usar la gestión de organizaciones',
         'logging_toggle_available' => 'Habilitar el registro de rendimiento del sistema',
@@ -733,6 +735,7 @@ return [
             'api_available' => 'Cree una clave de Laravel antes de seleccionar SÍ. Consulte <a href="%suse-api" target="_blank">aquí<i class="fa fa-external-link"></i></a>. Si selecciona SÍ, podrá usar la API.',
             'api_max_rate_limit' => 'Cuántas veces se puede llamar a la API en un minuto (una llamada pesada cuenta más). Si se supera, la API responde 429 (Too Many Requests). Vacío: 60. Consulte <a href="%s" target="_blank">aquí</a>.',
             'outside_api' => 'Si selecciona SÍ, se podrán ejecutar procesos que se comunican con servidores externos, como la notificación de la última versión de Exment. Solo se reciben datos. *Si no desea realizar comunicaciones, por ejemplo, cuando se utiliza en un entorno sin conexión a una red externa, seleccione NO.',
+            'update_notice_days' => 'No se avisa de una nueva versión («hay una versión más nueva») hasta que pasen estos días desde su publicación (para evitar los problemas de una versión recién publicada). 0: al momento (como antes). Como máximo 90 días.',
             'grid_pager_count' => 'Es el número predeterminado de elementos que se muestran en las páginas de lista. Se aplica a todo el sistema.',
             'datalist_pager_count' => 'Es el número predeterminado de datos que se muestran en la búsqueda por palabra clave y en las listas de datos del panel. Se aplica a todo el sistema.',
             'grid_default_order' => 'El orden de una lista de datos cuando ni la vista ni los encabezados de columna la ordenan. Con «Más recientes primero», una fila recién creada aparece en la página 1. Las filas con el mismo valor siempre siguen el orden de su ID.',
@@ -4513,10 +4516,18 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'child_custom_table' => 'Tabla secundaria',
         'parent_import_column_id' => 'Columna clave al importar',
         'parent_export_column_id' => 'Columna clave al exportar',
+        'one_child' => 'Un hijo por padre (1:1)',
+        'one_child_empty' => 'Todavía no hay ningún registro hijo.',
         'help' => [
             'relation_caution' => '<span class="red bold"><i class="fa fa-exclamation-circle"></i> Además de esta página, existe otro método para configurar la relación entre tablas de Exment.</span><br />Consulte el <a href="%s" target="_blank">manual</a> y elija la opción adecuada antes de registrar.',
             'parent_import_column_id' => 'Al importar datos, puede indicar columnas personalizadas para identificar los datos de la tabla principal. Si no se establece, se usa el id. Consulte&nbsp;<a href="%s" target="_blank">aquí<i class="fa fa-external-link"></i></a>&nbsp;para más detalles.',
             'parent_export_column_id' => 'Al exportar datos, puede indicar una columna personalizada para emitir los datos de la tabla principal. Si no se establece, se emite el id.',
+            'one_child' => 'Cada registro del padre tiene como máximo un registro del hijo (una relación 1:1). Un segundo hijo no se puede guardar, ni desde las pantallas, ni desde la API ni con una importación. No se puede activar mientras un padre tenga dos hijos o más.',
+        ],
+        'message' => [
+            'one_child_taken' => 'Este registro del padre «:parent» ya tiene un hijo (un hijo por padre).',
+            'one_child_rows' => '«:child» admite una fila como máximo.',
+            'one_child_existing' => ':count padres tienen dos hijos o más: no se puede activar «Un hijo por padre». Deje primero un solo hijo en cada uno.',
         ],
     ],
     'custom_copy' => [
@@ -8264,6 +8275,94 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
                 'too_many' => 'Los rangos de IP de los países permitidos son demasiados (:blocks, como máximo :max). .htaccess se lee en cada solicitud, así que no se escribe; Exment bloquea.',
             ],
         ],
+    ],
+    'meili_status' => [
+        'title' => 'Estado de la búsqueda de texto completo (Meilisearch)',
+        'overall' => [
+            'ok' => 'La búsqueda de texto completo está lista.',
+            'warn' => 'La búsqueda de texto completo funciona, pero hay algo que revisar.',
+            'ng' => 'La búsqueda de texto completo no se puede usar ahora. Corrija los puntos marcados con × abajo.',
+        ],
+        'check' => [
+            'sdk' => [
+                'ng' => 'El paquete para usar Meilisearch (meilisearch/meilisearch-php) no está instalado.',
+            ],
+            'host' => [
+                'ng' => 'No hay ninguna dirección de Meilisearch configurada.',
+                'ok' => 'Dirección de Meilisearch: :host',
+                'warn' => 'Dirección de Meilisearch: :host (la búsqueda de texto completo está desactivada)',
+            ],
+            'reach' => [
+                'ok' => 'Meilisearch responde.',
+                'ng' => 'Meilisearch (:host) no responde.',
+            ],
+            'key' => [
+                'ok' => 'La clave es correcta; el índice se puede leer.',
+                'ng' => 'La clave es incorrecta, o el índice no se puede leer.',
+            ],
+            'index' => [
+                'ok' => 'El índice ":index" tiene :docs documentos (:tables tablas buscadas).',
+                'warn' => 'El índice ":index" está vacío.',
+                'warn_indexing' => 'El índice ":index" se está llenando (:docs documentos hasta ahora).',
+            ],
+            'worker' => [
+                'ok' => 'El trabajo en segundo plano (el worker de la cola) funciona.',
+                'ng' => 'El trabajo en segundo plano (el worker de la cola) se ha detenido.',
+                'warn' => 'Aún no se sabe si el trabajo en segundo plano (el worker de la cola) funciona.',
+                'warn_sync' => 'El trabajo en segundo plano funciona sin cola, dentro de las peticiones de las pantallas.',
+            ],
+            'pdf' => [
+                'ok' => 'También se puede leer el contenido de los PDF.',
+                'warn' => 'No se puede leer el contenido de los PDF (no hay poppler-utils).',
+            ],
+        ],
+        'hint' => [
+            'sdk' => [
+                'ng' => 'Ejecute composer require meilisearch/meilisearch-php en el servidor, o use un comando de "Cómo instalar" abajo.',
+            ],
+            'host' => [
+                'ng' => 'Instale Meilisearch con "Cómo instalar" abajo, o ponga la dirección y la clave de Meilisearch Cloud en la configuración de abajo.',
+                'warn' => 'Para usarla, active "búsqueda de texto completo" en la configuración de abajo.',
+            ],
+            'reach' => [
+                'ng' => 'Compruebe que Meilisearch funciona y que la dirección es correcta (en Linux: systemctl status meilisearch).',
+            ],
+            'key' => [
+                'ng' => 'Ponga en la configuración de abajo la clave maestra de Meilisearch (o una clave que pueda buscar y escribir).',
+            ],
+            'index' => [
+                'warn' => 'Pulse "Crear el índice". Con muchos datos, tarda un rato.',
+                'warn_indexing' => 'Espere a que termine: vuelva a abrir esta página para ver cómo crece la cifra.',
+            ],
+            'worker' => [
+                'ng' => 'Ejecute el worker de la cola (php artisan queue:work). El comando de la pestaña Linux también instala el worker como servicio.',
+                'warn' => 'Con cron ejecutando php artisan schedule:run cada minuto, se sabrá en unos minutos.',
+                'warn_sync' => 'Con muchos datos, guardar puede ser lento. Para que sea más rápido, use una cola (QUEUE_CONNECTION=database) y un worker.',
+            ],
+            'pdf' => [
+                'warn' => 'Para buscar también en los PDF adjuntos, instale poppler-utils en el servidor (Ubuntu, Debian: apt install poppler-utils).',
+            ],
+        ],
+        'button_test' => 'Probar la conexión',
+        'button_reindex' => 'Crear el índice',
+        'confirm_reindex' => '¿Volver a crear el índice de las :count tablas buscadas? Con muchos datos, tarda un rato.',
+        'test_ok' => 'La búsqueda de texto completo está lista.',
+        'test_warn' => 'Conectado, pero hay algo que revisar (vea los puntos marcados con △ arriba).',
+        'test_ng' => 'No se puede usar: :what',
+        'reindex_cannot' => 'No se puede acceder a Meilisearch, así que no se puede crear el índice. Corrija primero los puntos marcados con × arriba.',
+        'reindex_sent' => 'Se está creando el índice de :count tablas. Vuelva a abrir esta página para ver el avance.',
+        'install_title' => 'Cómo instalar',
+        'install_help' => 'Pegue y ejecute el comando para su servidor. Instala Meilisearch, crea su clave y configura Exment y el worker de la cola.',
+        'install' => [
+            'linux' => 'Linux (Ubuntu, Debian, RHEL)',
+            'windows' => 'Windows',
+            'docker' => 'Docker',
+            'cloud' => 'Meilisearch Cloud',
+        ],
+        'install_linux_help' => 'Ejecútelo como root (sudo), en un servidor con systemd.',
+        'install_windows_help' => 'Ejecútelo en PowerShell como administrador.',
+        'install_docker_help' => 'Ejecútelo en la carpeta de docker-exment.',
+        'install_cloud_help' => 'No hay que instalar nada en el servidor: cree un proyecto en Meilisearch Cloud, pegue su URL (https) y su clave en la dirección y la clave de la configuración de abajo, guarde y pulse "Probar la conexión".',
     ],
     'automation' => [
         'trigger' => [
