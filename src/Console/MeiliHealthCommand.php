@@ -78,6 +78,16 @@ class MeiliHealthCommand extends Command
             }
         }
 
+        // the contents of the attachments (ISS00051): which kinds of files can be read
+        if (\Exceedone\Exment\Services\Meili\FileText::enabled()) {
+            $pdf = \Exceedone\Exment\Services\FileServer\TextExtractor::pdftotextPath();
+            $ocr = \Exceedone\Exment\Services\FileServer\TextExtractor::ocrPath();
+            $this->line('  Files : text, Word, Excel, PowerPoint; PDF ' . ($pdf !== null ? 'yes (' . $pdf . ')' : 'no') . '; OCR ' . ($ocr !== null ? 'yes' : 'no'));
+            if ($pdf === null) {
+                $this->warn('  ' . strval(exmtrans('system.meili_file_text_no_pdf')));
+            }
+        }
+
         return $statsFailed ? self::FAILURE : self::SUCCESS;
     }
 }
