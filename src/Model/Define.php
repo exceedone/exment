@@ -61,6 +61,8 @@ class Define
         'site_skin' => ['config' => 'admin.skin', 'group' => 'initialize'],
         'site_layout' => ['default' => 'layout_default', 'group' => 'initialize'],
         'ui_design' => ['default' => 'modern', 'group' => 'initialize'],
+        // who agreed to the AI data policy for a feature of AI, and when (ISS00136): key => {user_id, at, url}
+        'ai_policy_consents' => ['type' => 'json', 'default' => []],
         // the keys of the encrypted columns (ISS03002): when a copy was made (exment:data-key export), and
         // who said a copy is kept apart when a column was encrypted first
         'data_key_backup_at' => ['type' => 'datetime'],

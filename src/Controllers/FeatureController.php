@@ -276,6 +276,19 @@ class FeatureController extends AdminControllerBase
             ];
         }
 
+        // a feature of AI turned on without an agreement to the AI data policy: not saved (ISS00136)
+        $aiConsents = [];
+        foreach ($values as $key => $value) {
+            if (!Features::isAi(strval($key)) || !boolval($value['enabled']) || boolval(Features::setting(strval($key))['enabled']) || !is_null(Features::aiConsent(strval($key)))) {
+                continue;
+            }
+            if (strval(array_get((array)$input[$key], 'ai_consent')) !== '1') {
+                admin_toastr(exmtrans('feature.ai_consent_needed', ['name' => Features::label(strval($key))]), 'error');
+                return redirect(admin_url('feature'));
+            }
+            $aiConsents[] = strval($key);
+        }
+
         // how many features change (for the message after the save)
         $groups = fn ($g) => is_array($g) ? collect($g)->map(fn ($v) => intval($v))->unique()->sort()->values()->all() : null;
         $changed = 0;
@@ -301,7 +314,7 @@ class FeatureController extends AdminControllerBase
         }
 
         $pluginInput = (array)$request->input('plugins', []);
-        DB::transaction(function () use (&$values, $pluginInput, $definitions) {
+        DB::transaction(function () use (&$values, $pluginInput, $definitions, $aiConsents) {
             foreach (Plugin::query()->get() as $plugin) {
                 if (!array_key_exists($plugin->plugin_name, $pluginInput)) {
                     continue;
@@ -315,6 +328,9 @@ class FeatureController extends AdminControllerBase
                 }
             }
             Features::save($values);
+            foreach ($aiConsents as $key) {
+                Features::keepAiConsent($key, \Exment::getUserId());
+            }
             // the cache of the settings, once they are in the database
             \Exceedone\Exment\Model\System::clearCacheAfterCommit();
 
@@ -381,6 +397,10 @@ class FeatureController extends AdminControllerBase
             'pack_update' => isset($definition['pack']) && !Features::locked($key) && $this->packPending($key),
             'pack_undo' => isset($definition['pack']) && !Features::locked($key) && FeaturePacks::lastUpdate($key) !== null,
             'action' => Features::action($key),
+            // a feature of AI: the policy and the consent the first time (ISS00136)
+            'ai' => !empty($definition['ai']),
+            'ai_consent' => !empty($definition['ai']) ? Features::aiConsent($key) : null,
+            'ai_policy_url' => !empty($definition['ai']) ? Features::aiPolicyUrl() : null,
         ];
     }
 
