@@ -32,7 +32,8 @@ class MeiliSetupCommand extends Command
         {--index= : Index name (default: the current setting, exment_global)}
         {--repair-at= : Time of the daily index repair, HH:MM (default: the current setting, 03:00)}
         {--skip-env : Do not change .env (QUEUE_CONNECTION, MEILISEARCH_REINDEX_QUEUE)}
-        {--skip-index : Save the settings, but do not build the index}';
+        {--skip-index : Save the settings, but do not build the index}
+        {--wait-db=60 : Seconds to wait for the database when it does not answer yet (a container just started)}';
 
     protected $description = 'Set up Exment for Meilisearch: .env, tables, system settings, index and health check';
 
@@ -46,6 +47,9 @@ class MeiliSetupCommand extends Command
     public function handle(): int
     {
         if (!$this->assertMeiliSdkInstalled()) {
+            return self::FAILURE;
+        }
+        if (!$this->waitForDatabase(max(0, intval($this->option('wait-db'))))) {
             return self::FAILURE;
         }
 
@@ -320,6 +324,41 @@ class MeiliSetupCommand extends Command
             }
         }
         return false;
+    }
+
+    /**
+     * The database answers (docker: "up -d" returns before MySQL accepts connections). Waits up to
+     * $seconds; when it had to wait, the settings of Exment are read again (the command started
+     * without the database).
+     */
+    protected function waitForDatabase(int $seconds, ?string $connection = null): bool
+    {
+        $until = time() + $seconds;
+        $waited = false;
+        while (true) {
+            try {
+                \DB::connection($connection)->getPdo();
+                break;
+            } catch (\Throwable $e) {
+                if (time() >= $until) {
+                    $this->error('The database does not answer: ' . $e->getMessage());
+                    $this->line('  Start the database (docker: wait until MySQL is up) and run this again.');
+                    return false;
+                }
+                if (!$waited) {
+                    $this->line("Waiting for the database (up to {$seconds} seconds)...");
+                    $waited = true;
+                }
+                \DB::purge($connection);
+                sleep(2);
+            }
+        }
+        if ($waited) {
+            System::clearRequestSession();
+            $this->initExmentCommand();
+            $this->line('  the database answers');
+        }
+        return true;
     }
 
     protected function printNextSteps(): void
