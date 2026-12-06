@@ -5860,6 +5860,11 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'open_feature' => 'Mở Quản lý tính năng',
     ],
     'api_rate_raise' => [
+        'usage_header' => 'Số lần gọi',
+        'usage_help' => 'Số lần gọi API của site này (kể cả lần bị giới hạn từ chối). Chỉ đếm khi dùng chức năng này, lưu 15 ngày. Không lưu ai gọi gì.',
+        'usage_refused' => 'Bị từ chối hôm nay: giới hạn từng người :user, toàn site :site, ghi :write',
+        'usage_hours' => '24 giờ gần nhất (theo giờ)',
+        'usage_days' => '14 ngày gần nhất (theo ngày)',
         'fixed_header' => 'Giới hạn cố định theo đối tượng',
         'fixed_help' => 'Đặt số lần mỗi phút không thời hạn cho một người dùng hoặc API client (thay cho :base của site): hạ xuống cho đối tượng gửi quá nhiều, hoặc nâng lên cho tích hợp. Việc nâng tạm thời vẫn cộng thêm trên giá trị này.',
         'fixed_none' => 'Không có giới hạn cố định.',

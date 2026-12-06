@@ -5886,6 +5886,11 @@ If it was not you, change your password and tell the administrators.",
     ],
 
     'api_rate_raise' => [
+        'usage_header' => 'Calls',
+        'usage_help' => 'The calls of the API of this site (the ones refused by a limit too). Counted only while this feature is used, kept for 15 days. Who called what is not kept.',
+        'usage_refused' => 'Refused today by the limits: the limit of each user :user, the whole site :site, the writes :write',
+        'usage_hours' => 'The last 24 hours (by the hour)',
+        'usage_days' => 'The last 14 days (by the day)',
         'fixed_header' => 'Fixed limits of some users or clients',
         'fixed_help' => 'A user or an API client gets its own requests per minute without an end (in place of the :base of the site): lower for one that sends too much, higher for an integration. A temporary raise still goes above it.',
         'fixed_none' => 'No fixed limit.',

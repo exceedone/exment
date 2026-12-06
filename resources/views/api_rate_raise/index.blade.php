@@ -185,3 +185,29 @@
         </form>
     </div>
 </div>
+
+{{-- The calls of the API of the site (ISS00441): by the hour and by the day --}}
+<div class="box box-default" id="api-rate-usage">
+    <div class="box-header with-border">
+        <h3 class="box-title">{{ exmtrans('api_rate_raise.usage_header') }}</h3>
+    </div>
+    <div class="box-body">
+        <p class="text-muted">{{ exmtrans('api_rate_raise.usage_help') }}</p>
+        <p data-api-rate-refused>{{ exmtrans('api_rate_raise.usage_refused', $refused) }}</p>
+        @foreach(['hours' => $callsByHour, 'days' => $callsByDay] as $kind => $calls)
+            @php($most = max(1, max($calls)))
+            <h4 style="font-size:14px;margin-top:16px">{{ exmtrans('api_rate_raise.usage_' . $kind) }}</h4>
+            <table class="table table-condensed" style="max-width:720px" data-api-rate-usage="{{ $kind }}">
+                <tbody>
+                @foreach($calls as $label => $count)
+                    <tr>
+                        <td style="width:9em;white-space:nowrap">{{ $kind === 'hours' ? substr($label, 11) : substr($label, 5) }}</td>
+                        <td><div role="img" aria-label="{{ $count }}" style="height:12px;background:var(--exm-ui-accent, #3c8dbc);width:{{ round($count / $most * 100, 1) }}%;min-width:{{ $count > 0 ? '2px' : '0' }}"></div></td>
+                        <td style="width:6em;text-align:right">{{ number_format($count) }}</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        @endforeach
+    </div>
+</div>

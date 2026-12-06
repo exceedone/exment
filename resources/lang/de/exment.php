@@ -5860,6 +5860,11 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'open_feature' => 'Funktionsverwaltung öffnen',
     ],
     'api_rate_raise' => [
+        'usage_header' => 'Aufrufe',
+        'usage_help' => 'Die Aufrufe der API dieser Site (auch die von einem Limit abgelehnten). Nur gezählt, solange diese Funktion benutzt wird, 15 Tage aufbewahrt. Wer was aufgerufen hat, wird nicht aufbewahrt.',
+        'usage_refused' => 'Heute durch die Limits abgelehnt: Limit je Benutzer :user, ganze Site :site, Schreibvorgänge :write',
+        'usage_hours' => 'Die letzten 24 Stunden (stündlich)',
+        'usage_days' => 'Die letzten 14 Tage (täglich)',
         'fixed_header' => 'Feste Limits einzelner Benutzer oder Clients',
         'fixed_help' => 'Ein Benutzer oder API-Client erhält eigene Anfragen pro Minute ohne Ende (statt der :base der Site): niedriger für einen, der zu viel sendet, höher für eine Integration. Eine vorübergehende Erhöhung kommt weiterhin darauf.',
         'fixed_none' => 'Kein festes Limit.',
