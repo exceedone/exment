@@ -150,7 +150,9 @@ class CountryFilterChecksTest extends FeatureTestBase
     public function testThePageShowsTheChecks(): void
     {
         $this->be(LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_ADMIN)->firstOrFail());
-        $this->on(['ips' => '198.51.100.10']);
+        // the address of the tests (the inside) passes too
+        $this->on(['ips' => "198.51.100.10
+127.0.0.0/8"]);
         CountryFilterChecks::record('updated', 'written');
         CountryFilterChecks::checkSeen(CountryFilter::settings());
         $this->get(admin_url('country_filter'))->assertOk()
