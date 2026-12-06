@@ -7846,6 +7846,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         ],
     ],
     'menu_favorites' => [
+        'recent' => 'Usados recientemente',
         'title' => 'Favoritos',
         'search' => 'Buscar en el menú',
         'add' => 'Añadir a favoritos',

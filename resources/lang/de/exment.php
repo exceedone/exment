@@ -7846,6 +7846,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         ],
     ],
     'menu_favorites' => [
+        'recent' => 'Zuletzt verwendet',
         'title' => 'Favoriten',
         'search' => 'Menü durchsuchen',
         'add' => 'Zu Favoriten hinzufügen',
