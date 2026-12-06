@@ -137,6 +137,8 @@ class FlowRunner
                 }
                 $sent = WebhookSender::send(strval($action['target']), $body, $destinations);
                 return $sent['ok'] ? ['status' => 'done', 'gives' => ['status' => strval($sent['status'])]] : ['status' => 'failed', 'error' => $sent['error']];
+            case 'notify':
+                return NotifyAction::run($action, $context, $dryRun);
         }
         return ['status' => 'failed', 'error' => 'type'];
     }
