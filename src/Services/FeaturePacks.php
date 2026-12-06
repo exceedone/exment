@@ -177,6 +177,10 @@ class FeaturePacks
                 return $menu->menu_type . ':' . $menu->menu_name;
             })->all();
 
+        // what this install makes over a pack the site has (an update): kept, to undo it
+        $fromVersion = static::installedVersion($key);
+        $newNotifies = array_values(array_filter(array_map(fn ($notify) => is_array($notify) ? array_get($notify, 'suuid') : null, $json['notifies'])));
+
         // true: what is there is left as it is (only what is missing is made)
         // (from the container: a test may give one that fails)
         app(TemplateImporter::class)->import($json, false, true);
@@ -196,7 +200,171 @@ class FeaturePacks
 
         // all done: the pack is installed (Feature management does not install it again by itself)
         static::markInstalled($key);
+
+        // an update (the site had the pack): what it made, to undo it; an install asked for by a
+        // person takes back what an undo declined
+        if (count($existingTables) > 0) {
+            $menusAfter = Menu::query()->whereIn('menu_name', array_filter(array_column((array) array_get($json, 'admin_menu', []), 'menu_name')))
+                ->get(['menu_type', 'menu_name'])->map(fn ($menu) => $menu->menu_type . ':' . $menu->menu_name)->all();
+            $columns = [];
+            foreach ($missingColumns as $table => $names) {
+                foreach ($names as $name) {
+                    $columns[] = "$table.$name";
+                }
+            }
+            static::recordUpdate($key, [
+                'from' => $fromVersion, 'to' => static::version($key),
+                'tables' => $newTables, 'columns' => $columns,
+                'menus' => array_values(array_diff($menusAfter, $menusBefore)), 'notifies' => $newNotifies,
+            ]);
+        }
+        static::setDeclined($key, []);
         System::clearCache();
+    }
+
+    /** The setting of the updates of the packs (what each made), and of what an undo declined. */
+    public const UPDATES = '_pack_updates';
+    public const DECLINED = '_pack_declined';
+
+    /** The updates kept for each pack (the last ones). */
+    public const UPDATES_KEPT = 5;
+
+    /**
+     * Keep what an update of a pack made (only when it made something).
+     *
+     * @param array{from: ?string, to: ?string, tables: string[], columns: string[], menus: string[], notifies: string[]} $made
+     */
+    protected static function recordUpdate(string $key, array $made): void
+    {
+        if (count($made['tables']) + count($made['columns']) + count($made['menus']) + count($made['notifies']) === 0) {
+            return;
+        }
+        $settings = Features::settings();
+        $updates = array_get($settings, static::UPDATES);
+        $updates = is_array($updates) ? $updates : [];
+        $list = is_array($updates[$key] ?? null) ? $updates[$key] : [];
+        $list[] = $made + ['at' => now()->toDateTimeString()];
+        $updates[$key] = array_slice($list, -static::UPDATES_KEPT);
+        $settings[static::UPDATES] = $updates;
+        System::features($settings);
+        System::clearCache();
+    }
+
+    /**
+     * The last update of a pack that can be undone, or null.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function lastUpdate(string $key): ?array
+    {
+        $updates = array_get(Features::settings(), static::UPDATES);
+        $list = is_array($updates) && is_array($updates[$key] ?? null) ? $updates[$key] : [];
+        $last = end($list);
+        return is_array($last) ? $last : null;
+    }
+
+    /**
+     * What an undo declined for a pack ("table" or "table.column"): the update of Exment does not
+     * make them again by itself; an update asked for in Feature management does.
+     *
+     * @return string[]
+     */
+    public static function declined(string $key): array
+    {
+        $declined = array_get(Features::settings(), static::DECLINED);
+        return is_array($declined) && is_array($declined[$key] ?? null) ? array_values(array_map('strval', $declined[$key])) : [];
+    }
+
+    /** @param string[] $items */
+    protected static function setDeclined(string $key, array $items): void
+    {
+        $settings = Features::settings();
+        $declined = array_get($settings, static::DECLINED);
+        $declined = is_array($declined) ? $declined : [];
+        if (count($items) === 0) {
+            if (!array_key_exists($key, $declined)) {
+                return;
+            }
+            unset($declined[$key]);
+        } else {
+            $declined[$key] = array_values(array_unique($items));
+        }
+        $settings[static::DECLINED] = $declined;
+        System::features($settings);
+        System::clearCache();
+    }
+
+    /**
+     * Undo the last update of a pack: what it made and that holds no data is removed (a column no
+     * row has a value in, a table without rows, its menus and notifies); what holds data stays, so
+     * no data is ever lost. The version goes back, and what was removed is declined: the update of
+     * Exment does not make it again by itself.
+     *
+     * @return array{removed: string[], kept: string[]}
+     */
+    public static function undoLastUpdate(string $key): array
+    {
+        $out = ['removed' => [], 'kept' => []];
+        $last = static::lastUpdate($key);
+        if (!isset($last)) {
+            return $out;
+        }
+        $declined = static::declined($key);
+        foreach ((array) ($last['columns'] ?? []) as $item) {
+            [$tableName, $columnName] = array_pad(explode('.', strval($item), 2), 2, '');
+            $table = CustomTable::getEloquent($tableName);
+            $column = $table instanceof CustomTable ? CustomColumn::getEloquent($columnName, $table) : null;
+            if (!$column instanceof CustomColumn) {
+                continue;
+            }
+            // a value in any row (also in the trash): kept
+            if (\DB::table(getDBTableName($table))->whereNotNull('value->' . $columnName)->exists()) {
+                $out['kept'][] = strval($item);
+                continue;
+            }
+            $column->delete();
+            $out['removed'][] = strval($item);
+            $declined[] = strval($item);
+        }
+        foreach ((array) ($last['tables'] ?? []) as $tableName) {
+            $table = CustomTable::getEloquent(strval($tableName));
+            if (!$table instanceof CustomTable) {
+                continue;
+            }
+            if (\DB::table(getDBTableName($table))->exists()) {
+                $out['kept'][] = strval($tableName);
+                continue;
+            }
+            $table->delete();
+            $out['removed'][] = strval($tableName);
+            $declined[] = strval($tableName);
+        }
+        foreach ((array) ($last['menus'] ?? []) as $menu) {
+            [$type, $name] = array_pad(explode(':', strval($menu), 2), 2, '');
+            Menu::query()->where('menu_type', $type)->where('menu_name', $name)->get()->each(fn ($m) => $m->delete());
+        }
+        if (count((array) ($last['notifies'] ?? [])) > 0) {
+            Notify::query()->whereIn('suuid', (array) $last['notifies'])->get()->each(fn ($n) => $n->delete());
+        }
+
+        // the update is undone: off the list; the version back; what was removed declined
+        $settings = Features::settings();
+        $updates = is_array($settings[static::UPDATES] ?? null) ? $settings[static::UPDATES] : [];
+        $list = is_array($updates[$key] ?? null) ? $updates[$key] : [];
+        array_pop($list);
+        $updates[$key] = $list;
+        $settings[static::UPDATES] = $updates;
+        $versions = is_array($settings[static::VERSIONS] ?? null) ? $settings[static::VERSIONS] : [];
+        if (is_string($last['from'] ?? null) && $last['from'] !== '') {
+            $versions[$key] = $last['from'];
+        } else {
+            unset($versions[$key]);
+        }
+        $settings[static::VERSIONS] = $versions;
+        System::features($settings);
+        System::clearCache();
+        static::setDeclined($key, $declined);
+        return $out;
     }
 
     /**
@@ -211,13 +379,23 @@ class FeaturePacks
      *
      * @return string[] the columns made ("table.column")
      */
-    public static function addMissingColumns(string $key): array
+    public static function addMissingColumns(string $key, bool $automatic = false): array
     {
         if (!static::exists($key)) {
             return [];
         }
         $json = static::config($key);
         $missing = static::missingColumns($json, true);
+        // by itself (the update of Exment): not what an undo declined
+        if ($automatic) {
+            $declined = static::declined($key);
+            foreach ($missing as $table => $columns) {
+                $missing[$table] = array_values(array_filter($columns, fn ($column) => !in_array("$table.$column", $declined, true) && !in_array($table, $declined, true)));
+                if (count($missing[$table]) === 0) {
+                    unset($missing[$table]);
+                }
+            }
+        }
         if (count($missing) === 0) {
             return [];
         }
@@ -264,7 +442,7 @@ class FeaturePacks
                 if (static::installedAt($key) === null && !Features::setting($key)['enabled']) {
                     continue;
                 }
-                $made = array_merge($made, static::addMissingColumns($key));
+                $made = array_merge($made, static::addMissingColumns($key, true));
             } catch (\Throwable $e) {
                 \Log::warning('[Exment] the new columns of the pack of ' . $key . ': ' . $e->getMessage());
             }
