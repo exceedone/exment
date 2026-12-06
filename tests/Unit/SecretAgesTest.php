@@ -69,8 +69,10 @@ class SecretAgesTest extends UnitTestBase
 
         // a year after the change of the mail password
         $old = SecretAges::old(Carbon::parse('2028-04-01'));
-        $this->assertSame(['mail_password' => 366], $old, '2028 has a leap day');
-        $this->assertSame([], SecretAges::old(Carbon::parse('2028-03-30')));
+        $this->assertSame(366, $old['mail_password'] ?? null, '2028 has a leap day');
+        $this->assertArrayNotHasKey('app_key', $old, 'changed on 2027-05-01');
+        // (the password of the database of the tests is not changed: it is old too, when there is one)
+        $this->assertArrayNotHasKey('mail_password', SecretAges::old(Carbon::parse('2028-03-30')));
     }
 
     public function testTheSecurityCheck(): void
