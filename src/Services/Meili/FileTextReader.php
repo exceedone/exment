@@ -110,6 +110,25 @@ class FileTextReader
      */
     public static function command(string $local, string $name): array
     {
-        return [PHP_BINARY, '-d', 'memory_limit=' . static::MEMORY, '-d', 'max_execution_time=' . static::TIMEOUT, base_path('artisan'), 'exment:meili-extract-text', $local, $name];
+        return [static::php(), '-d', 'memory_limit=' . static::MEMORY, '-d', 'max_execution_time=' . static::TIMEOUT, base_path('artisan'), 'exment:meili-extract-text', $local, $name];
+    }
+
+    /**
+     * The PHP of the command line. Not PHP_BINARY alone: in the web server (a queue of "sync" runs
+     * the job there) it is php-fpm, which cannot run artisan, and no file would be read.
+     */
+    public static function php(): string
+    {
+        if (PHP_SAPI === 'cli' || PHP_SAPI === 'phpdbg') {
+            return PHP_BINARY;
+        }
+        try {
+            $found = (new \Symfony\Component\Process\PhpExecutableFinder())->find(false);
+            if (is_string($found) && $found !== '') {
+                return $found;
+            }
+        } catch (\Throwable $e) {
+        }
+        return PHP_BINARY;
     }
 }
