@@ -33,7 +33,7 @@ class AreaMap
         'lookup_setting', 'mail_oauth_setting', 'mail_queue', 'maintenance',
         'meili-dictionary', 'meili-filter', 'meili_setting', 'notify', 'operation', 'plugin',
         'relation', 'role', 'role_group', 'safety_check_setting', 'scheduled_jobs',
-        'security_check', 'studio', 'sync', 'system', 'table', 'template', 'tuning', 'version_thinning', 'workflow',
+        'security_check', 'site_spec', 'studio', 'sync', 'system', 'table', 'template', 'tuning', 'version_thinning', 'workflow',
     ];
 
     /**

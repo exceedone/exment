@@ -61,6 +61,8 @@ class Features
     public const SALES = 'sales';
     /** The general affairs pack: rooms and equipment with their bookings, the filings and renewals. */
     public const GENERAL_AFFAIRS = 'general_affairs';
+    /** The design document of the site (Services\SiteSpec, ISS02953). */
+    public const SITE_SPEC = 'site_spec';
     /** The packs that were templates only (ISS03035): installed and brought up to date in Feature management. */
     public const ASSET = 'asset';
     public const HR = 'hr';
@@ -488,6 +490,16 @@ class Features
                 'who' => false,
             ]);
         }
+        // the design document of the site (Services\SiteSpec, ISS02953): the system administrators
+        // download what the site is made of (Markdown, Excel); off until it is turned on
+        $core[static::SITE_SPEC] = static::definition([
+            'label' => 'exment::exment.feature.features.site_spec',
+            'description' => 'exment::exment.feature.features.site_spec_help',
+            'endpoints' => ['site_spec'],
+            'manual' => 'site_spec',
+            'who' => false,
+            'action' => ['label' => 'exment::exment.site_spec.open', 'url' => admin_url('site_spec')],
+        ]);
         $core[static::GENERAL_AFFAIRS] = static::definition([
             'label' => 'exment::exment.feature.features.general_affairs',
             'description' => 'exment::exment.feature.features.general_affairs_help',
