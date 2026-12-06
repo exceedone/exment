@@ -291,7 +291,7 @@ class AccessReviewTest extends FeatureTestBase
         $this->assertStringContainsString('text/csv', strval($response->headers->get('Content-Type')));
         $this->assertStringContainsString('attachment; filename="access-review-' . $review->id . '-', strval($response->headers->get('Content-Disposition')));
         $csv = strval($response->getContent());
-        $this->assertStringStartsWith("ï»¿", $csv, 'a BOM: Excel reads it as UTF-8');
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $csv, 'a BOM: Excel reads it as UTF-8');
         $lines = array_values(array_filter(explode("
 ", substr($csv, 3))));
         $this->assertCount(AccessReviewItem::where('access_review_id', $review->id)->count() + 1, $lines, 'a heading, then one line a person');
