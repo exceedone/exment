@@ -94,6 +94,39 @@ class MeiliSettingController extends SystemSettingPageControllerBase
         return exmtrans('system.meili');
     }
 
+    /**
+     * Turning the text of the files on or off changes what the index searches and what the
+     * documents carry: the settings of the index are sent again and every table is indexed again.
+     *
+     * @return \Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector|\Symfony\Component\HttpFoundation\Response
+     * @throws \Throwable
+     */
+    public function post(\Illuminate\Http\Request $request)
+    {
+        $before = \Exceedone\Exment\Services\Meili\FileText::enabled();
+        $response = parent::post($request);
+        \Exceedone\Exment\Model\System::clearCache();
+        if ($before !== \Exceedone\Exment\Services\Meili\FileText::enabled()) {
+            static::refreshForFileText();
+        }
+        return $response;
+    }
+
+    /** The settings of the index again, and every indexable table again. */
+    public static function refreshForFileText(): void
+    {
+        try {
+            \Exceedone\Exment\Jobs\ApplyMeiliSettingsJob::dispatch();
+            foreach (\Exceedone\Exment\Model\CustomTable::allRecords() as $table) {
+                if (\Exceedone\Exment\Services\Meili\ExmentIndexer::isIndexable($table)) {
+                    \Exceedone\Exment\Jobs\ReindexMeiliTableJob::dispatchUnlessBlocking($table->table_name);
+                }
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('[Meili] the index could not be refreshed for the text of the files: ' . $e->getMessage());
+        }
+    }
+
     protected function setFields(WidgetForm $form): void
     {
         $form->text('meili_host', exmtrans('system.meili_host'))->help(exmtrans('system.help.meili_host'));
@@ -101,6 +134,15 @@ class MeiliSettingController extends SystemSettingPageControllerBase
         $form->text('meili_index', exmtrans('system.meili_index'))->help(exmtrans('system.help.meili_index'));
         $form->switchbool('meili_global_search', exmtrans('system.meili_global_search'))->help(exmtrans('system.help.meili_global_search'));
         $form->switchbool('meili_realtime_sync', exmtrans('system.meili_realtime_sync'))->help(exmtrans('system.help.meili_realtime_sync'));
+        $form->switchbool('meili_file_text', exmtrans('system.meili_file_text'))->help(exmtrans('system.help.meili_file_text', [
+            'files' => \Exceedone\Exment\Services\Meili\FileText::MAX_FILES,
+            'mb' => intdiv(\Exceedone\Exment\Services\Meili\FileText::MAX_FILE_BYTES, 1024 * 1024),
+            'chars' => number_format(\Exceedone\Exment\Services\Meili\FileText::MAX_CHARS),
+        ]));
+        // PDF are read by pdftotext (poppler-utils): say so when the server has none
+        if (\Exceedone\Exment\Services\FileServer\TextExtractor::pdftotextPath() === null) {
+            $form->descriptionHtml('<span class="text-warning meili-file-text-no-pdf"><i class="fa fa-exclamation-triangle"></i> ' . esc_html(exmtrans('system.meili_file_text_no_pdf')) . '</span>');
+        }
         $form->number('meili_batch_size', exmtrans('system.meili_batch_size'))
             ->min(1)
             ->rules(['nullable', 'integer', 'min:1'])
