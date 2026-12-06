@@ -68,6 +68,7 @@ class SchemaUpdatesTest extends FeatureTestBase
         return ['custom_tables' => $tables];
     }
 
+    /** @param array<string, mixed> $json */
     protected function import(array $json): void
     {
         app(TemplateImporter::class)->import($json, false, true);
