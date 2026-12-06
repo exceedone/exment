@@ -169,6 +169,18 @@ class McpTools
                 'inputSchema' => ['type' => 'object', 'properties' => $request + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_table gave for this request.']], 'required' => array_merge($required, ['confirmation'])],
                 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
             ],
+            [
+                'name' => 'plan_columns',
+                'description' => 'What add_columns would add: new columns of a table that is there (a table made by people, not a table of the system), checked. Nothing is added. Show the plan to the person and ask before add_columns; give add_columns the same request and the confirmation of this answer.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => ['table' => $request['table'], 'columns' => $request['columns']], 'required' => ['table', 'columns']],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'add_columns',
+                'description' => 'Add the new columns of a plan to its table, after the person said yes to it: the same request as plan_columns, and its confirmation. Each column is added to the default form and the default view. A column that is there is never changed, and nothing is removed.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => ['table' => $request['table'], 'columns' => $request['columns'], 'confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_columns gave for this request.']], 'required' => ['table', 'columns', 'confirmation']],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            ],
         ];
     }
 
@@ -255,6 +267,19 @@ class McpTools
                     }
                     $table = TableBuilder::create($plan, $this->user);
                     return $this->answer(['made' => ['table' => $table->table_name, 'label' => $table->table_view_name, 'url' => admin_urls('data', $table->table_name)]]);
+                case 'plan_columns':
+                    $this->needBuild();
+                    $plan = TableBuilder::planColumns($this->table($args), $args);
+                    return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user, 'add_columns')]);
+                case 'add_columns':
+                    $this->needBuild();
+                    $table = $this->table($args);
+                    $plan = TableBuilder::planColumns($table, $args);
+                    if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_columns'), strval($args['confirmation'] ?? ''))) {
+                        throw new ToolError('The confirmation is not the one of this request: call plan_columns with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    $added = TableBuilder::addColumns($table, $plan, $this->user);
+                    return $this->answer(['added' => ['table' => $table->table_name, 'columns' => $added, 'url' => admin_urls('column', $table->table_name)]]);
             }
         } catch (ToolError $e) {
             return ['content' => [['type' => 'text', 'text' => $e->getMessage()]], 'isError' => true];
