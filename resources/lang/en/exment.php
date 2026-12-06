@@ -8339,7 +8339,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
         ],
         'due_header' => 'Warranties and maintenance (within :days days and past)',
         'date' => 'Date',
-        'kind' => 'Kind',
+        'kind' => 'Due for',
         'kinds' => [
             'warranty_end' => 'Warranty ends',
             'next_maintenance' => 'Next maintenance',
@@ -8413,7 +8413,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'end_90' => 'End within 90 days',
             'notice_soon' => 'Notice due soon',
         ],
-        'notices_header' => 'Notices of cancellation or renewal due within :days days',
+        'notices_header' => 'Notices of cancellation or renewal (due within :days days, and past ones of contracts still in force)',
         'ending_header' => 'Contracts that end within :days days',
         'amounts_header' => 'Amounts of the contracts in force (by type)',
         'none' => 'None.',

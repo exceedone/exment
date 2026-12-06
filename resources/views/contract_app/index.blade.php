@@ -32,7 +32,7 @@
             <tbody>
             @foreach($summary['notices'] as $row)
                 <tr data-contract-notice="{{ $row['id'] }}">
-                    <td class="text-danger" style="white-space:nowrap">{{ $row['notice_by']->format('Y-m-d') }}</td>
+                    <td class="{{ !empty($row['notice_late']) ? 'text-danger' : '' }}" style="white-space:nowrap">{{ $row['notice_by']->format('Y-m-d') }}</td>
                     <td><a href="{{ $row['url'] }}">{{ $row['contract_no'] }} {{ $row['title'] }}</a></td>
                     <td>{{ $row['partner'] }}</td>
                     <td style="white-space:nowrap">{{ $row['end_date']->format('Y-m-d') }}</td>

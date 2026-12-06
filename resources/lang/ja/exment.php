@@ -8338,7 +8338,7 @@ ${document_summary}
         ],
         'due_header' => '保証・保守の期限（:days 日以内と過ぎたもの）',
         'date' => '期限',
-        'kind' => '種類',
+        'kind' => '期限の種類',
         'kinds' => [
             'warranty_end' => '保証の期限',
             'next_maintenance' => '次の保守日',
@@ -8412,7 +8412,7 @@ ${document_summary}
             'end_90' => '90 日以内に終わる',
             'notice_soon' => '申し入れの期限が近い',
         ],
-        'notices_header' => '解約・更新の申し入れの期限が :days 日以内',
+        'notices_header' => '解約・更新の申し入れの期限（:days 日以内と、過ぎて契約が続いているもの）',
         'ending_header' => ':days 日以内に終わる契約',
         'amounts_header' => '有効な契約の金額（種類ごと）',
         'none' => 'ありません。',

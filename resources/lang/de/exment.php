@@ -8310,7 +8310,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         ],
         'due_header' => 'Garantien und Wartung (in :days Tagen und überfällig)',
         'date' => 'Datum',
-        'kind' => 'Art',
+        'kind' => 'Fällig für',
         'kinds' => [
             'warranty_end' => 'Garantieende',
             'next_maintenance' => 'Nächste Wartung',
@@ -8384,7 +8384,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'end_90' => 'Enden in 90 Tagen',
             'notice_soon' => 'Frist bald fällig',
         ],
-        'notices_header' => 'Kündigungs- oder Verlängerungsfristen in :days Tagen',
+        'notices_header' => 'Kündigungs- oder Verlängerungsfristen (in :days Tagen, und vergangene bei laufendem Vertrag)',
         'ending_header' => 'Verträge, die in :days Tagen enden',
         'amounts_header' => 'Beträge der gültigen Verträge (nach Art)',
         'none' => 'Keine.',
