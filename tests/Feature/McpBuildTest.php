@@ -212,10 +212,10 @@ class McpBuildTest extends FeatureTestBase
         $this->assertSame("1,good\n2,bad", $grade->getOption('select_item_valtext'));
         // in the default form and the default view
         $form = \Exceedone\Exment\Model\CustomForm::getDefault($table);
-        $formTargets = \DB::table('custom_form_columns')->whereIn('custom_form_block_id', $form->custom_form_blocks()->pluck('id'))->where('form_column_type', \Exceedone\Exment\Enums\FormColumnType::COLUMN)->pluck('form_column_target_id')->map('intval')->all();
+        $formTargets = \DB::table('custom_form_columns')->whereIn('custom_form_block_id', $form->custom_form_blocks()->pluck('id'))->where('form_column_type', \Exceedone\Exment\Enums\FormColumnType::COLUMN)->pluck('form_column_target_id')->map(fn ($v) => intval($v))->all();
         $this->assertContains(intval($note->id), $formTargets);
         $view = \Exceedone\Exment\Model\CustomView::getDefault($table, false);
-        $this->assertContains(intval($grade->id), \DB::table('custom_view_columns')->where('custom_view_id', $view->id)->pluck('view_column_target_id')->map('intval')->all());
+        $this->assertContains(intval($grade->id), \DB::table('custom_view_columns')->where('custom_view_id', $view->id)->pluck('view_column_target_id')->map(fn ($v) => intval($v))->all());
         // the earlier columns are as they were
         $this->assertSame('text', CustomColumn::getEloquent('item', $table)->column_type);
         $this->assertTrue(\DB::table('admin_operation_log')->where('path', 'mcp/add_columns')->exists(), 'kept in the operation log');
