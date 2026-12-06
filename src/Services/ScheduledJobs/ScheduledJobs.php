@@ -281,7 +281,7 @@ class ScheduledJobs
      *
      * @param array<string, mixed> $job a job of jobs()
      */
-    public static function runUnavailable(array $job): ?string
+    public static function runUnavailable(array $job, ?ScheduledJobRun $last = null): ?string
     {
         if (DemoMode::enabled()) {
             return 'demo';
@@ -297,7 +297,7 @@ class ScheduledJobs
         if (!boolval($job['enabled'] ?? false)) {
             return 'disabled';
         }
-        if (static::isRunning($event, $key)) {
+        if (static::isRunning($event, $key, $last)) {
             return 'running';
         }
         return null;
@@ -318,7 +318,7 @@ class ScheduledJobs
      * Whether the job runs now: its mutex is taken (withoutOverlapping, or a "Run now"), or
      * a run of it has not finished yet (not older than RUNNING_MINUTES).
      */
-    public static function isRunning(Event $event, string $key): bool
+    public static function isRunning(Event $event, string $key, ?ScheduledJobRun $last = null): bool
     {
         try {
             if ($event->mutex->exists(static::lockEvent($event))) {
@@ -327,7 +327,8 @@ class ScheduledJobs
         } catch (\Throwable $e) {
             // the cache cannot be read: the runs say
         }
-        $last = ScheduledJobRun::query()->where('job_key', $key)->orderByDesc('id')->first();
+        // the last run: given by the page of the jobs (it read them), else read
+        $last = $last ?? ScheduledJobRun::query()->where('job_key', $key)->orderByDesc('id')->first();
         return isset($last, $last->started_at) && $last->result === ScheduledJobRun::RESULT_RUNNING
             && $last->started_at->gt(\Carbon\Carbon::now()->subMinutes(static::RUNNING_MINUTES));
     }
