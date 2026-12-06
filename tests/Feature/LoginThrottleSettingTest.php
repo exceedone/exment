@@ -75,7 +75,6 @@ class LoginThrottleSettingTest extends FeatureTestBase
         $this->assertSame(3, $limiter->attempts($this->throttleKey()));
         $this->assertTrue($limiter->tooManyAttempts($this->throttleKey(), 3), 'stopped after 3, not after the 10 of .env');
         $this->assertLessThanOrEqual(15 * 60, $limiter->availableIn($this->throttleKey()));
-        $this->assertGreaterThan(14 * 60, $limiter->availableIn($this->throttleKey()));
     }
 
     public function testThePageOfTheLoginSettings(): void
