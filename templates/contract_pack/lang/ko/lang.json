@@ -1,0 +1,173 @@
+{
+    "template_view_name": "계약 관리 팩",
+    "description": "계약 (매매·업무 위탁·임대차·라이선스·비밀 유지 등) 과 개정·각서의 기록, 종료일 90 일 전·30 일 전 알림, 신청 → 법무 확인 → 결재 워크플로, 법무·총무와 계약 담당자 역할 그룹, 「계약 관리」 메뉴 세트입니다.",
+    "custom_tables": [
+        {
+            "table_name": "legal_contract",
+            "table_view_name": "계약",
+            "description": "거래처·공급처·임대인 등과의 계약 (매매·업무 위탁·임대차·라이선스·비밀 유지 등). 종료일이 다가오면 알리고, 신청 → 법무 확인 → 결재로 승인합니다.",
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "계약 번호"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "제목"
+                },
+                {
+                    "column_name": "partner",
+                    "column_view_name": "상대방"
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "종류",
+                    "options": {
+                        "select_item_valtext": "sales,매매\nservice,업무 위탁\nlease,임대차\nlicense,라이선스\nnda,비밀 유지\nemployment,고용·파견\nother,기타"
+                    }
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "시작일"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "종료일"
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "자동 갱신"
+                },
+                {
+                    "column_name": "notice_period",
+                    "column_view_name": "해지 통지 기한 (종료 며칠 전까지)"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "금액"
+                },
+                {
+                    "column_name": "staff",
+                    "column_view_name": "담당자"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "담당 부서"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "상태",
+                    "options": {
+                        "select_item_valtext": "draft,작성 중\nactive,유효\nrenewing,갱신 절차 중\nended,종료\ncancelled,해지"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "계약서"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                }
+            ]
+        },
+        {
+            "table_name": "legal_contract_revision",
+            "table_view_name": "계약 개정·각서",
+            "description": "계약별 개정·각서·갱신 기록. 서류도 남깁니다.",
+            "custom_columns": [
+                {
+                    "column_name": "revision_type",
+                    "column_view_name": "종류",
+                    "options": {
+                        "select_item_valtext": "amendment,개정\nmemorandum,각서\nrenewal,갱신"
+                    }
+                },
+                {
+                    "column_name": "revision_date",
+                    "column_view_name": "날짜"
+                },
+                {
+                    "column_name": "summary",
+                    "column_view_name": "내용"
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "서류"
+                }
+            ]
+        }
+    ],
+    "custom_forms": [
+        {
+            "suuid": "a9fdf1774142674526d9",
+            "form_view_name": "폼"
+        }
+    ],
+    "admin_menu": [
+        {
+            "title": "계약 관리",
+            "menu_type": "parent_node",
+            "menu_name": "legal_contract_menu"
+        },
+        {
+            "title": "계약",
+            "menu_type": "table",
+            "menu_name": "legal_contract"
+        },
+        {
+            "title": "계약 개정·각서",
+            "menu_type": "table",
+            "menu_name": "legal_contract_revision"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "legal_admin_group",
+            "role_group_view_name": "법무·총무",
+            "description": "모든 계약과 개정·각서를 보고, 만들고, 고치는 사람."
+        },
+        {
+            "role_group_name": "legal_member_group",
+            "role_group_view_name": "계약 담당자",
+            "description": "자기 계약을 만들어 신청하고 개정·각서를 기록하는 사람 (다른 사람의 계약은 보이지 않습니다)."
+        }
+    ],
+    "workflows": [
+        {
+            "workflow_view_name": "계약 승인 (법무 확인·결재)"
+        }
+    ],
+    "notifies": [
+        {
+            "suuid": "9030814b91d4c16c23d6",
+            "notify_view_name": "계약 종료일이 가까움 (90 일 전)"
+        },
+        {
+            "suuid": "f8565835da75c537527d",
+            "notify_view_name": "계약 종료일이 가까움 (30 일 전)"
+        },
+        {
+            "suuid": "39da62dd91751abd93c1",
+            "notify_view_name": "계약 승인 (신청·확인·결재·반려)"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "d4ad6ffc38885010d7c0",
+            "view_view_name": "목록"
+        },
+        {
+            "suuid": "41ba9afe6f067f0c4ebf",
+            "view_view_name": "종료일이 가까운 계약 (90 일)"
+        },
+        {
+            "suuid": "f37f734f0dbe9cd05af7",
+            "view_view_name": "상태별 칸반"
+        },
+        {
+            "suuid": "5cf4e54fdd90e8b8a7ad",
+            "view_view_name": "목록"
+        }
+    ]
+}

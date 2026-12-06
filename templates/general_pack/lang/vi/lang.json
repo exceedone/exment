@@ -1,0 +1,225 @@
+{
+    "template_view_name": "Gói hành chính",
+    "description": "Phòng họp, xe và thiết bị cùng việc đặt chỗ, thời hạn giấy phép, bảo hiểm và hồ sơ nộp, nhóm vai trò hành chính và nhân viên, và menu \"Hành chính\".",
+    "custom_tables": [
+        {
+            "table_name": "general_resource",
+            "table_view_name": "Phòng & thiết bị",
+            "description": "Phòng họp, xe công ty và thiết bị có thể đặt.",
+            "custom_columns": [
+                {
+                    "column_name": "resource_name",
+                    "column_view_name": "Tên"
+                },
+                {
+                    "column_name": "resource_type",
+                    "column_view_name": "Loại",
+                    "options": {
+                        "select_item_valtext": "room,Phòng họp\nvehicle,Xe công ty\nequipment,Thiết bị\nother,Khác"
+                    }
+                },
+                {
+                    "column_name": "location",
+                    "column_view_name": "Vị trí"
+                },
+                {
+                    "column_name": "capacity",
+                    "column_view_name": "Sức chứa / số lượng"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "Có thể đặt"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        },
+        {
+            "table_name": "general_booking",
+            "table_view_name": "Đặt chỗ",
+            "description": "Việc đặt phòng và thiết bị.",
+            "custom_columns": [
+                {
+                    "column_name": "resource",
+                    "column_view_name": "Phòng / thiết bị"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "Mục đích"
+                },
+                {
+                    "column_name": "start_at",
+                    "column_view_name": "Bắt đầu"
+                },
+                {
+                    "column_name": "end_at",
+                    "column_view_name": "Kết thúc"
+                },
+                {
+                    "column_name": "booked_by",
+                    "column_view_name": "Người đặt"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        },
+        {
+            "table_name": "general_filing",
+            "table_view_name": "Hồ sơ & gia hạn",
+            "description": "Công việc hành chính có thời hạn: gia hạn giấy phép và bảo hiểm, nộp hồ sơ cho cơ quan nhà nước, kiểm tra.",
+            "custom_columns": [
+                {
+                    "column_name": "filing_name",
+                    "column_view_name": "Tiêu đề"
+                },
+                {
+                    "column_name": "filing_type",
+                    "column_view_name": "Loại",
+                    "options": {
+                        "select_item_valtext": "license,Gia hạn giấy phép\ninsurance,Gia hạn bảo hiểm\ngovernment,Nộp hồ sơ cho cơ quan nhà nước\ninspection,Kiểm tra\ncontract,Gia hạn hợp đồng\nother,Khác"
+                    }
+                },
+                {
+                    "column_name": "authority",
+                    "column_view_name": "Nơi nộp"
+                },
+                {
+                    "column_name": "due_date",
+                    "column_view_name": "Thời hạn"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Trạng thái",
+                    "options": {
+                        "select_item_valtext": "todo,Chưa bắt đầu\ndoing,Đang chuẩn bị\ndone,Đã nộp / xong"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Phụ trách"
+                },
+                {
+                    "column_name": "attachments",
+                    "column_view_name": "Tài liệu"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        },
+        {
+            "table_name": "general_inspection",
+            "table_view_name": "Lịch kiểm tra",
+            "description": "Lịch kiểm tra và gia hạn của phòng, thiết bị, xe. Người phụ trách được báo trước lần kiểm tra tiếp theo. Nhân viên chỉ thấy lịch mình phụ trách.",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "Tiêu đề"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "Đối tượng (cơ sở, thiết bị)"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Người phụ trách"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "Chu kỳ",
+                    "options": {
+                        "select_item_valtext": "monthly,Hằng tháng\nquarterly,3 tháng một lần\nhalf,6 tháng một lần\nyearly,Hằng năm\nonce,Một lần"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Lần kiểm tra tới"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "Lần kiểm tra trước"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "Nhà cung cấp"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        }
+    ],
+    "admin_menu": [
+        {
+            "title": "Hành chính",
+            "menu_type": "parent_node",
+            "menu_name": "general"
+        },
+        {
+            "title": "Phòng & thiết bị",
+            "menu_type": "table",
+            "menu_name": "general_resource"
+        },
+        {
+            "title": "Đặt chỗ",
+            "menu_type": "table",
+            "menu_name": "general_booking"
+        },
+        {
+            "title": "Hồ sơ & gia hạn",
+            "menu_type": "table",
+            "menu_name": "general_filing"
+        },
+        {
+            "title": "Lịch kiểm tra",
+            "menu_type": "table",
+            "menu_name": "general_inspection"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "general_admin_group",
+            "role_group_view_name": "Hành chính",
+            "description": "Người xem, tạo và sửa phòng, thiết bị, đặt chỗ và hồ sơ."
+        },
+        {
+            "role_group_name": "general_member_group",
+            "role_group_view_name": "Nhân viên",
+            "description": "Nhân viên. Xem phòng, thiết bị và mọi lượt đặt, đặt chỗ và sửa lượt đặt của mình. Không xem hồ sơ."
+        }
+    ],
+    "notifies": [
+        {
+            "suuid": "fd6cc083f35272ac1763",
+            "notify_view_name": "Hồ sơ sắp đến hạn (trước 30 ngày)"
+        },
+        {
+            "suuid": "5b83b51c4d91f144c89d",
+            "notify_view_name": "7 ngày trước ngày kiểm tra"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "079e7214af5050caf222",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "3bd0b1c1f6a0deb4f757",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "8d2b3b7a7eeebc39a8b9",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "11b2f103e35f9ecd3c2b",
+            "view_view_name": "Danh sách"
+        }
+    ]
+}

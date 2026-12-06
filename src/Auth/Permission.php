@@ -331,6 +331,7 @@ class Permission
             case "appearance":
             case "scheduled_jobs":
             case "mail_queue":
+            case "automations":
             case "api_rate_raises":
             case "sync":
             case "guests":

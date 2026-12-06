@@ -52,6 +52,18 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Note"
+                },
+                {
+                    "column_name": "contract_end",
+                    "column_view_name": "Contract ends"
+                },
+                {
+                    "column_name": "qualification",
+                    "column_view_name": "Qualification"
+                },
+                {
+                    "column_name": "qualification_expiry",
+                    "column_view_name": "Qualification expires"
                 }
             ]
         },
@@ -156,7 +168,7 @@
         {
             "role_group_name": "hr_member_group",
             "role_group_view_name": "Staff",
-            "description": "People who see the staff list."
+            "description": "Staff. They see the staff list through the HR app (Exment Plugin HR): name, department, position, extension and place of work only. They do not see the table of the staff list itself."
         }
     ],
     "notifies": [

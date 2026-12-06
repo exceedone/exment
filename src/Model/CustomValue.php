@@ -808,6 +808,12 @@ abstract class CustomValue extends ModelBase
             // set revision
             $this->postSave();
         }
+
+        // the automations started by a save (ISS00165): only while the feature is used, only the
+        // flows turned on; an error of a flow is logged and does not stop the save
+        if ($isCreate || !$this->already_updated) {
+            \Exceedone\Exment\Services\Automation\Triggers::recordSaved($this, $isCreate);
+        }
     }
 
     /**
@@ -841,6 +847,9 @@ abstract class CustomValue extends ModelBase
 
         // demo mode: the login ID of a user who can log in stays
         $errors = array_merge($errors, DemoMode::userLoginErrors($this->custom_table, $input, $this, $options));
+
+        // a parent that has its one child already (a relation of one child per parent, ISS02875)
+        $errors = array_merge($errors, \Exceedone\Exment\Services\Relation\OneChild::childErrors($this->custom_table, (array) $input, $this, $options));
 
         return count($errors) > 0 ? $errors : true;
     }
@@ -2008,6 +2017,10 @@ abstract class CustomValue extends ModelBase
         if ($options['searchDocument'] && boolval(config('exment.search_document', false))) {
             $subquery->union(\Exment::getSearchDocumentQuery($this->custom_table, $q)->select('id'));
         }
+        // the words in the files of the records, without Meilisearch (ISS02836)
+        if ($options['searchDocument'] && \Exceedone\Exment\Services\Meili\FileTextDb::searched() && is_string($q) && trim($q) !== '') {
+            $subquery->union($this->custom_table->getValueQuery()->select('id')->whereIn('id', \Exceedone\Exment\Services\Meili\FileTextDb::recordIdsQuery($this->custom_table, $q)));
+        }
 
         // create main query
         // $mainQuery = \DB::query()->fromSub($subquery, 'sub');
@@ -2052,6 +2065,10 @@ abstract class CustomValue extends ModelBase
                 $query->orWhere(function ($query) use ($q) {
                     \Exment::getSearchDocumentQuery($this->custom_table, $q, $query);
                 });
+            }
+            // the words in the files of the records, without Meilisearch (ISS02836)
+            if ($options['searchDocument'] && \Exceedone\Exment\Services\Meili\FileTextDb::searched() && is_string($q) && trim($q) !== '') {
+                $query->orWhereIn('id', \Exceedone\Exment\Services\Meili\FileTextDb::recordIdsQuery($this->custom_table, $q));
             }
         });
     }

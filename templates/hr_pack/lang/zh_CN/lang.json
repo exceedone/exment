@@ -52,6 +52,18 @@
                 {
                     "column_name": "note",
                     "column_view_name": "备注"
+                },
+                {
+                    "column_name": "contract_end",
+                    "column_view_name": "合同到期"
+                },
+                {
+                    "column_name": "qualification",
+                    "column_view_name": "资格"
+                },
+                {
+                    "column_name": "qualification_expiry",
+                    "column_view_name": "资格到期"
                 }
             ]
         },
@@ -156,7 +168,7 @@
         {
             "role_group_name": "hr_member_group",
             "role_group_view_name": "员工",
-            "description": "可查看员工名册的人员。"
+            "description": "员工。通过人事应用（Exment Plugin HR）的名册只查看姓名、部门、职位、分机和工作地点。不查看员工名册表本身。"
         }
     ],
     "notifies": [

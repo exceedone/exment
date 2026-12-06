@@ -56,6 +56,14 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Ghi chú"
+                },
+                {
+                    "column_name": "warranty_end",
+                    "column_view_name": "Hết bảo hành"
+                },
+                {
+                    "column_name": "next_maintenance",
+                    "column_view_name": "Bảo trì tiếp theo"
                 }
             ]
         },
