@@ -124,7 +124,8 @@ $toml = @(
 Set-Content -Path $config -Value $toml -Encoding ASCII
 # the key and the index: Administrators and SYSTEM only
 & icacls $config /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' | Out-Null
-if (Test-Path $oldKeyFile) { & icacls $oldKeyFile /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' | Out-Null }
+# the key of an older version of this script is in config.toml now: its own file goes
+if (Test-Path $oldKeyFile) { Remove-Item -Force $oldKeyFile; Write-Host "removed $oldKeyFile (the key is in config.toml now)" }
 
 Register-KeepRunning 'Meilisearch' $exe "--config-file-path `"$config`"" $InstallDir
 
@@ -168,7 +169,8 @@ function Get-EnvValue($name) {
 }
 $sync = Get-EnvValue 'MEILISEARCH_SYNC_QUEUE'; if (-not $sync) { $sync = 'default' }
 $reindex = Get-EnvValue 'MEILISEARCH_REINDEX_QUEUE'; if (-not $reindex) { $reindex = $sync }
-$queues = (@($reindex, $sync, 'default') | Select-Object -Unique) -join ','
+# the changes of the rows first, then the rebuild of the index: a rebuild does not hold up a change
+$queues = (@($sync, $reindex, 'default') | Select-Object -Unique) -join ','
 # --max-time: it ends every hour (the code of Exment may have changed) and the task starts it again
 Register-KeepRunning 'ExmentMeiliWorker' $Php "artisan queue:work --queue=$queues --max-time=3600 --tries=3" $ExmentDir
 Start-Sleep -Seconds 3
