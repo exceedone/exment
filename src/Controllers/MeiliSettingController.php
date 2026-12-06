@@ -31,6 +31,92 @@ class MeiliSettingController extends SystemSettingPageControllerBase
         return exmtrans('system.meili');
     }
 
+    /**
+     * Turning the text of the files on or off changes what the index searches and what the
+     * documents carry: the settings of the index are sent again and every table is indexed again.
+     *
+     * @return \Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector|\Symfony\Component\HttpFoundation\Response
+     * @throws \Throwable
+     */
+    public function post(\Illuminate\Http\Request $request)
+    {
+        $before = \Exceedone\Exment\Services\Meili\FileText::enabled();
+        $response = parent::post($request);
+        \Exceedone\Exment\Model\System::clearCache();
+        if ($before !== \Exceedone\Exment\Services\Meili\FileText::enabled()) {
+            static::refreshForFileText();
+        }
+        return $response;
+    }
+
+    /** The settings of the index again, and every indexable table again. */
+    public static function refreshForFileText(): void
+    {
+        try {
+            \Exceedone\Exment\Jobs\ApplyMeiliSettingsJob::dispatch();
+            foreach (\Exceedone\Exment\Model\CustomTable::allRecords() as $table) {
+                if (\Exceedone\Exment\Services\Meili\ExmentIndexer::isIndexable($table)) {
+                    \Exceedone\Exment\Jobs\ReindexMeiliTableJob::dispatchUnlessBlocking($table->table_name);
+                }
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('[Meili] the index could not be refreshed for the text of the files: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * [前からのファイルを読みこむ]: the files attached before the search of the attachments on the
+     * database was turned on, from the first one; a first step now, the rest by the schedule.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function fileTextBackfill(\Illuminate\Http\Request $request)
+    {
+        if (!\Exceedone\Exment\Services\Meili\FileTextDb::enabled()) {
+            admin_toastr(exmtrans('system.meili_file_text_backfill_off'), 'warning');
+            return redirect(admin_url($this->uri()));
+        }
+        \Exceedone\Exment\Services\Meili\FileTextBackfill::start();
+        // with a queue of "sync" the files are read in this request: a few only, the rest by the schedule
+        $limit = config('queue.default') === 'sync' ? \Exceedone\Exment\Services\Meili\FileTextBackfill::SYNC_LIMIT : \Exceedone\Exment\Services\Meili\FileTextBackfill::DEFAULT_LIMIT;
+        $queued = \Exceedone\Exment\Services\Meili\FileTextBackfill::step($limit);
+        admin_toastr(exmtrans('system.meili_file_text_backfill_started', ['count' => number_format($queued)]));
+        return redirect(admin_url($this->uri()));
+    }
+
+    /**
+     * The settings, and below them the reading of the files of before (the database search only):
+     * a box of its own, as a form inside the form of the settings would be dropped.
+     *
+     * @return \ExmentAdminCore\Admin\Layout\Content
+     */
+    public function index(\Illuminate\Http\Request $request, \ExmentAdminCore\Admin\Layout\Content $content)
+    {
+        $content = parent::index($request, $content);
+        if (\Exceedone\Exment\Services\Meili\FileTextDb::searched()) {
+            $content->row(new \ExmentAdminCore\Admin\Widgets\Box(exmtrans('system.meili_file_text_backfill'), static::backfillHtml()));
+        }
+        return $content;
+    }
+
+    /** The state of the reading of the files of before, and its button. */
+    protected static function backfillHtml(): string
+    {
+        $progress = \Exceedone\Exment\Services\Meili\FileTextBackfill::progress();
+        $state = \Exceedone\Exment\Services\Meili\FileTextBackfill::state();
+        $line = exmtrans('system.meili_file_text_backfill_progress', ['kept' => number_format($progress['kept']), 'total' => number_format($progress['total'])]);
+        if ($state['running']) {
+            $line .= ' ' . exmtrans('system.meili_file_text_backfill_running');
+        }
+        return '<div class="meili-file-text-backfill">'
+            . '<p class="text-muted">' . esc_html(exmtrans('system.meili_file_text_backfill_help')) . '</p>'
+            . '<p class="meili-file-text-backfill-progress">' . esc_html($line) . '</p>'
+            . '<form method="POST" action="' . esc_html(admin_url('meili_setting/file-text-backfill')) . '" onsubmit="return confirm(this.dataset.confirm);" data-confirm="' . esc_html(exmtrans('system.meili_file_text_backfill_confirm')) . '">'
+            . '<input type="hidden" name="_token" value="' . esc_html(csrf_token()) . '">'
+            . '<button type="submit" class="btn btn-default meili-file-text-backfill-button"><i class="fa fa-refresh"></i> ' . esc_html(exmtrans('system.meili_file_text_backfill')) . '</button>'
+            . '</form></div>';
+    }
+
     protected function setFields(WidgetForm $form): void
     {
         $form->text('meili_host', exmtrans('system.meili_host'))->help(exmtrans('system.help.meili_host'));
@@ -38,6 +124,24 @@ class MeiliSettingController extends SystemSettingPageControllerBase
         $form->text('meili_index', exmtrans('system.meili_index'))->help(exmtrans('system.help.meili_index'));
         $form->switchbool('meili_global_search', exmtrans('system.meili_global_search'))->help(exmtrans('system.help.meili_global_search'));
         $form->switchbool('meili_realtime_sync', exmtrans('system.meili_realtime_sync'))->help(exmtrans('system.help.meili_realtime_sync'));
+        $form->switchbool('meili_file_text', exmtrans('system.meili_file_text'))->help(exmtrans('system.help.meili_file_text', [
+            'files' => \Exceedone\Exment\Services\Meili\FileText::MAX_FILES,
+            'mb' => intdiv(\Exceedone\Exment\Services\Meili\FileText::MAX_FILE_BYTES, 1024 * 1024),
+            'chars' => number_format(\Exceedone\Exment\Services\Meili\FileText::MAX_CHARS),
+        ]));
+        // without Meilisearch, the attachments are searched on the database: with LIKE on MariaDB
+        // and the others (no ngram parser), slow with much text (ISS02836)
+        if (\Exceedone\Exment\Services\Meili\FileTextDb::mode() === 'like') {
+            $form->descriptionHtml('<span class="text-muted meili-file-text-db-like"><i class="fa fa-info-circle"></i> ' . esc_html(exmtrans('system.meili_file_text_db_like')) . '</span>');
+        }
+        // the files attached before it was turned on: read by a button (or exment:file-text-backfill)
+        if (\Exceedone\Exment\Services\Meili\FileTextDb::searched()) {
+            $form->descriptionHtml('<span class="text-muted meili-file-text-backfill-note"><i class="fa fa-info-circle"></i> ' . esc_html(exmtrans('system.meili_file_text_backfill_note')) . '</span>');
+        }
+        // PDF are read by pdftotext (poppler-utils): say so when the server has none
+        if (\Exceedone\Exment\Services\FileServer\TextExtractor::pdftotextPath() === null) {
+            $form->descriptionHtml('<span class="text-warning meili-file-text-no-pdf"><i class="fa fa-exclamation-triangle"></i> ' . esc_html(exmtrans('system.meili_file_text_no_pdf')) . '</span>');
+        }
         $form->number('meili_batch_size', exmtrans('system.meili_batch_size'))
             ->min(1)
             ->rules(['nullable', 'integer', 'min:1'])

@@ -39,6 +39,7 @@ class ScheduledJobs
         'exment:version-thin schedule' => 'version_thinning',
         'exment:access-review' => 'access_review',
         'exment:meili-reconcile' => 'meili_reconcile',
+        'exment:file-text-backfill' => 'file_text_backfill',
         'exment:maintenance tick' => 'maintenance_tick',
         'exment:log-maintenance' => 'log_maintenance',
         'exment:log-alerts' => 'log_alerts',
