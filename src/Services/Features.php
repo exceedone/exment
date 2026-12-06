@@ -61,6 +61,11 @@ class Features
     public const SALES = 'sales';
     /** The general affairs pack: rooms and equipment with their bookings, the filings and renewals. */
     public const GENERAL_AFFAIRS = 'general_affairs';
+    /** The packs that were templates only (ISS03035): installed and brought up to date in Feature management. */
+    public const ASSET = 'asset';
+    public const HR = 'hr';
+    public const REQUEST = 'request';
+    public const CONTRACT = 'contract';
     /** The site design: the settings and the screens of every day apart, themes (ISS03011). */
     public const SITE_THEME = 'site_theme';
 
@@ -469,6 +474,18 @@ class Features
         // Off until it is turned on; turning it on adds the tables, views, menu, notify and role
         // groups of templates/general_pack. Who may use them is the role groups "General affairs"
         // and "Staff" (the permissions of the tables), not this page.
+        // the packs that were templates only (ISS03035): a row each, as sales. Off until it is turned
+        // on; a site that read the template before sees in Feature management that its pack lacks
+        // tables or columns of the version of now (FeaturePacks::outdated), and turning the row on
+        // adds only what is missing (what the site changed is kept)
+        foreach ([static::ASSET => 'asset_pack', static::HR => 'hr_pack', static::REQUEST => 'request_pack', static::CONTRACT => 'contract_pack'] as $packKey => $pack) {
+            $core[$packKey] = static::definition([
+                'label' => 'exment::exment.feature.features.' . $packKey,
+                'description' => 'exment::exment.feature.features.' . $packKey . '_help',
+                'pack' => $pack,
+                'who' => false,
+            ]);
+        }
         $core[static::GENERAL_AFFAIRS] = static::definition([
             'label' => 'exment::exment.feature.features.general_affairs',
             'description' => 'exment::exment.feature.features.general_affairs_help',
