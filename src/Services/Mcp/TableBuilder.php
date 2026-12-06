@@ -188,7 +188,7 @@ class TableBuilder
      *
      * @param array<string, mixed> $input
      */
-    protected static function log(string $path, array $input, LoginUser $user): void
+    public static function log(string $path, array $input, LoginUser $user): void
     {
         try {
             OperationLogModel::create([

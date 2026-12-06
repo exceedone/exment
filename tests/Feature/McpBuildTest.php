@@ -242,6 +242,66 @@ class McpBuildTest extends FeatureTestBase
         $this->assertNull(CustomColumn::getEloquent('mcp_x', CustomTable::getEloquent('user')));
     }
 
+    public function testAViewMadeFromThePlan(): void
+    {
+        $key = $this->madeTable();
+        $request = [
+            'table' => static::TABLE,
+            'name' => 'Lent from December',
+            'columns' => ['item', 'due', 'state'],
+            'filters' => [
+                ['column' => 'state', 'condition' => 'in', 'value' => ['lent']],
+                ['column' => 'due', 'condition' => 'on_or_after', 'value' => '2026-12-01'],
+            ],
+            'sorts' => [['column' => 'due', 'direction' => 'desc']],
+        ];
+        // a condition the type has not, a value that is not a date, a column the table has not
+        $wrong = $request;
+        $wrong['filters'][0] = ['column' => 'item', 'condition' => 'gt', 'value' => '1'];
+        $this->assertStringContainsString('one of', (string) $this->tool($key, 'plan_view', $wrong)['content'][0]['text']);
+        $wrong = $request;
+        $wrong['filters'][1]['value'] = 'next week';
+        $this->assertTrue($this->tool($key, 'plan_view', $wrong)['isError']);
+        $this->assertTrue($this->tool($key, 'plan_view', ['columns' => ['nothing']] + $request)['isError']);
+
+        $planned = $this->data($this->tool($key, 'plan_view', $request));
+        $this->assertSame('Lent from December', $planned['plan']['name']);
+        $table = CustomTable::getEloquent(static::TABLE);
+        $this->assertFalse(\Exceedone\Exment\Model\CustomView::query()->where('custom_table_id', $table->id)->where('view_view_name', 'Lent from December')->exists(), 'the plan makes nothing');
+        // the confirmation of another tool, or of another request: nothing made
+        $columnsPlan = $this->data($this->tool($key, 'plan_columns', ['table' => static::TABLE, 'columns' => [['name' => 'note', 'type' => 'text']]]));
+        $this->assertTrue($this->tool($key, 'create_view', $request + ['confirmation' => $columnsPlan['confirmation']])['isError']);
+        $this->assertTrue($this->tool($key, 'create_view', ['sorts' => []] + $request + ['confirmation' => $planned['confirmation']])['isError']);
+
+        // two rows: only the one lent from December is in the view
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        foreach ([['A', '2026-12-10', 'lent'], ['B', '2026-12-11', 'returned'], ['C', '2026-11-01', 'lent']] as [$item, $due, $state]) {
+            $row = $table->getValueModel();
+            $row->setValue(['item' => $item, 'due' => $due, 'state' => $state]);
+            $row->save();
+        }
+
+        $made = $this->data($this->tool($key, 'create_view', $request + ['confirmation' => $planned['confirmation']]));
+        $this->assertSame('Lent from December', $made['made']['view']);
+        $view = \Exceedone\Exment\Model\CustomView::query()->where('custom_table_id', $table->id)->where('view_view_name', 'Lent from December')->first();
+        $this->assertNotNull($view);
+        $this->assertStringEndsWith('?view=' . $view->suuid, $made['made']['url']);
+        $this->assertSame(\Exceedone\Exment\Enums\ViewType::SYSTEM, intval($view->view_type));
+        $this->assertSame(3, $view->custom_view_columns()->count());
+        $this->assertSame(-1, intval($view->custom_view_sorts()->first()->sort));
+        System::clearCache();
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $rows = $view->filterSortModel(CustomTable::getEloquent(static::TABLE)->getValueModel()->query())->get();
+        $this->assertSame(['A'], $rows->map(fn ($r) => $r->getValue('item'))->all());
+        $this->assertTrue(\DB::table('admin_operation_log')->where('path', 'mcp/create_view')->exists(), 'kept in the operation log');
+
+        // the same name again: refused, the view is not changed
+        $again = $this->tool($key, 'plan_view', $request);
+        $this->assertStringContainsString('already', (string) $again['content'][0]['text']);
+        // not for the tables of the system
+        $this->assertTrue($this->tool($key, 'plan_view', ['table' => 'user', 'name' => 'x', 'columns' => ['user_name']])['isError']);
+    }
+
     public function testOnlyASystemAdministratorWithTheScope(): void
     {
         $noScope = $this->key(TestDefine::TESTDATA_USER_LOGINID_ADMIN, [ApiScope::TABLE_READ]);
