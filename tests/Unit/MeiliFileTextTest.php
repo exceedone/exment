@@ -214,7 +214,11 @@ class MeiliFileTextTest extends UnitTestBase
         $this->assertStringContainsString('meili-file-text-backfill-button', strval($html));
         Queue::fake();
         $this->post(admin_url('meili_setting/file-text-backfill'))->assertRedirect(admin_url('meili_setting'));
-        Queue::assertPushed(ExtractMeiliFileTextJob::class, fn ($job) => $job->fileUuid === strval($files[0]->uuid));
+        // from the first file again: the first files in the order of their uuid are queued (which
+        // ones depends on the other files of the database, and a queue of "sync" takes 20 only)
+        $first = $backfill::filesQuery()->limit(1)->value('uuid');
+        Queue::assertPushed(ExtractMeiliFileTextJob::class, fn ($job) => $job->fileUuid === strval($first));
+        $this->assertGreaterThan(0, $backfill::state()['queued']);
         // with the search of Meilisearch on, no button (the index reads the files of before)
         System::meili_global_search(true);
         System::clearRequestSession();
