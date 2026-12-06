@@ -1,0 +1,173 @@
+{
+    "template_view_name": "Contract pack",
+    "description": "Contracts (sales, services, leases, licences, NDAs...) and their amendments and memoranda, notices 90 and 30 days before the end, a workflow of application, legal check and decision, legal and contract role groups and a \"Contracts\" menu.",
+    "custom_tables": [
+        {
+            "table_name": "legal_contract",
+            "table_view_name": "Contracts",
+            "description": "Contracts with customers, suppliers, landlords and others (sales, services, leases, licences, NDAs...). Told when the end comes near; approved by application, legal check and decision.",
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "Contract no."
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "Title"
+                },
+                {
+                    "column_name": "partner",
+                    "column_view_name": "Other party"
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "Type",
+                    "options": {
+                        "select_item_valtext": "sales,Sales\nservice,Services\nlease,Lease\nlicense,Licence\nnda,Non-disclosure\nemployment,Employment / staffing\nother,Other"
+                    }
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Start date"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "End date"
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "Automatic renewal"
+                },
+                {
+                    "column_name": "notice_period",
+                    "column_view_name": "Notice period (days before the end)"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Amount"
+                },
+                {
+                    "column_name": "staff",
+                    "column_view_name": "Person in charge"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "Department"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "draft,Drafting\nactive,Active\nrenewing,Being renewed\nended,Ended\ncancelled,Cancelled"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "Contract document"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
+        },
+        {
+            "table_name": "legal_contract_revision",
+            "table_view_name": "Contract amendments",
+            "description": "The amendments, memoranda and renewals of each contract, with their documents.",
+            "custom_columns": [
+                {
+                    "column_name": "revision_type",
+                    "column_view_name": "Type",
+                    "options": {
+                        "select_item_valtext": "amendment,Amendment\nmemorandum,Memorandum\nrenewal,Renewal"
+                    }
+                },
+                {
+                    "column_name": "revision_date",
+                    "column_view_name": "Date"
+                },
+                {
+                    "column_name": "summary",
+                    "column_view_name": "Details"
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "Document"
+                }
+            ]
+        }
+    ],
+    "custom_forms": [
+        {
+            "suuid": "a9fdf1774142674526d9",
+            "form_view_name": "Form"
+        }
+    ],
+    "admin_menu": [
+        {
+            "title": "Contracts",
+            "menu_type": "parent_node",
+            "menu_name": "legal_contract_menu"
+        },
+        {
+            "title": "Contracts",
+            "menu_type": "table",
+            "menu_name": "legal_contract"
+        },
+        {
+            "title": "Contract amendments",
+            "menu_type": "table",
+            "menu_name": "legal_contract_revision"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "legal_admin_group",
+            "role_group_view_name": "Legal & general affairs",
+            "description": "People who see, make and edit every contract and amendment."
+        },
+        {
+            "role_group_name": "legal_member_group",
+            "role_group_view_name": "Contract owners",
+            "description": "People who make and apply for their own contracts and record their amendments (they do not see the others)."
+        }
+    ],
+    "workflows": [
+        {
+            "workflow_view_name": "Contract approval (legal check, decision)"
+        }
+    ],
+    "notifies": [
+        {
+            "suuid": "9030814b91d4c16c23d6",
+            "notify_view_name": "Contract ends soon (90 days before)"
+        },
+        {
+            "suuid": "f8565835da75c537527d",
+            "notify_view_name": "Contract ends soon (30 days before)"
+        },
+        {
+            "suuid": "39da62dd91751abd93c1",
+            "notify_view_name": "Contract approval (applied, checked, decided, sent back)"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "d4ad6ffc38885010d7c0",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "41ba9afe6f067f0c4ebf",
+            "view_view_name": "Contracts ending soon (90 days)"
+        },
+        {
+            "suuid": "f37f734f0dbe9cd05af7",
+            "view_view_name": "Kanban by status"
+        },
+        {
+            "suuid": "5cf4e54fdd90e8b8a7ad",
+            "view_view_name": "List"
+        }
+    ]
+}

@@ -51,7 +51,79 @@ class AppearanceController extends AdminControllerBase
             'loginSettingUrl' => admin_url('login_setting'),
         ]));
         $content->row($designForm);
+        // the settings of the theme used (theme.json "settings", ISS03027)
+        $settingsBox = static::settingsBox();
+        if (!is_null($settingsBox)) {
+            $content->row($settingsBox);
+        }
         return $content;
+    }
+
+    /**
+     * The settings of the theme used on the site, when it has any.
+     */
+    protected static function settingsBox(): ?\ExmentAdminCore\Admin\Widgets\Box
+    {
+        $theme = Theme::activeName();
+        $definitions = \Exceedone\Exment\Services\Site\ThemeSettings::definitions($theme);
+        if (count($definitions) === 0) {
+            return null;
+        }
+        $values = \Exceedone\Exment\Services\Site\ThemeSettings::values($theme);
+        $data = [];
+        foreach ($values as $key => $value) {
+            $data[$key] = $definitions[$key]['type'] === 'links' ? \Exceedone\Exment\Services\Site\ThemeSettings::linksText($value) : $value;
+        }
+        $form = new \ExmentAdminCore\Admin\Widgets\Form($data);
+        $form->disableReset();
+        $form->action(admin_urls('appearance', 'settings'));
+        foreach ($definitions as $key => $setting) {
+            $label = Theme::localized($setting['definition'], 'label', $key);
+            $help = Theme::localized($setting['definition'], 'help', '');
+            switch ($setting['type']) {
+                case 'textarea':
+                    $field = $form->textarea($key, $label)->rows(4);
+                    break;
+                case 'links':
+                    $field = $form->textarea($key, $label)->rows(4);
+                    $help = trim($help . ' ' . exmtrans('appearance.settings.links_help', ['max' => \Exceedone\Exment\Services\Site\ThemeSettings::MAX_LINKS]));
+                    break;
+                case 'boolean':
+                    $field = $form->switchbool($key, $label);
+                    break;
+                case 'color':
+                    $field = $form->text($key, $label)->attribute(['placeholder' => '#0f4c81', 'pattern' => '#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})']);
+                    break;
+                case 'url':
+                    $field = $form->text($key, $label)->attribute(['placeholder' => 'https://']);
+                    break;
+                default:
+                    $field = $form->text($key, $label);
+            }
+            if ($help !== '') {
+                $field->help(esc_html($help));
+            }
+        }
+        $themes = Theme::available();
+        $name = strval($themes[$theme]['label'] ?? $theme);
+        return (new \ExmentAdminCore\Admin\Widgets\Box(exmtrans('appearance.settings.header', ['name' => $name]), $form))->style('default');
+    }
+
+    /**
+     * Save the settings of the theme used on the site.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function settings(Request $request)
+    {
+        static::onlyAdministrators();
+        $theme = Theme::activeName();
+        if (count(\Exceedone\Exment\Services\Site\ThemeSettings::definitions($theme)) === 0) {
+            return redirect(admin_url('appearance'));
+        }
+        \Exceedone\Exment\Services\Site\ThemeSettings::save($theme, $request->all());
+        admin_toastr(exmtrans('appearance.message.settings_saved'));
+        return redirect(admin_url('appearance'));
     }
 
     /**

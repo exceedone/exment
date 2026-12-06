@@ -31,10 +31,19 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             $rate_limit = ApiRateRaises::base();
             // too many: the answer as before, and an MCP call is kept in the MCP log (ISS02915)
-            $tooMany = function (?int $userId) {
-                return function (Request $request, array $headers) use ($userId) {
+            $tooMany = function (?int $userId, string $kind = 'user') {
+                return function (Request $request, array $headers) use ($userId, $kind) {
+                    ApiRateRaises::countRefused($kind);
                     return \Exceedone\Exment\Services\LogManagement\McpLogs::throttled($request, $userId, $headers);
                 };
+            };
+            // the whole site (ISS00441): all its users and keys together, never over the ceiling of a SaaS
+            $siteLimit = ApiRateRaises::siteLimit();
+            $site = isset($siteLimit) ? [Limit::perMinute($siteLimit)->by('site:' . \Exceedone\Exment\Services\UserApiKeys::siteHash())->response($tooMany(null, 'site'))] : [];
+            // the writes of each user or key (ISS00441), besides all its calls
+            $writeLimit = ApiRateRaises::isWrite($request->method()) ? ApiRateRaises::writeLimit() : null;
+            $write = function (string $who, ?int $userId) use ($writeLimit, $tooMany) {
+                return isset($writeLimit) ? [Limit::perMinute($writeLimit)->by('write:' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . $who)->response($tooMany($userId, 'write'))] : [];
             };
             // an API key of a user: not through the OAuth guard (Passport empties the Authorization
             // header of a bearer that is not its token, and the key would never sign in after it)
@@ -43,10 +52,11 @@ class RouteServiceProvider extends ServiceProvider
                 // a temporary raise of the user of the key (ISS00442)
                 $per_minute = ApiRateRaises::perMinute($rate_limit, ApiRateRaises::userOfApiKey((string)$bearer));
                 // by the IP (a new random key each time, or many keys, do not get more) and by the key
-                return [
+                // the writes first: a write refused by its limit is not counted by the others
+                return array_merge($write('apikey:' . hash('sha256', (string)$bearer), null), [
                     Limit::perMinute($per_minute)->by('apikey-ip:' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()))->response($tooMany(null)),
                     Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::limiterKey((string)$bearer))->response($tooMany(null)),
-                ];
+                ], $site);
             }
             $login_user = \Exment::user()?? \Auth::guard(Define::AUTHENTICATE_KEY_API)->user();
             // a temporary raise of the user or of the API client of the token (ISS00442)
@@ -54,8 +64,10 @@ class RouteServiceProvider extends ServiceProvider
             $client_id = $token instanceof \Laravel\Passport\Token ? $token->client_id : null;
             $per_minute = ApiRateRaises::perMinute($rate_limit, $login_user?->base_user_id, $client_id);
             // by the site too: the same user id or IP on another tenant has its own count
-            return Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . ($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())))
+            $user = Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . ($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())))
                 ->response($tooMany(isset($login_user->base_user_id) ? intval($login_user->base_user_id) : null));
+            $writes = $write(strval($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())), isset($login_user->base_user_id) ? intval($login_user->base_user_id) : null);
+            return count($site) + count($writes) > 0 ? array_merge($writes, [$user], $site) : $user;
         });
     }
     /**
@@ -385,6 +397,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('api_rate_raises', 'ApiRateRaiseController@index');
             $router->post('api_rate_raises', 'ApiRateRaiseController@store');
             $router->post('api_rate_raises/{id}/delete', 'ApiRateRaiseController@delete');
+            $router->post('api_rate_raises/fixed', 'ApiRateRaiseController@storeFixed');
+            $router->post('api_rate_raises/fixed/{type}/{id}/delete', 'ApiRateRaiseController@deleteFixed')->where(['type' => 'user|client', 'id' => '[A-Za-z0-9-]+']);
             // the data sync (ISS00113)
             $router->get('guests', 'GuestController@index');
             // the periodic review of the permissions (ISS00151, stage 2)
@@ -392,6 +406,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('access_reviews/start', 'AccessReviewController@start');
             $router->post('access_reviews/settings', 'AccessReviewController@settings');
             $router->get('access_reviews/{id}', 'AccessReviewController@review');
+            $router->get('access_reviews/{id}/export', 'AccessReviewController@export');
             $router->post('access_reviews/{id}/decide', 'AccessReviewController@decide');
             $router->post('access_reviews/{id}/close', 'AccessReviewController@close');
             $router->post('access_reviews/{id}/items/{item}/suspend', 'AccessReviewController@suspend');
@@ -444,6 +459,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('appearance', 'AppearanceController@index');
             $router->post('appearance/theme', 'AppearanceController@theme');
             $router->post('appearance/design', 'AppearanceController@design');
+            $router->post('appearance/settings', 'AppearanceController@settings');
             $router->get('appearance/child/{name}', 'AppearanceController@child')->where('name', '[A-Za-z0-9_-]+');
             $router->get('maintenance', 'MaintenanceController@index');
             $router->post('maintenance', 'MaintenanceController@store');

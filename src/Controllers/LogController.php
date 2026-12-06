@@ -197,9 +197,17 @@ class LogController extends AdminControllerBase
             return UserTimezone::display($created_at);
         });
 
-        $grid->actions(function (Grid\Displayers\Actions $actions) {
+        // the chain of the logs is used (ISS00150, stage 4): no row is deleted from the page
+        $kept = \Exceedone\Exment\Services\LogManagement\LogChain::enabled();
+        $grid->actions(function (Grid\Displayers\Actions $actions) use ($kept) {
             $actions->disableEdit();
+            if ($kept) {
+                $actions->disableDelete();
+            }
         });
+        if ($kept) {
+            $grid->disableBatchActions();
+        }
 
         $grid->disableCreateButton();
         $grid->disableExport();
@@ -269,6 +277,9 @@ class LogController extends AdminControllerBase
 
             $show->panel()->tools(function ($tools) {
                 $tools->disableEdit();
+                if (\Exceedone\Exment\Services\LogManagement\LogChain::enabled()) {
+                    $tools->disableDelete();
+                }
             });
         });
     }
@@ -280,6 +291,11 @@ class LogController extends AdminControllerBase
      */
     public function destroy($id)
     {
+        // the chain of the logs is used: the operation log is not deleted from the page (only by
+        // the retention of the log management, which the chain knows of)
+        if (\Exceedone\Exment\Services\LogManagement\LogChain::enabled()) {
+            return response()->json(['status' => false, 'message' => exmtrans('operation_log.delete_kept')], 403);
+        }
         $ids = explode(',', $id);
 
         if (OperationLog::destroy(array_filter($ids))) {

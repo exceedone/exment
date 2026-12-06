@@ -652,6 +652,82 @@ class FeaturePacks
         System::clearCache();
     }
 
+    /** The bundled packs whose blocks of lines are a table in their forms (templates/<name>). */
+    public const LINE_TABLE_PACKS = ['sales_pack', 'request_pack', 'asset_pack', 'hr_pack'];
+
+    /**
+     * The blocks of lines of the bundled packs as a table (one line a row), on a site that
+     * installed a pack before its template had them so (the lines of a quote, of an expense...).
+     * Only a block whose "table form" was never set is changed: one set either way by a person
+     * stays as it is. The column the lines are kept in order by is set too, when the block has
+     * none and the table has it. The update of Exment (a migration) calls it.
+     *
+     * @return string[] the blocks changed ("parent > lines")
+     */
+    public static function lineBlocksAsTables(): array
+    {
+        $changed = [];
+        foreach (static::LINE_TABLE_PACKS as $pack) {
+            try {
+                $file = exment_package_path("templates/$pack/config.json");
+                $json = File::exists($file) ? json_decode((string) File::get($file), true) : null;
+                if (!is_array($json)) {
+                    continue;
+                }
+                foreach ((array) array_get($json, 'custom_forms', []) as $form) {
+                    $parentName = strval(array_get($form, 'table_name'));
+                    foreach ((array) array_get($form, 'custom_form_blocks', []) as $block) {
+                        if (strval(array_get($block, 'form_block_type')) !== '1' || strval(array_get($block, 'options.hasmany_type')) !== '1') {
+                            continue;
+                        }
+                        $childName = strval(array_get($block, 'form_block_target_table_name'));
+                        $changed = array_merge($changed, static::lineBlockAsTable($parentName, $childName, array_get($block, 'options.sort_column')));
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('[Exment] the blocks of lines of ' . $pack . ' as a table: ' . $e->getMessage());
+            }
+        }
+        if (count($changed) > 0) {
+            System::clearCache();
+        }
+        return $changed;
+    }
+
+    /**
+     * The blocks of the lines of a child table in the forms of its parent, as a table.
+     *
+     * @param mixed $sortColumn
+     * @return string[]
+     */
+    protected static function lineBlockAsTable(string $parentName, string $childName, $sortColumn): array
+    {
+        $parent = CustomTable::query()->where('table_name', $parentName)->first();
+        $child = CustomTable::query()->where('table_name', $childName)->first();
+        if (!isset($parent) || !isset($child)) {
+            return [];
+        }
+        $sortThere = is_string($sortColumn) && $sortColumn !== ''
+            && CustomColumn::query()->where('custom_table_id', $child->id)->where('column_name', $sortColumn)->exists();
+        $changed = [];
+        $formIds = CustomForm::query()->where('custom_table_id', $parent->id)->pluck('id')->all();
+        $blocks = CustomFormBlock::query()->whereIn('custom_form_id', $formIds)->where('form_block_target_table_id', $child->id)->get();
+        foreach ($blocks as $block) {
+            $options = is_array($block->options) ? $block->options : [];
+            if (array_key_exists('hasmany_type', $options) && !is_null($options['hasmany_type'])) {
+                continue;
+            }
+            $options['hasmany_type'] = '1';
+            if ($sortThere && is_nullorempty(array_get($options, 'sort_column'))) {
+                $options['sort_column'] = $sortColumn;
+            }
+            $block->options = $options;
+            $block->save();
+            $changed[] = "$parentName > $childName";
+        }
+        return $changed;
+    }
+
     /**
      * addNewTables() for every pack the site installed (or whose feature is on): the update of
      * Exment (a migration) calls it. A pack that fails is logged and does not stop the others.

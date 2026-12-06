@@ -835,16 +835,8 @@
             "role_group_name": "hr_member_group",
             "role_group_view_name": "社員",
             "role_group_order": "0",
-            "description": "社員名簿を見る人。",
-            "role_group_permissions": [
-                {
-                    "role_group_permission_type": "1",
-                    "permissions": [
-                        "custom_value_view_all"
-                    ],
-                    "role_group_target_name": "hr_employee"
-                }
-            ]
+            "description": "社員。社員名簿は、人事のアプリ（Exment Plugin HR）の名簿で、名前・所属・役職・内線・勤務地だけを見ます。名簿のテーブルそのものは見ません。",
+            "role_group_permissions": []
         }
     ],
     "thumbnail": "thumbnail.png",

@@ -55,6 +55,11 @@ class ApiRateRaiseController extends AdminControllerBase
             'users' => $users,
             'clients' => $clients,
             'base' => ApiRateRaises::base(),
+            'fixed' => ApiRateRaises::fixedLimits(),
+            'fixedUrl' => admin_url('api_rate_raises/fixed'),
+            'fixedDeleteUrl' => function (string $type, string $id): string {
+                return admin_url('api_rate_raises/fixed/' . $type . '/' . $id . '/delete');
+            },
             'ceiling' => ApiRateRaises::ceiling(),
             'maxHours' => ApiRateRaises::maxHours(),
             'local' => function ($value): string {
@@ -100,6 +105,39 @@ class ApiRateRaiseController extends AdminControllerBase
             ApiRateRaises::delete($raise, static::userId());
             admin_toastr(trans('admin.delete_succeeded'));
         }
+        return redirect(admin_url('api_rate_raises'));
+    }
+
+    /**
+     * A fixed limit of a user or an API client (ISS00441).
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function storeFixed(Request $request)
+    {
+        static::onlyAdministrators();
+        $type = strval($request->get('target_type', ''));
+        $error = ApiRateRaises::setFixed([
+            'target_type' => $type,
+            'target_id' => $type === \Exceedone\Exment\Model\ApiRateRaise::TARGET_CLIENT ? $request->get('client_id') : $request->get('user_id'),
+            'per_minute' => $request->get('per_minute'),
+        ], static::userId());
+        if (isset($error)) {
+            admin_toastr($error, 'error');
+        } else {
+            admin_toastr(trans('admin.save_succeeded'));
+        }
+        return redirect(admin_url('api_rate_raises'));
+    }
+
+    /**
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function deleteFixed(Request $request, string $type, string $id)
+    {
+        static::onlyAdministrators();
+        ApiRateRaises::removeFixed($type, $id, static::userId());
+        admin_toastr(trans('admin.delete_succeeded'));
         return redirect(admin_url('api_rate_raises'));
     }
 

@@ -43,6 +43,10 @@
             <li class="header">{{ exmtrans('menu_favorites.title') }}</li>
             @include('exment::menu_favorites.items', ['items' => \Exceedone\Exment\Services\MenuFavorites::items()])
         </ul>
+        {{-- the items used last (stage 5): drawn in the browser from the menu below (menu-favorites.js) --}}
+        <ul class="sidebar-menu" id="exm-menu-recent" data-max="{{ \Exceedone\Exment\Services\MenuFavorites::RECENT_MAX }}" hidden>
+            <li class="header">{{ exmtrans('menu_favorites.recent') }}</li>
+        </ul>
         @endif
         <ul class="sidebar-menu" id="exm-sidebar-menu">
             <li class="header">{{ trans('admin.menu') }}</li>

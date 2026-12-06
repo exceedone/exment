@@ -63,10 +63,17 @@ class Define
         'ui_design' => ['default' => 'modern', 'group' => 'initialize'],
         // the theme of the site (ISS03011, Appearance); EXMENT_SITE_THEME wins over it
         'site_theme' => ['default' => null],
+        // the values of the settings of the themes, by theme (Services\Site\ThemeSettings, ISS03027)
+        'site_theme_settings' => ['type' => 'json'],
 
         'api_available' => ['type' => 'boolean', 'config' => 'exment.api', 'group' => 'initialize'],
         // requests per minute of the API, when .env has no EXMENT_API_MAX_RATE_LIMIT (ApiRateRaises::base)
         'api_max_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
+        // the whole site together (ISS00441): ApiRateRaises::siteLimit
+        'api_site_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
+        // the writes of each user, and the fixed limits of some users and API clients (ISS00441)
+        'api_write_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
+        'api_rate_fixed' => ['type' => 'json', 'default' => []],
         'outside_api' => ['type' => 'boolean', 'group' => 'initialize', 'default' => true],
         // a new version is told this many days after its release (ISS02936): 0, at once (as before)
         'update_notice_days' => ['type' => 'int', 'group' => 'initialize', 'default' => '0'],
@@ -330,8 +337,13 @@ class Define
         'country_filter_failures' => ['type' => 'int', 'default' => 0],
         'country_filter_htaccess' => ['type' => 'json', 'default' => []],
         'country_filter_told' => ['type' => 'boolean', 'default' => false],
+        // the daily runs, and when the addresses that always pass were used (stage 3: CountryFilterChecks)
+        'country_filter_checks' => ['type' => 'json', 'default' => []],
+        'country_filter_seen' => ['type' => 'json', 'default' => []],
         // where exment:app-key migrate is (ISS00152): kind => the last id, or true when done
         'app_key_migrate' => ['type' => 'json', 'default' => []],
+        // the fingerprints of the secrets and the days they were first seen (ISS00152, stage 4: SecretAges)
+        'secret_ages' => ['type' => 'json', 'default' => []],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'mail_log_no_body' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         // the log of the browsers (ISS02904): the pages opened too, the days kept
