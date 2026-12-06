@@ -1593,6 +1593,7 @@ return [
             'view' => 'Chế độ xem',
             'crud' => 'Trang CRUD',
             'theme' => 'Giao diện',
+            'column' => 'Loại cột',
         ],
     ],
     'plugincode' => [
@@ -2600,6 +2601,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
     ],
     'custom_column' => [
+        'column_type_not_allowed' => 'Không thể tạo cột mới với loại cột này (loại cột của plugin chỉ tạo được khi bật "Loại cột (plugin)" trong quản lý chức năng).',
         'assign_me' => 'Tôi phụ trách',
         'quickadd' => 'Thêm mới',
         'header' => 'Cài đặt cột tùy chỉnh',
@@ -5588,6 +5590,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'purposes' => [
             'mcp' => 'Kết nối từ AI (MCP)',
             'mcp_help' => 'AI như Claude tìm và đọc dữ liệu với tư cách là bạn.',
+            'plugin_column_types' => 'Loại cột (plugin)',
+            'plugin_column_types_help' => 'Cho phép tạo cột mới với các loại cột do plugin thêm (plugin loại "Loại cột"). Khi tắt, các cột đã tạo vẫn dùng được.',
             'mcp_build' => 'Tạo bảng (MCP)',
             'mcp_build_help' => 'AI tạo bảng mới, thêm cột và chế độ xem danh sách vào bảng đã có, hoặc đưa bảng vào menu qua MCP: trước tiên đưa ra kế hoạch để người kiểm tra, sau đó làm đúng như kế hoạch. Không thay đổi những gì đã có và không xóa gì. Dành cho quản trị viên hệ thống, dùng khóa có phạm vi "Tạo bảng". Những gì được tạo được ghi vào nhật ký thao tác.',
             'api' => 'Kết nối hệ thống khác bằng API',

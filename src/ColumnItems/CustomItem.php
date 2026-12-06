@@ -1024,8 +1024,12 @@ abstract class CustomItem implements ItemInterface
     public static function findItemClass($column_type)
     {
         $class = array_get(static::$availableFields, $column_type);
+        // a column type of a plugin: its class is read the first time (ISS02874)
+        if (!isset($class) && \Exceedone\Exment\Services\Plugin\PluginColumnTypes::exists($column_type)) {
+            $class = array_get(static::$availableFields, $column_type);
+        }
 
-        if (class_exists($class)) {
+        if (is_string($class) && class_exists($class)) {
             return $class;
         }
 

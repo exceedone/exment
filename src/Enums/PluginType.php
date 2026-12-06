@@ -44,6 +44,8 @@ class PluginType extends EnumBase
     public const CRUD = '14';
     /** The look of the site: theme.json, views and assets (ISS03011). */
     public const THEME = '15';
+    // a column type (ISS02874): its class extends PluginColumnBase, see PluginColumnTypes
+    public const COLUMN = '16';
 
     /**
      * Plugin type. Can call from endpoint.
