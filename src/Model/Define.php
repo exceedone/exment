@@ -61,6 +61,10 @@ class Define
         'site_skin' => ['config' => 'admin.skin', 'group' => 'initialize'],
         'site_layout' => ['default' => 'layout_default', 'group' => 'initialize'],
         'ui_design' => ['default' => 'modern', 'group' => 'initialize'],
+        // the keys of the encrypted columns (ISS03002): when a copy was made (exment:data-key export), and
+        // who said a copy is kept apart when a column was encrypted first
+        'data_key_backup_at' => ['type' => 'datetime'],
+        'data_key_backup_confirmed' => ['type' => 'json', 'default' => []],
         // the theme of the site (ISS03011, Appearance); EXMENT_SITE_THEME wins over it
         'site_theme' => ['default' => null],
         // the values of the settings of the themes, by theme (Services\Site\ThemeSettings, ISS03027)

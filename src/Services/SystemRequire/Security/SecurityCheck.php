@@ -29,6 +29,7 @@ class SecurityCheck
         TwoFactorSecurity::class,
         WebhookSecurity::class,
         DataKeySecurity::class,
+        DataKeyBackupSecurity::class,
         ServerSecretsSecurity::class,
         SecretAgeSecurity::class,
         QueueWorkerSecurity::class,
