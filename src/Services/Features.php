@@ -717,12 +717,17 @@ class Features
      * Who agreed to the AI data policy for a feature, and when (null: not yet).
      *
      * @return array{user_id: mixed, at: string, url: string}|null
+     *
+     * @phpstan-impure
      */
     public static function aiConsent(string $key): ?array
     {
         $consents = static::aiConsents();
         $consent = $consents[$key] ?? null;
-        return is_array($consent) ? $consent : null;
+        if (!is_array($consent)) {
+            return null;
+        }
+        return ['user_id' => $consent['user_id'] ?? null, 'at' => strval($consent['at'] ?? ''), 'url' => strval($consent['url'] ?? '')];
     }
 
     /**
@@ -739,7 +744,7 @@ class Features
     /**
      * Keep who agreed to the AI data policy for a feature, and when.
      */
-    public static function keepAiConsent(string $key, $userId): void
+    public static function keepAiConsent(string $key, mixed $userId): void
     {
         $consents = static::aiConsents();
         $consents[$key] = ['user_id' => $userId, 'at' => date('Y-m-d H:i:s'), 'url' => static::aiPolicyUrl()];

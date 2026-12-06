@@ -226,6 +226,7 @@ use Cache;
  * @method static string|void meili_filter_mode($arg = null)
  * @method static array<string, mixed>|void meili_indexed_at($arg = null)
  * @method static array<string, mixed>|string|null|void site_theme_settings($arg = null)
+ * @method static mixed ai_policy_consents($arg = null)
  * @phpstan-consistent-constructor
  */
 class System extends ModelBase
