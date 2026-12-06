@@ -59,11 +59,13 @@ class ExtendedBuilder extends Builder
      * query: null, and paginate() counts as before.
      *
      * @param  int|null|\Closure  $perPage
-     * @param  array|string  $columns
+     * @param  array<int, string>|string  $columns
+     * @return \Illuminate\Pagination\LengthAwarePaginator<int, mixed>|null
      */
     protected function paginateGroupsOnce($perPage, $columns, string $pageName, int $page): ?\Illuminate\Pagination\LengthAwarePaginator
     {
-        if (!isset($this->query->groups) || count($this->query->groups) === 0 || !is_null($this->query->limit) || !is_null($this->query->offset)) {
+        $base = $this->getQuery();
+        if (!isset($base->groups) || count($base->groups) === 0 || !is_null($base->limit) || !is_null($base->offset)) {
             return null;
         }
         $max = intval(config('exment.summary_fetch_all_max', 10000));
