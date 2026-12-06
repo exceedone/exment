@@ -413,6 +413,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('hr_board', 'HrAppController@index');
             // the page of the expenses (ExpenseApp)
             $router->get('expense_board', 'ExpenseAppController@index');
+            // the page of general affairs (GeneralApp)
+            $router->get('general_board', 'GeneralAppController@index');
             $router->post('access_reviews/start', 'AccessReviewController@start');
             $router->post('access_reviews/settings', 'AccessReviewController@settings');
             $router->get('access_reviews/{id}', 'AccessReviewController@review');

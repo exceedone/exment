@@ -9,6 +9,7 @@ use Exceedone\Exment\Services\AssetApp;
 use Exceedone\Exment\Services\ContractApp;
 use Exceedone\Exment\Services\ExpenseApp;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\GeneralApp;
 use Exceedone\Exment\Services\HrApp;
 use Exceedone\Exment\Services\SalesApp;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
@@ -16,7 +17,7 @@ use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
- * The pages of the packs (contracts, sales, assets, people, expenses): a plain user opens each of
+ * The pages of the packs (contracts, sales, assets, people, expenses, general affairs): a plain user opens each of
  * them (not only the system administrators), and sees nothing of a table they may not read; the
  * administrator sees the data. Each page answers 404 while its feature is off.
  */
@@ -37,6 +38,7 @@ class PackPagesAccessTest extends FeatureTestBase
             'asset_board' => [AssetApp::FEATURE, 'id="asset-app-none"', 'data-asset-tile="count"', 'asset_pack', AssetApp::ITEM, ['asset_no' => 'PPA-ASSET', 'asset_name' => 'PPA-ASSET', 'status' => 'in_use', 'warranty_end' => now()->addDays(10)->format('Y-m-d')]],
             'hr_board' => [HrApp::FEATURE, 'id="hr-app-none"', 'data-hr-tile="count"', 'hr_pack', HrApp::EMPLOYEE, ['employee_no' => 'PPA-PERSON', 'status' => 'active', 'contract_end' => now()->addDays(10)->format('Y-m-d')]],
             'expense_board' => [ExpenseApp::FEATURE, 'id="expense-app-none"', 'data-expense-tile="month"', 'request_pack', ExpenseApp::EXPENSE, ['title' => 'PPA-EXPENSE', 'apply_date' => now()->format('Y-m-d'), 'total' => 100]],
+            'general_board' => [GeneralApp::FEATURE, 'id="general-app-none"', 'data-general-tile="soon"', 'general_pack', GeneralApp::FILING, ['filing_name' => 'PPA-FILING', 'filing_type' => 'other', 'status' => 'todo', 'due_date' => now()->addDays(10)->format('Y-m-d')]],
         ];
     }
 

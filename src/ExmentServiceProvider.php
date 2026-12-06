@@ -374,14 +374,17 @@ class ExmentServiceProvider extends ServiceProvider
         // again: a provider registered after Exment (an application) may have added its file
         Services\OperatorConfig::apply();
 
-        // the pages of the packs (contracts, sales, assets, people, expenses): open to every user; each page
+        // the pages of the packs (contracts, sales, assets, people, expenses, general affairs): open to every user; each page
         // answers 404 while its feature is off and reads only the tables and rows the user may read
-        foreach (['contracts', 'sales_board', 'asset_board', 'hr_board', 'expense_board'] as $endpoint) {
+        foreach (['contracts', 'sales_board', 'asset_board', 'hr_board', 'expense_board', 'general_board'] as $endpoint) {
             \Exceedone\Exment\Auth\Permission::extendEndpoint($endpoint, fn () => true);
         }
 
         // the page of the contracts: a button on the list of the contracts, while the feature is on
         Services\ScreenExtensions::add('data_grid.tools', function ($tools, $table) {
+            if ($table instanceof Model\CustomTable && in_array($table->table_name, [Services\GeneralApp::BOOKING, Services\GeneralApp::FILING, Services\GeneralApp::RESOURCE], true) && Services\GeneralApp::enabled()) {
+                $tools->append('<a href="' . e(admin_url('general_board')) . '" class="btn btn-sm btn-default" id="general-app-open"><i class="fa fa-building"></i> ' . e(exmtrans('general_app.open')) . '</a>');
+            }
             if ($table instanceof Model\CustomTable && $table->table_name === Services\ExpenseApp::EXPENSE && Services\ExpenseApp::enabled()) {
                 $tools->append('<a href="' . e(admin_url('expense_board')) . '" class="btn btn-sm btn-default" id="expense-app-open"><i class="fa fa-jpy"></i> ' . e(exmtrans('expense_app.open')) . '</a>');
             }

@@ -284,6 +284,14 @@ class Features
         // turned on; personal data: the people see what they may read of its tables
         // the page of the expenses (Services\ExpenseApp): the expenses of the request pack made an
         // application; off until it is turned on; an applicant sees their own claims
+        // the page of general affairs (Services\GeneralApp): the general affairs pack made an
+        // application; off until it is turned on; the staff see the bookings, not the filings
+        $core[GeneralApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.general_app',
+            'description' => 'exment::exment.feature.features.general_app_help',
+            'endpoints' => ['general_board'],
+            'manual' => 'general_app',
+        ]);
         $core[ExpenseApp::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.expense_app',
             'description' => 'exment::exment.feature.features.expense_app_help',
