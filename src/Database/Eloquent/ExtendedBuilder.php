@@ -31,6 +31,11 @@ class ExtendedBuilder extends Builder
     {
         $page = $page ?: Paginator::resolveCurrentPage($pageName);
 
+        // a grouped query (a summary view): its groups read once (ISS00064)
+        if (is_null($total) && !is_null($paginator = $this->paginateGroupsOnce($perPage, $columns, $pageName, $page))) {
+            return $paginator;
+        }
+
         $total = value($total) ?? $this->toBase()->getCountForPagination();
 
         $perPage = value($perPage, $total) ?: $this->model->getPerPage();
@@ -40,6 +45,40 @@ class ExtendedBuilder extends Builder
             : $this->model->newCollection();
 
         return $this->paginator($results, $total, $perPage, $page, [
+            'path' => Paginator::resolveCurrentPath(),
+            'pageName' => $pageName,
+        ]);
+    }
+
+    /**
+     * The page of a grouped query (a summary view) from one read of its groups, instead of a count of
+     * the groups (`select count(*) from (... group by ...)`) and then the page: both read every row,
+     * and the count was half the time of a summary (ISS00064, a million rows: the same GROUP BY twice).
+     * The groups are few as a rule (a status, a month); up to `exment.summary_fetch_all_max`
+     * (10,000) of them are read and the page is taken from them. More than that, or not a grouped
+     * query: null, and paginate() counts as before.
+     *
+     * @param  int|null|\Closure  $perPage
+     * @param  array<int, string>|string  $columns
+     * @return \Illuminate\Pagination\LengthAwarePaginator<int, mixed>|null
+     */
+    protected function paginateGroupsOnce($perPage, $columns, string $pageName, int $page): ?\Illuminate\Pagination\LengthAwarePaginator
+    {
+        $base = $this->getQuery();
+        if (!isset($base->groups) || count($base->groups) === 0 || !is_null($base->limit) || !is_null($base->offset)) {
+            return null;
+        }
+        $max = intval(config('exment.summary_fetch_all_max', 10000));
+        if ($max < 1) {
+            return null;
+        }
+        $all = (clone $this)->limit($max + 1)->get($columns);
+        if ($all->count() > $max) {
+            return null;
+        }
+        $total = $all->count();
+        $perPage = intval(value($perPage, $total) ?: $this->model->getPerPage());
+        return $this->paginator($all->forPage($page, $perPage)->values(), $total, $perPage, $page, [
             'path' => Paginator::resolveCurrentPath(),
             'pageName' => $pageName,
         ]);
