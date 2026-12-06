@@ -8310,7 +8310,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         ],
         'due_header' => 'Bảo hành và bảo trì (trong :days ngày và đã qua)',
         'date' => 'Ngày',
-        'kind' => 'Loại',
+        'kind' => 'Loại hạn',
         'kinds' => [
             'warranty_end' => 'Hết bảo hành',
             'next_maintenance' => 'Bảo trì tiếp theo',
@@ -8384,7 +8384,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'end_90' => 'Hết hạn trong 90 ngày',
             'notice_soon' => 'Sắp đến hạn thông báo',
         ],
-        'notices_header' => 'Hạn thông báo hủy/gia hạn trong :days ngày',
+        'notices_header' => 'Hạn thông báo hủy/gia hạn (trong :days ngày và đã qua khi hợp đồng còn hiệu lực)',
         'ending_header' => 'Hợp đồng hết hạn trong :days ngày',
         'amounts_header' => 'Số tiền hợp đồng hiệu lực (theo loại)',
         'none' => 'Không có.',

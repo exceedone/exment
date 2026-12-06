@@ -8310,7 +8310,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         ],
         'due_header' => 'Garantías y mantenimiento (en :days días y vencidos)',
         'date' => 'Fecha',
-        'kind' => 'Tipo',
+        'kind' => 'Vence',
         'kinds' => [
             'warranty_end' => 'Fin de garantía',
             'next_maintenance' => 'Próximo mantenimiento',
@@ -8384,7 +8384,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'end_90' => 'Terminan en 90 días',
             'notice_soon' => 'Aviso próximo',
         ],
-        'notices_header' => 'Avisos de cancelación o renovación en :days días',
+        'notices_header' => 'Avisos de cancelación o renovación (en :days días, y vencidos de contratos aún vigentes)',
         'ending_header' => 'Contratos que terminan en :days días',
         'amounts_header' => 'Importes de los contratos vigentes (por tipo)',
         'none' => 'Ninguno.',

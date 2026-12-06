@@ -84,7 +84,15 @@ class ContractApp
 
         $ending = array_values(array_filter($rows, fn ($row) => $within($row['end_date'], static::SOON_DAYS)));
         usort($ending, fn ($a, $b) => $a['end_date'] <=> $b['end_date']);
-        $notices = array_values(array_filter($rows, fn ($row) => $within($row['notice_by'], static::NOTICE_DAYS)));
+        // the notices due within the days, and those already past for a contract that has not ended
+        // (the one to act on first: it may still be told, late, or it renews)
+        $notices = array_values(array_filter($rows, fn ($row) => isset($row['notice_by'], $row['end_date'])
+            && $row['notice_by']->lessThanOrEqualTo($today->copy()->addDays(static::NOTICE_DAYS))
+            && $row['end_date']->greaterThanOrEqualTo($today)));
+        foreach ($notices as &$notice) {
+            $notice['notice_late'] = $notice['notice_by']->lessThan($today);
+        }
+        unset($notice);
         usort($notices, fn ($a, $b) => $a['notice_by'] <=> $b['notice_by']);
 
         return [

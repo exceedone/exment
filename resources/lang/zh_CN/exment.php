@@ -8310,7 +8310,7 @@ ${document_summary}
         ],
         'due_header' => '保修・保养期限（:days 天内及已过）',
         'date' => '期限',
-        'kind' => '类型',
+        'kind' => '期限类型',
         'kinds' => [
             'warranty_end' => '保修到期',
             'next_maintenance' => '下次保养日',
@@ -8384,7 +8384,7 @@ ${document_summary}
             'end_90' => '90 天内到期',
             'notice_soon' => '通知期限临近',
         ],
-        'notices_header' => '解约・续约通知期限在 :days 天内',
+        'notices_header' => '解约・续约通知期限（:days 天内，以及已过但合同仍在继续的）',
         'ending_header' => ':days 天内到期的合同',
         'amounts_header' => '有效合同的金额（按类型）',
         'none' => '无。',

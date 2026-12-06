@@ -8310,7 +8310,7 @@ ${document_summary}
         ],
         'due_header' => '보증・보수 기한(:days 일 이내 및 지난 것)',
         'date' => '기한',
-        'kind' => '종류',
+        'kind' => '기한의 종류',
         'kinds' => [
             'warranty_end' => '보증 기한',
             'next_maintenance' => '다음 보수일',
@@ -8384,7 +8384,7 @@ ${document_summary}
             'end_90' => '90 일 이내 종료',
             'notice_soon' => '통지 기한 임박',
         ],
-        'notices_header' => '해지・갱신 통지 기한이 :days 일 이내',
+        'notices_header' => '해지・갱신 통지 기한(:days 일 이내 및 지났지만 계약이 계속되는 것)',
         'ending_header' => ':days 일 이내에 끝나는 계약',
         'amounts_header' => '유효한 계약의 금액(종류별)',
         'none' => '없습니다.',
