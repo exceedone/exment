@@ -99,7 +99,7 @@ class Prepare74Command extends Command
             $this->error("$path could not be written. Nothing was changed (the copy: $backup).");
             return 1;
         }
-        $this->info("Written: $path (the copy before: $backup) / 書きかえました（前の控え: $backup）");
+        $this->info("Written: $path (the copy before: $backup) / 書きかえました（前の控え: {$backup}）");
         $this->line('Next, take a backup of the database and the folder, then run / 次に、データベースとフォルダーのバックアップを取ってから、実行します:');
         $this->line('  composer update -W');
         $this->line('  php artisan exment:update');
