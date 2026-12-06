@@ -165,7 +165,8 @@ class ApiRateFixedWriteTest extends FeatureTestBase
 
         // the system administrators only
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
-        $this->post(admin_url('api_rate_raises/fixed'), ['target_type' => 'user', 'user_id' => $user, 'per_minute' => 3])->assertForbidden();
+        // (the page of a permission error stops the request: asked as a script)
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->post(admin_url('api_rate_raises/fixed'), ['target_type' => 'user', 'user_id' => $user, 'per_minute' => 3])->assertForbidden();
         // off: not there
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         $this->useFeature(false);
