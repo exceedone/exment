@@ -24,6 +24,8 @@ class PackLineBlocksAsTablesTest extends UnitTestBase
     {
         parent::setUp();
         $this->initAllTest();
+        // the form of a table is chosen for the user logged in
+        $this->be(\Exceedone\Exment\Model\LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
     }
 
     protected function tearDown(): void
