@@ -39,6 +39,8 @@ class McpBuildTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
+        // not in a transaction (the table is made): the keys of the test are taken away too
+        \Exceedone\Exment\Model\UserApiKey::query()->where('name', 'mcp build test')->delete();
         $this->dropTable();
         Features::reset();
         parent::tearDown();
