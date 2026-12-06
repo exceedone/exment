@@ -276,6 +276,14 @@ class Features
         // off until it is turned on; the people see the contracts they may read
         // the page of the sales outlook (Services\SalesApp): the sales pack made an application; off
         // until it is turned on; the people see what they may read of its tables
+        // the page of the assets (Services\AssetApp): the asset pack made an application; off until
+        // it is turned on; the people see what they may read of its tables
+        $core[AssetApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.asset_app',
+            'description' => 'exment::exment.feature.features.asset_app_help',
+            'endpoints' => ['asset_board'],
+            'manual' => 'asset_app',
+        ]);
         $core[SalesApp::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.sales_app',
             'description' => 'exment::exment.feature.features.sales_app_help',
