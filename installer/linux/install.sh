@@ -295,17 +295,41 @@ have_systemd() {
     [ "$DRY_RUN" = 1 ] || [ -d /run/systemd/system ]
 }
 
-# the programs that hold the lock of apt / dpkg (at the first boot of a cloud server:
-# cloud-init, unattended-upgrades), from /proc (no tool needed)
+# the lock files of apt / dpkg, and the list of the locks of the kernel (both for the tests)
+APT_LOCK_FILES=${EXMENT_INSTALL_APT_LOCK_FILES:-/var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock /var/cache/apt/archives/lock}
+PROC_LOCKS=${EXMENT_INSTALL_PROC_LOCKS:-/proc/locks}
+
+# the programs that hold the lock of apt / dpkg now (at the first boot of a cloud server:
+# cloud-init, unattended-upgrades): the locks of the kernel on the lock files (dpkg takes fcntl
+# locks, which flock cannot see; /proc/locks needs no tool). Not the names of the programs: a
+# program that only waits (unattended-upgrade-shutdown --wait-for-signal, packagekitd) runs all
+# the time and holds nothing, and /proc/<pid>/comm cuts the names at 15 letters.
 apt_lock_holders() {
-    local f name out=''
-    for f in /proc/[0-9]*/comm; do
-        name=$(cat "$f" 2>/dev/null) || continue
-        case "$name" in
-            apt|apt-get|aptitude|dpkg|unattended-upgr|unattended-upgrade|packagekitd|apt.systemd.dai)
-                out="$out $name(${f//[!0-9]/})"
-                ;;
-        esac
+    local file inode out='' line pid dev name seen=' '
+    [ -r "$PROC_LOCKS" ] || return 0
+    for file in $APT_LOCK_FILES; do
+        [ -e "$file" ] || continue
+        inode=$(stat -c %i "$file" 2>/dev/null) || continue
+        while IFS= read -r line; do
+            # a lock waited for ("->") is not held
+            case "$line" in *'->'*) continue ;; esac
+            # 1: POSIX  ADVISORY  WRITE 1234 08:01:262401 0 EOF
+            # shellcheck disable=SC2086 # split into its fields on purpose
+            set -f
+            set -- $line
+            set +f
+            pid=${5:-}
+            dev=${6:-}
+            case "$dev" in
+                *:"$inode") ;;
+                *) continue ;;
+            esac
+            case "$seen" in *" $pid "*) continue ;; esac
+            seen="$seen$pid "
+            # (the program may have ended meanwhile: no name, never a stop of the script)
+            name=$( (tr '\0' ' ' <"/proc/$pid/cmdline") 2>/dev/null | cut -d' ' -f1) || name=''
+            out="$out ${name##*/}($pid)"
+        done <"$PROC_LOCKS"
     done
     printf '%s' "${out# }"
 }
@@ -319,7 +343,7 @@ wait_for_apt() {
     holders=$(apt_lock_holders)
     while [ -n "$holders" ]; do
         if [ "$waited" -ge "$APT_LOCK_WAIT" ]; then
-            die "$(m "apt / dpkg is still busy after $APT_LOCK_WAIT seconds ($holders). At the first boot of a server, the updates of the system run for a while: run this again a little later (see: ps aux | grep -E 'apt|dpkg')." "$APT_LOCK_WAIT 秒待っても apt / dpkg が使われています（$holders）。サーバーの最初の起動では、しばらくシステムの更新が動きます。少しあとで、もう一度動かしてください（確かめ方: ps aux | grep -E 'apt|dpkg'）。")"
+            die "$(m "apt / dpkg is still locked after $APT_LOCK_WAIT seconds by: $holders. See what it does (ps -fp <pid>): let it finish, or stop it if it hangs, then run this again (EXMENT_INSTALL_APT_WAIT=<seconds> waits longer)." "$APT_LOCK_WAIT 秒待っても、apt / dpkg のロックを次のプログラムが持っています：$holders。何をしているかを確かめ（ps -fp <番号>）、終わるのを待つか、止まっていれば止めてから、もう一度動かしてください（EXMENT_INSTALL_APT_WAIT=<秒> で長く待てます）。")"
         fi
         if [ $((waited % 30)) = 0 ]; then
             info "$(m "waiting for apt / dpkg ($holders): the updates of the system at the first boot... ($waited s)" "apt / dpkg の終わりを待っています（$holders）。最初の起動のシステムの更新です…（$waited 秒）")"
@@ -1818,4 +1842,7 @@ main() {
     print_done
 }
 
-main "$@"
+# EXMENT_INSTALL_SOURCE_ONLY=1: only the functions (the tests source this file)
+if [ "${EXMENT_INSTALL_SOURCE_ONLY:-}" != 1 ]; then
+    main "$@"
+fi

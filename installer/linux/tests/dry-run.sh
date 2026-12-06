@@ -190,6 +190,31 @@ if id nobody >/dev/null 2>&1 && command -v runuser >/dev/null 2>&1; then
     fi
 fi
 
+# who holds the lock of apt / dpkg: the locks of the kernel on the lock files, not the names of the
+# programs (a program that only waits, as unattended-upgrade-shutdown, holds nothing)
+LOCKDIR=$(mktemp -d)
+touch "$LOCKDIR/lock-frontend" "$LOCKDIR/other"
+INODE=$(stat -c %i "$LOCKDIR/lock-frontend")
+OTHER=$(stat -c %i "$LOCKDIR/other")
+printf '1: POSIX  ADVISORY  WRITE %s 08:01:%s 0 EOF\n1: -> POSIX  ADVISORY  WRITE 99999 08:01:%s 0 EOF\n2: POSIX  ADVISORY  WRITE %s 08:01:%s 0 EOF\n3: POSIX  ADVISORY  WRITE 1 08:01:%s 0 EOF\n' \
+    "$$" "$INODE" "$INODE" "$$" "$INODE" "$OTHER" >"$LOCKDIR/locks"
+OUT=$(EXMENT_INSTALL_SOURCE_ONLY=1 EXMENT_INSTALL_APT_LOCK_FILES="$LOCKDIR/lock-frontend" EXMENT_INSTALL_PROC_LOCKS="$LOCKDIR/locks" \
+    bash -c 'source "$1" && printf "[%s]" "$(apt_lock_holders)"' _ "$SCRIPT" </dev/null 2>&1)
+if [ "$OUT" = "[bash($$)]" ]; then
+    pass 'apt lock: the holder of the lock file, once; not the one waiting, not another file'
+else
+    fail "apt lock: $OUT, not [bash($$)]"
+fi
+printf '1: POSIX  ADVISORY  WRITE 1 08:01:%s 0 EOF\n' "$OTHER" >"$LOCKDIR/locks"
+OUT=$(EXMENT_INSTALL_SOURCE_ONLY=1 EXMENT_INSTALL_APT_LOCK_FILES="$LOCKDIR/lock-frontend" EXMENT_INSTALL_PROC_LOCKS="$LOCKDIR/locks" \
+    bash -c 'source "$1" && printf "[%s]" "$(apt_lock_holders)"' _ "$SCRIPT" </dev/null 2>&1)
+if [ "$OUT" = "[]" ]; then
+    pass 'apt lock: nobody holds it'
+else
+    fail "apt lock: $OUT, not []"
+fi
+rm -rf "$LOCKDIR"
+
 if [ "$FAILED" = 0 ]; then
     printf '\nall passed\n'
 fi
