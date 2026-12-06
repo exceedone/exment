@@ -52,6 +52,18 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Notiz"
+                },
+                {
+                    "column_name": "contract_end",
+                    "column_view_name": "Vertragsende"
+                },
+                {
+                    "column_name": "qualification",
+                    "column_view_name": "Qualifikation"
+                },
+                {
+                    "column_name": "qualification_expiry",
+                    "column_view_name": "Qualifikation läuft ab"
                 }
             ]
         },

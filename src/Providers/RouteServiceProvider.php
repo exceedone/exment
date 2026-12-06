@@ -409,6 +409,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('sales_board', 'SalesAppController@index');
             // the page of the assets (AssetApp)
             $router->get('asset_board', 'AssetAppController@index');
+            // the page of the people (HrApp)
+            $router->get('hr_board', 'HrAppController@index');
             $router->post('access_reviews/start', 'AccessReviewController@start');
             $router->post('access_reviews/settings', 'AccessReviewController@settings');
             $router->get('access_reviews/{id}', 'AccessReviewController@review');

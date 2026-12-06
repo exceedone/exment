@@ -52,6 +52,18 @@
                 {
                     "column_name": "note",
                     "column_view_name": "비고"
+                },
+                {
+                    "column_name": "contract_end",
+                    "column_view_name": "계약 기한"
+                },
+                {
+                    "column_name": "qualification",
+                    "column_view_name": "자격"
+                },
+                {
+                    "column_name": "qualification_expiry",
+                    "column_view_name": "자격 기한"
                 }
             ]
         },

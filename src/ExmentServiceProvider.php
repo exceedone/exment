@@ -376,6 +376,9 @@ class ExmentServiceProvider extends ServiceProvider
 
         // the page of the contracts: a button on the list of the contracts, while the feature is on
         Services\ScreenExtensions::add('data_grid.tools', function ($tools, $table) {
+            if ($table instanceof Model\CustomTable && in_array($table->table_name, [Services\HrApp::EMPLOYEE, Services\HrApp::PROCEDURE], true) && Services\HrApp::enabled()) {
+                $tools->append('<a href="' . e(admin_url('hr_board')) . '" class="btn btn-sm btn-default" id="hr-app-open"><i class="fa fa-users"></i> ' . e(exmtrans('hr_app.open')) . '</a>');
+            }
             if ($table instanceof Model\CustomTable && in_array($table->table_name, [Services\AssetApp::ITEM, Services\AssetApp::LENDING], true) && Services\AssetApp::enabled()) {
                 $tools->append('<a href="' . e(admin_url('asset_board')) . '" class="btn btn-sm btn-default" id="asset-app-open"><i class="fa fa-cubes"></i> ' . e(exmtrans('asset_app.open')) . '</a>');
             }

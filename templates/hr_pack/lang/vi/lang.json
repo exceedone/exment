@@ -52,6 +52,18 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Ghi chú"
+                },
+                {
+                    "column_name": "contract_end",
+                    "column_view_name": "Hết hợp đồng"
+                },
+                {
+                    "column_name": "qualification",
+                    "column_view_name": "Chứng chỉ"
+                },
+                {
+                    "column_name": "qualification_expiry",
+                    "column_view_name": "Hết hạn chứng chỉ"
                 }
             ]
         },
