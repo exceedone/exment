@@ -218,6 +218,47 @@ class InsightsTest extends FeatureTestBase
         }));
     }
 
+    /**
+     * The last day of the users not active: one grouped query for each log (not three for each
+     * user), the latest of the logs for each user, nothing for a user never in them.
+     */
+    public function testTheLastDayOfManyUsersInFewQueries(): void
+    {
+        $day = Carbon::parse(static::DAY);
+        $this->logsOf($day);
+        $admin = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $user1 = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $user2 = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        // a later sign-in of user1
+        (new LoginLog())->forceFill(['login_user_id' => $user1->id, 'base_user_id' => $user1->base_user_id, 'login_name' => $user1->login_name,
+            'provider' => 'pure', 'result' => LoginLog::RESULT_SUCCESS, 'ip' => '192.0.2.1', 'created_at' => $day->copy()->addDays(2)->setTime(9, 0)])->save();
+        $ids = [intval($admin->base_user_id), intval($user1->base_user_id), intval($user2->base_user_id)];
+        $many = array_merge($ids, range(900001, 900200));
+
+        $count = 0;
+        \DB::listen(function () use (&$count) {
+            $count++;
+        });
+        $method = new \ReflectionMethod(InsightReport::class, 'lastActiveOf');
+        $method->setAccessible(true);
+        $last = $method->invoke(null, $many);
+        $this->assertLessThanOrEqual(5, $count, 'a few queries for 203 users');
+        // the same as reading the logs for each user
+        foreach ($ids as $id) {
+            $dates = array_filter([
+                \Exceedone\Exment\Model\DataAccessDaily::query()->where('base_user_id', $id)->max('date'),
+                \Exceedone\Exment\Model\DataAccessLog::query()->where('base_user_id', $id)->max('created_at'),
+                LoginLog::query()->where('base_user_id', $id)->where('result', LoginLog::RESULT_SUCCESS)->max('created_at'),
+            ]);
+            $expected = count($dates) > 0 ? max(array_map(function ($d) {
+                return substr(strval($d), 0, 10);
+            }, $dates)) : null;
+            $this->assertSame($expected, $last[$id] ?? null, "user $id");
+        }
+        $this->assertGreaterThanOrEqual($day->copy()->addDays(2)->format('Y-m-d'), $last[intval($user1->base_user_id)] ?? '', 'the latest of the logs');
+        $this->assertArrayNotHasKey(900001, $last, 'never in the logs');
+    }
+
     public function testThePageTheCsvAndWhoSeesIt(): void
     {
         $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
