@@ -164,7 +164,7 @@ class ManualUpdateNoticeTest extends FeatureTestBase
     public function testTheNoticeAndThePageOfTheManual(): void
     {
         app()->setLocale('ja');
-        $this->assertSame('7.3.0 は composer update だけでは上がりません。手順のページを見てください。', \Exment::getManualUpdateNotice('v7.3.0'));
+        $this->assertSame('7.3.0 は composer update だけではアップデートできません。手順のページをご確認ください。', \Exment::getManualUpdateNotice('v7.3.0'));
         app()->setLocale('en');
         $this->assertSame("7.3.0 can't be installed with composer update alone. See the steps on the manual page.", \Exment::getManualUpdateNotice('v7.3.0'));
 
@@ -182,12 +182,18 @@ class ManualUpdateNoticeTest extends FeatureTestBase
         Exment::rootComposerJsonUsing(function () {
             return self::ROOT_72;
         });
+        $this->fakeInstalledVersion('v7.2.9');
 
         $lines = \Exment::getManualUpdateNoticeLines();
         $this->assertSame([
             \Exment::getManualUpdateNotice('v99.1.0'),
             \Exment::getManualUrl('update/v99_1_0'),
         ], $lines);
+
+        // a development install (a branch): nothing, it is not updated to a release with composer update
+        $this->fakeInstalledVersion('dev-develop/7.4.0');
+        $this->assertSame([], \Exment::getManualUpdateNoticeLines());
+        $this->fakeInstalledVersion('v7.2.9');
 
         // reachable: nothing
         Exment::rootComposerJsonUsing(function () {
@@ -268,7 +274,8 @@ class ManualUpdateNoticeTest extends FeatureTestBase
         }
         $property = new \ReflectionProperty(Exment::class, 'composerLockVersions');
         $property->setAccessible(true);
-        $this->composerLockVersions = $property->getValue();
+        // the versions of before, kept once (put back after the test)
+        $this->composerLockVersions = $this->composerLockVersions ?? $property->getValue();
         $property->setValue(null, [$lock . ':' . @filemtime($lock) => $version]);
     }
 

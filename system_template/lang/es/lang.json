@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "Depuración de versiones"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "Optimización"
         },
@@ -612,6 +617,21 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "Invitados"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "Cuentas sin uso"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "Revisión de permisos"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "Gestión de registros"
         },
@@ -622,6 +642,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "automations",
+            "title": "Automatizaciones"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "insights",
             "title": "Información"
         },
@@ -629,6 +654,11 @@
             "menu_type": "system",
             "menu_name": "maintenance",
             "title": "Modo de mantenimiento"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "Apariencia"
         }
     ]
 }

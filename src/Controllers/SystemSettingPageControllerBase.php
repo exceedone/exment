@@ -56,9 +56,19 @@ abstract class SystemSettingPageControllerBase extends AdminControllerBase
         return $content;
     }
 
+    /**
+     * The values of the settings of the page, as the form shows them.
+     *
+     * @return array<string, mixed>
+     */
+    protected function values(): array
+    {
+        return DemoMode::maskSystemValues(System::get_system_values([$this->group()]));
+    }
+
     protected function form(): WidgetForm
     {
-        $form = new WidgetForm(DemoMode::maskSystemValues(System::get_system_values([$this->group()])));
+        $form = new WidgetForm($this->values());
         $form->disableReset();
         $form->action(admin_url($this->uri()));
 

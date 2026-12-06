@@ -8,6 +8,29 @@
     <a href="{{ admin_url('data_archive') }}" class="btn btn-default btn-sm" id="log-management-data-archive"><i class="fa fa-archive" aria-hidden="true"></i> {{ exmtrans('data_archive.header') }}</a>
     @endif
 </p>
+@if(isset($recent))
+<div class="box box-default" id="log-management-recent">
+    <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('log_recent.header', ['days' => \Exceedone\Exment\Services\LogManagement\RecentEvents::DAYS]) }}</h3>
+        <a href="{{ admin_url('log_alerts') }}" class="btn btn-default btn-xs" style="margin-left:8px">{{ exmtrans('log_recent.alerts') }}</a></div>
+    <div class="box-body table-responsive">
+        @if(count($recent) === 0)
+        <p class="text-muted">{{ exmtrans('log_recent.none') }}</p>
+        @else
+        <table class="table table-condensed">
+            <tbody>
+            @foreach($recent as $event)
+                <tr data-recent-kind="{{ $event['kind'] }}">
+                    <td style="width:9em;white-space:nowrap">{{ \Exceedone\Exment\Services\UserTimezone::display($event['at']) }}</td>
+                    <td><span class="label label-{{ $event['level'] }}">{{ exmtrans('log_recent.levels.' . $event['level']) }}</span> {{ $event['text'] }}</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+        <p class="help-block">{{ exmtrans('log_recent.help') }}</p>
+        @endif
+    </div>
+</div>
+@endif
 <div class="box box-default" id="log-management-types">
     <div class="box-header with-border">
         <h3 class="box-title">{{ exmtrans('log_management.types_header') }}</h3>
@@ -33,6 +56,9 @@
                         @endif
                         @if($type['key'] === 'mcp_log')
                             <a href="{{ admin_urls('log_management', 'mcp') }}" class="small">{{ exmtrans('mcp_log.open') }}</a>
+                        @endif
+                        @if($type['key'] === 'data_access')
+                            <a href="{{ admin_urls('log_management', 'data_access') }}" class="small" data-open-data-access="1">{{ exmtrans('data_access_log.open') }}</a>
                         @endif
                     </td>
                     <td>
@@ -82,6 +108,14 @@
                 <label class="col-sm-3 control-label" for="log_retention_data_access_daily">{{ exmtrans('log_management.setting.data_access_daily_days') }}</label>
                 <div class="col-sm-3"><input type="number" min="0" class="form-control" id="log_retention_data_access_daily" name="log_retention_data_access_daily" value="{{ old('log_retention_data_access_daily', $settings['log_retention_data_access_daily']) }}" placeholder="{{ $defaults['data_access_daily'] }}"></div>
                 <div class="col-sm-6 help-block">{{ exmtrans('log_management.setting.days_help', ['default' => $defaults['data_access_daily']]) }}</div>
+            </div>
+            <div class="form-group">
+                <label class="col-sm-3 control-label" for="log_retention_log_alerts">{{ exmtrans('log_management.setting.log_alerts_days') }}</label>
+                <div class="col-sm-3"><input type="number" min="0" class="form-control" id="log_retention_log_alerts" name="log_retention_log_alerts" value="{{ old('log_retention_log_alerts', $settings['log_retention_log_alerts']) }}" placeholder="{{ $defaults['log_alerts'] }}"></div>
+                <div class="col-sm-6 help-block">{{ exmtrans('log_management.setting.days_help', ['default' => $defaults['log_alerts']]) }}</div>
+                <label class="col-sm-3 control-label" for="log_retention_performance_log">{{ exmtrans('log_management.setting.performance_log_days') }}</label>
+                <div class="col-sm-3"><input type="number" min="0" class="form-control" id="log_retention_performance_log" name="log_retention_performance_log" value="{{ old('log_retention_performance_log', $settings['log_retention_performance_log'] ?? null) }}"></div>
+                <div class="col-sm-6 help-block">{{ exmtrans('log_management.setting.performance_log_days_help') }}</div>
             </div>
             <div class="form-group">
                 <label class="col-sm-3 control-label" for="log_retention_app_log">{{ exmtrans('log_management.setting.app_log_days') }}</label>

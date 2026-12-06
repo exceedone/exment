@@ -131,6 +131,7 @@ class DefaultForm extends FormBase
                             }
                         )->rowCopy();
                         $this->setRowOrder($hasmany, $custom_form_block);
+                        $this->setMaxRows($hasmany, $custom_form_block);
                     }
                 }
                 // n:n
@@ -246,6 +247,14 @@ EOT;
             }
         )->setTableWidth(12, 0)->rowCopy();
         $this->setRowOrder($hasmany, $customFormBlock);
+        $this->setMaxRows($hasmany, $customFormBlock);
+
+        // the lines typed like a spreadsheet (the option of the child table; grid-input.js)
+        $targetTable = $customFormBlock->target_table_cache;
+        if (isset($targetTable) && boolval($targetTable->getOption('grid_input'))) {
+            $hasmany->attribute('data-grid-input', '1')
+                ->description(exmtrans('custom_table.grid_input_hint'));
+        }
 
         if (isset($lazyLoadUrl)) {
             $hasmany->lazyLoad($lazyLoadUrl);
@@ -269,6 +278,20 @@ EOT;
             return;
         }
         $hasmany->rowUpDown('value.' . $sortColumn->column_name, 1, true);
+    }
+
+    /**
+     * One row at most in the block of a relation of one child per parent (ISS02875).
+     *
+     * @param \Exceedone\Exment\Form\Field\HasMany|\Exceedone\Exment\Form\Field\HasManyTable $hasmany
+     * @param CustomFormBlock $customFormBlock
+     */
+    protected function setMaxRows($hasmany, $customFormBlock): void
+    {
+        list($relation) = $customFormBlock->getRelationInfo($this->custom_table);
+        if (\Exceedone\Exment\Services\Relation\OneChild::enabled($relation)) {
+            $hasmany->maxRows(1);
+        }
     }
 
     /**
@@ -419,9 +442,18 @@ EOT;
 
             $this->setColumnItemOption($item, $custom_form_columns);
 
-            $form->pushField($item->getAdminField($form_column));
+            $field = $item->getAdminField($form_column);
+            // the width of the column in the table of the lines (the form setting "table_width"; grid-input.js)
+            $width = array_get($form_column->options, 'table_width');
+            if (in_array($width, static::TABLE_WIDTHS, true) && is_object($field) && method_exists($field, 'attribute')) {
+                $field->attribute('data-table-width', $width);
+            }
+            $form->pushField($field);
         }
     }
+
+    /** The widths a column of the table of the lines may have (besides "auto"). */
+    public const TABLE_WIDTHS = ['narrow', 'normal', 'wide'];
 
     /**
      * set custom form columns
@@ -621,6 +653,9 @@ EOT;
                     return true;
                 });
 
+                // one child per parent: one row at most (ISS02875)
+                $message = $message->merge(\Exceedone\Exment\Services\Relation\OneChild::rowsErrors($custom_relation, $relationValues, $relation_name));
+
                 // loop input's value
                 foreach ($relationValues as $relationK => $relationV) {
                     // get the relation again for every row: findOrNew() adds "where id = ?" to the
@@ -636,6 +671,9 @@ EOT;
                         'uniqueCheckSiblings' => array_values($uniqueCheckSiblings),
                         'uniqueCheckIgnoreIds' => $ignoreIds,
                         'calledType' => ValidateCalledType::FORM,
+                        // the rows of the parent's form are counted instead (OneChild::rowsErrors): a child
+                        // removed and another added in one save is one child
+                        'skipOneChild' => true,
                     ]))) {
                         $message = $message->merge($validateResult);
                     }

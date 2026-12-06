@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\DB;
  * - The older files keep the record as their parent, so who may download
  *   them is decided as for the newest one.
  * - Deleting the attachment deletes its older versions too.
+ * - While the thinning is used (Services\VersionThinning, ISS02982), its maximum is the limit,
+ *   the versions marked "keep" stay, and those in its trash are not listed.
  */
 class DocumentVersionService
 {
@@ -66,6 +68,10 @@ class DocumentVersionService
             ]);
             // when the older file was put
             $version->created_at = $old_file->created_at ?? $document->created_at;
+            // its size, for the storage page of the thinning (ISS02982)
+            if (VersionThinning::sizeReady()) {
+                $version->size = VersionThinning::bytes([$old_uuid]);
+            }
             $version->save();
 
             $document->setValue([
@@ -102,6 +108,9 @@ class DocumentVersionService
                 'document_name' => strval($older->filename ?? $document->getValue('document_name')),
                 'created_user_id' => $created_user_id ?? $older->created_user_id,
             ]);
+            if (VersionThinning::sizeReady()) {
+                $version->size = VersionThinning::bytes([strval($older->uuid)]);
+            }
             $version->save();
             return $version;
         });
@@ -116,10 +125,12 @@ class DocumentVersionService
      */
     public static function versions(int $document_id)
     {
-        return DocumentVersion::query()
-            ->where('document_id', $document_id)
-            ->orderByDesc('version_no')
-            ->get();
+        $query = DocumentVersion::query()->where('document_id', $document_id);
+        // the versions in the trash of the thinning are not in the list (ISS02982)
+        if (VersionThinning::ready()) {
+            $query->whereNull('trashed_at');
+        }
+        return $query->orderByDesc('version_no')->get();
     }
 
     /**
@@ -186,10 +197,15 @@ class DocumentVersionService
      */
     protected static function prune(int $document_id): void
     {
-        $limit = max(0, intval(config('exment.document_version_limit', 10)));
-        // the versions beyond the limit (an offset needs a limit in MySQL)
-        $old = DocumentVersion::query()
-            ->where('document_id', $document_id)
+        // while the thinning is used, its maximum (the night thins out the rest, ISS02982)
+        $type = getModelName(\Exceedone\Exment\Enums\SystemTableName::DOCUMENT)::query()->withoutGlobalScopes()->where('id', $document_id)->value('parent_type');
+        $limit = max(0, intval(VersionThinning::replaceLimit(VersionThinning::tablePolicy(is_null($type) ? null : strval($type))) ?? config('exment.document_version_limit', 10)));
+        // the versions beyond the limit (an offset needs a limit in MySQL); a version marked "keep" stays
+        $query = DocumentVersion::query()->where('document_id', $document_id);
+        if (VersionThinning::ready()) {
+            $query->where('keep', false)->whereNull('trashed_at');
+        }
+        $old = $query
             ->orderByDesc('version_no')
             ->skip($limit)
             ->take(1000000)
@@ -197,6 +213,21 @@ class DocumentVersionService
         foreach ($old as $version) {
             static::deleteVersion($version);
         }
+    }
+
+    /**
+     * One older version of an attachment (not one in the trash).
+     *
+     * @param int|string $version_id
+     */
+    public static function findVersion(CustomValue $document, $version_id): ?DocumentVersion
+    {
+        $query = DocumentVersion::query()->where('id', $version_id)->where('document_id', $document->id);
+        if (VersionThinning::ready()) {
+            $query->whereNull('trashed_at');
+        }
+        $version = $query->first();
+        return $version instanceof DocumentVersion ? $version : null;
     }
 
     /**

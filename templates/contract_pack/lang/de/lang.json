@@ -1,0 +1,173 @@
+{
+    "template_view_name": "Vertragspaket",
+    "description": "Verträge (Kauf, Dienstleistung, Miete, Lizenz, Geheimhaltung...) mit Änderungen und Nachträgen, Hinweise 90 und 30 Tage vor dem Ende, ein Workflow aus Antrag, Rechtsprüfung und Entscheidung, Rollengruppen für Recht und Vertragsverantwortliche und ein Menü „Verträge“.",
+    "custom_tables": [
+        {
+            "table_name": "legal_contract",
+            "table_view_name": "Verträge",
+            "description": "Verträge mit Kunden, Lieferanten, Vermietern und anderen (Kauf, Dienstleistung, Miete, Lizenz, Geheimhaltung...). Hinweis vor dem Ende; Genehmigung durch Antrag, Rechtsprüfung und Entscheidung.",
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "Vertragsnr."
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "Titel"
+                },
+                {
+                    "column_name": "partner",
+                    "column_view_name": "Vertragspartner"
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "Art",
+                    "options": {
+                        "select_item_valtext": "sales,Kauf\nservice,Dienstleistung\nlease,Miete\nlicense,Lizenz\nnda,Geheimhaltung\nemployment,Arbeit / Arbeitnehmerüberlassung\nother,Sonstiges"
+                    }
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Beginn"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "Ende"
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "Automatische Verlängerung"
+                },
+                {
+                    "column_name": "notice_period",
+                    "column_view_name": "Kündigungsfrist (Tage vor dem Ende)"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Betrag"
+                },
+                {
+                    "column_name": "staff",
+                    "column_view_name": "Verantwortlich"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "Abteilung"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "draft,In Bearbeitung\nactive,Gültig\nrenewing,In Verlängerung\nended,Beendet\ncancelled,Gekündigt"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "Vertragsdokument"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Notiz"
+                }
+            ]
+        },
+        {
+            "table_name": "legal_contract_revision",
+            "table_view_name": "Vertragsänderungen",
+            "description": "Änderungen, Nachträge und Verlängerungen jedes Vertrags mit ihren Dokumenten.",
+            "custom_columns": [
+                {
+                    "column_name": "revision_type",
+                    "column_view_name": "Art",
+                    "options": {
+                        "select_item_valtext": "amendment,Änderung\nmemorandum,Nachtrag\nrenewal,Verlängerung"
+                    }
+                },
+                {
+                    "column_name": "revision_date",
+                    "column_view_name": "Datum"
+                },
+                {
+                    "column_name": "summary",
+                    "column_view_name": "Inhalt"
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "Dokument"
+                }
+            ]
+        }
+    ],
+    "custom_forms": [
+        {
+            "suuid": "a9fdf1774142674526d9",
+            "form_view_name": "Formular"
+        }
+    ],
+    "admin_menu": [
+        {
+            "title": "Verträge",
+            "menu_type": "parent_node",
+            "menu_name": "legal_contract_menu"
+        },
+        {
+            "title": "Verträge",
+            "menu_type": "table",
+            "menu_name": "legal_contract"
+        },
+        {
+            "title": "Vertragsänderungen",
+            "menu_type": "table",
+            "menu_name": "legal_contract_revision"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "legal_admin_group",
+            "role_group_view_name": "Recht & Verwaltung",
+            "description": "Sieht, erstellt und bearbeitet alle Verträge und Änderungen."
+        },
+        {
+            "role_group_name": "legal_member_group",
+            "role_group_view_name": "Vertragsverantwortliche",
+            "description": "Erstellt und beantragt eigene Verträge und erfasst ihre Änderungen (sieht die anderen nicht)."
+        }
+    ],
+    "workflows": [
+        {
+            "workflow_view_name": "Vertragsgenehmigung (Rechtsprüfung, Entscheidung)"
+        }
+    ],
+    "notifies": [
+        {
+            "suuid": "9030814b91d4c16c23d6",
+            "notify_view_name": "Vertrag endet bald (90 Tage vorher)"
+        },
+        {
+            "suuid": "f8565835da75c537527d",
+            "notify_view_name": "Vertrag endet bald (30 Tage vorher)"
+        },
+        {
+            "suuid": "39da62dd91751abd93c1",
+            "notify_view_name": "Vertragsgenehmigung (beantragt, geprüft, entschieden, zurückgegeben)"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "d4ad6ffc38885010d7c0",
+            "view_view_name": "Liste"
+        },
+        {
+            "suuid": "41ba9afe6f067f0c4ebf",
+            "view_view_name": "Bald endende Verträge (90 Tage)"
+        },
+        {
+            "suuid": "f37f734f0dbe9cd05af7",
+            "view_view_name": "Kanban nach Status"
+        },
+        {
+            "suuid": "5cf4e54fdd90e8b8a7ad",
+            "view_view_name": "Liste"
+        }
+    ]
+}

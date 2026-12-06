@@ -197,7 +197,28 @@ class CustomRelationController extends AdminControllerTableBase
                         'include_system' => false
                     ]) ?? [];
                 });
+
+            // one child per parent: a 1:1 relation made of the 1:n one (ISS02875)
+            $form->switchbool('one_child', exmtrans("custom_relation.one_child"))
+                ->help(exmtrans("custom_relation.help.one_child"))
+                ->attribute(['data-filter' => json_encode(['parent' => 1, 'key' => 'relation_type', 'value' => [RelationType::ONE_TO_MANY]])])
+                ->default(0);
         })->disableHeader();
+
+        // one child per parent cannot be turned on while a parent has two children or more
+        $form->saving(function (Form $form) use ($custom_table) {
+            $relationType = request()->input('relation_type', $form->model()->relation_type);
+            $oneChild = boolval(array_get((array) request()->input('options', []), 'one_child'));
+            if (!$oneChild || !isMatchString($relationType, RelationType::ONE_TO_MANY)) {
+                return;
+            }
+            $child = CustomTable::getEloquent(request()->input('child_custom_table_id', $form->model()->child_custom_table_id));
+            $error = \Exceedone\Exment\Services\Relation\OneChild::settingError($custom_table, $child);
+            if (!is_null($error)) {
+                admin_toastr($error, 'error');
+                return back()->withInput()->withErrors(['options.one_child' => $error]);
+            }
+        });
 
         $custom_table = $this->custom_table;
         $form->tools(function (Form\Tools $tools) use ($custom_table) {

@@ -9,6 +9,7 @@ on:
     - cron: '0 18 * * 0'   # every Monday 03:00 JST
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/coverage.yml'
 
@@ -24,6 +25,11 @@ concurrency:
 
 jobs:
   coverage:
+    # not for a draft pull request, nor one stacked on another (its base is not develop/* or master)
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       (startsWith(github.event.pull_request.base.ref, 'develop/') || github.event.pull_request.base.ref == 'master'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

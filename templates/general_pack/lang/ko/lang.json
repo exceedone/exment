@@ -1,0 +1,225 @@
+{
+    "template_view_name": "총무 팩",
+    "description": "회의실・차량・비품과 예약, 인허가・보험・관공서 신고의 기한, 총무와 사원의 역할 그룹, \"총무\" 메뉴 세트입니다.",
+    "custom_tables": [
+        {
+            "table_name": "general_resource",
+            "table_view_name": "시설・비품",
+            "description": "예약할 수 있는 회의실・사용 차량・비품입니다.",
+            "custom_columns": [
+                {
+                    "column_name": "resource_name",
+                    "column_view_name": "이름"
+                },
+                {
+                    "column_name": "resource_type",
+                    "column_view_name": "종류",
+                    "options": {
+                        "select_item_valtext": "room,회의실\nvehicle,사용 차량\nequipment,비품\nother,기타"
+                    }
+                },
+                {
+                    "column_name": "location",
+                    "column_view_name": "장소"
+                },
+                {
+                    "column_name": "capacity",
+                    "column_view_name": "정원・수량"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "예약 가능"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "메모"
+                }
+            ]
+        },
+        {
+            "table_name": "general_booking",
+            "table_view_name": "예약",
+            "description": "시설・비품의 예약입니다.",
+            "custom_columns": [
+                {
+                    "column_name": "resource",
+                    "column_view_name": "시설・비품"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "용건"
+                },
+                {
+                    "column_name": "start_at",
+                    "column_view_name": "시작"
+                },
+                {
+                    "column_name": "end_at",
+                    "column_view_name": "종료"
+                },
+                {
+                    "column_name": "booked_by",
+                    "column_view_name": "예약한 사람"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "메모"
+                }
+            ]
+        },
+        {
+            "table_name": "general_filing",
+            "table_view_name": "신고・갱신",
+            "description": "인허가 갱신・보험 갱신・관공서 신고・점검 등 기한이 있는 총무 업무입니다.",
+            "custom_columns": [
+                {
+                    "column_name": "filing_name",
+                    "column_view_name": "제목"
+                },
+                {
+                    "column_name": "filing_type",
+                    "column_view_name": "종류",
+                    "options": {
+                        "select_item_valtext": "license,인허가 갱신\ninsurance,보험 갱신\ngovernment,관공서 신고\ninspection,점검・검사\ncontract,계약 갱신\nother,기타"
+                    }
+                },
+                {
+                    "column_name": "authority",
+                    "column_view_name": "제출처"
+                },
+                {
+                    "column_name": "due_date",
+                    "column_view_name": "기한"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "상태",
+                    "options": {
+                        "select_item_valtext": "todo,미착수\ndoing,준비 중\ndone,제출・완료"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "담당"
+                },
+                {
+                    "column_name": "attachments",
+                    "column_view_name": "서류"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "메모"
+                }
+            ]
+        },
+        {
+            "table_name": "general_inspection",
+            "table_view_name": "점검 일정",
+            "description": "시설・설비・차량 등의 점검과 갱신 예정입니다. 다음 점검일을 담당자에게 알립니다. 사원은 자신이 담당인 예정만 봅니다.",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "제목"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "대상 (시설·설비)"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "담당자"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "주기",
+                    "options": {
+                        "select_item_valtext": "monthly,매월\nquarterly,3개월마다\nhalf,반년마다\nyearly,매년\nonce,1회만"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "다음 점검일"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "이전 점검일"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "업체"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "비고"
+                }
+            ]
+        }
+    ],
+    "admin_menu": [
+        {
+            "title": "총무",
+            "menu_type": "parent_node",
+            "menu_name": "general"
+        },
+        {
+            "title": "시설・비품",
+            "menu_type": "table",
+            "menu_name": "general_resource"
+        },
+        {
+            "title": "예약",
+            "menu_type": "table",
+            "menu_name": "general_booking"
+        },
+        {
+            "title": "신고・갱신",
+            "menu_type": "table",
+            "menu_name": "general_filing"
+        },
+        {
+            "title": "점검 일정",
+            "menu_type": "table",
+            "menu_name": "general_inspection"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "general_admin_group",
+            "role_group_view_name": "총무",
+            "description": "시설・비품, 예약, 신고・갱신을 보고 만들고 고치는 사람."
+        },
+        {
+            "role_group_name": "general_member_group",
+            "role_group_view_name": "사원",
+            "description": "사원. 시설・비품과 모든 예약을 보고, 예약을 만들고 자신의 예약을 고치는 사람. 신고・갱신은 보지 않습니다."
+        }
+    ],
+    "notifies": [
+        {
+            "suuid": "fd6cc083f35272ac1763",
+            "notify_view_name": "신고・갱신 기한 임박(30일 전)"
+        },
+        {
+            "suuid": "5b83b51c4d91f144c89d",
+            "notify_view_name": "점검 7일 전"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "079e7214af5050caf222",
+            "view_view_name": "목록"
+        },
+        {
+            "suuid": "3bd0b1c1f6a0deb4f757",
+            "view_view_name": "목록"
+        },
+        {
+            "suuid": "8d2b3b7a7eeebc39a8b9",
+            "view_view_name": "목록"
+        },
+        {
+            "suuid": "11b2f103e35f9ecd3c2b",
+            "view_view_name": "목록"
+        }
+    ]
+}
