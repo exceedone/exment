@@ -1,0 +1,170 @@
+{
+    "template_view_name": "Paquete de servicios generales",
+    "description": "Salas, coches y equipos con sus reservas, los vencimientos de licencias, seguros y trámites, grupos de roles de servicios generales y personal, y un menú «Servicios generales».",
+    "custom_tables": [
+        {
+            "table_name": "general_resource",
+            "table_view_name": "Salas y equipos",
+            "description": "Salas de reuniones, coches de empresa y equipos que se pueden reservar.",
+            "custom_columns": [
+                {
+                    "column_name": "resource_name",
+                    "column_view_name": "Nombre"
+                },
+                {
+                    "column_name": "resource_type",
+                    "column_view_name": "Tipo",
+                    "options": {
+                        "select_item_valtext": "room,Sala de reuniones\nvehicle,Coche de empresa\nequipment,Equipo\nother,Otro"
+                    }
+                },
+                {
+                    "column_name": "location",
+                    "column_view_name": "Ubicación"
+                },
+                {
+                    "column_name": "capacity",
+                    "column_view_name": "Aforo / cantidad"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "Reservable"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Nota"
+                }
+            ]
+        },
+        {
+            "table_name": "general_booking",
+            "table_view_name": "Reservas",
+            "description": "Las reservas de salas y equipos.",
+            "custom_columns": [
+                {
+                    "column_name": "resource",
+                    "column_view_name": "Sala / equipo"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "Motivo"
+                },
+                {
+                    "column_name": "start_at",
+                    "column_view_name": "Inicio"
+                },
+                {
+                    "column_name": "end_at",
+                    "column_view_name": "Fin"
+                },
+                {
+                    "column_name": "booked_by",
+                    "column_view_name": "Reservado por"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Nota"
+                }
+            ]
+        },
+        {
+            "table_name": "general_filing",
+            "table_view_name": "Trámites y renovaciones",
+            "description": "Tareas de servicios generales con vencimiento: renovar licencias y seguros, trámites ante organismos públicos, inspecciones.",
+            "custom_columns": [
+                {
+                    "column_name": "filing_name",
+                    "column_view_name": "Título"
+                },
+                {
+                    "column_name": "filing_type",
+                    "column_view_name": "Tipo",
+                    "options": {
+                        "select_item_valtext": "license,Renovación de licencia\ninsurance,Renovación de seguro\ngovernment,Trámite ante un organismo público\ninspection,Inspección\ncontract,Renovación de contrato\nother,Otro"
+                    }
+                },
+                {
+                    "column_name": "authority",
+                    "column_view_name": "Presentar a"
+                },
+                {
+                    "column_name": "due_date",
+                    "column_view_name": "Vencimiento"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Estado",
+                    "options": {
+                        "select_item_valtext": "todo,Sin empezar\ndoing,En preparación\ndone,Presentado / hecho"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Responsable"
+                },
+                {
+                    "column_name": "attachments",
+                    "column_view_name": "Documentos"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Nota"
+                }
+            ]
+        }
+    ],
+    "admin_menu": [
+        {
+            "title": "Servicios generales",
+            "menu_type": "parent_node",
+            "menu_name": "general"
+        },
+        {
+            "title": "Salas y equipos",
+            "menu_type": "table",
+            "menu_name": "general_resource"
+        },
+        {
+            "title": "Reservas",
+            "menu_type": "table",
+            "menu_name": "general_booking"
+        },
+        {
+            "title": "Trámites y renovaciones",
+            "menu_type": "table",
+            "menu_name": "general_filing"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "general_admin_group",
+            "role_group_view_name": "Servicios generales",
+            "description": "Personas que ven, crean y editan las salas y equipos, las reservas y los trámites."
+        },
+        {
+            "role_group_name": "general_member_group",
+            "role_group_view_name": "Personal",
+            "description": "Personal. Ven las salas, los equipos y todas las reservas, reservan y editan sus propias reservas. No ven los trámites."
+        }
+    ],
+    "notifies": [
+        {
+            "suuid": "fd6cc083f35272ac1763",
+            "notify_view_name": "Trámite próximo a vencer (30 días antes)"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "079e7214af5050caf222",
+            "view_view_name": "Lista"
+        },
+        {
+            "suuid": "3bd0b1c1f6a0deb4f757",
+            "view_view_name": "Lista"
+        },
+        {
+            "suuid": "8d2b3b7a7eeebc39a8b9",
+            "view_view_name": "Lista"
+        }
+    ]
+}

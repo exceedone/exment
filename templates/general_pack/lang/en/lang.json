@@ -1,0 +1,170 @@
+{
+    "template_view_name": "General affairs pack",
+    "description": "Rooms, cars and equipment with their bookings, the due dates of licences, insurance and filings, general affairs and staff role groups and a \"General affairs\" menu.",
+    "custom_tables": [
+        {
+            "table_name": "general_resource",
+            "table_view_name": "Rooms & equipment",
+            "description": "Meeting rooms, company cars and equipment that can be booked.",
+            "custom_columns": [
+                {
+                    "column_name": "resource_name",
+                    "column_view_name": "Name"
+                },
+                {
+                    "column_name": "resource_type",
+                    "column_view_name": "Kind",
+                    "options": {
+                        "select_item_valtext": "room,Meeting room\nvehicle,Company car\nequipment,Equipment\nother,Other"
+                    }
+                },
+                {
+                    "column_name": "location",
+                    "column_view_name": "Location"
+                },
+                {
+                    "column_name": "capacity",
+                    "column_view_name": "Capacity / count"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "Bookable"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
+        },
+        {
+            "table_name": "general_booking",
+            "table_view_name": "Bookings",
+            "description": "The bookings of the rooms and equipment.",
+            "custom_columns": [
+                {
+                    "column_name": "resource",
+                    "column_view_name": "Room / equipment"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "Purpose"
+                },
+                {
+                    "column_name": "start_at",
+                    "column_view_name": "Start"
+                },
+                {
+                    "column_name": "end_at",
+                    "column_view_name": "End"
+                },
+                {
+                    "column_name": "booked_by",
+                    "column_view_name": "Booked by"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
+        },
+        {
+            "table_name": "general_filing",
+            "table_view_name": "Filings & renewals",
+            "description": "Work of general affairs with a due date: licence and insurance renewals, filings to public offices, inspections.",
+            "custom_columns": [
+                {
+                    "column_name": "filing_name",
+                    "column_view_name": "Title"
+                },
+                {
+                    "column_name": "filing_type",
+                    "column_view_name": "Kind",
+                    "options": {
+                        "select_item_valtext": "license,Licence renewal\ninsurance,Insurance renewal\ngovernment,Filing to a public office\ninspection,Inspection\ncontract,Contract renewal\nother,Other"
+                    }
+                },
+                {
+                    "column_name": "authority",
+                    "column_view_name": "Submit to"
+                },
+                {
+                    "column_name": "due_date",
+                    "column_view_name": "Due date"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "State",
+                    "options": {
+                        "select_item_valtext": "todo,Not started\ndoing,Preparing\ndone,Submitted / done"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Owner"
+                },
+                {
+                    "column_name": "attachments",
+                    "column_view_name": "Documents"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
+        }
+    ],
+    "admin_menu": [
+        {
+            "title": "General affairs",
+            "menu_type": "parent_node",
+            "menu_name": "general"
+        },
+        {
+            "title": "Rooms & equipment",
+            "menu_type": "table",
+            "menu_name": "general_resource"
+        },
+        {
+            "title": "Bookings",
+            "menu_type": "table",
+            "menu_name": "general_booking"
+        },
+        {
+            "title": "Filings & renewals",
+            "menu_type": "table",
+            "menu_name": "general_filing"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "general_admin_group",
+            "role_group_view_name": "General affairs",
+            "description": "People who see, make and edit the rooms and equipment, the bookings and the filings."
+        },
+        {
+            "role_group_name": "general_member_group",
+            "role_group_view_name": "Staff",
+            "description": "Staff. They see the rooms, equipment and all bookings, make bookings and edit their own. They do not see the filings."
+        }
+    ],
+    "notifies": [
+        {
+            "suuid": "fd6cc083f35272ac1763",
+            "notify_view_name": "Filing due soon (30 days before)"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "079e7214af5050caf222",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "3bd0b1c1f6a0deb4f757",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "8d2b3b7a7eeebc39a8b9",
+            "view_view_name": "List"
+        }
+    ]
+}

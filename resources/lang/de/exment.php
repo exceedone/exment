@@ -5864,6 +5864,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'access_review_help' => 'Wenn ein Systemadministrator eine Überprüfung startet, prüft die für jede Organisation festgelegte Person (sonst die Systemadministratoren) die Rollengruppen, Organisationen, letzte Anmeldung und API-Schlüssel jedes Benutzers und entscheidet „Beibehalten / Entfernen / Ändern“. Die Ergebnisse werden gespeichert und im IT-Prüfbericht angezeigt. Die Überprüfung selbst ändert keine Berechtigungen.',
             'sales' => 'Vertrieb (CRM / SFA)',
             'sales_help' => 'Tabellen für Kunden, Ansprechpartner, Verkaufschancen, Angebote (mit Positionen), Verträge und Aktivitäten; ein Kanban der Verkaufschancen nach Phase mit den Summen der erwarteten Beträge; ein Vertriebs-Dashboard; das Menü „Vertrieb & Kunden“; ein Hinweis 30 Tage vor dem Ende eines Vertrags; und die Rollengruppe „Vertrieb“.',
+            'general_affairs' => 'Verwaltung',
+            'general_affairs_help' => 'Tabellen für Räume und Geräte (Besprechungsräume, Firmenwagen, Geräte) mit ihren Buchungen und für die Fristen von Genehmigungen, Versicherungen und Meldungen an Behörden; das Menü „Verwaltung“; ein Hinweis 30 Tage vor einer Frist; und die Rollengruppen „Verwaltung“ und „Mitarbeiter“.',
             'invoice_schedule' => 'Rechnungspläne',
             'invoice_schedule_help' => 'Erstellt die monatlichen Rechnungen als Entwürfe aus den Rechnungsplänen des Vertriebspakets im nächtlichen Job und benachrichtigt den Ersteller des Plans. Gesendet wird nur, wenn jemand auf Senden drückt. Aktivieren Sie auch das Vertriebspaket.',
         ],

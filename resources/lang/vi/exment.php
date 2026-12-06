@@ -5864,6 +5864,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'access_review_help' => 'Khi quản trị viên hệ thống bắt đầu rà soát, người được chỉ định cho từng tổ chức (nếu chưa chỉ định thì là quản trị viên hệ thống) sẽ xem nhóm vai trò, tổ chức, lần đăng nhập cuối và khóa API của từng người dùng, rồi chọn “Giữ nguyên / Gỡ bỏ / Thay đổi”. Kết quả được lưu lại và hiển thị trong báo cáo kiểm toán CNTT. Bản thân việc rà soát không thay đổi quyền.',
             'sales' => 'Bán hàng (CRM / SFA)',
             'sales_help' => 'Các bảng khách hàng, người liên hệ của khách hàng, cơ hội bán hàng, báo giá (có chi tiết), hợp đồng và hoạt động; kanban cơ hội bán hàng theo giai đoạn kèm tổng số tiền dự kiến; bảng điều khiển bán hàng; menu "Bán hàng & khách hàng"; thông báo 30 ngày trước khi hợp đồng kết thúc; và nhóm vai trò "Bán hàng".',
+            'general_affairs' => 'Hành chính',
+            'general_affairs_help' => 'Các bảng phòng và thiết bị (phòng họp, xe công ty, thiết bị) cùng việc đặt chỗ, và thời hạn gia hạn giấy phép, bảo hiểm, nộp hồ sơ cho cơ quan nhà nước; menu "Hành chính"; thông báo trước 30 ngày khi hồ sơ đến hạn; và các nhóm vai trò "Hành chính" và "Nhân viên".',
             'invoice_schedule' => 'Tự động tạo hóa đơn',
             'invoice_schedule_help' => 'Tạo hóa đơn hằng tháng dưới dạng bản nháp từ lịch tự động tạo hóa đơn của gói bán hàng trong tác vụ hằng đêm, và báo cho người tạo lịch. Chỉ gửi khi có người nhấn Gửi. Hãy bật cả gói bán hàng.',
         ],
