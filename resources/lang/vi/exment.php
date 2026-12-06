@@ -5279,6 +5279,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'scopes' => [
             'me' => 'Lấy thông tin người dùng đăng nhập',
             'table_read' => 'Lấy thông tin bảng',
+            'table_write' => 'Tạo bảng',
             'view_read' => 'Lấy thông tin chế độ xem',
             'value_read' => 'Lấy dữ liệu',
             'value_write' => 'Lấy, thêm mới, cập nhật, xóa dữ liệu',
@@ -5587,6 +5588,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'purposes' => [
             'mcp' => 'Kết nối từ AI (MCP)',
             'mcp_help' => 'AI như Claude tìm và đọc dữ liệu với tư cách là bạn.',
+            'mcp_build' => 'Tạo bảng (MCP)',
+            'mcp_build_help' => 'AI tạo bảng mới và các cột qua MCP: trước tiên đưa ra kế hoạch để người kiểm tra, sau đó tạo bảng đúng như kế hoạch. Không thay đổi bảng đã có. Dành cho quản trị viên hệ thống, dùng khóa có phạm vi "Tạo bảng". Những gì được tạo được ghi vào nhật ký thao tác.',
             'api' => 'Kết nối hệ thống khác bằng API',
             'api_help' => 'Hệ thống khác đọc dữ liệu, thêm hoặc cập nhật dữ liệu.',
             'read_only' => 'Chỉ đọc (tự dùng)',
@@ -5602,10 +5605,12 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'user_org' => 'Người dùng và tổ chức',
             'plugin' => 'Plugin',
             'log' => 'Nhật ký',
+            'build' => 'Tạo (quản trị viên hệ thống)',
             'others' => 'Khác',
         ],
         'scope_labels' => [
             'table_read' => 'Xem cài đặt bảng và cột',
+            'table_write' => 'Tạo bảng (MCP)',
             'view_read' => 'Xem các view',
             'value_read' => 'Xem dữ liệu và tệp đính kèm',
             'value_write' => 'Thêm, cập nhật và xóa dữ liệu',

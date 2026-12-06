@@ -60,7 +60,7 @@ class McpTools
             'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => static::maxRows(), 'description' => 'How many (at most ' . static::maxRows() . ').'],
             'offset' => ['type' => 'integer', 'minimum' => 0, 'description' => 'How many to skip: the next_offset of the answer before.'],
         ];
-        return [
+        $tools = [
             [
                 'name' => 'list_tables',
                 'description' => 'The tables of Exment the user can see: name, label and description.',
@@ -126,6 +126,48 @@ class McpTools
                 'description' => 'One role group: its permissions, users and organizations (the users and organizations are paged with limit and offset).' . $members . $untrusted,
                 'inputSchema' => ['type' => 'object', 'properties' => ['role_group_id' => ['type' => 'integer', 'description' => 'The id of the role group.']] + $paging, 'required' => ['role_group_id']],
                 'annotations' => $readOnly,
+            ],
+        ];
+        // making a table (ISS02962): only while the feature is on
+        if (\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MCP_BUILD)) {
+            $tools = array_merge($tools, static::buildDefinitions());
+        }
+        return $tools;
+    }
+
+    /**
+     * The tools that make a table: the plan first (nothing made), then the table as planned.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected static function buildDefinitions(): array
+    {
+        $request = [
+            'table' => ['type' => 'string', 'description' => 'The name of the new table: 2 to 40 letters a-z, digits and "_", beginning with a letter.'],
+            'label' => ['type' => 'string', 'description' => 'The label of the table shown to people.'],
+            'description' => ['type' => 'string', 'description' => 'What the table is for (optional).'],
+            'columns' => ['type' => 'array', 'maxItems' => TableBuilder::MAX_COLUMNS, 'items' => ['type' => 'object', 'properties' => [
+                'name' => ['type' => 'string', 'description' => 'The name of the column: letters a-z, digits and "_", beginning with a letter.'],
+                'label' => ['type' => 'string', 'description' => 'The label shown to people.'],
+                'type' => ['type' => 'string', 'enum' => TableBuilder::TYPES],
+                'required' => ['type' => 'boolean'],
+                'choices' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The choices of a select column.'],
+            ], 'required' => ['name', 'type']]],
+        ];
+        $required = ['table', 'label', 'columns'];
+        $who = ' For the system administrators, with a key or token of the scope "' . ApiScope::TABLE_WRITE . '".';
+        return [
+            [
+                'name' => 'plan_table',
+                'description' => 'What create_table would make: a new table and its columns, checked. Nothing is made. Show the plan to the person and ask before create_table; give create_table the same request and the confirmation of this answer.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $request, 'required' => $required],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'create_table',
+                'description' => 'Make the new table of a plan, after the person said yes to it: the same request as plan_table, and its confirmation. A table that is there is never changed.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $request + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_table gave for this request.']], 'required' => array_merge($required, ['confirmation'])],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
             ],
         ];
     }
@@ -201,6 +243,18 @@ class McpTools
                     $organizations = $this->page($found['organization'], $args, 'organization');
                     unset($found['user'], $found['organization']);
                     return $this->answer($found + ['user' => $users, 'organization' => $organizations]);
+                case 'plan_table':
+                    $this->needBuild();
+                    $plan = TableBuilder::plan($args);
+                    return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user)]);
+                case 'create_table':
+                    $this->needBuild();
+                    $plan = TableBuilder::plan($args);
+                    if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user), strval($args['confirmation'] ?? ''))) {
+                        throw new ToolError('The confirmation is not the one of this request: call plan_table with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    $table = TableBuilder::create($plan, $this->user);
+                    return $this->answer(['made' => ['table' => $table->table_name, 'label' => $table->table_view_name, 'url' => admin_urls('data', $table->table_name)]]);
             }
         } catch (ToolError $e) {
             return ['content' => [['type' => 'text', 'text' => $e->getMessage()]], 'isError' => true];
@@ -271,6 +325,20 @@ class McpTools
             'offset' => $offset,
             'next_offset' => $offset + $limit < $total ? $offset + $limit : null,
         ];
+    }
+
+    /**
+     * Making a table: the feature, a system administrator, and the scope table_write.
+     */
+    protected function needBuild(): void
+    {
+        if (!\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MCP_BUILD)) {
+            throw new ToolError('Making tables from MCP is not used on this site.');
+        }
+        if (!$this->user->isAdministrator()) {
+            throw new ToolError('Only a system administrator makes tables.');
+        }
+        $this->needScope(ApiScope::TABLE_WRITE);
     }
 
     protected function needScope(string $scope): void

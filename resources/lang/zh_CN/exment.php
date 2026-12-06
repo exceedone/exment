@@ -5279,6 +5279,7 @@ IP 地址: :ip
         'scopes' => [
             'me' => '获取登录用户信息',
             'table_read' => '获取表信息',
+            'table_write' => '创建表',
             'view_read' => '获取视图信息',
             'value_read' => '获取数据',
             'value_write' => '获取、新建、更新、删除数据',
@@ -5587,6 +5588,8 @@ IP 地址: :ip
         'purposes' => [
             'mcp' => '从 AI（MCP）连接',
             'mcp_help' => 'Claude 等 AI 以您的身份查找并读取数据。',
+            'mcp_build' => '创建表（MCP）',
+            'mcp_build_help' => 'AI 通过 MCP 创建新表和列：先给出要创建的方案，由人确认，再按方案创建。不会更改已有的表。供系统管理员使用带有“创建表”范围的密钥。创建的内容会记录在操作日志中。',
             'api' => '从其他系统通过 API 连接',
             'api_help' => '其他系统读取数据，或登记、更新数据。',
             'read_only' => '只读（自己使用）',
@@ -5602,10 +5605,12 @@ IP 地址: :ip
             'user_org' => '用户和组织',
             'plugin' => '插件',
             'log' => '日志',
+            'build' => '创建（系统管理员）',
             'others' => '其他',
         ],
         'scope_labels' => [
             'table_read' => '查看表和列的设置',
+            'table_write' => '创建表（MCP）',
             'view_read' => '查看视图',
             'value_read' => '查看数据和附件',
             'value_write' => '登记、更新和删除数据',

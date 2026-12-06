@@ -41,6 +41,7 @@ class UserApiKeyController extends AdminControllerBase
         'user_org' => [ApiScope::ME, ApiScope::USER_ORG_READ, ApiScope::USER_ORG_WRITE, ApiScope::ROLE_GROUP_READ, ApiScope::ROLE_GROUP_WRITE],
         'plugin' => [ApiScope::PLUGIN],
         'log' => [ApiScope::LOG],
+        'build' => [ApiScope::TABLE_WRITE],
     ];
 
     /** The scopes of "from another system by the API": read, and write the data and the workflow. */
