@@ -49,6 +49,10 @@
                 {
                     "column_name": "total",
                     "column_view_name": "合计"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "部门"
                 }
             ]
         },

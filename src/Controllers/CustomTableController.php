@@ -283,6 +283,15 @@ class CustomTableController extends AdminControllerBase
         $form->embeds('options', exmtrans("custom_column.options.header"), function ($form) use ($has_parent, $id) {
             $form->color('color', exmtrans("custom_table.color"))->help(exmtrans("custom_table.help.color"));
             $form->icon('icon', exmtrans("custom_table.icon"))->help(exmtrans("custom_table.help.icon"));
+            // an emoji in place of the icon in the left menu (ISS00357)
+            $form->text('emoji', exmtrans("custom_table.emoji"))
+                ->attribute(['maxlength' => \Exceedone\Exment\Services\TableEmoji::MAX_LENGTH, 'style' => 'max-width:8em', 'placeholder' => '📁'])
+                ->rules([function ($attribute, $value, $fail) {
+                    if (!\Exceedone\Exment\Services\TableEmoji::valid(is_string($value) ? $value : null)) {
+                        $fail(exmtrans('custom_table.emoji_invalid'));
+                    }
+                }])
+                ->help(exmtrans("custom_table.help.emoji"));
             \Exceedone\Exment\Services\ScreenExtensions::call('custom_table.options', $form, $id);
             $form->switchbool('search_enabled', exmtrans("custom_table.search_enabled"))->help(exmtrans("custom_table.help.search_enabled"))->default("1")
             ;
@@ -292,6 +301,11 @@ class CustomTableController extends AdminControllerBase
             ;
             $form->switchbool('one_record_flg', exmtrans("custom_table.one_record_flg"))
                 ->help(exmtrans("custom_table.help.one_record_flg"))
+                ->default("0")
+            ;
+            // the lines of this table typed like a spreadsheet, where a form shows them as a table
+            $form->switchbool('grid_input', exmtrans("custom_table.grid_input"))
+                ->help(exmtrans("custom_table.help.grid_input"))
                 ->default("0")
             ;
             $form->switchbool('attachment_flg', exmtrans("custom_table.attachment_flg"))->help(exmtrans("custom_table.help.attachment_flg"))
@@ -457,21 +471,25 @@ class CustomTableController extends AdminControllerBase
         ];
 
         $class = uniqid();
+        // The words go into the script as JavaScript strings: a translation may hold a double quote
+        // (vi, es, ko: 'nhập "%s"'), which ended the string and stopped the whole script of the page.
+        $js = array_map(fn ($text) => json_encode(strval($text), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), $trans + ['url' => $url, 'list_url' => $listUrl, 'keyword' => $keyword]);
+        $deleteHtml = esc_html($trans['delete']);
 
         $script = <<<SCRIPT
 
 $('.{$class}-delete').unbind('click').click(function() {
-    Exment.CommonEvent.ShowSwal("$url", {
-        title: "{$trans['delete_confirm']}",
-        text: "{$trans['delete_guide']}",
+    Exment.CommonEvent.ShowSwal({$js['url']}, {
+        title: {$js['delete_confirm']},
+        text: {$js['delete_guide']},
         input: 'text',
         method: 'delete',
-        confirm:"{$trans['confirm']}",
-        cancel:"{$trans['cancel']}",
-        redirect: "$listUrl",
+        confirm: {$js['confirm']},
+        cancel: {$js['cancel']},
+        redirect: {$js['list_url']},
         preConfirmValidate: function(input){
-            if (input != "$keyword") {
-                return "{$trans['delete_keyword']}";
+            if (input != {$js['keyword']}) {
+                return {$js['delete_keyword']};
             }
 
             return true;
@@ -485,8 +503,8 @@ SCRIPT;
 
         return <<<HTML
 <div class="btn-group float-end" style="margin-right: 5px">
-    <a href="javascript:void(0);" class="btn btn-sm btn-danger d-flex align-items-center p-2 {$class}-delete" title="{$trans['delete']}">
-        <i class="fa fa-trash"></i><span class="d-none d-md-inline">  {$trans['delete']}</span>
+    <a href="javascript:void(0);" class="btn btn-sm btn-danger d-flex align-items-center p-2 {$class}-delete" title="{$deleteHtml}">
+        <i class="fa fa-trash"></i><span class="d-none d-md-inline">  {$deleteHtml}</span>
     </a>
 </div>
 HTML;

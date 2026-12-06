@@ -20,16 +20,30 @@ class RevisionCountDefaultTest extends FeatureTestBase
 
     protected const TABLE_NAME = 'iss173_revision_count';
 
+    /** @var mixed the features of the site before the test */
+    protected $featuresBefore = null;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         config(['exment.revision_count_default' => 250]);
+        // the Studio on, whatever the features of the site are (a test machine may have chosen
+        // others); put back in tearDown()
+        $this->featuresBefore = \Exceedone\Exment\Model\System::features();
+        $features = is_array($this->featuresBefore) ? $this->featuresBefore : [];
+        $features[\Exceedone\Exment\Services\Features::STUDIO] = ['enabled' => true, 'role_groups' => null, 'menu' => true];
+        \Exceedone\Exment\Model\System::features($features);
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        \Exceedone\Exment\Services\Features::reset();
     }
 
     protected function tearDown(): void
     {
+        \Exceedone\Exment\Model\System::features($this->featuresBefore);
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        \Exceedone\Exment\Services\Features::reset();
         System::clearRequestSession();
         $table = CustomTable::where('table_name', static::TABLE_NAME)->first();
         if (isset($table)) {

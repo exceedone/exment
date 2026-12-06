@@ -29,6 +29,12 @@ class TextExtractor
     /** The largest part of an Office file (a zip) read for its text. */
     public const ZIP_PART_MAX_BYTES = 20 * 1024 * 1024;
 
+    /** The parts read of one Office file together, unpacked (a zip bomb). */
+    public const ZIP_TOTAL_MAX_BYTES = 50 * 1024 * 1024;
+
+    /** A part over 1 MB that unpacks this many times its packed size is a zip bomb. */
+    public const ZIP_MAX_RATIO = 200;
+
     public static function maxChars(): int
     {
         return max(1000, intval(config('exment.file_server_text_max_chars', 1000000)));
@@ -193,6 +199,23 @@ class TextExtractor
                 }
             }
             natsort($names);
+            // a zip bomb: the parts together too large, or a part packed beyond any real document
+            $total = 0;
+            foreach ($names as $entry) {
+                $stat = $zip->statName($entry);
+                if ($stat === false) {
+                    continue;
+                }
+                $size = intval($stat['size']);
+                $packed = max(1, intval($stat['comp_size']));
+                if ($size > 1024 * 1024 && intdiv($size, $packed) > static::ZIP_MAX_RATIO) {
+                    return null;
+                }
+                $total += $size;
+            }
+            if ($total > static::ZIP_TOTAL_MAX_BYTES) {
+                return null;
+            }
             $parts = [];
             $length = 0;
             foreach ($names as $entry) {

@@ -16,6 +16,15 @@ namespace Exceedone\Exment\Services\Encryption;
  */
 class Secrets
 {
+    /**
+     * Also the values kept with APP_KEY directly before (ISS00152, stage 3a): the key of the 2-step
+     * verification, the secrets of the login settings and of the plugins (EncPassword), the
+     * passwords of the system settings, the links of the file server, the mails not sent, the
+     * secrets of the webhooks are now written with encrypt() here and read with decrypt() here,
+     * which reads every form (the keys of the columns, "app:", the payload of encrypt() and of
+     * Crypt::encryptString): the values of before and of now can be mixed until they are moved
+     * (exment:app-key migrate).
+     */
     /** A secret encrypted with APP_KEY begins with this. */
     public const APP_PREFIX = 'app:';
 
@@ -54,7 +63,12 @@ class Secrets
         try {
             return strval(decrypt($stored));
         } catch (\Throwable $e) {
-            return null;
+            // a value of Crypt::encryptString (not serialized: the links, the mails kept before, ISS00152)
+            try {
+                return strval(decrypt($stored, false));
+            } catch (\Throwable $e2) {
+                return null;
+            }
         }
     }
 

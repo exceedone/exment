@@ -1,7 +1,13 @@
 name: phpunit
 
+# Pull requests run the jobs that catch most (MySQL, the PHP of docker-exment: unit, feature in 3
+# parts side by side, browser, the skeleton). The whole matrix (MariaDB, the other versions of PHP)
+# runs after a merge into develop/* (push), every night, and by hand. A draft pull request, and one
+# stacked on another pull request (its base is not develop/* or master), runs nothing: it runs when
+# it is marked ready for review, or when its base becomes develop/*.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
     paths:
       - 'composer.json'
       - 'composer.lock'
@@ -15,10 +21,31 @@ on:
       - 'resources/**'
       - 'src/**'
       - 'tests/**'
+  push:
+    branches:
+      - 'develop/**'
+    paths:
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpstan.neon.dist'
+      - 'phpstan-baseline.neon'
+      - 'phpunit.xml*'
+      - 'installer/**'
+      - '.github/workflows/**'
+      - 'config/**'
+      - 'database/**'
+      - 'resources/**'
+      - 'src/**'
+      - 'tests/**'
+  schedule:
+    - cron: '0 17 * * *'   # every day 02:00 JST
+  workflow_dispatch:
 
 env:
   DOCKER_EXMENT_REPOSITORY: exceedone/docker-exment
   EXMENT_BOILERPLATE_REPOSITORY: exceedone/exment-boilerplate
+  # the parts the feature tests are run in, side by side
+  FEATURE_PARTS: 3
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
@@ -26,22 +53,106 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  exment-testing:
+  # which jobs run: a pull request the short list, the rest the whole matrix
+  plan:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       (startsWith(github.event.pull_request.base.ref, 'develop/') || github.event.pull_request.base.ref == 'master') &&
+       (github.event.action != 'edited' || github.event.changes.base != null))
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      php: ${{ steps.plan.outputs.php }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.DOCKER_EXMENT_REPOSITORY }}
+          path: ./docker-exment
+          sparse-checkout: .env
+          sparse-checkout-cone-mode: false
+
+      - name: The jobs of this run
+        id: plan
+        env:
+          FULL: ${{ github.event_name != 'pull_request' }}
+          # the other versions of PHP of the whole matrix (unit and feature, MySQL), and those
+          # that do not block (their failure is shown, the run stays green): 7.4 runs on PHP 8.3 to
+          # 8.5; 8.5 does not block until the dependencies of 7.4 (Laravel 13) are in
+          MORE_PHP: '8.4'
+          OPTIONAL_PHP: '8.5'
+        run: |
+          default=$(grep -E '^EXMENT_DOCKER_PHP_VERSION=' docker-exment/.env | cut -d= -f2)
+          python3 - "$default" <<'EOF'
+          import json, os, sys
+          default = sys.argv[1]
+          parts = int(os.environ['FEATURE_PARTS'])
+          full = os.environ['FULL'] == 'true'
+          tests = ['unit'] + [f'feature-{i}' for i in range(1, parts + 1)] + ['browser']
+          jobs = []
+          def add(php, phpv, db, test, optional=False):
+              jobs.append({'php': php, 'phpv': phpv, 'db': db, 'test': test, 'optional': optional})
+          for db in (['mysql', 'mariadb'] if full else ['mysql']):
+              for test in tests:
+                  add('default', default, db, test)
+          add('default', default, 'mysql', 'skeleton')
+          if full:
+              more = [v for v in os.environ['MORE_PHP'].split() if v]
+              optional = [v for v in os.environ['OPTIONAL_PHP'].split() if v]
+              for v in more + optional:
+                  for test in tests[:-1]:
+                      add(v, v, 'mysql', test, v in optional)
+          php = sorted({j['phpv'] for j in jobs})
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write('matrix=' + json.dumps({'include': jobs}) + '\n')
+              out.write('php=' + json.dumps(php) + '\n')
+          print(f"{len(jobs)} jobs, PHP {', '.join(php)}")
+          EOF
+
+  # the php image of docker-exment, built once for each version of PHP and handed to the jobs
+  image:
+    needs: plan
     runs-on: ubuntu-24.04
     strategy:
-      fail-fast: false
       matrix:
-        # a pull request to master is most often the copy of one to 7.2, which runs both
-        # databases: master runs MySQL only (fewer jobs waiting for a runner)
-        db: ${{ github.base_ref == 'master' && fromJSON('["mysql"]') || fromJSON('["mysql", "mariadb"]') }}
-        test: ["feature", "unit", "browser"]
-        # one more host: its App\Http\Controllers\Controller is the empty abstract class of the
-        # Laravel 11/12 skeleton (the zip of exment.net, "composer create-project laravel/laravel"),
-        # not exment-boilerplate's, which extends Illuminate\Routing\Controller. The admin screens
-        # and exment:publish outside the console are run on it (one database, one PHP version).
-        include:
-          - db: mysql
-            test: skeleton
+        phpv: ${{ fromJSON(needs.plan.outputs.php) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.DOCKER_EXMENT_REPOSITORY }}
+          path: ./docker-exment
+
+      - uses: docker/setup-buildx-action@v3
+
+      # its layers kept between runs (the OS packages and the SQL Server drivers are not made
+      # again each time); named as docker compose names it (docker-exment-php)
+      - name: Build the php image (kept layers)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./docker-exment/docker/php
+          build-args: PHP_VERSION=${{ matrix.phpv }}
+          tags: docker-exment-php:latest
+          outputs: type=docker,dest=${{ runner.temp }}/php-image.tar
+          cache-from: type=gha,scope=docker-exment-php-${{ matrix.phpv }}
+          cache-to: type=gha,mode=max,scope=docker-exment-php-${{ matrix.phpv }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: php-image-${{ matrix.phpv }}
+          path: ${{ runner.temp }}/php-image.tar
+          retention-days: 1
+          compression-level: 1
+
+  exment-testing:
+    needs: [plan, image]
+    # the names of the checks: "exment-testing (default, mysql, unit)", "... feature-1", and
+    # "exment-testing (mysql, skeleton)" as before
+    name: ${{ matrix.test == 'skeleton' && 'exment-testing (mysql, skeleton)' || format('exment-testing ({0}, {1}, {2})', matrix.php, matrix.db, matrix.test) }}
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ matrix.optional }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,21 +202,22 @@ jobs:
       # the php image of docker-exment, built with its layers kept between runs (the OS packages
       # and the SQL Server drivers are not made again each time). Tagged with the name docker
       # compose gives it (docker-exment-php), so "up" uses it and does not build it again.
+      # matrix.php, when given, is written into docker-exment's .env: the image is built with it
+      # (build-args below) and docker compose uses the same value.
+      # the PHP of the job, in docker-exment's .env: docker compose uses the image of the job "image"
       - name: The PHP version of docker-exment
         id: php
-        run: echo "version=$(grep -E '^EXMENT_DOCKER_PHP_VERSION=' docker-exment/.env | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+        run: |
+          sed -i -E 's/^EXMENT_DOCKER_PHP_VERSION=.*/EXMENT_DOCKER_PHP_VERSION=${{ matrix.phpv }}/' docker-exment/.env
+          echo "version=${{ matrix.phpv }}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Build the php image (kept layers)
-        uses: docker/build-push-action@v6
+      - uses: actions/download-artifact@v4
         with:
-          context: ./docker-exment/docker/php
-          build-args: PHP_VERSION=${{ steps.php.outputs.version }}
-          tags: docker-exment-php:latest
-          load: true
-          cache-from: type=gha,scope=docker-exment-php-${{ steps.php.outputs.version }}
-          cache-to: type=gha,mode=max,scope=docker-exment-php-${{ steps.php.outputs.version }}
+          name: php-image-${{ matrix.phpv }}
+          path: ${{ runner.temp }}/php-image
+
+      - name: Load the php image (built once by the job "image")
+        run: docker load -i "$RUNNER_TEMP/php-image/php-image.tar"
 
       - name: The host's base controller is the Laravel 11/12 skeleton's
         if: matrix.test == 'skeleton'
@@ -131,6 +243,14 @@ jobs:
           # of exment it keeps), so exment's ^2.1.1 is met.
           git -C exment-boilerplate/exment-admin-core checkout -B master
           docker compose -f docker-compose.yml exec -T php sed -i -E -e 's/"dev-master as 1\.[0-9.]+"/"dev-master as 2.99.0"/' -e 's/"alias": "1\.[0-9.]+"/"alias": "2.99.0"/' -e 's/"alias_normalized": "1\.[0-9.]+"/"alias_normalized": "2.99.0.0"/' -e 's#"exceedone/exment-admin-core": "\^1\.[0-9.]+"#"exceedone/exment-admin-core": "^2.0"#' composer.json composer.lock
+
+      - name: The tests run on the PHP asked for
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php php -v
+          want="${{ steps.php.outputs.version }}"
+          got=$(docker compose -f docker-compose.yml exec -T php php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
+          if [ "$got" != "$want" ]; then echo "::error::PHP $got runs, $want was asked for"; exit 1; fi
 
       - name: Make ${{ matrix.db }} Initialize
         working-directory: docker-exment
@@ -161,7 +281,7 @@ jobs:
           exit 1
 
       - name: PHPUnit Test
-        if: matrix.test != 'skeleton'
+        if: matrix.test == 'unit' || matrix.test == 'browser'
         working-directory: docker-exment
         # A test that ends the process (exit in the code it calls) stops PHPUnit with code 0 and
         # no summary, so the job looked green with half of the tests not run. The job now also
@@ -169,6 +289,58 @@ jobs:
         run: |
           set -o pipefail
           docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php composer run exment:test:${{ matrix.test }} 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
+          if ! grep -qE '^(OK \(|Tests: [0-9]+)' "$RUNNER_TEMP/phpunit.log"; then
+            echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
+            tail -20 "$RUNNER_TEMP/phpunit.log"
+            exit 1
+          fi
+
+      # a part of the feature tests: the files of tests/Feature in their order (as PHPUnit runs the
+      # folder), cut into FEATURE_PARTS slices of about the same size, each on a database of its own
+      - name: PHPUnit Test (a part of the feature tests)
+        if: startsWith(matrix.test, 'feature-')
+        working-directory: docker-exment
+        run: |
+          set -o pipefail
+          part="${{ matrix.test }}"; part="${part#feature-}"
+          # written by the runner to its temp folder, then into the container (exment-boilerplate
+          # belongs to the container's user after composer install)
+          cat > "$RUNNER_TEMP/ci-feature-part.php" <<'EOF'
+          <?php
+          // php ci-feature-part.php PART PARTS: phpunit-part.xml, phpunit.xml with the files of this part
+          [, $part, $parts] = $argv;
+          $part = (int) $part;
+          $parts = (int) $parts;
+          $dir = 'vendor/exceedone/exment/tests/Feature';
+          $files = [];
+          foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)) as $file) {
+              if (str_ends_with($file->getFilename(), 'Test.php')) {
+                  $files[] = str_replace('\\', '/', $file->getPathname());
+              }
+          }
+          sort($files, SORT_STRING);
+          $sizes = array_map('filesize', $files);
+          $total = max(1, array_sum($sizes));
+          $mine = [];
+          $done = 0;
+          foreach ($files as $i => $path) {
+              // the part of a file: where its middle falls
+              $at = intdiv((int) (($done + $sizes[$i] / 2) * $parts), $total) + 1;
+              if (min($parts, $at) === $part) {
+                  $mine[] = $path;
+              }
+              $done += $sizes[$i];
+          }
+          $suite = '<testsuites><testsuite name="Feature-' . $part . '">' . "\n"
+              . implode("\n", array_map(fn ($path) => '<file>./' . $path . '</file>', $mine)) . "\n</testsuite></testsuites>";
+          $xml = preg_replace('#<testsuites>.*?</testsuites>#s', $suite, (string) file_get_contents('phpunit.xml'), 1);
+          file_put_contents('phpunit-part.xml', $xml);
+          fwrite(STDERR, "feature part $part/$parts: " . count($mine) . ' of ' . count($files) . " files\n");
+          EOF
+          docker compose -f docker-compose.yml exec -T php sh -c 'cat > ci-feature-part.php' < "$RUNNER_TEMP/ci-feature-part.php"
+          docker compose -f docker-compose.yml exec -T php composer run exment:test:init
+          docker compose -f docker-compose.yml exec -T php php ci-feature-part.php "$part" "$FEATURE_PARTS"
+          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php ./vendor/bin/phpunit -c phpunit-part.xml -d memory_limit=512M 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
           if ! grep -qE '^(OK \(|Tests: [0-9]+)' "$RUNNER_TEMP/phpunit.log"; then
             echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
             tail -20 "$RUNNER_TEMP/phpunit.log"

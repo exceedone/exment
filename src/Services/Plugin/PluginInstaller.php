@@ -301,6 +301,13 @@ class PluginInstaller
             //Validate json file with fields require
             // @phpstan-ignore-next-line
             $checkRuleConfig = static::checkRuleConfigFile($json, $tmpDiskItem, $pluginFileBasePath);
+            // a theme (ISS03011): its theme.json, its views and its variables before it is installed
+            if ($checkRuleConfig === true && static::isTheme($json)) {
+                $problems = \Exceedone\Exment\Services\Site\Theme::checkFolder(dirname($config_path));
+                if (count($problems) > 0) {
+                    $checkRuleConfig = implode("\r\n", $problems);
+                }
+            }
             if ($checkRuleConfig === true) {
                 //Check if the name of the plugin has existed
                 // @phpstan-ignore-next-line
@@ -387,6 +394,20 @@ class PluginInstaller
                 return back()->with('errorMess', $checkRuleConfig);
             }
         }
+    }
+
+    /**
+     * Whether config.json is of a plugin of the type theme.
+     *
+     * @param mixed $json
+     */
+    public static function isTheme($json): bool
+    {
+        $types = array_get(is_array($json) ? $json : [], 'plugin_type');
+        $types = is_array($types) ? $types : explode(',', strval($types));
+        return in_array('theme', array_map(function ($type) {
+            return strtolower(trim(strval($type)));
+        }, $types), true);
     }
 
     /**

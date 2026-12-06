@@ -293,6 +293,17 @@ class Permission
             case "file_server":
                 // every user; the workspaces, folders and files have their own permissions (Services\FileServer\Access)
                 return true;
+            case "access_reviews":
+                // the pages: every user (the reviewers are users); the page shows a reviewer only
+                // theirs and lets only the system administrators start and close (Services\AccessReviews).
+                // The menu: the system administrators, and a user who has people to review now
+                if (!$isMenu) {
+                    return true;
+                }
+                if ($this->role_type == RoleType::SYSTEM && array_key_exists('system', $this->permission_details)) {
+                    return true;
+                }
+                return \Exceedone\Exment\Services\AccessReviews::hasOpenItems();
             case "notify_navbar":
             case "workflow_task":
             case "tmpfiles":
@@ -317,10 +328,18 @@ class Permission
             case "security_check":
             case "api_keys":
             case "maintenance":
+            case "appearance":
             case "scheduled_jobs":
             case "mail_queue":
+            case "automations":
             case "api_rate_raises":
             case "sync":
+            case "guests":
+            case "account_inactivity":
+            case "version_thinning":
+            case "log_alerts":
+            case "log_integrity":
+            case "country_filter":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_key_exists('system', $this->permission_details);
                 }
@@ -530,8 +549,8 @@ class Permission
         if (!isset($plugin)) {
             return false;
         }
-        // check if all user permitted
-        if (boolval($plugin->getOption('all_user_enabled'))) {
+        // check if all user permitted ("all users" is for the users, not the guests: ISS02980)
+        if (boolval($plugin->getOption('all_user_enabled')) && !\Exceedone\Exment\Services\Guest\GuestPolicy::is()) {
             return true;
         }
         if ($this->role_type == RoleType::SYSTEM) {

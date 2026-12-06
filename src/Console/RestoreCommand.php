@@ -67,6 +67,7 @@ class RestoreCommand extends Command
         }
 
         $result = 0;
+        $run = null;
 
         try {
             $this->restore->initBackupRestore();
@@ -86,13 +87,13 @@ class RestoreCommand extends Command
             $this->info(strval(exmtrans('backup.run.message.cli_started', ['kind' => exmtrans('backup.run.kinds.restore'), 'uuid' => $run->uuid])));
 
             $result = BackupRuns::runRestore($run, $this->restore, $file, $tmp, function (string $line) {
+                $this->printed[] = $line;
                 $this->line($line);
             }, boolval($this->option('backup-first')));
             $this->line(strval(exmtrans('backup.run.message.cli_log', ['path' => BackupRuns::logRelativePath($run)])));
+            $this->printRunLog($run);
 
-            if ($this->restore->isConfigSkipped()) {
-                $this->warn(exmtrans('backup.message.restore_config_skipped'));
-            }
+            $this->warnAfterRestore();
         } catch (BackupRunLockedException $e) {
             $this->error($e->getMessage());
             return 1;
@@ -102,6 +103,8 @@ class RestoreCommand extends Command
         } catch (RestoreFailedException $e) {
             // stopped: before the database was changed (nothing was restored), or midway
             $this->error($e->getMessage());
+            // with --verbose: where it stopped and why, as the log has it
+            $this->printRunLog($run);
             return 1;
         } catch (InvalidZipEntryException $e) {
             // a refused backup zip is a bad input file, not a crash: say so and stop.
@@ -123,6 +126,34 @@ class RestoreCommand extends Command
 
         return 0;
     }
+
+    /**
+     * What the person who ran the restore should know (the screen says the same): the config files
+     * of the backup skipped, a backup whose table definition is cut short (its tables kept).
+     */
+    protected function warnAfterRestore(): void
+    {
+        if ($this->restore->isConfigSkipped()) {
+            $this->warnOnce(strval(exmtrans('backup.message.restore_config_skipped')));
+        }
+        if ($this->restore->isDefinitionCutShort()) {
+            $this->warnOnce(strval(exmtrans('backup.message.restore_definition_incomplete')));
+        }
+    }
+
+    /** A note, unless a line of the progress said it already. */
+    protected function warnOnce(string $note): void
+    {
+        foreach ($this->printed as $line) {
+            if ($note !== '' && str_contains($line, $note)) {
+                return;
+            }
+        }
+        $this->warn($note);
+    }
+
+    /** @var array<int, string> the lines of the progress printed by this run */
+    protected array $printed = [];
 
     /**
      * Run the restore of a run the screen started (queued): its file is in the run.
@@ -203,5 +234,39 @@ class RestoreCommand extends Command
         $file = $this->choice('Please choice backup file.', collect($list)->pluck('file_name')->toArray());
 
         return $file;
+    }
+
+    /**
+     * With --verbose (-v): the log of the run on the screen too (the check of the backup, what
+     * was converted, where it stopped). The log has no password and no value of the data.
+     *
+     * @param BackupRun|null $run
+     */
+    protected function printRunLog($run): void
+    {
+        if (!isset($run) || !$this->getOutput()->isVerbose()) {
+            return;
+        }
+        $path = BackupRuns::logFullPath($run);
+        if (!is_file($path)) {
+            return;
+        }
+        $this->line('---- ' . BackupRuns::logRelativePath($run));
+        foreach (static::lines(strval(file_get_contents($path))) as $line) {
+            if ($line !== '') {
+                $this->line($line);
+            }
+        }
+    }
+
+    /**
+     * The lines of a text. Not '/\R/': without the flag u, \R also takes the byte 0x85, which is
+     * inside characters of UTF-8 (内 is E5 86 85), and a Japanese line was cut in two.
+     *
+     * @return array<int, string>
+     */
+    protected static function lines(string $text): array
+    {
+        return preg_split('/\r\n|\r|\n/', $text) ?: [];
     }
 }

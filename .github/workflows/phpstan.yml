@@ -118,6 +118,9 @@ jobs:
           # composer reads the versions of the path packages (./exment, ./exment-admin-core) from their git branches
           git -C exment-boilerplate/exment checkout -B master
           docker compose -f docker-compose.yml exec -T php git config --global --add safe.directory '*'
+          # the packages whose lower bound exment raised over the lock of exment-boilerplate (e.g.
+          # phpoffice/phpspreadsheet ^1.30.9): updated with exment first, else the require below stops
+          docker compose -f docker-compose.yml exec -T php composer update --no-interaction --no-install --with-all-dependencies exceedone/exment phpoffice/phpspreadsheet
           docker compose -f docker-compose.yml exec -T php composer require --dev --no-interaction --with-all-dependencies "phpstan/phpstan:${{ env.PHPSTAN_VERSION }}" "larastan/larastan:${{ env.LARASTAN_VERSION }}" "meilisearch/meilisearch-php:${{ env.MEILISEARCH_VERSION }}"
           docker compose -f docker-compose.yml exec -T php cp vendor/exceedone/exment/phpstan.neon.dist .
           docker compose -f docker-compose.yml exec -T php cp vendor/exceedone/exment/phpstan-baseline.neon .
