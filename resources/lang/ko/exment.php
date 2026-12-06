@@ -569,6 +569,7 @@ return [
         ],
         'update_guide' => '업데이트는 여기에서 실행하십시오',
         'version_needs_manual' => ':version 은(는) composer update 만으로는 업데이트할 수 없습니다. 매뉴얼 페이지의 절차를 확인하십시오.',
+        'version_prepare_command' => '준비하려면 :command 를 실행하세요.',
         'version_needs_manual_link' => '매뉴얼의 절차',
         'current_version' => '현재 버전: ',
         'password_policy' => '비밀번호 정책',

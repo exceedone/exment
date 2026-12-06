@@ -167,6 +167,12 @@ class ManualUpdateNoticeTest extends FeatureTestBase
         $this->assertSame('7.3.0 は composer update だけではアップデートできません。手順のページをご確認ください。', \Exment::getManualUpdateNotice('v7.3.0'));
         app()->setLocale('en');
         $this->assertSame("7.3.0 can't be installed with composer update alone. See the steps on the manual page.", \Exment::getManualUpdateNotice('v7.3.0'));
+        // 7.4: the command that gets the site ready for it
+        $this->assertSame("7.4.0 can't be installed with composer update alone. See the steps on the manual page. To get this site ready, run php artisan exment:prepare-74.", \Exment::getManualUpdateNotice('v7.4.0'));
+        app()->setLocale('ja');
+        $this->assertSame('7.4.1 は composer update だけではアップデートできません。手順のページをご確認ください。 準備には php artisan exment:prepare-74 を使えます。', \Exment::getManualUpdateNotice('7.4.1'));
+        $this->assertStringNotContainsString('prepare-74', \Exment::getManualUpdateNotice('v7.40.0'));
+        app()->setLocale('en');
 
         $this->assertSame('update/v7_3_0', \Exment::getManualUpdatePath('v7.3.0'));
         $this->assertSame('update/v7_3_0', \Exment::getManualUpdatePath('7.3.2'));

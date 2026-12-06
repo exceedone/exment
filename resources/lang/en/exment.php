@@ -584,6 +584,7 @@ return [
         ],
         'update_guide' => 'Check how to update from here !!',
         'version_needs_manual' => ":version can't be installed with composer update alone. See the steps on the manual page.",
+        'version_prepare_command' => 'To get this site ready, run :command.',
         'version_needs_manual_link' => 'The steps on the manual page',
         'current_version' => 'Current version : ',
         'password_policy' => 'Password Policy',

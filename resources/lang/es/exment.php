@@ -569,6 +569,7 @@ return [
         ],
         'update_guide' => 'Consulte aquí cómo realizar la actualización.',
         'version_needs_manual' => ':version no se puede instalar solo con composer update. Consulte los pasos en la página del manual.',
+        'version_prepare_command' => 'Para preparar este sitio, ejecute :command.',
         'version_needs_manual_link' => 'Los pasos en el manual',
         'current_version' => 'Versión actual: ',
         'password_policy' => 'Política de contraseñas',

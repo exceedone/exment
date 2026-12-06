@@ -569,6 +569,7 @@ return [
         ],
         'update_guide' => '请从此处查看更新方法！',
         'version_needs_manual' => ':version 无法仅通过 composer update 安装。请查看手册页面上的步骤。',
+        'version_prepare_command' => '可运行 :command 进行准备。',
         'version_needs_manual_link' => '手册中的步骤',
         'current_version' => '当前版本：',
         'password_policy' => '密码策略',
