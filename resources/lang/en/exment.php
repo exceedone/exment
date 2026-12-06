@@ -5147,6 +5147,7 @@ If it was not you, change your password and tell the administrators.",
         'help' => 'Done through an AI: the MCP server of Exment, or an AI assistant. The user and the permissions are those of the key or the login.',
     ],
     'operation_log' => [
+        'delete_kept' => 'This site keeps the operation log tamper-proof: it cannot be deleted from the page (the logs older than kept are deleted by the settings of the log management).',
         'schedule_weekdays' => [
             'mon' => 'Monday',
             'tue' => 'Tuesday',
@@ -8115,6 +8116,27 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'auto' => 'Follow the OS',
             'light' => 'Light',
             'dark' => 'Dark',
+        ],
+    ],
+    'log_recent' => [
+        'header' => 'Important operations of the last :days days',
+        'alerts' => 'Alerts of the logs',
+        'none' => 'No important operation.',
+        'help' => 'The data deleted or exported, the permissions changed, the failed sign-ins and locks, and the alerts, the newest first (up to 30). See each log for more.',
+        'system' => 'System',
+        'levels' => [
+            'danger' => 'Important',
+            'warning' => 'Caution',
+            'info' => 'Info',
+        ],
+        'kinds' => [
+            'data_delete' => ':user deleted the record :id of ":table"',
+            'data_force_delete' => ':user deleted the record :id of ":table" for good',
+            'data_export' => ':user exported ":table"',
+            'permission_added' => ':user added the permission :what to the role group ":group"',
+            'permission_removed' => ':user removed the permission :what from the role group ":group"',
+            'login_failure' => 'A failed sign-in of ":name" (:ip)',
+            'login_lockout' => '":name" was locked (:ip)',
         ],
     ],
     'log_alerts' => [

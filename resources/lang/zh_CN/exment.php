@@ -5107,6 +5107,7 @@ IP 地址: :ip
         'help' => '通过 AI 进行的操作（Exment 的 MCP 服务器或 AI 助手）。用户和权限为密钥或登录的用户和权限。',
     ],
     'operation_log' => [
+        'delete_kept' => '本站启用了操作日志防篡改，无法在画面中删除（超过保存期限的日志会按日志管理的设置自动删除）。',
         'schedule_weekdays' => [
             'mon' => '星期一',
             'tue' => '星期二',
@@ -8086,6 +8087,27 @@ ${document_summary}
             'auto' => '跟随系统',
             'light' => '浅色',
             'dark' => '深色',
+        ],
+    ],
+    'log_recent' => [
+        'header' => '最近 :days 天的重要操作',
+        'alerts' => '日志警告',
+        'none' => '没有重要操作。',
+        'help' => '按时间倒序显示数据的删除与导出、权限变更、登录失败与锁定、警告（最多 30 条）。详情请在各日志画面查看。',
+        'system' => '系统',
+        'levels' => [
+            'danger' => '重要',
+            'warning' => '注意',
+            'info' => '信息',
+        ],
+        'kinds' => [
+            'data_delete' => ':user 删除了“:table”的数据 :id',
+            'data_force_delete' => ':user 彻底删除了“:table”的数据 :id',
+            'data_export' => ':user 导出了“:table”',
+            'permission_added' => ':user 向角色组“:group”添加了权限 :what',
+            'permission_removed' => ':user 从角色组“:group”移除了权限 :what',
+            'login_failure' => '“:name”登录失败（:ip）',
+            'login_lockout' => '“:name”已被锁定（:ip）',
         ],
     ],
     'log_alerts' => [

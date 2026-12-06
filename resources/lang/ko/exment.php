@@ -5107,6 +5107,7 @@ IP 주소: :ip
         'help' => 'AI를 통한 작업입니다(Exment의 MCP 서버 또는 AI 어시스턴트). 사용자와 권한은 키나 로그인의 것입니다.',
     ],
     'operation_log' => [
+        'delete_kept' => '이 사이트는 조작 로그 변조 방지를 사용하므로 화면에서 삭제할 수 없습니다(보존 기간이 지난 로그는 로그 관리 설정에 따라 자동 삭제됩니다).',
         'schedule_weekdays' => [
             'mon' => '월요일',
             'tue' => '화요일',
@@ -8086,6 +8087,27 @@ ${document_summary}
             'auto' => 'OS에 맞춤',
             'light' => '밝게',
             'dark' => '어둡게',
+        ],
+    ],
+    'log_recent' => [
+        'header' => '최근 :days 일의 중요한 조작',
+        'alerts' => '로그 경고',
+        'none' => '중요한 조작이 없습니다.',
+        'help' => '데이터 삭제·내보내기, 권한 변경, 로그인 실패·잠금, 경고를 최신순으로 표시합니다(최대 30 건). 자세한 내용은 각 로그 화면에서 확인하세요.',
+        'system' => '시스템',
+        'levels' => [
+            'danger' => '중요',
+            'warning' => '주의',
+            'info' => '정보',
+        ],
+        'kinds' => [
+            'data_delete' => ':user 가 ":table" 의 데이터 :id 를 삭제',
+            'data_force_delete' => ':user 가 ":table" 의 데이터 :id 를 완전히 삭제',
+            'data_export' => ':user 가 ":table" 를 내보내기',
+            'permission_added' => ':user 가 역할 그룹 ":group" 에 권한 :what 를 추가',
+            'permission_removed' => ':user 가 역할 그룹 ":group" 에서 권한 :what 를 삭제',
+            'login_failure' => '":name" 로그인 실패(:ip)',
+            'login_lockout' => '":name" 이 잠겼습니다(:ip)',
         ],
     ],
     'log_alerts' => [

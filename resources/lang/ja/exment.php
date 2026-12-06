@@ -5146,6 +5146,7 @@ IPアドレス: :ip
         'help' => 'AI を通した操作です（Exment の MCP サーバー、または AI アシスタント）。ユーザーと権限は、キーやログインのものです。',
     ],
     'operation_log' => [
+        'delete_kept' => 'このサイトでは操作ログの改ざん防止を使っているため、画面からは削除できません（保存日数を過ぎたログは、ログの管理の設定で自動で消えます）。',
         'schedule_weekdays' => [
             'mon' => '月曜日',
             'tue' => '火曜日',
@@ -8114,6 +8115,27 @@ ${document_summary}
             'auto' => 'OS に合わせる',
             'light' => '明るい',
             'dark' => '暗い',
+        ],
+    ],
+    'log_recent' => [
+        'header' => '最近 :days 日の重要な操作',
+        'alerts' => 'ログの警告',
+        'none' => '重要な操作はありません。',
+        'help' => 'データの削除・エクスポート、権限の変更、ログインの失敗・ロック、警告を新しい順に出します（最大 30 件）。くわしくは各ログの画面で確認してください。',
+        'system' => 'システム',
+        'levels' => [
+            'danger' => '重要',
+            'warning' => '注意',
+            'info' => '情報',
+        ],
+        'kinds' => [
+            'data_delete' => ':user が「:table」のデータ :id を削除',
+            'data_force_delete' => ':user が「:table」のデータ :id を完全に削除',
+            'data_export' => ':user が「:table」をエクスポート',
+            'permission_added' => ':user が役割グループ「:group」に権限 :what を追加',
+            'permission_removed' => ':user が役割グループ「:group」から権限 :what を削除',
+            'login_failure' => '「:name」のログインに失敗（:ip）',
+            'login_lockout' => '「:name」がロックされました（:ip）',
         ],
     ],
     'log_alerts' => [
