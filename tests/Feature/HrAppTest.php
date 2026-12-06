@@ -141,6 +141,8 @@ class HrAppTest extends FeatureTestBase
         Carbon::setTestNow(Carbon::parse('2027-06-15 10:00'));
         $this->people();
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        // a page of an error ends the request (exit): asked as ajax
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
 
         $this->assertSame(['people' => null, 'plans' => null], HrApp::summary());
         $this->get(admin_url('hr_board'))->assertOk()
@@ -171,6 +173,7 @@ class HrAppTest extends FeatureTestBase
             'created_at' => Carbon::now(), 'updated_at' => Carbon::now(),
         ]);
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
 
         $summary = HrApp::summary();
         $this->assertSame(1, $summary['people']['count'], 'the shared row only');
