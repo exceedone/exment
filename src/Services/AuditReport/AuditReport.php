@@ -1052,7 +1052,8 @@ class AuditReport
     protected function rowsPublicForms(): array
     {
         $rows = [];
-        foreach (PublicForm::query()->orderBy('id')->get() as $form) {
+        // their forms at once (one query, not one for each public form)
+        foreach (PublicForm::query()->with('custom_form')->orderBy('id')->get() as $form) {
             $customForm = $form->custom_form;
             $table = isset($customForm) ? CustomTable::getEloquent($customForm->custom_table_id) : null;
             $start = $form->getOption('validity_period_start');
