@@ -569,6 +569,7 @@ return [
         ],
         'update_guide' => 'Xem cách cập nhật tại đây!',
         'version_needs_manual' => ':version không thể cài đặt chỉ bằng composer update. Hãy xem các bước trên trang hướng dẫn.',
+        'version_prepare_command' => 'Để chuẩn bị site này, hãy chạy :command.',
         'version_needs_manual_link' => 'Các bước trong hướng dẫn',
         'current_version' => 'Phiên bản hiện tại: ',
         'password_policy' => 'Chính sách mật khẩu',

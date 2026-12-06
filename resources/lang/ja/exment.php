@@ -584,6 +584,7 @@ return [
         ],
         'update_guide' => 'アップデートはこちらから実施してください',
         'version_needs_manual' => ':version は composer update だけではアップデートできません。手順のページをご確認ください。',
+        'version_prepare_command' => '準備には :command を使えます。',
         'version_needs_manual_link' => '手順のページ',
         'current_version' => '現在のバージョン：',
         'password_policy' => 'パスワードポリシー',

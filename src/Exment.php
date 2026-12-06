@@ -662,7 +662,12 @@ class Exment
      */
     public function getManualUpdateNotice(?string $version): string
     {
-        return strval(exmtrans('system.version_needs_manual', ['version' => ltrim((string) $version, 'vV')]));
+        $notice = strval(exmtrans('system.version_needs_manual', ['version' => ltrim((string) $version, 'vV')]));
+        // 7.4 (Laravel 13): the command that changes composer.json for it
+        if (preg_match('/^v?7\.4(\.|$)/i', trim((string) $version)) === 1) {
+            $notice .= ' ' . strval(exmtrans('system.version_prepare_command', ['command' => 'php artisan exment:prepare-74']));
+        }
+        return $notice;
     }
 
     /**
