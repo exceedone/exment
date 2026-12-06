@@ -1,0 +1,168 @@
+<?php
+
+namespace Exceedone\Exment\Services;
+
+/**
+ * The changes of the root composer.json for Exment 7.4 (Laravel 13, PHP 8.3), for
+ * "php artisan exment:prepare-74": a site of 7.3 has the packages of Laravel 12 fixed in its
+ * composer.json (laravel/framework ^12.0, laravel/passport ^12.4...), so "composer update" alone
+ * cannot reach 7.4. The versions are the ones of exment-boilerplate for 7.4.
+ */
+class Prepare74
+{
+    /** the PHP that Exment 7.4 needs */
+    public const PHP_MIN = '8.3.0';
+
+    /** the version of Exment the composer.json is set to */
+    public const EXMENT = '^7.4';
+
+    /**
+     * The packages changed when the composer.json has them (in require or require-dev).
+     *
+     * @var array<string, string>
+     */
+    public const PACKAGES = [
+        'php' => '^8.3',
+        'laravel/framework' => '^13.0',
+        'illuminate/support' => '^13.0',
+        'laravel/passport' => '^13.0',
+        'laravel/sanctum' => '^4.3.1',
+        'laravel/tinker' => '^3.0',
+        'elibyy/tcpdf-laravel' => '^13.0',
+        'phpoffice/phpspreadsheet' => '^2.4.2',
+        'symfony/css-selector' => '^7.0|^8.0',
+        'symfony/dom-crawler' => '^7.0|^8.0',
+        'phpunit/phpunit' => '^12.5',
+    ];
+
+    /** the packages taken out (7.4 does not use them; they do not install with Laravel 13) */
+    public const REMOVED = ['dms/phpunit-arraysubset-asserts'];
+
+    /**
+     * The packages of exment-boilerplate 7.3: any other one in "require" was added by the site,
+     * and may not support Laravel 13 yet.
+     */
+    public const BOILERPLATE = [
+        'php', 'ext-ldap', 'aacotroneo/laravel-saml2', 'composer/composer', 'dms/phpunit-arraysubset-asserts',
+        'doctrine/dbal', 'elibyy/tcpdf-laravel', 'exceedone/exment', 'exceedone/exment-admin-core', 'exment-git/spout',
+        'guzzlehttp/guzzle', 'illuminate/support', 'intervention/image', 'kylekatarnls/update-helper',
+        'laravel/browser-kit-testing', 'laravel/framework', 'laravel/helpers', 'laravel/passport', 'laravel/sanctum',
+        'laravel/slack-notification-channel', 'laravel/socialite', 'laravel/tinker', 'laravel/ui', 'lcobucci/jwt',
+        'league/flysystem-aws-s3-v3', 'league/flysystem-azure-blob-storage', 'league/flysystem-ftp',
+        'league/flysystem-sftp-v3', 'meilisearch/meilisearch-php', 'mews/purifier', 'myclabs/php-enum',
+        'phpoffice/phpspreadsheet', 'phpseclib/phpseclib', 'pragmarx/google2fa', 'spatie/flysystem-dropbox',
+        'symfony/css-selector', 'symfony/dom-crawler', 'webpatser/laravel-uuid',
+    ];
+
+    /**
+     * Whether this PHP can run Exment 7.4.
+     */
+    public static function phpOk(string $phpVersion = PHP_VERSION): bool
+    {
+        return version_compare($phpVersion, static::PHP_MIN, '>=');
+    }
+
+    /**
+     * What changes in the composer.json.
+     *
+     * @param array<string, mixed> $json the root composer.json
+     * @return array{changes: array<int, array{section: string, package: string, from: string, to: string}>, removes: array<int, array{section: string, package: string}>, added: array<int, string>}
+     */
+    public static function plan(array $json): array
+    {
+        $changes = [];
+        $removes = [];
+        foreach (['require', 'require-dev'] as $section) {
+            $packages = is_array($json[$section] ?? null) ? $json[$section] : [];
+            foreach ($packages as $package => $constraint) {
+                $package = strval($package);
+                $constraint = is_scalar($constraint) ? strval($constraint) : '';
+                if (in_array($package, static::REMOVED, true)) {
+                    $removes[] = ['section' => $section, 'package' => $package];
+                    continue;
+                }
+                $to = $package === 'exceedone/exment' ? static::EXMENT : (static::PACKAGES[$package] ?? null);
+                if (!is_null($to) && $to !== $constraint) {
+                    $changes[] = ['section' => $section, 'package' => $package, 'from' => $constraint, 'to' => $to];
+                }
+            }
+        }
+        // a composer.json without exceedone/exment (it comes through another package): set it
+        $hasExment = isset($json['require']['exceedone/exment']) || isset($json['require-dev']['exceedone/exment']);
+        if (!$hasExment) {
+            $changes[] = ['section' => 'require', 'package' => 'exceedone/exment', 'from' => '', 'to' => static::EXMENT];
+        }
+
+        $added = [];
+        foreach (array_keys(is_array($json['require'] ?? null) ? $json['require'] : []) as $package) {
+            $package = strval($package);
+            if (!in_array($package, static::BOILERPLATE, true) && !str_starts_with($package, 'ext-')) {
+                $added[] = $package;
+            }
+        }
+
+        return ['changes' => $changes, 'removes' => $removes, 'added' => $added];
+    }
+
+    /**
+     * The composer.json with the changes.
+     *
+     * @param array<string, mixed> $json
+     * @param array{changes: array<int, array{section: string, package: string, from: string, to: string}>, removes: array<int, array{section: string, package: string}>, added: array<int, string>} $plan
+     * @return array<string, mixed>
+     */
+    public static function apply(array $json, array $plan): array
+    {
+        foreach ($plan['changes'] as $change) {
+            if (!is_array($json[$change['section']] ?? null)) {
+                $json[$change['section']] = [];
+            }
+            $json[$change['section']][$change['package']] = $change['to'];
+        }
+        foreach ($plan['removes'] as $remove) {
+            unset($json[$remove['section']][$remove['package']]);
+        }
+        return $json;
+    }
+
+    /**
+     * The JSON written back: the way composer writes it (4 spaces, no escaped slashes or unicode).
+     *
+     * @param array<string, mixed> $json
+     */
+    public static function encode(array $json): string
+    {
+        return strval(json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) . "\n";
+    }
+
+    /**
+     * The one line of composer that does the same as --write (for a person who changes it by hand).
+     *
+     * @param array{changes: array<int, array{section: string, package: string, from: string, to: string}>, removes: array<int, array{section: string, package: string}>, added: array<int, string>} $plan
+     * @return string[]
+     */
+    public static function commands(array $plan): array
+    {
+        $lines = [];
+        foreach (['require' => '', 'require-dev' => ' --dev'] as $section => $dev) {
+            $removes = array_column(array_filter($plan['removes'], fn ($r) => $r['section'] === $section), 'package');
+            if (count($removes) > 0) {
+                $lines[] = 'composer remove' . $dev . ' --no-update ' . implode(' ', $removes);
+            }
+        }
+        foreach (['require' => '', 'require-dev' => ' --dev'] as $section => $dev) {
+            $args = [];
+            foreach ($plan['changes'] as $change) {
+                if ($change['section'] === $section && $change['package'] !== 'php') {
+                    $args[] = '"' . $change['package'] . ':' . $change['to'] . '"';
+                }
+            }
+            if (count($args) > 0) {
+                $lines[] = 'composer require' . $dev . ' --no-update ' . implode(' ', $args);
+            }
+        }
+        $lines[] = 'composer update -W';
+        $lines[] = 'php artisan exment:update';
+        return $lines;
+    }
+}

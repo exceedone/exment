@@ -1,0 +1,109 @@
+<?php
+
+namespace Exceedone\Exment\Console;
+
+use Exceedone\Exment\Services\Prepare74;
+use Illuminate\Console\Command;
+
+/**
+ * Get a site of Exment 7.3 ready for 7.4: checks the PHP, shows what changes in composer.json
+ * for Laravel 13 and the lines of composer to run; with --write, keeps a copy of composer.json
+ * and writes the changes. It changes nothing else (composer and the update are run after).
+ */
+class Prepare74Command extends Command
+{
+    use CommandTrait;
+
+    /**
+     * @var string
+     */
+    protected $signature = 'exment:prepare-74
+        {--write : Keep a copy of composer.json, then write the changes into it}
+        {--path= : The composer.json (the one of the site when not given)}';
+
+    /**
+     * @var string
+     */
+    protected $description = 'Get this site ready for Exment 7.4: check the PHP, change composer.json for Laravel 13';
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        $this->initExmentCommand();
+    }
+
+    /**
+     * @return int
+     */
+    public function handle()
+    {
+        $this->line('Exment 7.4 needs PHP ' . Prepare74::PHP_MIN . ' or later and Laravel 13. / Exment 7.4 には PHP 8.3 以上と Laravel 13 が要ります。');
+        $php = PHP_VERSION;
+        if (!Prepare74::phpOk($php)) {
+            $this->error("This PHP is $php: change the PHP of the server to 8.3 or later first, and check that Exment 7.3 runs on it. Nothing was changed.");
+            $this->error("この PHP は $php です。先にサーバーの PHP を 8.3 以上にし、Exment 7.3 が動くことを確かめてください。何も変えていません。");
+            $this->line('https://exment.net/docs/#/ja/update/v7_4_0');
+            return 1;
+        }
+        $this->info("PHP $php: OK");
+
+        $path = strval($this->option('path') ?: base_path('composer.json'));
+        $contents = is_file($path) && is_readable($path) ? @file_get_contents($path) : false;
+        $json = is_string($contents) ? json_decode($contents, true) : null;
+        if (!is_array($json)) {
+            $this->error("$path cannot be read as JSON. Nothing was changed.");
+            return 1;
+        }
+
+        $plan = Prepare74::plan($json);
+        if (count($plan['changes']) === 0 && count($plan['removes']) === 0) {
+            $this->info("$path is ready for Exment 7.4: nothing to change. / composer.json はもう 7.4 の形です。");
+            $this->line('Next / 次に: composer update -W && php artisan exment:update');
+            return 0;
+        }
+
+        $rows = [];
+        foreach ($plan['changes'] as $change) {
+            $rows[] = [$change['section'], $change['package'], $change['from'] === '' ? '(none)' : $change['from'], $change['to']];
+        }
+        foreach ($plan['removes'] as $remove) {
+            $rows[] = [$remove['section'], $remove['package'], strval($json[$remove['section']][$remove['package']] ?? ''), '(removed)'];
+        }
+        $this->table(['section', 'package', 'now', 'for 7.4'], $rows);
+
+        if (count($plan['added']) > 0) {
+            $this->warn('Packages this site added: check that each supports Laravel 13 (else composer stops on it) / このサイトが足したパッケージです。Laravel 13 に対応した版か確かめてください:');
+            foreach ($plan['added'] as $package) {
+                $this->warn("  $package: " . strval($json['require'][$package] ?? ''));
+            }
+        }
+
+        if (!boolval($this->option('write'))) {
+            $this->line('');
+            $this->line('Nothing was changed. To write these changes into composer.json (a copy is kept): / まだ何も変えていません。composer.json を書きかえるには（控えを残します）:');
+            $this->line('  php artisan exment:prepare-74 --write');
+            $this->line('Or run these lines yourself / または、次を自分で実行します:');
+            foreach (Prepare74::commands($plan) as $line) {
+                $this->line("  $line");
+            }
+            return 0;
+        }
+
+        $backup = $path . '.before-7.4-' . date('YmdHis');
+        if (!@copy($path, $backup)) {
+            $this->error("A copy of $path could not be made ($backup). Nothing was changed.");
+            return 1;
+        }
+        if (@file_put_contents($path, Prepare74::encode(Prepare74::apply($json, $plan))) === false) {
+            $this->error("$path could not be written. Nothing was changed (the copy: $backup).");
+            return 1;
+        }
+        $this->info("Written: $path (the copy before: $backup) / 書きかえました（前の控え: $backup）");
+        $this->line('Next, take a backup of the database and the folder, then run / 次に、データベースとフォルダーのバックアップを取ってから、実行します:');
+        $this->line('  composer update -W');
+        $this->line('  php artisan exment:update');
+        $this->line("To go back / 元に戻すとき: cp $backup $path && composer update");
+        return 0;
+    }
+}
