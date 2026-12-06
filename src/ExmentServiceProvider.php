@@ -381,6 +381,40 @@ class ExmentServiceProvider extends ServiceProvider
             \Exceedone\Exment\Auth\Permission::extendEndpoint($endpoint, fn () => true);
         }
 
+        // the record templates (ISS02898): the view of the templates in the options of a table, and
+        // a list of them on the page to make a new row
+        Services\ScreenExtensions::add('custom_table.options', function ($form, $id) {
+            $table = isset($id) ? Model\CustomTable::getEloquent($id) : null;
+            if (!$table instanceof Model\CustomTable) {
+                return;
+            }
+            if (!Services\RecordTemplates::enabled()) {
+                // kept as it is while the feature is off (the options are saved as a whole)
+                $form->hidden(Services\RecordTemplates::OPTION);
+                return;
+            }
+            $form->select(Services\RecordTemplates::OPTION, exmtrans('record_templates.view'))
+                ->options(Services\RecordTemplates::viewOptions($table))
+                ->help(exmtrans('record_templates.view_help'));
+        });
+        Services\ScreenExtensions::add('data_form.tools', function ($tools, $table, $id) {
+            if (isset($id) || !$table instanceof Model\CustomTable) {
+                return;
+            }
+            $templates = Services\RecordTemplates::templates($table);
+            if (count($templates) === 0) {
+                return;
+            }
+            $items = '';
+            foreach ($templates as $template) {
+                $items .= '<li><a href="' . e($template['url']) . '" data-record-template="' . $template['id'] . '">' . e($template['label']) . '</a></li>';
+            }
+            $tools->append('<div class="btn-group" style="margin-right:5px" id="record-templates">'
+                . '<button type="button" class="btn btn-sm btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">'
+                . '<i class="fa fa-clone"></i> ' . e(exmtrans('record_templates.button')) . ' <span class="caret"></span></button>'
+                . '<ul class="dropdown-menu dropdown-menu-right" style="max-height:360px;overflow-y:auto">' . $items . '</ul></div>');
+        });
+
         // the page of the contracts: a button on the list of the contracts, while the feature is on
         Services\ScreenExtensions::add('data_grid.tools', function ($tools, $table) {
             if ($table instanceof Model\CustomTable && in_array($table->table_name, [Services\GeneralApp::BOOKING, Services\GeneralApp::FILING, Services\GeneralApp::RESOURCE, Services\GeneralApp::INSPECTION], true) && Services\GeneralApp::enabled()) {

@@ -492,6 +492,13 @@ class Features
         }
         // the design document of the site (Services\SiteSpec, ISS02953): the system administrators
         // download what the site is made of (Markdown, Excel); off until it is turned on
+        // the record templates (Services\RecordTemplates, ISS02898): a table names a view of its
+        // templates, and the page to make a row lists them; off until it is turned on
+        $core[RecordTemplates::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.record_templates',
+            'description' => 'exment::exment.feature.features.record_templates_help',
+            'manual' => 'record_templates',
+        ]);
         $core[static::SITE_SPEC] = static::definition([
             'label' => 'exment::exment.feature.features.site_spec',
             'description' => 'exment::exment.feature.features.site_spec_help',
