@@ -1,6 +1,6 @@
 {
     "template_view_name": "General affairs pack",
-    "description": "Rooms, cars and equipment with their bookings, the due dates of licences, insurance and filings, general affairs and staff role groups and a \"General affairs\" menu.",
+    "description": "Rooms, cars and equipment with their bookings, the due dates of licences, insurance and filings, the inspection schedules, general affairs and staff role groups and a \"General affairs\" menu.",
     "custom_tables": [
         {
             "table_name": "general_resource",
@@ -111,6 +111,48 @@
                     "column_view_name": "Note"
                 }
             ]
+        },
+        {
+            "table_name": "general_inspection",
+            "table_view_name": "Inspection schedules",
+            "description": "Inspections and renewals of rooms, equipment and cars. The owner is told of the next inspection. The staff see the ones they own only.",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "Title"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "Target (facility, equipment)"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Person in charge"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "Cycle",
+                    "options": {
+                        "select_item_valtext": "monthly,Monthly\nquarterly,Every 3 months\nhalf,Every 6 months\nyearly,Yearly\nonce,Once"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Next inspection"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "Last inspection"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "Vendor"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
         }
     ],
     "admin_menu": [
@@ -133,6 +175,11 @@
             "title": "Filings & renewals",
             "menu_type": "table",
             "menu_name": "general_filing"
+        },
+        {
+            "title": "Inspection schedules",
+            "menu_type": "table",
+            "menu_name": "general_inspection"
         }
     ],
     "roles": [
@@ -151,6 +198,10 @@
         {
             "suuid": "fd6cc083f35272ac1763",
             "notify_view_name": "Filing due soon (30 days before)"
+        },
+        {
+            "suuid": "5b83b51c4d91f144c89d",
+            "notify_view_name": "7 days before an inspection"
         }
     ],
     "custom_views": [
@@ -164,6 +215,10 @@
         },
         {
             "suuid": "8d2b3b7a7eeebc39a8b9",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "11b2f103e35f9ecd3c2b",
             "view_view_name": "List"
         }
     ]

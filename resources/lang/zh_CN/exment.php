@@ -8199,6 +8199,13 @@ ${document_summary}
         ],
     ],
     'general_app' => [
+        'inspections_header' => '点检计划（:days 天内及已过）',
+        'all_inspections' => '全部点检计划',
+        'next_date' => '下次点检日',
+        'inspection' => '点检',
+        'target' => '对象',
+        'cycle' => '周期',
+        'vendor' => '供应商',
         'header' => '总务概况',
         'description' => '预约和申报的现状',
         'open' => '总务概况',
@@ -8226,7 +8233,7 @@ ${document_summary}
         'all_filings' => '全部申报・更新',
         'all_bookings' => '全部预约',
         'none' => '无。',
-        'help' => '申报・更新是尚未提交・完成的。仅显示查看者有权读取的数据（员工为预约，总务还包括申报・更新）。',
+        'help' => '申报・更新是尚未提交・完成的。仅显示查看者有权读取的数据（员工为预约和自己负责的点检，总务还包括申报・更新和全部点检）。',
     ],
     'expense_app' => [
         'header' => '费用概况',

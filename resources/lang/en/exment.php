@@ -8228,6 +8228,13 @@ This link can be used until ${document_expires}. If you do not know why you rece
         ],
     ],
     'general_app' => [
+        'inspections_header' => 'Inspections (within :days days and past)',
+        'all_inspections' => 'All inspections',
+        'next_date' => 'Next date',
+        'inspection' => 'Inspection',
+        'target' => 'Target',
+        'cycle' => 'Cycle',
+        'vendor' => 'Vendor',
         'header' => 'General affairs outlook',
         'description' => 'Bookings and filings now',
         'open' => 'General affairs outlook',
@@ -8255,7 +8262,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'all_filings' => 'All filings',
         'all_bookings' => 'All bookings',
         'none' => 'None.',
-        'help' => 'The filings are those not submitted or done. Only the data the viewer may read is shown (the staff the bookings, general affairs the filings too).',
+        'help' => 'The filings are those not submitted or done. Only the data the viewer may read is shown (the staff the bookings and the inspections they own, general affairs the filings and all inspections too).',
     ],
     'expense_app' => [
         'header' => 'Expense outlook',

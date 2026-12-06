@@ -36,7 +36,7 @@ class GeneralPackTemplateTest extends UnitTestBase
     {
         $config = $this->config();
         $tables = array_column($config['custom_tables'], 'table_name');
-        $this->assertSame(['general_resource', 'general_booking', 'general_filing'], $tables);
+        $this->assertSame(['general_resource', 'general_booking', 'general_filing', 'general_inspection'], $tables);
         foreach ($config['custom_tables'] as $table) {
             foreach ($table['custom_columns'] as $column) {
                 if ($column['column_type'] === 'select_table') {
@@ -65,7 +65,7 @@ class GeneralPackTemplateTest extends UnitTestBase
         $this->assertSame(['general_admin_group', 'general_member_group'], array_get($group, 'options.visible_role_group_names'));
         $this->assertSame(['general_admin_group', 'general_member_group'], array_column($config['roles'], 'role_group_name'));
         $children = array_values(array_filter($config['admin_menu'], fn ($menu) => ($menu['parent_name'] ?? null) === 'general'));
-        $this->assertSame(['general_resource', 'general_booking', 'general_filing'], array_column($children, 'menu_target_name'));
+        $this->assertSame(['general_resource', 'general_booking', 'general_filing', 'general_inspection'], array_column($children, 'menu_target_name'));
     }
 
     /**
@@ -77,9 +77,12 @@ class GeneralPackTemplateTest extends UnitTestBase
         $config = $this->config();
         $roles = array_column($config['roles'], null, 'role_group_name');
         $admin = array_column($roles['general_admin_group']['role_group_permissions'], 'permissions', 'role_group_target_name');
-        $this->assertSame(['general_resource', 'general_booking', 'general_filing'], array_keys($admin));
+        $this->assertSame(['general_resource', 'general_booking', 'general_filing', 'general_inspection'], array_keys($admin));
         $member = array_column($roles['general_member_group']['role_group_permissions'], 'permissions', 'role_group_target_name');
-        $this->assertSame(['general_resource' => ['custom_value_view_all'], 'general_booking' => ['custom_value_edit', 'custom_value_view_all']], $member);
+        $this->assertSame(['general_resource' => ['custom_value_view_all'], 'general_booking' => ['custom_value_edit', 'custom_value_view_all'], 'general_inspection' => ['custom_value_view']], $member);
+        // the inspections: shared with their owner (a member sees the ones they own)
+        $inspection = array_column($config['custom_tables'], null, 'table_name')['general_inspection'];
+        $this->assertSame('owner', array_get($inspection, 'custom_column_multisettings.0.options.share_column_name'));
         foreach ($config['custom_tables'] as $table) {
             foreach (['all_user_editable_flg', 'all_user_viewable_flg', 'all_user_accessable_flg'] as $flag) {
                 $this->assertFalse(boolval(array_get($table, "options.$flag")), $table['table_name'] . ' ' . $flag);
