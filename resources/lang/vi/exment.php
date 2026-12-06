@@ -5918,6 +5918,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'general_affairs_help' => 'Các bảng phòng và thiết bị (phòng họp, xe công ty, thiết bị) cùng việc đặt chỗ, và thời hạn gia hạn giấy phép, bảo hiểm, nộp hồ sơ cho cơ quan nhà nước; menu "Hành chính"; thông báo trước 30 ngày khi hồ sơ đến hạn; và các nhóm vai trò "Hành chính" và "Nhân viên".',
             'site_spec' => 'Xuất tài liệu thiết kế',
             'site_spec_help' => 'Xuất cấu trúc hiện tại của site (bảng và cột, quan hệ, biểu mẫu, chế độ xem, quy trình, thông báo, quyền, menu, plugin, quản lý chức năng, cài đặt hệ thống) thành tài liệu thiết kế Excel hoặc Markdown. Không xuất mật khẩu, khóa hay token. Chỉ quản trị viên hệ thống dùng được.',
+            'record_templates' => 'Mẫu bản ghi',
+            'record_templates_help' => 'Dùng các tổ hợp dữ liệu cha và con hay dùng làm mẫu. Bảng chọn "Chế độ xem mẫu" trong cài đặt; màn hình tạo mới liệt kê các dòng của chế độ xem đó trong "Tạo từ mẫu". Chọn một mẫu sẽ mở màn hình tạo mới với giá trị và các dòng con (1:n).',
             'asset' => 'Quản lý tài sản',
             'asset_help' => 'Các bảng tài sản, cho mượn, kiểm kê và đề nghị tài sản; menu "Quản lý tài sản"; các nhóm vai trò quản lý tài sản và nhân viên. Giống mẫu "Gói tài sản". Ở site đã đọc mẫu trước đó, bật lên chỉ thêm các cột mà phiên bản mới thêm vào.',
             'hr' => 'Nhân sự',
@@ -8434,6 +8436,11 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'all_invoices' => 'Tất cả hóa đơn',
         'all_orders' => 'Tất cả đơn hàng',
         'help' => 'Đơn hàng là tổng không tính đơn đã hủy. Hóa đơn chưa thanh toán là hóa đơn đã phát hành, đã gửi, thanh toán một phần hoặc quá hạn. Chỉ tính dữ liệu người xem được phép đọc.',
+    ],
+    'record_templates' => [
+        'view' => 'Chế độ xem mẫu',
+        'view_help' => 'Các dòng của chế độ xem này hiện trong "Tạo từ mẫu" ở màn hình tạo mới (chỉ các dòng người dùng được đọc). Chọn một mẫu sẽ mở màn hình với giá trị và các dòng con (1:n).',
+        'button' => 'Tạo từ mẫu',
     ],
     'site_spec' => [
         'header' => 'Xuất tài liệu thiết kế',

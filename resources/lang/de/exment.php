@@ -5918,6 +5918,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'general_affairs_help' => 'Tabellen für Räume und Geräte (Besprechungsräume, Firmenwagen, Geräte) mit ihren Buchungen und für die Fristen von Genehmigungen, Versicherungen und Meldungen an Behörden; das Menü „Verwaltung“; ein Hinweis 30 Tage vor einer Frist; und die Rollengruppen „Verwaltung“ und „Mitarbeiter“.',
             'site_spec' => 'Entwurfsdokument',
             'site_spec_help' => 'Exportiert den Aufbau der Site (Tabellen und Spalten, Beziehungen, Formulare, Ansichten, Workflows, Benachrichtigungen, Berechtigungen, Menüs, Plugins, Funktionsverwaltung, Systemeinstellungen) als Entwurfsdokument in Excel oder Markdown. Keine Passwörter, Schlüssel oder Token. Für Systemadministratoren.',
+            'record_templates' => 'Datensatzvorlagen',
+            'record_templates_help' => 'Häufig verwendete Kombinationen aus Eltern- und Kinddaten als Vorlagen. Eine Tabelle nennt in ihren Einstellungen eine „Ansicht der Vorlagen“; die Seite zum Anlegen listet deren Zeilen unter „Aus einer Vorlage“. Eine gewählte Vorlage öffnet die Seite mit ihren Werten und Kindzeilen (1:n).',
             'asset' => 'Anlagen',
             'asset_help' => 'Tabellen für Anlagen, Ausleihen, Inventur und Anlagenanträge; das Menü „Anlagen“; die Rollengruppen der Anlagenverwalter und Mitarbeiter. Wie die Vorlage „Anlagenpaket“. Auf einer Site, die die Vorlage schon gelesen hat, fügt das Einschalten nur die Spalten der neuen Version hinzu.',
             'hr' => 'Personal',
@@ -8434,6 +8436,11 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'all_invoices' => 'Alle Rechnungen',
         'all_orders' => 'Alle Aufträge',
         'help' => 'Aufträge ohne stornierte summiert. Unbezahlte Rechnungen sind ausgestellt, versendet, teilweise bezahlt oder überfällig. Nur Daten, die der Betrachter lesen darf, werden gezählt.',
+    ],
+    'record_templates' => [
+        'view' => 'Ansicht der Vorlagen',
+        'view_help' => 'Die Zeilen dieser Ansicht stehen auf der Seite zum Anlegen unter „Aus einer Vorlage“ (nur lesbare Zeilen). Eine gewählte öffnet die Seite mit ihren Werten und Kindzeilen (1:n).',
+        'button' => 'Aus einer Vorlage',
     ],
     'site_spec' => [
         'header' => 'Entwurfsdokument',
