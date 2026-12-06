@@ -8273,6 +8273,94 @@ ${document_summary}
             ],
         ],
     ],
+    'meili_status' => [
+        'title' => '全文搜索（Meilisearch）的状态',
+        'overall' => [
+            'ok' => '全文搜索可以使用。',
+            'warn' => '全文搜索在运行，但有需要确认的地方。',
+            'ng' => '现在无法使用全文搜索。请修正下面标有 × 的项目。',
+        ],
+        'check' => [
+            'sdk' => [
+                'ng' => '没有安装使用 Meilisearch 的组件（meilisearch/meilisearch-php）。',
+            ],
+            'host' => [
+                'ng' => '没有设置 Meilisearch 的地址。',
+                'ok' => 'Meilisearch 的地址：:host',
+                'warn' => 'Meilisearch 的地址：:host（全文搜索为"不使用"）',
+            ],
+            'reach' => [
+                'ok' => '可以连接 Meilisearch。',
+                'ng' => '无法连接 Meilisearch（:host）。',
+            ],
+            'key' => [
+                'ok' => '密钥正确，可以读取索引。',
+                'ng' => '密钥错误，或无法读取索引。',
+            ],
+            'index' => [
+                'ok' => '索引":index"中有 :docs 条（搜索的表 :tables 个）。',
+                'warn' => '索引":index"是空的。',
+                'warn_indexing' => '索引":index"正在写入（:docs 条）。',
+            ],
+            'worker' => [
+                'ok' => '后台处理（队列的 worker）在运行。',
+                'ng' => '后台处理（队列的 worker）已停止。',
+                'warn' => '还不知道后台处理（队列的 worker）是否在运行。',
+                'warn_sync' => '后台处理不使用队列，在画面操作中运行。',
+            ],
+            'pdf' => [
+                'ok' => '也可以读取 PDF 的内容。',
+                'warn' => '无法读取 PDF 的内容（没有 poppler-utils）。',
+            ],
+        ],
+        'hint' => [
+            'sdk' => [
+                'ng' => '请在服务器上运行 composer require meilisearch/meilisearch-php，或使用下面"安装方法"中的命令。',
+            ],
+            'host' => [
+                'ng' => '请用下面的"安装方法"安装 Meilisearch，或将 Meilisearch Cloud 的地址和密钥填入下面的设置。',
+                'warn' => '使用时，请在下面的设置中打开"全文搜索"。',
+            ],
+            'reach' => [
+                'ng' => '请确认 Meilisearch 是否在运行、地址是否正确（Linux：systemctl status meilisearch）。',
+            ],
+            'key' => [
+                'ng' => '请将下面设置中的密钥设为 Meilisearch 的主密钥（或可以搜索和写入的密钥）。',
+            ],
+            'index' => [
+                'warn' => '请点击"创建索引"。数据多时需要一些时间。',
+                'warn_indexing' => '请等待完成：重新打开本画面可以看到条数增加。',
+            ],
+            'worker' => [
+                'ng' => '请运行队列的 worker（php artisan queue:work）。Linux 页签的命令也会把 worker 安装为服务。',
+                'warn' => '如果 cron 每分钟运行 php artisan schedule:run，几分钟后就能知道。',
+                'warn_sync' => '数据多时保存可能变慢。要加快速度，请使用队列（QUEUE_CONNECTION=database）和 worker。',
+            ],
+            'pdf' => [
+                'warn' => '要搜索附件中的 PDF，请在服务器上安装 poppler-utils（Ubuntu、Debian：apt install poppler-utils）。',
+            ],
+        ],
+        'button_test' => '测试连接',
+        'button_reindex' => '创建索引',
+        'confirm_reindex' => '要重新创建 :count 个搜索表的索引吗？数据多时需要一些时间。',
+        'test_ok' => '全文搜索可以使用。',
+        'test_warn' => '已连接，但有需要确认的地方（请看上面标有 △ 的项目）。',
+        'test_ng' => '无法使用：:what',
+        'reindex_cannot' => '无法连接 Meilisearch，因此无法创建索引。请先修正上面标有 × 的项目。',
+        'reindex_sent' => '已开始创建 :count 个表的索引。重新打开本画面可以查看进度。',
+        'install_title' => '安装方法',
+        'install_help' => '请根据服务器粘贴并运行命令。它会安装 Meilisearch、创建密钥，并设置好 Exment 和队列的 worker。',
+        'install' => [
+            'linux' => 'Linux（Ubuntu、Debian、RHEL）',
+            'windows' => 'Windows',
+            'docker' => 'Docker',
+            'cloud' => 'Meilisearch Cloud',
+        ],
+        'install_linux_help' => '用 root（sudo）运行，适用于有 systemd 的服务器。',
+        'install_windows_help' => '在管理员的 PowerShell 中运行。',
+        'install_docker_help' => '在 docker-exment 的文件夹中运行。',
+        'install_cloud_help' => '无需在服务器上安装：在 Meilisearch Cloud 创建项目，将其 URL（https）和密钥粘贴到下面设置的地址和密钥中，保存后点击"测试连接"。',
+    ],
     'automation' => [
         'trigger' => [
             'record_saved' => '数据创建或更新',

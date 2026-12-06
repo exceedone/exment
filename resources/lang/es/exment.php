@@ -8273,6 +8273,94 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             ],
         ],
     ],
+    'meili_status' => [
+        'title' => 'Estado de la búsqueda de texto completo (Meilisearch)',
+        'overall' => [
+            'ok' => 'La búsqueda de texto completo está lista.',
+            'warn' => 'La búsqueda de texto completo funciona, pero hay algo que revisar.',
+            'ng' => 'La búsqueda de texto completo no se puede usar ahora. Corrija los puntos marcados con × abajo.',
+        ],
+        'check' => [
+            'sdk' => [
+                'ng' => 'El paquete para usar Meilisearch (meilisearch/meilisearch-php) no está instalado.',
+            ],
+            'host' => [
+                'ng' => 'No hay ninguna dirección de Meilisearch configurada.',
+                'ok' => 'Dirección de Meilisearch: :host',
+                'warn' => 'Dirección de Meilisearch: :host (la búsqueda de texto completo está desactivada)',
+            ],
+            'reach' => [
+                'ok' => 'Meilisearch responde.',
+                'ng' => 'Meilisearch (:host) no responde.',
+            ],
+            'key' => [
+                'ok' => 'La clave es correcta; el índice se puede leer.',
+                'ng' => 'La clave es incorrecta, o el índice no se puede leer.',
+            ],
+            'index' => [
+                'ok' => 'El índice ":index" tiene :docs documentos (:tables tablas buscadas).',
+                'warn' => 'El índice ":index" está vacío.',
+                'warn_indexing' => 'El índice ":index" se está llenando (:docs documentos hasta ahora).',
+            ],
+            'worker' => [
+                'ok' => 'El trabajo en segundo plano (el worker de la cola) funciona.',
+                'ng' => 'El trabajo en segundo plano (el worker de la cola) se ha detenido.',
+                'warn' => 'Aún no se sabe si el trabajo en segundo plano (el worker de la cola) funciona.',
+                'warn_sync' => 'El trabajo en segundo plano funciona sin cola, dentro de las peticiones de las pantallas.',
+            ],
+            'pdf' => [
+                'ok' => 'También se puede leer el contenido de los PDF.',
+                'warn' => 'No se puede leer el contenido de los PDF (no hay poppler-utils).',
+            ],
+        ],
+        'hint' => [
+            'sdk' => [
+                'ng' => 'Ejecute composer require meilisearch/meilisearch-php en el servidor, o use un comando de "Cómo instalar" abajo.',
+            ],
+            'host' => [
+                'ng' => 'Instale Meilisearch con "Cómo instalar" abajo, o ponga la dirección y la clave de Meilisearch Cloud en la configuración de abajo.',
+                'warn' => 'Para usarla, active "búsqueda de texto completo" en la configuración de abajo.',
+            ],
+            'reach' => [
+                'ng' => 'Compruebe que Meilisearch funciona y que la dirección es correcta (en Linux: systemctl status meilisearch).',
+            ],
+            'key' => [
+                'ng' => 'Ponga en la configuración de abajo la clave maestra de Meilisearch (o una clave que pueda buscar y escribir).',
+            ],
+            'index' => [
+                'warn' => 'Pulse "Crear el índice". Con muchos datos, tarda un rato.',
+                'warn_indexing' => 'Espere a que termine: vuelva a abrir esta página para ver cómo crece la cifra.',
+            ],
+            'worker' => [
+                'ng' => 'Ejecute el worker de la cola (php artisan queue:work). El comando de la pestaña Linux también instala el worker como servicio.',
+                'warn' => 'Con cron ejecutando php artisan schedule:run cada minuto, se sabrá en unos minutos.',
+                'warn_sync' => 'Con muchos datos, guardar puede ser lento. Para que sea más rápido, use una cola (QUEUE_CONNECTION=database) y un worker.',
+            ],
+            'pdf' => [
+                'warn' => 'Para buscar también en los PDF adjuntos, instale poppler-utils en el servidor (Ubuntu, Debian: apt install poppler-utils).',
+            ],
+        ],
+        'button_test' => 'Probar la conexión',
+        'button_reindex' => 'Crear el índice',
+        'confirm_reindex' => '¿Volver a crear el índice de las :count tablas buscadas? Con muchos datos, tarda un rato.',
+        'test_ok' => 'La búsqueda de texto completo está lista.',
+        'test_warn' => 'Conectado, pero hay algo que revisar (vea los puntos marcados con △ arriba).',
+        'test_ng' => 'No se puede usar: :what',
+        'reindex_cannot' => 'No se puede acceder a Meilisearch, así que no se puede crear el índice. Corrija primero los puntos marcados con × arriba.',
+        'reindex_sent' => 'Se está creando el índice de :count tablas. Vuelva a abrir esta página para ver el avance.',
+        'install_title' => 'Cómo instalar',
+        'install_help' => 'Pegue y ejecute el comando para su servidor. Instala Meilisearch, crea su clave y configura Exment y el worker de la cola.',
+        'install' => [
+            'linux' => 'Linux (Ubuntu, Debian, RHEL)',
+            'windows' => 'Windows',
+            'docker' => 'Docker',
+            'cloud' => 'Meilisearch Cloud',
+        ],
+        'install_linux_help' => 'Ejecútelo como root (sudo), en un servidor con systemd.',
+        'install_windows_help' => 'Ejecútelo en PowerShell como administrador.',
+        'install_docker_help' => 'Ejecútelo en la carpeta de docker-exment.',
+        'install_cloud_help' => 'No hay que instalar nada en el servidor: cree un proyecto en Meilisearch Cloud, pegue su URL (https) y su clave en la dirección y la clave de la configuración de abajo, guarde y pulse "Probar la conexión".',
+    ],
     'automation' => [
         'trigger' => [
             'record_saved' => 'Registro creado o actualizado',

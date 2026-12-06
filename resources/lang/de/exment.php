@@ -8273,6 +8273,94 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             ],
         ],
     ],
+    'meili_status' => [
+        'title' => 'Zustand der Volltextsuche (Meilisearch)',
+        'overall' => [
+            'ok' => 'Die Volltextsuche ist bereit.',
+            'warn' => 'Die Volltextsuche funktioniert, aber etwas sollte geprüft werden.',
+            'ng' => 'Die Volltextsuche kann jetzt nicht verwendet werden. Beheben Sie die mit × markierten Punkte unten.',
+        ],
+        'check' => [
+            'sdk' => [
+                'ng' => 'Das Paket für Meilisearch (meilisearch/meilisearch-php) ist nicht installiert.',
+            ],
+            'host' => [
+                'ng' => 'Es ist keine Adresse von Meilisearch festgelegt.',
+                'ok' => 'Adresse von Meilisearch: :host',
+                'warn' => 'Adresse von Meilisearch: :host (die Volltextsuche ist ausgeschaltet)',
+            ],
+            'reach' => [
+                'ok' => 'Meilisearch antwortet.',
+                'ng' => 'Meilisearch (:host) antwortet nicht.',
+            ],
+            'key' => [
+                'ok' => 'Der Schlüssel stimmt; der Index kann gelesen werden.',
+                'ng' => 'Der Schlüssel ist falsch, oder der Index kann nicht gelesen werden.',
+            ],
+            'index' => [
+                'ok' => 'Der Index ":index" enthält :docs Dokumente (:tables durchsuchte Tabellen).',
+                'warn' => 'Der Index ":index" ist leer.',
+                'warn_indexing' => 'Der Index ":index" wird gerade gefüllt (bisher :docs Dokumente).',
+            ],
+            'worker' => [
+                'ok' => 'Die Hintergrundarbeit (der Queue-Worker) läuft.',
+                'ng' => 'Die Hintergrundarbeit (der Queue-Worker) ist angehalten.',
+                'warn' => 'Ob die Hintergrundarbeit (der Queue-Worker) läuft, ist noch nicht bekannt.',
+                'warn_sync' => 'Die Hintergrundarbeit läuft ohne Queue, innerhalb der Anfragen der Bildschirme.',
+            ],
+            'pdf' => [
+                'ok' => 'Auch der Inhalt von PDF-Dateien kann gelesen werden.',
+                'warn' => 'Der Inhalt von PDF-Dateien kann nicht gelesen werden (kein poppler-utils).',
+            ],
+        ],
+        'hint' => [
+            'sdk' => [
+                'ng' => 'Führen Sie auf dem Server composer require meilisearch/meilisearch-php aus, oder verwenden Sie einen Befehl unter "Installation" unten.',
+            ],
+            'host' => [
+                'ng' => 'Installieren Sie Meilisearch über "Installation" unten, oder tragen Sie Adresse und Schlüssel von Meilisearch Cloud in die Einstellungen unten ein.',
+                'warn' => 'Zum Verwenden schalten Sie in den Einstellungen unten "Volltextsuche" ein.',
+            ],
+            'reach' => [
+                'ng' => 'Prüfen Sie, ob Meilisearch läuft und die Adresse stimmt (unter Linux: systemctl status meilisearch).',
+            ],
+            'key' => [
+                'ng' => 'Setzen Sie den Schlüssel in den Einstellungen unten auf den Master-Schlüssel von Meilisearch (oder einen Schlüssel, der suchen und schreiben darf).',
+            ],
+            'index' => [
+                'warn' => 'Klicken Sie auf "Index erstellen". Bei vielen Daten dauert es eine Weile.',
+                'warn_indexing' => 'Warten Sie, bis es fertig ist: Öffnen Sie diese Seite erneut, um die Zahl wachsen zu sehen.',
+            ],
+            'worker' => [
+                'ng' => 'Starten Sie den Queue-Worker (php artisan queue:work). Der Befehl des Linux-Reiters installiert den Worker auch als Dienst.',
+                'warn' => 'Wenn cron php artisan schedule:run jede Minute ausführt, ist es in wenigen Minuten bekannt.',
+                'warn_sync' => 'Bei vielen Daten kann das Speichern langsam sein. Für mehr Geschwindigkeit verwenden Sie eine Queue (QUEUE_CONNECTION=database) und einen Worker.',
+            ],
+            'pdf' => [
+                'warn' => 'Um auch PDF-Anhänge zu durchsuchen, installieren Sie poppler-utils auf dem Server (Ubuntu, Debian: apt install poppler-utils).',
+            ],
+        ],
+        'button_test' => 'Verbindung testen',
+        'button_reindex' => 'Index erstellen',
+        'confirm_reindex' => 'Den Index der :count durchsuchten Tabellen neu erstellen? Bei vielen Daten dauert es eine Weile.',
+        'test_ok' => 'Die Volltextsuche ist bereit.',
+        'test_warn' => 'Verbunden, aber etwas sollte geprüft werden (siehe die mit △ markierten Punkte oben).',
+        'test_ng' => 'Kann nicht verwendet werden: :what',
+        'reindex_cannot' => 'Meilisearch ist nicht erreichbar, daher kann der Index nicht erstellt werden. Beheben Sie zuerst die mit × markierten Punkte oben.',
+        'reindex_sent' => 'Der Index von :count Tabellen wird erstellt. Öffnen Sie diese Seite erneut, um den Fortschritt zu sehen.',
+        'install_title' => 'Installation',
+        'install_help' => 'Fügen Sie den Befehl für Ihren Server ein und führen Sie ihn aus. Er installiert Meilisearch, erstellt den Schlüssel und richtet Exment und den Queue-Worker ein.',
+        'install' => [
+            'linux' => 'Linux (Ubuntu, Debian, RHEL)',
+            'windows' => 'Windows',
+            'docker' => 'Docker',
+            'cloud' => 'Meilisearch Cloud',
+        ],
+        'install_linux_help' => 'Als root (sudo) ausführen, auf einem Server mit systemd.',
+        'install_windows_help' => 'In PowerShell als Administrator ausführen.',
+        'install_docker_help' => 'Im Ordner von docker-exment ausführen.',
+        'install_cloud_help' => 'Nichts auf dem Server zu installieren: Erstellen Sie ein Projekt in Meilisearch Cloud, fügen Sie dessen URL (https) und Schlüssel in Adresse und Schlüssel der Einstellungen unten ein, speichern Sie und klicken Sie auf "Verbindung testen".',
+    ],
     'automation' => [
         'trigger' => [
             'record_saved' => 'Datensatz erstellt oder geändert',

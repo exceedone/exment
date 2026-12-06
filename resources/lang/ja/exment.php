@@ -8301,6 +8301,94 @@ ${document_summary}
             ],
         ],
     ],
+    'meili_status' => [
+        'title' => '全文検索（Meilisearch）の状態',
+        'overall' => [
+            'ok' => '全文検索は使える状態です。',
+            'warn' => '全文検索は動いていますが、確かめてほしいところがあります。',
+            'ng' => '全文検索は今は使えません。下の × のところを直してください。',
+        ],
+        'check' => [
+            'sdk' => [
+                'ng' => 'Meilisearch を使うための部品（meilisearch/meilisearch-php）が入っていません。',
+            ],
+            'host' => [
+                'ng' => 'Meilisearch のアドレスが決まっていません。',
+                'ok' => 'Meilisearch のアドレス：:host',
+                'warn' => 'Meilisearch のアドレス：:host（全文検索は「使わない」になっています）',
+            ],
+            'reach' => [
+                'ok' => 'Meilisearch につながります。',
+                'ng' => 'Meilisearch（:host）につながりません。',
+            ],
+            'key' => [
+                'ok' => '鍵は正しく、インデックスを読めます。',
+                'ng' => '鍵がちがうか、インデックスを読めません。',
+            ],
+            'index' => [
+                'ok' => 'インデックス「:index」に :docs 件入っています（検索するテーブル :tables 個）。',
+                'warn' => 'インデックス「:index」は空です。',
+                'warn_indexing' => 'インデックス「:index」は今、入れている途中です（:docs 件）。',
+            ],
+            'worker' => [
+                'ok' => '裏の処理（キューのワーカー）は動いています。',
+                'ng' => '裏の処理（キューのワーカー）が止まっています。',
+                'warn' => '裏の処理（キューのワーカー）が動いているかは、まだわかりません。',
+                'warn_sync' => '裏の処理はキューを使わず、画面の操作の中で動きます。',
+            ],
+            'pdf' => [
+                'ok' => 'PDF の中身も読めます。',
+                'warn' => 'PDF の中身は読めません（poppler-utils がありません）。',
+            ],
+        ],
+        'hint' => [
+            'sdk' => [
+                'ng' => 'サーバーで composer require meilisearch/meilisearch-php を実行するか、下の「入れ方」のコマンドを使ってください。',
+            ],
+            'host' => [
+                'ng' => '下の「入れ方」で Meilisearch を入れるか、Meilisearch Cloud のアドレスと鍵を下の設定に入れてください。',
+                'warn' => '使うときは、下の設定の「全文検索」をオンにしてください。',
+            ],
+            'reach' => [
+                'ng' => 'Meilisearch が動いているか、アドレスが正しいかを確かめてください（Linux なら systemctl status meilisearch）。',
+            ],
+            'key' => [
+                'ng' => '下の設定の鍵を、Meilisearch のマスターキー（または検索と書きこみのできるキー）にしてください。',
+            ],
+            'index' => [
+                'warn' => '「インデックスを作る」を押してください。データが多いときは時間がかかります。',
+                'warn_indexing' => '終わるまで待ってください。この画面を開きなおすと、件数が増えていきます。',
+            ],
+            'worker' => [
+                'ng' => 'キューのワーカー（php artisan queue:work）を動かしてください。Linux の入れ方のコマンドは、ワーカーもサービスとして入れます。',
+                'warn' => 'cron で php artisan schedule:run が毎分動いていれば、数分でわかります。',
+                'warn_sync' => 'データが多いと保存が遅くなることがあります。速くするときは、キュー（QUEUE_CONNECTION=database）とワーカーを使ってください。',
+            ],
+            'pdf' => [
+                'warn' => '添付ファイルの PDF も検索するときは、サーバーに poppler-utils を入れてください（Ubuntu・Debian: apt install poppler-utils）。',
+            ],
+        ],
+        'button_test' => '接続を試す',
+        'button_reindex' => 'インデックスを作る',
+        'confirm_reindex' => '検索するテーブル :count 個のインデックスを作り直しますか？ データが多いと時間がかかります。',
+        'test_ok' => '全文検索は使える状態です。',
+        'test_warn' => 'つながりましたが、確かめてほしいところがあります（上の △ をご覧ください）。',
+        'test_ng' => '使えません：:what',
+        'reindex_cannot' => 'Meilisearch につながらないので、インデックスを作れません。上の × のところを先に直してください。',
+        'reindex_sent' => ':count 個のテーブルのインデックスを作り始めました。この画面を開きなおすと、進み具合がわかります。',
+        'install_title' => '入れ方',
+        'install_help' => 'サーバーに合わせて、コマンドを貼りつけて実行してください。Meilisearch を入れ、鍵を作り、Exment の設定とキューのワーカーまでそろえます。',
+        'install' => [
+            'linux' => 'Linux（Ubuntu・Debian・RHEL）',
+            'windows' => 'Windows',
+            'docker' => 'Docker',
+            'cloud' => 'Meilisearch Cloud',
+        ],
+        'install_linux_help' => 'root（sudo）で実行します。systemd のサーバー向けです。',
+        'install_windows_help' => '管理者の PowerShell で実行します。',
+        'install_docker_help' => 'docker-exment のフォルダーで実行します。',
+        'install_cloud_help' => 'サーバーに入れずに使えます。Meilisearch Cloud でプロジェクトを作り、その URL（https）と鍵を下の設定のアドレスと鍵に貼って保存し、「接続を試す」を押してください。',
+    ],
     'automation' => [
         'trigger' => [
             'record_saved' => 'データの作成・更新',
