@@ -24,12 +24,16 @@ class McpBuildTest extends FeatureTestBase
 {
     protected const TABLE = 'mcp_build_test';
 
+    /** @var mixed the features of the site before the test (put back: no transaction) */
+    protected $features;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
         Features::reset();
         config(['exment.features_locked' => '', 'exment.mcp_calls_per_minute' => 60]);
+        $this->features = System::features();
         $this->setFeatures(true);
         foreach ([TestDefine::TESTDATA_USER_LOGINID_ADMIN, TestDefine::TESTDATA_USER_LOGINID_USER1] as $id) {
             RateLimiter::clear(McpController::limiterKey((int) $id));
@@ -42,6 +46,8 @@ class McpBuildTest extends FeatureTestBase
         // not in a transaction (the table is made): the keys of the test are taken away too
         \Exceedone\Exment\Model\UserApiKey::query()->where('name', 'mcp build test')->delete();
         $this->dropTable();
+        System::features($this->features);
+        System::clearRequestSession();
         Features::reset();
         parent::tearDown();
     }
