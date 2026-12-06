@@ -369,6 +369,22 @@ class Exment
         return admin_url('system');
     }
 
+    /** The most days a new version may wait before it is told (update_notice_days). */
+    public const UPDATE_NOTICE_DAYS_MAX = 90;
+
+    /**
+     * The days a new version waits after its release before it is told (ISS02936): the system
+     * setting update_notice_days, 0 (at once) when it is not set.
+     */
+    public function updateNoticeDays(): int
+    {
+        try {
+            return max(0, min(static::UPDATE_NOTICE_DAYS_MAX, intval(System::update_notice_days())));
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
     /**
      * getExmentVersion using session and composer
      *
@@ -393,12 +409,20 @@ class Exment
 
             $latest = null;
             $current = null;
+            $waitDays = $this->updateNoticeDays();
             if (isset($version_json)) {
                 $version = json_decode_ex($version_json, true);
+                // the cache of another setting of the days: packagist is asked again (once)
                 // @phpstan-ignore-next-line
-                $latest = array_get($version, 'latest');
-                // @phpstan-ignore-next-line
-                $current = array_get($version, 'current');
+                if (intval(array_get($version, 'wait_days', 0)) === $waitDays) {
+                    // @phpstan-ignore-next-line
+                    $latest = array_get($version, 'latest');
+                    // @phpstan-ignore-next-line
+                    $current = array_get($version, 'current');
+                } else {
+                    Cache::forget(Define::SYSTEM_KEY_SESSION_SYSTEM_VERSION);
+                    Cache::forget(Define::SYSTEM_KEY_SESSION_SYSTEM_VERSION_EXECUTE);
+                }
             }
 
             if ((empty($latest) || empty($current))) {
@@ -431,8 +455,9 @@ class Exment
                     return [null, null];
                 }
 
-                // pick the latest STABLE version (semantic compare; skip dev / branch-alias / pre-release)
-                $latest = $this->pickLatestStableVersion($packages);
+                // pick the latest STABLE version (semantic compare; skip dev / branch-alias / pre-release),
+                // released at least update_notice_days ago
+                $latest = $this->pickLatestStableVersion($packages, $waitDays);
 
                 // what the latest version requires, and whether "composer update" can reach it
                 // with the ranges of the site's composer.json
@@ -445,6 +470,7 @@ class Exment
                         'current' => $current,
                         'latest_requires' => $latestRequires,
                         'needs_manual' => $needsManual,
+                        'wait_days' => $waitDays,
                     ]), Define::CACHE_CLEAR_MINUTE);
                 } catch (\Exception $e) {
                 }
@@ -895,14 +921,33 @@ class Exment
     }
 
     /**
+     * Whether a packagist version entry was released less than $days days ago (its "time").
+     *
+     * @param mixed $package
+     */
+    public static function releasedWithinDays($package, int $days): bool
+    {
+        $time = strval(array_get(is_array($package) ? $package : [], 'time', ''));
+        if ($time === '') {
+            return false;
+        }
+        try {
+            return \Carbon\Carbon::parse($time)->gt(\Carbon\Carbon::now()->subDays($days));
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
      * Pick the latest STABLE version key from a packagist "package.versions" map.
      * Compares semantically (so "6.2.10" ranks above "6.2.9") and skips
      * dev / branch-alias / pre-release (alpha/beta/RC) entries.
      *
      * @param array<string,mixed>|null $packages
+     * @param int $waitDays the versions released less than these days ago are skipped (update_notice_days)
      * @return string|null
      */
-    public function pickLatestStableVersion($packages)
+    public function pickLatestStableVersion($packages, int $waitDays = 0)
     {
         if (empty($packages)) {
             return null;
@@ -923,6 +968,10 @@ class Exment
             if ($normalized === ''
                 || strpos($key, 'dev-') === 0
                 || preg_match('/-(dev|alpha|beta|rc)/i', $normalized) === 1) {
+                continue;
+            }
+            // released less than $waitDays ago: not yet (a version without its time is not held back)
+            if ($waitDays > 0 && static::releasedWithinDays($package, $waitDays)) {
                 continue;
             }
             return $key;

@@ -68,6 +68,8 @@ class Define
         // requests per minute of the API, when .env has no EXMENT_API_MAX_RATE_LIMIT (ApiRateRaises::base)
         'api_max_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
         'outside_api' => ['type' => 'boolean', 'group' => 'initialize', 'default' => true],
+        // a new version is told this many days after its release (ISS02936): 0, at once (as before)
+        'update_notice_days' => ['type' => 'int', 'group' => 'initialize', 'default' => '0'],
         'permission_available' => ['type' => 'boolean', 'default' => '1', 'group' => 'initialize'],
         'organization_available' => ['type' => 'boolean', 'default' => '1', 'group' => 'initialize'],
         'logging_toggle_available' => ['type' => 'boolean', 'default' => '0', 'group' => 'initialize'],
@@ -191,6 +193,8 @@ class Define
         'meili_index' => ['config' => 'meilisearch.index', 'group' => 'meili'],
         'meili_global_search' => ['type' => 'boolean', 'config' => 'meilisearch.global_search', 'group' => 'meili'],
         'meili_realtime_sync' => ['type' => 'boolean', 'config' => 'meilisearch.realtime_sync', 'group' => 'meili'],
+        // the text of the files of the records in the search (ISS00051): off at first, no .env
+        'meili_file_text' => ['type' => 'boolean', 'default' => false, 'group' => 'meili'],
         // the days the records of the runs of the automations are kept (ISS00165)
         'automation_run_days' => ['type' => 'int', 'default' => 90, 'group' => 'automation'],
         // the webhook destinations of the automations (Automation\Destinations): name => url, secret (encrypted)
