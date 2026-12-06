@@ -36,7 +36,11 @@ RELEASE_HOST='exment.net'
 # the signing key of the PHP packages of Ondřej Surý (Launchpad PPA ondrej/php), used on Ubuntu
 # 22.04 only, where the PHP of Ubuntu (8.1) is older than Exment needs
 ONDREJ_PPA_FINGERPRINT='B8DC7E53946656EFBCE4C1DD71DAEAAB4AD4CAB6'
-ONDREJ_PPA_KEY_URL="https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x${ONDREJ_PPA_FINGERPRINT}"
+# where the key of the PPA is fetched from, in this order (its fingerprint is checked whatever
+# the source); EXMENT_INSTALL_PPA_KEY_FILE: a key file fetched by hand (a network that reaches
+# none of them)
+ONDREJ_PPA_KEY_URLS="https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x${ONDREJ_PPA_FINGERPRINT} https://keys.openpgp.org/vks/v1/by-fingerprint/${ONDREJ_PPA_FINGERPRINT}"
+PPA_KEY_FILE=${EXMENT_INSTALL_PPA_KEY_FILE:-}
 # the PHP Exment needs: at least this (and the php_min of the release), below PHP_MAX
 PHP_MIN_DEFAULT='8.3'
 PHP_MAX='8.5'
@@ -293,6 +297,33 @@ ask() {
 have_systemd() {
     # a dry run prints the commands of systemd (what a server runs)
     [ "$DRY_RUN" = 1 ] || [ -d /run/systemd/system ]
+}
+
+# the key of the PPA ondrej/php into $1: a file given by hand, else the first source that
+# answers (a short wait each: a network that does not reach one does not hold the install)
+fetch_ppa_key() {
+    local out=$1 url host
+    if [ -n "$PPA_KEY_FILE" ]; then
+        if [ ! -r "$PPA_KEY_FILE" ]; then
+            die "$(m "EXMENT_INSTALL_PPA_KEY_FILE: $PPA_KEY_FILE cannot be read." "EXMENT_INSTALL_PPA_KEY_FILE：$PPA_KEY_FILE を読めません。")"
+        fi
+        run cp -- "$PPA_KEY_FILE" "$out"
+        return 0
+    fi
+    for url in $ONDREJ_PPA_KEY_URLS; do
+        if [ "$DRY_RUN" = 1 ]; then
+            printf '    $ curl ... %s\n' "$url"
+            return 0
+        fi
+        printf '    $ curl -fsSL --connect-timeout 15 --max-time 60 -o %s %s\n' "$out" "$url"
+        if curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 60 -o "$out" "$url"; then
+            return 0
+        fi
+        host=${url#https://}
+        host=${host%%/*}
+        warn "$(m "The key of the PPA could not be fetched from $host; trying the next source." "PPA の鍵を $host から取れませんでした。次の取り先を試します。")"
+    done
+    die "$(m "The key of the PPA ondrej/php ($ONDREJ_PPA_FINGERPRINT) could not be fetched (keyserver.ubuntu.com, keys.openpgp.org). Fetch it on another computer (e.g. curl -o ondrej.asc 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$ONDREJ_PPA_FINGERPRINT'), copy it here and run again with EXMENT_INSTALL_PPA_KEY_FILE=<file> (its fingerprint is checked). Nothing of the PPA was added." "PPA ondrej/php の鍵（$ONDREJ_PPA_FINGERPRINT）を取れませんでした（keyserver.ubuntu.com・keys.openpgp.org）。ほかのパソコンで取り（例: curl -o ondrej.asc 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$ONDREJ_PPA_FINGERPRINT'）、このサーバーに写してから EXMENT_INSTALL_PPA_KEY_FILE=<ファイル> を付けて、もう一度動かしてください（指紋を確かめます）。PPA はまだ何も足していません。")"
 }
 
 # the lock files of apt / dpkg, and the list of the locks of the kernel (both for the tests)
@@ -1049,7 +1080,7 @@ step_repos() {
         info "$(m "Ubuntu $OS_VERSION has PHP 8.1; Exment needs $REL_PHP_MIN or later. PHP $PHP_VER comes from the PPA ondrej/php (signed; key $ONDREJ_PPA_FINGERPRINT)." "Ubuntu $OS_VERSION の PHP は 8.1 で、Exment には $REL_PHP_MIN 以上が要ります。PHP $PHP_VER を PPA ondrej/php から入れます（署名あり。鍵 $ONDREJ_PPA_FINGERPRINT）。")"
         local keyring='/etc/apt/keyrings/exment-ondrej-php.gpg'
         local list='/etc/apt/sources.list.d/exment-ondrej-php.list'
-        run curl -fsSL --proto '=https' --tlsv1.2 -o "$TMP_DIR/ondrej-php.asc" "$ONDREJ_PPA_KEY_URL"
+        fetch_ppa_key "$TMP_DIR/ondrej-php.asc"
         if [ "$DRY_RUN" = 0 ]; then
             mkdir -m 0700 "$TMP_DIR/gnupg"
             # the key must be the one of the PPA, and only it
@@ -1444,6 +1475,11 @@ step_settings() {
         for p in "${SETUP_PATHS[@]}"; do
             run chcon -R -t httpd_sys_rw_content_t "$APP_DIR/$p"
         done
+        for p in "${SETUP_TOP_DIRS[@]}"; do
+            if [ -d "$APP_DIR/$p" ]; then
+                run chcon -t httpd_sys_rw_content_t "$APP_DIR/$p"
+            fi
+        done
         # Exment connects out: exment.net (plugins, updates), mail, an external database
         run setsebool -P httpd_can_network_connect 1
         changed "$(m 'labeled the files for SELinux, set httpd_can_network_connect' 'SELinux のラベルを付け、httpd_can_network_connect を有効にした')"
@@ -1455,6 +1491,9 @@ step_settings() {
 # the folders the web installer of Exment publishes its files to (vendor:publish, the bootstrap
 # of Exment, the folder of laravel-admin), under the app
 SETUP_PATHS=(public resources/lang resources/views/vendor app/Exment app/Admin)
+# the folders themselves (not what is in them) the requirements of the web installer check for
+# writing (its "file permission" row)
+SETUP_TOP_DIRS=(app config resources)
 
 setup_paths_writable() {
     local p
@@ -1463,6 +1502,12 @@ setup_paths_writable() {
         run chown -R "root:$WEB_GROUP" "$APP_DIR/$p"
         run chmod -R g+w "$APP_DIR/$p"
         run find "$APP_DIR/$p" -type d -exec chmod g+s {} +
+    done
+    for p in "${SETUP_TOP_DIRS[@]}"; do
+        if [ -d "$APP_DIR/$p" ]; then
+            run chown "root:$WEB_GROUP" "$APP_DIR/$p"
+            run chmod g+ws "$APP_DIR/$p"
+        fi
     done
 }
 
@@ -1490,6 +1535,11 @@ lock_mode() {
             run find "$APP_DIR/$p" -type d -exec chmod g-s {} +
         fi
     done
+    for p in "${SETUP_TOP_DIRS[@]}"; do
+        if [ -d "$APP_DIR/$p" ]; then
+            run chmod g-ws "$APP_DIR/$p"
+        fi
+    done
     run chown "root:$WEB_GROUP" "$APP_DIR/.env"
     run chmod 0640 "$APP_DIR/.env"
     if have selinuxenabled && selinuxenabled; then
@@ -1515,6 +1565,9 @@ step_meilisearch_in_lock() {
     fi
     # .env writable by the web user while exment:meili-setup writes it
     run chmod 0660 "$APP_DIR/.env"
+    # the script changes the server as it goes: told before it runs, so that a failure half way
+    # does not say "nothing was changed"
+    changed "$(m 'ran the script for Meilisearch: it may have put /usr/local/bin/meilisearch, /etc/meilisearch.conf (a new master key), the user meilisearch and the services meilisearch and exment-meili-worker' 'Meilisearch のスクリプトを動かした：/usr/local/bin/meilisearch、/etc/meilisearch.conf（新しいマスターキー）、ユーザー meilisearch、サービス meilisearch と exment-meili-worker ができているかもしれない')"
     run sh "$script" "--exment-dir=$APP_DIR" "--user=$WEB_USER" "--php=$PHP_BIN" --no-cron
     changed "$(m 'installed Meilisearch (service meilisearch, 127.0.0.1:7700) and the queue worker (exment-meili-worker); Exment set up for it' 'Meilisearch（サービス meilisearch、127.0.0.1:7700）とキューのワーカー（exment-meili-worker）を入れ、Exment をそれに合わせた')"
 }

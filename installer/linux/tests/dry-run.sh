@@ -215,6 +215,25 @@ else
 fi
 rm -rf "$LOCKDIR"
 
+# the key of the PPA from a file fetched by hand (a network that reaches no key server)
+KEYDIR=$(mktemp -d)
+printf 'a key\n' >"$KEYDIR/key.asc"
+OUT=$(EXMENT_INSTALL_SOURCE_ONLY=1 EXMENT_INSTALL_PPA_KEY_FILE="$KEYDIR/key.asc" \
+    bash -c 'source "$1" && fetch_ppa_key "$2/out.asc" >/dev/null && cat "$2/out.asc"' _ "$SCRIPT" "$KEYDIR" </dev/null 2>&1)
+if [ "$OUT" = 'a key' ]; then
+    pass 'PPA key: a file given by hand is used (no download)'
+else
+    fail "PPA key: $OUT"
+fi
+OUT=$(EXMENT_INSTALL_SOURCE_ONLY=1 EXMENT_INSTALL_PPA_KEY_FILE="$KEYDIR/missing.asc" \
+    bash -c 'source "$1" && fetch_ppa_key "$2/out2.asc"' _ "$SCRIPT" "$KEYDIR" </dev/null 2>&1)
+if grep -qF 'EXMENT_INSTALL_PPA_KEY_FILE' <<<"$OUT" && [ ! -e "$KEYDIR/out2.asc" ]; then
+    pass 'PPA key: a file that cannot be read is told'
+else
+    fail "PPA key (missing file): $OUT"
+fi
+rm -rf "$KEYDIR"
+
 if [ "$FAILED" = 0 ]; then
     printf '\nall passed\n'
 fi
