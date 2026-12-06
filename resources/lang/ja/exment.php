@@ -449,6 +449,7 @@ return [
         'api_available' => 'APIを使用する',
         'api_max_rate_limit' => 'API のアクセス回数の上限（1 分あたり）',
         'api_site_rate_limit' => 'API のアクセス回数の上限（サイト全体・1 分あたり）',
+        'api_write_rate_limit' => 'API の書き込みの上限（1 人ごと・1 分あたり）',
         'api_max_rate_limit_env' => '.env の EXMENT_API_MAX_RATE_LIMIT の値（%s）を使用しています。変更する場合は .env を修正してください。',
         'api_max_rate_limit_invalid' => '1 から %s までの数値を入力してください。',
         'outside_api' => 'サーバー外部通信を行う',
@@ -756,6 +757,7 @@ return [
             'api_available' => 'YESにする前に、Laravelキーを作成ください。作成方法は<a href="%sapiを使用する" target="_blank">こちら</a>です。YESにした場合、APIを使用することができます。',
             'api_max_rate_limit' => 'API を 1 分間に呼べる回数の上限です（重い呼び出しは多めに数えます）。上限を超えると 429（Too Many Requests）になります。空または 0 のときは 60 です。くわしくは<a href="%s" target="_blank">こちら</a>。',
             'api_site_rate_limit' => 'サイトのすべてのユーザーと API キーを合わせて、1 分間に呼べる回数の上限です。1 人ごとの上限や一時的な引き上げがあっても、これを超えません。空または 0 のときは、サイト全体の上限はありません。',
+            'api_write_rate_limit' => '登録・更新・削除（POST・PUT・PATCH・DELETE）を、1 人（API キーはキーごと）が 1 分間に呼べる回数の上限です。読む呼び出しは数えません。空または 0 のときは、書き込みだけの上限はありません。今日、この上限で断った呼び出し：:refused 回。',
             'api_site_rate_limit_ceiling' => 'このサービスでは :ceiling 回までです（空のときも :ceiling 回）。',
             'api_refused_today' => '今日、上限で断った呼び出し：1 人ごとの上限 :user 回・サイト全体 :site 回。',
             'outside_api' => 'YESにした場合、Exmentの最新バージョンの通知など、外部サーバー通信を行う処理を実行できます。データの受信のみ行います。※外部ネットワークに接続できない環境で使用する場合など、通信を行わない場合には、NOに設定してください。',
@@ -5860,6 +5862,12 @@ IPアドレス: :ip
     ],
 
     'api_rate_raise' => [
+        'fixed_header' => '相手ごとの決まった上限',
+        'fixed_help' => 'あるユーザーや API クライアントだけ、期限なしで 1 分の回数を決めます（サイトの :base 回の代わり）。送りすぎる相手を下げることも、連携のために上げることもできます。一時的な引き上げは、この上に足されます。',
+        'fixed_none' => '決まった上限はありません。',
+        'fixed_target' => '相手',
+        'fixed_add' => '決める',
+        'fixed_delete_confirm' => 'この決まった上限を外しますか？サイトの上限に戻ります。',
         'header' => 'API の上限の一時的な引き上げ',
         'description' => 'ユーザーか API のクライアントに、期限つきで、API を 1 分に呼べる回数を増やします。',
         'add_header' => '引き上げを追加',
@@ -5891,6 +5899,7 @@ IPアドレス: :ip
         ],
         'confirm_delete' => 'この引き上げを削除しますか？　すぐに元の上限に戻ります。',
         'errors' => [
+            'fixed' => '1 から :max までの数を入れてください。',
             'target' => '相手を選んでください。',
             'per_minute' => '1 分の回数は、今の上限（:base 回）より大きい数にしてください。',
             'ceiling' => '1 分の回数は :ceiling 回までです。',

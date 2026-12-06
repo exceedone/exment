@@ -40,6 +40,11 @@ class RouteServiceProvider extends ServiceProvider
             // the whole site (ISS00441): all its users and keys together, never over the ceiling of a SaaS
             $siteLimit = ApiRateRaises::siteLimit();
             $site = isset($siteLimit) ? [Limit::perMinute($siteLimit)->by('site:' . \Exceedone\Exment\Services\UserApiKeys::siteHash())->response($tooMany(null, 'site'))] : [];
+            // the writes of each user or key (ISS00441), besides all its calls
+            $writeLimit = ApiRateRaises::isWrite($request->method()) ? ApiRateRaises::writeLimit() : null;
+            $write = function (string $who, ?int $userId) use ($writeLimit, $tooMany) {
+                return isset($writeLimit) ? [Limit::perMinute($writeLimit)->by('write:' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . $who)->response($tooMany($userId, 'write'))] : [];
+            };
             // an API key of a user: not through the OAuth guard (Passport empties the Authorization
             // header of a bearer that is not its token, and the key would never sign in after it)
             $bearer = $request->bearerToken();
@@ -50,7 +55,7 @@ class RouteServiceProvider extends ServiceProvider
                 return array_merge([
                     Limit::perMinute($per_minute)->by('apikey-ip:' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()))->response($tooMany(null)),
                     Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::limiterKey((string)$bearer))->response($tooMany(null)),
-                ], $site);
+                ], $write('apikey:' . hash('sha256', (string)$bearer), null), $site);
             }
             $login_user = \Exment::user()?? \Auth::guard(Define::AUTHENTICATE_KEY_API)->user();
             // a temporary raise of the user or of the API client of the token (ISS00442)
@@ -60,7 +65,8 @@ class RouteServiceProvider extends ServiceProvider
             // by the site too: the same user id or IP on another tenant has its own count
             $user = Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . ($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())))
                 ->response($tooMany(isset($login_user->base_user_id) ? intval($login_user->base_user_id) : null));
-            return count($site) > 0 ? array_merge([$user], $site) : $user;
+            $writes = $write(strval($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())), isset($login_user->base_user_id) ? intval($login_user->base_user_id) : null);
+            return count($site) + count($writes) > 0 ? array_merge([$user], $writes, $site) : $user;
         });
     }
     /**
@@ -379,6 +385,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('api_rate_raises', 'ApiRateRaiseController@index');
             $router->post('api_rate_raises', 'ApiRateRaiseController@store');
             $router->post('api_rate_raises/{id}/delete', 'ApiRateRaiseController@delete');
+            $router->post('api_rate_raises/fixed', 'ApiRateRaiseController@storeFixed');
+            $router->post('api_rate_raises/fixed/{type}/{id}/delete', 'ApiRateRaiseController@deleteFixed')->where(['type' => 'user|client', 'id' => '[A-Za-z0-9-]+']);
             // the data sync (ISS00113)
             $router->get('guests', 'GuestController@index');
             // the periodic review of the permissions (ISS00151, stage 2)

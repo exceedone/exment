@@ -71,6 +71,9 @@ class Define
         'api_max_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
         // the whole site together (ISS00441): ApiRateRaises::siteLimit
         'api_site_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
+        // the writes of each user, and the fixed limits of some users and API clients (ISS00441)
+        'api_write_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
+        'api_rate_fixed' => ['type' => 'json', 'default' => []],
         'outside_api' => ['type' => 'boolean', 'group' => 'initialize', 'default' => true],
         // a new version is told this many days after its release (ISS02936): 0, at once (as before)
         'update_notice_days' => ['type' => 'int', 'group' => 'initialize', 'default' => '0'],

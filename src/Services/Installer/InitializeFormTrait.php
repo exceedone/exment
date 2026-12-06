@@ -72,6 +72,11 @@ trait InitializeFormTrait
                     ->attribute(['placeholder' => strval(\Exceedone\Exment\Services\ApiRateRaises::DEFAULT_RATE_LIMIT)])
                     ->help(exmtrans("system.help.api_max_rate_limit", getManualUrl('additional_429_too_many')));
             }
+            // the writes of each user (ISS00441), never over the ceiling of a SaaS
+            $form->number('api_write_rate_limit', exmtrans("system.api_write_rate_limit"))
+                ->min(0)
+                ->max(\Exceedone\Exment\Services\ApiRateRaises::ceiling() ?? 100000)
+                ->help(exmtrans('system.help.api_write_rate_limit', ['refused' => \Exceedone\Exment\Services\ApiRateRaises::refusedToday('write')]));
             // the whole site together (ISS00441), never over the ceiling of a SaaS
             $siteCeiling = \Exceedone\Exment\Services\ApiRateRaises::siteCeiling();
             $form->number('api_site_rate_limit', exmtrans("system.api_site_rate_limit"))
@@ -381,6 +386,22 @@ trait InitializeFormTrait
                     return back()->withInput(get_flash_input())->withErrors(['api_max_rate_limit' => exmtrans('system.api_max_rate_limit_invalid', $max)]);
                 }
                 $inputs['api_max_rate_limit'] = $rateLimit === '' ? null : intval($rateLimit);
+            }
+        }
+        // the limit of the writes of each user (ISS00441): empty = none, never over the ceiling of a SaaS
+        if (array_key_exists('api_write_rate_limit', $inputs)) {
+            if ($initialize || !\Exceedone\Exment\Services\ApiRateRaises::settingEnabled() || !$request->has('api_write_rate_limit')) {
+                array_forget($inputs, 'api_write_rate_limit');
+            } else {
+                $writeLimit = trim(strval($inputs['api_write_rate_limit']));
+                if ($writeLimit === '0') {
+                    $writeLimit = '';
+                }
+                $max = \Exceedone\Exment\Services\ApiRateRaises::ceiling() ?? 100000;
+                if ($writeLimit !== '' && (!ctype_digit($writeLimit) || intval($writeLimit) < 1 || intval($writeLimit) > $max)) {
+                    return back()->withInput(get_flash_input())->withErrors(['api_write_rate_limit' => exmtrans('system.api_max_rate_limit_invalid', $max)]);
+                }
+                $inputs['api_write_rate_limit'] = $writeLimit === '' ? null : intval($writeLimit);
             }
         }
         // the limit of the whole site (ISS00441): the same, never over the ceiling of a SaaS; empty = none
