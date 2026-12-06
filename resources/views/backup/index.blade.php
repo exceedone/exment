@@ -18,7 +18,7 @@
                 <a class="btn btn-sm btn-default">&nbsp;<span class="d-none d-md-inline">{{trans('admin.action')}}</span></a>
                 <button type="button" class="btn btn-sm btn-default dropdown-toggle" data-bs-toggle="dropdown">
                     <span class="caret"></span>
-                    <span class="sr-only">Toggle Dropdown</span>
+                    <span class="sr-only">{{ exmtrans('common.toggle_dropdown') }}</span>
                 </button>
                 <ul class="dropdown-menu" role="menu">
                     <li><a href="#" class="grid-batch-0">{{trans('admin.delete')}}</a></li>

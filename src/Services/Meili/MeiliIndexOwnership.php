@@ -58,7 +58,30 @@ class MeiliIndexOwnership
             $seed = $default . '|' . (string) config('database.connections.' . $default . '.database');
         }
 
+        return static::fingerprintOf($seed);
+    }
+
+    protected static function fingerprintOf(string $seed): string
+    {
         return substr(hash('sha256', 'exment-meili-owner|' . $seed), 0, 32);
+    }
+
+    /**
+     * The fingerprints of the keys APP_KEY had before (APP_PREVIOUS_KEYS): after
+     * "php artisan exment:app-key rotate" the marker still carries one of them,
+     * and the index is this installation's all the same.
+     *
+     * @return array<int, string>
+     */
+    public static function previousFingerprints(): array
+    {
+        $out = [];
+        foreach ((array) config('app.previous_keys', []) as $key) {
+            if (is_string($key) && $key !== '') {
+                $out[] = static::fingerprintOf($key);
+            }
+        }
+        return $out;
     }
 
     /**
@@ -91,6 +114,16 @@ class MeiliIndexOwnership
         }
 
         if (!hash_equals($owner, $mine)) {
+            // marked with a key APP_KEY had before (the key was changed): ours, marked again now
+            foreach (self::previousFingerprints() as $previous) {
+                if (hash_equals($owner, $previous)) {
+                    self::writeOwner($client, $indexName, $mine);
+                    Log::info("[Meili] index '{$indexName}': the owner marked again with the APP_KEY of now");
+                    self::$verified[$indexName] = true;
+
+                    return;
+                }
+            }
             self::$foreign[$indexName] = $owner;
 
             throw self::foreignException($indexName, $owner, $mine);

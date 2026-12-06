@@ -23,7 +23,7 @@ class SalesAmountsApiTest extends ApiTestBase
 {
     protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract',
         'sales_activity', 'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail',
-        'sales_delivery_detail', 'sales_invoice_detail'];
+        'sales_delivery_detail', 'sales_invoice_detail', 'sales_invoice_schedule', 'sales_invoice_schedule_detail'];
 
     /** @var mixed the setting of the features before the test */
     protected $features;

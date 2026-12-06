@@ -102,7 +102,8 @@ class Ipv6RateLimitTest extends UnitTestBase
             $limit = is_array($limit) ? $limit[0] : $limit;
             $keys[] = $limit->key;
         }
-        $this->assertSame('2001:db8:1:2::/64', $keys[0]);
+        // exment-saas keys it by the site too (the same address on another tenant has its own count)
+        $this->assertSame(\Exceedone\Exment\Services\UserApiKeys::siteHash() . ':2001:db8:1:2::/64', $keys[0]);
         $this->assertSame($keys[0], $keys[1]);
         $this->assertNotSame($keys[0], $keys[2]);
     }

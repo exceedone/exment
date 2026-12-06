@@ -236,7 +236,7 @@
             "custom_columns": [
                 {
                     "column_name": "item_name",
-                    "column_view_name": "Item"
+                    "column_view_name": "Item name"
                 },
                 {
                     "column_name": "quantity",
@@ -798,6 +798,147 @@
                     "column_view_name": "Note"
                 }
             ]
+        },
+        {
+            "table_name": "sales_invoice_schedule",
+            "table_view_name": "Invoice schedules",
+            "description": "Schedules that make the monthly invoices. The invoices made are drafts; they are sent only when someone presses Send.",
+            "custom_columns": [
+                {
+                    "column_name": "schedule_name",
+                    "column_view_name": "Schedule name"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Customer"
+                },
+                {
+                    "column_name": "contract",
+                    "column_view_name": "Contract"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Invoice subject"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Start date"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "End date"
+                },
+                {
+                    "column_name": "invoice_day",
+                    "column_view_name": "Invoice day",
+                    "options": {
+                        "select_item_valtext": "1,1\n2,2\n3,3\n4,4\n5,5\n6,6\n7,7\n8,8\n9,9\n10,10\n11,11\n12,12\n13,13\n14,14\n15,15\n16,16\n17,17\n18,18\n19,19\n20,20\n21,21\n22,22\n23,23\n24,24\n25,25\n26,26\n27,27\n28,28\nend,End of month"
+                    }
+                },
+                {
+                    "column_name": "interval_months",
+                    "column_view_name": "Every how many months"
+                },
+                {
+                    "column_name": "due_months",
+                    "column_view_name": "Due (months after)"
+                },
+                {
+                    "column_name": "due_day",
+                    "column_view_name": "Due (day)",
+                    "options": {
+                        "select_item_valtext": "1,1\n2,2\n3,3\n4,4\n5,5\n6,6\n7,7\n8,8\n9,9\n10,10\n11,11\n12,12\n13,13\n14,14\n15,15\n16,16\n17,17\n18,18\n19,19\n20,20\n21,21\n22,22\n23,23\n24,24\n25,25\n26,26\n27,27\n28,28\nend,End of month"
+                    }
+                },
+                {
+                    "column_name": "create_days_before",
+                    "column_view_name": "Made how many days before"
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Next invoice date"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "Active"
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "Tax",
+                    "options": {
+                        "select_item_valtext": "exclusive,Tax excluded\ninclusive,Tax included"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                },
+                {
+                    "column_name": "last_invoice",
+                    "column_view_name": "Last invoice made"
+                },
+                {
+                    "column_name": "last_created_at",
+                    "column_view_name": "Last made at"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_schedule_detail",
+            "table_view_name": "Invoice schedule lines",
+            "description": "The lines of the invoices a schedule makes.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Order"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Line type",
+                    "options": {
+                        "select_item_valtext": "normal,Normal\ntext,Text\ndiscount,Discount"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Item"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Item code"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Item name"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Quantity"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Unit"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Unit price"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Amount"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Tax rate",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (reduced)\n0,0% (exempt)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Note"
+                }
+            ]
         }
     ],
     "custom_forms": [
@@ -807,7 +948,13 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
-            "form_view_name": "Form"
+            "form_view_name": "Form",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_quote_detail",
+                    "form_block_view_name": "Quote lines"
+                }
+            ]
         },
         {
             "suuid": "f0ae00967e983f28887f",
@@ -891,6 +1038,38 @@
         {
             "suuid": "5a1e5c0a7b3d4e2f9a06",
             "view_view_name": "Contracts ending soon (30 days)"
+        },
+        {
+            "suuid": "e9a0b39e8f88f764ba90",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "0253024d8e23c1096f0a",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "5d420564aad8119ce156",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "83601c662829da8b340c",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "8a44e0a38d3e4d22b4dc",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "e28911b6d7ed7c288f8e",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "ba9c2aa9bd76cf6de7aa",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "cc5fb5106731e86b90c5",
+            "view_view_name": "List"
         }
     ],
     "dashboards": [
@@ -978,6 +1157,11 @@
             "menu_name": "sales_invoice"
         },
         {
+            "title": "Invoice schedules",
+            "menu_type": "table",
+            "menu_name": "sales_invoice_schedule"
+        },
+        {
             "title": "Receipts",
             "menu_type": "table",
             "menu_name": "sales_receipt"
@@ -999,6 +1183,74 @@
         {
             "suuid": "e5967aaf67c9ae4b4398",
             "notify_view_name": "Contract ending soon (30 days before)"
+        }
+    ],
+    "custom_copies": [
+        {
+            "suuid": "a7c31e0b5d2f4e6a9b10",
+            "options": {
+                "label": "Copy the lines"
+            }
+        },
+        {
+            "suuid": "b8d42f1c6e3a5f7b0c21",
+            "options": {
+                "label": "Copy the lines"
+            }
+        },
+        {
+            "suuid": "c9e5301d7f4b6a8c1d32",
+            "options": {
+                "label": "Copy the lines"
+            }
+        },
+        {
+            "suuid": "d0f6412e8a5c7b9d2e43",
+            "options": {
+                "label": "Copy the lines"
+            }
+        },
+        {
+            "suuid": "e1a7523f9b6d8c0e3f54",
+            "options": {
+                "label": "Copy the lines"
+            }
+        },
+        {
+            "suuid": "f2b8634a0c7e9d1f4a65",
+            "options": {
+                "label": "Make an order"
+            }
+        },
+        {
+            "suuid": "a3c9745b1d8f0e2a5b76",
+            "options": {
+                "label": "Make an invoice"
+            }
+        },
+        {
+            "suuid": "b4d0856c2e9a1f3b6c87",
+            "options": {
+                "label": "Make a delivery note"
+            }
+        },
+        {
+            "suuid": "c5e1967d3f0b2a4c7d98",
+            "options": {
+                "label": "Make an invoice"
+            }
+        },
+        {
+            "suuid": "d6f2a78e4a1c3b5d8e09",
+            "options": {
+                "label": "Make an invoice"
+            }
+        },
+        {
+            "suuid": "e7a3b89f5b2d4c6e9f1a",
+            "options": {
+                "label": "Make a receipt"
+            }
         }
     ]
 }

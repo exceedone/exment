@@ -1,0 +1,173 @@
+{
+    "template_view_name": "合同管理包",
+    "description": "合同（买卖、业务委托、租赁、许可、保密等）及其修订和备忘录的记录、结束日 90 天前和 30 天前的通知、申请 → 法务确认 → 决裁的工作流、法务·总务和合同负责人的角色组，以及「合同管理」菜单。",
+    "custom_tables": [
+        {
+            "table_name": "legal_contract",
+            "table_view_name": "合同",
+            "description": "与客户、供应商、出租人等的合同（买卖、业务委托、租赁、许可、保密等）。结束日临近时通知；通过申请 → 法务确认 → 决裁来批准。",
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "合同编号"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "标题"
+                },
+                {
+                    "column_name": "partner",
+                    "column_view_name": "对方"
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "类型",
+                    "options": {
+                        "select_item_valtext": "sales,买卖\nservice,业务委托\nlease,租赁\nlicense,许可\nnda,保密\nemployment,雇佣·派遣\nother,其他"
+                    }
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "开始日"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "结束日"
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "自动续约"
+                },
+                {
+                    "column_name": "notice_period",
+                    "column_view_name": "解约通知期限（结束前几天）"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "金额"
+                },
+                {
+                    "column_name": "staff",
+                    "column_view_name": "负责人"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "负责部门"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "状态",
+                    "options": {
+                        "select_item_valtext": "draft,起草中\nactive,有效\nrenewing,续约手续中\nended,已结束\ncancelled,已解约"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "合同书"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "备注"
+                }
+            ]
+        },
+        {
+            "table_name": "legal_contract_revision",
+            "table_view_name": "合同修订·备忘录",
+            "description": "每份合同的修订、备忘录和续约记录，并保留文件。",
+            "custom_columns": [
+                {
+                    "column_name": "revision_type",
+                    "column_view_name": "类型",
+                    "options": {
+                        "select_item_valtext": "amendment,修订\nmemorandum,备忘录\nrenewal,续约"
+                    }
+                },
+                {
+                    "column_name": "revision_date",
+                    "column_view_name": "日期"
+                },
+                {
+                    "column_name": "summary",
+                    "column_view_name": "内容"
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "文件"
+                }
+            ]
+        }
+    ],
+    "custom_forms": [
+        {
+            "suuid": "a9fdf1774142674526d9",
+            "form_view_name": "表单"
+        }
+    ],
+    "admin_menu": [
+        {
+            "title": "合同管理",
+            "menu_type": "parent_node",
+            "menu_name": "legal_contract_menu"
+        },
+        {
+            "title": "合同",
+            "menu_type": "table",
+            "menu_name": "legal_contract"
+        },
+        {
+            "title": "合同修订·备忘录",
+            "menu_type": "table",
+            "menu_name": "legal_contract_revision"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "legal_admin_group",
+            "role_group_view_name": "法务·总务",
+            "description": "查看、创建、修改所有合同和修订的人。"
+        },
+        {
+            "role_group_name": "legal_member_group",
+            "role_group_view_name": "合同负责人",
+            "description": "创建并申请自己的合同、记录修订的人（看不到别人的合同）。"
+        }
+    ],
+    "workflows": [
+        {
+            "workflow_view_name": "合同审批（法务确认、决裁）"
+        }
+    ],
+    "notifies": [
+        {
+            "suuid": "9030814b91d4c16c23d6",
+            "notify_view_name": "合同即将结束（90 天前）"
+        },
+        {
+            "suuid": "f8565835da75c537527d",
+            "notify_view_name": "合同即将结束（30 天前）"
+        },
+        {
+            "suuid": "39da62dd91751abd93c1",
+            "notify_view_name": "合同审批（申请、确认、决裁、退回）"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "d4ad6ffc38885010d7c0",
+            "view_view_name": "列表"
+        },
+        {
+            "suuid": "41ba9afe6f067f0c4ebf",
+            "view_view_name": "即将结束的合同（90 天）"
+        },
+        {
+            "suuid": "f37f734f0dbe9cd05af7",
+            "view_view_name": "按状态看板"
+        },
+        {
+            "suuid": "5cf4e54fdd90e8b8a7ad",
+            "view_view_name": "列表"
+        }
+    ]
+}

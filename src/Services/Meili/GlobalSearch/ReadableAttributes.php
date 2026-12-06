@@ -66,7 +66,11 @@ class ReadableAttributes
                 $hidden = $columns->filter(fn ($c) => self::isHiddenColumn($c))->pluck('column_name')->all();
                 $labelHidden = self::labelMayExposeHidden($table);
 
-                if (empty($hidden) && !$labelHidden) {
+                // the text of the files (ISS00051): null = all of it readable
+                $fileText = \Exceedone\Exment\Services\Meili\FileText::enabled();
+                $fileKeys = $fileText ? \Exceedone\Exment\Services\Meili\FileText::readableKeys($table) : null;
+
+                if (empty($hidden) && !$labelHidden && $fileKeys === null) {
                     return null;
                 }
 
@@ -77,6 +81,14 @@ class ReadableAttributes
                 foreach ($columns as $column) {
                     if (!in_array($column->column_name, $hidden, true)) {
                         $paths[] = 'fields.' . $column->column_name;
+                    }
+                }
+                if ($fileText) {
+                    // each key by its name: Meilisearch matches nothing for "files" alone in
+                    // attributesToSearchOn, only for "files.__attachments" and the like
+                    $attribute = \Exceedone\Exment\Services\Meili\FileText::ATTRIBUTE;
+                    foreach ($fileKeys ?? \Exceedone\Exment\Services\Meili\FileText::allKeys($table) as $key) {
+                        $paths[] = $attribute . '.' . $key;
                     }
                 }
 

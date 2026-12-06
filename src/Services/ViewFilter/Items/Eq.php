@@ -29,7 +29,7 @@ class Eq extends ViewFilter\ViewFilterBase
      */
     protected function _compareValue($value, $conditionValue): bool
     {
-        if (!$this->isNumeric()) {
+        if (!$this->isNumericCompare($value, $conditionValue)) {
             return isMatchString($value, $conditionValue);
         }
         return (float)$value == (float)$conditionValue;

@@ -38,7 +38,7 @@ class InsightsCommand extends Command
     public function handle(): int
     {
         if (!InsightDaily::tableExists()) {
-            $this->error('insights: the table insight_daily is not there (run php artisan migrate)');
+            $this->error('insights: the table insight_daily is not there (run php artisan exment:update)');
             return 1;
         }
         $from = $this->day($this->option('from'));

@@ -175,6 +175,12 @@
                                                 @if (!$v['current'] && $canEdit && !$lockedByOther)
                                                     <button type="button" class="btn btn-xs btn-default" data-fs-restore="{{ $v['restore_url'] }}" title="{{ exmtrans('file_server.restore_version') }}"><i class="fa fa-undo" aria-hidden="true"></i></button>
                                                 @endif
+                                                {{-- the mark "keep" of the thinning of the versions (ISS02982) --}}
+                                                @if (!empty($v['keep_url']))
+                                                    <button type="button" class="btn btn-xs {{ $v['keep'] ? 'btn-info' : 'btn-default' }}" data-fs-keep="{{ $v['keep_url'] }}" data-keep="{{ $v['keep'] ? 0 : 1 }}" title="{{ $v['keep'] ? exmtrans('custom_value.document_version_unkeep') : exmtrans('custom_value.document_version_keep_help') }}"><i class="fa fa-thumb-tack" aria-hidden="true"></i></button>
+                                                @elseif (!empty($v['keep']))
+                                                    <span class="exm-fs-badge" data-version-kept>{{ exmtrans('custom_value.document_version_kept') }}</span>
+                                                @endif
                                             </td>
                                         </tr>
                                     @endforeach
@@ -322,6 +328,11 @@
     root.querySelectorAll('[data-fs-size]').forEach(function (el) { el.textContent = Fs.size(el.getAttribute('data-fs-size')); });
 
     root.addEventListener('click', function (e) {
+        var keep = e.target.closest('[data-fs-keep]');
+        if (keep) {
+            Fs.post(keep.getAttribute('data-fs-keep'), { keep: keep.getAttribute('data-keep') }).then(Fs.done, Fs.fail);
+            return;
+        }
         var restore = e.target.closest('[data-fs-restore]');
         if (restore) {
             Fs.confirm(t.confirm_restore).then(function (ok) { if (ok) { Fs.post(restore.getAttribute('data-fs-restore'), {}).then(Fs.done, Fs.fail); } });

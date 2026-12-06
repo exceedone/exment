@@ -35,18 +35,18 @@ trait PluginDatabaseExTrait
      */
     public function setCustomOptionForm(&$form)
     {
-        $form->exmheader('外部データベースの情報');
-        $form->select('custom_driver', 'データベースの種類')
+        $form->exmheader(exmtrans('plugin.database_ex.header'));
+        $form->select('custom_driver', exmtrans('plugin.database_ex.driver'))
             ->options(Define::DATABASE_TYPE)
             ->default('mysql');
-        $form->text('custom_host', 'ホスト名')
+        $form->text('custom_host', exmtrans('plugin.database_ex.host'))
             ->default('127.0.0.1');
-        $form->text('custom_port', 'ポート番号')
+        $form->text('custom_port', exmtrans('plugin.database_ex.port'))
             ->default('3306');
-        $form->text('custom_database', 'データベース名');
-        $form->text('custom_user', 'ユーザー名')
+        $form->text('custom_database', exmtrans('plugin.database_ex.database'));
+        $form->text('custom_user', exmtrans('plugin.database_ex.user'))
             ->default('root');
-        $form->password('custom_password', 'パスワード');
-        $form->text('custom_table', '対象テーブル');
+        $form->password('custom_password', exmtrans('plugin.database_ex.password'));
+        $form->text('custom_table', exmtrans('plugin.database_ex.table'));
     }
 }
