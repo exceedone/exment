@@ -370,7 +370,7 @@ class AutomationEngineTest extends UnitTestBase
         foreach (['trigger_type', 'trigger_table', 'trigger_events', 'actions_max', 'target_schedule', 'values_name', 'body_template'] as $code) {
             $this->assertContains('error.' . $code, $ja);
         }
-        foreach (['definition', 'creator_missing', 'creator_disabled', 'creator_not_admin', 'depth', 'runs', 'again', 'action', 'some_actions'] as $reason) {
+        foreach (['definition', 'disabled', 'creator_missing', 'creator_disabled', 'creator_not_admin', 'depth', 'runs', 'again', 'action', 'some_actions'] as $reason) {
             $this->assertContains('reason.' . $reason, $ja);
         }
         foreach (['no_record', 'not_found', 'permission', 'workflow', 'column', 'table', 'type', 'exception', 'destination_unknown', 'not_https', 'destination_not_allowed', 'body_too_large'] as $error) {

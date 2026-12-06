@@ -8412,6 +8412,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         ],
         'reason' => [
             'definition' => 'Nicht ausgeführt: der Ablauf ist ungültig.',
+            'disabled' => 'Nicht ausgeführt: der Ablauf ist ausgeschaltet.',
             'creator_missing' => 'Nicht ausgeführt: die erstellende Person existiert nicht mehr.',
             'creator_disabled' => 'Nicht ausgeführt: die erstellende Person darf sich nicht anmelden.',
             'creator_not_admin' => 'Nicht ausgeführt: die erstellende Person ist keine Systemadministration mehr.',

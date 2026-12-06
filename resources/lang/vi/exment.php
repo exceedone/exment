@@ -8412,6 +8412,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         ],
         'reason' => [
             'definition' => 'Không chạy: định nghĩa luồng không hợp lệ.',
+            'disabled' => 'Không chạy: luồng đang tắt.',
             'creator_missing' => 'Không chạy: người tạo không còn.',
             'creator_disabled' => 'Không chạy: người tạo không thể đăng nhập.',
             'creator_not_admin' => 'Không chạy: người tạo không còn là quản trị hệ thống.',

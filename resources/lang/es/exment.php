@@ -8412,6 +8412,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         ],
         'reason' => [
             'definition' => 'No se ejecutó: el flujo no es válido.',
+            'disabled' => 'No se ejecutó: el flujo está desactivado.',
             'creator_missing' => 'No se ejecutó: la persona que lo creó ya no existe.',
             'creator_disabled' => 'No se ejecutó: la persona que lo creó no puede iniciar sesión.',
             'creator_not_admin' => 'No se ejecutó: la persona que lo creó ya no es administradora del sistema.',

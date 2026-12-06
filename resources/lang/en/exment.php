@@ -8441,6 +8441,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
         ],
         'reason' => [
             'definition' => 'Not run: the flow is not valid.',
+            'disabled' => 'Not run: the flow is turned off.',
             'creator_missing' => 'Not run: the person who made it is gone.',
             'creator_disabled' => 'Not run: the person who made it may not log in.',
             'creator_not_admin' => 'Not run: the person who made it is no longer a system administrator.',
