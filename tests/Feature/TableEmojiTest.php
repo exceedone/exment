@@ -52,7 +52,7 @@ class TableEmojiTest extends FeatureTestBase
         $table->setOption('emoji', '<script>');
         $table->save();
         System::clearCache();
-        $this->assertNull(TableEmoji::ofTable(CustomTable::query()->find($table->id)));
+        $this->assertNull(TableEmoji::ofTable(CustomTable::getEloquent(intval($table->id))));
         $this->assertStringNotContainsString('<script>', \Exment::sidebarMenuHtml());
     }
 }
