@@ -52,10 +52,11 @@ class RouteServiceProvider extends ServiceProvider
                 // a temporary raise of the user of the key (ISS00442)
                 $per_minute = ApiRateRaises::perMinute($rate_limit, ApiRateRaises::userOfApiKey((string)$bearer));
                 // by the IP (a new random key each time, or many keys, do not get more) and by the key
-                return array_merge([
+                // the writes first: a write refused by its limit is not counted by the others
+                return array_merge($write('apikey:' . hash('sha256', (string)$bearer), null), [
                     Limit::perMinute($per_minute)->by('apikey-ip:' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()))->response($tooMany(null)),
                     Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::limiterKey((string)$bearer))->response($tooMany(null)),
-                ], $write('apikey:' . hash('sha256', (string)$bearer), null), $site);
+                ], $site);
             }
             $login_user = \Exment::user()?? \Auth::guard(Define::AUTHENTICATE_KEY_API)->user();
             // a temporary raise of the user or of the API client of the token (ISS00442)
@@ -66,7 +67,7 @@ class RouteServiceProvider extends ServiceProvider
             $user = Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . ($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())))
                 ->response($tooMany(isset($login_user->base_user_id) ? intval($login_user->base_user_id) : null));
             $writes = $write(strval($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())), isset($login_user->base_user_id) ? intval($login_user->base_user_id) : null);
-            return count($site) + count($writes) > 0 ? array_merge([$user], $writes, $site) : $user;
+            return count($site) + count($writes) > 0 ? array_merge($writes, [$user], $site) : $user;
         });
     }
     /**
