@@ -316,7 +316,7 @@ class FeatureController extends AdminControllerBase
             'who_text' => $definition['who'] ? null : exmtrans(isset($definition['plugin']) ? 'feature.who_plugin' : (isset($definition['pack']) ? 'feature.who_pack' : 'feature.who_system_admin')),
             'requires' => isset($requires) && Features::exists($requires) ? Features::label($requires) : null,
             'has_menu' => count(Features::menusOf($definition)) > 0,
-            'menu_exists' => count(Features::menusOf($definition)) > 0 && collect(Features::menusOf($definition))->every(fn ($menu) => $this->systemMenuExists($menu)),
+            'menu_exists' => count(Features::menusOf($definition)) > 0 && collect(Features::menusOf($definition))->every(fn ($menu) => in_array($menu, $this->systemMenuNames(), true)),
             'note' => $key === Features::STUDIO ? exmtrans('feature.studio_note') : (isset($definition['pack']) ? $this->packNote($key) : null),
             'manual_url' => Features::manualUrl($key),
             // a feature that installs tables, menus... (FeaturePacks)
@@ -382,8 +382,11 @@ class FeatureController extends AdminControllerBase
      */
     protected function pluginAccessGroups(Plugin $plugin): array
     {
-        return RoleGroupPermission::query()->where('role_group_permission_type', RoleType::PLUGIN)
-            ->where('role_group_target_id', $plugin->id)->get()
+        // the permissions of every plugin, read once for the page (one query for each before)
+        if (!isset($this->pluginPermissions)) {
+            $this->pluginPermissions = RoleGroupPermission::query()->where('role_group_permission_type', RoleType::PLUGIN)->get()->groupBy('role_group_target_id')->toBase();
+        }
+        return $this->pluginPermissions->get($plugin->id, collect())
             ->filter(function (RoleGroupPermission $permission) {
                 return in_array(Permission::PLUGIN_ACCESS, (array)$permission->permissions, true);
             })->pluck('role_group_id')->map(function ($id) {
@@ -424,6 +427,25 @@ class FeatureController extends AdminControllerBase
                 $permission->save();
             });
         }
+    }
+
+    /** @var \Illuminate\Support\Collection<array-key, \Illuminate\Database\Eloquent\Collection<int, RoleGroupPermission>>|null */
+    protected $pluginPermissions;
+
+    /** @var array<int, string>|null */
+    protected $systemMenus;
+
+    /**
+     * The names of the system menus, read once for the page.
+     *
+     * @return array<int, string>
+     */
+    protected function systemMenuNames(): array
+    {
+        if (!isset($this->systemMenus)) {
+            $this->systemMenus = DB::table(config('admin.database.menu_table', 'admin_menu'))->where('menu_type', 'system')->pluck('menu_name')->map(fn ($n) => strval($n))->all();
+        }
+        return $this->systemMenus;
     }
 
     protected function systemMenuExists(string $menuName): bool

@@ -45,14 +45,19 @@ class ScheduledJobController extends AdminControllerBase
         };
 
         $rows = [];
-        foreach (ScheduledJobs::jobs() as $job) {
-            $runs = ScheduledJobRun::query()->where('job_key', $job['key'])->orderByDesc('id')->limit(Recorder::keepRuns())->get();
+        $jobs = ScheduledJobs::jobs();
+        // the runs of every job in one query (one for each job before)
+        $allRuns = ScheduledJobRun::query()->whereIn('job_key', array_column($jobs, 'key'))->orderByDesc('id')->get()->groupBy('job_key');
+        foreach ($jobs as $job) {
+            $runs = $allRuns->get($job['key'], collect())->take(Recorder::keepRuns())->values();
+            // the streak and "running" from these runs (the runs of a job are kept few: prune)
+            $streak = Recorder::streakOf($runs);
             $rows[] = $job + [
                 'runs' => $runs,
                 'last' => $runs->first(),
-                'streak' => Recorder::failureStreak($job['key']),
-                'failing' => Recorder::failing($job['key']),
-                'unavailable' => ScheduledJobs::runUnavailable($job),
+                'streak' => $streak,
+                'failing' => $streak >= Recorder::alertFailures(),
+                'unavailable' => ScheduledJobs::runUnavailable($job, $runs->first()),
                 'disabled_text' => $job['enabled'] ? null : ScheduledJobs::disabledText($job['key'], $job['reason']),
             ];
         }
