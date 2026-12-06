@@ -266,6 +266,35 @@ class InsightsTest extends FeatureTestBase
     }
 
     /**
+     * The cards of the security come one after another: the page has their places, each card is
+     * made when the page asks for it and kept (?refresh=1 makes it again); not for others.
+     */
+    public function testTheCardsOfTheSecurityComeOneByOne(): void
+    {
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->useFeature();
+        $query = '?from=2021-06-09&to=' . static::DAY;
+        $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $page = $this->get(admin_url('insights') . $query, $ajax)->assertOk();
+        foreach (\Exceedone\Exment\Services\Insights\InsightSecurity::CARDS as $card) {
+            $page->assertSee('data-sec-card="' . $card . '"', false);
+        }
+        $first = [];
+        foreach (\Exceedone\Exment\Services\Insights\InsightSecurity::CARDS as $card) {
+            $json = $this->get(admin_urls('insights', 'security', $card) . $query . '&refresh=1', $ajax)->assertOk()->json();
+            $this->assertStringContainsString('exm-in-card', $json['html'], $card);
+            $this->assertIsInt($json['checked_at']);
+            $first[$card] = $json;
+        }
+        // kept
+        $this->assertSame($first['logins'], $this->get(admin_urls('insights', 'security', 'logins') . $query, $ajax)->json());
+        $this->get(admin_urls('insights', 'security', 'nothing') . $query, $ajax)->assertNotFound();
+
+        $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->get(admin_urls('insights', 'security', 'checks') . $query, $ajax)->assertStatus(403);
+    }
+
+    /**
      * What to do about it (ISS02970): a big table links to its archive (a system administrator,
      * the feature of the archive on), the slow pages to the suggestions of the tuning.
      */
