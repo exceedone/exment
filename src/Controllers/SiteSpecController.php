@@ -7,6 +7,7 @@ use Exceedone\Exment\Services\LogManagement\LogPrivacy;
 use Exceedone\Exment\Services\LogManagement\LogSettings;
 use Exceedone\Exment\Services\SiteSpec\ExcelWriter;
 use Exceedone\Exment\Services\SiteSpec\MarkdownWriter;
+use Exceedone\Exment\Services\SiteSpec\PdfWriter;
 use Exceedone\Exment\Services\SiteSpec\SiteSpec;
 use ExmentAdminCore\Admin\Auth\Database\OperationLog as OperationLogModel;
 use ExmentAdminCore\Admin\Layout\Content;
@@ -14,12 +15,12 @@ use Illuminate\Http\Request;
 
 /**
  * The design document of the site (SiteSpec, ISS02953): the system administrators choose what
- * and in which form (Markdown, Excel), and it is downloaded. Each download is kept in the
+ * and in which form (Markdown, Excel, PDF), and it is downloaded. Each download is kept in the
  * operation log. Off until it is turned on in Feature management.
  */
 class SiteSpecController extends AdminControllerBase
 {
-    public const FORMATS = ['md', 'xlsx'];
+    public const FORMATS = ['md', 'xlsx', 'pdf'];
 
     public function __construct()
     {
@@ -58,6 +59,12 @@ class SiteSpecController extends AdminControllerBase
             $path = tempnam(sys_get_temp_dir(), 'exment-spec');
             ExcelWriter::write($spec, strval($path));
             return response()->download(strval($path), "$name.xlsx")->deleteFileAfterSend(true);
+        }
+        if ($format === 'pdf') {
+            return response(PdfWriter::write($spec), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="' . $name . '.pdf"',
+            ]);
         }
         return response(MarkdownWriter::write($spec), 200, [
             'Content-Type' => 'text/markdown; charset=UTF-8',

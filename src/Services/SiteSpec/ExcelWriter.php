@@ -48,7 +48,7 @@ class ExcelWriter
      * @param mixed $data
      * @return array{0: string[], 1: array<int, array<int, string>>}
      */
-    protected static function rows(string $section, $data, \Closure $t, string $yes): array
+    public static function rows(string $section, $data, \Closure $t, string $yes): array
     {
         switch ($section) {
             case 'tables':

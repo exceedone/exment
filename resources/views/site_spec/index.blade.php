@@ -26,6 +26,7 @@
                 <label>{{ exmtrans('site_spec.format') }}</label>
                 <div class="radio"><label><input type="radio" name="format" value="xlsx" checked> {{ exmtrans('site_spec.format_xlsx') }}</label></div>
                 <div class="radio"><label><input type="radio" name="format" value="md"> {{ exmtrans('site_spec.format_md') }}</label></div>
+                <div class="radio"><label><input type="radio" name="format" value="pdf"> {{ exmtrans('site_spec.format_pdf') }}</label></div>
             </div>
             <p class="help-block">{{ exmtrans('site_spec.secret_note') }}</p>
             <button type="submit" class="btn btn-primary" id="site-spec-download"><i class="fa fa-download"></i> {{ exmtrans('site_spec.download') }}</button>

@@ -103,6 +103,11 @@ class SiteSpecTest extends FeatureTestBase
         $file = $base->getFile();
         $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getPathname());
         $this->assertContains(exmtrans('site_spec.sections.tables'), $book->getSheetNames());
+
+        // PDF: the same rows as Excel, to print
+        $pdf = $this->post(admin_url('site_spec/download'), ['format' => 'pdf', 'scope' => 'tables', 'tables' => [TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL]])->assertOk();
+        $this->assertSame('application/pdf', strval($pdf->headers->get('Content-Type')));
+        $this->assertStringStartsWith('%PDF', $pdf->getContent() ?: '');
     }
 
     public function testOffAtFirstAndOnlyForTheSystemAdministrators(): void
