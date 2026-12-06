@@ -1,0 +1,630 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Exment on one EC2 instance (Ubuntu 24.04), set up by the Exment installer for Linux servers.
+  Optional: Amazon RDS for MySQL, an S3 bucket for attachments, a domain with HTTPS.
+  After the stack is created, open the InstallUrl output and finish the web installer.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: Server }
+        Parameters: [InstanceType, RootVolumeSize, KeyName, AdminCidr, Language]
+      - Label: { default: Network (leave empty to use the default VPC) }
+        Parameters: [VpcId, SubnetId]
+      - Label: { default: Domain and HTTPS (optional) }
+        Parameters: [DomainName, Email, HostedZoneId]
+      - Label: { default: Database }
+        Parameters: [DatabaseType, DbInstanceClass, DbEngineVersion, DbAllocatedStorage, DbSubnetIds]
+      - Label: { default: Attachments }
+        Parameters: [AttachmentsBucket]
+      - Label: { default: Installer }
+        Parameters: [InstallerUrl, InstallerSha256Url, InstallerSha256]
+    ParameterLabels:
+      AdminCidr: { default: Address range allowed to use SSH (port 22) }
+      KeyName: { default: EC2 key pair (optional) }
+      DatabaseType: { default: Database }
+      AttachmentsBucket: { default: S3 bucket for attachments }
+
+Parameters:
+  InstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues: [t3.small, t3.medium, t3.large, t3a.small, t3a.medium, t3a.large, m7i.large, m7a.large]
+    Description: The EC2 instance type (x86_64). 2 GB of memory or more.
+  RootVolumeSize:
+    Type: Number
+    Default: 20
+    MinValue: 10
+    MaxValue: 1024
+    Description: The size of the root volume (gp3, encrypted), in GiB.
+  KeyName:
+    Type: String
+    Default: ''
+    Description: >-
+      The name of an EC2 key pair for SSH. Leave it empty to connect only with
+      AWS Systems Manager Session Manager.
+  AdminCidr:
+    Type: String
+    AllowedPattern: '^([0-9]{1,3}\.){3}[0-9]{1,3}/([0-9]|[12][0-9]|3[0-2])$'
+    ConstraintDescription: An IPv4 range such as 203.0.113.10/32.
+    Description: >-
+      The IPv4 range allowed to connect to port 22 (SSH), such as 203.0.113.10/32 (your own
+      address). Ports 80 and 443 are open to everyone.
+  Language:
+    Type: String
+    Default: en
+    AllowedValues: [en, ja]
+    Description: The language of the installer messages and of the Exment release.
+  VpcId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(vpc-([0-9a-f]{8}|[0-9a-f]{17}))?$'
+    Description: The VPC of SubnetId. Leave both empty to use the default VPC.
+  SubnetId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(subnet-([0-9a-f]{8}|[0-9a-f]{17}))?$'
+    Description: >-
+      A public subnet (with a route to an internet gateway) for the instance. Leave it empty to
+      use the default VPC.
+  DomainName:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63})?$'
+    Description: >-
+      Optional. The domain of the site (such as exment.example.com), for HTTPS with Let's Encrypt.
+      Point its A record to the PublicIp output (or give HostedZoneId); the installer waits up to
+      60 minutes for it. Leave it empty for http on the IP address (for a test only).
+  Email:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,63})?$'
+    Description: The e-mail address for Let's Encrypt (needed with DomainName).
+  HostedZoneId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(Z[0-9A-Z]+)?$'
+    Description: >-
+      Optional. A Route 53 public hosted zone of DomainName: the A record is made in it.
+      Leave it empty to make the record yourself.
+  DatabaseType:
+    Type: String
+    Default: mariadb
+    AllowedValues: [mariadb, mysql, rds-mysql]
+    Description: >-
+      mariadb / mysql: installed on the instance (the lowest cost). rds-mysql: Amazon RDS for
+      MySQL (private, encrypted, automated backups; the admin password is kept in AWS Secrets
+      Manager).
+  DbInstanceClass:
+    Type: String
+    Default: db.t4g.micro
+    AllowedValues: [db.t4g.micro, db.t4g.small, db.t4g.medium, db.t3.micro, db.t3.small, db.t3.medium, db.m7g.large]
+    Description: The RDS instance class (with rds-mysql).
+  DbEngineVersion:
+    Type: String
+    Default: '8.4'
+    AllowedValues: ['8.4', '8.0']
+    Description: >-
+      The MySQL major version (with rds-mysql). 8.0 is past the end of its RDS standard support
+      (31 July 2026) and is charged as RDS Extended Support; use it only when you need it.
+  DbAllocatedStorage:
+    Type: Number
+    Default: 20
+    MinValue: 20
+    MaxValue: 16384
+    Description: The storage of the RDS instance (gp3, encrypted), in GiB.
+  DbSubnetIds:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: >-
+      With rds-mysql and SubnetId: two or more subnets of VpcId, in different availability zones,
+      for the database (private subnets are best). Leave it empty with the default VPC.
+  AttachmentsBucket:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: >-
+      true: make an S3 bucket (private, encrypted) for the attachments, and let the instance use
+      it through its IAM role (no access key).
+  InstallerUrl:
+    Type: String
+    Default: https://exment.net/downloads/install.sh
+    AllowedPattern: '^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~%/-]*)?$'
+    Description: The URL of the Exment installer for Linux servers (install.sh).
+  InstallerSha256Url:
+    Type: String
+    Default: https://exment.net/downloads/install.sh.sha256
+    AllowedPattern: '^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~%/-]*)?$'
+    Description: The URL of the sha256 of install.sh (used when InstallerSha256 is empty).
+  InstallerSha256:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([0-9a-f]{64})?$'
+    Description: >-
+      Optional. The sha256 of install.sh, to pin the version you checked. When empty, it is read
+      from InstallerSha256Url. The instance stops when the download does not match.
+
+Rules:
+  SubnetNeedsVpc:
+    RuleCondition: !Not [!Equals [!Ref SubnetId, '']]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref VpcId, '']]
+        AssertDescription: Give VpcId (the VPC of SubnetId).
+  VpcNeedsSubnet:
+    RuleCondition: !Not [!Equals [!Ref VpcId, '']]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref SubnetId, '']]
+        AssertDescription: Give SubnetId (a public subnet of VpcId).
+  DomainNeedsEmail:
+    RuleCondition: !Not [!Equals [!Ref DomainName, '']]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref Email, '']]
+        AssertDescription: Give Email (for Let's Encrypt) with DomainName.
+  HostedZoneNeedsDomain:
+    RuleCondition: !Not [!Equals [!Ref HostedZoneId, '']]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref DomainName, '']]
+        AssertDescription: Give DomainName with HostedZoneId.
+  RdsInOwnVpcNeedsSubnets:
+    RuleCondition: !And
+      - !Equals [!Ref DatabaseType, rds-mysql]
+      - !Not [!Equals [!Ref SubnetId, '']]
+    Assertions:
+      - Assert: !Not [!Equals [!Join ['', !Ref DbSubnetIds], '']]
+        AssertDescription: Give DbSubnetIds (two subnets of VpcId in different availability zones).
+
+Conditions:
+  HasKey: !Not [!Equals [!Ref KeyName, '']]
+  HasSubnet: !Not [!Equals [!Ref SubnetId, '']]
+  HasDomain: !Not [!Equals [!Ref DomainName, '']]
+  HasHostedZone: !Not [!Equals [!Ref HostedZoneId, '']]
+  UseRds: !Equals [!Ref DatabaseType, rds-mysql]
+  UseRdsSubnetGroup: !And [!Condition UseRds, !Condition HasSubnet]
+  UseBucket: !Equals [!Ref AttachmentsBucket, 'true']
+
+Resources:
+  WebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      cfn-lint:
+        config:
+          # VpcId is used only when it is given (HasSubnet, Rules)
+          ignore_checks: [W1030]
+    Properties:
+      GroupDescription: Exment web server (80 and 443 from anywhere, 22 from AdminCidr)
+      VpcId: !If [HasSubnet, !Ref VpcId, !Ref AWS::NoValue]
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: http }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: https }
+        - { IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref AdminCidr, Description: ssh from the admin range }
+      Tags:
+        - { Key: Name, Value: !Sub '${AWS::StackName}-web' }
+
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Exment instance (Session Manager; the attachments bucket and the database admin credentials when made by the stack)
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore'
+
+  AttachmentsBucketPolicyForRole:
+    Type: AWS::IAM::RolePolicy
+    Condition: UseBucket
+    Properties:
+      RoleName: !Ref InstanceRole
+      PolicyName: exment-attachments-bucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [s3:ListBucket, s3:GetBucketLocation]
+            Resource: !GetAtt Bucket.Arn
+          - Effect: Allow
+            Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+            Resource: !Sub '${Bucket.Arn}/*'
+
+  DatabaseAdminReadPolicy:
+    Type: AWS::IAM::RolePolicy
+    Condition: UseRds
+    Properties:
+      RoleName: !Ref InstanceRole
+      PolicyName: exment-database-admin-read
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          # read once at the first boot, to make the database user of Exment
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: !GetAtt Database.MasterUserSecret.SecretArn
+          # then the instance deletes this policy (inline policies of its own role only: it can
+          # only take rights away, and once this policy is gone it cannot delete anything more)
+          - Effect: Allow
+            Action: iam:DeleteRolePolicy
+            Resource: !GetAtt InstanceRole.Arn
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref InstanceRole]
+
+  Bucket:
+    Type: AWS::S3::Bucket
+    Condition: UseBucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+            BucketKeyEnabled: true
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 }
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 7 }
+
+  BucketTlsOnly:
+    Type: AWS::S3::BucketPolicy
+    Condition: UseBucket
+    Properties:
+      Bucket: !Ref Bucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt Bucket.Arn, !Sub '${Bucket.Arn}/*']
+            Condition:
+              Bool: { 'aws:SecureTransport': 'false' }
+
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: UseRds
+    Metadata:
+      cfn-lint:
+        config:
+          ignore_checks: [W1030]
+    Properties:
+      GroupDescription: Exment database (3306 from the Exment instance only)
+      VpcId: !If [HasSubnet, !Ref VpcId, !Ref AWS::NoValue]
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: !GetAtt WebSecurityGroup.GroupId
+          Description: mysql from the Exment instance
+      Tags:
+        - { Key: Name, Value: !Sub '${AWS::StackName}-db' }
+
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Condition: UseRdsSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Exment database
+      SubnetIds: !Ref DbSubnetIds
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    Condition: UseRds
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: mysql
+      EngineVersion: !Ref DbEngineVersion
+      DBInstanceClass: !Ref DbInstanceClass
+      AllocatedStorage: !Ref DbAllocatedStorage
+      StorageType: gp3
+      StorageEncrypted: true
+      MasterUsername: exmentadmin
+      # the password is made by RDS and kept in AWS Secrets Manager: it is never a parameter or an output
+      ManageMasterUserPassword: true
+      PubliclyAccessible: false
+      MultiAZ: false
+      DBSubnetGroupName: !If [UseRdsSubnetGroup, !Ref DatabaseSubnetGroup, !Ref AWS::NoValue]
+      VPCSecurityGroups: [!GetAtt DatabaseSecurityGroup.GroupId]
+      BackupRetentionPeriod: 7
+      CopyTagsToSnapshot: true
+      AutoMinorVersionUpgrade: true
+      DeletionProtection: false
+      Tags:
+        - { Key: Name, Value: !Sub '${AWS::StackName}-db' }
+
+  PublicIp:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+        - { Key: Name, Value: !Sub '${AWS::StackName}-web' }
+
+  DnsRecord:
+    Type: AWS::Route53::RecordSet
+    Condition: HasHostedZone
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DomainName
+      Type: A
+      TTL: '300'
+      ResourceRecords: [!Ref PublicIp]
+
+  Instance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: '{{resolve:ssm:/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id}}'
+      InstanceType: !Ref InstanceType
+      KeyName: !If [HasKey, !Ref KeyName, !Ref AWS::NoValue]
+      SubnetId: !If [HasSubnet, !Ref SubnetId, !Ref AWS::NoValue]
+      SecurityGroupIds: [!GetAtt WebSecurityGroup.GroupId]
+      IamInstanceProfile: !Ref InstanceProfile
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+        HttpPutResponseHopLimit: 1
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: !Ref RootVolumeSize
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags:
+        - { Key: Name, Value: !Sub '${AWS::StackName}-web' }
+      UserData:
+        Fn::Base64: !Sub
+          - |
+            #!/bin/bash
+            # Exment on EC2, from the CloudFormation template of Exment (installer/aws/exment.yaml).
+            # It writes /root/exment-bootstrap.sh and runs it; the log is /var/log/exment-bootstrap.log.
+            set -euo pipefail
+            umask 077
+            cat > /root/exment-bootstrap.sh <<'EXMENT_BOOTSTRAP'
+            #!/bin/bash
+            # Sets up Exment with the Exment installer for Linux servers. Run it again as root when it stopped.
+            set -euo pipefail
+            umask 022
+            INSTALLER_URL='${InstallerUrl}'
+            INSTALLER_SHA256_URL='${InstallerSha256Url}'
+            INSTALLER_SHA256='${InstallerSha256}'
+            LANGUAGE='${Language}'
+            DOMAIN='${DomainName}'
+            EMAIL='${Email}'
+            ADDRESS='${PublicIp}'
+            DB_MODE='${DbMode}'
+            DB_HOST='${DbHost}'
+            DB_ADMIN_ARN='${DbAdminArn}'
+            ROLE_NAME='${InstanceRole}'
+            REGION='${AWS::Region}'
+            BUCKET='${BucketName}'
+
+            APP_DIR=/var/www/exment
+            WORK=/root/exment-installer
+            DB_FILE=/root/exment-db.txt
+            RDS_CA=/usr/local/share/exment/rds-ca.pem
+
+            log() { printf '[exment] %s\n' "$*"; }
+            fail() { log "ERROR: $*"; log 'Fix it, then run again: sudo bash /root/exment-bootstrap.sh'; exit 1; }
+
+            # the same as env_set of install.sh: one line KEY=value, the owner and the mode kept
+            env_set() {
+                local file=$1 key=$2 value=$3 tmp
+                tmp=$(mktemp)
+                grep -v "^$key=" "$file" > "$tmp" || true
+                printf '%s=%s\n' "$key" "$value" >> "$tmp"
+                cat "$tmp" > "$file"
+                rm -f "$tmp"
+            }
+
+            wait_apt() {
+                local i
+                for i in $(seq 1 120); do
+                    if ! fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1; then
+                        return 0
+                    fi
+                    sleep 5
+                done
+                fail 'apt is still busy after 10 minutes.'
+            }
+
+            if [ -e "$APP_DIR/artisan" ]; then
+                log "Exment is already in $APP_DIR: nothing to do."
+                exit 0
+            fi
+            install -d -m 700 "$WORK"
+
+            # 1. the installer, checked against its sha256
+            for i in $(seq 1 60); do
+                if curl -fsS -o /dev/null --max-time 15 "$INSTALLER_URL"; then break; fi
+                if [ "$i" = 60 ]; then fail "cannot reach $INSTALLER_URL (is the subnet public?)"; fi
+                sleep 10
+            done
+            curl -fsSL --proto '=https' --tlsv1.2 --retry 5 -o "$WORK/install.sh" "$INSTALLER_URL"
+            if [ -z "$INSTALLER_SHA256" ]; then
+                curl -fsSL --proto '=https' --tlsv1.2 --retry 5 -o "$WORK/install.sh.sha256" "$INSTALLER_SHA256_URL"
+                INSTALLER_SHA256=$(awk 'NR == 1 { print tolower($1) }' "$WORK/install.sh.sha256")
+            fi
+            if ! printf '%s' "$INSTALLER_SHA256" | grep -Eqx '[0-9a-f]{64}'; then
+                fail 'no valid sha256 for install.sh.'
+            fi
+            actual=$(sha256sum "$WORK/install.sh" | awk '{ print $1 }')
+            if [ "$actual" != "$INSTALLER_SHA256" ]; then
+                fail "install.sh does not match its sha256 (expected $INSTALLER_SHA256, got $actual)."
+            fi
+            install -m 700 "$WORK/install.sh" /root/install.sh
+            log "install.sh: sha256 OK ($actual)"
+
+            # 2. with a domain: wait until it points to this server (Let's Encrypt checks it)
+            if [ -n "$DOMAIN" ]; then
+                for i in $(seq 1 120); do
+                    ips=$(getent ahostsv4 "$DOMAIN" | awk '{ print $1 }' | sort -u | tr '\n' ' ' || true)
+                    case " $ips " in *" $ADDRESS "*) break ;; esac
+                    if [ "$i" = 120 ]; then fail "$DOMAIN does not point to $ADDRESS after 60 minutes."; fi
+                    log "waiting until $DOMAIN points to $ADDRESS (an A record in its DNS)"
+                    sleep 30
+                done
+            fi
+
+            # 3. with Amazon RDS: a database and a user of its own for Exment, made with the admin
+            #    credentials of RDS (read from AWS Secrets Manager, never written to disk or printed)
+            if [ "$DB_MODE" = external ]; then
+                wait_apt
+                apt-get -o DPkg::Lock::Timeout=600 update -q
+                DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -q --no-install-recommends mysql-client python3-boto3 ca-certificates curl
+                install -d -m 755 "$(dirname "$RDS_CA")"
+                curl -fsSL --proto '=https' --retry 5 -o "$RDS_CA" https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+                chmod 644 "$RDS_CA"
+                if [ -f "$DB_FILE" ]; then
+                    DB_PASS=$(sed -n 's/^DB_PASSWORD=//p' "$DB_FILE")
+                else
+                    DB_PASS=$(openssl rand -base64 36 | tr -dc 'A-Za-z0-9')
+                fi
+                admin_cnf=$(mktemp)
+                trap 'rm -f "$admin_cnf"' EXIT
+                python3 - "$REGION" "$DB_ADMIN_ARN" "$DB_HOST" > "$admin_cnf" <<'PY'
+            import json, sys, time, boto3
+            region, arn, host = sys.argv[1:4]
+            client = boto3.client('secretsmanager', region_name=region)
+            # the policy of the role can take a few minutes to apply: retried for 10 minutes
+            for attempt in range(60):
+                try:
+                    value = json.loads(client.get_secret_value(SecretId=arn)['SecretString'])
+                    break
+                except Exception as e:
+                    if attempt == 59:
+                        sys.exit('cannot read the admin credentials of RDS: %s' % e)
+                    time.sleep(10)
+            def quote(v):
+                return '"' + v.replace('\\', '\\\\').replace('"', '\\"') + '"'
+            print('[client]')
+            print('host=' + host)
+            print('user=' + quote(value['username']))
+            print('password=' + quote(value['password']))
+            PY
+                mysql --defaults-extra-file="$admin_cnf" --ssl-mode=VERIFY_IDENTITY --ssl-ca="$RDS_CA" <<SQL
+            CREATE DATABASE IF NOT EXISTS exment CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+            CREATE USER IF NOT EXISTS 'exment'@'%' IDENTIFIED BY '$DB_PASS';
+            ALTER USER 'exment'@'%' IDENTIFIED BY '$DB_PASS';
+            GRANT ALL PRIVILEGES ON exment.* TO 'exment'@'%';
+            SQL
+                rm -f "$admin_cnf"
+                (
+                    umask 077
+                    {
+                        printf '# Exment: the database user made for Exment on Amazon RDS. Only root can read this file.\n'
+                        printf '# The web installer of Exment asks for these; afterwards they are in %s/.env.\n' "$APP_DIR"
+                        printf 'DB_CONNECTION=mysql\nDB_HOST=%s\nDB_PORT=3306\nDB_DATABASE=exment\nDB_USERNAME=exment\nDB_PASSWORD=%s\n' "$DB_HOST" "$DB_PASS"
+                    } > "$DB_FILE.tmp"
+                )
+                mv "$DB_FILE.tmp" "$DB_FILE"
+                DB_PASS=''
+                log "database user exment on $DB_HOST: OK (password in $DB_FILE, root only)"
+                # the admin credentials of RDS are not needed any more: the instance gives up its right to read them
+                if python3 - "$ROLE_NAME" <<'PY'
+            import sys, boto3
+            boto3.client('iam').delete_role_policy(RoleName=sys.argv[1], PolicyName='exment-database-admin-read')
+            PY
+                then
+                    log 'removed the policy exment-database-admin-read from the instance role'
+                else
+                    log "WARNING: could not remove the policy exment-database-admin-read from the role $ROLE_NAME; remove it in the IAM console"
+                fi
+            fi
+
+            # 4. the installer, without questions
+            set -- --non-interactive --lang "$LANGUAGE"
+            if [ -n "$DOMAIN" ]; then
+                set -- "$@" --domain "$DOMAIN" --email "$EMAIL"
+            else
+                set -- "$@" --address "$ADDRESS"
+            fi
+            if [ "$DB_MODE" = external ]; then
+                set -- "$@" --db external --db-host "$DB_HOST" --db-port 3306 --db-name exment --db-user exment
+            else
+                set -- "$@" --db "$DB_MODE"
+            fi
+            wait_apt
+            bash /root/install.sh "$@"
+
+            # 5. settings the installer does not know
+            if [ "$DB_MODE" = external ]; then
+                env_set "$APP_DIR/.env" MYSQL_ATTR_SSL_CA "$RDS_CA"
+            fi
+            if [ -n "$BUCKET" ]; then
+                # attachments in S3, with the IAM role of the instance (no access key)
+                env_set "$APP_DIR/.env" EXMENT_DRIVER_EXMENT s3
+                env_set "$APP_DIR/.env" AWS_DEFAULT_REGION "$REGION"
+                env_set "$APP_DIR/.env" AWS_BUCKET_EXMENT "$BUCKET"
+                log "attachments: s3://$BUCKET"
+            fi
+            log 'Done. Open the URL above, then run: sudo bash /root/install.sh --lock (add --meilisearch for the full-text search)'
+            EXMENT_BOOTSTRAP
+            chmod 700 /root/exment-bootstrap.sh
+            touch /var/log/exment-bootstrap.log
+            chmod 600 /var/log/exment-bootstrap.log
+            bash /root/exment-bootstrap.sh 2>&1 | tee -a /var/log/exment-bootstrap.log
+          - DbMode: !If [UseRds, external, !Ref DatabaseType]
+            DbHost: !If [UseRds, !GetAtt Database.Endpoint.Address, '']
+            DbAdminArn: !If [UseRds, !GetAtt Database.MasterUserSecret.SecretArn, '']
+            BucketName: !If [UseBucket, !Ref Bucket, '']
+
+  PublicIpAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt PublicIp.AllocationId
+      InstanceId: !Ref Instance
+
+Outputs:
+  SiteUrl:
+    Description: The URL of Exment.
+    Value: !If [HasDomain, !Sub 'https://${DomainName}/', !Sub 'http://${PublicIp}/']
+  InstallUrl:
+    Description: >-
+      Open it when the setup on the instance is done (about 10 minutes; see ProgressCommand) and
+      follow the web installer of Exment.
+    Value: !If [HasDomain, !Sub 'https://${DomainName}/admin/install', !Sub 'http://${PublicIp}/admin/install']
+  PublicIp:
+    Description: The public IP address of the instance (the A record of DomainName points here).
+    Value: !Ref PublicIp
+  InstanceId:
+    Description: The EC2 instance.
+    Value: !Ref Instance
+  ConnectCommand:
+    Description: Connect to the instance with Session Manager (AWS CLI with the Session Manager plugin, or "Connect" in the EC2 console).
+    Value: !Sub 'aws ssm start-session --region ${AWS::Region} --target ${Instance}'
+  ProgressCommand:
+    Description: On the instance, follow the setup.
+    Value: sudo tail -f /var/log/exment-bootstrap.log
+  SetupTokenCommand:
+    Description: On the instance, show the setup token that the first page of the web installer asks for.
+    Value: sudo cat /root/exment-setup-token.txt
+  DatabaseSettingsCommand:
+    Description: On the instance, show the database settings that the web installer asks for (root only).
+    Value: sudo cat /root/exment-db.txt
+  LockCommand:
+    Description: On the instance, after the web installer, close the setup.
+    Value: sudo bash /root/install.sh --lock
+  AttachmentsBucketName:
+    Condition: UseBucket
+    Description: The S3 bucket of the attachments (kept when the stack is deleted).
+    Value: !Ref Bucket
+  DatabaseEndpoint:
+    Condition: UseRds
+    Description: The RDS endpoint (reachable from the instance only).
+    Value: !GetAtt Database.Endpoint.Address
