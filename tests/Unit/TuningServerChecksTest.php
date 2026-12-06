@@ -491,6 +491,12 @@ class TuningServerChecksTest extends UnitTestBase
         $this->assertLessThanOrEqual($tables + 1, count(array_filter($queries, function ($sql) {
             return stripos($sql, 'index') !== false && stripos($sql, 'custom_columns') === false;
         })));
+        // MySQL / MariaDB: every table in two queries of information_schema, not two for each table
+        if (in_array(\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->assertLessThanOrEqual(2, count(array_filter($queries, function ($sql) {
+                return stripos($sql, 'information_schema') !== false || stripos($sql, 'index_name as') !== false || stripos($sql, 'column_name as') !== false;
+            })), 'two queries of the schema');
+        }
         $this->assertFalse($check->isServerWide());
 
         // a column that says "search index" but has no index (inserted bare, as after a failed change)
