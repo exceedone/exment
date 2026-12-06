@@ -174,6 +174,7 @@ class ViewBuilder
         System::clearCache();
         /** @var CustomView $view */
         TableBuilder::log('mcp/create_view', ['table' => $plan['table'], 'view' => $plan['name'], 'columns' => $plan['columns']], $user);
+        \Exceedone\Exment\Services\SchemaUpdates::record(TableBuilder::OWNER, ['views' => [strval($view->suuid)]]);
         return $view;
     }
 
