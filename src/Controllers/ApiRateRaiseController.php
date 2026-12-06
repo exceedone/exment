@@ -55,6 +55,9 @@ class ApiRateRaiseController extends AdminControllerBase
             'users' => $users,
             'clients' => $clients,
             'base' => ApiRateRaises::base(),
+            'callsByHour' => ApiRateRaises::callsByHour(24),
+            'callsByDay' => ApiRateRaises::callsByDay(14),
+            'refused' => ['user' => ApiRateRaises::refusedToday('user'), 'site' => ApiRateRaises::refusedToday('site'), 'write' => ApiRateRaises::refusedToday('write')],
             'fixed' => ApiRateRaises::fixedLimits(),
             'fixedUrl' => admin_url('api_rate_raises/fixed'),
             'fixedDeleteUrl' => function (string $type, string $id): string {

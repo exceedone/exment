@@ -5860,6 +5860,11 @@ IP 地址: :ip
         'open_feature' => '打开功能管理',
     ],
     'api_rate_raise' => [
+        'usage_header' => '调用次数',
+        'usage_help' => '本站 API 的调用次数（包括因上限被拒绝的）。仅在使用此功能期间计数，保留 15 天。不保留谁调用了什么。',
+        'usage_refused' => '今天因上限拒绝的调用：每人上限 :user 次・整个站点 :site 次・写入 :write 次',
+        'usage_hours' => '最近 24 小时（每小时）',
+        'usage_days' => '最近 14 天（每天）',
         'fixed_header' => '按对象的固定上限',
         'fixed_help' => '为某个用户或 API 客户端设置无期限的每分钟次数（代替站点的 :base 次）：可以为发送过多的对象降低，也可以为集成提高。临时提高仍会叠加在其上。',
         'fixed_none' => '没有固定上限。',

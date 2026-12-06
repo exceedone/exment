@@ -125,6 +125,68 @@ class ApiRateRaises
         return intval($value);
     }
 
+    /** The hours the calls are kept (the page shows 24 hours and 14 days). */
+    public const CALLS_KEPT_HOURS = 15 * 24;
+
+    /**
+     * A call of the API counted for its hour (ISS00441): only while the raises are used (their
+     * page shows them); nothing of the call is kept.
+     */
+    public static function countCall(?\Carbon\Carbon $now = null): void
+    {
+        try {
+            if (!static::used()) {
+                return;
+            }
+            $key = static::callsKey(($now ?? \Carbon\Carbon::now())->format('YmdH'));
+            \Cache::add($key, 0, static::CALLS_KEPT_HOURS * 3600);
+            \Cache::increment($key);
+        } catch (\Throwable $e) {
+            // only a count: the call goes on
+        }
+    }
+
+    /**
+     * The calls of each of the last hours, the oldest first: ['Y-m-d H:00' => count].
+     *
+     * @return array<string, int>
+     */
+    public static function callsByHour(int $hours = 24, ?\Carbon\Carbon $now = null): array
+    {
+        $now = ($now ?? \Carbon\Carbon::now())->copy()->startOfHour();
+        $out = [];
+        for ($i = $hours - 1; $i >= 0; $i--) {
+            $at = $now->copy()->subHours($i);
+            $out[$at->format('Y-m-d H:00')] = intval(\Cache::get(static::callsKey($at->format('YmdH')), 0));
+        }
+        return $out;
+    }
+
+    /**
+     * The calls of each of the last days, the oldest first: ['Y-m-d' => count].
+     *
+     * @return array<string, int>
+     */
+    public static function callsByDay(int $days = 14, ?\Carbon\Carbon $now = null): array
+    {
+        $today = ($now ?? \Carbon\Carbon::now())->copy()->startOfDay();
+        $out = [];
+        for ($d = $days - 1; $d >= 0; $d--) {
+            $day = $today->copy()->subDays($d);
+            $sum = 0;
+            for ($h = 0; $h < 24; $h++) {
+                $sum += intval(\Cache::get(static::callsKey($day->copy()->addHours($h)->format('YmdH')), 0));
+            }
+            $out[$day->format('Y-m-d')] = $sum;
+        }
+        return $out;
+    }
+
+    protected static function callsKey(string $hour): string
+    {
+        return 'exment_api_calls_' . \Exceedone\Exment\Services\UserApiKeys::siteHash() . '_' . $hour;
+    }
+
     /** The requests refused today ("user": the limit of a user or a key; "site": the whole site). */
     public static function refusedToday(string $kind): int
     {
