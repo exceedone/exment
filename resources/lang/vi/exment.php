@@ -435,6 +435,8 @@ return [
         'api_max_rate_limit_env' => 'Đang dùng giá trị EXMENT_API_MAX_RATE_LIMIT trong .env (%s). Để thay đổi, hãy sửa .env.',
         'api_max_rate_limit_invalid' => 'Hãy nhập số từ 1 đến %s.',
         'outside_api' => 'Cho phép giao tiếp với máy chủ bên ngoài',
+        'update_notice_days' => 'Số ngày trước khi thông báo phiên bản mới',
+        'update_notice_days_now' => 'Phiên bản mới được thông báo sau :days ngày kể từ khi phát hành.',
         'permission_available' => 'Sử dụng quản lý quyền',
         'organization_available' => 'Sử dụng quản lý tổ chức',
         'logging_toggle_available' => 'Bật nhật ký hiệu năng hệ thống',
@@ -733,6 +735,7 @@ return [
             'api_available' => 'Vui lòng tạo khóa Laravel trước khi chọn YES. Cách tạo vui lòng xem <a href="%suse-api" target="_blank">tại đây<i class="fa fa-external-link"></i></a>. Khi chọn YES, có thể sử dụng API.',
             'api_max_rate_limit' => 'Số lần có thể gọi API trong một phút (lời gọi nặng được tính nhiều hơn). Vượt quá thì API trả về 429 (Too Many Requests). Để trống: 60. Xem <a href="%s" target="_blank">tại đây</a>.',
             'outside_api' => 'Khi chọn YES, hệ thống có thể thực hiện các xử lý giao tiếp với máy chủ bên ngoài, chẳng hạn như thông báo phiên bản mới nhất của Exment. Hệ thống chỉ nhận dữ liệu. *Nếu không thực hiện giao tiếp, ví dụ khi sử dụng trong môi trường không thể kết nối mạng bên ngoài, vui lòng chọn NO.',
+            'update_notice_days' => 'Chưa thông báo «có phiên bản mới» cho đến khi qua số ngày này kể từ khi phát hành (để tránh lỗi của phiên bản vừa ra). 0: ngay khi ra (như trước). Tối đa 90 ngày.',
             'grid_pager_count' => 'Số dòng hiển thị mặc định trên trang danh sách. Áp dụng cho toàn hệ thống.',
             'datalist_pager_count' => 'Số dòng hiển thị mặc định của dữ liệu trong tìm kiếm từ khóa và danh sách dữ liệu trên bảng điều khiển. Áp dụng cho toàn hệ thống.',
             'grid_default_order' => 'Thứ tự của danh sách dữ liệu khi cả chế độ xem lẫn tiêu đề cột đều không sắp xếp. Với "Mới nhất trước", dòng vừa tạo sẽ hiện ở trang 1. Các dòng có cùng giá trị luôn theo thứ tự ID.',
@@ -8272,6 +8275,94 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
                 'too_many' => 'Dải IP của các quốc gia được phép quá nhiều (:blocks, tối đa :max). .htaccess được đọc ở mỗi yêu cầu nên sẽ không ghi; Exment sẽ chặn.',
             ],
         ],
+    ],
+    'meili_status' => [
+        'title' => 'Tình trạng tìm kiếm toàn văn (Meilisearch)',
+        'overall' => [
+            'ok' => 'Tìm kiếm toàn văn đã sẵn sàng.',
+            'warn' => 'Tìm kiếm toàn văn đang chạy, nhưng có chỗ cần kiểm tra.',
+            'ng' => 'Hiện không dùng được tìm kiếm toàn văn. Hãy sửa các mục có dấu × bên dưới.',
+        ],
+        'check' => [
+            'sdk' => [
+                'ng' => 'Chưa cài gói để dùng Meilisearch (meilisearch/meilisearch-php).',
+            ],
+            'host' => [
+                'ng' => 'Chưa đặt địa chỉ của Meilisearch.',
+                'ok' => 'Địa chỉ Meilisearch: :host',
+                'warn' => 'Địa chỉ Meilisearch: :host (tìm kiếm toàn văn đang tắt)',
+            ],
+            'reach' => [
+                'ok' => 'Kết nối được Meilisearch.',
+                'ng' => 'Không kết nối được Meilisearch (:host).',
+            ],
+            'key' => [
+                'ok' => 'Khóa đúng, đọc được chỉ mục.',
+                'ng' => 'Khóa sai, hoặc không đọc được chỉ mục.',
+            ],
+            'index' => [
+                'ok' => 'Chỉ mục ":index" có :docs mục (:tables bảng được tìm kiếm).',
+                'warn' => 'Chỉ mục ":index" đang trống.',
+                'warn_indexing' => 'Chỉ mục ":index" đang được nạp (:docs mục).',
+            ],
+            'worker' => [
+                'ok' => 'Xử lý nền (worker của hàng đợi) đang chạy.',
+                'ng' => 'Xử lý nền (worker của hàng đợi) đã dừng.',
+                'warn' => 'Chưa biết xử lý nền (worker của hàng đợi) có chạy hay không.',
+                'warn_sync' => 'Xử lý nền chạy không qua hàng đợi, ngay trong thao tác trên màn hình.',
+            ],
+            'pdf' => [
+                'ok' => 'Đọc được cả nội dung PDF.',
+                'warn' => 'Không đọc được nội dung PDF (không có poppler-utils).',
+            ],
+        ],
+        'hint' => [
+            'sdk' => [
+                'ng' => 'Chạy composer require meilisearch/meilisearch-php trên máy chủ, hoặc dùng lệnh ở "Cách cài đặt" bên dưới.',
+            ],
+            'host' => [
+                'ng' => 'Cài Meilisearch theo "Cách cài đặt" bên dưới, hoặc nhập địa chỉ và khóa của Meilisearch Cloud vào phần cài đặt bên dưới.',
+                'warn' => 'Khi muốn dùng, hãy bật "tìm kiếm toàn văn" trong phần cài đặt bên dưới.',
+            ],
+            'reach' => [
+                'ng' => 'Hãy kiểm tra Meilisearch có đang chạy và địa chỉ có đúng không (Linux: systemctl status meilisearch).',
+            ],
+            'key' => [
+                'ng' => 'Hãy đặt khóa trong phần cài đặt bên dưới là khóa chính của Meilisearch (hoặc khóa có quyền tìm kiếm và ghi).',
+            ],
+            'index' => [
+                'warn' => 'Hãy bấm "Tạo chỉ mục". Dữ liệu nhiều thì sẽ mất thời gian.',
+                'warn_indexing' => 'Hãy đợi đến khi xong: mở lại màn hình này để thấy số lượng tăng lên.',
+            ],
+            'worker' => [
+                'ng' => 'Hãy chạy worker của hàng đợi (php artisan queue:work). Lệnh ở thẻ Linux cũng cài worker dưới dạng dịch vụ.',
+                'warn' => 'Nếu cron chạy php artisan schedule:run mỗi phút, sau vài phút sẽ biết.',
+                'warn_sync' => 'Dữ liệu nhiều có thể làm việc lưu chậm. Để nhanh hơn, hãy dùng hàng đợi (QUEUE_CONNECTION=database) và worker.',
+            ],
+            'pdf' => [
+                'warn' => 'Để tìm cả trong tệp PDF đính kèm, hãy cài poppler-utils trên máy chủ (Ubuntu, Debian: apt install poppler-utils).',
+            ],
+        ],
+        'button_test' => 'Thử kết nối',
+        'button_reindex' => 'Tạo chỉ mục',
+        'confirm_reindex' => 'Tạo lại chỉ mục của :count bảng được tìm kiếm? Dữ liệu nhiều thì sẽ mất thời gian.',
+        'test_ok' => 'Tìm kiếm toàn văn đã sẵn sàng.',
+        'test_warn' => 'Đã kết nối, nhưng có chỗ cần kiểm tra (xem các mục có dấu △ bên trên).',
+        'test_ng' => 'Không dùng được: :what',
+        'reindex_cannot' => 'Không kết nối được Meilisearch nên không tạo được chỉ mục. Hãy sửa các mục có dấu × bên trên trước.',
+        'reindex_sent' => 'Đã bắt đầu tạo chỉ mục của :count bảng. Mở lại màn hình này để xem tiến độ.',
+        'install_title' => 'Cách cài đặt',
+        'install_help' => 'Hãy dán và chạy lệnh phù hợp với máy chủ. Lệnh sẽ cài Meilisearch, tạo khóa, và thiết lập Exment cùng worker của hàng đợi.',
+        'install' => [
+            'linux' => 'Linux (Ubuntu, Debian, RHEL)',
+            'windows' => 'Windows',
+            'docker' => 'Docker',
+            'cloud' => 'Meilisearch Cloud',
+        ],
+        'install_linux_help' => 'Chạy với quyền root (sudo), trên máy chủ có systemd.',
+        'install_windows_help' => 'Chạy trong PowerShell với quyền quản trị.',
+        'install_docker_help' => 'Chạy trong thư mục docker-exment.',
+        'install_cloud_help' => 'Không cần cài gì trên máy chủ: tạo dự án trên Meilisearch Cloud, dán URL (https) và khóa của nó vào địa chỉ và khóa trong phần cài đặt bên dưới, lưu rồi bấm "Thử kết nối".',
     ],
     'automation' => [
         'trigger' => [

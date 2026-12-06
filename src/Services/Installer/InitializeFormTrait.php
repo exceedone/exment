@@ -78,6 +78,15 @@ trait InitializeFormTrait
             ->default(!config('exment.outside_api') ? 1 : 0)
             ->help(exmtrans("system.help.outside_api"));
 
+        // a new version told only some days after its release (not on the install screen, ISS02936)
+        if (!$isInitialize) {
+            $form->number('update_notice_days', exmtrans("system.update_notice_days"))
+                ->min(0)
+                ->max(\Exceedone\Exment\Exment::UPDATE_NOTICE_DAYS_MAX)
+                ->default(0)
+                ->help(exmtrans("system.help.update_notice_days"));
+        }
+
         $form->switchbool('permission_available', exmtrans("system.permission_available"))
             ->help(exmtrans("system.help.permission_available"));
 
