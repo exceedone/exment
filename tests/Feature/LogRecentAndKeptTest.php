@@ -62,6 +62,13 @@ class LogRecentAndKeptTest extends FeatureTestBase
     public function testTheImportantOperationsOfTheLastDays(): void
     {
         $now = Carbon::now();
+        // the logs are not rolled back after the other tests (another connection may keep them):
+        // only the rows of this test
+        $since = $now->copy()->subDays(RecentEvents::DAYS + 2);
+        DataAccessLog::query()->where('created_at', '>=', $since)->delete();
+        PermissionChangeLog::query()->where('created_at', '>=', $since)->delete();
+        LoginLog::query()->where('created_at', '>=', $since)->delete();
+        LogAlert::query()->where('created_at', '>=', $since)->delete();
         $this->data(DataAccessLog::KIND_DELETE, $now->copy()->subHours(1));
         $this->data(DataAccessLog::KIND_EXPORT, $now->copy()->subHours(2));
         // not important, or too old
