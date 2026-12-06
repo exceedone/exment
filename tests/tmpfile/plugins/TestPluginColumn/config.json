@@ -1,0 +1,9 @@
+{
+    "plugin_name": "TestPluginColumn",
+    "plugin_view_name" : "Color (test)",
+    "explain": "A column type of a plugin for the tests: a color as #rrggbb, shown with a swatch.",
+    "uuid":  "2f4b8c6e-5d3a-4e71-9b0c-8a7d6e5f4c31",
+    "author":  "Exceed One",
+    "version": "0.0.1",
+    "plugin_type": "column"
+}

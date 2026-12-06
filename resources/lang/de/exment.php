@@ -1593,6 +1593,7 @@ return [
             'view' => 'Ansicht',
             'crud' => 'CRUD-Seite',
             'theme' => 'Theme',
+            'column' => 'Spaltentyp',
         ],
     ],
     'plugincode' => [
@@ -2600,6 +2601,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
     ],
     'custom_column' => [
+        'column_type_not_allowed' => 'Mit diesem Spaltentyp kann keine neue Spalte angelegt werden (Spaltentypen von Plugins nur, wenn „Spaltentypen (Plugins)“ in der Funktionsverwaltung aktiv ist).',
         'assign_me' => 'Mir zuweisen',
         'quickadd' => 'Neu hinzufügen',
         'header' => 'Einstellungen der benutzerdefinierten Spalten',
@@ -5588,6 +5590,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'purposes' => [
             'mcp' => 'Aus einer KI verbinden (MCP)',
             'mcp_help' => 'Eine KI wie Claude sucht und liest die Daten in Ihrem Namen.',
+            'plugin_column_types' => 'Spaltentypen (Plugins)',
+            'plugin_column_types_help' => 'Neue Spalten mit den Spaltentypen, die Plugins hinzufügen (Plugins vom Typ „Spaltentyp“). Solange es aus ist, funktionieren bereits angelegte Spalten weiter.',
             'mcp_build' => 'Tabellen anlegen (MCP)',
             'mcp_build_help' => 'Eine KI legt über MCP neue Tabellen an, fügt einer vorhandenen Tabelle Spalten und Listenansichten hinzu oder nimmt eine Tabelle ins Menü auf: erst den Plan, von einer Person geprüft, dann wie geplant. Vorhandenes wird nie geändert, und nichts wird entfernt. Für Systemadministratoren mit einem Schlüssel mit dem Bereich „Tabellen anlegen“. Das Angelegte wird im Betriebsprotokoll festgehalten.',
             'api' => 'Ein anderes System per API verbinden',

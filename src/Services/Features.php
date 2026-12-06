@@ -193,6 +193,13 @@ class Features
         ]);
         // the MCP server (api/mcp, ISS00439): off until an administrator turns it on and
         // chooses the role groups whose users may use it from an AI
+        // the column types of the plugins (ISS02874): new columns of them only while it is on
+        $core[\Exceedone\Exment\Services\Plugin\PluginColumnTypes::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.plugin_column_types',
+            'description' => 'exment::exment.feature.features.plugin_column_types_help',
+            'manual' => 'plugin',
+            'who' => false,
+        ]);
         $core[static::MCP] = static::definition([
             'label' => 'exment::exment.feature.features.mcp',
             'category' => static::CATEGORY_AI,

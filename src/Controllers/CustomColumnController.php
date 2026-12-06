@@ -270,7 +270,10 @@ class CustomColumnController extends AdminControllerTableBase
                         } else {
                             return false;
                         }
-                    })->mapWithKeys(function ($column_type) {
+                    })
+                    // the column types of the plugins, while the feature is on (ISS02874)
+                    ->merge(\Exceedone\Exment\Services\Plugin\PluginColumnTypes::selectable())
+                    ->mapWithKeys(function ($column_type) {
                         return [$column_type => ColumnType::getHtml($column_type)];
                     })->toArray();
                 })
@@ -448,6 +451,20 @@ class CustomColumnController extends AdminControllerTableBase
             $form->ignore('add_custom_form_flg');
             $form->ignore('add_custom_view_flg');
             $form->ignore('add_table_label_flg');
+        }
+
+        // a new column of a column type of a plugin: only while the feature is on (ISS02874), as
+        // the list offers it; a type no one registered is not made
+        if (!isset($id)) {
+            $form->saving(function (Form $form) {
+                $type = strval(request()->input('column_type'));
+                if (in_array($type, ColumnType::arrays(), true)) {
+                    return;
+                }
+                if (!in_array($type, \Exceedone\Exment\Services\Plugin\PluginColumnTypes::selectable(), true)) {
+                    return back()->withInput()->withErrors(['column_type' => exmtrans('custom_column.column_type_not_allowed')]);
+                }
+            });
         }
 
         // the values already there are encrypted (or decrypted) when the option changed (ISS00148)

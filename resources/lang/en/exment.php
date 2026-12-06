@@ -1638,6 +1638,7 @@ return [
             'view' => 'View',
             'crud' => 'CRUD Page',
             'theme' => 'Theme',
+            'column' => 'Column type',
         ],
     ],
 
@@ -2693,6 +2694,7 @@ If it was not you, change your password and tell the administrators.",
     ],
     
     'custom_column' => [
+        'column_type_not_allowed' => 'A new column of this column type cannot be made (the column types of plugins only while "Column types (plugins)" is on in Feature management).',
         'assign_me' => 'Assign to me',
         'quickadd' => 'Add new',
         'header' => 'Custom Column Detail Setting',
@@ -5613,6 +5615,8 @@ If it was not you, change your password and tell the administrators.",
         'purposes' => [
             'mcp' => 'Connect from AI (MCP)',
             'mcp_help' => 'An AI such as Claude finds and reads the data as you.',
+            'plugin_column_types' => 'Column types (plugins)',
+            'plugin_column_types_help' => 'New columns of the column types that plugins add (plugins of the type "Column type"). While it is off, the columns made with them still work.',
             'mcp_build' => 'Make tables (MCP)',
             'mcp_build_help' => 'An AI makes new tables, adds columns and list views to a table that is there, or puts a table in the menu, with MCP: first the plan of what it would make, checked by a person, then as planned. Nothing that is there is changed, and nothing is removed. For the system administrators, with a key of the scope "Make tables". What is made is kept in the operation log.',
             'api' => 'Connect another system by the API',

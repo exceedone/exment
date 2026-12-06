@@ -1593,6 +1593,7 @@ return [
             'view' => '视图',
             'crud' => 'CRUD 页面',
             'theme' => '主题',
+            'column' => '列类型',
         ],
     ],
     'plugincode' => [
@@ -2600,6 +2601,7 @@ IP 地址: :ip
         ],
     ],
     'custom_column' => [
+        'column_type_not_allowed' => '无法用此列类型创建新列（插件的列类型仅在功能管理中开启“列类型（插件）”时才能创建）。',
         'assign_me' => '由我负责',
         'quickadd' => '新增',
         'header' => '自定义列设置',
@@ -5588,6 +5590,8 @@ IP 地址: :ip
         'purposes' => [
             'mcp' => '从 AI（MCP）连接',
             'mcp_help' => 'Claude 等 AI 以您的身份查找并读取数据。',
+            'plugin_column_types' => '列类型（插件）',
+            'plugin_column_types_help' => '可以用插件添加的列类型（类型为“列类型”的插件）创建新列。关闭期间，已创建的列仍可使用。',
             'mcp_build' => '创建表（MCP）',
             'mcp_build_help' => 'AI 通过 MCP 创建新表、向已有的表添加列和列表视图，或把表加入菜单：先给出方案，由人确认，再按方案执行。不会更改已有的内容，也不会删除任何内容。供系统管理员使用带有“创建表”范围的密钥。创建的内容会记录在操作日志中。',
             'api' => '从其他系统通过 API 连接',
