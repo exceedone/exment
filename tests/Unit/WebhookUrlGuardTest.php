@@ -18,6 +18,27 @@ class WebhookUrlGuardTest extends UnitTestBase
         parent::tearDown();
     }
 
+    /**
+     * A host of numbers not written as an address the usual way: the name lookup and the client
+     * may read it as two different addresses, so it is refused before any lookup; the usual forms
+     * and the names are as before.
+     */
+    public function testHostsOfNumbersNotWrittenTheUsualWayAreRefused(): void
+    {
+        foreach ([
+            'http://0177.0.0.1/', 'https://0177.0.0.1/hook', 'http://0177.0.0.01/', 'http://010.0.0.1/',
+            'http://127.1/', 'http://2130706433/', 'http://0x7f000001/', 'http://0x7f.0.0.1/',
+            'http://017700000001/', 'http://169.254.43518/', 'http://0251.0376.0251.0376/',
+            'http://8.8.8.010/', 'http://127.0.0.1./', 'http://0x/',
+        ] as $url) {
+            $this->assertFalse(WebhookUrlGuard::isAllowed($url), $url);
+        }
+        foreach (['8.8.8.8', '1.1.1.1', '93.184.216.34', 'hooks.slack.com', 'cafe.be', 'face.b00c', '0x.example.com', '1password.com', '123.example', 'example.0x1'] as $host) {
+            $this->assertFalse(WebhookUrlGuard::isOddNumericHost($host), $host);
+        }
+        $this->assertTrue(WebhookUrlGuard::isAllowed('https://8.8.8.8/hook'));
+    }
+
     public function testAPublicAddressIsAllowed(): void
     {
         $this->assertTrue(WebhookUrlGuard::isAllowed('https://8.8.8.8/hook'));
