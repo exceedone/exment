@@ -382,6 +382,15 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('mail_queue/resend', 'MailQueueController@resend');
             $router->post('mail_queue/failed_jobs/retry', 'MailQueueController@retryJob');
             $router->post('mail_queue/failed_jobs/forget', 'MailQueueController@forgetJob');
+            // the automations (ISS00165)
+            $router->get('automations', 'AutomationController@index');
+            $router->get('automations/create', 'AutomationController@create');
+            $router->post('automations', 'AutomationController@store');
+            $router->get('automations/{id}/edit', 'AutomationController@edit')->where('id', '[0-9]+');
+            $router->post('automations/{id}/toggle', 'AutomationController@toggle')->where('id', '[0-9]+');
+            $router->post('automations/{id}/delete', 'AutomationController@delete')->where('id', '[0-9]+');
+            $router->post('automations/{id}/test', 'AutomationController@test')->where('id', '[0-9]+');
+            $router->get('automations/{id}/runs', 'AutomationController@runs')->where('id', '[0-9]+');
             // temporary raises of the API rate limit (ISS00442)
             $router->get('api_rate_raises', 'ApiRateRaiseController@index');
             $router->post('api_rate_raises', 'ApiRateRaiseController@store');

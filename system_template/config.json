@@ -1692,13 +1692,21 @@
         {
             "order": "13",
             "menu_type": "system",
+            "menu_name": "automations",
+            "title": "Automations",
+            "parent_name": "admin",
+            "menu_target_name": "automations"
+        },
+        {
+            "order": "14",
+            "menu_type": "system",
             "menu_name": "insights",
             "title": "Insights",
             "parent_name": "admin",
             "menu_target_name": "insights"
         },
         {
-            "order": "14",
+            "order": "15",
             "menu_type": "system",
             "menu_name": "maintenance",
             "title": "Maintenance Mode",
@@ -1706,7 +1714,7 @@
             "menu_target_name": "maintenance"
         },
         {
-            "order": "15",
+            "order": "16",
             "menu_type": "system",
             "menu_name": "appearance",
             "title": "Appearance",

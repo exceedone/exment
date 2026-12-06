@@ -516,6 +516,15 @@ class Features
             'menu' => 'mail_queue',
             'who' => false,
         ]);
+        // the automations (Automation\Automations, ISS00165): the system administrators only. Off
+        // until it is turned on; a flow made runs only once it is turned on too
+        $core[Automation\Automations::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.automations',
+            'description' => 'exment::exment.feature.features.automations_help',
+            'endpoints' => ['automations'],
+            'menu' => 'automations',
+            'who' => false,
+        ]);
         // the insights from the logs (Insights\Insights, ISS02964): the system administrators and
         // Audit (Auth\Permission). Off until it is turned on: the nightly count runs only while it is used
         $core[Insights\Insights::FEATURE] = static::definition([

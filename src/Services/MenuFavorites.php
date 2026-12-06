@@ -24,6 +24,9 @@ class MenuFavorites
     /** How many favorites at most. */
     public const MAX = 10;
 
+    /** How many items used last are shown under the favorites (kept in the browser, stage 5). */
+    public const RECENT_MAX = 5;
+
     /** Whether the login user uses them (the feature is on and allowed). */
     public static function on(): bool
     {
