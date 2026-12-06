@@ -107,7 +107,7 @@ Without `--non-interactive`, it asks on the terminal for what is missing (the do
 
 At the first boot of a cloud server, the updates of the system (cloud-init, unattended-upgrades) can hold apt for a while: on Ubuntu the installer waits for them (15 minutes at most; `EXMENT_INSTALL_APT_WAIT=<seconds>` to change it), then stops with a message before it changes anything.
 
-On Ubuntu 22.04, PHP comes from the PPA ondrej/php: its key is fetched from keyserver.ubuntu.com, else keys.openpgp.org (its fingerprint is checked). On a network that reaches neither, fetch the key on another computer, copy it to the server and run the installer with `EXMENT_INSTALL_PPA_KEY_FILE=<file>`.
+On Ubuntu 22.04, PHP comes from the PPA ondrej/php: its key is fetched from keyserver.ubuntu.com (its fingerprint and its user ID are checked). On a network that does not reach it, fetch the key on another computer, copy it to the server and run the installer with `EXMENT_INSTALL_PPA_KEY_FILE=<file>`. A key from keys.openpgp.org does not work: it has no user ID, which apt needs.
 
 ### Tests
 
@@ -228,7 +228,7 @@ sudo bash install.sh --lock --meilisearch
 
 クラウドのサーバーの最初の起動では、システムの更新（cloud-init、unattended-upgrades）がしばらく apt を使います。Ubuntu では、インストーラーはその終わりを待ち（最大 15 分。`EXMENT_INSTALL_APT_WAIT=<秒>` で変えられます）、それでも終わらないときは、何も変えずにメッセージを出して止まります。
 
-Ubuntu 22.04 では、PHP を PPA ondrej/php から入れます。その鍵は keyserver.ubuntu.com から、だめなら keys.openpgp.org から取ります（指紋を確かめます）。どちらにもつながらないネットワークでは、ほかのパソコンで鍵を取ってサーバーに写し、`EXMENT_INSTALL_PPA_KEY_FILE=<ファイル>` を付けてインストーラーを動かしてください。
+Ubuntu 22.04 では、PHP を PPA ondrej/php から入れます。その鍵は keyserver.ubuntu.com から取ります（指紋とユーザー ID を確かめます）。そこにつながらないネットワークでは、ほかのパソコンで鍵を取ってサーバーに写し、`EXMENT_INSTALL_PPA_KEY_FILE=<ファイル>` を付けてインストーラーを動かしてください。keys.openpgp.org の鍵は使えません（apt に要るユーザー ID がありません）。
 
 ### テスト
 

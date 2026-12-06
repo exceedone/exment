@@ -36,10 +36,13 @@ RELEASE_HOST='exment.net'
 # the signing key of the PHP packages of Ondřej Surý (Launchpad PPA ondrej/php), used on Ubuntu
 # 22.04 only, where the PHP of Ubuntu (8.1) is older than Exment needs
 ONDREJ_PPA_FINGERPRINT='B8DC7E53946656EFBCE4C1DD71DAEAAB4AD4CAB6'
-# where the key of the PPA is fetched from, in this order (its fingerprint is checked whatever
-# the source); EXMENT_INSTALL_PPA_KEY_FILE: a key file fetched by hand (a network that reaches
-# none of them)
-ONDREJ_PPA_KEY_URLS="https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x${ONDREJ_PPA_FINGERPRINT} https://keys.openpgp.org/vks/v1/by-fingerprint/${ONDREJ_PPA_FINGERPRINT}"
+# where the key of the PPA is fetched from (its fingerprint and its user ID are checked);
+# EXMENT_INSTALL_PPA_KEY_FILE: a key file fetched by hand (a network that does not reach it).
+# Not keys.openpgp.org: it gives the key without its user ID, which apt cannot use (NO_PUBKEY)
+ONDREJ_PPA_KEY_URLS="https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x${ONDREJ_PPA_FINGERPRINT}"
+# the files of the PPA this installer adds (removed again when they do not work)
+PPA_KEYRING='/etc/apt/keyrings/exment-ondrej-php.gpg'
+PPA_LIST='/etc/apt/sources.list.d/exment-ondrej-php.list'
 PPA_KEY_FILE=${EXMENT_INSTALL_PPA_KEY_FILE:-}
 # the PHP Exment needs: at least this (and the php_min of the release), below PHP_MAX
 PHP_MIN_DEFAULT='8.3'
@@ -321,9 +324,9 @@ fetch_ppa_key() {
         fi
         host=${url#https://}
         host=${host%%/*}
-        warn "$(m "The key of the PPA could not be fetched from $host; trying the next source." "PPA の鍵を $host から取れませんでした。次の取り先を試します。")"
+        warn "$(m "The key of the PPA could not be fetched from $host." "PPA の鍵を $host から取れませんでした。")"
     done
-    die "$(m "The key of the PPA ondrej/php ($ONDREJ_PPA_FINGERPRINT) could not be fetched (keyserver.ubuntu.com, keys.openpgp.org). Fetch it on another computer (e.g. curl -o ondrej.asc 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$ONDREJ_PPA_FINGERPRINT'), copy it here and run again with EXMENT_INSTALL_PPA_KEY_FILE=<file> (its fingerprint is checked). Nothing of the PPA was added." "PPA ondrej/php の鍵（$ONDREJ_PPA_FINGERPRINT）を取れませんでした（keyserver.ubuntu.com・keys.openpgp.org）。ほかのパソコンで取り（例: curl -o ondrej.asc 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$ONDREJ_PPA_FINGERPRINT'）、このサーバーに写してから EXMENT_INSTALL_PPA_KEY_FILE=<ファイル> を付けて、もう一度動かしてください（指紋を確かめます）。PPA はまだ何も足していません。")"
+    die "$(m "The key of the PPA ondrej/php ($ONDREJ_PPA_FINGERPRINT) could not be fetched (keyserver.ubuntu.com). Fetch it on another computer (e.g. curl -o ondrej.asc 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$ONDREJ_PPA_FINGERPRINT'), copy it here and run again with EXMENT_INSTALL_PPA_KEY_FILE=<file> (its fingerprint is checked). Nothing of the PPA was added." "PPA ondrej/php の鍵（$ONDREJ_PPA_FINGERPRINT）を取れませんでした（keyserver.ubuntu.com）。ほかのパソコンで取り（例: curl -o ondrej.asc 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$ONDREJ_PPA_FINGERPRINT'）、このサーバーに写してから EXMENT_INSTALL_PPA_KEY_FILE=<ファイル> を付けて、もう一度動かしてください（指紋を確かめます）。PPA はまだ何も足していません。")"
 }
 
 # the lock files of apt / dpkg, and the list of the locks of the kernel (both for the tests)
@@ -1041,6 +1044,13 @@ step_tools() {
     begin_step 'Install the tools of the installer (curl, unzip, cron)' 'インストーラーの道具を入れる（curl、unzip、cron）'
     if [ "$OS_FAMILY" = 'debian' ]; then
         export DEBIAN_FRONTEND=noninteractive
+        # the PPA added by an earlier run of this installer that stopped (a key apt cannot use
+        # would stop apt-get update here): removed, the step of the sources adds it again
+        if [ -f "$PPA_LIST" ] && grep -q 'added by the Exment installer' "$PPA_LIST"; then
+            info "$(m "The PPA added by an earlier run of the installer is removed first; it is added again below." "前に動かしたインストーラーが足した PPA を、先に取り除きます（あとで足しなおします）。")"
+            run rm -f -- "$PPA_LIST" "$PPA_KEYRING"
+            changed "$(m "removed $PPA_LIST and $PPA_KEYRING (left by an earlier run)" "$PPA_LIST と $PPA_KEYRING を消した（前に動かしたときのもの）")"
+        fi
         apt_get -o APT::Update::Error-Mode=any update -q
         local tools=(ca-certificates unzip cron)
         if ! have curl; then
@@ -1078,8 +1088,7 @@ step_repos() {
             return
         fi
         info "$(m "Ubuntu $OS_VERSION has PHP 8.1; Exment needs $REL_PHP_MIN or later. PHP $PHP_VER comes from the PPA ondrej/php (signed; key $ONDREJ_PPA_FINGERPRINT)." "Ubuntu $OS_VERSION の PHP は 8.1 で、Exment には $REL_PHP_MIN 以上が要ります。PHP $PHP_VER を PPA ondrej/php から入れます（署名あり。鍵 $ONDREJ_PPA_FINGERPRINT）。")"
-        local keyring='/etc/apt/keyrings/exment-ondrej-php.gpg'
-        local list='/etc/apt/sources.list.d/exment-ondrej-php.list'
+        local keyring=$PPA_KEYRING list=$PPA_LIST
         fetch_ppa_key "$TMP_DIR/ondrej-php.asc"
         if [ "$DRY_RUN" = 0 ]; then
             mkdir -m 0700 "$TMP_DIR/gnupg"
@@ -1088,6 +1097,10 @@ step_repos() {
             fprs=$(GNUPGHOME="$TMP_DIR/gnupg" gpg --batch --show-keys --with-colons "$TMP_DIR/ondrej-php.asc" 2>/dev/null | awk -F: '$1 == "pub" { want = 1; next } $1 == "fpr" && want { print $10; want = 0 }') || fprs=''
             if [ "$fprs" != "$ONDREJ_PPA_FINGERPRINT" ]; then
                 die "$(m "The downloaded key is not the key of the PPA ($ONDREJ_PPA_FINGERPRINT). Nothing was added." "ダウンロードした鍵が PPA の鍵（$ONDREJ_PPA_FINGERPRINT）ではありません。何も足していません。")"
+            fi
+            # apt needs the user ID of the key too (keys.openpgp.org gives the key without it)
+            if ! GNUPGHOME="$TMP_DIR/gnupg" gpg --batch --show-keys --with-colons "$TMP_DIR/ondrej-php.asc" 2>/dev/null | grep -q '^uid:'; then
+                die "$(m "The key of the PPA has no user ID, so apt cannot use it (a key from keys.openpgp.org is so). Fetch it from keyserver.ubuntu.com (e.g. curl -o ondrej.asc 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$ONDREJ_PPA_FINGERPRINT'). Nothing was added." "PPA の鍵にユーザー ID がないので、apt で使えません（keys.openpgp.org の鍵はこうなります）。keyserver.ubuntu.com から取ってください（例: curl -o ondrej.asc 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$ONDREJ_PPA_FINGERPRINT'）。何も足していません。")"
             fi
             info "$(m 'The key is the one of the PPA.' '鍵は PPA のものでした。')"
         fi
@@ -1102,7 +1115,10 @@ step_repos() {
 # PHP for Exment (added by the Exment installer): https://launchpad.net/~ondrej/+archive/ubuntu/php
 deb [signed-by=$keyring] https://ppa.launchpadcontent.net/ondrej/php/ubuntu ${OS_CODENAME:-jammy} main
 EOF
-        apt_get -o APT::Update::Error-Mode=any update -q
+        if ! apt_get -o APT::Update::Error-Mode=any update -q; then
+            run rm -f -- "$list" "$keyring"
+            die "$(m "apt could not read the PPA ondrej/php with its key (see above): the PPA was removed again ($list, $keyring)." "apt が PPA ondrej/php をその鍵で読めませんでした（上をご覧ください）。PPA は取り除きました（$list、$keyring）。")"
+        fi
         end_step
         return
     fi
