@@ -34,8 +34,13 @@ class CountryFilterChecks
      */
     public static function history(): array
     {
-        $value = static::json(System::country_filter_checks());
-        return array_values(array_filter($value, 'is_array'));
+        $history = [];
+        foreach (static::json(System::country_filter_checks()) as $row) {
+            if (is_array($row) && isset($row['at'], $row['data'])) {
+                $history[] = ['at' => strval($row['at']), 'data' => strval($row['data']), 'htaccess' => isset($row['htaccess']) ? strval($row['htaccess']) : null];
+            }
+        }
+        return $history;
     }
 
     /**

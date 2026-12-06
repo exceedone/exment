@@ -211,7 +211,7 @@ class CountryFilter
         // written again (or, turned off on the server or the feature not used, taken away; never written then)
         $htaccess = null;
         if (static::settings()['target'] === 'htaccess' || !is_null(Htaccess::current())) {
-            $htaccess = strval(Htaccess::write(static::settings(), !Htaccess::filterTurnedOff())['message'] ?? '');
+            $htaccess = strval(Htaccess::write(static::settings(), !Htaccess::filterTurnedOff())['message']);
         }
         // the run kept, and the addresses that always pass and are not used any more asked about
         CountryFilterChecks::record($data, $htaccess);
