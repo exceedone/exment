@@ -5935,6 +5935,10 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'open_system' => 'Mở cài đặt hệ thống',
             'moved' => 'Logo, favicon, màu, bố cục và thiết kế màn hình được thay đổi ở "Giao diện".',
         ],
+        'settings' => [
+            'header' => 'Cài đặt của giao diện (:name)',
+            'links_help' => 'Mỗi dòng một mục, dạng «tên | URL» (tối đa :max). URL là https:// v.v. hoặc đường dẫn trong trang bắt đầu bằng /.',
+        ],
         'login' => [
             'header' => 'Màn hình đăng nhập',
             'help' => 'Màu nền và hình nền của màn hình đăng nhập được thay đổi trong cài đặt đăng nhập.',
@@ -5949,6 +5953,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'bad_css' => 'css trong theme.json phải là danh sách tệp .css trong assets/',
         ],
         'message' => [
+            'settings_saved' => 'Đã lưu cài đặt của giao diện.',
             'forced' => 'Theme do máy chủ quyết định nên không thể thay đổi.',
             'not_a_theme' => 'Theme này không dùng được.',
             'chosen' => 'Đã đổi theme thành ":name".',

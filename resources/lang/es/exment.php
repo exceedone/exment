@@ -5935,6 +5935,10 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'open_system' => 'Abrir la configuración del sistema',
             'moved' => 'Los logotipos, el favicon, los colores, el diseño y el diseño de pantalla se cambian en Apariencia.',
         ],
+        'settings' => [
+            'header' => 'Ajustes del tema (:name)',
+            'links_help' => 'Una por línea, como «etiqueta | URL» (como máximo :max). Una URL empieza por https:// o similar, o es una ruta del sitio que empieza por /.',
+        ],
         'login' => [
             'header' => 'Página de inicio de sesión',
             'help' => 'El color y la imagen de fondo de la página de inicio de sesión se cambian en la configuración de inicio de sesión.',
@@ -5949,6 +5953,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'bad_css' => 'El css de theme.json debe ser una lista de archivos .css de assets/',
         ],
         'message' => [
+            'settings_saved' => 'Se han guardado los ajustes del tema.',
             'forced' => 'El servidor decide el tema; no se puede cambiar.',
             'not_a_theme' => 'Este tema no se puede usar.',
             'chosen' => 'El tema ahora es ":name".',

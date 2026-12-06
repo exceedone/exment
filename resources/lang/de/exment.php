@@ -5935,6 +5935,10 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'open_system' => 'Systemeinstellungen öffnen',
             'moved' => 'Logos, Favicon, Farben, Layout und Bildschirmdesign werden im Erscheinungsbild geändert.',
         ],
+        'settings' => [
+            'header' => 'Einstellungen des Themes (:name)',
+            'links_help' => 'Eine pro Zeile, als „Bezeichnung | URL“ (höchstens :max). Eine URL beginnt mit https:// o. ä. oder ist ein Pfad der Website, der mit / beginnt.',
+        ],
         'login' => [
             'header' => 'Anmeldeseite',
             'help' => 'Hintergrundfarbe und -bild der Anmeldeseite werden in den Anmeldeeinstellungen geändert.',
@@ -5949,6 +5953,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'bad_css' => 'css in theme.json muss eine Liste von .css-Dateien in assets/ sein',
         ],
         'message' => [
+            'settings_saved' => 'Die Einstellungen des Themes wurden gespeichert.',
             'forced' => 'Der Server legt das Theme fest; es kann nicht geändert werden.',
             'not_a_theme' => 'Dieses Theme kann nicht verwendet werden.',
             'chosen' => 'Das Theme ist jetzt „:name“.',
