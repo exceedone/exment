@@ -98,7 +98,7 @@ class ApiRateRaises
      * (on premises without a setting: as before, only the limit of each user). A raise does not
      * go over it either.
      *
-     * @phpstan-impure (reads the settings each time)
+     * @phpstan-impure
      */
     public static function siteLimit(): ?int
     {
@@ -114,7 +114,7 @@ class ApiRateRaises
      * The most requests per minute of a whole site a SaaS allows its tenants: set by the SaaS
      * (config exment.api_site_rate_limit_ceiling, from the settings of the SaaS); null: none.
      *
-     * @phpstan-impure (reads the settings each time)
+     * @phpstan-impure
      */
     public static function siteCeiling(): ?int
     {
