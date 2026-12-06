@@ -54,7 +54,11 @@ class McpBuildTest extends FeatureTestBase
 
     protected function dropTable(): void
     {
-        CustomTable::query()->where('table_name', static::TABLE)->get()->each(fn ($table) => $table->delete());
+        foreach (CustomTable::query()->where('table_name', static::TABLE)->get() as $table) {
+            \Exceedone\Exment\Model\Menu::query()->where('menu_type', 'table')->where('menu_target', $table->id)->delete();
+            $table->delete();
+        }
+        \Exceedone\Exment\Model\Menu::query()->where('menu_name', 'mcp_build_folder')->delete();
         System::clearCache();
     }
 
@@ -300,6 +304,50 @@ class McpBuildTest extends FeatureTestBase
         $this->assertStringContainsString('already', (string) $again['content'][0]['text']);
         // not for the tables of the system
         $this->assertTrue($this->tool($key, 'plan_view', ['table' => 'user', 'name' => 'x', 'columns' => ['user_name']])['isError']);
+    }
+
+    public function testTheTableIsPutInTheMenu(): void
+    {
+        $key = $this->madeTable();
+        $table = CustomTable::getEloquent(static::TABLE);
+        $menus = fn () => \Exceedone\Exment\Model\Menu::query()->where('menu_type', 'table')->where('menu_target', $table->id);
+        // a folder that is not there: refused, naming the folders
+        $denied = $this->tool($key, 'plan_menu', ['table' => static::TABLE, 'folder' => 'mcp_build_folder']);
+        $this->assertStringContainsString('folder', (string) $denied['content'][0]['text']);
+
+        $folder = new \Exceedone\Exment\Model\Menu();
+        $folder->parent_id = 0;
+        $folder->order = 99;
+        $folder->title = 'MCP folder';
+        $folder->icon = 'fa-folder';
+        $folder->uri = '#';
+        $folder->menu_type = 'parent_node';
+        $folder->menu_name = 'mcp_build_folder';
+        $folder->save();
+
+        $request = ['table' => static::TABLE, 'folder' => 'mcp_build_folder'];
+        $planned = $this->data($this->tool($key, 'plan_menu', $request));
+        $this->assertSame(['table' => static::TABLE, 'label' => 'Equipment loans', 'folder' => 'mcp_build_folder'], $planned['plan']);
+        $this->assertFalse($menus()->exists(), 'the plan adds nothing');
+        // the confirmation of another request (the top) or a made-up one: nothing added
+        $this->assertTrue($this->tool($key, 'add_menu', ['table' => static::TABLE, 'confirmation' => $planned['confirmation']])['isError']);
+        $this->assertTrue($this->tool($key, 'add_menu', $request + ['confirmation' => 'made-up'])['isError']);
+        $this->assertFalse($menus()->exists());
+
+        $this->data($this->tool($key, 'add_menu', $request + ['confirmation' => $planned['confirmation']]));
+        $menu = $menus()->first();
+        $this->assertNotNull($menu);
+        $this->assertSame(intval($folder->id), intval($menu->parent_id));
+        $this->assertSame('Equipment loans', $menu->title);
+        $this->assertSame(static::TABLE, $menu->uri);
+        $this->assertTrue(\DB::table('admin_operation_log')->where('path', 'mcp/add_menu')->exists(), 'kept in the operation log');
+
+        // in the menu already: refused, nothing moved
+        $again = $this->tool($key, 'plan_menu', ['table' => static::TABLE]);
+        $this->assertStringContainsString('already', (string) $again['content'][0]['text']);
+        $this->assertSame(1, $menus()->count());
+        // not for the tables of the system
+        $this->assertTrue($this->tool($key, 'plan_menu', ['table' => 'user'])['isError']);
     }
 
     public function testOnlyASystemAdministratorWithTheScope(): void
