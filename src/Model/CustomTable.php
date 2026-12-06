@@ -840,7 +840,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
         // a parent that has its one child already (a relation of one child per parent, ISS02875)
         $errors = array_merge(
-            \Exceedone\Exment\Services\Relation\OneChild::childErrors($this, is_array($value) ? $value : [], $custom_value, $options),
+            \Exceedone\Exment\Services\Relation\OneChild::childErrors($this, (array) $value, $custom_value, $options),
             $errors
         );
 

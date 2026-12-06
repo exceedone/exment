@@ -843,7 +843,7 @@ abstract class CustomValue extends ModelBase
         $errors = array_merge($errors, DemoMode::userLoginErrors($this->custom_table, $input, $this, $options));
 
         // a parent that has its one child already (a relation of one child per parent, ISS02875)
-        $errors = array_merge($errors, \Exceedone\Exment\Services\Relation\OneChild::childErrors($this->custom_table, is_array($input) ? $input : [], $this, $options));
+        $errors = array_merge($errors, \Exceedone\Exment\Services\Relation\OneChild::childErrors($this->custom_table, (array) $input, $this, $options));
 
         return count($errors) > 0 ? $errors : true;
     }
