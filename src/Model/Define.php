@@ -193,6 +193,8 @@ class Define
         'meili_index' => ['config' => 'meilisearch.index', 'group' => 'meili'],
         'meili_global_search' => ['type' => 'boolean', 'config' => 'meilisearch.global_search', 'group' => 'meili'],
         'meili_realtime_sync' => ['type' => 'boolean', 'config' => 'meilisearch.realtime_sync', 'group' => 'meili'],
+        // the text of the files of the records in the search (ISS00051): off at first, no .env
+        'meili_file_text' => ['type' => 'boolean', 'default' => false, 'group' => 'meili'],
         'meili_batch_size' => ['type' => 'int', 'config' => 'meilisearch.batch_size', 'group' => 'meili'],
         'meili_repair_enabled' => ['type' => 'boolean', 'config' => 'meilisearch.repair_enabled', 'group' => 'meili'],
         'meili_repair_at' => ['config' => 'meilisearch.repair_at', 'group' => 'meili'],
