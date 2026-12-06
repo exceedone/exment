@@ -4,7 +4,12 @@ namespace Exceedone\Exment\Tests\Feature;
 
 use Carbon\Carbon;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\Dashboard;
 use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\Menu;
+use Exceedone\Exment\Model\Notify;
+use Exceedone\Exment\Model\RoleGroup;
+use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\FeaturePacks;
 use Exceedone\Exment\Services\Features;
@@ -21,10 +26,17 @@ class SalesAppTest extends FeatureTestBase
 {
     use DatabaseTransactions;
 
+    /** The tables of the sales pack (as SalesFeatureTest): made by the test, taken away after it. */
+    protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract', 'sales_activity', 'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail', 'sales_invoice_schedule', 'sales_invoice_schedule_detail'];
+
+    /** @var mixed the features as they were (the pack writes there that it is installed) */
+    protected $features;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
+        $this->features = System::features();
         config(['exment.features_locked' => '']);
         $this->turn(true);
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
@@ -32,9 +44,35 @@ class SalesAppTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
-        $this->turn(false);
+        // the tables made outside the transaction (MySQL) and the mark of the pack: as before the
+        // test, so that the tests of the sales pack find it not installed
+        $this->removePack();
+        System::features($this->features);
+        System::clearCache();
+        Features::reset();
         Carbon::setTestNow();
         parent::tearDown();
+    }
+
+    protected function removePack(): void
+    {
+        System::clearCache();
+        foreach (array_reverse(static::TABLES) as $name) {
+            CustomTable::query()->where('table_name', $name)->get()->each(function ($table) {
+                $table->delete();
+            });
+        }
+        Dashboard::query()->where('dashboard_name', 'exment_sales_dashboard')->get()->each(function ($dashboard) {
+            $dashboard->dashboard_boxes()->delete();
+            $dashboard->delete();
+        });
+        RoleGroup::query()->where('role_group_name', 'sales_member_group')->get()->each(function ($group) {
+            RoleGroupPermission::query()->where('role_group_id', $group->id)->delete();
+            $group->delete();
+        });
+        Menu::query()->whereIn('menu_name', ['sales', 'sales_dashboard'])->delete();
+        Notify::query()->where('suuid', 'e5967aaf67c9ae4b4398')->delete();
+        System::clearCache();
     }
 
     protected function turn(bool $on): void
