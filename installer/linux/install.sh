@@ -39,7 +39,7 @@ ONDREJ_PPA_FINGERPRINT='B8DC7E53946656EFBCE4C1DD71DAEAAB4AD4CAB6'
 # where the key of the PPA is fetched from (its fingerprint and its user ID are checked);
 # EXMENT_INSTALL_PPA_KEY_FILE: a key file fetched by hand (a network that does not reach it).
 # Not keys.openpgp.org: it gives the key without its user ID, which apt cannot use (NO_PUBKEY)
-ONDREJ_PPA_KEY_URLS="https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x${ONDREJ_PPA_FINGERPRINT}"
+ONDREJ_PPA_KEY_URLS=("https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x${ONDREJ_PPA_FINGERPRINT}")
 # the files of the PPA this installer adds (removed again when they do not work)
 PPA_KEYRING='/etc/apt/keyrings/exment-ondrej-php.gpg'
 PPA_LIST='/etc/apt/sources.list.d/exment-ondrej-php.list'
@@ -313,7 +313,7 @@ fetch_ppa_key() {
         run cp -- "$PPA_KEY_FILE" "$out"
         return 0
     fi
-    for url in $ONDREJ_PPA_KEY_URLS; do
+    for url in "${ONDREJ_PPA_KEY_URLS[@]}"; do
         if [ "$DRY_RUN" = 1 ]; then
             printf '    $ curl ... %s\n' "$url"
             return 0
@@ -348,8 +348,8 @@ apt_lock_holders() {
             # a lock waited for ("->") is not held
             case "$line" in *'->'*) continue ;; esac
             # 1: POSIX  ADVISORY  WRITE 1234 08:01:262401 0 EOF
-            # shellcheck disable=SC2086 # split into its fields on purpose
             set -f
+            # shellcheck disable=SC2086 # split into its fields on purpose
             set -- $line
             set +f
             pid=${5:-}
@@ -1099,7 +1099,9 @@ step_repos() {
                 die "$(m "The downloaded key is not the key of the PPA ($ONDREJ_PPA_FINGERPRINT). Nothing was added." "ダウンロードした鍵が PPA の鍵（$ONDREJ_PPA_FINGERPRINT）ではありません。何も足していません。")"
             fi
             # apt needs the user ID of the key too (keys.openpgp.org gives the key without it)
-            if ! GNUPGHOME="$TMP_DIR/gnupg" gpg --batch --show-keys --with-colons "$TMP_DIR/ondrej-php.asc" 2>/dev/null | grep -q '^uid:'; then
+            local shown
+            shown=$(GNUPGHOME="$TMP_DIR/gnupg" gpg --batch --show-keys --with-colons "$TMP_DIR/ondrej-php.asc" 2>/dev/null) || shown=''
+            if ! grep -q '^uid:' <<<"$shown"; then
                 die "$(m "The key of the PPA has no user ID, so apt cannot use it (a key from keys.openpgp.org is so). Fetch it from keyserver.ubuntu.com (e.g. curl -o ondrej.asc 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$ONDREJ_PPA_FINGERPRINT'). Nothing was added." "PPA の鍵にユーザー ID がないので、apt で使えません（keys.openpgp.org の鍵はこうなります）。keyserver.ubuntu.com から取ってください（例: curl -o ondrej.asc 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$ONDREJ_PPA_FINGERPRINT'）。何も足していません。")"
             fi
             info "$(m 'The key is the one of the PPA.' '鍵は PPA のものでした。')"
@@ -1692,7 +1694,7 @@ step_firewall() {
         run firewall-cmd --reload
         opened=1
     fi
-    if have ufw && ufw status 2>/dev/null | head -n 1 | grep -q 'Status: active'; then
+    if have ufw && grep -q 'Status: active' <<<"$(ufw status 2>/dev/null | head -n 1)"; then
         run ufw allow 80/tcp
         if [ -n "$DOMAIN" ]; then
             run ufw allow 443/tcp

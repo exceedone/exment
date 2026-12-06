@@ -30,14 +30,21 @@ fail() {
 . /etc/os-release
 printf '== %s, systemd: %s\n' "${PRETTY_NAME:-$ID}" "$([ -d /run/systemd/system ] && echo yes || echo no)"
 
-# the first boot of a cloud server: apt / dpkg busy (a program named dpkg holds on)
+# the first boot of a cloud server: apt / dpkg busy. The installer looks at the locks of the
+# kernel on the lock files (not at the names of the programs): a process takes a lock on
+# lock-frontend and holds it while it sleeps, as apt does (perl: in Ubuntu's base system; the
+# process that took the lock stays, so the lock is seen in /proc/locks, also in a container)
+hold_apt_lock() {
+    # shellcheck disable=SC2016 # perl's variables, not the shell's
+    perl -MFcntl=:flock -e 'open(my $f, ">>", $ARGV[0]) or die; flock($f, LOCK_EX) or die; sleep $ARGV[1]' /var/lib/dpkg/lock-frontend "$1" &
+}
 if [ "$ID" = ubuntu ]; then
-    cp /bin/sleep /tmp/dpkg
-    /tmp/dpkg 300 &
+    hold_apt_lock 300
     busy=$!
+    sleep 1
     out=$(EXMENT_INSTALL_APT_WAIT=10 bash "$SCRIPT" --non-interactive --lang en "$@" </dev/null 2>&1)
     code=$?
-    if [ "$code" = 1 ] && grep -qF 'still busy after 10 seconds' <<<"$out" && grep -qF 'Nothing was changed' <<<"$out"; then
+    if [ "$code" = 1 ] && grep -qF 'still locked after 10 seconds' <<<"$out" && grep -qF 'Nothing was changed' <<<"$out"; then
         pass 'apt busy too long: stops before any change, and says why'
     else
         fail "apt busy too long: exit $code"
@@ -46,7 +53,8 @@ if [ "$ID" = ubuntu ]; then
     kill "$busy" 2>/dev/null
     wait "$busy" 2>/dev/null
     # busy for a while only: the installer waits, then goes on
-    /tmp/dpkg 20 &
+    hold_apt_lock 20
+    sleep 1
 fi
 
 bash "$SCRIPT" --non-interactive --lang en "$@" </dev/null 2>&1 | tee "$LOG"
@@ -193,6 +201,16 @@ web() {
 csrf() {
     sed -n 's/.*name="_token" value="\([^"]*\)".*/\1/p' /tmp/page.html | head -n 1
 }
+# the install page after the install: Exment answers 404 there once it is installed (older
+# versions sent it on to /initialize); then the first setup must open
+install_page() {
+    local res
+    res=$(web GET '/admin/install')
+    case "$res" in
+        404*) res=$(web GET '/admin/initialize') ;;
+    esac
+    printf '%s' "$res"
+}
 progress_action() {
     sed -n 's/.*<form action="\([^"]*\)" method="post" class="install-progress-form".*/\1/p' /tmp/page.html | head -n 1
 }
@@ -251,7 +269,7 @@ if [ "$setup_ok" = 1 ]; then
         esac
         action=$(progress_action)
         if [ -z "$action" ]; then
-            res=$(web GET '/admin/install')
+            res=$(install_page)
             case "$res" in
                 *initialize*) break ;;
             esac
@@ -261,7 +279,7 @@ if [ "$setup_ok" = 1 ]; then
             fi
         fi
         web POST "/${action#http*://*/}" --data-urlencode "_token=$(csrf)" >/dev/null
-        res=$(web GET '/admin/install')
+        res=$(install_page)
     done
     case "$res" in
         200*initialize*) pass "the web installer installed Exment: $res" ;;
