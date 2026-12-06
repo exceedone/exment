@@ -991,6 +991,16 @@
             ]
         },
         {
+            "suuid": "7f21ea1f6adab23bfba8",
+            "form_view_name": "Biểu mẫu",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_invoice_schedule_detail",
+                    "form_block_view_name": "Chi tiết tự động tạo hóa đơn"
+                }
+            ]
+        },
+        {
             "suuid": "63164e908190c60b7685",
             "form_view_name": "Biểu mẫu"
         }
