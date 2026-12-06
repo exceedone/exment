@@ -57,7 +57,8 @@ class AutomationStoreTest extends UnitTestBase
     {
         $flow = new AutomationFlow(['created_user_id' => 1]);
         $this->assertNotSame([], $flow->setFlow(['name' => '', 'actions' => []]));
-        $this->assertNull($flow->definition);
+        // nothing kept: the attribute is not set
+        $this->assertNull($flow->getAttributes()['definition'] ?? null);
 
         $this->assertSame([], $flow->setFlow($this->definition('Mark the record')));
         $flow->save();
@@ -73,7 +74,7 @@ class AutomationStoreTest extends UnitTestBase
         $record = $this->record('Secret-Customer-Name');
 
         $result = Automations::run($flow, new RunContext($record));
-        $this->assertSame('success', $result['status'], json_encode($result));
+        $this->assertSame('success', $result['status'], strval(json_encode($result)));
         $run = AutomationRun::findOrFail($result['run_id']);
         $this->assertSame([$flow->id, 'success', false, CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->table_name, intval($record->id)],
             [$run->flow_id, $run->status, $run->dry_run, $run->trigger_table, $run->trigger_id]);
@@ -96,7 +97,7 @@ class AutomationStoreTest extends UnitTestBase
         $record = $this->record('Before');
         $result = Automations::run($flow, new RunContext($record));
         $this->assertSame(['skipped', 'disabled'], [$result['status'], $result['reason']]);
-        $this->assertSame('Before', CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->getValueModel()->query()->find($record->id)->getValue('index_text'));
+        $this->assertSame('Before', CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->getValueModel()->query()->whereKey($record->id)->first()?->getValue('index_text'));
         $this->assertSame('disabled', AutomationRun::findOrFail($result['run_id'])->reason);
         // a test run of a flow turned off still runs (to try it before turning it on)
         $this->assertSame('success', Automations::run($flow, new RunContext($record), [], true)['status']);

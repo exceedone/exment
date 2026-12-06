@@ -412,6 +412,14 @@ class DefaultShow extends ShowBase
                     continue;
                 }
 
+                // one child per parent: the child as one record, not a list (ISS02875)
+                if ($custom_form_block->form_block_type == FormBlockType::ONE_TO_MANY && !$trashed
+                    && \Exceedone\Exment\Services\Relation\OneChild::enabled($relation)) {
+                    // @phpstan-ignore-next-line
+                    $row->column(['xs' => 12, 'sm' => 12], $this->oneChildBox($target_table, $block_label)->render());
+                    continue;
+                }
+
                 $classname = getModelName($target_table);
                 $grid = new Grid(new $classname());
                 $grid->setTitle($block_label);
@@ -495,6 +503,46 @@ class DefaultShow extends ShowBase
                 $row->column(['xs' => 12, 'sm' => 12], $grid->render());
             }
         }
+    }
+
+    /**
+     * The block of a relation of one child per parent (ISS02875): the columns of the child (those
+     * of its view of all the data) as a list of names and values, with the link to the child; with
+     * no child yet, the button that makes one.
+     */
+    protected function oneChildBox(CustomTable $target_table, string $block_label): Box
+    {
+        $table_name = getDBTableName($target_table);
+        /** @var CustomValue|null $child */
+        $child = getModelName($target_table)::query()
+            ->where("$table_name.parent_id", $this->custom_value->id)
+            ->where("$table_name.parent_type", $this->custom_table->table_name)
+            ->first();
+
+        $html = '<div class="one-child-block">';
+        if (is_null($child)) {
+            $html .= '<p class="text-muted one-child-empty">' . esc_html(exmtrans('custom_relation.one_child_empty')) . '</p>';
+            if ($this->custom_value->enableEdit(true, false) === true && $target_table->enableCreate(true) === true) {
+                $html .= view('exment::custom-value.new-button', ['table_name' => $target_table->table_name, 'params' => ['select_parent' => $this->custom_value->id]])->render();
+            }
+        } else {
+            $html .= '<table class="table table-sm one-child-values"><tbody>';
+            foreach (CustomView::getAllData($target_table)->custom_view_columns_cache as $view_column) {
+                $item = $view_column->column_item;
+                if (!isset($item)) {
+                    continue;
+                }
+                // the name of the column in the view, when it has one (as in the list)
+                $item = $item->label(array_get($view_column, 'view_column_name'));
+                $item->setCustomValue($child);
+                $html .= '<tr><th style="width:25%">' . esc_html(strval($item->label())) . '</th><td>' . strval($item->html()) . '</td></tr>';
+            }
+            $html .= '</tbody></table>';
+            $html .= '<div class="one-child-link">' . $child->getUrl(['tag' => true, 'modal' => true, 'icon' => 'fa-external-link', 'add_id' => true]) . '</div>';
+        }
+        $html .= '</div>';
+
+        return new Box($block_label, $html);
     }
 
     /**

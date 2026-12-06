@@ -15,6 +15,7 @@ use Cache;
  * @property mixed $system_value
  * @method static boolean|void initialized($arg = null)
  * @method static string|void site_name($arg = null)
+ * @method static boolean|void meili_file_text($arg = null)
  * @method static int|void automation_run_days($arg = null)
  * @method static string|void site_name_short($arg = null)
  * @method static string|void site_logo($arg = null)
@@ -27,6 +28,7 @@ use Cache;
  * @method static int|null|void api_max_rate_limit($arg = null)
  * @method static string|null|void site_theme($arg = null)
  * @method static boolean|void outside_api($arg = null)
+ * @method static int|string|void update_notice_days($arg = null)
  * @method static boolean|void permission_available($arg = null)
  * @method static boolean|void organization_available($arg = null)
  * @method static boolean|void logging_toggle_available($arg = null)
