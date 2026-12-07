@@ -65,7 +65,7 @@ class Xlsx extends SpOut
     /**
      * Get all sheet's row count
      *
-     * @param ReaderInterface<\OpenSpout\Reader\SheetIteratorInterface> $reader
+     * @param ReaderInterface<\OpenSpout\Reader\SheetIteratorInterface<\OpenSpout\Reader\SheetInterface<\OpenSpout\Reader\RowIteratorInterface>>> $reader
      * @return int
      */
     protected function getRowCount(ReaderInterface $reader): int
