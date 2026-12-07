@@ -72,6 +72,41 @@ class FileRoutesCoverageTest extends FeatureTestBase
         $this->get(admin_url("files/{$file->uuid}"))->assertNotFound();
     }
 
+    /**
+     * The browser keeps a file a while, and when it asks again with the ETag it has, the answer
+     * is 304 with nothing read from the storage. Another file, or the same one changed, is sent.
+     */
+    public function testDownloadIsKeptByTheBrowserAndRevalidated(): void
+    {
+        $this->loginAsAdmin();
+        $file = $this->store(FileType::CUSTOM_VALUE_DOCUMENT, TestDefine::FILE_TESTSTRING, 'claude_coverage', 'cache.txt');
+
+        $first = $this->get(admin_url("files/{$file->uuid}"))->assertOk();
+        $etag = strval($first->headers->get('ETag'));
+        $this->assertNotSame('', $etag);
+        $this->assertStringContainsString('private', strval($first->headers->get('Cache-Control')));
+        $this->assertStringContainsString('max-age=', strval($first->headers->get('Cache-Control')));
+
+        // not changed: 304, no body
+        $again = $this->get(admin_url("files/{$file->uuid}"), ['If-None-Match' => $etag]);
+        $again->assertStatus(304);
+        $this->assertSame($etag, $again->headers->get('ETag'));
+
+        // an old ETag: the file is sent
+        $this->assertSame(200, $this->get(admin_url("files/{$file->uuid}"), ['If-None-Match' => '"old"'])->getStatusCode());
+
+        // the row changed: a new ETag
+        $file->updated_at = now()->addMinute();
+        $file->save();
+        $changed = $this->get(admin_url("files/{$file->uuid}"), ['If-None-Match' => $etag]);
+        $changed->assertOk();
+        $this->assertNotSame($etag, $changed->headers->get('ETag'));
+
+        // the rights are still checked before the 304: logged out, no 304
+        auth()->guard('admin')->logout();
+        $this->assertNotSame(304, $this->get(admin_url("files/{$file->uuid}"), ['If-None-Match' => strval($changed->headers->get('ETag'))])->getStatusCode());
+    }
+
     public function testDownloadAndDeleteARecordAttachment(): void
     {
         $this->loginAsAdmin();
