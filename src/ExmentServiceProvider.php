@@ -210,6 +210,7 @@ class ExmentServiceProvider extends ServiceProvider
 
         'admin.demo-mode' => \Exceedone\Exment\Middleware\DemoModeGuard::class,
         'admin.feature' => \Exceedone\Exment\Middleware\FeatureGuard::class,
+        'exment.tuning-usage' => \Exceedone\Exment\Middleware\TuningUsage::class,
         // the Content-Type of the API checked strictly (ISS02915 #5)
         'exment.api-content-type' => \Exceedone\Exment\Middleware\ApiContentType::class,
         // maintenance mode (Services\MaintenanceMode), with the kind of the pages
@@ -251,6 +252,8 @@ class ExmentServiceProvider extends ServiceProvider
             'admin.demo-mode',
             // the features not used (Admin setting → Feature management)
             'admin.feature',
+            // the usage of the pages for the performance advice, while it is on (ISS03041)
+            'exment.tuning-usage',
         ],
         // Exment not login web page. (Ex. login, forget password)
         'admin_anonymous' => [

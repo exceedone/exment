@@ -325,6 +325,7 @@ class RouteServiceProvider extends ServiceProvider
 
             // Tuning: what would make the site faster (ISS00414)
             $router->get('tuning', 'TuningController@index');
+            $router->get('tuning/advice', 'TuningController@advice');
             $router->post('tuning/action', 'TuningController@action');
             // the security check (ISS02833)
             $router->get('security_check', 'SecurityCheckController@index');

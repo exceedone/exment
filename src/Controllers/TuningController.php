@@ -55,6 +55,32 @@ class TuningController extends AdminControllerBase
             'autoLast' => AutoTuning::last(),
             // the upkeep of the database (ISS02989), while its feature is on
             'db' => static::dbData(),
+            // the performance advice, while its feature is on (ISS03041)
+            'adviceUrl' => \Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\Tuning\UsageMeter::FEATURE) ? admin_urls('tuning', 'advice') : null,
+        ]));
+        return $content;
+    }
+
+    /**
+     * The performance advice (ISS03041): what would make the site faster, with its usage.
+     *
+     * @return Content
+     */
+    public function advice(Request $request, Content $content)
+    {
+        $this->setPageInfo(exmtrans('tuning.advice.header'), exmtrans('tuning.advice.header'), exmtrans('tuning.advice.description'), 'fa-tachometer');
+        $this->AdminContent($content);
+        $advice = new \Exceedone\Exment\Services\Tuning\TuningAdvice();
+        $content->row(view('exment::tuning.advice', [
+            'counted' => $advice->counted(),
+            'keepDays' => \Exceedone\Exment\Services\Tuning\UsageMeter::KEEP_DAYS,
+            'slowPages' => $advice->slowPages(),
+            'indexes' => $advice->indexes(),
+            'regularColumns' => $advice->regularColumns(),
+            'oldData' => $advice->oldData(),
+            'settings' => $advice->settings(),
+            'actionUrl' => admin_urls('tuning', 'action'),
+            'tuningUrl' => admin_url('tuning'),
         ]));
         return $content;
     }

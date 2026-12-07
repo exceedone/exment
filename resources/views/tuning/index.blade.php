@@ -1,4 +1,13 @@
 {{-- Tuning (ISS00414): the advice of SystemRequireList TUNING, with the buttons of TuningController::action --}}
+{{-- the performance advice (ISS03041), while its feature is on --}}
+@if(!empty($adviceUrl))
+<div class="box box-default" id="tuning-advice-link">
+    <div class="box-body">
+        <a href="{{ $adviceUrl }}" class="btn btn-sm btn-primary"><i class="fa fa-lightbulb-o"></i> {{ exmtrans('tuning.advice.header') }}</a>
+        <span class="text-muted" style="margin-left:8px">{{ exmtrans('tuning.advice.description') }}</span>
+    </div>
+</div>
+@endif
 {{-- what Exment can set by itself (AutoTuning), each to choose --}}
 @if(!empty($autoItems) || !empty($autoLast))
 <div class="box box-default" id="tuning-auto">
