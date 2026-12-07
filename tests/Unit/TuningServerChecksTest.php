@@ -524,13 +524,9 @@ class TuningServerChecksTest extends UnitTestBase
     {
         $pools = "";
         for ($i = 1; $i <= 10; $i++) {
-            $pools .= "[tenant{$i}]
-pm = ondemand
-pm.max_children = 6
-pm.process_idle_timeout = 3600s
-";
+            $pools .= "[tenant{$i}]\npm = ondemand\npm.max_children = 6\npm.process_idle_timeout = 3600s\n";
         }
-        $check = new TuningPhpFpmTuning();
+        $check = new Tuning\PhpFpmTuning();
         $check->files = [$this->tempFile($pools)];
         $check->memoryMb = 64000;
         $check->cpus = 2;
@@ -540,7 +536,7 @@ pm.process_idle_timeout = 3600s
         $this->assertStringContainsString(exmtrans('tuning.item.php_fpm.cpu', ['cpus' => 2]), strval($check->getResultText()));
 
         // enough CPUs: no advice for the CPUs
-        $check = new TuningPhpFpmTuning();
+        $check = new Tuning\PhpFpmTuning();
         $check->files = [$this->tempFile($pools)];
         $check->memoryMb = 64000;
         $check->cpus = 8;
@@ -555,13 +551,13 @@ pm.process_idle_timeout = 3600s
      */
     public function testLogLevel()
     {
-        $check = new TuningLogLevelTuning();
+        $check = new Tuning\LogLevelTuning();
         $check->levels = ['single' => 'debug'];
         $this->assertSame(SystemRequireResult::WARNING, $check->checkResult());
         $this->assertSame(['single' => 'debug'], $check->noisy());
         $this->assertStringContainsString('LOG_LEVEL=warning', strval($check->getFixText()));
 
-        $check = new TuningLogLevelTuning();
+        $check = new Tuning\LogLevelTuning();
         $check->levels = ['single' => 'warning', 'daily' => 'error'];
         $this->assertSame(SystemRequireResult::OK, $check->checkResult());
 
@@ -572,7 +568,7 @@ pm.process_idle_timeout = 3600s
             'logging.channels.single.level' => 'info',
             'logging.channels.daily.level' => 'warning',
         ]);
-        $check = new TuningLogLevelTuning();
+        $check = new Tuning\LogLevelTuning();
         $this->assertSame(['single' => 'info', 'daily' => 'warning'], $check->levels());
         $this->assertSame(SystemRequireResult::WARNING, $check->checkResult());
     }
