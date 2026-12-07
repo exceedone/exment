@@ -31,6 +31,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # "default": the PHP of docker-exment's .env. An axis of its own, so that the jobs of 8.4 and
+        # 8.5 below are jobs of their own (an "include" whose keys match a job of the matrix is
+        # merged into that job instead)
+        php: ["default"]
         # a pull request to master is most often the copy of one to 7.2, which runs both
         # databases: master runs MySQL only (fewer jobs waiting for a runner)
         db: ${{ github.base_ref == 'master' && fromJSON('["mysql"]') || fromJSON('["mysql", "mariadb"]') }}
@@ -42,6 +46,12 @@ jobs:
         include:
           - db: mysql
             test: skeleton
+          # PHP 8.4 too (ISS00171: PHP 8.2's support ends on 2026-12-31): unit and feature, MySQL
+          # only (fewer jobs). The other jobs run on the PHP of docker-exment's .env. Not PHP 8.5:
+          # 7.3.x cannot be installed on it (phpoffice/phpspreadsheet 1.30 and lcobucci/clock 3.3
+          # need PHP below 8.5); 8.5 comes with 7.4.
+          - {php: "8.4", db: mysql, test: unit}
+          - {php: "8.4", db: mysql, test: feature}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,9 +101,15 @@ jobs:
       # the php image of docker-exment, built with its layers kept between runs (the OS packages
       # and the SQL Server drivers are not made again each time). Tagged with the name docker
       # compose gives it (docker-exment-php), so "up" uses it and does not build it again.
+      # matrix.php, when given, is written into docker-exment's .env: the image is built with it
+      # (build-args below) and docker compose uses the same value.
       - name: The PHP version of docker-exment
         id: php
-        run: echo "version=$(grep -E '^EXMENT_DOCKER_PHP_VERSION=' docker-exment/.env | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ -n "${{ matrix.php }}" ] && [ "${{ matrix.php }}" != "default" ]; then
+            sed -i -E 's/^EXMENT_DOCKER_PHP_VERSION=.*/EXMENT_DOCKER_PHP_VERSION=${{ matrix.php }}/' docker-exment/.env
+          fi
+          echo "version=$(grep -E '^EXMENT_DOCKER_PHP_VERSION=' docker-exment/.env | cut -d= -f2)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -131,6 +147,14 @@ jobs:
           # of exment it keeps), so exment's ^2.1.1 is met.
           git -C exment-boilerplate/exment-admin-core checkout -B master
           docker compose -f docker-compose.yml exec -T php sed -i -E -e 's/"dev-master as 1\.[0-9.]+"/"dev-master as 2.99.0"/' -e 's/"alias": "1\.[0-9.]+"/"alias": "2.99.0"/' -e 's/"alias_normalized": "1\.[0-9.]+"/"alias_normalized": "2.99.0.0"/' -e 's#"exceedone/exment-admin-core": "\^1\.[0-9.]+"#"exceedone/exment-admin-core": "^2.0"#' composer.json composer.lock
+
+      - name: The tests run on the PHP asked for
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php php -v
+          want="${{ steps.php.outputs.version }}"
+          got=$(docker compose -f docker-compose.yml exec -T php php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
+          if [ "$got" != "$want" ]; then echo "::error::PHP $got runs, $want was asked for"; exit 1; fi
 
       - name: Make ${{ matrix.db }} Initialize
         working-directory: docker-exment

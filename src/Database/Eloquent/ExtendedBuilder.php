@@ -97,20 +97,30 @@ class ExtendedBuilder extends Builder
     /**
      * The rows of the data are sorted by id last (ISS02977): without it, the rows with the same
      * value of the sorted column (or all of them, when nothing is sorted) come in the order MySQL
-     * reads them, which a page and the next one do not share. Ascending, as MySQL mostly gave them
-     * (the list nobody sorted gets its order from ListOrder before this).
+     * reads them, which a page and the next one do not share. In the direction of the last sort
+     * (ascending when nothing is sorted): "order by a desc, id asc" keeps MySQL from walking an index
+     * of the sorted column backwards, and it sorts every row instead (ISS00064: a million rows, 1.4 s
+     * against 0.5 ms with "id desc"). The list nobody sorted gets its order from ListOrder before this.
      */
     protected function orderByIdLast(string $table): void
     {
         if (!($this->model instanceof \Exceedone\Exment\Model\CustomValue)) {
             return;
         }
+        $direction = 'asc';
         foreach ((array)($this->query->orders ?? []) as $order) {
             $column = strval($order['column'] ?? '');
             if (in_array(str_replace('`', '', $column), [$table . '.id', 'id'], true)) {
                 return;
             }
+            if (isset($order['direction'])) {
+                $direction = strtolower(strval($order['direction'])) === 'desc' ? 'desc' : 'asc';
+            } elseif (($order['type'] ?? '') === 'Raw') {
+                // orderByRaw(): the sorts of a view, of a header of the list, of a column cast
+                // ("... desc"); the direction is the last word of its SQL
+                $direction = preg_match('/\bdesc\s*$/i', strval($order['sql'] ?? '')) ? 'desc' : 'asc';
+            }
         }
-        $this->orderBy($table . '.id', 'asc');
+        $this->orderBy($table . '.id', $direction);
     }
 }

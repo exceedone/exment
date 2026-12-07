@@ -82,6 +82,10 @@
 
     function boxQuery(suuid) {
         var s = stateOf(suuid), out = dfParams();
+        // the user and the language in the URL: the browser keeps a system box under its URL
+        // (DashboardBoxController::SYSTEM_BOX_CACHE_SECONDS), which another user or language
+        // in the same browser must not get back. The server does not read it.
+        if (window.exmentBoxCacheKey) { out.push('_v=' + encodeURIComponent(window.exmentBoxCacheKey)); }
         if (s.ct) { out.push('ct=' + encodeURIComponent(s.ct)); }
         if (s.cs) { out.push('cs=' + encodeURIComponent(s.cs)); }
         if (s.cd) { out.push('cd=' + encodeURIComponent(s.cd)); }

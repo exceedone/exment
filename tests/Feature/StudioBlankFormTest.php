@@ -31,15 +31,29 @@ class StudioBlankFormTest extends FeatureTestBase
      */
     protected $made = [];
 
+    /** @var mixed the features of the site before the test */
+    protected $featuresBefore = null;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        // the Studio on, whatever the features of the site are (a test machine may have chosen
+        // others); put back in tearDown()
+        $this->featuresBefore = \Exceedone\Exment\Model\System::features();
+        $features = is_array($this->featuresBefore) ? $this->featuresBefore : [];
+        $features[\Exceedone\Exment\Services\Features::STUDIO] = ['enabled' => true, 'role_groups' => null, 'menu' => true];
+        \Exceedone\Exment\Model\System::features($features);
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        \Exceedone\Exment\Services\Features::reset();
     }
 
     protected function tearDown(): void
     {
+        \Exceedone\Exment\Model\System::features($this->featuresBefore);
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        \Exceedone\Exment\Services\Features::reset();
         foreach ($this->made as $name) {
             System::clearRequestSession();
             $table = CustomTable::where('table_name', $name)->first();
