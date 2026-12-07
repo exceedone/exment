@@ -4,10 +4,10 @@ namespace Exceedone\Exment\Services\DataImportExport\Formats\SpOut;
 
 use Exceedone\Exment\Exceptions\InvalidZipEntryException;
 use Exceedone\Exment\Services\DataImportExport\Formats\XlsxTrait;
-use Box\Spout\Common\Exception\SpoutException;
-use Box\Spout\Reader\Common\Creator\ReaderEntityFactory;
-use Box\Spout\Writer\Common\Creator\WriterEntityFactory;
-use Box\Spout\Reader\ReaderAbstract;
+use OpenSpout\Common\Exception\OpenSpoutException;
+use OpenSpout\Reader\ReaderInterface;
+use OpenSpout\Reader\XLSX\Reader;
+use OpenSpout\Writer\XLSX\Writer;
 
 class Xlsx extends SpOut
 {
@@ -23,7 +23,7 @@ class Xlsx extends SpOut
     public function getDataTable($request, array $options = [])
     {
         $options = $this->getDataOptions($options);
-        return $this->_getData($request, function (ReaderAbstract $reader) use ($options) {
+        return $this->_getData($request, function (ReaderInterface $reader) use ($options) {
             // if over row size, return number
             if (boolval($options['checkCount'])) {
                 if (($count = $this->getRowCount($reader)) > (config('exment.import_max_row_count', 1000) + 2)) {
@@ -53,7 +53,7 @@ class Xlsx extends SpOut
         try {
             $reader->open($path);
             return $callback($reader);
-        } catch (SpoutException $ex) {
+        } catch (OpenSpoutException $ex) {
             // a file named .xlsx that is not a readable xlsx (broken, renamed) is a user mistake:
             // answer the format error in the import modal instead of a blank 500.
             throw new InvalidZipEntryException(strval(exmtrans('error.failure_import_file')), 0, $ex);
@@ -65,10 +65,10 @@ class Xlsx extends SpOut
     /**
      * Get all sheet's row count
      *
-     * @param ReaderAbstract $reader
+     * @param ReaderInterface $reader
      * @return int
      */
-    protected function getRowCount(ReaderAbstract $reader): int
+    protected function getRowCount(ReaderInterface $reader): int
     {
         $count = 0;
 
@@ -86,20 +86,20 @@ class Xlsx extends SpOut
 
 
     /**
-     * @return \Box\Spout\Writer\XLSX\Writer
+     * @return Writer
      */
     // @phpstan-ignore-next-line
     protected function createWriter($spreadsheet)
     {
-        return WriterEntityFactory::createXLSXWriter();
+        return new Writer();
     }
 
 
     /**
-     * @return \Box\Spout\Reader\XLSX\Reader
+     * @return Reader
      */
     protected function createReader()
     {
-        return ReaderEntityFactory::createXLSXReader();
+        return new Reader();
     }
 }
