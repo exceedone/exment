@@ -38,10 +38,17 @@ parameters:
             identifier: class.notFound
             message: "#ReCaptcha#"
             path: vendor/exceedone/exment/src/Services/ReCaptchaService.php
-        # azure-oss/storage-blob-flysystem is optional (the site installs it for Azure) and is not installed in CI.
+        # Azure: both packages are optional (the site installs one of them), and CI may have either or none:
+        # azure-oss/storage-blob-flysystem (7.4), or league/flysystem-azure-blob-storage (up to 7.3, abandoned).
+        # Their class names are not checked in their adapters, whichever is missing.
         -
             message: "#AzureOss#"
             path: vendor/exceedone/exment/src/Storage/Adapter/ExmentAdapterAzureOss.php
+            reportUnmatched: false
+        -
+            message: "#(AzureBlobStorage|BlobRestProxy|MicrosoftAzure|ExmentAdapterAzure)#"
+            path: vendor/exceedone/exment/src/Storage/Adapter/ExmentAdapterAzure.php
+            reportUnmatched: false
 
         -
             message: "#^Call to an undefined method ExmentAdminCore\\\\Admin.#"
