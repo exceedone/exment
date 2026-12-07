@@ -1785,6 +1785,8 @@ return [
             'restore_app_migration_conflict' => 'リストアしたデータベースに、未実行のマイグレーション（:migrations）が作成するテーブル（:tables）が、データを含んだ状態ですでに存在します。データを確認してから、マイグレーションを実行済みにするか、テーブルを修正してから php artisan exment:update を実行してください。',
             'restore_definition_cut' => 'このバックアップは不完全です（テーブルの定義が最後までありません）。:table のデータが、データベースの現在のテーブルと一致しません（テーブルがないか、列が異なります）。',
             'restore_converted' => 'バックアップを、このバージョンに合わせて変換しました（:count か所）。変換した内容は、この実行のログ（ダウンロードできます）に記録しています。',
+            'restore_updated' => 'リストアのあとの更新（php artisan exment:update と同じ処理）も済みました。コマンドを実行する必要はありません。',
+            'restore_update_failed' => 'リストアのあとの更新（php artisan exment:update と同じ処理）が失敗しました。サーバーで php artisan exment:update --force を実行してください。くわしくは、この実行のログをご覧ください。',
             'edit_filename_confirm' => 'ファイル名編集',
             'edit_filename_text' => 'バックアップファイルのファイル名を入力してください。※一部の文字は使用できません。',
             'same_filename' => 'そのファイル名のバックアップファイルは、すでに作成されています。',

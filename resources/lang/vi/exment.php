@@ -1738,6 +1738,8 @@ return [
             'restore_app_migration_conflict' => 'Cơ sở dữ liệu đã khôi phục đã có sẵn, kèm dữ liệu, các bảng (:tables) mà các migration chưa chạy (:migrations) sẽ tạo. Hãy kiểm tra dữ liệu, rồi ghi nhận các migration đó là đã chạy, hoặc sửa bảng và chạy php artisan exment:update.',
             'restore_definition_cut' => 'Bản sao lưu này không đầy đủ: định nghĩa bảng của nó không đến cuối, và dữ liệu của :table không khớp với bảng trong cơ sở dữ liệu (bảng không có, hoặc các cột khác nhau).',
             'restore_converted' => 'Bản sao lưu đã được chuyển đổi cho phù hợp với phiên bản này (:count chỗ). Những gì đã chuyển đổi được ghi trong nhật ký của lần chạy này (có thể tải xuống).',
+            'restore_updated' => 'Việc cập nhật sau khi khôi phục (giống php artisan exment:update) cũng đã xong. Không cần chạy lệnh nào.',
+            'restore_update_failed' => 'Việc cập nhật sau khi khôi phục (giống php artisan exment:update) đã thất bại. Hãy chạy php artisan exment:update --force trên máy chủ. Xem nhật ký của lần chạy này để biết chi tiết.',
             'edit_filename_confirm' => 'Sửa tên tệp',
             'edit_filename_text' => 'Vui lòng nhập tên tệp của bản sao lưu. *Không thể sử dụng một số ký tự.',
             'same_filename' => 'Đã có bản sao lưu với tên tệp này.',
