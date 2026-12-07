@@ -107,6 +107,12 @@ else
     mv "$tmp" /usr/local/bin/meilisearch
     /usr/local/bin/meilisearch --version
 fi
+# SELinux (RHEL, Rocky, Alma): mv keeps the label of the temporary file (user_tmp_t), which
+# systemd may not execute (203/EXEC); the label of /usr/local/bin again. Also for a binary put
+# there by an earlier run of this script.
+if command -v restorecon >/dev/null 2>&1; then
+    restorecon /usr/local/bin/meilisearch 2>/dev/null || true
+fi
 
 id meilisearch >/dev/null 2>&1 || useradd -r -s /usr/sbin/nologin -d /var/lib/meilisearch meilisearch
 mkdir -p /var/lib/meilisearch

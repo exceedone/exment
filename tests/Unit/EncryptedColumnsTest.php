@@ -120,6 +120,14 @@ class EncryptedColumnsTest extends UnitTestBase
 
     public function testTheFeatureIsOffByDefault(): void
     {
+        // "by default": no row of the feature saved (the database of the machine may have one;
+        // the transaction of the test puts it back)
+        $settings = \Exceedone\Exment\Services\Features::settings();
+        unset($settings[EncryptedColumns::FEATURE]);
+        \Exceedone\Exment\Model\System::features($settings);
+        \Exceedone\Exment\Model\System::clearCache();
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        \Exceedone\Exment\Services\Features::reset();
         $this->assertArrayHasKey(EncryptedColumns::FEATURE, Features::core());
         $this->assertFalse(Features::enabled(EncryptedColumns::FEATURE));
     }
