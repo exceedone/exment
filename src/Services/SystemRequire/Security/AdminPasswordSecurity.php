@@ -20,6 +20,12 @@ class AdminPasswordSecurity extends SecurityBase
     /** @var array<string>|null */
     protected $weak;
 
+    /**
+     * How long "weak or not" is kept for a hash of a password. A password changed has another
+     * hash, so it is checked again; the candidates are fixed (with the user code).
+     */
+    public const KEEP_SECONDS = 2592000;
+
     protected function key(): string
     {
         return 'admin_password';
@@ -50,18 +56,48 @@ class AdminPasswordSecurity extends SecurityBase
             $logins = LoginUser::query()->whereIn('base_user_id', $ids)->whereNotNull('password')->get();
             foreach ($logins as $login) {
                 $code = strval($login->base_user ? $login->base_user->getValue('user_code') : '');
-                $candidates = array_unique(array_filter(array_merge(static::WEAK, [$code, $code . $code])));
-                foreach ($candidates as $candidate) {
-                    if (Hash::check($candidate, strval($login->password))) {
-                        $result[] = $code !== '' ? $code : strval($login->id);
-                        break;
-                    }
+                if (static::isWeak(strval($login->password), $code)) {
+                    $result[] = $code !== '' ? $code : strval($login->id);
                 }
             }
         } catch (\Throwable $e) {
             \Log::warning('security check: admin_password: ' . $e->getMessage());
         }
         return $this->weak = array_values(array_unique($result));
+    }
+
+    /**
+     * Whether a hash of a password is of a weak password (WEAK, the user code, twice the user
+     * code). Each candidate takes a hash (bcrypt: about 0.1 s each), so the answer is kept for
+     * the hash: the key is a hash of it with the user code, the value only weak or not.
+     */
+    public static function isWeak(string $hash, string $code): bool
+    {
+        if ($hash === '') {
+            return false;
+        }
+        $key = 'exment_admin_password_weak:' . hash('sha256', $hash . "\0" . $code);
+        $check = function () use ($hash, $code): bool {
+            $candidates = array_unique(array_filter(array_merge(static::WEAK, [$code, $code . $code])));
+            foreach ($candidates as $candidate) {
+                if (Hash::check($candidate, $hash)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        try {
+            $kept = \Cache::get($key);
+            if ($kept === 'weak' || $kept === 'not') {
+                return $kept === 'weak';
+            }
+            $weak = $check();
+            \Cache::put($key, $weak ? 'weak' : 'not', static::KEEP_SECONDS);
+            return $weak;
+        } catch (\Throwable $e) {
+            // no cache: checked each time
+            return $check();
+        }
     }
 
     public function checkResult(): string

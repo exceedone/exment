@@ -828,6 +828,7 @@ return [
         'result_ng' => '请修复',
         'not_checked' => '无法检查（服务器无法访问本网站）',
         'no_app_url' => '无法检查（未设置 APP_URL：请在 .env 的 APP_URL 中写入网站地址；如服务器无法访问该地址（如在容器中），也请设置 EXMENT_SITE_PROBE_URL）',
+        'app_url_other' => '无法检查（APP_URL（:app_url）与本网站的地址（:host）不同：请在 .env 的 APP_URL 中写入网站地址；如服务器无法访问该地址（如在容器中），也请设置 EXMENT_SITE_PROBE_URL）',
         'missing' => '缺少：:items',
         'exposed' => '可从外部访问：:items',
         'fix' => '修复',
