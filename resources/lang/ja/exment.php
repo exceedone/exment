@@ -362,6 +362,7 @@ return [
             'mistake_mysql_mariadb' => 'お使いのデータベースは:databaseですが、:database_selectを選択しています。設定内容をご確認ください。',
             'not_require_php_version' => 'PHPはバージョン:min以上:max未満が必要です。ご利用のバージョンは:currentです。',
             'not_require_database_version_min' => ':databaseはバージョン:min以上が必要です。ご利用のバージョンは:currentです。',
+            'database_too_old_nothing_changed' => 'データベースを新しいバージョンに上げてから、もう一度実行してください。データベースとファイルは何も変えていません。',
             'not_require_database_version_min_maxlt' => ':databaseはバージョン:min以上:max_lt未満が必要です。ご利用のバージョンは:currentです。',
         ],
     ],

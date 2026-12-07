@@ -351,6 +351,7 @@ return [
             'mistake_mysql_mariadb' => 'Cơ sở dữ liệu đang dùng là :database, nhưng bạn đã chọn :database_select. Vui lòng kiểm tra cài đặt.',
             'not_require_php_version' => 'Cần PHP phiên bản từ :min trở lên và nhỏ hơn :max. Phiên bản đang dùng là :current.',
             'not_require_database_version_min' => ':database yêu cầu phiên bản :min trở lên. Phiên bản đang dùng là :current.',
+            'database_too_old_nothing_changed' => 'Hãy nâng cấp cơ sở dữ liệu rồi chạy lại lệnh. Cơ sở dữ liệu và các tệp không bị thay đổi gì.',
             'not_require_database_version_min_maxlt' => ':database yêu cầu phiên bản từ :min trở lên và nhỏ hơn :max_lt. Phiên bản đang dùng là :current.',
         ],
     ],

@@ -351,6 +351,7 @@ return [
             'mistake_mysql_mariadb' => '您使用的数据库是 :database，但选择了 :database_select。请检查设置。',
             'not_require_php_version' => 'PHP 版本需要在 :min 以上且低于 :max。您当前使用的版本是 :current。',
             'not_require_database_version_min' => ':database 需要 :min 或更高版本。当前使用的版本是 :current。',
+            'database_too_old_nothing_changed' => '请先升级数据库，然后再次执行。数据库和文件均未做任何更改。',
             'not_require_database_version_min_maxlt' => ':database 需要 :min 或更高且低于 :max_lt 的版本。当前使用的版本是 :current。',
         ],
     ],

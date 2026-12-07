@@ -815,7 +815,8 @@ class Define
      */
     public const PHP_VERSION = [
         '8.3.0',
-        '8.5.0',
+        // 7.4: PHP 8.5 too (the max is exclusive)
+        '8.6.0',
     ];
 
     public const CUSTOM_TABLE_ENDPOINTS = [

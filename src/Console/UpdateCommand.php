@@ -80,6 +80,13 @@ class UpdateCommand extends Command
      */
     public function handle()
     {
+        // a database older than this version needs: stopped before anything is changed
+        if (($tooOld = \Exceedone\Exment\Services\Installer\DatabaseRequirement::tooOld()) !== null) {
+            $this->error($tooOld);
+            $this->error(strval(exmtrans('install.error.database_too_old_nothing_changed')));
+            return 1;
+        }
+
         if (!$this->confirmMigrations()) {
             return 1;
         }
