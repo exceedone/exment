@@ -847,6 +847,7 @@ return [
         'result_ok' => 'OK',
         'result_ng' => 'Please fix',
         'not_checked' => 'Could not be checked (the server does not reach this site)',
+        'no_app_url' => 'Could not be checked (APP_URL is not set: put the address of the site in APP_URL of .env, and EXMENT_SITE_PROBE_URL too when the server does not reach that address, as in a container)',
         'missing' => 'Missing: :items',
         'exposed' => 'Can be opened from outside: :items',
         'fix' => 'Fix',

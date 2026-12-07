@@ -60,7 +60,8 @@ class TuningHardeningTest extends UnitTestBase
         config(['exment.site_probe_url' => '', 'app.url' => '']);
         $this->assertNull(Security\SiteProbe::base());
         $this->assertNull(Security\SiteProbe::get('admin/auth/login'));
-        $this->assertSame(exmtrans('security_check.not_checked'), (new Security\HeadersSecurity())->getResultText());
+        // no address of its own: said so (set APP_URL), nothing asked
+        $this->assertSame(exmtrans('security_check.no_app_url'), (new Security\HeadersSecurity())->getResultText());
         $this->assertSame(SystemRequireResult::WARNING, (new Security\ExposedPathSecurity())->checkResult());
 
         config(['app.url' => 'http://example.test/']);

@@ -315,6 +315,52 @@ class SecurityCheckTest extends UnitTestBase
         $this->assertFalse($exposed->isHigh());
     }
 
+    /**
+     * A site that does not reach itself waits once: the other paths and items do not ask again
+     * (it is remembered for a while), and a short time out.
+     */
+    public function testOneProbeThatFailsStopsTheOthers(): void
+    {
+        config(['app.url' => 'https://example.test']);
+        $asked = 0;
+        Http::fake(function () use (&$asked) {
+            $asked++;
+            throw new \Illuminate\Http\Client\ConnectionException('timed out');
+        });
+        $this->assertNull((new Security\ExposedPathSecurity())->exposed());
+        $this->assertNull((new Security\HeadersSecurity())->missing());
+        $this->assertSame(1, $asked, 'one request, not one for each path and item');
+        $this->assertLessThanOrEqual(3, Security\SiteProbe::TIMEOUT_SECONDS);
+        // a site that answers again: asked once it is cleared
+        Security\SiteProbe::clear();
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake(['https://example.test/*' => Http::response('', 404)]);
+        $this->assertSame([], (new Security\ExposedPathSecurity())->exposed());
+    }
+
+    /**
+     * Without APP_URL (empty, or not in .env so that Laravel says http://localhost) the site is not
+     * asked, and the items say so: set APP_URL.
+     */
+    public function testWithoutAppUrlTheSiteIsNotAsked(): void
+    {
+        config(['app.url' => '', 'exment.site_probe_url' => '']);
+        $asked = 0;
+        Http::fake(function () use (&$asked) {
+            $asked++;
+            return Http::response('', 200);
+        });
+        $this->assertTrue(Security\SiteProbe::noAddress());
+        $headers = new Security\HeadersSecurity();
+        $this->assertNull($headers->missing());
+        $this->assertSame(exmtrans('security_check.no_app_url'), $headers->getResultText());
+        $this->assertSame(exmtrans('security_check.no_app_url'), (new Security\ExposedPathSecurity())->getResultText());
+        $this->assertSame(0, $asked);
+        // EXMENT_SITE_PROBE_URL alone is an address
+        config(['exment.site_probe_url' => 'http://web']);
+        $this->assertFalse(Security\SiteProbe::noAddress());
+    }
+
     public function testStorageOpenToEveryone(): void
     {
         if (DIRECTORY_SEPARATOR === '\\') {

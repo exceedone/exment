@@ -827,6 +827,7 @@ return [
         'result_ok' => 'Correcto',
         'result_ng' => 'Corríjalo',
         'not_checked' => 'No se pudo comprobar (el servidor no puede acceder a este sitio)',
+        'no_app_url' => 'No se pudo comprobar (APP_URL no está definido: indique la dirección del sitio en APP_URL de .env, y también EXMENT_SITE_PROBE_URL si el servidor no llega a esa dirección, como en un contenedor)',
         'missing' => 'Faltan: :items',
         'exposed' => 'Accesibles desde el exterior: :items',
         'fix' => 'Corregir',

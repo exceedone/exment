@@ -72,7 +72,7 @@ class ExposedPathSecurity extends SecurityBase
     {
         $exposed = $this->exposed();
         if ($exposed === null) {
-            return exmtrans('security_check.not_checked');
+            return exmtrans(SiteProbe::noAddress() ? 'security_check.no_app_url' : 'security_check.not_checked');
         }
         return count($exposed) === 0 ? exmtrans('security_check.result_ok') : exmtrans('security_check.exposed', ['items' => implode(', ', $exposed)]);
     }
