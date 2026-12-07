@@ -125,7 +125,7 @@ class OAuthService implements LoginServiceInterface
                     ]),
                 ]);
 
-            $login_provider_caution = '<span class="red">' . exmtrans('login.message.oauth_provider_caution', [
+            $login_provider_caution = '<span class="red">' . exmtrans('login.message.login_provider_caution', [
                 'url' => getManualUrl('sso'),
             ]) . '</span>';
             $form->descriptionHtml($login_provider_caution)

@@ -991,6 +991,16 @@
             ]
         },
         {
+            "suuid": "7f21ea1f6adab23bfba8",
+            "form_view_name": "Form",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_invoice_schedule_detail",
+                    "form_block_view_name": "Invoice schedule lines"
+                }
+            ]
+        },
+        {
             "suuid": "63164e908190c60b7685",
             "form_view_name": "Form"
         }
@@ -1038,6 +1048,38 @@
         {
             "suuid": "5a1e5c0a7b3d4e2f9a06",
             "view_view_name": "Contracts ending soon (30 days)"
+        },
+        {
+            "suuid": "e9a0b39e8f88f764ba90",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "0253024d8e23c1096f0a",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "5d420564aad8119ce156",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "83601c662829da8b340c",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "8a44e0a38d3e4d22b4dc",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "e28911b6d7ed7c288f8e",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "ba9c2aa9bd76cf6de7aa",
+            "view_view_name": "List"
+        },
+        {
+            "suuid": "cc5fb5106731e86b90c5",
+            "view_view_name": "List"
         }
     ],
     "dashboards": [

@@ -25,7 +25,7 @@ class AreaMap
 
     /** The first parts of the path of the settings (admin). */
     public const ADMIN_PATHS = [
-        'access_reviews', 'account_inactivity', 'appearance', 'api_keys', 'api_rate_raises', 'api_setting',
+        'access_reviews', 'account_inactivity', 'appearance', 'api_keys', 'api_rate_raises', 'api_setting', 'automations',
         'backup', 'cell_style_preset', 'column', 'copy', 'country_filter',
         'data_archive', 'data_maintenance', 'document_issuer', 'document_layout',
         'feature', 'form', 'formpriority', 'formpublic', 'guests', 'insights',
@@ -33,7 +33,7 @@ class AreaMap
         'lookup_setting', 'mail_oauth_setting', 'mail_queue', 'maintenance',
         'meili-dictionary', 'meili-filter', 'meili_setting', 'notify', 'operation', 'plugin',
         'relation', 'role', 'role_group', 'safety_check_setting', 'scheduled_jobs',
-        'security_check', 'studio', 'sync', 'system', 'table', 'template', 'tuning', 'version_thinning', 'workflow',
+        'security_check', 'site_spec', 'studio', 'sync', 'system', 'table', 'template', 'tuning', 'version_thinning', 'workflow',
     ];
 
     /**
@@ -56,7 +56,7 @@ class AreaMap
 
     /** The first parts of the path of the screens used every day (site). */
     public const SITE_PATHS = [
-        '', 'dashboard', 'dashboardbox', 'data', 'file_server', 'notify_navbar', 'plugins',
+        '', 'asset_board', 'contracts', 'dashboard', 'expense_board', 'general_board', 'hr_board', 'sales_board', 'dashboardbox', 'data', 'file_server', 'notify_navbar', 'plugins',
         'safety', 'safety_check', 'search', 'trash', 'view', 'workflow_task',
     ];
 

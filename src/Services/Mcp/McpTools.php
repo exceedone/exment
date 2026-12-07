@@ -60,7 +60,7 @@ class McpTools
             'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => static::maxRows(), 'description' => 'How many (at most ' . static::maxRows() . ').'],
             'offset' => ['type' => 'integer', 'minimum' => 0, 'description' => 'How many to skip: the next_offset of the answer before.'],
         ];
-        return [
+        $tools = [
             [
                 'name' => 'list_tables',
                 'description' => 'The tables of Exment the user can see: name, label and description.',
@@ -126,6 +126,102 @@ class McpTools
                 'description' => 'One role group: its permissions, users and organizations (the users and organizations are paged with limit and offset).' . $members . $untrusted,
                 'inputSchema' => ['type' => 'object', 'properties' => ['role_group_id' => ['type' => 'integer', 'description' => 'The id of the role group.']] + $paging, 'required' => ['role_group_id']],
                 'annotations' => $readOnly,
+            ],
+        ];
+        // making a table (ISS02962): only while the feature is on
+        if (\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MCP_BUILD)) {
+            $tools = array_merge($tools, static::buildDefinitions());
+        }
+        return $tools;
+    }
+
+    /**
+     * The tools that make a table: the plan first (nothing made), then the table as planned.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected static function buildDefinitions(): array
+    {
+        $request = [
+            'table' => ['type' => 'string', 'description' => 'The name of the new table: 2 to 40 letters a-z, digits and "_", beginning with a letter.'],
+            'label' => ['type' => 'string', 'description' => 'The label of the table shown to people.'],
+            'description' => ['type' => 'string', 'description' => 'What the table is for (optional).'],
+            'columns' => ['type' => 'array', 'maxItems' => TableBuilder::MAX_COLUMNS, 'items' => ['type' => 'object', 'properties' => [
+                'name' => ['type' => 'string', 'description' => 'The name of the column: letters a-z, digits and "_", beginning with a letter.'],
+                'label' => ['type' => 'string', 'description' => 'The label shown to people.'],
+                'type' => ['type' => 'string', 'enum' => TableBuilder::TYPES],
+                'required' => ['type' => 'boolean'],
+                'choices' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The choices of a select column.'],
+            ], 'required' => ['name', 'type']]],
+        ];
+        $required = ['table', 'label', 'columns'];
+        $menu = [
+            'table' => ['type' => 'string', 'description' => 'The table name (as list_tables gives).'],
+            'folder' => ['type' => 'string', 'description' => 'The name of a folder of the menu to put it in (plan_menu says which there are); none for the top.'],
+        ];
+        $view = [
+            'table' => ['type' => 'string', 'description' => 'The table name (as list_tables gives).'],
+            'name' => ['type' => 'string', 'description' => 'The name of the new view: 1 to 40 characters, not the name of a view of the table.'],
+            'columns' => ['type' => 'array', 'maxItems' => ViewBuilder::MAX_COLUMNS, 'items' => ['type' => 'string'], 'description' => 'The names of the columns shown, in order (get_table gives them).'],
+            'filters' => ['type' => 'array', 'maxItems' => ViewBuilder::MAX_FILTERS, 'description' => 'The rows shown: all the filters at once. eq, ne, like, not_like for text; eq, ne, gt, lt, gte, lte for numbers; in, not_in (a list of choices) for select columns; on, on_or_after, on_or_before (YYYY-MM-DD), today, this_month, this_year for dates; eq (1 or 0) for yes / no; empty, not_empty (no value) for most.', 'items' => ['type' => 'object', 'properties' => [
+                'column' => ['type' => 'string'],
+                'condition' => ['type' => 'string', 'enum' => array_keys(ViewBuilder::CONDITIONS)],
+                'value' => ['description' => 'A text, a number, a date or a list of choices, as the condition needs.'],
+            ], 'required' => ['column', 'condition']]],
+            'sorts' => ['type' => 'array', 'maxItems' => ViewBuilder::MAX_SORTS, 'items' => ['type' => 'object', 'properties' => [
+                'column' => ['type' => 'string'],
+                'direction' => ['type' => 'string', 'enum' => ['asc', 'desc']],
+            ], 'required' => ['column']]],
+        ];
+        $who = ' For the system administrators, with a key or token of the scope "' . ApiScope::TABLE_WRITE . '".';
+        return [
+            [
+                'name' => 'plan_table',
+                'description' => 'What create_table would make: a new table and its columns, checked. Nothing is made. Show the plan to the person and ask before create_table; give create_table the same request and the confirmation of this answer.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $request, 'required' => $required],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'create_table',
+                'description' => 'Make the new table of a plan, after the person said yes to it: the same request as plan_table, and its confirmation. A table that is there is never changed.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $request + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_table gave for this request.']], 'required' => array_merge($required, ['confirmation'])],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'plan_columns',
+                'description' => 'What add_columns would add: new columns of a table that is there (a table made by people, not a table of the system), checked. Nothing is added. Show the plan to the person and ask before add_columns; give add_columns the same request and the confirmation of this answer.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => ['table' => $request['table'], 'columns' => $request['columns']], 'required' => ['table', 'columns']],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'add_columns',
+                'description' => 'Add the new columns of a plan to its table, after the person said yes to it: the same request as plan_columns, and its confirmation. Each column is added to the default form and the default view. A column that is there is never changed, and nothing is removed.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => ['table' => $request['table'], 'columns' => $request['columns'], 'confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_columns gave for this request.']], 'required' => ['table', 'columns', 'confirmation']],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'plan_view',
+                'description' => 'What create_view would make: a new list view for everyone of a table made by people (its columns, filters and sort), checked. Nothing is made. Show the plan to the person and ask before create_view; give create_view the same request and the confirmation of this answer.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $view, 'required' => ['table', 'name', 'columns']],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'create_view',
+                'description' => 'Make the new view of a plan, after the person said yes to it: the same request as plan_view, and its confirmation. A view that is there is never changed, and nothing is removed.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $view + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_view gave for this request.']], 'required' => ['table', 'name', 'columns', 'confirmation']],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'plan_menu',
+                'description' => 'What add_menu would add: the item of a table made by people in the menu, at the top or in a folder of the menu that is there, checked. Nothing is added. Show the plan to the person and ask before add_menu; give add_menu the same request and the confirmation of this answer.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $menu, 'required' => ['table']],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'add_menu',
+                'description' => 'Add the item of a plan to the menu, after the person said yes to it: the same request as plan_menu, and its confirmation. A table in the menu already is refused; nothing that is there is moved or removed.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $menu + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_menu gave for this request.']], 'required' => ['table', 'confirmation']],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
             ],
         ];
     }
@@ -201,6 +297,57 @@ class McpTools
                     $organizations = $this->page($found['organization'], $args, 'organization');
                     unset($found['user'], $found['organization']);
                     return $this->answer($found + ['user' => $users, 'organization' => $organizations]);
+                case 'plan_table':
+                    $this->needBuild();
+                    $plan = TableBuilder::plan($args);
+                    return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user)]);
+                case 'create_table':
+                    $this->needBuild();
+                    $plan = TableBuilder::plan($args);
+                    if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user), strval($args['confirmation'] ?? ''))) {
+                        throw new ToolError('The confirmation is not the one of this request: call plan_table with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    $table = TableBuilder::create($plan, $this->user);
+                    return $this->answer(['made' => ['table' => $table->table_name, 'label' => $table->table_view_name, 'url' => admin_urls('data', $table->table_name)]]);
+                case 'plan_columns':
+                    $this->needBuild();
+                    $plan = TableBuilder::planColumns($this->table($args), $args);
+                    return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user, 'add_columns')]);
+                case 'add_columns':
+                    $this->needBuild();
+                    $table = $this->table($args);
+                    $plan = TableBuilder::planColumns($table, $args);
+                    if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_columns'), strval($args['confirmation'] ?? ''))) {
+                        throw new ToolError('The confirmation is not the one of this request: call plan_columns with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    $added = TableBuilder::addColumns($table, $plan, $this->user);
+                    return $this->answer(['added' => ['table' => $table->table_name, 'columns' => $added, 'url' => admin_urls('column', $table->table_name)]]);
+                case 'plan_menu':
+                    $this->needBuild();
+                    $plan = MenuBuilder::plan($this->table($args), $args);
+                    return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user, 'add_menu')]);
+                case 'add_menu':
+                    $this->needBuild();
+                    $table = $this->table($args);
+                    $plan = MenuBuilder::plan($table, $args);
+                    if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_menu'), strval($args['confirmation'] ?? ''))) {
+                        throw new ToolError('The confirmation is not the one of this request: call plan_menu with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    MenuBuilder::add($table, $plan, $this->user);
+                    return $this->answer(['added' => ['table' => $table->table_name, 'folder' => $plan['folder'], 'url' => admin_urls('data', $table->table_name)]]);
+                case 'plan_view':
+                    $this->needBuild();
+                    $plan = ViewBuilder::plan($this->table($args), $args);
+                    return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user, 'create_view')]);
+                case 'create_view':
+                    $this->needBuild();
+                    $table = $this->table($args);
+                    $plan = ViewBuilder::plan($table, $args);
+                    if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'create_view'), strval($args['confirmation'] ?? ''))) {
+                        throw new ToolError('The confirmation is not the one of this request: call plan_view with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    $view = ViewBuilder::create($table, $plan, $this->user);
+                    return $this->answer(['made' => ['table' => $table->table_name, 'view' => $view->view_view_name, 'url' => admin_urls('data', $table->table_name) . '?view=' . $view->suuid]]);
             }
         } catch (ToolError $e) {
             return ['content' => [['type' => 'text', 'text' => $e->getMessage()]], 'isError' => true];
@@ -271,6 +418,20 @@ class McpTools
             'offset' => $offset,
             'next_offset' => $offset + $limit < $total ? $offset + $limit : null,
         ];
+    }
+
+    /**
+     * Making a table: the feature, a system administrator, and the scope table_write.
+     */
+    protected function needBuild(): void
+    {
+        if (!\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MCP_BUILD)) {
+            throw new ToolError('Making tables from MCP is not used on this site.');
+        }
+        if (!$this->user->isAdministrator()) {
+            throw new ToolError('Only a system administrator makes tables.');
+        }
+        $this->needScope(ApiScope::TABLE_WRITE);
     }
 
     protected function needScope(string $scope): void

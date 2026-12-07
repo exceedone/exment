@@ -67,16 +67,42 @@ trait InitializeFormTrait
             } else {
                 $ceiling = \Exceedone\Exment\Services\ApiRateRaises::ceiling();
                 $form->number('api_max_rate_limit', exmtrans("system.api_max_rate_limit"))
-                    ->min(1)
+                    ->min(0)
                     ->max($ceiling ?? 100000)
                     ->attribute(['placeholder' => strval(\Exceedone\Exment\Services\ApiRateRaises::DEFAULT_RATE_LIMIT)])
                     ->help(exmtrans("system.help.api_max_rate_limit", getManualUrl('additional_429_too_many')));
             }
+            // the writes of each user (ISS00441), never over the ceiling of a SaaS
+            $form->number('api_write_rate_limit', exmtrans("system.api_write_rate_limit"))
+                ->min(0)
+                ->max(\Exceedone\Exment\Services\ApiRateRaises::ceiling() ?? 100000)
+                ->help(exmtrans('system.help.api_write_rate_limit', ['refused' => \Exceedone\Exment\Services\ApiRateRaises::refusedToday('write')]));
+            // the whole site together (ISS00441), never over the ceiling of a SaaS
+            $siteCeiling = \Exceedone\Exment\Services\ApiRateRaises::siteCeiling();
+            $form->number('api_site_rate_limit', exmtrans("system.api_site_rate_limit"))
+                ->min(0)
+                ->max($siteCeiling ?? 1000000)
+                ->attribute(['placeholder' => is_null($siteCeiling) ? '' : strval($siteCeiling)])
+                ->help(exmtrans('system.help.api_site_rate_limit') . ' '
+                    . (is_null($siteCeiling) ? '' : exmtrans('system.help.api_site_rate_limit_ceiling', ['ceiling' => $siteCeiling]) . ' ')
+                    . exmtrans('system.help.api_refused_today', [
+                        'user' => \Exceedone\Exment\Services\ApiRateRaises::refusedToday('user'),
+                        'site' => \Exceedone\Exment\Services\ApiRateRaises::refusedToday('site'),
+                    ]));
         }
 
         $form->switchbool('outside_api', exmtrans("system.outside_api"))
             ->default(!config('exment.outside_api') ? 1 : 0)
             ->help(exmtrans("system.help.outside_api"));
+
+        // a new version told only some days after its release (not on the install screen, ISS02936)
+        if (!$isInitialize) {
+            $form->number('update_notice_days', exmtrans("system.update_notice_days"))
+                ->min(0)
+                ->max(\Exceedone\Exment\Exment::UPDATE_NOTICE_DAYS_MAX)
+                ->default(0)
+                ->help(exmtrans("system.help.update_notice_days"));
+        }
 
         $form->switchbool('permission_available', exmtrans("system.permission_available"))
             ->help(exmtrans("system.help.permission_available"));
@@ -351,11 +377,48 @@ trait InitializeFormTrait
                 array_forget($inputs, 'api_max_rate_limit');
             } else {
                 $rateLimit = trim(strval($inputs['api_max_rate_limit']));
+                // 0 (the number field shows 0 when nothing is set): the default, as empty
+                if ($rateLimit === '0') {
+                    $rateLimit = '';
+                }
                 $max = \Exceedone\Exment\Services\ApiRateRaises::ceiling() ?? 100000;
                 if ($rateLimit !== '' && (!ctype_digit($rateLimit) || intval($rateLimit) < 1 || intval($rateLimit) > $max)) {
                     return back()->withInput(get_flash_input())->withErrors(['api_max_rate_limit' => exmtrans('system.api_max_rate_limit_invalid', $max)]);
                 }
                 $inputs['api_max_rate_limit'] = $rateLimit === '' ? null : intval($rateLimit);
+            }
+        }
+        // the limit of the writes of each user (ISS00441): empty = none, never over the ceiling of a SaaS
+        if (array_key_exists('api_write_rate_limit', $inputs)) {
+            if ($initialize || !\Exceedone\Exment\Services\ApiRateRaises::settingEnabled() || !$request->has('api_write_rate_limit')) {
+                array_forget($inputs, 'api_write_rate_limit');
+            } else {
+                $writeLimit = trim(strval($inputs['api_write_rate_limit']));
+                if ($writeLimit === '0') {
+                    $writeLimit = '';
+                }
+                $max = \Exceedone\Exment\Services\ApiRateRaises::ceiling() ?? 100000;
+                if ($writeLimit !== '' && (!ctype_digit($writeLimit) || intval($writeLimit) < 1 || intval($writeLimit) > $max)) {
+                    return back()->withInput(get_flash_input())->withErrors(['api_write_rate_limit' => exmtrans('system.api_max_rate_limit_invalid', $max)]);
+                }
+                $inputs['api_write_rate_limit'] = $writeLimit === '' ? null : intval($writeLimit);
+            }
+        }
+        // the limit of the whole site (ISS00441): the same, never over the ceiling of a SaaS; empty = none
+        // (a SaaS: its ceiling)
+        if (array_key_exists('api_site_rate_limit', $inputs)) {
+            if ($initialize || !\Exceedone\Exment\Services\ApiRateRaises::settingEnabled() || !$request->has('api_site_rate_limit')) {
+                array_forget($inputs, 'api_site_rate_limit');
+            } else {
+                $siteLimit = trim(strval($inputs['api_site_rate_limit']));
+                if ($siteLimit === '0') {
+                    $siteLimit = '';
+                }
+                $max = \Exceedone\Exment\Services\ApiRateRaises::siteCeiling() ?? 1000000;
+                if ($siteLimit !== '' && (!ctype_digit($siteLimit) || intval($siteLimit) < 1 || intval($siteLimit) > $max)) {
+                    return back()->withInput(get_flash_input())->withErrors(['api_site_rate_limit' => exmtrans('system.api_max_rate_limit_invalid', $max)]);
+                }
+                $inputs['api_site_rate_limit'] = $siteLimit === '' ? null : intval($siteLimit);
             }
         }
         // Screen design: save only one of the known designs. The installer

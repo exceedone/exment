@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Unit;
 
+use Exceedone\Exment\Database\Eloquent\ExtendedBuilder;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\RoleGroup;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -212,6 +213,63 @@ class ExtendedBuilderPaginateTest extends UnitTestBase
         $driver = \DB::connection()->getDriverName();
         if (!in_array($driver, ['mysql', 'mariadb'], true)) {
             $this->markTestSkipped('FIND_IN_SET is available only on MySQL / MariaDB.');
+        }
+    }
+
+    /**
+     * The count of a table slow to count is kept for the same query: the next page does not count
+     * again, a row added (another last id) is counted. A table quick to count is counted each time.
+     */
+    public function testTheCountOfATableSlowToCountIsKept(): void
+    {
+        $counts = function (callable $run): int {
+            $n = 0;
+            \DB::listen(function ($query) use (&$n) {
+                if (preg_match('/select count\(\*\) as aggregate from [`"\[]?role_groups/i', $query->sql)) {
+                    $n++;
+                }
+            });
+            try {
+                $run();
+            } finally {
+                app('events')->forget(\Illuminate\Database\Events\QueryExecuted::class);
+            }
+            return $n;
+        };
+        $page = function () {
+            return RoleGroup::where('role_group_name', 'like', $this->prefix . '%')->orderBy('role_group_order')->paginate(2);
+        };
+        $before = ExtendedBuilder::$slowCountMs;
+        \Cache::flush();
+        try {
+            // quick to count: counted each time
+            ExtendedBuilder::$slowCountMs = 100000;
+            $this->assertSame(1, $counts($page));
+            $this->assertSame(1, $counts($page));
+
+            // slow to count (any count is slow here): kept
+            ExtendedBuilder::$slowCountMs = 0;
+            $this->assertSame(1, $counts($page));
+            $total = null;
+            $this->assertSame(0, $counts(function () use ($page, &$total) {
+                $total = $page()->total();
+            }), 'the count kept');
+            $this->assertSame(3, $total);
+
+            // another query (another filter): its own count
+            $this->assertSame(1, $counts(function () {
+                RoleGroup::where('role_group_name', 'like', $this->prefix . '1%')->paginate(2);
+            }));
+
+            // a row added: counted again
+            RoleGroup::create(['role_group_name' => $this->prefix . '4', 'role_group_view_name' => $this->prefix . '4', 'role_group_order' => 4]);
+            $this->assertSame(1, $counts(function () use ($page, &$total) {
+                $total = $page()->total();
+            }));
+            $this->assertSame(4, $total);
+        } finally {
+            ExtendedBuilder::$slowCountMs = $before;
+            \Cache::flush();
         }
     }
 }

@@ -38,6 +38,10 @@ class ThrottleRequests extends BaseThrottleRequests
      */
     protected function handleRequestUsingNamedLimiter($request, Closure $next, $limiterName, Closure $limiter)
     {
+        if ($limiterName === 'api') {
+            // the calls of the site, counted by the hour for the page of the raises (ISS00441)
+            \Exceedone\Exment\Services\ApiRateRaises::countCall();
+        }
         if ($limiterName === 'api' && ApiCost::mode() !== ApiCost::MODE_OFF) {
             $request->attributes->set(static::COST_ATTRIBUTE, ApiCost::ofRequest($request));
         }

@@ -16,6 +16,12 @@
         @if ($f['description'] !== '')<p class="exm-feature-help exm-feature-desc" data-feature-desc title="{{ $f['description'] }}">{{ $f['description'] }}</p>@endif
         @if (!empty($f['note']))<p class="exm-feature-help">{{ $f['note'] }}</p>@endif
         @if (!empty($f['requires']))<p class="exm-feature-help">{{ exmtrans('feature.requires', ['name' => $f['requires']]) }}</p>@endif
+        {{-- a pack: inside the form of the page, so the buttons post to their own address --}}
+        @if (!empty($f['pack_update']) || !empty($f['pack_undo']))<p>
+            @if (!empty($f['pack_update']))<button type="submit" class="btn btn-xs btn-primary" formaction="{{ admin_url('feature/pack/' . $key . '/update') }}" formmethod="post" formnovalidate onclick="return confirm(this.dataset.confirm);" data-confirm="{{ exmtrans('feature.pack_update_confirm', ['name' => $f['label']]) }}" data-feature-pack-update><i class="fa fa-refresh" aria-hidden="true"></i> {{ exmtrans('feature.pack_update') }}</button>@endif
+            @if (!empty($f['pack_undo']))<button type="submit" class="btn btn-xs btn-default" formaction="{{ admin_url('feature/pack/' . $key . '/undo') }}" formmethod="post" formnovalidate onclick="return confirm(this.dataset.confirm);" data-confirm="{{ exmtrans('feature.pack_undo_confirm', ['name' => $f['label']]) }}" data-feature-pack-undo><i class="fa fa-undo" aria-hidden="true"></i> {{ exmtrans('feature.pack_undo') }}</button>@endif
+        </p>@endif
+        @if (!empty($f['mcp_undo']))<p><button type="submit" class="btn btn-xs btn-default" formaction="{{ admin_url('feature/mcp/undo') }}" formmethod="post" formnovalidate onclick="return confirm(this.dataset.confirm);" data-confirm="{{ exmtrans('feature.mcp_undo_confirm') }}" data-feature-mcp-undo><i class="fa fa-undo" aria-hidden="true"></i> {{ exmtrans('feature.mcp_undo') }}</button></p>@endif
         @if (!empty($f['action']))<p><a class="btn btn-xs btn-primary" href="{{ $f['action']['url'] }}" data-feature-action>{{ $f['action']['label'] }}</a></p>@endif
         <input type="hidden" name="features[{{ $key }}][present]" value="1">
     </td>
@@ -26,6 +32,17 @@
             {{-- not in a label: a label around bootstrap-switch takes the click of its knob --}}
             <input type="checkbox" id="exm-feature-use-{{ md5($key) }}" name="features[{{ $key }}][enabled]" value="1" data-feature-stop="{{ $f['label'] }}" data-feature-switch aria-label="{{ exmtrans('feature.use') }}" @checked($s['enabled'])>
             <label for="exm-feature-use-{{ md5($key) }}" style="font-weight:normal" data-feature-use-text>{{ exmtrans('feature.use') }}</label>
+            @if (!empty($f['ai']))
+                {{-- a feature of AI: the AI data policy, agreed to the first time it is turned on (ISS00136) --}}
+                <p class="exm-feature-help" data-feature-ai>
+                    <a href="{{ $f['ai_policy_url'] }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-shield" aria-hidden="true"></i> {{ exmtrans('feature.ai_policy') }}</a>
+                    @if (!empty($f['ai_consent']))
+                        <br>{{ exmtrans('feature.ai_consented', ['at' => $f['ai_consent']['at']]) }}
+                    @else
+                        <br><label style="font-weight:normal"><input type="checkbox" name="features[{{ $key }}][ai_consent]" value="1" data-feature-ai-consent> {{ exmtrans('feature.ai_consent') }}</label>
+                    @endif
+                </p>
+            @endif
             @if ($f['reason'] === 'requires')<p class="exm-feature-help">{{ exmtrans('feature.state_requires') }}</p>@endif
             @if ($muted)<p class="exm-feature-help">{{ exmtrans('feature.state_plugin_off') }}</p>@endif
         @endif

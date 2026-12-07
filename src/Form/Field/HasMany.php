@@ -19,6 +19,8 @@ class HasMany extends AdminHasMany
      */
     protected $rowCopy = false;
 
+    use MaxRowsTrait;
+
     /**
      * Show a button on every row that adds a copy of it (#1595).
      *
@@ -252,6 +254,9 @@ $("button[type='submit']").click(function(){
 });
 
 EOT;
+        // at most N rows (a relation of one child per parent)
+        $column = is_array($this->column) ? '' : strval($this->column);
+        $script .= $this->maxRowsScript('#has-many-' . $column, '.has-many-' . $column . '-forms > .fields-group');
 
         Admin::script($script);
 

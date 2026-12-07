@@ -24,6 +24,7 @@ class PackNotifiesTest extends UnitTestBase
             'sales' => ['sales_pack', 1],
             'asset' => ['asset_pack', 2],
             'hr' => ['hr_pack', 1],
+            'contract' => ['contract_pack', 3],
         ];
     }
 

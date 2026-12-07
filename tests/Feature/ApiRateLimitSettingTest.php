@@ -79,6 +79,16 @@ class ApiRateLimitSettingTest extends FeatureTestBase
         System::clearCache();
         $this->assertSame(300, intval(System::api_max_rate_limit()));
 
+        // 0 (what the number field shows when nothing is set): the default, not refused
+        config(['exment.api_max_rate_limit_ceiling' => null]);
+        $this->post(admin_url('system'), $this->basicSystemInput(['api_max_rate_limit' => '0']))
+            ->assertRedirect(admin_url('system'))->assertSessionHasNoErrors();
+        System::clearCache();
+        $this->assertNull(System::api_max_rate_limit());
+        $this->assertSame(60, ApiRateRaises::base());
+        System::api_max_rate_limit(300);
+        System::clearCache();
+
         // empty: back to the default
         config(['exment.api_max_rate_limit_ceiling' => null]);
         $this->post(admin_url('system'), $this->basicSystemInput(['api_max_rate_limit' => '']))

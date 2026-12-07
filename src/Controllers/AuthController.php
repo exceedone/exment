@@ -37,8 +37,8 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
 
     public function __construct()
     {
-        $this->maxAttempts = config("exment.max_attempts", 5);
-        $this->decayMinutes = config("exment.decay_minutes", 60);
+        $this->maxAttempts = \Exceedone\Exment\Services\Login\LoginThrottle::maxAttempts();
+        $this->decayMinutes = \Exceedone\Exment\Services\Login\LoginThrottle::decayMinutes();
 
         $this->throttle = config("exment.throttle", true);
     }
@@ -291,7 +291,7 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
     protected function settingForm()
     {
         $login_user = LoginUser::class;
-        return $login_user::form(function (Form $form) {
+        $form = $login_user::form(function (Form $form) {
             // $form->display('base_user.value.user_code', exmtrans('user.user_code'));
             // $form->display('base_user.value.email', exmtrans('user.email'));
 
@@ -437,6 +437,13 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
                 return redirect(admin_url('auth/setting'));
             });
         });
+
+        // a full page load after the save: pjax changes only the content, and the menu and
+        // the header would stay in the language before (the language of the user is saved here)
+        $form->disablePjax();
+        $form->removeAttribute('pjax-container');
+
+        return $form;
     }
 
     /**

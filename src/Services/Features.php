@@ -51,6 +51,8 @@ class Features
     public const TUNING = 'tuning';
     public const API_KEYS = 'api_keys';
     public const MCP = 'mcp';
+    /** Making tables from MCP (ISS02962): plan_table, create_table. */
+    public const MCP_BUILD = 'mcp_build';
     public const SAFETY_CHECK = 'safety_check';
     public const DATA_MAINTENANCE = 'data_maintenance';
     public const TEAMS_NOTIFY = 'teams_notify';
@@ -59,6 +61,15 @@ class Features
     public const CHATWORK_NOTIFY = 'chatwork_notify';
     public const MAIL_OAUTH = 'mail_oauth';
     public const SALES = 'sales';
+    /** The general affairs pack: rooms and equipment with their bookings, the filings and renewals. */
+    public const GENERAL_AFFAIRS = 'general_affairs';
+    /** The design document of the site (Services\SiteSpec, ISS02953). */
+    public const SITE_SPEC = 'site_spec';
+    /** The packs that were templates only (ISS03035): installed and brought up to date in Feature management. */
+    public const ASSET = 'asset';
+    public const HR = 'hr';
+    public const REQUEST = 'request';
+    public const CONTRACT = 'contract';
     /** The site design: the settings and the screens of every day apart, themes (ISS03011). */
     public const SITE_THEME = 'site_theme';
 
@@ -182,11 +193,31 @@ class Features
         ]);
         // the MCP server (api/mcp, ISS00439): off until an administrator turns it on and
         // chooses the role groups whose users may use it from an AI
+        // the column types of the plugins (ISS02874): new columns of them only while it is on
+        $core[\Exceedone\Exment\Services\Plugin\PluginColumnTypes::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.plugin_column_types',
+            'description' => 'exment::exment.feature.features.plugin_column_types_help',
+            'manual' => 'plugin',
+            'who' => false,
+        ]);
         $core[static::MCP] = static::definition([
             'label' => 'exment::exment.feature.features.mcp',
             'category' => static::CATEGORY_AI,
             'description' => 'exment::exment.feature.features.mcp_help',
             'api' => ['mcp'],
+            // an AI (a client of MCP) reads and writes the data
+            'ai' => true,
+        ]);
+        // making tables from MCP (ISS02962): the plan first, then the table as planned; for the
+        // system administrators with a key of the scope table_write; off until it is turned on
+        $core[static::MCP_BUILD] = static::definition([
+            'label' => 'exment::exment.feature.features.mcp_build',
+            'category' => static::CATEGORY_AI,
+            'description' => 'exment::exment.feature.features.mcp_build_help',
+            'requires' => static::MCP,
+            'manual' => 'mcp',
+            'who' => false,
+            'ai' => true,
         ]);
         // the safety check: its page, the answer page (SafetyCheckAnswerController),
         // the automatic sending (exment:safetywatch) and its LINE answers. Every
@@ -272,6 +303,54 @@ class Features
         ]);
         // the favorites and the search of the left menu (Services\MenuFavorites, ISS00357): off
         // until it is turned on; for every user, or the role groups chosen
+        // the page of the contracts (Services\ContractApp): the contract pack of 7.4 made an application;
+        // off until it is turned on; the people see the contracts they may read
+        // the page of the sales outlook (Services\SalesApp): the sales pack made an application; off
+        // until it is turned on; the people see what they may read of its tables
+        // the page of the assets (Services\AssetApp): the asset pack made an application; off until
+        // it is turned on; the people see what they may read of its tables
+        // the page of the people (Services\HrApp): the HR pack made an application; off until it is
+        // turned on; personal data: the people see what they may read of its tables
+        // the page of the expenses (Services\ExpenseApp): the expenses of the request pack made an
+        // application; off until it is turned on; an applicant sees their own claims
+        // the page of general affairs (Services\GeneralApp): the general affairs pack made an
+        // application; off until it is turned on; the staff see the bookings, not the filings
+        $core[GeneralApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.general_app',
+            'description' => 'exment::exment.feature.features.general_app_help',
+            'endpoints' => ['general_board'],
+            'manual' => 'general_app',
+        ]);
+        $core[ExpenseApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.expense_app',
+            'description' => 'exment::exment.feature.features.expense_app_help',
+            'endpoints' => ['expense_board'],
+            'manual' => 'expense_app',
+        ]);
+        $core[HrApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.hr_app',
+            'description' => 'exment::exment.feature.features.hr_app_help',
+            'endpoints' => ['hr_board'],
+            'manual' => 'hr_app',
+        ]);
+        $core[AssetApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.asset_app',
+            'description' => 'exment::exment.feature.features.asset_app_help',
+            'endpoints' => ['asset_board'],
+            'manual' => 'asset_app',
+        ]);
+        $core[SalesApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.sales_app',
+            'description' => 'exment::exment.feature.features.sales_app_help',
+            'endpoints' => ['sales_board'],
+            'manual' => 'sales_app',
+        ]);
+        $core[ContractApp::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.contract_app',
+            'description' => 'exment::exment.feature.features.contract_app_help',
+            'endpoints' => ['contracts'],
+            'manual' => 'contract_app',
+        ]);
         $core[MenuFavorites::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.menu_favorites',
             'description' => 'exment::exment.feature.features.menu_favorites_help',
@@ -415,6 +494,45 @@ class Features
             'pack' => 'sales_pack',
             'who' => false,
         ]);
+        // general affairs: a feature that installs a set of tables (Services\FeaturePacks), as sales.
+        // Off until it is turned on; turning it on adds the tables, views, menu, notify and role
+        // groups of templates/general_pack. Who may use them is the role groups "General affairs"
+        // and "Staff" (the permissions of the tables), not this page.
+        // the packs that were templates only (ISS03035): a row each, as sales. Off until it is turned
+        // on; a site that read the template before sees in Feature management that its pack lacks
+        // tables or columns of the version of now (FeaturePacks::outdated), and turning the row on
+        // adds only what is missing (what the site changed is kept)
+        foreach ([static::ASSET => 'asset_pack', static::HR => 'hr_pack', static::REQUEST => 'request_pack', static::CONTRACT => 'contract_pack'] as $packKey => $pack) {
+            $core[$packKey] = static::definition([
+                'label' => 'exment::exment.feature.features.' . $packKey,
+                'description' => 'exment::exment.feature.features.' . $packKey . '_help',
+                'pack' => $pack,
+                'who' => false,
+            ]);
+        }
+        // the design document of the site (Services\SiteSpec, ISS02953): the system administrators
+        // download what the site is made of (Markdown, Excel); off until it is turned on
+        // the record templates (Services\RecordTemplates, ISS02898): a table names a view of its
+        // templates, and the page to make a row lists them; off until it is turned on
+        $core[RecordTemplates::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.record_templates',
+            'description' => 'exment::exment.feature.features.record_templates_help',
+            'manual' => 'record_templates',
+        ]);
+        $core[static::SITE_SPEC] = static::definition([
+            'label' => 'exment::exment.feature.features.site_spec',
+            'description' => 'exment::exment.feature.features.site_spec_help',
+            'endpoints' => ['site_spec'],
+            'manual' => 'site_spec',
+            'who' => false,
+            'action' => ['label' => 'exment::exment.site_spec.open', 'url' => admin_url('site_spec')],
+        ]);
+        $core[static::GENERAL_AFFAIRS] = static::definition([
+            'label' => 'exment::exment.feature.features.general_affairs',
+            'description' => 'exment::exment.feature.features.general_affairs_help',
+            'pack' => 'general_pack',
+            'who' => false,
+        ]);
         // the invoices made every month from the schedules of the sales pack (ISS02990, S6): off
         // until it is turned on (the schedules can be written, nothing is made)
         $core[Sales\InvoiceSchedules::FEATURE] = static::definition([
@@ -478,6 +596,16 @@ class Features
             // it was there before Feature management: on until it is turned off
             'default' => true,
         ]);
+        // the performance advice (ISS03041): the usage of the pages counted, and what would make
+        // the site faster with how much it is used. Off at first; it needs the tuning page
+        $core[\Exceedone\Exment\Services\Tuning\UsageMeter::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.tuning_advice',
+            'description' => 'exment::exment.feature.features.tuning_advice_help',
+            'endpoints' => ['tuning/advice'],
+            'manual' => 'tuning',
+            'who' => false,
+            'requires' => static::TUNING,
+        ]);
         // the site design (ISS03011 stage 1): the left menu split into the settings (admin) and
         // the screens of every day (site). Off at first: the menu stays one as before
         $core[static::SITE_THEME] = static::definition([
@@ -514,6 +642,15 @@ class Features
             'description' => 'exment::exment.feature.features.mail_queue_help',
             'endpoints' => ['mail_queue'],
             'menu' => 'mail_queue',
+            'who' => false,
+        ]);
+        // the automations (Automation\Automations, ISS00165): the system administrators only. Off
+        // until it is turned on; a flow made runs only once it is turned on too
+        $core[Automation\Automations::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.automations',
+            'description' => 'exment::exment.feature.features.automations_help',
+            'endpoints' => ['automations'],
+            'menu' => 'automations',
             'who' => false,
         ]);
         // the insights from the logs (Insights\Insights, ISS02964): the system administrators and
@@ -601,6 +738,69 @@ class Features
     }
 
     /**
+     * The page of the AI data policy, in the language of the user (Japanese, else English). An
+     * operator may give others (config exment.ai_data_policy_urls: locale => URL).
+     */
+    public const AI_DATA_POLICY_URLS = [
+        'ja' => 'https://exment.net/ai-data-policy/',
+        'en' => 'https://exment.net/en/ai-data-policy/',
+    ];
+
+    public static function aiPolicyUrl(?string $locale = null): string
+    {
+        $urls = (array)config('exment.ai_data_policy_urls', static::AI_DATA_POLICY_URLS);
+        $locale = $locale ?? strval(app()->getLocale());
+        return strval($urls[$locale] ?? $urls['en'] ?? 'https://exment.net/en/ai-data-policy/');
+    }
+
+    /**
+     * Whether a feature sends data to an AI (its definition says "ai"): the first time it is turned
+     * on, the person reads the AI data policy and agrees (ISS00136).
+     */
+    public static function isAi(string $key): bool
+    {
+        return boolval(static::definitions()[$key]['ai'] ?? false) || static::category($key) === static::CATEGORY_AI;
+    }
+
+    /**
+     * Who agreed to the AI data policy for a feature, and when (null: not yet).
+     *
+     * @return array{user_id: mixed, at: string, url: string}|null
+     *
+     * @phpstan-impure
+     */
+    public static function aiConsent(string $key): ?array
+    {
+        $consents = static::aiConsents();
+        $consent = $consents[$key] ?? null;
+        if (!is_array($consent)) {
+            return null;
+        }
+        return ['user_id' => $consent['user_id'] ?? null, 'at' => strval($consent['at'] ?? ''), 'url' => strval($consent['url'] ?? '')];
+    }
+
+    /**
+     * The agreements kept, as arrays (the setting is read back as objects).
+     *
+     * @return array<string, mixed>
+     */
+    protected static function aiConsents(): array
+    {
+        $consents = json_decode(strval(json_encode(\Exceedone\Exment\Model\System::ai_policy_consents())), true);
+        return is_array($consents) ? $consents : [];
+    }
+
+    /**
+     * Keep who agreed to the AI data policy for a feature, and when.
+     */
+    public static function keepAiConsent(string $key, mixed $userId): void
+    {
+        $consents = static::aiConsents();
+        $consents[$key] = ['user_id' => $userId, 'at' => date('Y-m-d H:i:s'), 'url' => static::aiPolicyUrl()];
+        \Exceedone\Exment\Model\System::ai_policy_consents($consents);
+    }
+
+    /**
      * The categories of the features: the tabs of Feature management, in their order.
      * - core: the features of Exment itself
      * - integration: the ways to and from other services (notices, webhooks, sync, API, mail)
@@ -672,6 +872,8 @@ class Features
             'action' => static::actionOf(array_get($definition, 'action')),
             // a template of Exment (templates/<pack>) installed when the feature is turned on (FeaturePacks)
             'pack' => static::packOf(array_get($definition, 'pack')),
+            // the feature sends data to an AI: the AI data policy is agreed to the first time (ISS00136)
+            'ai' => boolval(array_get($definition, 'ai', false)),
             // the tab of Feature management (a feature of a plugin is with its plugin)
             'category' => static::categoryOf(array_get($definition, 'category'), array_get($definition, 'plugin')),
         ];

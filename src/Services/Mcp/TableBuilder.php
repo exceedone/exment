@@ -1,0 +1,250 @@
+<?php
+
+namespace Exceedone\Exment\Services\Mcp;
+
+use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
+use ExmentAdminCore\Admin\Auth\Database\OperationLog as OperationLogModel;
+
+/**
+ * A table made from the MCP server (ISS02962): the AI asks for a table and its columns; first the
+ * plan (plan_table: what would be made, nothing made), shown to the person; then create_table
+ * with the same request and the confirmation the plan gave, so a table is made only as it was
+ * shown. A new table only (a table that is there is not changed), columns of the usual types
+ * only. What was made is kept in the operation log.
+ */
+class TableBuilder
+{
+    /** The types of column a table made here may have. */
+    public const TYPES = [
+        'text', 'textarea', 'editor', 'url', 'email', 'integer', 'decimal', 'currency', 'date', 'time', 'datetime',
+        'select', 'select_valtext', 'yesno', 'user', 'organization', 'file', 'image',
+    ];
+
+    /** The owner of what MCP made in SchemaUpdates: its last one is taken back in Feature management. */
+    public const OWNER = 'mcp';
+
+    public const MAX_COLUMNS = 50;
+    public const MAX_CHOICES = 100;
+
+    /** The names a column may not have (the columns every table has). */
+    public const RESERVED_COLUMNS = ['id', 'suuid', 'value', 'parent_id', 'parent_type', 'created_at', 'updated_at', 'deleted_at', 'created_user_id', 'updated_user_id', 'deleted_user_id', 'laravel_admin_escape'];
+
+    /**
+     * The request as a plan: checked and in a fixed form (a ToolError says what is wrong).
+     *
+     * @param array<string, mixed> $args
+     * @return array{table: string, label: string, description: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>}>}
+     */
+    public static function plan(array $args): array
+    {
+        $name = strval($args['table'] ?? '');
+        if (preg_match('/\A[a-z][a-z0-9_]{1,39}\z/', $name) !== 1) {
+            throw new ToolError('table: 2 to 40 letters a-z, digits and "_", beginning with a letter.');
+        }
+        if (in_array($name, SystemTableName::arrays(), true) || CustomTable::getEloquent($name) instanceof CustomTable) {
+            throw new ToolError("The table \"$name\" is there already: only a new table is made here.");
+        }
+        $label = trim(strval($args['label'] ?? ''));
+        if ($label === '' || mb_strlen($label) > 40) {
+            throw new ToolError('label: 1 to 40 characters.');
+        }
+        return ['table' => $name, 'label' => $label, 'description' => mb_substr(trim(strval($args['description'] ?? '')), 0, 500), 'columns' => static::columns($args['columns'] ?? null)];
+    }
+
+    /**
+     * The columns of a request, checked and in a fixed form.
+     *
+     * @param mixed $columns
+     * @param array<int, string> $taken the names the table has already
+     * @return array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>}>
+     */
+    public static function columns($columns, array $taken = []): array
+    {
+        if (!is_array($columns) || count($columns) === 0 || count($columns) > static::MAX_COLUMNS) {
+            throw new ToolError('columns: 1 to ' . static::MAX_COLUMNS . ' columns.');
+        }
+        $out = [];
+        foreach (array_values($columns) as $i => $column) {
+            $column = is_array($column) ? $column : [];
+            $columnName = strval($column['name'] ?? '');
+            if (preg_match('/\A[a-z][a-z0-9_]{0,39}\z/', $columnName) !== 1 || in_array($columnName, static::RESERVED_COLUMNS, true)) {
+                throw new ToolError("columns[$i].name: 1 to 40 letters a-z, digits and \"_\", beginning with a letter, not a name every table has.");
+            }
+            if (in_array($columnName, array_column($out, 'name'), true)) {
+                throw new ToolError("columns[$i].name: \"$columnName\" twice.");
+            }
+            if (in_array($columnName, $taken, true)) {
+                throw new ToolError("columns[$i].name: the table has \"$columnName\" already: only new columns are added, a column that is there is not changed.");
+            }
+            $type = strval($column['type'] ?? '');
+            if (!in_array($type, static::TYPES, true)) {
+                throw new ToolError("columns[$i].type: one of " . implode(', ', static::TYPES) . '.');
+            }
+            $choices = [];
+            if (in_array($type, ['select', 'select_valtext'], true)) {
+                $choices = array_values(array_filter(array_map(fn ($c) => trim(str_replace(["\r", "\n", ','], ' ', strval($c))), (array) ($column['choices'] ?? [])), fn ($c) => $c !== ''));
+                if (count($choices) === 0 || count($choices) > static::MAX_CHOICES) {
+                    throw new ToolError("columns[$i].choices: 1 to " . static::MAX_CHOICES . ' choices for a select column.');
+                }
+            }
+            $columnLabel = trim(strval($column['label'] ?? ''));
+            $out[] = [
+                'name' => $columnName,
+                'label' => $columnLabel !== '' ? mb_substr($columnLabel, 0, 40) : $columnName,
+                'type' => $type,
+                'required' => boolval($column['required'] ?? false),
+                'choices' => $choices,
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * The request to add columns to a table that is there, as a plan: a custom table (not a
+     * system table), new columns only.
+     *
+     * @param array<string, mixed> $args
+     * @return array{table: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>}>}
+     */
+    public static function planColumns(CustomTable $table, array $args): array
+    {
+        if (in_array($table->table_name, SystemTableName::arrays(), true)) {
+            throw new ToolError('Columns are added here to the tables made by people, not to the tables of the system.');
+        }
+        $taken = $table->custom_columns()->pluck('column_name')->map(fn ($n) => strval($n))->all();
+        return ['table' => strval($table->table_name), 'columns' => static::columns($args['columns'] ?? null, $taken)];
+    }
+
+    /**
+     * The options of a column of a plan (as the template importer and the column page keep them).
+     *
+     * @param array{name: string, label: string, type: string, required: bool, choices: array<int, string>} $column
+     * @return array<string, string>
+     */
+    protected static function options(array $column): array
+    {
+        $options = ['required' => $column['required'] ? '1' : '0', 'index_enabled' => '0'];
+        if ($column['type'] === 'select') {
+            $options['select_item'] = implode("\n", $column['choices']);
+        } elseif ($column['type'] === 'select_valtext') {
+            $options['select_item_valtext'] = implode("\n", array_map(fn ($c, $k) => ($k + 1) . ',' . $c, $column['choices'], array_keys($column['choices'])));
+        }
+        return $options;
+    }
+
+    /**
+     * Add the columns of a plan to its table: each in the default form and the default view (as
+     * the column page does when its switches are on), and keep it in the operation log.
+     *
+     * @param array{table: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>}>} $plan
+     * @return array<int, string> the names of the columns added
+     */
+    public static function addColumns(CustomTable $table, array $plan, LoginUser $user): array
+    {
+        $added = [];
+        \DB::transaction(function () use ($table, $plan, &$added) {
+            $order = intval($table->custom_columns()->max('order'));
+            $form = \Exceedone\Exment\Model\CustomForm::getDefault($table);
+            $block = $form->custom_form_blocks()->where('form_block_type', \Exceedone\Exment\Enums\FormBlockType::DEFAULT)->first();
+            $view = \Exceedone\Exment\Model\CustomView::getDefault($table, false);
+            foreach ($plan['columns'] as $column) {
+                $model = new \Exceedone\Exment\Model\CustomColumn();
+                $model->custom_table_id = $table->id;
+                $model->column_name = $column['name'];
+                $model->column_view_name = $column['label'];
+                $model->column_type = $column['type'];
+                $model->order = ++$order;
+                $model->options = static::options($column);
+                $model->save();
+                if (isset($block)) {
+                    $formOrder = intval($block->custom_form_columns()->where('row_no', 1)->where('column_no', 1)->max('order')) + 1;
+                    $width = $block->custom_form_columns()->where('row_no', 1)->where('column_no', 1)->value('width') ?? 2;
+                    $formColumn = new \Exceedone\Exment\Model\CustomFormColumn();
+                    $formColumn->custom_form_block_id = $block->id;
+                    $formColumn->form_column_type = \Exceedone\Exment\Enums\FormColumnType::COLUMN;
+                    $formColumn->form_column_target_id = $model->id;
+                    $formColumn->row_no = 1;
+                    $formColumn->column_no = 1;
+                    $formColumn->width = $width;
+                    $formColumn->order = $formOrder;
+                    $formColumn->save();
+                }
+                $viewColumn = new \Exceedone\Exment\Model\CustomViewColumn();
+                $viewColumn->custom_view_id = $view->id;
+                $viewColumn->view_column_type = \Exceedone\Exment\Enums\ConditionType::COLUMN;
+                $viewColumn->view_column_target = $model->id;
+                $viewColumn->order = intval($view->custom_view_columns()->max('order')) + 1;
+                $viewColumn->save();
+                $added[] = $column['name'];
+            }
+        });
+        \Exceedone\Exment\Model\System::clearCache();
+        static::log('mcp/add_columns', ['table' => $plan['table'], 'columns' => $added], $user);
+        \Exceedone\Exment\Services\SchemaUpdates::record(static::OWNER, ['columns' => array_map(fn ($name) => $plan['table'] . '.' . $name, $added)]);
+        return $added;
+    }
+
+    /**
+     * Keep what was made in the operation log; a record that cannot be written does not undo it.
+     *
+     * @param array<string, mixed> $input
+     */
+    public static function log(string $path, array $input, LoginUser $user): void
+    {
+        try {
+            OperationLogModel::create([
+                'user_id' => $user->id,
+                'path' => $path,
+                'method' => 'POST',
+                'ip' => \Exceedone\Exment\Services\LogManagement\LogPrivacy::ip(request()->getClientIp()),
+                'input' => json_encode($input),
+            ]);
+        } catch (\Exception $e) {
+            // nothing: the columns or the table stay
+        }
+    }
+
+    /**
+     * The confirmation of a plan, for the user: create_table makes the table only with it, so only
+     * as the plan was shown. Signed with the key of the site, so it is not made up.
+     *
+     * @param array<string, mixed> $plan
+     * @param string $purpose what the plan is for (the confirmation of one tool is not one of another)
+     */
+    public static function confirmationOf(array $plan, LoginUser $user, string $purpose = 'create_table'): string
+    {
+        return substr(hash_hmac('sha256', strval(json_encode([$purpose, $plan, $user->id])), 'exment-mcp-table|' . strval(config('app.key'))), 0, 32);
+    }
+
+    /**
+     * Make the table of a plan (its columns, as the template importer makes a table), and keep it
+     * in the operation log.
+     *
+     * @param array{table: string, label: string, description: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>}>} $plan
+     */
+    public static function create(array $plan, LoginUser $user): CustomTable
+    {
+        $columns = [];
+        foreach ($plan['columns'] as $i => $column) {
+            $columns[] = ['column_name' => $column['name'], 'column_view_name' => $column['label'], 'column_type' => $column['type'], 'order' => strval($i + 1), 'options' => static::options($column)];
+        }
+        app(TemplateImporter::class)->import(['custom_tables' => [[
+            'table_name' => $plan['table'],
+            'table_view_name' => $plan['label'],
+            'description' => $plan['description'],
+            'options' => ['icon' => 'fa-table', 'search_enabled' => '1'],
+            'custom_columns' => $columns,
+        ]]], false, true);
+        \Exceedone\Exment\Model\System::clearCache();
+        $table = CustomTable::getEloquent($plan['table']);
+        if (!$table instanceof CustomTable) {
+            throw new ToolError('The table could not be made.');
+        }
+        static::log('mcp/create_table', ['table' => $plan['table'], 'columns' => array_column($plan['columns'], 'name')], $user);
+        \Exceedone\Exment\Services\SchemaUpdates::record(static::OWNER, ['tables' => [$plan['table']]]);
+        return $table;
+    }
+}

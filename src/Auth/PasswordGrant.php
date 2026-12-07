@@ -43,7 +43,7 @@ class PasswordGrant extends PasswordGrantBase
         $throttle = boolval(config('exment.throttle', true));
         $key = 'oauth-password|' . mb_strtolower(trim((string)$this->getRequestParameter('username', $request))) . '|' . \Exceedone\Exment\Services\IpAddress::limiterKey(request()->ip());
         $limiter = app(\Illuminate\Cache\RateLimiter::class);
-        $maxAttempts = (int)config('exment.max_attempts', 5);
+        $maxAttempts = \Exceedone\Exment\Services\Login\LoginThrottle::maxAttempts();
         if ($throttle && $limiter->tooManyAttempts($key, $maxAttempts)) {
             throw new OAuthServerException(exmtrans('login.throttle', ceil($limiter->availableIn($key) / 60)), 6, 'too_many_attempts', 429);
         }
@@ -52,7 +52,7 @@ class PasswordGrant extends PasswordGrantBase
             $user = $this->validateUserOnce($request, $client);
         } catch (OAuthServerException $ex) {
             if ($throttle && $ex->getErrorType() == 'invalid_grant') {
-                $limiter->hit($key, (int)config('exment.decay_minutes', 60) * 60);
+                $limiter->hit($key, \Exceedone\Exment\Services\Login\LoginThrottle::decayMinutes() * 60);
             }
             throw $ex;
         }

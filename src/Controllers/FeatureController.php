@@ -33,6 +33,9 @@ use Illuminate\Support\Facades\DB;
  */
 class FeatureController extends AdminControllerBase
 {
+    /** The items shown of what a pack would add. */
+    public const PENDING_MAX = 10;
+
     public function __construct()
     {
         $this->setPageInfo(exmtrans('feature.header'), exmtrans('feature.header'), exmtrans('feature.description'), 'fa-toggle-on');
@@ -178,6 +181,85 @@ class FeatureController extends AdminControllerBase
     }
 
     /**
+     * [Update] of a pack: turned on, and what the site lacks of the version of now is made (also
+     * what an undo declined). What the site has is left as it is.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function packUpdate(Request $request, string $key)
+    {
+        if (!FeaturePacks::exists($key) || Features::locked($key)) {
+            abort(404);
+        }
+        try {
+            FeaturePacks::turnOn($key);
+            FeaturePacks::install($key);
+            admin_toastr(exmtrans('feature.pack_updated', ['name' => Features::label($key)]));
+        } catch (\Throwable $e) {
+            \Log::error('[Exment] the update of the pack of ' . $key . ': ' . $e->getMessage());
+            admin_toastr(exmtrans('feature.pack_update_failed', ['name' => Features::label($key)]), 'error');
+        }
+        return redirect(admin_url('feature'));
+    }
+
+    /**
+     * [Undo the last update] of a pack: what it made and that holds no data is removed; what holds
+     * data is kept and said.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function packUndo(Request $request, string $key)
+    {
+        if (!FeaturePacks::exists($key) || Features::locked($key) || FeaturePacks::lastUpdate($key) === null) {
+            abort(404);
+        }
+        $result = FeaturePacks::undoLastUpdate($key);
+        $message = strval(exmtrans('feature.pack_undone', ['name' => Features::label($key), 'count' => count($result['removed'])]));
+        if (count($result['kept']) > 0) {
+            $message .= ' ' . strval(exmtrans('feature.pack_undo_kept', ['items' => implode(strval(exmtrans('common.separate_word')), $result['kept'])]));
+        }
+        admin_toastr($message, count($result['kept']) > 0 ? 'warning' : 'success');
+        return redirect(admin_url('feature'));
+    }
+
+    /**
+     * [Undo what MCP made last] (ISS02962): the table, the columns or the menu item of the last
+     * tool that made something; what holds data is kept and said. Not a tool of MCP: a person
+     * does it here.
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function mcpUndo(Request $request)
+    {
+        $owner = \Exceedone\Exment\Services\Mcp\TableBuilder::OWNER;
+        if (\Exceedone\Exment\Services\SchemaUpdates::last($owner) === null) {
+            abort(404);
+        }
+        $result = \Exceedone\Exment\Services\SchemaUpdates::undoLast($owner);
+        $user = \Exment::user();
+        if ($user instanceof \Exceedone\Exment\Model\LoginUser) {
+            \Exceedone\Exment\Services\Mcp\TableBuilder::log('mcp/undo', ['removed' => $result['removed'], 'kept' => $result['kept']], $user);
+        }
+        $message = strval(exmtrans('feature.mcp_undone', ['count' => count($result['removed'])]));
+        if (count($result['kept']) > 0) {
+            $message .= ' ' . strval(exmtrans('feature.pack_undo_kept', ['items' => implode(strval(exmtrans('common.separate_word')), $result['kept'])]));
+        }
+        admin_toastr($message, count($result['kept']) > 0 ? 'warning' : 'success');
+        return redirect(admin_url('feature'));
+    }
+
+    /** Whether the site has the pack and lacks something of the version of now. */
+    protected function packPending(string $key): bool
+    {
+        try {
+            $changes = FeaturePacks::pendingChanges($key);
+            return count($changes['tables']) + count($changes['columns']) > 0;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
      * The × of the notice of new features (the dashboard): not told of again.
      *
      * @return \Illuminate\Http\JsonResponse
@@ -220,6 +302,19 @@ class FeatureController extends AdminControllerBase
             ];
         }
 
+        // a feature of AI turned on without an agreement to the AI data policy: not saved (ISS00136)
+        $aiConsents = [];
+        foreach ($values as $key => $value) {
+            if (!Features::isAi(strval($key)) || !boolval($value['enabled']) || boolval(Features::setting(strval($key))['enabled']) || !is_null(Features::aiConsent(strval($key)))) {
+                continue;
+            }
+            if (strval(array_get((array)$input[$key], 'ai_consent')) !== '1') {
+                admin_toastr(exmtrans('feature.ai_consent_needed', ['name' => Features::label(strval($key))]), 'error');
+                return redirect(admin_url('feature'));
+            }
+            $aiConsents[] = strval($key);
+        }
+
         // how many features change (for the message after the save)
         $groups = fn ($g) => is_array($g) ? collect($g)->map(fn ($v) => intval($v))->unique()->sort()->values()->all() : null;
         $changed = 0;
@@ -245,7 +340,7 @@ class FeatureController extends AdminControllerBase
         }
 
         $pluginInput = (array)$request->input('plugins', []);
-        DB::transaction(function () use (&$values, $pluginInput, $definitions) {
+        DB::transaction(function () use (&$values, $pluginInput, $definitions, $aiConsents) {
             foreach (Plugin::query()->get() as $plugin) {
                 if (!array_key_exists($plugin->plugin_name, $pluginInput)) {
                     continue;
@@ -259,6 +354,9 @@ class FeatureController extends AdminControllerBase
                 }
             }
             Features::save($values);
+            foreach ($aiConsents as $key) {
+                Features::keepAiConsent($key, \Exment::getUserId());
+            }
             // the cache of the settings, once they are in the database
             \Exceedone\Exment\Model\System::clearCacheAfterCommit();
 
@@ -316,12 +414,21 @@ class FeatureController extends AdminControllerBase
             'who_text' => $definition['who'] ? null : exmtrans(isset($definition['plugin']) ? 'feature.who_plugin' : (isset($definition['pack']) ? 'feature.who_pack' : 'feature.who_system_admin')),
             'requires' => isset($requires) && Features::exists($requires) ? Features::label($requires) : null,
             'has_menu' => count(Features::menusOf($definition)) > 0,
-            'menu_exists' => count(Features::menusOf($definition)) > 0 && collect(Features::menusOf($definition))->every(fn ($menu) => $this->systemMenuExists($menu)),
+            'menu_exists' => count(Features::menusOf($definition)) > 0 && collect(Features::menusOf($definition))->every(fn ($menu) => in_array($menu, $this->systemMenuNames(), true)),
             'note' => $key === Features::STUDIO ? exmtrans('feature.studio_note') : (isset($definition['pack']) ? $this->packNote($key) : null),
             'manual_url' => Features::manualUrl($key),
             // a feature that installs tables, menus... (FeaturePacks)
             'pack' => isset($definition['pack']),
+            // a pack the site has that lacks something (an update), and its last update (an undo)
+            'pack_update' => isset($definition['pack']) && !Features::locked($key) && $this->packPending($key),
+            'pack_undo' => isset($definition['pack']) && !Features::locked($key) && FeaturePacks::lastUpdate($key) !== null,
+            // what MCP made last (ISS02962): taken back where no data is, by a person, here
+            'mcp_undo' => $key === Features::MCP_BUILD && \Exceedone\Exment\Services\SchemaUpdates::last(\Exceedone\Exment\Services\Mcp\TableBuilder::OWNER) !== null,
             'action' => Features::action($key),
+            // a feature of AI: the policy and the consent the first time (ISS00136)
+            'ai' => !empty($definition['ai']),
+            'ai_consent' => !empty($definition['ai']) ? Features::aiConsent($key) : null,
+            'ai_policy_url' => !empty($definition['ai']) ? Features::aiPolicyUrl() : null,
         ];
     }
 
@@ -336,12 +443,51 @@ class FeatureController extends AdminControllerBase
             if (Features::setting($key)['enabled'] && FeaturePacks::incomplete($key)) {
                 $note .= ' ' . strval(exmtrans('feature.pack_incomplete'));
             } elseif (FeaturePacks::outdated($key)) {
-                $note .= ' ' . strval(exmtrans('feature.pack_outdated'));
+                $note .= ' ' . strval(exmtrans('feature.pack_outdated')) . static::pendingText(FeaturePacks::pendingChanges($key));
+            } elseif (Features::setting($key)['enabled'] && $this->packPending($key)) {
+                $note .= ' ' . strval(exmtrans('feature.pack_pending')) . static::pendingText(FeaturePacks::pendingChanges($key));
+            }
+            // the last update, which can be undone
+            $last = FeaturePacks::lastUpdate($key);
+            if (isset($last)) {
+                $note .= ' ' . strval(exmtrans('feature.pack_last_update', ['at' => strval($last['at'] ?? ''), 'count' => count((array) ($last['tables'] ?? [])) + count((array) ($last['columns'] ?? []))]));
+            }
+            // the version of the pack, and the one the site installed when it differs
+            $version = FeaturePacks::version($key);
+            if (isset($version)) {
+                $installed = FeaturePacks::installedVersion($key);
+                $note .= ' ' . (isset($installed) && $installed !== $version
+                    ? strval(exmtrans('feature.pack_version_installed', ['version' => $version, 'installed' => $installed]))
+                    : strval(exmtrans('feature.pack_version', ['version' => $version])));
             }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the pack of ' . $key . ': ' . $e->getMessage());
         }
         return $note;
+    }
+
+    /**
+     * What turning a pack on would add, in words: the tables, then the columns of each table
+     * (at most PENDING_MAX items, then how many more).
+     *
+     * @param array{tables: string[], columns: array<string, string[]>} $changes
+     */
+    protected static function pendingText(array $changes): string
+    {
+        $items = [];
+        foreach ($changes['tables'] as $table) {
+            $items[] = strval(exmtrans('feature.pack_changes_table', ['table' => $table]));
+        }
+        foreach ($changes['columns'] as $table => $columns) {
+            $items[] = strval(exmtrans('feature.pack_changes_columns', ['table' => $table, 'columns' => implode(strval(exmtrans('common.separate_word')), $columns)]));
+        }
+        if (count($items) === 0) {
+            return '';
+        }
+        $more = count($items) - static::PENDING_MAX;
+        $items = array_slice($items, 0, static::PENDING_MAX);
+        return ' ' . strval(exmtrans('feature.pack_changes', ['items' => implode(strval(exmtrans('common.separate_word')), $items)]))
+            . ($more > 0 ? strval(exmtrans('feature.pack_changes_more', ['count' => $more])) : '');
     }
 
     /**
@@ -382,8 +528,11 @@ class FeatureController extends AdminControllerBase
      */
     protected function pluginAccessGroups(Plugin $plugin): array
     {
-        return RoleGroupPermission::query()->where('role_group_permission_type', RoleType::PLUGIN)
-            ->where('role_group_target_id', $plugin->id)->get()
+        // the permissions of every plugin, read once for the page (one query for each before)
+        if (!isset($this->pluginPermissions)) {
+            $this->pluginPermissions = RoleGroupPermission::query()->where('role_group_permission_type', RoleType::PLUGIN)->get()->groupBy('role_group_target_id')->toBase();
+        }
+        return $this->pluginPermissions->get($plugin->id, collect())
             ->filter(function (RoleGroupPermission $permission) {
                 return in_array(Permission::PLUGIN_ACCESS, (array)$permission->permissions, true);
             })->pluck('role_group_id')->map(function ($id) {
@@ -424,6 +573,25 @@ class FeatureController extends AdminControllerBase
                 $permission->save();
             });
         }
+    }
+
+    /** @var \Illuminate\Support\Collection<array-key, \Illuminate\Database\Eloquent\Collection<int, RoleGroupPermission>>|null */
+    protected $pluginPermissions;
+
+    /** @var array<int, string>|null */
+    protected $systemMenus;
+
+    /**
+     * The names of the system menus, read once for the page.
+     *
+     * @return array<int, string>
+     */
+    protected function systemMenuNames(): array
+    {
+        if (!isset($this->systemMenus)) {
+            $this->systemMenus = DB::table(config('admin.database.menu_table', 'admin_menu'))->where('menu_type', 'system')->pluck('menu_name')->map(fn ($n) => strval($n))->all();
+        }
+        return $this->systemMenus;
     }
 
     protected function systemMenuExists(string $menuName): bool

@@ -44,6 +44,32 @@ class InsightsController extends AdminControllerBase
             && \Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE);
     }
 
+    /**
+     * One card of the security, made (kept 10 minutes; ?refresh=1 makes it again): its part of the
+     * page and when it was made.
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function securityCard(Request $request, string $card)
+    {
+        static::denyUnlessAllowed();
+        if (!in_array($card, \Exceedone\Exment\Services\Insights\InsightSecurity::CARDS, true) || !InsightDaily::tableExists()) {
+            abort(404);
+        }
+        $report = InsightReport::fromRequest($request, static::perPerson());
+        $made = (new \Exceedone\Exment\Services\Insights\InsightSecurity($report->from, $report->to, $report->perPerson))->card($card, boolval($request->query('refresh')));
+        $html = view('exment::insights._sec_' . $card, [
+            'sec' => $made['data'],
+            'perPerson' => $report->perPerson,
+            'api' => $card === 'api' ? $report->api() : [],
+            'delivery' => $card === 'api' ? $report->delivery() : [],
+            'sum' => function (array $series) {
+                return array_sum($series);
+            },
+        ])->render();
+        return response()->json(['html' => $html, 'checked_at' => $made['checked_at']]);
+    }
+
     public function index(Request $request, Content $content)
     {
         static::denyUnlessAllowed();
@@ -70,8 +96,10 @@ class InsightsController extends AdminControllerBase
             'browser' => $report->browser(),
             'health' => $report->health(),
             'features' => $report->features(),
-            // the security: from the checks and the records Exment keeps (no secret)
-            'sec' => (new \Exceedone\Exment\Services\Insights\InsightSecurity($report->from, $report->to, $report->perPerson))->cards(),
+            // the security: from the checks and the records Exment keeps (no secret); its cards
+            // are asked by the page one after another (securityCard), the page comes at once
+            'secCards' => array_combine(\Exceedone\Exment\Services\Insights\InsightSecurity::CARDS, ['checks', 'logins', 'admins', 'accounts', 'api', 'backup', 'plugins_keys']),
+            'secUrl' => admin_urls('insights', 'security', '__CARD__') . $query(),
             'perPerson' => $report->perPerson,
             'periods' => InsightReport::PERIODS,
             'days' => intval($request->query('days', 0)),

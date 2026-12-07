@@ -54,7 +54,7 @@
                 <a class="btn btn-sm btn-default"><span class="hidden-xs selected"></span></a>
                 <button type="button" class="btn btn-sm btn-default dropdown-toggle" data-bs-toggle="dropdown">
                     <span class="caret"></span>
-                    <span class="sr-only">Toggle Dropdown</span>
+                    <span class="sr-only">{{ exmtrans('common.toggle_dropdown') }}</span>
                 </button>
                 <ul class="dropdown-menu" role="menu">
                     @if($removedView)
@@ -75,7 +75,7 @@
                 <button type="button" class="btn btn-sm btn-primary btn-dropbox dropdown-toggle" data-bs-toggle="dropdown">
                     <span>@if($removedView)&nbsp;{{ exmtrans('workflow_task.seen_options.2') }}&nbsp;@endif</span>
                     <span class="caret"></span>
-                    <span class="sr-only">Toggle Dropdown</span>
+                    <span class="sr-only">{{ exmtrans('common.toggle_dropdown') }}</span>
                 </button>
                 <ul class="dropdown-menu" role="menu">
                     <li><a href="{{ $removedUrl }}">{{ exmtrans('workflow_task.seen_options.2') }}</a></li>

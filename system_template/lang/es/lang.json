@@ -642,6 +642,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "automations",
+            "title": "Automatizaciones"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "insights",
             "title": "Información"
         },

@@ -1,0 +1,225 @@
+{
+    "template_view_name": "Paket Verwaltung",
+    "description": "Räume, Fahrzeuge und Geräte mit ihren Buchungen, die Fristen von Genehmigungen, Versicherungen und Meldungen, Rollengruppen Verwaltung und Mitarbeiter und ein Menü „Verwaltung“.",
+    "custom_tables": [
+        {
+            "table_name": "general_resource",
+            "table_view_name": "Räume & Geräte",
+            "description": "Besprechungsräume, Firmenwagen und Geräte, die gebucht werden können.",
+            "custom_columns": [
+                {
+                    "column_name": "resource_name",
+                    "column_view_name": "Name"
+                },
+                {
+                    "column_name": "resource_type",
+                    "column_view_name": "Art",
+                    "options": {
+                        "select_item_valtext": "room,Besprechungsraum\nvehicle,Firmenwagen\nequipment,Gerät\nother,Sonstiges"
+                    }
+                },
+                {
+                    "column_name": "location",
+                    "column_view_name": "Ort"
+                },
+                {
+                    "column_name": "capacity",
+                    "column_view_name": "Plätze / Anzahl"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "Buchbar"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Notiz"
+                }
+            ]
+        },
+        {
+            "table_name": "general_booking",
+            "table_view_name": "Buchungen",
+            "description": "Die Buchungen der Räume und Geräte.",
+            "custom_columns": [
+                {
+                    "column_name": "resource",
+                    "column_view_name": "Raum / Gerät"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "Zweck"
+                },
+                {
+                    "column_name": "start_at",
+                    "column_view_name": "Beginn"
+                },
+                {
+                    "column_name": "end_at",
+                    "column_view_name": "Ende"
+                },
+                {
+                    "column_name": "booked_by",
+                    "column_view_name": "Gebucht von"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Notiz"
+                }
+            ]
+        },
+        {
+            "table_name": "general_filing",
+            "table_view_name": "Meldungen & Verlängerungen",
+            "description": "Aufgaben der Verwaltung mit Frist: Genehmigungen und Versicherungen verlängern, Meldungen an Behörden, Prüfungen.",
+            "custom_columns": [
+                {
+                    "column_name": "filing_name",
+                    "column_view_name": "Titel"
+                },
+                {
+                    "column_name": "filing_type",
+                    "column_view_name": "Art",
+                    "options": {
+                        "select_item_valtext": "license,Verlängerung einer Genehmigung\ninsurance,Verlängerung einer Versicherung\ngovernment,Meldung an eine Behörde\ninspection,Prüfung\ncontract,Vertragsverlängerung\nother,Sonstiges"
+                    }
+                },
+                {
+                    "column_name": "authority",
+                    "column_view_name": "Einreichen bei"
+                },
+                {
+                    "column_name": "due_date",
+                    "column_view_name": "Frist"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Status",
+                    "options": {
+                        "select_item_valtext": "todo,Nicht begonnen\ndoing,In Vorbereitung\ndone,Eingereicht / erledigt"
+                    }
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Verantwortlich"
+                },
+                {
+                    "column_name": "attachments",
+                    "column_view_name": "Dokumente"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Notiz"
+                }
+            ]
+        },
+        {
+            "table_name": "general_inspection",
+            "table_view_name": "Prüftermine",
+            "description": "Prüfungen und Erneuerungen von Räumen, Anlagen und Fahrzeugen. Der Verantwortliche wird vor der nächsten Prüfung benachrichtigt. Mitarbeiter sehen nur ihre eigenen.",
+            "custom_columns": [
+                {
+                    "column_name": "title",
+                    "column_view_name": "Betreff"
+                },
+                {
+                    "column_name": "target",
+                    "column_view_name": "Gegenstand (Einrichtung, Anlage)"
+                },
+                {
+                    "column_name": "owner",
+                    "column_view_name": "Zuständig"
+                },
+                {
+                    "column_name": "cycle",
+                    "column_view_name": "Turnus",
+                    "options": {
+                        "select_item_valtext": "monthly,Monatlich\nquarterly,Alle 3 Monate\nhalf,Alle 6 Monate\nyearly,Jährlich\nonce,Einmalig"
+                    }
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Nächste Prüfung"
+                },
+                {
+                    "column_name": "last_date",
+                    "column_view_name": "Letzte Prüfung"
+                },
+                {
+                    "column_name": "vendor",
+                    "column_view_name": "Dienstleister"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Notiz"
+                }
+            ]
+        }
+    ],
+    "admin_menu": [
+        {
+            "title": "Verwaltung",
+            "menu_type": "parent_node",
+            "menu_name": "general"
+        },
+        {
+            "title": "Räume & Geräte",
+            "menu_type": "table",
+            "menu_name": "general_resource"
+        },
+        {
+            "title": "Buchungen",
+            "menu_type": "table",
+            "menu_name": "general_booking"
+        },
+        {
+            "title": "Meldungen & Verlängerungen",
+            "menu_type": "table",
+            "menu_name": "general_filing"
+        },
+        {
+            "title": "Prüftermine",
+            "menu_type": "table",
+            "menu_name": "general_inspection"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "general_admin_group",
+            "role_group_view_name": "Verwaltung",
+            "description": "Personen, die Räume und Geräte, Buchungen und Meldungen sehen, anlegen und bearbeiten."
+        },
+        {
+            "role_group_name": "general_member_group",
+            "role_group_view_name": "Mitarbeiter",
+            "description": "Mitarbeiter. Sie sehen Räume, Geräte und alle Buchungen, buchen und bearbeiten ihre eigenen Buchungen. Meldungen sehen sie nicht."
+        }
+    ],
+    "notifies": [
+        {
+            "suuid": "fd6cc083f35272ac1763",
+            "notify_view_name": "Meldung bald fällig (30 Tage vorher)"
+        },
+        {
+            "suuid": "5b83b51c4d91f144c89d",
+            "notify_view_name": "7 Tage vor einer Prüfung"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "079e7214af5050caf222",
+            "view_view_name": "Liste"
+        },
+        {
+            "suuid": "3bd0b1c1f6a0deb4f757",
+            "view_view_name": "Liste"
+        },
+        {
+            "suuid": "8d2b3b7a7eeebc39a8b9",
+            "view_view_name": "Liste"
+        },
+        {
+            "suuid": "11b2f103e35f9ecd3c2b",
+            "view_view_name": "Liste"
+        }
+    ]
+}

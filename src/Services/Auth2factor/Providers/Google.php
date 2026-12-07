@@ -19,8 +19,8 @@ class Google
 
     public function __construct()
     {
-        $this->maxAttempts = config("exment.max_attempts", 5);
-        $this->decayMinutes = config("exment.decay_minutes", 60);
+        $this->maxAttempts = \Exceedone\Exment\Services\Login\LoginThrottle::maxAttempts();
+        $this->decayMinutes = \Exceedone\Exment\Services\Login\LoginThrottle::decayMinutes();
 
         $this->throttle = config("exment.throttle", true);
     }

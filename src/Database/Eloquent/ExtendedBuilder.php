@@ -16,6 +16,59 @@ class ExtendedBuilder extends Builder
     use ExtendedBuilderTrait;
 
     /**
+     * A count for the page links that took so long (ms) marks its table as slow to count: the
+     * counts of that table are then kept KEPT_COUNT_SECONDS for the same query (the next pages,
+     * the next opening). A table quick to count is counted each time, as before.
+     *
+     * @var int
+     */
+    public static $slowCountMs = 100;
+
+    /** How long a count of a table slow to count is kept (seconds). */
+    public const KEPT_COUNT_SECONDS = 60;
+
+    /** How long a table is known as slow to count (seconds). */
+    public const SLOW_TABLE_SECONDS = 86400;
+
+    /**
+     * The count for the page links. For a table slow to count (a count took $slowCountMs), the
+     * count is kept for the same query (its SQL with its values: the filters and the permission
+     * of the user) and the same last id of the table (a row added: counted again), on this site.
+     * A row deleted or changed can be counted a minute late: only the numbers of the page links.
+     */
+    protected function countForPagination(): int
+    {
+        $base = $this->toBase();
+        $site = substr(hash('sha256', strval(config('app.key'))), 0, 16);
+        $slowKey = 'exment_slow_count:' . $site . ':' . strval($this->model->getTable());
+        $keyOf = function () use ($base, $site): string {
+            $last = $this->model->newQueryWithoutScopes()->toBase()->max($this->model->getQualifiedKeyName());
+            return 'exment_kept_count:' . $site . ':' . hash('sha256', $base->toSql() . "\0" . json_encode($base->getBindings()) . "\0" . strval($last));
+        };
+        try {
+            if (\Cache::get($slowKey)) {
+                $kept = \Cache::get($keyOf());
+                if (is_int($kept)) {
+                    return $kept;
+                }
+            }
+        } catch (\Throwable $e) {
+            // no cache: counted
+        }
+        $start = microtime(true);
+        $count = intval($base->getCountForPagination());
+        if ((microtime(true) - $start) * 1000 >= static::$slowCountMs) {
+            try {
+                \Cache::put($slowKey, true, static::SLOW_TABLE_SECONDS);
+                \Cache::put($keyOf(), $count, static::KEPT_COUNT_SECONDS);
+            } catch (\Throwable $e) {
+                // no cache: counted each time
+            }
+        }
+        return $count;
+    }
+
+    /**
      * Paginate the given query.
      *
      * @param  int|null|\Closure  $perPage
@@ -31,7 +84,12 @@ class ExtendedBuilder extends Builder
     {
         $page = $page ?: Paginator::resolveCurrentPage($pageName);
 
-        $total = value($total) ?? $this->toBase()->getCountForPagination();
+        // a grouped query (a summary view): its groups read once (ISS00064)
+        if (is_null($total) && !is_null($paginator = $this->paginateGroupsOnce($perPage, $columns, $pageName, $page))) {
+            return $paginator;
+        }
+
+        $total = value($total) ?? $this->countForPagination();
 
         $perPage = value($perPage, $total) ?: $this->model->getPerPage();
 
@@ -40,6 +98,40 @@ class ExtendedBuilder extends Builder
             : $this->model->newCollection();
 
         return $this->paginator($results, $total, $perPage, $page, [
+            'path' => Paginator::resolveCurrentPath(),
+            'pageName' => $pageName,
+        ]);
+    }
+
+    /**
+     * The page of a grouped query (a summary view) from one read of its groups, instead of a count of
+     * the groups (`select count(*) from (... group by ...)`) and then the page: both read every row,
+     * and the count was half the time of a summary (ISS00064, a million rows: the same GROUP BY twice).
+     * The groups are few as a rule (a status, a month); up to `exment.summary_fetch_all_max`
+     * (10,000) of them are read and the page is taken from them. More than that, or not a grouped
+     * query: null, and paginate() counts as before.
+     *
+     * @param  int|null|\Closure  $perPage
+     * @param  array<int, string>|string  $columns
+     * @return \Illuminate\Pagination\LengthAwarePaginator<int, mixed>|null
+     */
+    protected function paginateGroupsOnce($perPage, $columns, string $pageName, int $page): ?\Illuminate\Pagination\LengthAwarePaginator
+    {
+        $base = $this->getQuery();
+        if (!isset($base->groups) || count($base->groups) === 0 || !is_null($base->limit) || !is_null($base->offset)) {
+            return null;
+        }
+        $max = intval(config('exment.summary_fetch_all_max', 10000));
+        if ($max < 1) {
+            return null;
+        }
+        $all = (clone $this)->limit($max + 1)->get($columns);
+        if ($all->count() > $max) {
+            return null;
+        }
+        $total = $all->count();
+        $perPage = intval(value($perPage, $total) ?: $this->model->getPerPage());
+        return $this->paginator($all->forPage($page, $perPage)->values(), $total, $perPage, $page, [
             'path' => Paginator::resolveCurrentPath(),
             'pageName' => $pageName,
         ]);

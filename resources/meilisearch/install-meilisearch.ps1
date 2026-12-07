@@ -6,23 +6,26 @@ Run PowerShell as Administrator, in the folder of Exment:
     powershell -ExecutionPolicy Bypass -File vendor\exceedone\exment\resources\meilisearch\install-meilisearch.ps1
 
 It does, and can be run again (what is there is kept):
-  1. Meilisearch: C:\meilisearch\meilisearch.exe, a new master key in C:\meilisearch\master-key.txt
-     (Administrators and SYSTEM only), and the service "Meilisearch" (127.0.0.1:7700 only), with NSSM
+  1. Meilisearch: C:\meilisearch\meilisearch.exe, a new master key in C:\meilisearch\config.toml
+     (Administrators and SYSTEM only), and the task "Meilisearch" (127.0.0.1:7700 only)
   2. Exment: php artisan exment:meili-setup (.env, tables, system settings, index)
-  3. the queue worker as the service "ExmentMeiliWorker"
+  3. the queue worker as the task "ExmentMeiliWorker"
   4. the scheduler as the task "ExmentScheduler" (php artisan schedule:run every minute)
 
-NSSM: give -Nssm, or put nssm.exe in PATH or C:\nssm\, or have winget (it is installed with "winget install nssm").
+Nothing else to download: Meilisearch and the queue worker are tasks of the Task Scheduler of
+Windows, run as SYSTEM when Windows starts and started again within a minute when they stop.
+Services that an older version of this script made with NSSM are removed first.
 #>
 param(
     [string]$ExmentDir = (Get-Location).Path,
     [string]$Php = '',
     [string]$Version = 'v1.10.3',
     [string]$InstallDir = 'C:\meilisearch',
-    [string]$Nssm = '',
     [string]$Index = '',
     [switch]$NoScheduler,
-    [switch]$NoDefenderExclusion
+    [switch]$NoDefenderExclusion,
+    # not used any more (the tasks of Windows replace NSSM); accepted so that old commands still run
+    [string]$Nssm = ''
 )
 $ErrorActionPreference = 'Stop'
 
@@ -30,42 +33,52 @@ function Say($text) { Write-Host ''; Write-Host "== $text" -ForegroundColor Cyan
 function Fail($text) { Write-Host "ERROR: $text" -ForegroundColor Red; exit 1 }
 
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Fail 'run PowerShell as Administrator (it installs services).' }
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Fail 'run PowerShell as Administrator (it registers tasks that run as SYSTEM).' }
 $ExmentDir = (Resolve-Path $ExmentDir).Path
 if (-not (Test-Path (Join-Path $ExmentDir 'artisan'))) { Fail "no artisan in $ExmentDir : run it in the folder of Exment, or give -ExmentDir." }
 
 if (-not $Php) { $cmd = Get-Command php -ErrorAction SilentlyContinue; if ($cmd) { $Php = $cmd.Source } }
 if (-not $Php -or -not (Test-Path $Php)) { Fail 'no php: give -Php C:\php\php.exe (the one IIS uses).' }
 
-if (-not $Nssm) {
-    $cmd = Get-Command nssm -ErrorAction SilentlyContinue
-    if ($cmd) { $Nssm = $cmd.Source } elseif (Test-Path 'C:\nssm\nssm.exe') { $Nssm = 'C:\nssm\nssm.exe' }
-}
-if (-not $Nssm) {
-    $winget = Get-Command winget -ErrorAction SilentlyContinue
-    if (-not $winget) { Fail 'no NSSM: download it from https://nssm.cc/download, put nssm.exe in C:\nssm\, and run this again (or give -Nssm).' }
-    Write-Host 'installing NSSM with winget...'
-    & winget install --id NSSM.NSSM -e --accept-source-agreements --accept-package-agreements --silent | Out-Null
-    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-    $cmd = Get-Command nssm -ErrorAction SilentlyContinue
-    if (-not $cmd) { Fail 'NSSM was not found after "winget install": open a new PowerShell and run this again, or give -Nssm.' }
-    $Nssm = $cmd.Source
+# A service an older version of this script made with NSSM: stopped and removed, so that the
+# program does not run twice (the task takes its place).
+function Remove-OldService($name) {
+    if (Get-Service $name -ErrorAction SilentlyContinue) {
+        Write-Host "removing the old service $name (now a task)"
+        & sc.exe stop $name | Out-Null
+        Start-Sleep -Seconds 2
+        & sc.exe delete $name | Out-Null
+    }
 }
 
-function Invoke-Nssm { & $Nssm @args | Out-Null; if ($LASTEXITCODE -ne 0) { Fail "nssm $($args -join ' ') failed." } }
-function Install-Service($name, $exe, $parameters, $dir) {
-    if (Get-Service $name -ErrorAction SilentlyContinue) { & $Nssm stop $name confirm | Out-Null } else { Invoke-Nssm install $name $exe }
-    Invoke-Nssm set $name Application $exe
-    Invoke-Nssm set $name AppParameters $parameters
-    Invoke-Nssm set $name AppDirectory $dir
-    Invoke-Nssm set $name AppExit Default Restart
-    Invoke-Nssm set $name Start SERVICE_AUTO_START
+# A task that keeps a program running: as SYSTEM, when Windows starts and every minute (a run is
+# not started while one is running), no time limit.
+function Register-KeepRunning($name, $exe, $arguments, $dir) {
+    if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
+        Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName $name -Confirm:$false
+    }
+    $action = New-ScheduledTaskAction -Execute $exe -Argument $arguments -WorkingDirectory $dir
+    $atStart = New-ScheduledTaskTrigger -AtStartup
+    $everyMinute = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    $who = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    Register-ScheduledTask -TaskName $name -Action $action -Trigger @($atStart, $everyMinute) -Settings $settings -Principal $who -Force | Out-Null
+    Start-ScheduledTask -TaskName $name
+}
+
+# Stop a task and the program it runs (Stop-ScheduledTask ends the run).
+function Stop-KeepRunning($name) {
+    if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
+        Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+    }
 }
 
 Write-Host "Exment: $ExmentDir ($Php)"
 
 # ---------------------------------------------------------------- 1. Meilisearch
 Say "1/4 Meilisearch $Version"
+Remove-OldService 'Meilisearch'
 New-Item -ItemType Directory -Force $InstallDir | Out-Null
 $exe = Join-Path $InstallDir 'meilisearch.exe'
 $have = ''
@@ -73,7 +86,8 @@ if (Test-Path $exe) { try { $have = [string](& $exe --version) } catch { $have =
 if ($have -match [regex]::Escape($Version.TrimStart('v'))) {
     Write-Host 'already installed'
 } else {
-    if (Get-Service Meilisearch -ErrorAction SilentlyContinue) { & $Nssm stop Meilisearch confirm | Out-Null }
+    Stop-KeepRunning 'Meilisearch'
+    Get-Process meilisearch -ErrorAction SilentlyContinue | Stop-Process -Force
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $tmp = Join-Path $InstallDir 'meilisearch.download'
     Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/meilisearch/meilisearch/releases/download/$Version/meilisearch-windows-amd64.exe" -OutFile $tmp
@@ -81,25 +95,39 @@ if ($have -match [regex]::Escape($Version.TrimStart('v'))) {
     & $exe --version
 }
 
-$keyFile = Join-Path $InstallDir 'master-key.txt'
-if (Test-Path $keyFile) {
-    $key = (Get-Content $keyFile -Raw).Trim()
-    Write-Host "keeping the master key in $keyFile"
+# the master key: kept from config.toml, or from master-key.txt of an older version of this script
+$config = Join-Path $InstallDir 'config.toml'
+$oldKeyFile = Join-Path $InstallDir 'master-key.txt'
+$key = ''
+if (Test-Path $config) {
+    $line = Get-Content $config | Where-Object { $_ -match '^\s*master_key\s*=' } | Select-Object -First 1
+    if ($line) { $key = ($line -replace '^\s*master_key\s*=\s*', '').Trim().Trim('"') }
+}
+if (-not $key -and (Test-Path $oldKeyFile)) { $key = (Get-Content $oldKeyFile -Raw).Trim() }
+if ($key) {
+    Write-Host "keeping the master key"
 } else {
     $bytes = New-Object byte[] 16
     [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     $key = -join ($bytes | ForEach-Object { $_.ToString('x2') })
-    Set-Content -Path $keyFile -Value $key -Encoding ASCII -NoNewline
-    Write-Host "made a new master key in $keyFile"
+    Write-Host "made a new master key in $config"
 }
-# the key and the index: Administrators and SYSTEM only
-& icacls $keyFile /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' | Out-Null
 $data = Join-Path $InstallDir 'data.ms'
+# the key in a file, not on the command line of the task (which others can read)
+$toml = @(
+    "db_path = `"$($data -replace '\\', '/')`"",
+    'http_addr = "127.0.0.1:7700"',
+    'env = "production"',
+    "master_key = `"$key`"",
+    'no_analytics = true'
+)
+Set-Content -Path $config -Value $toml -Encoding ASCII
+# the key and the index: Administrators and SYSTEM only
+& icacls $config /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' | Out-Null
+# the key of an older version of this script is in config.toml now: its own file goes
+if (Test-Path $oldKeyFile) { Remove-Item -Force $oldKeyFile; Write-Host "removed $oldKeyFile (the key is in config.toml now)" }
 
-# the key goes in the environment of the service, not on its command line
-Install-Service 'Meilisearch' $exe "--db-path `"$data`" --http-addr 127.0.0.1:7700 --env production --no-analytics" $InstallDir
-Invoke-Nssm set Meilisearch AppEnvironmentExtra "MEILI_MASTER_KEY=$key"
-Invoke-Nssm start Meilisearch
+Register-KeepRunning 'Meilisearch' $exe "--config-file-path `"$config`"" $InstallDir
 
 if (-not $NoDefenderExclusion) {
     try { Add-MpPreference -ExclusionPath $data -ErrorAction Stop } catch { Write-Host "(could not exclude $data from Windows Defender: $($_.Exception.Message))" }
@@ -110,7 +138,7 @@ $up = $false
 for ($i = 0; $i -lt 30 -and -not $up; $i++) {
     try { $up = ((Invoke-RestMethod "$host_/health" -TimeoutSec 2).status -eq 'available') } catch { Start-Sleep -Seconds 1 }
 }
-if (-not $up) { Fail "Meilisearch did not start: see the service Meilisearch, and $InstallDir" }
+if (-not $up) { Fail "Meilisearch did not start: see the task Meilisearch (Task Scheduler) and $InstallDir" }
 Write-Host "running on $host_"
 
 # ---------------------------------------------------------------- 2. Exment
@@ -133,6 +161,7 @@ try {
 
 # ---------------------------------------------------------------- 3. queue worker
 Say '3/4 Queue worker (ExmentMeiliWorker)'
+Remove-OldService 'ExmentMeiliWorker'
 function Get-EnvValue($name) {
     $line = Get-Content (Join-Path $ExmentDir '.env') | Where-Object { $_ -match "^$name=" } | Select-Object -Last 1
     if ($line) { return ($line -replace "^$name=", '').Trim('"', "'", ' ') }
@@ -140,11 +169,12 @@ function Get-EnvValue($name) {
 }
 $sync = Get-EnvValue 'MEILISEARCH_SYNC_QUEUE'; if (-not $sync) { $sync = 'default' }
 $reindex = Get-EnvValue 'MEILISEARCH_REINDEX_QUEUE'; if (-not $reindex) { $reindex = $sync }
-$queues = if ($reindex -ne $sync) { "$sync,$reindex" } else { $sync }
-Install-Service 'ExmentMeiliWorker' $Php "artisan queue:work --queue=$queues --max-time=3600 --tries=3" $ExmentDir
-Invoke-Nssm start ExmentMeiliWorker
-Start-Sleep -Seconds 2
-if ((Get-Service ExmentMeiliWorker).Status -ne 'Running') { Fail 'the worker did not start: see the service ExmentMeiliWorker.' }
+# the changes of the rows first, then the rebuild of the index: a rebuild does not hold up a change
+$queues = (@($sync, $reindex, 'default') | Select-Object -Unique) -join ','
+# --max-time: it ends every hour (the code of Exment may have changed) and the task starts it again
+Register-KeepRunning 'ExmentMeiliWorker' $Php "artisan queue:work --queue=$queues --max-time=3600 --tries=3" $ExmentDir
+Start-Sleep -Seconds 3
+if ((Get-ScheduledTask -TaskName ExmentMeiliWorker).State -ne 'Running') { Fail 'the worker did not start: see the task ExmentMeiliWorker (Task Scheduler).' }
 Write-Host "running (queues: $queues)"
 
 # ---------------------------------------------------------------- 4. scheduler
@@ -161,4 +191,4 @@ if ($NoScheduler) {
 
 Say 'Done'
 Write-Host "Search with Meilisearch is on. Check it any time with: $Php artisan exment:meili-health --failed"
-Write-Host "The master key is in $keyFile (Administrators only). Do not open port 7700 to the Internet."
+Write-Host "The master key is in $config (Administrators only). Do not open port 7700 to the Internet."

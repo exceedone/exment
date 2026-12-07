@@ -29,7 +29,9 @@ class SecurityCheck
         TwoFactorSecurity::class,
         WebhookSecurity::class,
         DataKeySecurity::class,
+        DataKeyBackupSecurity::class,
         ServerSecretsSecurity::class,
+        SecretAgeSecurity::class,
         QueueWorkerSecurity::class,
         VersionSecurity::class,
         // the logs and personal data (ISS02839)

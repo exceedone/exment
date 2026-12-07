@@ -81,11 +81,14 @@ class LogController extends AdminControllerBase
 
         $allLabel = exmtrans('operation_log.schedule_all');
 
-        $weekOptions = [1 => '月曜日', 2 => '火曜日', 3 => '水曜日', 4 => '木曜日', 5 => '金曜日', 6 => '土曜日', 7 => '日曜日'];
+        $weekOptions = [];
+        foreach ([1 => 'mon', 2 => 'tue', 3 => 'wed', 4 => 'thu', 5 => 'fri', 6 => 'sat', 7 => 'sun'] as $number => $day) {
+            $weekOptions[$number] = exmtrans('operation_log.schedule_weekdays.' . $day);
+        }
 
         $monthOptions = [];
         for ($m = 1; $m <= 12; $m++) {
-            $monthOptions[$m] = "{$m}月";
+            $monthOptions[$m] = exmtrans('operation_log.schedule_month', ['month' => $m]);
         }
 
         $dayOptions = array_combine(range(1, 31), range(1, 31));
@@ -194,9 +197,17 @@ class LogController extends AdminControllerBase
             return UserTimezone::display($created_at);
         });
 
-        $grid->actions(function (Grid\Displayers\Actions $actions) {
+        // the chain of the logs is used (ISS00150, stage 4): no row is deleted from the page
+        $kept = \Exceedone\Exment\Services\LogManagement\LogChain::enabled();
+        $grid->actions(function (Grid\Displayers\Actions $actions) use ($kept) {
             $actions->disableEdit();
+            if ($kept) {
+                $actions->disableDelete();
+            }
         });
+        if ($kept) {
+            $grid->disableBatchActions();
+        }
 
         $grid->disableCreateButton();
         $grid->disableExport();
@@ -266,6 +277,9 @@ class LogController extends AdminControllerBase
 
             $show->panel()->tools(function ($tools) {
                 $tools->disableEdit();
+                if (\Exceedone\Exment\Services\LogManagement\LogChain::enabled()) {
+                    $tools->disableDelete();
+                }
             });
         });
     }
@@ -277,6 +291,11 @@ class LogController extends AdminControllerBase
      */
     public function destroy($id)
     {
+        // the chain of the logs is used: the operation log is not deleted from the page (only by
+        // the retention of the log management, which the chain knows of)
+        if (\Exceedone\Exment\Services\LogManagement\LogChain::enabled()) {
+            return response()->json(['status' => false, 'message' => exmtrans('operation_log.delete_kept')], 403);
+        }
         $ids = explode(',', $id);
 
         if (OperationLog::destroy(array_filter($ids))) {

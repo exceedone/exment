@@ -916,6 +916,46 @@ class BackupRuns
         }
     }
 
+    /**
+     * The last backup that ended, and whether its database dumps were written to the end (ISS03003):
+     * the log of each dump says "dump_completed" (since 7.3.2). A backup before that has no such line:
+     * it is told as not checked. Each call reads the runs and their logs again (impure).
+     *
+     * @return array{run: BackupRun, checked: bool, completed: int, incomplete: int}|null
+     * @phpstan-impure
+     */
+    public static function lastBackupCheck(): ?array
+    {
+        // the table of the runs not there (a restore of an old backup, before exment:update): nothing to tell
+        if (!static::tableReady()) {
+            return null;
+        }
+        /** @var BackupRun|null $run */
+        $run = BackupRun::query()
+            ->where('kind', BackupRun::KIND_BACKUP)
+            ->whereIn('status', [BackupRun::STATUS_SUCCEEDED, BackupRun::STATUS_WARNING, BackupRun::STATUS_FAILED, BackupRun::STATUS_STALLED])
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->first();
+        if (is_null($run)) {
+            return null;
+        }
+        $completed = 0;
+        $incomplete = 0;
+        $path = static::logFullPath($run);
+        $handle = is_file($path) ? @fopen($path, 'rb') : false;
+        if ($handle !== false) {
+            while (($line = fgets($handle)) !== false) {
+                if (str_contains($line, '"dump_completed":true')) {
+                    $completed++;
+                } elseif (str_contains($line, '"dump_completed":false')) {
+                    $incomplete++;
+                }
+            }
+            fclose($handle);
+        }
+        return ['run' => $run, 'checked' => ($completed + $incomplete) > 0, 'completed' => $completed, 'incomplete' => $incomplete];
+    }
+
     public static function logRelativePath(BackupRun $run): string
     {
         return path_join(static::LOG_DIR, $run->uuid . '.log');
@@ -931,11 +971,54 @@ class BackupRuns
      */
     public static function readLog(BackupRun $run): ?string
     {
+        unset(static::$unreadableLogs[$run->uuid]);
         $path = static::logFullPath($run);
         if (!is_file($path)) {
             return null;
         }
-        return SecretMasker::mask(strval(file_get_contents($path)));
+        // a file the web server may not read (written by root, as by a cron of exment:backup run
+        // as root): no error page; the page says so, the path goes to the log of the application
+        $text = static::readLogFile($path);
+        if ($text === false) {
+            static::$unreadableLogs[$run->uuid] = true;
+            \Log::warning('[Exment] the log of a backup run cannot be read (check the owner and the permissions of the file): ' . $path);
+            return null;
+        }
+        return SecretMasker::mask($text);
+    }
+
+    /**
+     * For the tests: reads a log file instead of the file system (a test runs as root, who reads
+     * any file). Returns the text, or false when it cannot be read.
+     *
+     * @var \Closure(string): (string|false)|null
+     */
+    public static $logFileReader = null;
+
+    /** @var array<string, bool> the runs whose log file is there but could not be read (readLog()) */
+    protected static $unreadableLogs = [];
+
+    /**
+     * Whether the last readLog() of this run found its file but could not read it.
+     */
+    public static function logUnreadable(BackupRun $run): bool
+    {
+        return isset(static::$unreadableLogs[$run->uuid]);
+    }
+
+    /**
+     * @return string|false
+     */
+    protected static function readLogFile(string $path)
+    {
+        if (isset(static::$logFileReader)) {
+            return (static::$logFileReader)($path);
+        }
+        if (!is_readable($path)) {
+            return false;
+        }
+        $text = @file_get_contents($path);
+        return is_string($text) ? $text : false;
     }
 
     protected static function appendLog(BackupRun $run, string $level, string $message): void

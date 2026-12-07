@@ -23,6 +23,16 @@ class PhpFpmTuning extends TuningBase
     /** Fewer children than this make requests wait. */
     public const MIN_CHILDREN = 4;
 
+    /**
+     * More children than this for each CPU: requests that come together share the CPUs and are
+     * all slow (an Exment request is mostly PHP and the database on the same server).
+     * Several sites (tenants) on one server count together (ex1task, 2026-12: 10 pools of 6 on 2 vCPU).
+     */
+    public const CHILDREN_PER_CPU = 8;
+
+    /** @var int|null the CPUs of the server (a test sets them) */
+    public $cpus;
+
     /** @var array<string>|null the files of the pools (a test sets them) */
     public $files;
 
@@ -157,6 +167,32 @@ class PhpFpmTuning extends TuningBase
     }
 
     /**
+     * The CPUs of the server: /proc/cpuinfo, else NUMBER_OF_PROCESSORS (Windows). Null: unknown.
+     */
+    public function cpuCount(): ?int
+    {
+        if (isset($this->cpus)) {
+            return $this->cpus;
+        }
+        $cpuinfo = @file_get_contents('/proc/cpuinfo');
+        $count = is_string($cpuinfo) ? intval(preg_match_all('/^processor\s*:/m', $cpuinfo)) : 0;
+        if ($count > 0) {
+            return $count;
+        }
+        $env = getenv('NUMBER_OF_PROCESSORS');
+        return is_string($env) && intval($env) > 0 ? intval($env) : null;
+    }
+
+    /**
+     * Whether pm.max_children of all the pools is more than the CPUs can run (CHILDREN_PER_CPU each).
+     */
+    public function tooManyForCpu(): bool
+    {
+        $cpus = $this->cpuCount();
+        return !is_null($cpus) && $cpus > 0 && $this->totalChildren() > $cpus * static::CHILDREN_PER_CPU;
+    }
+
+    /**
      * Whether a pool lets fewer than MIN_CHILDREN requests run at once.
      */
     public function tooFewChildren(): bool
@@ -174,7 +210,7 @@ class PhpFpmTuning extends TuningBase
         if (count($this->pools()) == 0) {
             return SystemRequireResult::OK;
         }
-        return count($this->shortIdlePools()) > 0 || $this->tooManyChildren() || $this->tooFewChildren()
+        return count($this->shortIdlePools()) > 0 || $this->tooManyChildren() || $this->tooFewChildren() || $this->tooManyForCpu()
             ? SystemRequireResult::WARNING
             : SystemRequireResult::OK;
     }
@@ -202,6 +238,10 @@ class PhpFpmTuning extends TuningBase
         if (!is_null($memory)) {
             $text .= ' / ' . exmtrans('tuning.item.php_fpm.memory', ['memory' => $memory, 'children' => $this->totalChildren()]);
         }
+        $cpus = $this->cpuCount();
+        if (!is_null($cpus)) {
+            $text .= ' / ' . exmtrans('tuning.item.php_fpm.cpu', ['cpus' => $cpus]);
+        }
         return $text;
     }
 
@@ -216,6 +256,9 @@ class PhpFpmTuning extends TuningBase
         }
         if ($this->tooFewChildren()) {
             $messages[] = exmtrans('tuning.item.php_fpm.warning_few', ['min' => static::MIN_CHILDREN]);
+        }
+        if ($this->tooManyForCpu()) {
+            $messages[] = exmtrans('tuning.item.php_fpm.warning_cpu', ['children' => $this->totalChildren(), 'cpus' => $this->cpuCount(), 'per' => static::CHILDREN_PER_CPU]);
         }
         return implode(' ', $messages);
     }

@@ -71,6 +71,8 @@ class LogManagementController extends AdminControllerBase
 
         $content->row(view('exment::log_management.index', [
             'types' => LogCatalog::types(),
+            // the important operations of the last days, while the alerts of the logs are used (ISS00150, stage 4)
+            'recent' => \Exceedone\Exment\Services\LogManagement\LogAlerts::enabled() ? \Exceedone\Exment\Services\LogManagement\RecentEvents::events() : null,
             'sizeWarning' => \Exceedone\Exment\Services\LogManagement\LogSize::warning(),
             'isSystem' => $isSystem,
             'settingUrl' => admin_urls('log_management', 'setting'),

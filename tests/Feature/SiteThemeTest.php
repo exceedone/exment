@@ -353,4 +353,28 @@ b
         System::clearCache();
         Features::reset();
     }
+
+    public function testTheNameAndTheDescriptionInTheLanguageOfTheScreen(): void
+    {
+        $definition = ['label' => 'Corporate', 'label_ja' => '企業', 'label_zh_CN' => '企业', 'description' => 'A company site.'];
+        $locale = app()->getLocale();
+        try {
+            app()->setLocale('ja');
+            $this->assertSame('企業', Theme::localized($definition, 'label', 'x'));
+            // no description in Japanese: the one without a language
+            $this->assertSame('A company site.', Theme::localized($definition, 'description', ''));
+            app()->setLocale('zh_CN');
+            $this->assertSame('企业', Theme::localized($definition, 'label', 'x'));
+            app()->setLocale('vi');
+            $this->assertSame('Corporate', Theme::localized($definition, 'label', 'x'));
+            $this->assertSame('x', Theme::localized([], 'label', 'x'));
+
+            // the bundled theme "standard" in Vietnamese
+            $standard = Theme::available()['standard'];
+            $this->assertSame('Chuẩn', $standard['label']);
+            $this->assertStringNotContainsString('It overrides no view', $standard['description']);
+        } finally {
+            app()->setLocale($locale);
+        }
+    }
 }

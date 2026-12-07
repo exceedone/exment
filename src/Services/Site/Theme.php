@@ -107,8 +107,8 @@ class Theme
             $outdated = count($problems) === 0 ? static::outdatedViews($folder) : [];
             $themes[strval($name)] = [
                 'name' => strval($name),
-                'label' => strval($definition['label'] ?? $name),
-                'description' => strval($definition['description'] ?? ''),
+                'label' => static::localized($definition, 'label', strval($name)),
+                'description' => static::localized($definition, 'description', ''),
                 'parent' => isset($definition['parent']) && $definition['parent'] !== '' ? strval($definition['parent']) : null,
                 'folder' => $folder,
                 'source' => $source,
@@ -624,5 +624,36 @@ class Theme
     public static function applied(): array
     {
         return static::$applied ?? [];
+    }
+
+    /**
+     * A value of the settings of the theme used on the site (theme.json "settings", set on the
+     * appearance page), for the views of a theme: checked by its type (ThemeSettings).
+     *
+     * @param mixed $default
+     * @return mixed
+     */
+    public static function setting(string $key, $default = null)
+    {
+        return ThemeSettings::get($key, $default);
+    }
+
+    /**
+     * A text of theme.json in the language of the screen: "label_<locale>" / "description_<locale>"
+     * (as "label_vi", "label_zh_CN"), else the text without a language.
+     *
+     * @param array<string, mixed> $definition
+     */
+    public static function localized(array $definition, string $key, string $default): string
+    {
+        $locale = strval(app()->getLocale());
+        foreach ([$locale, explode('_', str_replace('-', '_', $locale))[0]] as $l) {
+            $value = $definition[$key . '_' . $l] ?? null;
+            if (is_string($value) && $value !== '') {
+                return $value;
+            }
+        }
+        $value = $definition[$key] ?? null;
+        return is_string($value) && $value !== '' ? $value : $default;
     }
 }

@@ -73,7 +73,7 @@ class HeadersSecurity extends SecurityBase
     {
         $missing = $this->missing();
         if ($missing === null) {
-            return exmtrans('security_check.not_checked');
+            return SiteProbe::notCheckedText();
         }
         return count($missing) === 0 ? exmtrans('security_check.result_ok') : exmtrans('security_check.missing', ['items' => implode(', ', $missing)]);
     }
