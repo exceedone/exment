@@ -219,6 +219,7 @@ class FileController extends AdminControllerBase
         }
 
         $path = $data->path;
+        $disk = null;
         try {
             $disk = Storage::disk(config('admin.upload.disk'));
             $timing->mark('fdisk');
@@ -229,7 +230,8 @@ class FileController extends AdminControllerBase
             $exists = false;
         }
 
-        if (!$exists) {
+        // the disk is null only when making it failed (then $exists is false too)
+        if (!$exists || is_null($disk)) {
             if ($options['asApi']) {
                 return abortJson(404, ErrorCode::DATA_NOT_FOUND());
             }
