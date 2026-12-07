@@ -137,7 +137,7 @@ abstract class SpOut extends FormatBase
      * get cell value
      *
      * @param Cell|string $cell
-     * @param Worksheet|SheetInterface $sheet
+     * @param Worksheet|SheetInterface<\OpenSpout\Reader\RowIteratorInterface> $sheet
      * @param bool $isGetMerge
      * @return null
      */
