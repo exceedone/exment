@@ -119,7 +119,7 @@ jobs:
           # dev-master stands for 3.99.0 (the newest of the 3.x line, Exment 7.4), in the json and in the lock (its alias, and the requirement
           # of exment it keeps), so exment's ^2.1.1 is met.
           git -C exment-boilerplate/exment-admin-core checkout -B master
-          docker compose -f docker-compose.yml exec -T php sed -i -E -e 's/"dev-master as 1\.[0-9.]+"/"dev-master as 3.99.0"/' -e 's/"alias": "1\.[0-9.]+"/"alias": "3.99.0"/' -e 's/"alias_normalized": "1\.[0-9.]+"/"alias_normalized": "3.99.0.0"/' -e 's#"exceedone/exment-admin-core": "\^[12]\.[0-9.]+"#"exceedone/exment-admin-core": "^3.0"#' composer.json composer.lock
+          docker compose -f docker-compose.yml exec -T php sed -i -E -e 's/"dev-master as [12]\.[0-9.]+"/"dev-master as 3.99.0"/' -e 's/"alias": "[12]\.[0-9.]+"/"alias": "3.99.0"/' -e 's/"alias_normalized": "[12]\.[0-9.]+"/"alias_normalized": "3.99.0.0"/' -e 's#"exceedone/exment-admin-core": "\^[12]\.[0-9.]+"#"exceedone/exment-admin-core": "^3.0"#' composer.json composer.lock
 
       - name: Make mysql init
         working-directory: docker-exment
