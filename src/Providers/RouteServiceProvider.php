@@ -289,6 +289,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('system', 'SystemController@post');
             $router->put('system/filedelete', 'SystemController@filedelete');
             $router->post('system/send_testmail', 'SystemController@sendTestMail');
+            // the update waiting after the files were replaced, from the button of the dashboard
+            $router->post('system/run_update', 'SystemController@runUpdate');
 
             // the settings once on the detail page of the system settings (#2157)
             $router->get('safety_check_setting', 'SafetyCheckSettingController@index');

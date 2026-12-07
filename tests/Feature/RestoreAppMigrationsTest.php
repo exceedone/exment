@@ -8,7 +8,8 @@ use Exceedone\Exment\Services\BackupRestore\SchemaCheck;
  * The migrations of the application before migrate, after a restore of an older Exment (ISS03010
  * F-01): the default migrations of a Laravel 12 skeleton make tables (users...) that the backup has
  * under other records. A migration whose tables are all there is recorded as run; an empty table
- * in its way is dropped for it to make again; a table with rows in its way is told, not touched.
+ * in its way is dropped for it to make again; a table with rows in its way (failed_jobs of v6) is
+ * set aside and put back after migrate, with its rows: the restore does not stop there.
  *
  * The tables and the folder of migrations of the test are made and removed here (DDL: no
  * transaction).
@@ -72,9 +73,17 @@ class RestoreAppMigrationsTest extends FeatureTestBase
         $this->assertSame(['zz_app_empty'], $settled['dropped']);
         $this->assertFalse(\Schema::hasTable('zz_app_empty'));
         $this->assertFalse(\DB::table('migrations')->where('migration', '2999_01_01_000002_zz_empty')->exists());
-        // a table with rows in its way: told, not touched
-        $this->assertSame(['2999_01_01_000003_zz_rows' => ['zz_app_rows']], $settled['conflicts']);
-        $this->assertSame(1, \DB::table('zz_app_rows')->count());
+        // a table with rows in its way: set aside (not a conflict), put back after migrate
+        $this->assertSame([], $settled['conflicts']);
+        $this->assertSame(['zz_app_rows'], array_keys($settled['kept']));
+        $this->assertFalse(\Schema::hasTable('zz_app_rows'), 'set aside for the migration');
+        $this->assertTrue(\Schema::hasTable($settled['kept']['zz_app_rows']));
+        $this->assertSame(0, \Artisan::call('migrate', ['--force' => true, '--path' => $this->dir . '/2999_01_01_000003_zz_rows.php', '--realpath' => true]));
+        $this->assertTrue(\Schema::hasTable('zz_app_other'), 'the migration made its other table');
+        $this->assertSame([], SchemaCheck::putBackKept($settled['kept']));
+        $this->assertSame(1, \DB::table('zz_app_rows')->count(), 'the table with its row is back');
+        $this->assertSame('kept', \DB::table('zz_app_rows')->value('name'));
+        $this->assertFalse(\Schema::hasTable($settled['kept']['zz_app_rows']));
 
         // migrate makes the tables of the migration whose empty table was dropped
         $this->assertSame(0, \Artisan::call('migrate', ['--force' => true, '--path' => $this->dir . '/2999_01_01_000002_zz_empty.php', '--realpath' => true]));
@@ -91,5 +100,6 @@ class RestoreAppMigrationsTest extends FeatureTestBase
         $this->assertSame([], array_intersect($this->migrations, $settled['recorded']));
         $this->assertSame([], $settled['dropped']);
         $this->assertSame([], $settled['conflicts']);
+        $this->assertSame([], $settled['kept']);
     }
 }
