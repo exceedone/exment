@@ -351,6 +351,7 @@ return [
             'mistake_mysql_mariadb' => '사용 중인 데이터베이스는 :database이지만 :database_select을(를) 선택했습니다. 설정 내용을 확인하십시오.',
             'not_require_php_version' => 'PHP는 :min 이상 :max 미만 버전이 필요합니다. 사용 중인 버전은 :current입니다.',
             'not_require_database_version_min' => ':database는 :min 이상 버전이 필요합니다. 사용 중인 버전은 :current입니다.',
+            'database_too_old_nothing_changed' => '데이터베이스를 새 버전으로 올린 뒤 다시 실행하십시오. 데이터베이스와 파일은 아무것도 바꾸지 않았습니다.',
             'not_require_database_version_min_maxlt' => ':database는 :min 이상 :max_lt 미만 버전이 필요합니다. 사용 중인 버전은 :current입니다.',
         ],
     ],
