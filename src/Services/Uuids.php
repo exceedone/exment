@@ -2,8 +2,6 @@
 
 namespace Exceedone\Exment\Services;
 
-use Webpatser\Uuid\Uuid;
-
 trait Uuids
 {
     /**
@@ -16,7 +14,7 @@ trait Uuids
         parent::boot();
         static::creating(function ($model) {
             if (is_null($model->{$model->getKeyName()})) {
-                $model->{$model->getKeyName()} = Uuid::generate()->string;
+                $model->{$model->getKeyName()} = make_uuid();
             }
         });
     }
