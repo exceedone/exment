@@ -1655,6 +1655,8 @@ return [
             'restore_app_migration_conflict' => '복원한 데이터베이스에, 아직 실행하지 않은 마이그레이션(:migrations)이 만드는 테이블(:tables)이 데이터가 들어 있는 상태로 이미 있습니다. 데이터를 확인한 뒤 그 마이그레이션을 실행한 것으로 기록하거나, 테이블을 고친 뒤 php artisan exment:update를 실행하세요.',
             'restore_definition_cut' => '이 백업은 중간까지만 있습니다(테이블 정의가 끝까지 없습니다). :table 의 데이터가 데이터베이스의 현재 테이블과 맞지 않습니다(테이블이 없거나 열이 다릅니다).',
             'restore_converted' => '백업을 이 버전에 맞게 변환했습니다(:count곳). 변환한 내용은 이 실행의 로그(다운로드할 수 있습니다)에 있습니다.',
+            'restore_updated' => '복원 후 업데이트(php artisan exment:update와 같은 처리)도 완료되었습니다. 명령을 실행할 필요가 없습니다.',
+            'restore_update_failed' => '복원 후 업데이트(php artisan exment:update와 같은 처리)에 실패했습니다. 서버에서 php artisan exment:update --force를 실행하십시오. 자세한 내용은 이 실행의 로그를 확인하십시오.',
             'edit_filename_confirm' => '파일 이름 편집',
             'edit_filename_text' => '백업 파일의 파일 이름을 입력하십시오. ※일부 문자는 사용할 수 없습니다.',
             'same_filename' => '해당 파일 이름의 백업 파일이 이미 생성되어 있습니다.',

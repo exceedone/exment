@@ -58,6 +58,14 @@ class Restore
     protected $conversions = 0;
 
     /**
+     * The tables with rows set aside by settleAppMigrations() for a migration of the application,
+     * put back after migrate (SchemaCheck::putBackKept()).
+     *
+     * @var array<string, string>
+     */
+    protected $keptTables = [];
+
+    /**
      * Create a new command instance.
      *
      * @return void
@@ -199,17 +207,24 @@ class Restore
             $progress->advance(1);
 
             if (!$this->settleAppMigrations($progress)) {
-                // a table with rows in the way of a migration of the application: a person decides
+                // a table with rows in the way of a migration of the application that could not be
+                // set aside: a person decides
                 $result = -1;
             } elseif (!$this->migrateToCurrentSchema()) {
+                $this->putBackKeptTables($progress);
                 $progress->error('migrate failed after the database was restored: the schema is still at the version of the backup');
                 $result = -1;
-            } elseif (!$this->checkTables($progress)) {
+            } elseif (!$this->putBackKeptTables($progress) || !$this->checkTables($progress)) {
                 // the tables of Exment are not all there: the site cannot be used as it is
                 $result = -1;
             } else {
                 // the tables made for an older backup: their index columns, as the settings say
                 $this->makeIndexColumns($progress);
+                // the rest of what `php artisan exment:update` does (the data of the install, the
+                // files to publish...): nobody has to run it by hand after a restore
+                if (!$this->runUpdate($progress)) {
+                    $result = -1;
+                }
             }
 
             // after migrate: the views read the columns of the current schema
@@ -433,6 +448,48 @@ class Restore
     }
 
     /**
+     * After migrate: the tables with rows set aside for a migration of the application, back under
+     * their names. False (told) when one stays under its kept name.
+     */
+    protected function putBackKeptTables(RunProgress $progress): bool
+    {
+        if (count($this->keptTables) === 0) {
+            return true;
+        }
+        $left = SchemaCheck::putBackKept($this->keptTables);
+        $this->keptTables = [];
+        if (count($left) === 0) {
+            return true;
+        }
+        $progress->error('tables set aside for a migration could not be put back: ' . json_encode($left));
+        \Log::error('Restore: tables set aside for a migration of the application not put back.', $left);
+        return false;
+    }
+
+    /**
+     * After the database is brought to this version: `php artisan exment:update --force`, as a
+     * person would run it after a restore of an older backup (the data of the install, the files to
+     * publish, the site marked installed). Said on the screen; false when it fails.
+     */
+    protected function runUpdate(RunProgress $progress): bool
+    {
+        try {
+            $exitCode = \Artisan::call('exment:update', ['--force' => true]);
+        } catch (\Throwable $e) {
+            \Log::error('Restore: exment:update threw after restoring the database.', ['exception' => $e]);
+            $progress->error(strval(exmtrans('backup.message.restore_update_failed')));
+            return false;
+        }
+        if ($exitCode !== 0) {
+            \Log::error('Restore: exment:update failed after restoring the database.', ['exitCode' => $exitCode, 'output' => \Artisan::output()]);
+            $progress->error(strval(exmtrans('backup.message.restore_update_failed')));
+            return false;
+        }
+        $progress->info(strval(exmtrans('backup.message.restore_updated')));
+        return true;
+    }
+
+    /**
      * Before migrate: the migrations of the application (the default ones of the Laravel skeleton)
      * whose tables the backup of an older Exment has under other records (SchemaCheck). In the log;
      * false when a table with rows is in the way.
@@ -445,7 +502,8 @@ class Restore
             $progress->error('the migrations of the application could not be checked: ' . $e->getMessage());
             return false;
         }
-        if (count($settled['recorded']) > 0 || count($settled['dropped']) > 0) {
+        $this->keptTables = $settled['kept'] ?? [];
+        if (count($settled['recorded']) > 0 || count($settled['dropped']) > 0 || count($this->keptTables) > 0) {
             $progress->info('migrations of the application whose tables the backup has: recorded as run, or their empty tables made again', $settled);
             $this->conversions++;
         }

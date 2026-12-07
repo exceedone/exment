@@ -1655,6 +1655,8 @@ return [
             'restore_app_migration_conflict' => 'La base de datos restaurada ya tiene, con filas, las tablas (:tables) que crean migraciones aún no ejecutadas (:migrations). Compruebe los datos y después registre esas migraciones como ejecutadas, o corrija las tablas y ejecute php artisan exment:update.',
             'restore_definition_cut' => 'Esta copia de seguridad está incompleta: su definición de tablas no llega al final, y los datos de :table no encajan con la tabla de la base de datos (la tabla no existe o sus columnas son distintas).',
             'restore_converted' => 'La copia de seguridad se convirtió para esta versión (:count cambios). Lo que se convirtió está en el registro de esta ejecución (se puede descargar).',
+            'restore_updated' => 'La actualización después de la restauración (igual que php artisan exment:update) también se ha completado. No es necesario ejecutar ningún comando.',
+            'restore_update_failed' => 'La actualización después de la restauración (igual que php artisan exment:update) ha fallado. Ejecute php artisan exment:update --force en el servidor. Consulte el registro de esta ejecución para más detalles.',
             'edit_filename_confirm' => 'Editar nombre de archivo',
             'edit_filename_text' => 'Introduzca el nombre del archivo de copia de seguridad. Algunos caracteres no se pueden usar.',
             'same_filename' => 'Ya existe un archivo de copia de seguridad con ese nombre.',
