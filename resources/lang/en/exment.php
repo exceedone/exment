@@ -1177,6 +1177,11 @@ return [
                 'explain' => 'The system performance log and the debug modes of .env (EXMENT_DEBUG_MODE_*) write a log on every request. Turn them off after the investigation.',
                 'warning' => 'A log for investigation is on.',
             ],
+            'log_level' => [
+                'label' => 'Level of the application log (LOG_LEVEL)',
+                'explain' => 'With LOG_LEVEL debug (the default of Laravel) or info, every detailed message of Laravel, Exment and the plugins is written to the log file on each request. On a site in use, warning keeps what is needed to find a problem and writes much less.',
+                'warning' => 'The application log is :levels. Set .env as follows.',
+            ],
             'log_size' => [
                 'label' => 'Size of the logs',
                 'explain' => 'The files of the application log take more than 1 GB, or a log of the database is kept until deleted with more than 1,000,000 records.',
@@ -1206,6 +1211,8 @@ return [
                 'warning_idle' => 'Some pools stop their processes soon (:pools). For a site used often, use dynamic or a longer idle time.',
                 'warning_many' => 'max_children in all is too many for the memory of the server; it runs out of memory when busy.',
                 'warning_few' => 'Some pools have max_children under :min; requests at the same time wait.',
+                'cpu' => ':cpus CPUs',
+                'warning_cpu' => 'The total of max_children (:children) is too many for :cpus CPUs (up to :per each). Requests that come together share the CPUs and are all slow. Several sites (tenants) on one server count together. Add CPUs, lower max_children of the pools, or move sites to another server.',
             ],
             'route_cache' => [
                 'label' => 'Route cache (route:cache)',
