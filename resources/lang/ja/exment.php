@@ -872,6 +872,7 @@ return [
         'result_ok' => '問題なし',
         'result_ng' => '修正してください',
         'not_checked' => '確認できませんでした（サーバーからこのサイトに接続できません）',
+        'no_app_url' => '確認できませんでした（APP_URL が未設定です。.env の APP_URL にサイトのアドレスを書いてください。コンテナなどでサーバーからそのアドレスに届かないときは EXMENT_SITE_PROBE_URL も）',
         'missing' => 'ありません: :items',
         'exposed' => '外部から閲覧できます: :items',
         'fix' => '修正',
