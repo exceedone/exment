@@ -2,7 +2,6 @@
 
 namespace Exceedone\Exment\Services;
 
-
 trait Uuids
 {
     /**
