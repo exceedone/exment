@@ -853,6 +853,7 @@ return [
         'result_ng' => 'Cần khắc phục',
         'not_checked' => 'Không thể kiểm tra (máy chủ không truy cập được trang web này)',
         'no_app_url' => 'Không kiểm tra được (chưa đặt APP_URL: hãy ghi địa chỉ của trang vào APP_URL trong .env, và cả EXMENT_SITE_PROBE_URL nếu máy chủ không tới được địa chỉ đó, như trong container)',
+        'app_url_other' => 'Không kiểm tra được (APP_URL (:app_url) khác địa chỉ của trang này (:host): hãy ghi địa chỉ của trang vào APP_URL trong .env, và cả EXMENT_SITE_PROBE_URL nếu máy chủ không tới được địa chỉ đó, như trong container)',
         'missing' => 'Còn thiếu: :items',
         'exposed' => 'Có thể mở từ bên ngoài: :items',
         'fix' => 'Khắc phục',
