@@ -66,6 +66,39 @@ class PackFeatureRowsTest extends FeatureTestBase
         }
     }
 
+    /**
+     * The pack is read in the language of the site (APP_LOCALE), not of the page or the command
+     * line: the same names whoever turns it on, from wherever. The language of the page is kept.
+     */
+    public function testThePackInTheLanguageOfTheSite(): void
+    {
+        $site = config('exment.locale');
+        $page = app()->getLocale();
+        $names = function (string $key): array {
+            $config = FeaturePacks::config($key);
+            return [
+                'menu' => strval($config['admin_menu'][0]['title'] ?? ''),
+                'role' => strval(($config['role_groups'] ?? $config['roles'] ?? [])[0]['role_group_view_name'] ?? ''),
+            ];
+        };
+        try {
+            config(['exment.locale' => 'ja']);
+            app()->setLocale('en');
+            $this->assertSame('資産管理', $names(Features::ASSET)['menu'], 'the site in Japanese, the page in English');
+            $this->assertSame('en', app()->getLocale(), 'the language of the page is kept');
+
+            config(['exment.locale' => 'en']);
+            app()->setLocale('ja');
+            $english = $names(Features::ASSET);
+            $this->assertNotSame('資産管理', $english['menu'], 'the site in English, the page in Japanese');
+            $this->assertNotSame('', $english['menu']);
+            $this->assertSame('ja', app()->getLocale());
+        } finally {
+            config(['exment.locale' => $site]);
+            app()->setLocale($page);
+        }
+    }
+
     /** A site that read the HR template before 7.4: the pack lacks a column; turning the row on adds it. */
     public function testTurningTheRowOnAddsWhatTheTemplateSiteLacks(): void
     {

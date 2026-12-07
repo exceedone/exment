@@ -82,7 +82,10 @@ class FeaturePacks
     }
 
     /**
-     * The pack of a feature in the language of the page (with the names in the other languages).
+     * The pack of a feature in the language of the site (APP_LOCALE, Menu::siteLocale), with the
+     * names in the other languages: the tables, menus, role groups and options it makes are for
+     * every user, so they do not depend on who turns the feature on, nor on the screen or the
+     * command line it is done from (as the document layouts of the pack, DocumentPresets).
      *
      * @return array<string, mixed>
      */
@@ -92,7 +95,13 @@ class FeaturePacks
         if (!isset($path) || !File::exists("$path/config.json")) {
             throw new \RuntimeException("The feature $key has no pack.");
         }
-        $json = (new TemplateImporter())->getMergeJson(File::get("$path/config.json"), ['basePath' => $path]);
+        $locale = app()->getLocale();
+        app()->setLocale(\Exceedone\Exment\Model\Menu::siteLocale());
+        try {
+            $json = (new TemplateImporter())->getMergeJson(File::get("$path/config.json"), ['basePath' => $path]);
+        } finally {
+            app()->setLocale($locale);
+        }
         if (!is_array($json)) {
             throw new \RuntimeException("The pack of the feature $key cannot be read.");
         }
