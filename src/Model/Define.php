@@ -801,10 +801,11 @@ class Define
     ];
 
     // min: the install stops below it. recommended: the versions that still get fixes from their
-    // makers (the security check and exment:update say so below it; ISS00216)
+    // makers (the security check and exment:update say so below it; ISS00216).
+    // 7.4: MySQL 8.0 and MariaDB 10.11 at least (MySQL 5.7 got its last fix in 2023-10)
     public const DATABASE_VERSION = [
-        'mysql' => ['min' => '5.7.8', 'recommended' => '8.0'],
-        'mariadb' => ['min' => '10.2.7', 'recommended' => '10.11'],
+        'mysql' => ['min' => '8.0', 'recommended' => '8.0'],
+        'mariadb' => ['min' => '10.11', 'recommended' => '10.11'],
         'sqlsrv' => ['min' => '13.0.0.0', 'recommended' => '13.0'],
     ];
 
