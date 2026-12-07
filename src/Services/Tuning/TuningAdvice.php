@@ -24,6 +24,12 @@ use Exceedone\Exment\Services\SystemRequire\Tuning\ViewUsage;
  */
 class TuningAdvice
 {
+    /** the action that counts the data now (the scheduled job of exment:tuning-data) */
+    public const ACTION_COUNT = 'advice_count';
+
+    /** the scheduled job that counts the data */
+    public const COUNT_JOB = 'tuning_data';
+
     /** how many of each are shown */
     public const SHOWN = 10;
 
@@ -56,6 +62,15 @@ class TuningAdvice
             $this->stats = DataStats::load();
         }
         return $this->stats;
+    }
+
+    /**
+     * Whether the data was counted (exment:tuning-data, each night): the advice of the columns
+     * and of the tables needs the rows of the tables. Not counted, it says so, not "none".
+     */
+    public function dataCounted(): bool
+    {
+        return $this->stats() !== null;
     }
 
     /** Whether anything was counted yet. */

@@ -43,12 +43,29 @@
     </div>
 </div>
 
+{{-- the data not counted yet: the advice of the columns and the tables would say "none" --}}
+@if(!$dataCounted)
+<div class="box box-warning" id="tuning-advice-data-not-counted">
+    <div class="box-body">
+        <p class="fw-bold">{{ exmtrans('tuning.advice.data_not_counted') }}</p>
+        <form method="post" action="{{ $actionUrl }}" style="display:inline">
+            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="{{ \Exceedone\Exment\Services\Tuning\TuningAdvice::ACTION_COUNT }}">
+            <button type="submit" class="btn btn-sm btn-primary">{{ exmtrans('tuning.advice.count_button') }}</button>
+        </form>
+        <span class="text-muted" style="margin-left:8px">{{ exmtrans('tuning.advice.count_help') }}</span>
+    </div>
+</div>
+@endif
+
 {{-- the search index of the columns the views use --}}
 <div class="box box-default" id="tuning-advice-indexes">
     <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('tuning.advice.indexes') }}</h3></div>
     <div class="box-body">
         <p class="text-muted">{{ exmtrans('tuning.advice.indexes_help') }}</p>
-        @if(count($indexes) === 0)
+        @if(!$dataCounted)
+        <p class="text-muted">{{ exmtrans('tuning.advice.data_not_counted_short') }}</p>
+        @elseif(count($indexes) === 0)
         <p class="text-muted">{{ exmtrans('tuning.advice.none') }}</p>
         @else
         <form method="post" action="{{ $actionUrl }}" data-confirm="{{ exmtrans('tuning.advice.indexes_confirm') }}" onsubmit="return window.confirm(this.dataset.confirm);">
@@ -87,7 +104,9 @@
     <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('tuning.advice.regular_columns') }}</h3></div>
     <div class="box-body">
         <p class="text-muted">{{ exmtrans('tuning.advice.regular_columns_help') }}</p>
-        @if(count($regularColumns) === 0)
+        @if(!$dataCounted)
+        <p class="text-muted">{{ exmtrans('tuning.advice.data_not_counted_short') }}</p>
+        @elseif(count($regularColumns) === 0)
         <p class="text-muted">{{ exmtrans('tuning.advice.none') }}</p>
         @else
         <table class="table table-condensed">

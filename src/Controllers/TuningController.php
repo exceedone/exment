@@ -73,6 +73,7 @@ class TuningController extends AdminControllerBase
         $advice = new \Exceedone\Exment\Services\Tuning\TuningAdvice();
         $content->row(view('exment::tuning.advice', [
             'counted' => $advice->counted(),
+            'dataCounted' => $advice->dataCounted(),
             'keepDays' => \Exceedone\Exment\Services\Tuning\UsageMeter::KEEP_DAYS,
             'slowPages' => $advice->slowPages(),
             'indexes' => $advice->indexes(),
@@ -116,6 +117,20 @@ class TuningController extends AdminControllerBase
         // the upkeep of the database (ISS02989)
         if (in_array($action, ['db_analyze', 'db_optimize', 'db_plan'], true)) {
             return $this->dbAction($request, $action);
+        }
+
+        // the data of the advice counted now, by its scheduled job (ISS03041)
+        if ($action === \Exceedone\Exment\Services\Tuning\TuningAdvice::ACTION_COUNT) {
+            if (!\Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\Tuning\UsageMeter::FEATURE)) {
+                abort(404);
+            }
+            [$done, $reason] = \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::runNow(\Exceedone\Exment\Services\Tuning\TuningAdvice::COUNT_JOB, \Exment::getUserId());
+            if ($done) {
+                admin_toastr(exmtrans('tuning.advice.count_started'));
+            } else {
+                admin_toastr(\Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::unavailableText($reason ?? 'failed') . ' ' . exmtrans('tuning.advice.count_command'), 'error');
+            }
+            return redirect()->to(admin_urls('tuning', 'advice'));
         }
 
         // the search index of the chosen columns, added in the background (ISS02927)
