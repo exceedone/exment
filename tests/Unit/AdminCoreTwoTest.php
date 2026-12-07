@@ -5,7 +5,8 @@ namespace Exceedone\Exment\Tests\Unit;
 use Exceedone\Exment\Form\Field\Checkboxone;
 
 /**
- * Exment 7.3 is built on admin-core 2.x (ISS02862 B5): no iCheck is loaded, and the date
+ * Exment 7.3 is built on admin-core 2.x (ISS02862 B5), Exment 7.4 on 3.x (Laravel 13, with 2.x
+ * merged in): no iCheck is loaded, and the date
  * pickers of Exment's own scripts are flatpickr. The old paths stay for a page (a plugin) that
  * still loads the old plugins.
  *
@@ -22,7 +23,8 @@ class AdminCoreTwoTest extends UnitTestBase
     public function testExmentNeedsAdminCoreTwo(): void
     {
         $composer = json_decode($this->read('composer.json'), true);
-        $this->assertSame('^2.1.1', $composer['require']['exceedone/exment-admin-core'] ?? null);
+        // 7.4: the 3.x line of admin-core (Laravel 13)
+        $this->assertSame('^3.0', $composer['require']['exceedone/exment-admin-core'] ?? null);
     }
 
     public function testNoICheckIsLoaded(): void
@@ -82,9 +84,9 @@ class AdminCoreTwoTest extends UnitTestBase
     {
         foreach (['unittest', 'phpstan', 'coverage', 'check-lang'] as $name) {
             $workflow = $this->read(".github/workflows/{$name}.yml");
-            // Laravel 13: the admin-core branch of Laravel 13 (2.x merged) until its release branch is made
-            $this->assertMatchesRegularExpression('/repository: exceedone\/exment-admin-core\n(\s+#[^\n]*\n)*\s+ref: (2\.x|feature\/laravel-13-upgrade)\n/', $workflow, $name);
-            $this->assertStringContainsString('"dev-master as 2.99.0"', $workflow, $name);
+            // 7.4: the 3.x line of admin-core, taken as 3.99.0 by the boilerplate
+            $this->assertMatchesRegularExpression('/repository: exceedone\/exment-admin-core\n(\s+#[^\n]*\n)*\s+ref: 3\.x\n/', $workflow, $name);
+            $this->assertStringContainsString('"dev-master as 3.99.0"', $workflow, $name);
         }
     }
 }
