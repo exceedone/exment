@@ -57,7 +57,8 @@ class Driver extends EnumBase
                     $classname = Adapter\ExmentAdapterS3::class;
                     break;
                 case self::AZURE:
-                    $classname = Adapter\ExmentAdapterAzure::class;
+                    // azure-oss/storage-blob-flysystem when installed (ISS00170); else the old package
+                    $classname = Adapter\ExmentAdapterAzureOss::available() ? Adapter\ExmentAdapterAzureOss::class : Adapter\ExmentAdapterAzure::class;
                     break;
                 case self::FTP:
                     $classname = Adapter\ExmentAdapterFtp::class;

@@ -38,6 +38,10 @@ parameters:
             identifier: class.notFound
             message: "#ReCaptcha#"
             path: vendor/exceedone/exment/src/Services/ReCaptchaService.php
+        # azure-oss/storage-blob-flysystem is optional (the site installs it for Azure) and is not installed in CI.
+        -
+            message: "#AzureOss#"
+            path: vendor/exceedone/exment/src/Storage/Adapter/ExmentAdapterAzureOss.php
 
         -
             message: "#^Call to an undefined method ExmentAdminCore\\\\Admin.#"
