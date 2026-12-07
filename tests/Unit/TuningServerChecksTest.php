@@ -515,6 +515,69 @@ class TuningServerChecksTest extends UnitTestBase
     }
 
     /**
+     * PHP-FPM against the CPUs: the pools of all the sites on the server count together
+     * (ex1task, 2026-12: 10 pools of 6 on 2 vCPU).
+     *
+     * @return void
+     */
+    public function testPhpFpmCpu()
+    {
+        $pools = "";
+        for ($i = 1; $i <= 10; $i++) {
+            $pools .= "[tenant{$i}]
+pm = ondemand
+pm.max_children = 6
+pm.process_idle_timeout = 3600s
+";
+        }
+        $check = new TuningPhpFpmTuning();
+        $check->files = [$this->tempFile($pools)];
+        $check->memoryMb = 64000;
+        $check->cpus = 2;
+        $this->assertSame(60, $check->totalChildren());
+        $this->assertTrue($check->tooManyForCpu());
+        $this->assertSame(SystemRequireResult::WARNING, $check->checkResult());
+        $this->assertStringContainsString(exmtrans('tuning.item.php_fpm.cpu', ['cpus' => 2]), strval($check->getResultText()));
+
+        // enough CPUs: no advice for the CPUs
+        $check = new TuningPhpFpmTuning();
+        $check->files = [$this->tempFile($pools)];
+        $check->memoryMb = 64000;
+        $check->cpus = 8;
+        $this->assertFalse($check->tooManyForCpu());
+        $this->assertSame(SystemRequireResult::OK, $check->checkResult());
+    }
+
+    /**
+     * LOG_LEVEL: debug and info are advised against; warning and above are fine.
+     *
+     * @return void
+     */
+    public function testLogLevel()
+    {
+        $check = new TuningLogLevelTuning();
+        $check->levels = ['single' => 'debug'];
+        $this->assertSame(SystemRequireResult::WARNING, $check->checkResult());
+        $this->assertSame(['single' => 'debug'], $check->noisy());
+        $this->assertStringContainsString('LOG_LEVEL=warning', strval($check->getFixText()));
+
+        $check = new TuningLogLevelTuning();
+        $check->levels = ['single' => 'warning', 'daily' => 'error'];
+        $this->assertSame(SystemRequireResult::OK, $check->checkResult());
+
+        // read from the config: a stack of channels, each with its level
+        config([
+            'logging.default' => 'stack',
+            'logging.channels.stack' => ['driver' => 'stack', 'channels' => ['single', 'daily']],
+            'logging.channels.single.level' => 'info',
+            'logging.channels.daily.level' => 'warning',
+        ]);
+        $check = new TuningLogLevelTuning();
+        $this->assertSame(['single' => 'info', 'daily' => 'warning'], $check->levels());
+        $this->assertSame(SystemRequireResult::WARNING, $check->checkResult());
+    }
+
+    /**
      * "php artisan exment:tuning" prints the same report and changes nothing.
      *
      * @return void

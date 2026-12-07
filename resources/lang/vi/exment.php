@@ -1074,6 +1074,11 @@ return [
                 'explain' => 'Nhật ký hiệu năng hệ thống và các chế độ gỡ lỗi trong .env (EXMENT_DEBUG_MODE_*) ghi nhật ký ở mỗi yêu cầu. Vui lòng tắt sau khi điều tra xong.',
                 'warning' => 'Đang bật nhật ký phục vụ điều tra.',
             ],
+            'log_level' => [
+                'label' => 'Mức chi tiết của nhật ký ứng dụng (LOG_LEVEL)',
+                'explain' => 'Với LOG_LEVEL là debug (giá trị mặc định của Laravel) hoặc info, mọi thông báo chi tiết của Laravel, Exment và plugin đều được ghi vào tệp nhật ký ở mỗi yêu cầu. Trên trang đang dùng, đặt warning sẽ giữ những gì cần để điều tra sự cố mà ghi ít hơn nhiều.',
+                'warning' => 'Nhật ký ứng dụng đang là :levels. Hãy đặt .env như sau.',
+            ],
             'log_size' => [
                 'label' => 'Dung lượng log',
                 'explain' => 'Tệp log ứng dụng vượt quá 1 GB, hoặc một log cơ sở dữ liệu lưu đến khi xóa có hơn 1.000.000 bản ghi.',
@@ -1103,6 +1108,8 @@ return [
                 'warning_idle' => 'Có pool dừng tiến trình quá sớm (:pools). Với trang được dùng thường xuyên, vui lòng chuyển sang dynamic hoặc tăng thời gian chờ.',
                 'warning_many' => 'Tổng max_children quá nhiều so với bộ nhớ của máy chủ; khi đông người dùng sẽ bị thiếu bộ nhớ.',
                 'warning_few' => 'Có pool có max_children nhỏ hơn :min; các truy cập đồng thời sẽ phải chờ.',
+                'cpu' => ':cpus CPU',
+                'warning_cpu' => 'Tổng max_children (:children) quá nhiều so với :cpus CPU (tối đa :per mỗi CPU). Các yêu cầu đến cùng lúc chia nhau CPU nên đều chậm. Nhiều trang (tenant) trên một máy chủ được tính chung. Hãy thêm CPU, giảm max_children của pool, hoặc chuyển trang sang máy chủ khác.',
             ],
             'route_cache' => [
                 'label' => 'Bộ nhớ đệm route (route:cache)',

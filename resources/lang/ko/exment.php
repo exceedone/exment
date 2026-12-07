@@ -1074,6 +1074,11 @@ return [
                 'explain' => '시스템 성능 로그와 .env의 디버그 모드(EXMENT_DEBUG_MODE_*)는 요청마다 로그를 기록합니다. 조사가 끝나면 끄십시오.',
                 'warning' => '조사용 로그가 켜져 있습니다.',
             ],
+            'log_level' => [
+                'label' => '앱 로그의 상세 수준(LOG_LEVEL)',
+                'explain' => 'LOG_LEVEL이 debug(Laravel의 기본값)나 info이면, Laravel·Exment·플러그인의 상세한 메시지까지 요청마다 로그 파일에 씁니다. 사용 중인 사이트에서는 warning으로 하면, 문제 조사에 필요한 것은 남기면서 쓰는 양이 크게 줄어듭니다.',
+                'warning' => '앱 로그가 :levels 입니다. .env를 다음과 같이 설정하십시오.',
+            ],
             'log_size' => [
                 'label' => '로그 크기',
                 'explain' => '애플리케이션 로그 파일이 1GB를 넘거나, 삭제할 때까지 보존하는 데이터베이스 로그가 100만 건을 넘었습니다.',
@@ -1103,6 +1108,8 @@ return [
                 'warning_idle' => '프로세스를 금방 종료하는 풀이 있습니다(:pools). 자주 사용하는 사이트는 dynamic으로 설정하거나 대기 시간을 늘리십시오.',
                 'warning_many' => 'max_children 합계가 서버 메모리에 비해 너무 많습니다. 사용량이 많을 때 메모리가 부족해집니다.',
                 'warning_few' => 'max_children이 :min보다 적은 풀이 있습니다. 동시 요청이 대기하게 됩니다.',
+                'cpu' => 'CPU :cpus 개',
+                'warning_cpu' => 'max_children의 합계(:children)가 CPU :cpus 개에 비해 너무 많습니다(1 개당 :per 까지). 동시에 온 요청이 CPU를 나눠 쓰므로 모두 느려집니다. 한 대에 여러 사이트(테넌트)가 있으면 합쳐서 셉니다. CPU를 늘리거나, 풀의 max_children을 줄이거나, 사이트를 다른 서버로 나누십시오.',
             ],
             'route_cache' => [
                 'label' => '라우트 캐시(route:cache)',
