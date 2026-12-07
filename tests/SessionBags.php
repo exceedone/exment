@@ -68,4 +68,30 @@ class SessionBags
         }
         return strval($message);
     }
+
+    /**
+     * Before the next request of a test that read the session (assertSessionHasErrors() and the
+     * like start it again): the errors back to the array the session keeps with json.
+     *
+     * A test sends no session cookie, so the next request starts the session with a new id and
+     * keeps the values of the one in memory; with json, Store::loadSession() then makes the
+     * errors a ViewErrorBag again from what it takes for the array, and an error bag that is one
+     * already comes out empty. A site reads the session of its cookie, so this is for tests only.
+     */
+    public static function keepForNextRequest(): void
+    {
+        if (strval(config('session.serialization', 'php')) !== 'json') {
+            return;
+        }
+        $session = app('session')->driver();
+        $errors = $session->get('errors');
+        if (!$errors instanceof ViewErrorBag) {
+            return;
+        }
+        $kept = [];
+        foreach ($errors->getBags() as $name => $bag) {
+            $kept[$name] = ['format' => $bag->getFormat(), 'messages' => $bag->getMessages()];
+        }
+        $session->put('errors', $kept);
+    }
 }

@@ -260,6 +260,7 @@ class WorkflowScreensCoverageTest extends FeatureTestBase
             $this->assertStringNotContainsString('exment::', $messages[0]);
             $this->assertStringContainsString(exmtrans('workflow.flow_next_count'), $messages[0]);
 
+            \Exceedone\Exment\Tests\SessionBags::keepForNextRequest();
             $page = $this->get($url);
             $page->assertOk();
             foreach ($messages as $message) {
