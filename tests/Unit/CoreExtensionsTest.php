@@ -76,7 +76,6 @@ class CoreExtensionsTest extends UnitTestBase
         });
         $permission = (new \ReflectionClass(Permission::class))->newInstanceWithoutConstructor();
         $method = new \ReflectionMethod(Permission::class, 'hasPermissionByEndpoint');
-        $method->setAccessible(true);
         $this->assertFalse($method->invoke($permission, 'sample-closed', false));
     }
 

@@ -24,7 +24,6 @@ class LabelLinkReindexTest extends TestCase
     private function labelLinkColumns(object $table): \Illuminate\Support\Collection
     {
         $method = new \ReflectionMethod(MeiliSync::class, 'labelLinkColumns');
-        $method->setAccessible(true);
         $columns = $method->invoke(null, $table);
         $this->assertInstanceOf(\Illuminate\Support\Collection::class, $columns);
 

@@ -232,7 +232,6 @@ CREATE TABLE `{$table}` (
     protected function property(string $name)
     {
         $reflection = new \ReflectionProperty(MySqlConnection::class, $name);
-        $reflection->setAccessible(true);
 
         return $reflection->getValue(\DB::connection());
     }
@@ -300,7 +299,6 @@ CREATE TABLE `{$table}` (
     protected function callConnection(string $method, array $args)
     {
         $reflection = new \ReflectionMethod(MySqlConnection::class, $method);
-        $reflection->setAccessible(true);
 
         return $reflection->invokeArgs(\DB::connection(), $args);
     }

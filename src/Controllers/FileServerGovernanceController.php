@@ -118,7 +118,7 @@ class FileServerGovernanceController extends FileServerController
             fputcsv($out, [
                 exmtrans('file_server.audit_at'), exmtrans('file_server.audit_action'), exmtrans('file_server.audit_user'),
                 exmtrans('file_server.audit_node'), exmtrans('file_server.audit_detail'), 'IP', 'User-Agent',
-            ]);
+            ], escape: '\\');
 
             foreach ($query->take(static::AUDIT_CSV_MAX)->cursor() as $log) {
                 /** @var FileAuditLog $log */
@@ -126,7 +126,7 @@ class FileServerGovernanceController extends FileServerController
                 fputcsv($out, array_map([static::class, 'csvCell'], [
                     isset($row['created_at']) ? $row['created_at']->format('Y-m-d H:i:s') : '',
                     $row['action_label'], $row['user'], strval($row['node_name']), $row['detail'], strval($row['ip']), strval($log->user_agent),
-                ]));
+                ]), escape: '\\');
             }
             fclose($out);
         }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);

@@ -132,7 +132,6 @@ class AuditPermissionListTest extends FeatureTestBase
     public function testEveryColumnHasATextInEveryLanguage(): void
     {
         $report = new \ReflectionMethod(AuditReport::class, 'columnKeys');
-        $report->setAccessible(true);
         $instance = new AuditReport(Carbon::now()->subMonth(), Carbon::now());
         foreach (['en', 'ja', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $locale) {
             foreach (AuditReport::SECTIONS as $section) {

@@ -234,7 +234,6 @@ class UserTimezoneScreensTest extends UnitTestBase
     public function testTaskListFilterIsTheDaysOfTheUser(): void
     {
         $method = new \ReflectionMethod(WorkflowTaskService::class, 'dayStart');
-        $method->setAccessible(true);
         $this->assertSame('2026-11-22 00:00:00', $method->invoke(null, '2026-11-22'));
 
         UserTimezone::setCurrent(static::USER_TZ);
@@ -383,7 +382,6 @@ class UserTimezoneScreensTest extends UnitTestBase
     protected function invoke($object, string $method, array $args = [])
     {
         $reflection = new \ReflectionMethod($object, $method);
-        $reflection->setAccessible(true);
         return $reflection->invokeArgs($object, $args);
     }
 }

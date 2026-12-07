@@ -27,6 +27,14 @@ class OfficialReleasesTest extends FeatureTestBase
         'ExmentGroupware' => ['version' => '0.4.1', 'uuid' => '9eef3996-557e-4a1e-990d-9d5302fa35a8'],
     ];
 
+    /**
+     * A plugin released later under another name (and uuid) in place of one of 7.2.0:
+     * a newer package in vendor has that one instead.
+     */
+    public const SUCCESSORS = [
+        'ExmentITSupport' => ['name' => 'ExmentSupportDesk', 'uuid' => 'ceff8ef5-fdda-471f-a30f-ab745c082d93'],
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -82,7 +90,8 @@ class OfficialReleasesTest extends FeatureTestBase
         $path = BundledPlugins::path();
         $this->assertNotNull($path);
         $this->assertStringEndsWith('releases', str_replace('\\', '/', strval($path)));
-        $this->assertTheThreeReleases();
+        // the package in vendor is the one composer resolved: the same or a newer release than 7.2.0's
+        $this->assertTheThreeReleases(false);
     }
 
     public function testTheReleasesCheckedOut(): void
@@ -99,16 +108,27 @@ class OfficialReleasesTest extends FeatureTestBase
      * The three are found, and their zips match their records (sha256, size,
      * and config.json of the zip).
      */
-    protected function assertTheThreeReleases(): void
+    protected function assertTheThreeReleases(bool $exact = true): void
     {
         $releases = BundledPlugins::releases();
         foreach (static::RELEASES as $name => $release) {
+            if (!$exact && !array_key_exists($release['uuid'], $releases) && isset(static::SUCCESSORS[$name])) {
+                // replaced by its successor: that one is found, trusted and verified
+                $successor = static::SUCCESSORS[$name];
+                $this->assertArrayHasKey($successor['uuid'], $releases, $successor['name'] . ' (in place of ' . $name . ') is found and trusted');
+                ReleaseVerifier::verify($releases[$successor['uuid']]['record'], $releases[$successor['uuid']]['zip']);
+                continue;
+            }
             $this->assertArrayHasKey($release['uuid'], $releases, $name . ' is found and trusted');
             $found = $releases[$release['uuid']];
-            $this->assertSame($release['version'], $found['record']['version']);
             // again without the cache of the check
             ReleaseVerifier::verify($found['record'], $found['zip']);
-            $this->assertSame($this->record($name), $found['record'], $name . ': the record is the one of 7.2.0');
+            if ($exact) {
+                $this->assertSame($release['version'], $found['record']['version']);
+                $this->assertSame($this->record($name), $found['record'], $name . ': the record is the one of 7.2.0');
+            } else {
+                $this->assertTrue(version_compare(strval($found['record']['version']), $release['version'], '>='), $name . ': ' . $found['record']['version'] . ' is ' . $release['version'] . ' or newer');
+            }
         }
     }
 }

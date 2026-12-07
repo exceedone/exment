@@ -26,7 +26,6 @@ class LineSenderTest extends UnitTestBase
         }
 
         $prop = (new \ReflectionClass(LineSendJob::class))->getProperty('messages');
-        $prop->setAccessible(true);
         return $prop->getValue($dispatched->first());
     }
 
@@ -88,15 +87,12 @@ class LineSenderTest extends UnitTestBase
             $reflection = new \ReflectionClass($job);
 
             $to = $reflection->getProperty('to');
-            $to->setAccessible(true);
             $this->assertEquals(static::TO, $to->getValue($job));
 
             $messages = $reflection->getProperty('messages');
-            $messages->setAccessible(true);
             $this->assertEquals('text', $messages->getValue($job)[0]['type']);
 
             $context = $reflection->getProperty('context');
-            $context->setAccessible(true);
             $this->assertEquals('text', $context->getValue($job)['message_type']);
 
             return true;

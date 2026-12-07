@@ -31,7 +31,7 @@ class OAuthErrorLogLevelTest extends UnitTestBase
     {
         $exceptions = [
             'invalid_scope' => LeagueOAuthServerException::invalidScope('unknown_scope'),
-            'invalid_client' => LeagueOAuthServerException::invalidClient(new \Nyholm\Psr7\ServerRequest('POST', '/oauth/token')),
+            'invalid_client' => LeagueOAuthServerException::invalidClient(new \GuzzleHttp\Psr7\ServerRequest('POST', '/oauth/token')),
             'invalid_grant' => LeagueOAuthServerException::invalidGrant(),
             'invalid_request' => LeagueOAuthServerException::invalidRequest('client_id'),
         ];
@@ -52,7 +52,7 @@ class OAuthErrorLogLevelTest extends UnitTestBase
     public function testClientErrorWrappedByPassportIsAWarning(): void
     {
         $league = LeagueOAuthServerException::invalidScope('unknown_scope');
-        (new Handler($this->app))->report(new OAuthServerException($league, new \Illuminate\Http\Response('', 400)));
+        (new Handler($this->app))->report(new OAuthServerException($league));
 
         $this->assertCount(1, $this->logger->logs);
         [$level, , $context] = $this->logger->logs[0];
@@ -64,7 +64,7 @@ class OAuthErrorLogLevelTest extends UnitTestBase
     public function testServerErrorStaysAnError(): void
     {
         $league = LeagueOAuthServerException::serverError('something went wrong');
-        (new Handler($this->app))->report(new OAuthServerException($league, new \Illuminate\Http\Response('', 500)));
+        (new Handler($this->app))->report(new OAuthServerException($league));
 
         $this->assertCount(1, $this->logger->logs);
         [$level, , $context] = $this->logger->logs[0];

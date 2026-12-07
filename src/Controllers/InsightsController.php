@@ -155,13 +155,13 @@ class InsightsController extends AdminControllerBase
             }
             // a BOM: Excel reads the UTF-8
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['date', 'metric', 'key', 'value']);
+            fputcsv($out, ['date', 'metric', 'key', 'value'], escape: '\\');
             foreach ($rows as $row) {
                 fputcsv($out, array_map(function ($value) {
                     // a cell must not start a formula in a spreadsheet
                     $value = strval($value);
                     return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'" . $value : $value;
-                }, $row));
+                }, $row), escape: '\\');
             }
             fclose($out);
         }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);

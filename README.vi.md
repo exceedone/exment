@@ -86,9 +86,9 @@ Và còn rất nhiều chức năng khác.
 
 ## Môi trường hoạt động
 ### Máy chủ
-- PHP 8.2.0 trở lên
+- PHP 8.3.0 trở lên (khuyến nghị 8.4)
 - MySQL 8.0 trở lên, hoặc MariaDB 10.11 trở lên
-- Laravel 12.X
+- Laravel 13.X
 
 ### Trình duyệt hỗ trợ
 - Google Chrome
@@ -118,7 +118,7 @@ Và còn rất nhiều chức năng khác.
 - Tạo project Laravel bằng composer ("exment" là tên project).
 
 ~~~
-composer create-project "laravel/laravel=12.*" exment
+composer create-project "laravel/laravel=13.*" exment
 cd exment
 ~~~
 
@@ -152,7 +152,7 @@ APP_LOCALE=en
 
 > Giao diện Exment hiện có tiếng Anh (en) và tiếng Nhật (ja).
 
-- (Khuyến nghị) Thêm trang lỗi. Laravel 12 không có `app/Exceptions/Handler.php`; xử lý ngoại lệ được cài đặt trong `bootstrap/app.php`. Sửa khối `withExceptions` như sau.
+- (Khuyến nghị) Thêm trang lỗi. Laravel 13 không có `app/Exceptions/Handler.php`; xử lý ngoại lệ được cài đặt trong `bootstrap/app.php`. Sửa khối `withExceptions` như sau.
 
 ~~~ php
 use Illuminate\Foundation\Configuration\Exceptions;

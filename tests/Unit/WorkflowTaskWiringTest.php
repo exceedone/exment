@@ -303,7 +303,8 @@ class WorkflowTaskWiringTest extends TestCase
         // the endpoint answers from the cache, keyed by the service, for one poll interval
         $this->assertStringContainsString('WorkflowTaskService::navbarCacheKey()', $api);
         $this->assertStringContainsString(
-            '\Cache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\WorkflowTaskNav::interval()',
+            // PlainCache: as Cache::remember(), keeping no object (Laravel 13)
+            'PlainCache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\WorkflowTaskNav::interval()',
             $api
         );
 
@@ -471,11 +472,8 @@ class WorkflowTaskWiringTest extends TestCase
     {
         $service = \Exceedone\Exment\Services\Workflow\WorkflowTaskService::class;
         $entry = new \ReflectionMethod($service, 'indexEntry');
-        $entry->setAccessible(true);
         $sort = new \ReflectionMethod($service, 'sortIndex');
-        $sort->setAccessible(true);
         $item = new \ReflectionMethod($service, 'indexItem');
-        $item->setAccessible(true);
 
         // same timestamp and same id in two tables, same timestamp with two ids, and one
         // older row: every tie the comparator can meet is on the board
@@ -1692,7 +1690,6 @@ class WorkflowTaskWiringTest extends TestCase
             \Exceedone\Exment\Services\Notify\SameOrganizationWorkflowNotify::class,
             'fit'
         );
-        $fit->setAccessible(true);
 
         foreach ([200, 300, 2000] as $limit) {
             foreach ([

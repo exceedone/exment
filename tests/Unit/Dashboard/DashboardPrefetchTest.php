@@ -131,7 +131,7 @@ class DashboardPrefetchTest extends SecurityRegressionTestCase
         $box = $this->box(DashboardBoxType::LIST, ['target_table_id' => $table->id, 'target_view_id' => $viewId, 'pager_count' => 5]);
         $dbTable = preg_quote(getDBTableName($table), '/');
         $counts = function (array $queries) use ($dbTable): int {
-            return count((array) preg_grep('/select count\(\*\) as aggregate from [`"\[]?' . $dbTable . '/i', $queries));
+            return count((array) preg_grep('/select count\(\*\) as [`\"\[]?aggregate[`\"\]]? from [`"\[]?' . $dbTable . '/i', $queries));
         };
 
         [$first, $queries] = $this->render(new ListItem($box));

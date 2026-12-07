@@ -36,15 +36,12 @@ class RestoreCommandWarningsTest extends UnitTestBase
         };
         $command = new RestoreCommand();
         $property = new \ReflectionProperty($command, 'restore');
-        $property->setAccessible(true);
         $property->setValue($command, $restore);
         $lines = new \ReflectionProperty($command, 'printed');
-        $lines->setAccessible(true);
         $lines->setValue($command, $printed);
         $buffer = new BufferedOutput();
         $command->setOutput(new OutputStyle(new ArrayInput([]), $buffer));
         $method = new \ReflectionMethod($command, 'warnAfterRestore');
-        $method->setAccessible(true);
         $method->invoke($command);
         return $buffer->fetch();
     }

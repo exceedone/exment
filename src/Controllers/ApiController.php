@@ -524,7 +524,7 @@ class ApiController extends AdminControllerBase
         $cacheKey = NotifyNavbar::navbarCacheKey();
         $page = is_null($cacheKey)
             ? $this->buildNotifyPage()
-            : \Cache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\NotifyNav::interval(), function () {
+            : \Exceedone\Exment\Services\PlainCache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\NotifyNav::interval(), function () {
                 return $this->buildNotifyPage();
             });
 
@@ -621,7 +621,7 @@ class ApiController extends AdminControllerBase
                 return $this->buildWorkflowTaskPage();
             }
 
-            return \Cache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\WorkflowTaskNav::interval(), function () {
+            return \Exceedone\Exment\Services\PlainCache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\WorkflowTaskNav::interval(), function () {
                 return $this->buildWorkflowTaskPage();
             });
         } catch (\Illuminate\Database\QueryException $e) {
@@ -638,18 +638,18 @@ class ApiController extends AdminControllerBase
     /**
      * The answer of workflowTaskPage() when nothing can be read: no badge, no item.
      *
-     * @return array{count: int, items: \Illuminate\Support\Collection<int, array<string, mixed>>, noItemMessage: mixed}
+     * @return array{count: int, items: array<int, array<string, mixed>>, noItemMessage: mixed}
      */
     protected function emptyWorkflowTaskPage(): array
     {
-        return ['count' => 0, 'items' => collect(), 'noItemMessage' => exmtrans('workflow_task.empty')];
+        return ['count' => 0, 'items' => [], 'noItemMessage' => exmtrans('workflow_task.empty')];
     }
 
     /**
      * The payload workflowTaskPage() serves and caches: the unseen count for the badge and
      * the top tasks for the dropdown.
      *
-     * @return array{count: int, items: \Illuminate\Support\Collection<int, array<string, mixed>>, noItemMessage: mixed}
+     * @return array{count: int, items: array<int, array<string, mixed>>, noItemMessage: mixed}
      */
     protected function buildWorkflowTaskPage(): array
     {
@@ -667,7 +667,8 @@ class ApiController extends AdminControllerBase
         // browser.
         $count = $service->countUnseen();
 
-        /** @var \Illuminate\Support\Collection<int, array<string, mixed>> $items */
+        // an array, not a collection: the cache keeps no object (PlainCache)
+        /** @var array<int, array<string, mixed>> $items */
         $items = $service->topPending()->map(function ($row) {
             return [
                 'icon' => $row['icon'],
@@ -680,7 +681,7 @@ class ApiController extends AdminControllerBase
                 'seen' => $row['seen'],
                 'href' => admin_url('workflow_task/read') . '?key=' . rawurlencode($row['task_key']),
             ];
-        });
+        })->values()->all();
 
         return [
             'count' => $count,

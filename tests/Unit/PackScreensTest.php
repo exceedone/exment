@@ -36,9 +36,9 @@ class PackScreensTest extends UnitTestBase
     }
 
     /**
-     * @dataProvider lists
      * @param string[] $tables
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('lists')]
     public function testTheMainTablesOpenOnAListOfTheirKeyColumns(string $pack, array $tables): void
     {
         $config = $this->config($pack);

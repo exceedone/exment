@@ -225,7 +225,7 @@ class ExtendedBuilderPaginateTest extends UnitTestBase
         $counts = function (callable $run): int {
             $n = 0;
             \DB::listen(function ($query) use (&$n) {
-                if (preg_match('/select count\(\*\) as aggregate from [`"\[]?role_groups/i', $query->sql)) {
+                if (preg_match('/select count\(\*\) as [`\"\[]?aggregate[`\"\]]? from [`"\[]?role_groups/i', $query->sql)) {
                     $n++;
                 }
             });

@@ -173,6 +173,7 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         $this->assertSame(['mode' => 'keep_all'], VersionThinning::folderPolicy($inOuter, $known));
         \Illuminate\Support\Facades\DB::flushQueryLog();
         \Illuminate\Support\Facades\DB::enableQueryLog();
+        // @phpstan-ignore method.alreadyNarrowedType (the second read, from what is known)
         $this->assertSame(['mode' => 'keep_all'], VersionThinning::folderPolicy($inOuter, $known));
         $this->assertCount(0, \Illuminate\Support\Facades\DB::getQueryLog(), 'no query for a known folder');
         \Illuminate\Support\Facades\DB::disableQueryLog();
@@ -233,7 +234,6 @@ class VersionThinningPoliciesTest extends FeatureTestBase
         VersionThinning::saveTablePolicies([TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL => ['mode' => 'keep_all']]);
         // what replacing a file runs after keeping the old one (DocumentVersionService::prune)
         $prune = new \ReflectionMethod(\Exceedone\Exment\Services\DocumentVersionService::class, 'prune');
-        $prune->setAccessible(true);
         $prune->invoke(null, $kept);
         $prune->invoke(null, $site);
         $this->assertSame(5, $this->versionsOf($kept), 'keep all: no maximum');

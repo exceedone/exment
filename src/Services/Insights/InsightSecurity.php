@@ -84,7 +84,8 @@ class InsightSecurity
         if ($refresh) {
             \Cache::forget($key);
         }
-        return \Cache::remember($key, static::KEEP_SECONDS, function () use ($card) {
+        // arrays and values only (Laravel 13 makes no object again from the cache)
+        return \Exceedone\Exment\Services\PlainCache::remember($key, static::KEEP_SECONDS, function () use ($card) {
             // the card of the plugins shows the keys of the data too
             $data = $card === 'plugins'
                 ? ['plugins' => $this->plugins(), 'encryption' => $this->encryption()]

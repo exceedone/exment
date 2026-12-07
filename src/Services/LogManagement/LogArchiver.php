@@ -279,7 +279,7 @@ class LogArchiver
         }
         fputcsv($handle, array_map(function ($value) {
             return is_scalar($value) || is_null($value) ? strval($value) : strval(json_encode($value, JSON_UNESCAPED_UNICODE));
-        }, $row));
+        }, $row), escape: '\\');
         rewind($handle);
         $line = strval(stream_get_contents($handle));
         fclose($handle);

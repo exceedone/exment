@@ -233,7 +233,6 @@ class PluginBootIsolationTest extends FeatureTestBase
     protected function callProtected($object, string $method)
     {
         $reflection = new \ReflectionMethod($object, $method);
-        $reflection->setAccessible(true);
         return $reflection->invoke($object);
     }
 }

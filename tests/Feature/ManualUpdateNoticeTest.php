@@ -41,7 +41,6 @@ class ManualUpdateNoticeTest extends FeatureTestBase
         Exment::rootComposerJsonUsing(null);
         if (!is_null($this->composerLockVersions)) {
             $property = new \ReflectionProperty(Exment::class, 'composerLockVersions');
-            $property->setAccessible(true);
             $property->setValue(null, $this->composerLockVersions);
         }
         $this->forgetVersionCache();
@@ -273,7 +272,6 @@ class ManualUpdateNoticeTest extends FeatureTestBase
             $this->markTestSkipped('the site has no composer.lock');
         }
         $property = new \ReflectionProperty(Exment::class, 'composerLockVersions');
-        $property->setAccessible(true);
         // the versions of before, kept once (put back after the test)
         $this->composerLockVersions = $this->composerLockVersions ?? $property->getValue();
         $property->setValue(null, [$lock . ':' . @filemtime($lock) => $version]);

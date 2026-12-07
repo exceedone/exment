@@ -123,7 +123,6 @@ class PluginDiskLazyTest extends UnitTestBase
         $loader->registerDir('/a', 'App\Plugins\A');
         $loader->registerDir('/b', 'App\Plugins\B');
         $dirs = new \ReflectionProperty($loader, 'dirs');
-        $dirs->setAccessible(true);
         $this->assertCount(2, $dirs->getValue($loader));
     }
 
@@ -176,7 +175,6 @@ class PluginDiskLazyTest extends UnitTestBase
     protected function isNeedDownload(PluginDiskService $service): bool
     {
         $method = new \ReflectionMethod($service, 'isNeedDownload');
-        $method->setAccessible(true);
         return (bool) $method->invoke($service);
     }
 }

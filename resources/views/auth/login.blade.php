@@ -3,8 +3,10 @@
     <p class="login-box-msg">{{ trans('admin.login') }}</p>
     @include('exment::maintenance.login_notice')
     {{-- a message set before coming back here (an expired page): this page has no alerts of its own --}}
-    @if(session()->has('error') && session('error') instanceof \Illuminate\Support\MessageBag)
-        <div class="alert alert-danger py-2 small exm-login-error" role="alert">{{ session('error')->first('message') ?: session('error')->first('title') }}</div>
+    {{-- a MessageBag, or its array when the session is kept as JSON (Laravel 13's default) --}}
+    @php($loginError = session('error') instanceof \Illuminate\Support\MessageBag ? session('error') : (is_array(session('error')) ? new \Illuminate\Support\MessageBag(session('error')) : null))
+    @if(isset($loginError))
+        <div class="alert alert-danger py-2 small exm-login-error" role="alert">{{ $loginError->first('message') ?: $loginError->first('title') }}</div>
     @endif
 
     @if($show_default_form)

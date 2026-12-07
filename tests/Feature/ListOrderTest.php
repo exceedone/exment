@@ -93,6 +93,7 @@ class ListOrderTest extends FeatureTestBase
         $table = $this->table();
         $db = getDBTableName($table);
         // an object, not an array by reference: PHPStan reads such an array as always empty
+        /** @var \ArrayObject<int, string> $sqls */
         $sqls = new \ArrayObject();
         DB::listen(function ($query) use ($sqls, $db) {
             if (str_contains($query->sql, $db) && str_contains($query->sql, 'limit')) {

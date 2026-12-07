@@ -472,7 +472,6 @@ class RoleGroupUserCountTest extends FeatureTestBase
     {
         $controller = app(\Exceedone\Exment\Controllers\RoleGroupController::class);
         $method = new \ReflectionMethod($controller, 'grid');
-        $method->setAccessible(true);
 
         return $method->invoke($controller);
     }
