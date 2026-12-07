@@ -502,7 +502,7 @@ class Restore
             $progress->error('the migrations of the application could not be checked: ' . $e->getMessage());
             return false;
         }
-        $this->keptTables = $settled['kept'] ?? [];
+        $this->keptTables = $settled['kept'];
         if (count($settled['recorded']) > 0 || count($settled['dropped']) > 0 || count($this->keptTables) > 0) {
             $progress->info('migrations of the application whose tables the backup has: recorded as run, or their empty tables made again', $settled);
             $this->conversions++;
