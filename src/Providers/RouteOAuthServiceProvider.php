@@ -192,17 +192,35 @@ class RouteOAuthServiceProvider extends ServiceProvider
     {
         parent::boot();
 
-        if (canConnection() && hasTable(SystemTableName::SYSTEM) && System::api_available()) {
-            app(AuthorizationServer::class)->enableGrantType(
-                $this->makeApiKeyGrant(),
-                Passport::tokensExpireIn()
-            );
-
-            app(AuthorizationServer::class)->enableGrantType(
-                $this->makePasswordGrant(),
-                Passport::tokensExpireIn()
-            );
+        // The grants of Exment are added when the authorization server is made (a request for a
+        // token), not here. Making it here read the keys of OAuth and needed APP_KEY on every
+        // request and every artisan command: with Passport 13, a site with the API on and a key
+        // missing (moved to another server, storage made again) could not run any command,
+        // passport:keys and key:generate among them.
+        $this->app->afterResolving(AuthorizationServer::class, function (AuthorizationServer $server) {
+            $this->enableExmentGrants($server);
+        });
+        if ($this->app->resolved(AuthorizationServer::class)) {
+            $this->enableExmentGrants($this->app->make(AuthorizationServer::class));
         }
+    }
+
+    /**
+     * The grants of Exment (the API key, the password with Exment's login) on the server.
+     */
+    protected function enableExmentGrants(AuthorizationServer $server): void
+    {
+        if (!canConnection() || !hasTable(SystemTableName::SYSTEM) || !System::api_available()) {
+            return;
+        }
+        $server->enableGrantType(
+            $this->makeApiKeyGrant(),
+            Passport::tokensExpireIn()
+        );
+        $server->enableGrantType(
+            $this->makePasswordGrant(),
+            Passport::tokensExpireIn()
+        );
     }
 
     /**
