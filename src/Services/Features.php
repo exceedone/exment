@@ -596,6 +596,16 @@ class Features
             // it was there before Feature management: on until it is turned off
             'default' => true,
         ]);
+        // the performance advice (ISS03041): the usage of the pages counted, and what would make
+        // the site faster with how much it is used. Off at first; it needs the tuning page
+        $core[\Exceedone\Exment\Services\Tuning\UsageMeter::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.tuning_advice',
+            'description' => 'exment::exment.feature.features.tuning_advice_help',
+            'endpoints' => ['tuning/advice'],
+            'manual' => 'tuning',
+            'who' => false,
+            'requires' => static::TUNING,
+        ]);
         // the site design (ISS03011 stage 1): the left menu split into the settings (admin) and
         // the screens of every day (site). Off at first: the menu stays one as before
         $core[static::SITE_THEME] = static::definition([

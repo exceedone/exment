@@ -162,6 +162,22 @@ class ViewUsage
     }
 
     /**
+     * The views that use each column of the large tables (filter, sort, group): column id => view ids.
+     *
+     * @return array<int, array<int, int>>
+     */
+    public function viewsByColumn(): array
+    {
+        $result = [];
+        foreach ($this->uses() as $use) {
+            if (isset($use['column_id'])) {
+                $result[$use['column_id']][$use['view_id']] = $use['view_id'];
+            }
+        }
+        return array_map('array_values', $result);
+    }
+
+    /**
      * The views of the large tables that read every row: a filter or a sort by a column without
      * a search index, a group of a summary view without one, a summary of a child table.
      *
