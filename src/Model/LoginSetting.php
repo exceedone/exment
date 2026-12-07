@@ -358,7 +358,7 @@ class LoginSetting extends ModelBase
     // @phpstan-ignore-next-line
     public static function getSamlAuth($login_provider, bool $isTest = false)
     {
-        if (!class_exists('\\Aacotroneo\\Saml2\\Saml2Auth')) {
+        if (!\Exceedone\Exment\Services\Login\Saml\SamlAuth::available()) {
             //TODO:exception
             throw new \Exception();
         }
@@ -420,7 +420,8 @@ class LoginSetting extends ModelBase
             \OneLogin\Saml2\Utils::setProxyVars(true);
         }
 
-        $saml2Auth = new \Aacotroneo\Saml2\Saml2Auth(new \OneLogin\Saml2\Auth($config));
+        // onelogin/php-saml through Exment's own wrapper (ISS00170: no more aacotroneo/laravel-saml2)
+        $saml2Auth = new \Exceedone\Exment\Services\Login\Saml\SamlAuth(new \OneLogin\Saml2\Auth($config));
         return $saml2Auth;
     }
 
