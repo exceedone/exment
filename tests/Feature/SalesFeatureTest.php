@@ -52,6 +52,12 @@ class SalesFeatureTest extends FeatureTestBase
         $this->initAllTest();
         $this->removePack();
         $this->features = System::features();
+        // a site that has not turned the sales on: no row of the feature saved, whatever the
+        // database of the machine has (tearDown puts the settings back)
+        $settings = Features::settings();
+        unset($settings[Features::SALES]);
+        System::features($settings);
+        System::clearCache();
         Features::reset();
         config(['exment.features_locked' => '']);
         $this->login();
@@ -436,11 +442,15 @@ class SalesFeatureTest extends FeatureTestBase
             };
 
             // the number of the month of the invoice date; the due date at the end of the next month
+            // (compared with the number given just before: another test of the site may have
+            // numbered invoices of these months already, with every feature on)
             $first = $invoice(['invoice_date' => '2026-12-05']);
-            $this->assertSame('INV-202612-0001', $first->getValue('invoice_no'));
+            $firstNo = strval($first->getValue('invoice_no'));
+            $this->assertMatchesRegularExpression('/^INV-202612-\d{4}$/', $firstNo);
             $this->assertSame('2027-01-31', substr(strval($first->getValue('due_date')), 0, 10));
-            $this->assertSame('INV-202612-0002', $invoice(['invoice_date' => '2026-12-20'])->getValue('invoice_no'));
-            $this->assertSame('INV-202701-0001', $invoice(['invoice_date' => '2027-01-10'])->getValue('invoice_no'));
+            $next = intval(substr($firstNo, -4)) + 1;
+            $this->assertSame(sprintf('INV-202612-%04d', $next), $invoice(['invoice_date' => '2026-12-20'])->getValue('invoice_no'), 'the next number of the month');
+            $this->assertMatchesRegularExpression('/^INV-202701-\d{4}$/', strval($invoice(['invoice_date' => '2027-01-10'])->getValue('invoice_no')), 'the number of the month of the date');
 
             // the closing day and the payment term of the customer: 20日締め翌々月末
             $customer->setValue(['closing_day' => '20', 'payment_term' => 'next_next_month_end']);
@@ -458,7 +468,7 @@ class SalesFeatureTest extends FeatureTestBase
             $this->assertSame('2026-12-15', substr(strval($own->getValue('due_date')), 0, 10));
             $first->setValue('subject', '保守（直した）');
             $first->save();
-            $this->assertSame('INV-202612-0001', CustomTable::getEloquent('sales_invoice')->getValueModel($first->id)->getValue('invoice_no'));
+            $this->assertSame($firstNo, CustomTable::getEloquent('sales_invoice')->getValueModel($first->id)->getValue('invoice_no'));
 
             // the payment term of the issuer
             DocumentLayouts::saveIssuer(['name' => '株式会社サンプル', 'payment_term' => 'month_end']);
@@ -520,8 +530,10 @@ class SalesFeatureTest extends FeatureTestBase
             $layout = DocumentLayouts::activate($layout, \Exment::user());
             $record = CustomTable::getEloquent('sales_invoice')->getValueModel($invoice->id);
             $html = DocumentPrinter::html($layout, $record);
+            $this->assertMatchesRegularExpression('/^INV-202612-\d{4}$/', strval($record->getValue('invoice_no')));
             foreach ([exmtrans('document_layout.presets.line.quantity'), exmtrans('document_layout.presets.line.unit'), exmtrans('document_layout.presets.line.unit_price'),
-                '株式会社お客様', '大阪府', 'INV-202612-0001', '2027年1月31日', '¥50,000', '¥3,240', '¥5,259', '¥58,499', 'よろしくお願いします', 'テスト銀行'] as $text) {
+                // the number given to this invoice (others of the month may come before it)
+                '株式会社お客様', '大阪府', strval($record->getValue('invoice_no')), '2027年1月31日', '¥50,000', '¥3,240', '¥5,259', '¥58,499', 'よろしくお願いします', 'テスト銀行'] as $text) {
                 $this->assertStringContainsString($text, $html);
             }
             $this->assertStringStartsWith('%PDF-', DocumentPrinter::pdf($layout, $record)->content);

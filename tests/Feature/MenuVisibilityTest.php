@@ -417,7 +417,12 @@ class MenuVisibilityTest extends FeatureTestBase
 
     public function testTheLeftMenuOfThePage(): void
     {
-        $this->setFeatures(['studio' => ['enabled' => false, 'role_groups' => null, 'menu' => true]]);
+        // the one menu of the site: with the site theme on, the menu is split by area (the
+        // settings in the menu of the settings) and this page shows the menu of the screens
+        $this->setFeatures([
+            'studio' => ['enabled' => false, 'role_groups' => null, 'menu' => true],
+            \Exceedone\Exment\Services\Features::SITE_THEME => ['enabled' => false, 'role_groups' => null, 'menu' => true],
+        ]);
 
         $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $sidebar = $this->sidebar();
