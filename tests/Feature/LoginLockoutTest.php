@@ -91,7 +91,7 @@ class LoginLockoutTest extends FeatureTestBase
 
     private function loginError(): ?string
     {
-        $errors = session('errors');
+        $errors = \Exceedone\Exment\Tests\SessionBags::errors();
         return $errors ? $errors->first('username') : null;
     }
 
@@ -195,7 +195,7 @@ class LoginLockoutTest extends FeatureTestBase
 
     private function codeError(): ?string
     {
-        $errors = session('errors');
+        $errors = \Exceedone\Exment\Tests\SessionBags::errors();
         return $errors ? $errors->first('verify_code') : null;
     }
 

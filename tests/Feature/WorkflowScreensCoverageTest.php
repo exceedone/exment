@@ -255,7 +255,7 @@ class WorkflowScreensCoverageTest extends FeatureTestBase
             $response = $this->from($url)->put(admin_url("workflow/{$workflow->id}"), $this->stepTwoPayload($workflow, $count));
             $response->assertRedirect($url)->assertSessionHasErrors('workflow_actions.new_0.flow_next_count');
             $this->assertSame(0, WorkflowAction::where('workflow_id', $workflow->id)->count(), "count {$count} must not be saved");
-            $messages = session('errors')->get('workflow_actions.new_0.flow_next_count');
+            $messages = \Exceedone\Exment\Tests\SessionBags::errors()->get('workflow_actions.new_0.flow_next_count');
             // the attribute is named, not shown as a translation key
             $this->assertStringNotContainsString('exment::', $messages[0]);
             $this->assertStringContainsString(exmtrans('workflow.flow_next_count'), $messages[0]);

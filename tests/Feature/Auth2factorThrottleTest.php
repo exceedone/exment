@@ -64,7 +64,7 @@ class Auth2factorThrottleTest extends FeatureTestBase
 
     protected function lastError(): ?string
     {
-        $errors = session('errors');
+        $errors = \Exceedone\Exment\Tests\SessionBags::errors();
         return $errors ? $errors->first('verify_code') : null;
     }
 

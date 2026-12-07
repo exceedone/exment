@@ -28,9 +28,7 @@ class PackDetailFormsTest extends UnitTestBase
         ];
     }
 
-    /**
-     * @dataProvider packs
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('packs')]
     public function testEveryBlockOfLinesIsATable(string $pack): void
     {
         $config = json_decode((string) file_get_contents(exment_package_path("templates/$pack/config.json")), true);

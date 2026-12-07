@@ -105,7 +105,7 @@ class Auth2factorGoogleRouteTest extends FeatureTestBase
 
         // register() flags "code" with an empty message, which MessageBag::has() and so
         // assertSessionHasErrors() do not count; the key is in the error bag all the same.
-        $errors = session('errors');
+        $errors = \Exceedone\Exment\Tests\SessionBags::errors();
         $this->assertInstanceOf(ViewErrorBag::class, $errors);
         $this->assertContains('code', $errors->getBag('default')->keys());
         $this->assertSame($before, $this->admin->fresh()->auth2fa_key);
