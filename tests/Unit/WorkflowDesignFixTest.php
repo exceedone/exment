@@ -638,7 +638,7 @@ class WorkflowDesignFixTest extends UnitTestBase
         $message = exmtrans('workflow.design.message.action_in_use', ['name' => 'done']);
         $this->assertInstanceOf(RedirectResponse::class, $result, 'Deleting the action must be refused.');
         $this->assertSame($message, session()->get('errors')->first('workflow_actions'));
-        $this->assertStringContainsString(esc_html($message), strval(array_get(session()->get('error')->get('message'), 0)));
+        $this->assertStringContainsString(esc_html($message), \Exceedone\Exment\Tests\SessionBags::text(array_get(session()->get('error')->get('message'), 0)));
     }
 
     /**
@@ -1044,7 +1044,7 @@ class WorkflowDesignFixTest extends UnitTestBase
         $message = exmtrans('workflow.design.message.action_strands_records', ['name' => 'done', 'status' => 's1']);
         $this->assertInstanceOf(RedirectResponse::class, $result, 'Deleting the action must be refused.');
         $this->assertSame($message, session()->get('errors')->first('workflow_actions'));
-        $this->assertStringContainsString(esc_html($message), strval(array_get(session()->get('error')->get('message'), 0)));
+        $this->assertStringContainsString(esc_html($message), \Exceedone\Exment\Tests\SessionBags::text(array_get(session()->get('error')->get('message'), 0)));
     }
 
     /**

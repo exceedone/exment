@@ -43,7 +43,7 @@ class PluginMessageTextTest extends UnitTestBase
 
             $bag = View::shared('alert_error');
             $this->assertNotNull($bag);
-            $message = strval(array_get($bag->get('message'), 0));
+            $message = \Exceedone\Exment\Tests\SessionBags::text(array_get($bag->get('message'), 0));
             $this->assertStringContainsString('&lt;i&gt;broken&lt;/i&gt;', $message);
             $this->assertStringNotContainsString('<i>', $message);
             // the message's own line breaks stay
