@@ -201,6 +201,17 @@ class FileController extends AdminControllerBase
             return $accessResponse;
         }
 
+        // The browser keeps the file a while, and after that asks whether it changed: the answer
+        // "not changed" (304) needs no read of the storage. With S3 each sending read it three
+        // or four times (2.7 s on a SaaS tenant, for every avatar on every page).
+        $browserCache = !$options['asApi'] && !$options['asBase64'];
+        if ($browserCache) {
+            $cacheHeaders = static::browserCacheHeaders($data);
+            if (in_array($cacheHeaders['ETag'], request()->getETags(), true)) {
+                return response('', 304, $cacheHeaders);
+            }
+        }
+
         $path = $data->path;
         try {
             $exists = Storage::disk(config('admin.upload.disk'))->exists($path);
@@ -232,7 +243,34 @@ class FileController extends AdminControllerBase
         // Disposition is attachment because inline is SVG XSS.
         $disposition = static::isDispositionInline($name) ? 'inline' : 'attachment';
 
-        return static::responseStream($disk, $path, $type, $name, $disposition);
+        $response = static::responseStream($disk, $path, $type, $name, $disposition);
+        // not on a redirect to a signed url of the storage, which runs out
+        if ($browserCache && $response->getStatusCode() === 200) {
+            $response->headers->add($cacheHeaders);
+        }
+
+        return $response;
+    }
+
+    /**
+     * How long the browser keeps a file before it asks again whether it changed. Private: only
+     * that user's browser, never a shared proxy (the file is behind the user's rights).
+     */
+    public const BROWSER_CACHE_SECONDS = 600;
+
+    /**
+     * Cache-Control and ETag of a file. The ETag changes with the file's row (a file put again
+     * under the same uuid moves updated_at and the path).
+     *
+     * @param File $data
+     * @return array<string, string>
+     */
+    public static function browserCacheHeaders($data): array
+    {
+        return [
+            'Cache-Control' => 'private, max-age=' . static::BROWSER_CACHE_SECONDS,
+            'ETag' => '"' . md5(strval($data->uuid) . '|' . strval($data->path) . '|' . strval($data->updated_at)) . '"',
+        ];
     }
 
     /**
