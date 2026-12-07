@@ -310,6 +310,30 @@ abstract class ViewFilterBase
             || in_array($custom_column->column_type, [ColumnType::YESNO, ColumnType::BOOLEAN]);
     }
 
+    /**
+     * Whether these two values are compared as numbers ("eq" and "ne").
+     * The values of a true/false (boolean) column are what its settings say, and may be text
+     * (e.g. "checked" and "unchecked"): compared as numbers only when both are numbers, else as text.
+     * As numbers, any two texts would both be 0 and always match.
+     *
+     * @param mixed $value
+     * @param mixed $conditionValue
+     * @return boolean
+     */
+    protected function isNumericCompare($value, $conditionValue): bool
+    {
+        if (!$this->isNumeric()) {
+            return false;
+        }
+
+        $custom_column = CustomColumn::getEloquent($this->condition->target_column_id);
+        if ($custom_column && isMatchString($custom_column->column_type, ColumnType::BOOLEAN)) {
+            return is_numeric($value) && is_numeric($conditionValue);
+        }
+
+        return true;
+    }
+
 
     /**
      * Set filter to query
