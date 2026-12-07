@@ -15,6 +15,7 @@
 @endphp
 
 @include('exment::storage-conversion.execution', ['execution' => $execution])
+@include('exment::storage-conversion.sqlsrv-index-warning', ['mode' => $status['auto_index']['sqlsrv_index_mode'] ?? null])
 
 <p><a href="{{ admin_url('storage_conversion') }}">&laquo; {{ exmtrans('storage_conversion.back') }}</a></p>
 
