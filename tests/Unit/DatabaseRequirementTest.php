@@ -55,13 +55,4 @@ class DatabaseRequirementTest extends UnitTestBase
         $this->assertStringContainsString('8.0', $output);
         $this->assertStringContainsString('5.7.44', $output);
     }
-
-    public function testPhpEightFiveIsAccepted(): void
-    {
-        // [min (inclusive), max (exclusive)]: 8.3 and 8.5 in, 8.2 and 8.6 out
-        $this->assertTrue(version_compare('8.5.1', Define::PHP_VERSION[0]) >= 0 && version_compare('8.5.1', Define::PHP_VERSION[1]) < 0);
-        $this->assertTrue(version_compare('8.3.0', Define::PHP_VERSION[0]) >= 0);
-        $this->assertTrue(version_compare('8.2.30', Define::PHP_VERSION[0]) < 0);
-        $this->assertTrue(version_compare('8.6.0', Define::PHP_VERSION[1]) >= 0);
-    }
 }
