@@ -852,6 +852,7 @@ return [
         'result_ok' => 'Không có vấn đề',
         'result_ng' => 'Cần khắc phục',
         'not_checked' => 'Không thể kiểm tra (máy chủ không truy cập được trang web này)',
+        'no_app_url' => 'Không kiểm tra được (chưa đặt APP_URL: hãy ghi địa chỉ của trang vào APP_URL trong .env, và cả EXMENT_SITE_PROBE_URL nếu máy chủ không tới được địa chỉ đó, như trong container)',
         'missing' => 'Còn thiếu: :items',
         'exposed' => 'Có thể mở từ bên ngoài: :items',
         'fix' => 'Khắc phục',

@@ -852,6 +852,7 @@ return [
         'result_ok' => 'OK',
         'result_ng' => 'Bitte beheben',
         'not_checked' => 'Konnte nicht geprüft werden (der Server erreicht diese Website nicht)',
+        'no_app_url' => 'Konnte nicht geprüft werden (APP_URL ist nicht gesetzt: tragen Sie die Adresse der Website in APP_URL der .env ein, und auch EXMENT_SITE_PROBE_URL, wenn der Server diese Adresse nicht erreicht, etwa in einem Container)',
         'missing' => 'Fehlt: :items',
         'exposed' => 'Von außen aufrufbar: :items',
         'fix' => 'Beheben',

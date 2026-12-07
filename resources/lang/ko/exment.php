@@ -852,6 +852,7 @@ return [
         'result_ok' => '문제 없음',
         'result_ng' => '수정이 필요합니다',
         'not_checked' => '확인할 수 없습니다(서버에서 이 사이트에 연결되지 않습니다)',
+        'no_app_url' => '확인할 수 없었습니다(APP_URL이 설정되지 않았습니다. .env의 APP_URL에 사이트 주소를 쓰고, 컨테이너 등으로 서버가 그 주소에 닿지 않으면 EXMENT_SITE_PROBE_URL도 쓰십시오)',
         'missing' => '누락: :items',
         'exposed' => '외부에서 열 수 있음: :items',
         'fix' => '수정',
