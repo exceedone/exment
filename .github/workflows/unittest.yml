@@ -345,7 +345,7 @@ jobs:
           docker compose -f docker-compose.yml exec -T php composer run exment:test:init
           docker compose -f docker-compose.yml exec -T php php ci-feature-part.php "$part" "$FEATURE_PARTS"
           docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php ./vendor/bin/phpunit -c phpunit-part.xml -d memory_limit=512M 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
-          if ! grep -qE '^(OK \(|Tests: [0-9]+)' "$RUNNER_TEMP/phpunit.log"; then
+          if ! sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/phpunit.log" | grep -qE '^(OK \(|Tests: [0-9]+)'; then
             echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
             tail -20 "$RUNNER_TEMP/phpunit.log"
             exit 1

@@ -54,4 +54,18 @@ class SessionBags
         }
         return is_array($value) ? new MessageBag($value) : null;
     }
+
+    /**
+     * One message of a bag as text: an HTML message (an Htmlable) is kept by exment-admin-core as
+     * ['__html' => ...] when the session is json.
+     *
+     * @param mixed $message
+     */
+    public static function text($message): string
+    {
+        if (is_array($message)) {
+            return strval($message['__html'] ?? '');
+        }
+        return strval($message);
+    }
 }
