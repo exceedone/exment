@@ -652,7 +652,7 @@ class DashboardController extends AdminControllerBase
             return;
         }
         $form = '<form method="POST" action="' . e(admin_url('system/run_update')) . '" style="margin-top:8px;"'
-            . ' onsubmit="var b=this.querySelector(\'button\');b.disabled=true;b.innerText=' . e(json_encode(exmtrans('system.pending_update_running'))) . ';">'
+            . ' onsubmit="var b=this.querySelector(\'button\');b.disabled=true;b.innerText=' . e(strval(json_encode(strval(exmtrans('system.pending_update_running'))))) . ';">'
             . '<input type="hidden" name="_token" value="' . e(csrf_token()) . '">'
             . '<button type="submit" class="btn btn-sm btn-warning">' . e(exmtrans('system.pending_update_button')) . '</button>'
             . '</form>';
