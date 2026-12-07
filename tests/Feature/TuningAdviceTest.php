@@ -191,6 +191,48 @@ class TuningAdviceTest extends FeatureTestBase
     }
 
     /**
+     * The data not counted yet: the advice of the columns and the tables says so, not "none",
+     * with a button that starts the job that counts it (back to the advice); counted, it is gone.
+     */
+    public function testTheDataNotCountedYet(): void
+    {
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->useFeature(true);
+        $stats = System::tuning_data_stats();
+        $launched = [];
+        \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::$launcher = function (string $line) use (&$launched) {
+            $launched[] = $line;
+        };
+        try {
+            System::tuning_data_stats(null);
+            System::clearCache();
+            $page = $this->get(admin_urls('tuning', 'advice'), $ajax)->assertOk();
+            $page->assertSee('id="tuning-advice-data-not-counted"', false)
+                ->assertSee(exmtrans('tuning.advice.data_not_counted'))
+                ->assertSee(exmtrans('tuning.advice.count_button'))
+                ->assertSee('value="' . TuningAdvice::ACTION_COUNT . '"', false);
+            $this->assertSame(2, substr_count(strval($page->getContent()), exmtrans('tuning.advice.data_not_counted_short')), 'the columns and the tables');
+
+            $this->post(admin_urls('tuning', 'action'), ['action' => TuningAdvice::ACTION_COUNT])->assertRedirect(admin_urls('tuning', 'advice'));
+
+            System::tuning_data_stats(['time' => time(), 'tables' => []]);
+            System::clearCache();
+            $this->get(admin_urls('tuning', 'advice'), $ajax)->assertOk()
+                ->assertDontSee('id="tuning-advice-data-not-counted"', false)
+                ->assertDontSee(exmtrans('tuning.advice.data_not_counted_short'));
+
+            // off: the button is not there either
+            $this->useFeature(false);
+            $this->post(admin_urls('tuning', 'action'), ['action' => TuningAdvice::ACTION_COUNT])->assertStatus(404);
+        } finally {
+            \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::$launcher = null;
+            System::tuning_data_stats($stats);
+            System::clearCache();
+        }
+    }
+
+    /**
      * The page: off, it is not there (also by its URL), and the tuning page has no link; on, it
      * shows the advice to a system administrator, and the tuning page links to it.
      */
