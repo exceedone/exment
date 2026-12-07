@@ -1156,6 +1156,11 @@ return [
                 'explain' => 'El registro de rendimiento del sistema y los modos de depuración de .env (EXMENT_DEBUG_MODE_*) escriben un registro en cada solicitud. Desactívelos al terminar la investigación.',
                 'warning' => 'Hay un registro para investigación activado.',
             ],
+            'log_level' => [
+                'label' => 'Nivel del registro de la aplicación (LOG_LEVEL)',
+                'explain' => 'Con LOG_LEVEL debug (el valor predeterminado de Laravel) o info, cada mensaje detallado de Laravel, Exment y los plugins se escribe en el archivo de registro en cada solicitud. En un sitio en uso, warning conserva lo necesario para investigar un problema y escribe mucho menos.',
+                'warning' => 'El registro de la aplicación es :levels. Configure .env como sigue.',
+            ],
             'log_size' => [
                 'label' => 'Tamaño de los registros',
                 'explain' => 'Los archivos del registro de la aplicación ocupan más de 1 GB, o un registro de la base de datos conservado hasta eliminarlo tiene más de 1.000.000 de registros.',
@@ -1185,6 +1190,8 @@ return [
                 'warning_idle' => 'Algunos pools detienen sus procesos enseguida (:pools). Para un sitio de uso frecuente, use dynamic o un tiempo de inactividad más largo.',
                 'warning_many' => 'El total de max_children es demasiado alto para la memoria del servidor; se quedará sin memoria cuando haya mucha carga.',
                 'warning_few' => 'Algunos pools tienen max_children inferior a :min; las solicitudes simultáneas tendrán que esperar.',
+                'cpu' => ':cpus CPU',
+                'warning_cpu' => 'El total de max_children (:children) es demasiado para :cpus CPU (hasta :per por CPU). Las solicitudes simultáneas comparten las CPU y todas van lentas. Varios sitios (inquilinos) en un servidor cuentan juntos. Añada CPU, reduzca max_children de los pools o mueva sitios a otro servidor.',
             ],
             'route_cache' => [
                 'label' => 'Caché de rutas (route:cache)',

@@ -1156,6 +1156,11 @@ return [
                 'explain' => 'Das Systemleistungsprotokoll und die Debug-Modi in .env (EXMENT_DEBUG_MODE_*) schreiben bei jeder Anfrage ein Protokoll. Deaktivieren Sie sie nach der Analyse.',
                 'warning' => 'Ein Protokoll zur Fehleranalyse ist aktiviert.',
             ],
+            'log_level' => [
+                'label' => 'Stufe des Anwendungsprotokolls (LOG_LEVEL)',
+                'explain' => 'Mit LOG_LEVEL debug (Standard von Laravel) oder info wird bei jeder Anfrage jede detaillierte Meldung von Laravel, Exment und den Plugins in die Protokolldatei geschrieben. Auf einer genutzten Website behält warning das Nötige zur Fehlersuche und schreibt viel weniger.',
+                'warning' => 'Das Anwendungsprotokoll ist :levels. Setzen Sie .env wie folgt.',
+            ],
             'log_size' => [
                 'label' => 'Größe der Protokolle',
                 'explain' => 'Die Dateien des Anwendungsprotokolls belegen mehr als 1 GB, oder ein bis zum Löschen aufbewahrtes Datenbankprotokoll hat mehr als 1.000.000 Einträge.',
@@ -1185,6 +1190,8 @@ return [
                 'warning_idle' => 'Einige Pools beenden ihre Prozesse schnell (:pools). Verwenden Sie für häufig genutzte Websites dynamic oder eine längere Leerlaufzeit.',
                 'warning_many' => 'max_children insgesamt ist für den Arbeitsspeicher des Servers zu hoch; bei hoher Last wird der Speicher knapp.',
                 'warning_few' => 'Einige Pools haben max_children unter :min; gleichzeitige Anfragen müssen warten.',
+                'cpu' => ':cpus CPUs',
+                'warning_cpu' => 'Die Summe von max_children (:children) ist für :cpus CPUs zu hoch (bis :per je CPU). Gleichzeitige Anfragen teilen sich die CPUs und sind alle langsam. Mehrere Websites (Mandanten) auf einem Server zählen zusammen. Fügen Sie CPUs hinzu, senken Sie max_children der Pools oder verteilen Sie Websites auf einen anderen Server.',
             ],
             'route_cache' => [
                 'label' => 'Routen-Cache (route:cache)',
