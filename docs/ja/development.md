@@ -45,7 +45,6 @@ cd hirossyi73
 
 - 以下のコマンドを実行します。
 ~~~
-composer config --no-plugins allow-plugins.kylekatarnls/update-helper true
 composer require psr/simple-cache=^2.0.0
 ~~~
 

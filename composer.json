@@ -34,10 +34,8 @@
         "myclabs/php-enum": "^1.8",
         "laravel/passport": "^13.0",
         "laravel/slack-notification-channel": "^3.0",
-        "lcobucci/jwt": "^5.1",
         "exceedone/exment-plugins-release": "^7.2",
         "composer/composer": "^2.7",
-        "kylekatarnls/update-helper": "^1.2",
         "laravel/socialite": "^5.20",
         "bacon/bacon-qr-code": "^3.0",
         "elibyy/tcpdf-laravel": "^13.0",
@@ -54,8 +52,6 @@
         "simplesoftwareio/simple-qrcode": "*"
     },
     "require-dev": {
-        "fzaninotto/faker": "~1.4",
-        "intervention/image": "~2.3",
         "laravel/browser-kit-testing": "^7.2.7",
         "spatie/phpunit-watcher": "^1.22.0",
         "meilisearch/meilisearch-php": "^1.10"
@@ -79,11 +75,6 @@
                 "ExmentDB": "Exceedone\\Exment\\Facades\\ExmentDBFacade",
                 "QrCode": "Exceedone\\Exment\\Facades\\QrCodeFacade"
             }
-        }
-    },
-    "config": {
-        "allow-plugins": {
-            "kylekatarnls/update-helper": true
         }
     }
 }

@@ -44,7 +44,6 @@ cd hirossyi73
 
 - Execute the following command.
 ~~~
-composer config --no-plugins allow-plugins.kylekatarnls/update-helper true
 composer require psr/simple-cache=^2.0.0
 ~~~
 
