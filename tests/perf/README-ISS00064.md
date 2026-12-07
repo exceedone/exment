@@ -28,6 +28,7 @@ With `USER2` (a user limited by organization): the list, a filter and a summary 
    docker compose cp exment/tests/perf/. php:/var/www/exment/
    ```
    (bench_seed.php, bench_convert.php, pagebench.php, apibench.php, bench_run.sh, bench_all.sh, bench_report.php)
+   From a Windows checkout the scripts may have CRLF: `docker compose exec php sed -i 's/\r$//' /var/www/exment/bench_run.sh /var/www/exment/bench_all.sh`
 3. Run (1,000,000 rows take hours: run it in the background, `nohup ... &`):
    ```
    docker compose exec php bash -c 'cd /var/www/exment && SIZES="100000 1000000" RUNS=6 nohup bash bench_all.sh > bench_all.log 2>&1 &'
