@@ -230,8 +230,8 @@ class FileController extends AdminControllerBase
             $exists = false;
         }
 
-        // the disk is null only when making it failed (then $exists is false too)
-        if (!$exists || is_null($disk)) {
+        // making the disk failed: $exists is false (Laravel 13: Storage::disk() is never null)
+        if (!$exists) {
             if ($options['asApi']) {
                 return abortJson(404, ErrorCode::DATA_NOT_FOUND());
             }
