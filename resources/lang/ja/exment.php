@@ -1095,6 +1095,11 @@ return [
                 'explain' => 'システムパフォーマンスログと、.env のデバッグモード（EXMENT_DEBUG_MODE_*）は、リクエストごとにログを書きます。調査が終わったら OFF にします。',
                 'warning' => '調査用のログが ON です。',
             ],
+            'log_level' => [
+                'label' => 'アプリのログの細かさ（LOG_LEVEL）',
+                'explain' => 'LOG_LEVEL が debug（Laravel の初めの値）や info だと、Laravel・Exment・プラグインの細かいメッセージまで、リクエストごとにログのファイルに書きます。使っているサイトでは warning にすると、問題を調べるのに要るものを残したまま、書く量が大きく減ります。',
+                'warning' => 'アプリのログが :levels です。.env を次のように設定してください。',
+            ],
             'log_size' => [
                 'label' => 'ログの大きさ',
                 'explain' => 'アプリのログファイルが 1 GB を超えているか、削除するまで保持するデータベースのログが 100 万件を超えています。',
@@ -1124,6 +1129,8 @@ return [
                 'warning_idle' => 'プロセスをすぐに停止する設定のプールがあります（:pools）。利用頻度の高いサイトは dynamic にするか、待ち時間を長くしてください。',
                 'warning_many' => 'max_children の合計が、サーバーのメモリに対して多すぎます。混んだときにメモリが足りなくなります。',
                 'warning_few' => 'max_children が :min より少ないプールがあります。同時のアクセスが待たされます。',
+                'cpu' => 'CPU :cpus 個',
+                'warning_cpu' => 'max_children の合計（:children）が、CPU :cpus 個に対して多すぎます（1 個あたり :per まで）。同時に来たリクエストが CPU を分け合い、どれも遅くなります。1 台に複数のサイト（テナント）があるときは、合わせて数えます。CPU を増やすか、プールの max_children を減らすか、サイトを別のサーバーに分けてください。',
             ],
             'route_cache' => [
                 'label' => 'ルートのキャッシュ（route:cache）',

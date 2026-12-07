@@ -1074,6 +1074,11 @@ return [
                 'explain' => '系统性能日志和 .env 的调试模式（EXMENT_DEBUG_MODE_*）会在每次请求时写入日志。调查结束后请关闭。',
                 'warning' => '调查用日志已开启。',
             ],
+            'log_level' => [
+                'label' => '应用日志的详细程度（LOG_LEVEL）',
+                'explain' => 'LOG_LEVEL 为 debug（Laravel 的默认值）或 info 时，每次请求都会把 Laravel、Exment 和插件的详细消息写入日志文件。正在使用的站点设为 warning，可以保留排查问题所需的内容，同时大幅减少写入量。',
+                'warning' => '应用日志为 :levels。请按如下设置 .env。',
+            ],
             'log_size' => [
                 'label' => '日志大小',
                 'explain' => '应用日志文件超过 1 GB，或保留至删除的数据库日志超过 1,000,000 条。',
@@ -1103,6 +1108,8 @@ return [
                 'warning_idle' => '有进程池会很快停止进程（:pools）。对于经常使用的站点，请使用 dynamic 或延长空闲时间。',
                 'warning_many' => 'max_children 合计相对服务器内存过多，繁忙时会内存不足。',
                 'warning_few' => '有进程池的 max_children 少于 :min，同时到达的请求需要等待。',
+                'cpu' => 'CPU :cpus 个',
+                'warning_cpu' => 'max_children 的合计（:children）相对于 :cpus 个 CPU 过多（每个最多 :per）。同时到来的请求分享 CPU，全部都会变慢。一台服务器上有多个站点（租户）时合并计算。请增加 CPU、减少池的 max_children，或把站点分到其他服务器。',
             ],
             'route_cache' => [
                 'label' => '路由缓存（route:cache）',
