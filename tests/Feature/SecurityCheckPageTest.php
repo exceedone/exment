@@ -80,6 +80,9 @@ class SecurityCheckPageTest extends FeatureTestBase
     public function testAnItemWithoutAFixIsNotChanged(): void
     {
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        // the encrypter is made with the key of the site first (the cookies of the request use it): only
+        // the setting is empty, as the item sees a site without APP_KEY
+        app('encrypter');
         config(['app.key' => '']);
         $this->post(admin_url('security_check/fix'), ['item' => 'app_key'])->assertRedirect(admin_url('security_check'));
         $this->assertSame('', config('app.key'));
