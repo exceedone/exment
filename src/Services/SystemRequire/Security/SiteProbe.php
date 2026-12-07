@@ -33,7 +33,7 @@ class SiteProbe
         // EXMENT_SITE_PROBE_URL: where this server reaches the site when APP_URL is not reachable
         // from inside it (a container: http://web for docker-exment)
         $probe = strval(config('exment.site_probe_url'));
-        if ($probe === '' && static::noAddress()) {
+        if ($probe === '' && (static::noAddress() || static::otherAddress() !== null)) {
             return null;
         }
         $base = rtrim($probe ?: strval(config('app.url')), '/');
@@ -62,6 +62,48 @@ class SiteProbe
         } catch (\Throwable $e) {
             return false;
         }
+    }
+
+    /** The hosts of this computer: APP_URL there is the address of the first setup (exment.zip). */
+    public const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1', '[::1]'];
+
+    /**
+     * The host this site is opened at, when APP_URL is of this computer (localhost, 127.0.0.1:
+     * the .env of the first setup) and the site is opened at another address; null otherwise. The
+     * site is then not asked (localhost is not it), and the items say so (security_check.app_url_other).
+     */
+    public static function otherAddress(): ?string
+    {
+        if (strval(config('exment.site_probe_url')) !== '') {
+            return null;
+        }
+        $appHost = strtolower(strval(parse_url(strval(config('app.url')), PHP_URL_HOST)));
+        if (!in_array($appHost, static::LOCAL_HOSTS, true)) {
+            return null;
+        }
+        // a command or a schedule: Laravel makes the request of APP_URL itself, so null
+        try {
+            $host = strtolower(strval(request()->getHost()));
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if ($host === '' || in_array($host, static::LOCAL_HOSTS, true)) {
+            return null;
+        }
+        return $host;
+    }
+
+    /** What the items say when the site could not be asked: the reason when it is known. */
+    public static function notCheckedText(): string
+    {
+        if (static::noAddress()) {
+            return exmtrans('security_check.no_app_url');
+        }
+        $host = static::otherAddress();
+        if ($host !== null) {
+            return exmtrans('security_check.app_url_other', ['app_url' => strval(config('app.url')), 'host' => $host]);
+        }
+        return exmtrans('security_check.not_checked');
     }
 
     /** The key of "the site does not reach itself" in the cache, of this site. */
