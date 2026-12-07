@@ -275,6 +275,7 @@ return [
         'login_failed' => 'IDまたはパスワードが違います。',
         'mistake_keyword' => 'キーワードを正しく入力してください。',
         'mailsend_failed' => 'メール送信に失敗しました。メール設定と、システムログファイルをご確認ください。',
+        'webhooksend_failed' => 'Slack / Teamsへの通知に失敗しました。Webhook URLと、システムログファイルをご確認ください。',
         'size_too_large' => 'ファイル "{name}" (<b>{size}</b>) はアップロード可能なサイズ <b>{maxSize}</b> を超えています。',
         'disable_delete_row' => '削除できない行が含まれています。',
         'no_mail_template' => '通知テンプレートがありません。通知テンプレート設定を確認してください。',
@@ -5439,6 +5440,8 @@ IPアドレス: :ip
         'help' =>[
             'redirect' => '認証後にリダイレクトするURLを入力してください。',
             'client_secret' => 'キーを表示したい場合、左のアイコンをクリックしてください。',
+            'client_secret_once' => 'Client Secretは作成直後のこの画面でのみ表示されます。必ず控えてください。画面を離れると再表示できません。',
+            'client_secret_hidden' => 'Client Secretは暗号化して保存されているため、表示できません。紛失した場合は、新しいクライアントを作成してください。',
             'api_key' => '認証に使用するAPIのキーです。',
             'executed_user' => 'APIは、このユーザーとして実行されます。',
         ],

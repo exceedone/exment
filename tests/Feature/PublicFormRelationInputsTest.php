@@ -36,7 +36,6 @@ class PublicFormRelationInputsTest extends FeatureTestBase
 
         $show_item = PublicFormShow::getItem($table, $custom_form)->custom_value($custom_value)->setPublicForm($public_form);
         $method = new \ReflectionMethod(PublicFormShow::class, 'getRelationModels');
-        $method->setAccessible(true);
         $method->invoke($show_item, ['save' => '1', 'push' => '1']);
 
         // the record of the confirm page is not stored by the request

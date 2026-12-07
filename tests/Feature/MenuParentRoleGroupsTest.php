@@ -83,7 +83,6 @@ class MenuParentRoleGroupsTest extends FeatureTestBase
 
         $json['options']['visible_role_group_names'][] = 'not_on_this_site';
         $method = new \ReflectionMethod(Menu::class, 'importVisibleRoleGroups');
-        $method->setAccessible(true);
         $args = [&$json];
         $method->invokeArgs(null, $args);
         $this->assertSame([intval($role->id)], array_get($json, 'options.visible_role_groups'));

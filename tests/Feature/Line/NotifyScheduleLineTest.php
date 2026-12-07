@@ -41,7 +41,6 @@ class NotifyScheduleLineTest extends FeatureTestBase
     protected function jobProperty(LineSendJob $job, string $name)
     {
         $prop = (new \ReflectionClass($job))->getProperty($name);
-        $prop->setAccessible(true);
         return $prop->getValue($job);
     }
 

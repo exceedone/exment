@@ -177,7 +177,6 @@ class OneRecordBatchBypassTest extends TestCase
         $controller = new ApiDataController($table, $request);
 
         $method = new \ReflectionMethod($controller, 'saveData');
-        $method->setAccessible(true);
         $result = $method->invoke($controller, $request);
 
         $count = (int)$table->getValueModel()->query()->count();
@@ -214,7 +213,6 @@ class OneRecordBatchBypassTest extends TestCase
 
         $controller = new ApiDataController($table, $request);
         $method = new \ReflectionMethod($controller, 'saveData');
-        $method->setAccessible(true);
         $result = $method->invoke($controller, $request);
 
         $this->assertSame(403, $result->getStatusCode());

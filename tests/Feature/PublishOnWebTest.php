@@ -36,7 +36,6 @@ class PublishOnWebTest extends FeatureTestBase
     {
         foreach (['publishes', 'publishGroups'] as $name) {
             $property = new \ReflectionProperty(ServiceProvider::class, $name);
-            $property->setAccessible(true);
             $value = $property->getValue();
             if ($name === 'publishes') {
                 unset($value[ExmentServiceProvider::class]);

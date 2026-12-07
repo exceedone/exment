@@ -96,7 +96,6 @@ class FileDeleteUnreadableParentTest extends SecurityRegressionTestCase
     protected function checkParentPermissionStatus($data)
     {
         $method = new \ReflectionMethod(FileController::class, 'checkParentPermission');
-        $method->setAccessible(true);
 
         try {
             $method->invoke(null, $data, []);

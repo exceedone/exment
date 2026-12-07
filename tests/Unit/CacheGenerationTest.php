@@ -52,7 +52,6 @@ class CacheGenerationTest extends UnitTestBase
     {
         System::clearRequestSession();
         $read = new \ReflectionProperty(System::class, 'cacheGenerationReadAt');
-        $read->setAccessible(true);
         $read->setValue(null, 0.0);
     }
 

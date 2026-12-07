@@ -169,7 +169,8 @@ class KeepAdminMessageOnRedirectTest extends UnitTestBase
      */
     protected function nextRequest(Store $session): Store
     {
-        $next = new Store($session->getName(), $session->getHandler(), $session->getId());
+        // the same way of keeping as the site (Laravel 13's skeleton: json)
+        $next = new Store($session->getName(), $session->getHandler(), $session->getId(), strval(config('session.serialization', 'php')));
         $next->start();
 
         return $next;
@@ -179,6 +180,10 @@ class KeepAdminMessageOnRedirectTest extends UnitTestBase
     {
         $bag = $session->get($type);
 
+        // a MessageBag, or its array when the session is kept as json
+        if (is_array($bag)) {
+            $bag = new MessageBag($bag);
+        }
         return $bag instanceof MessageBag ? $bag->first('message') : null;
     }
 }

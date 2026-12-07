@@ -270,6 +270,7 @@ return [
         'login_failed' => 'ID oder Passwort ist falsch.',
         'mistake_keyword' => 'Bitte geben Sie das Stichwort korrekt ein.',
         'mailsend_failed' => 'Das Senden der E-Mail ist fehlgeschlagen. Bitte prüfen Sie Ihre E-Mail-Einstellungen.',
+        'webhooksend_failed' => 'Das Senden der Slack-/Teams-Benachrichtigung ist fehlgeschlagen. Bitte prüfen Sie die Webhook-URL und die Systemprotokolldatei.',
         'size_too_large' => 'Datei: {name} (<b>{size}</b>) überschreitet die maximal hochladbare Größe von <b>{maxSize}</b>.',
         'disable_delete_row' => 'Enthält Zeilen, die nicht gelöscht werden können.',
         'no_mail_template' => 'Es ist keine E-Mail-Vorlage vorhanden. Bitte prüfen Sie Ihre E-Mail-Vorlageneinstellungen.',
@@ -5392,6 +5393,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'help' => [
             'redirect' => 'Geben Sie die URL ein, zu der nach der Authentifizierung weitergeleitet wird.',
             'client_secret' => 'Klicken Sie auf das Symbol links, um den Schlüssel anzuzeigen.',
+            'client_secret_once' => 'Das Client-Secret wird nur jetzt, direkt nach der Erstellung, angezeigt. Kopieren Sie es: Nach dem Verlassen dieser Seite kann es nicht erneut angezeigt werden.',
+            'client_secret_hidden' => 'Das Client-Secret wird gehasht gespeichert und kann nicht angezeigt werden. Falls es verloren geht, erstellen Sie einen neuen Client.',
             'api_key' => 'Für die Authentifizierung verwendeter API-Schlüssel.',
             'executed_user' => 'Die API wird als dieser Benutzer ausgeführt.',
         ],

@@ -202,7 +202,6 @@ class GridInlineEditSettingTest extends UnitTestBase
 
         $editor = new GridInlineEditor(new CustomTable(), new CustomView());
         $method = new \ReflectionMethod(GridInlineEditor::class, 'buildColumnMeta');
-        $method->setAccessible(true);
         $meta = $method->invoke($editor, $column);
 
         $this->assertSame('select', $meta['type']);

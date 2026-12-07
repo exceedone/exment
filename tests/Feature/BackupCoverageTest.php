@@ -583,7 +583,6 @@ exit 2");
         // the backup of the schedule (exment:schedule), called as it does
         $command = app(\Exceedone\Exment\Console\ScheduleCommand::class);
         $method = new \ReflectionMethod($command, 'backup');
-        $method->setAccessible(true);
         $method->invoke($command);
 
         // not recorded as done: the next run tries it again
@@ -721,7 +720,6 @@ exit 2");
         $this->fakeMysqlBin('exit 0');
         $connection = \DB::connection();
         $method = new \ReflectionMethod($connection, 'loadTsvFile');
-        $method->setAccessible(true);
 
         // a query the database refuses, as LOAD DATA when local_infile is off
         $e = $this->restoreFailure(function () use ($method, $connection) {

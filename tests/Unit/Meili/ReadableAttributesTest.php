@@ -133,7 +133,6 @@ class ReadableAttributesTest extends TestCase
     public function testPerTableCountsAreSummedIntoTheMergedDistribution(): void
     {
         $merged = new \ReflectionMethod(FilterSidebar::class, 'sumDistributions');
-        $merged->setAccessible(true);
 
         $result = $merged->invoke(null, [
             'table_name' => ['customers' => 4],

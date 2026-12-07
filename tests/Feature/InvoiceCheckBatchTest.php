@@ -164,7 +164,7 @@ class InvoiceCheckBatchTest extends FeatureTestBase
         // the warning is a box on the page after the save (a flash), not a toastr: the toastr of
         // the form ("saved") would take the place of it
         $response->assertSessionHas('warning');
-        $warning = session('warning');
+        $warning = \Exceedone\Exment\Tests\SessionBags::messages('warning');
         $this->assertInstanceOf(MessageBag::class, $warning);
         $this->assertSame(strval(exmtrans('lookup.features.invoice')), $warning->first('title'));
         $message = strval($warning->first('message'));

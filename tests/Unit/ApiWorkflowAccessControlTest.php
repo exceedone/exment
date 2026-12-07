@@ -89,7 +89,6 @@ class ApiWorkflowAccessControlTest extends TestCase
     {
         $controller = (new ReflectionClass(ApiWorkflowController::class))->newInstanceWithoutConstructor();
         $method = new ReflectionMethod(ApiWorkflowController::class, 'checkWorkflowAccess');
-        $method->setAccessible(true);
         return $method->invoke($controller, $workflow);
     }
 

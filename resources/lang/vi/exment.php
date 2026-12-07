@@ -270,6 +270,7 @@ return [
         'login_failed' => 'ID hoặc mật khẩu không đúng.',
         'mistake_keyword' => 'Vui lòng nhập đúng từ khóa.',
         'mailsend_failed' => 'Gửi email thất bại. Vui lòng kiểm tra cài đặt email và tệp nhật ký hệ thống.',
+        'webhooksend_failed' => 'Gửi thông báo Slack / Teams thất bại. Vui lòng kiểm tra Webhook URL và tệp nhật ký hệ thống.',
         'size_too_large' => 'Tệp "{name}" (<b>{size}</b>) vượt quá dung lượng có thể tải lên <b>{maxSize}</b>.',
         'disable_delete_row' => 'Có dòng không thể xóa.',
         'no_mail_template' => 'Không có mẫu thông báo. Vui lòng kiểm tra cài đặt mẫu thông báo.',
@@ -5392,6 +5393,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'help' => [
             'redirect' => 'Vui lòng nhập URL sẽ chuyển hướng đến sau khi xác thực.',
             'client_secret' => 'Nếu muốn hiển thị khóa, vui lòng nhấp vào biểu tượng bên trái.',
+            'client_secret_once' => 'Client Secret chỉ hiển thị trên màn hình này ngay sau khi tạo. Hãy sao chép lại: sau khi rời trang sẽ không thể hiển thị lại.',
+            'client_secret_hidden' => 'Client Secret được lưu dưới dạng mã hóa nên không thể hiển thị. Nếu bị mất, vui lòng tạo client mới.',
             'api_key' => 'Khóa API dùng để xác thực.',
             'executed_user' => 'API sẽ được thực hiện với tư cách người dùng này.',
         ],

@@ -285,6 +285,9 @@ class Initialize
         Config::set('auth.providers.exment-auth-login', [
             'driver' => 'exment-auth',
         ]);
+        // the consent screen of OAuth (admin/oauth/authorize): Passport takes the user who approves
+        // from this guard ("web" by default), so the user logged in to Exment
+        Config::set('passport.guard', Define::AUTHENTICATE_KEY_WEB);
 
 
         // for login publicform
@@ -405,23 +408,27 @@ class Initialize
         ]);
 
         // mysql setting
-        if (defined('PDO::MYSQL_ATTR_LOCAL_INFILE')) {
+        // the attributes of pdo_mysql: Pdo\Mysql::ATTR_* on PHP 8.4 or later (PDO::MYSQL_ATTR_* is
+        // deprecated on 8.5), PDO::MYSQL_ATTR_* before; the same numbers
+        $localInfile = \Exceedone\Exment\Database\MySqlConnection::pdoMysqlAttribute('LOCAL_INFILE');
+        if ($localInfile !== null) {
             $options = [
                 PDO::ATTR_CASE => PDO::CASE_LOWER,
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_ORACLE_NULLS => PDO::NULL_NATURAL,
                 PDO::ATTR_STRINGIFY_FETCHES => true,
                 PDO::ATTR_EMULATE_PREPARES => true,
-                PDO::MYSQL_ATTR_LOCAL_INFILE => true,
+                $localInfile => true,
             ];
             // Preserve the TLS CA that config/database.php already set. This
             // Config::set replaces the WHOLE options array, so without this the
             // MYSQL_ATTR_SSL_CA is dropped and connections to a server with
             // require_secure_transport=ON (e.g. AWS RDS) are rejected.
             $currentOptions = Config::get('database.connections.mysql.options', []);
-            $sslCa = $currentOptions[PDO::MYSQL_ATTR_SSL_CA] ?? env('MYSQL_ATTR_SSL_CA');
-            if (!empty($sslCa)) {
-                $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
+            $sslCaKey = \Exceedone\Exment\Database\MySqlConnection::pdoMysqlAttribute('SSL_CA');
+            $sslCa = (isset($sslCaKey) ? ($currentOptions[$sslCaKey] ?? null) : null) ?? env('MYSQL_ATTR_SSL_CA');
+            if (!empty($sslCa) && isset($sslCaKey)) {
+                $options[$sslCaKey] = $sslCa;
             }
             Config::set('database.connections.mysql.strict', false);
             Config::set('database.connections.mysql.options', $options);

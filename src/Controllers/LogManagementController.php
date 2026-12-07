@@ -187,7 +187,7 @@ class LogManagementController extends AdminControllerBase
             }
             // a BOM: Excel reads the UTF-8
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['created_at', 'result', 'failure_reason', 'login_name', 'base_user_id', 'provider', 'provider_name', 'ip', 'user_agent']);
+            fputcsv($out, ['created_at', 'result', 'failure_reason', 'login_name', 'base_user_id', 'provider', 'provider_name', 'ip', 'user_agent'], escape: '\\');
             $count = 0;
             $query->orderBy('id')->chunk(1000, function ($rows) use ($out, &$count) {
                 foreach ($rows as $row) {
@@ -205,7 +205,7 @@ class LogManagementController extends AdminControllerBase
                         $row->provider_name,
                         $row->ip,
                         $row->user_agent,
-                    ]));
+                    ]), escape: '\\');
                     if (++$count >= static::CSV_ROWS) {
                         return false;
                     }

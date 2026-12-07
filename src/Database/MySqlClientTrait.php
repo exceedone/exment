@@ -327,9 +327,10 @@ trait MySqlClientTrait
         // the option of PDO (off by default; Exment turns it on, Initialize::initializeConfig()):
         // of this connection, or of the settings of the connection
         $client = false;
-        if (defined('PDO::MYSQL_ATTR_LOCAL_INFILE')) {
+        $localInfile = static::pdoMysqlAttribute('LOCAL_INFILE');
+        if ($localInfile !== null) {
             foreach ([$this->getConfig('options'), config('database.connections.' . $this->getName() . '.options')] as $options) {
-                if (is_array($options) && boolval($options[\PDO::MYSQL_ATTR_LOCAL_INFILE] ?? false)) {
+                if (is_array($options) && boolval($options[$localInfile] ?? false)) {
                     $client = true;
                 }
             }

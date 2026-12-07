@@ -61,7 +61,7 @@ To try a release candidate on a test site, require the exact version, for exampl
 1. **Final test**: the CI passes on the latest commit of `develop/<version>`, and the main screens work on a test environment.
 2. **Release pull request**: `develop/<version>` → `master`. The repository owner approves and merges it.
 3. **Tag and GitHub release**: tag `vX.Y.Z` on the merged commit and publish the GitHub release with notes in English and Japanese. For a release candidate, tag `vX.Y.Z-rcN` and publish it as a pre-release.
-4. **exment.net download**: the scheduled job makes the zip (for the lowest supported PHP, 8.2) and `exment.json` (version, size, sha256). Check that the zip and the download page show the new version.
+4. **exment.net download**: the scheduled job makes the zip (for the lowest supported PHP, 8.3) and `exment.json` (version, size, sha256). Check that the zip and the download page show the new version.
 5. **What's new and the news feed**: add the version to What's new on exment.net. The news list on the Exment dashboard reads `https://exment.net/api/posts.json`, so check that it shows the new version too.
 6. **Manual**: merge the release notes into [exment-manual](https://github.com/exceedone/exment-manual) and publish the manual. Merging alone does not publish it.
 7. **Demo**: update the demo site to the new version.

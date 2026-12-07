@@ -49,7 +49,7 @@ class PhpVersion extends SystemRequireBase
         if (preg_match('/(\d+\.\d+(\.\d+)?)/', $php, $m)) {
             return count(explode('.', $m[1])) === 2 ? $m[1] . '.0' : $m[1];
         }
-        return '8.2.0';
+        return '8.3.0';
     }
 
     public function getResultText(): ?string

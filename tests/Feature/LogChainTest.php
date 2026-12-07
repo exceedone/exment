@@ -184,7 +184,6 @@ class LogChainTest extends FeatureTestBase
         LogChain::seal();
         // the retention of the login records deletes the rows older than its days
         $definitions = new \ReflectionMethod(\Exceedone\Exment\Services\LogManagement\LogCatalog::class, 'definitions');
-        $definitions->setAccessible(true);
         $prune = $definitions->invoke(null)['login_log']['prune'];
         $prune(Carbon::now());
         $this->assertSame(0, LoginLog::query()->whereIn('id', $ids)->count());

@@ -418,7 +418,6 @@ class FeatureManagementTest extends FeatureTestBase
             $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
             $controller = app(\Exceedone\Exment\Controllers\FeatureController::class);
             $method = new \ReflectionMethod($controller, 'featureRow');
-            $method->setAccessible(true);
             $draw = function (string $key) use ($controller, $method) {
                 $row = $method->invoke($controller, $key, Features::definitions()[$key]);
                 return view('exment::feature._row', ['f' => $row, 'child' => false, 'muted' => false, 'role_groups' => [], 'menu_url' => admin_url('menu')])->render();

@@ -488,7 +488,7 @@ class SyncController extends AdminControllerBase
             if ($out === false) {
                 return;
             }
-            fputcsv($out, ['remote_id', 'remote_url', 'exment_id', 'exment_url', 'remote_deleted_at']);
+            fputcsv($out, ['remote_id', 'remote_url', 'exment_id', 'exment_url', 'remote_deleted_at'], escape: '\\');
             SyncLink::query()->where('sync_mapping_id', $mapping->id)->orderBy('id')->chunk(1000, function ($links) use ($out, $table) {
                 foreach ($links as $link) {
                     /** @var SyncLink $link */
@@ -498,7 +498,7 @@ class SyncController extends AdminControllerBase
                         $link->custom_value_id,
                         isset($table, $link->custom_value_id) ? admin_urls('data', $table->table_name, $link->custom_value_id) : '',
                         optional($link->remote_deleted_at)->format('Y-m-d H:i:s'),
-                    ]));
+                    ]), escape: '\\');
                 }
             });
             fclose($out);

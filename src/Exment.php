@@ -1793,7 +1793,6 @@ class Exment
             // @phpstan-ignore-next-line
             $property = $reflectionClass->getParentClass()->getProperty('prefixer');
         }
-        $property->setAccessible(true);
         return $property->getValue($adapter);
     }
 }

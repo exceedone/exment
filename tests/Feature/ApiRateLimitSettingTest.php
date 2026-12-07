@@ -94,6 +94,8 @@ class ApiRateLimitSettingTest extends FeatureTestBase
         $this->post(admin_url('system'), $this->basicSystemInput(['api_max_rate_limit' => '']))
             ->assertRedirect(admin_url('system'))->assertSessionHasNoErrors();
         System::clearCache();
+        // read again after the post (phpstan takes base() as the same value as above)
+        // @phpstan-ignore-next-line method.alreadyNarrowedType
         $this->assertSame(60, ApiRateRaises::base());
     }
 
@@ -118,6 +120,7 @@ class ApiRateLimitSettingTest extends FeatureTestBase
         $this->get(admin_url('system'))->assertOk()->assertDontSee('name="api_max_rate_limit"', false);
         $this->post(admin_url('system'), $this->basicSystemInput(['api_max_rate_limit' => '5']))->assertSessionHasNoErrors();
         System::clearCache();
+        // @phpstan-ignore method.alreadyNarrowedType (read again after the post)
         $this->assertSame(400, intval(System::api_max_rate_limit()));
     }
 

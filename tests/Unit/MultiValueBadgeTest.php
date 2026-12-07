@@ -221,7 +221,6 @@ class MultiValueBadgeTest extends UnitTestBase
     {
         $grid = (new \ReflectionClass(KanbanGrid::class))->newInstanceWithoutConstructor();
         $method = new \ReflectionMethod(KanbanGrid::class, 'buildFieldParts');
-        $method->setAccessible(true);
 
         return $method->invoke($grid, $card_field, $item);
     }

@@ -150,7 +150,6 @@ class RestoreRulesTest extends UnitTestBase
     protected function callRestore(string $method, ...$args)
     {
         $reflection = new \ReflectionMethod(Restore::class, $method);
-        $reflection->setAccessible(true);
         return $reflection->invoke($this->restore, ...$args);
     }
 }

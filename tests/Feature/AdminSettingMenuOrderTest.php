@@ -197,7 +197,6 @@ class AdminSettingMenuOrderTest extends FeatureTestBase
             /** @var array<string, mixed> $config */
             $config = [];
             $method = new \ReflectionMethod(\Exceedone\Exment\Services\TemplateImportExport\TemplateExporter::class, 'setTemplateMenu');
-            $method->setAccessible(true);
             $method->invokeArgs(null, [&$config, [], false]);
             /** @var array<int, array<string, mixed>> $exported */
             $exported = $config['admin_menu'] ?? [];
