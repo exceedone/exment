@@ -169,6 +169,8 @@ class DashboardController extends AdminControllerBase
         }
         // if system admin, check version
         $this->showVersionUpdate();
+        // the files were replaced and the update is not run yet: a button runs it
+        $this->showPendingUpdate();
         // the system administrators only: the fixes for the safety of the bundled plugins, the new features
         $this->showAdminNotices();
 
@@ -633,6 +635,31 @@ class DashboardController extends AdminControllerBase
         }
 
         return $height;
+    }
+
+    /**
+     * The files were replaced (a zip, composer update) and `php artisan exment:update` is not run
+     * yet: told, with a button that runs it (SystemController::runUpdate()). For the system
+     * administrators only (the others see nothing of it).
+     */
+    protected function showPendingUpdate(): void
+    {
+        if (!\Exment::user()->hasPermission(Permission::SYSTEM)) {
+            return;
+        }
+        $pending = \Exceedone\Exment\Services\Update\PendingUpdate::migrations();
+        if (count($pending) === 0) {
+            return;
+        }
+        $form = '<form method="POST" action="' . e(admin_url('system/run_update')) . '" style="margin-top:8px;"'
+            . ' onsubmit="var b=this.querySelector(\'button\');b.disabled=true;b.innerText=' . e(strval(json_encode(strval(exmtrans('system.pending_update_running'))))) . ';">'
+            . '<input type="hidden" name="_token" value="' . e(csrf_token()) . '">'
+            . '<button type="submit" class="btn btn-sm btn-warning">' . e(exmtrans('system.pending_update_button')) . '</button>'
+            . '</form>';
+        admin_warning(
+            exmtrans('system.pending_update_title'),
+            admin_html_message(e(exmtrans('system.pending_update_message', ['count' => count($pending)])) . $form . static::adminOnlyNote())
+        );
     }
 
     /**
