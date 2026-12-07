@@ -1655,6 +1655,8 @@ return [
             'restore_app_migration_conflict' => '恢复后的数据库中已存在带有数据的表（:tables），这些表由尚未执行的迁移（:migrations）创建。请检查数据，然后将这些迁移记录为已执行，或修正表后执行 php artisan exment:update。',
             'restore_definition_cut' => '此备份不完整：其表定义没有到结尾，且 :table 的数据与数据库中现有的表不符（表不存在，或列不同）。',
             'restore_converted' => '已将备份转换为适合此版本（:count 处）。转换的内容记录在本次运行的日志中（可以下载）。',
+            'restore_updated' => '恢复后的更新（与 php artisan exment:update 相同的处理）也已完成。无需执行命令。',
+            'restore_update_failed' => '恢复后的更新（与 php artisan exment:update 相同的处理）失败。请在服务器上执行 php artisan exment:update --force。详情请查看本次执行的日志。',
             'edit_filename_confirm' => '编辑文件名',
             'edit_filename_text' => '请输入备份文件的文件名。※部分字符不可使用。',
             'same_filename' => '已存在该文件名的备份文件。',

@@ -1655,6 +1655,8 @@ return [
             'restore_app_migration_conflict' => 'Die wiederhergestellte Datenbank enthält bereits, mit Daten, die Tabellen (:tables), die noch nicht ausgeführte Migrationen (:migrations) anlegen. Prüfen Sie die Daten und markieren Sie dann diese Migrationen als ausgeführt oder korrigieren Sie die Tabellen und führen Sie php artisan exment:update aus.',
             'restore_definition_cut' => 'Diese Sicherung ist unvollständig: Ihre Tabellendefinition reicht nicht bis zum Ende, und die Daten von :table passen nicht zur Tabelle der Datenbank (die Tabelle fehlt oder ihre Spalten sind anders).',
             'restore_converted' => 'Die Sicherung wurde an diese Version angepasst (:count Änderungen). Was angepasst wurde, steht im Protokoll dieses Laufs (es kann heruntergeladen werden).',
+            'restore_updated' => 'Die Aktualisierung nach der Wiederherstellung (wie php artisan exment:update) ist ebenfalls erledigt. Es muss kein Befehl ausgeführt werden.',
+            'restore_update_failed' => 'Die Aktualisierung nach der Wiederherstellung (wie php artisan exment:update) ist fehlgeschlagen. Führen Sie php artisan exment:update --force auf dem Server aus. Einzelheiten stehen im Protokoll dieses Laufs.',
             'edit_filename_confirm' => 'Dateiname bearbeiten',
             'edit_filename_text' => 'Geben Sie den Dateinamen der Sicherungsdatei ein. Einige Zeichen können nicht verwendet werden.',
             'same_filename' => 'Eine Sicherungsdatei mit diesem Dateinamen wurde bereits erstellt.',

@@ -134,13 +134,17 @@ class SchemaCheck
      * - all its tables there: recorded as run (what it makes is there);
      * - only empty tables in its way: they are dropped, and the migration makes them again (the
      *   "users" of Laravel is not used by Exment, and is empty);
-     * - a table with rows in its way: nothing is done, and the table is told (a person decides).
+     * - a table with rows in its way (failed_jobs or jobs of v6, kept by Exment's own migration):
+     *   set aside under another name (`kept`), so that the migration makes all of its tables; after
+     *   migrate, putBackKept() drops the empty one the migration made and puts the table with its
+     *   rows back. No row is lost and nobody has to run a command. When a table cannot be set aside,
+     *   it is told (`conflicts`), as before.
      *
-     * @return array{recorded: array<int, string>, dropped: array<int, string>, conflicts: array<string, array<int, string>>}
+     * @return array{recorded: array<int, string>, dropped: array<int, string>, kept: array<string, string>, conflicts: array<string, array<int, string>>}
      */
     public static function settleAppMigrations(): array
     {
-        $out = ['recorded' => [], 'dropped' => [], 'conflicts' => []];
+        $out = ['recorded' => [], 'dropped' => [], 'kept' => [], 'conflicts' => []];
         if (!\Schema::hasTable('migrations')) {
             return $out;
         }
@@ -165,15 +169,68 @@ class SchemaCheck
             }
             $full = array_values(array_filter($there, fn ($t) => \DB::table($t)->limit(1)->count() > 0));
             if (count($full) > 0) {
-                $out['conflicts'][$name] = $full;
-                continue;
+                // the tables with rows set aside for the migration, put back after migrate
+                $aside = static::setAside($full);
+                if ($aside === null) {
+                    $out['conflicts'][$name] = $full;
+                    continue;
+                }
+                $out['kept'] += $aside;
             }
-            foreach ($there as $table) {
+            foreach (array_diff($there, $full) as $table) {
                 \Schema::dropIfExists($table);
                 $out['dropped'][] = $table;
             }
         }
         return $out;
+    }
+
+    /**
+     * Tables with rows renamed out of the way of a migration of the application (a short unique
+     * name, within the length MySQL allows). Null, with nothing renamed, when one cannot be.
+     *
+     * @param array<int, string> $tables
+     * @return array<string, string>|null table => the name it is kept under
+     */
+    protected static function setAside(array $tables): ?array
+    {
+        $aside = [];
+        try {
+            foreach ($tables as $table) {
+                $kept = substr('exm_kept_' . $table, 0, 40) . '_' . substr(bin2hex(random_bytes(4)), 0, 8);
+                \Schema::rename($table, $kept);
+                $aside[$table] = $kept;
+            }
+            return $aside;
+        } catch (\Throwable $e) {
+            static::putBackKept($aside);
+            return null;
+        }
+    }
+
+    /**
+     * After migrate (whether it went through or not): the tables set aside by settleAppMigrations()
+     * back under their names, with their rows; the empty table the migration made in their place is
+     * dropped. A table that cannot be put back stays under its kept name, in the result.
+     *
+     * @param array<string, string> $kept table => the name it is kept under
+     * @return array<string, string> the tables left under their kept names
+     */
+    public static function putBackKept(array $kept): array
+    {
+        $left = [];
+        foreach ($kept as $table => $name) {
+            try {
+                if (!\Schema::hasTable($name)) {
+                    continue;
+                }
+                \Schema::dropIfExists($table);
+                \Schema::rename($name, $table);
+            } catch (\Throwable $e) {
+                $left[$table] = $name;
+            }
+        }
+        return $left;
     }
 
     /**

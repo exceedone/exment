@@ -1702,6 +1702,8 @@ return [
             'restore_app_migration_conflict' => 'The restored database already has, with rows in them, the tables (:tables) that migrations not run yet (:migrations) make. Check the data, then either record those migrations as run, or fix the tables and run php artisan exment:update.',
             'restore_definition_cut' => 'This backup is cut short: its table definition does not reach the end, and the data of :table does not fit the table in the database (the table is missing, or its columns differ).',
             'restore_converted' => 'The backup was converted to fit this version (:count changes). What was converted is in the log of this run (it can be downloaded).',
+            'restore_updated' => 'The update after the restore (the same as php artisan exment:update) is done too. No command needs to be run.',
+            'restore_update_failed' => 'The update after the restore (the same as php artisan exment:update) failed. Run php artisan exment:update --force on the server. See the log of this run for details.',
             'edit_filename_confirm' => 'Edit File Name',
             'edit_filename_text' => 'Enter the file name of the backup file. Some of the characters cannot be used.',
             'same_filename' => 'A backup file with that file name has already been created.',
