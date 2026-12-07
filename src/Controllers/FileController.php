@@ -15,6 +15,7 @@ use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\File;
 use Exceedone\Exment\Model\PublicForm;
+use Exceedone\Exment\Services\FileTiming;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use League\Flysystem\Local\LocalFilesystemAdapter;
@@ -188,7 +189,11 @@ class FileController extends AdminControllerBase
 
         $uuid = [$uuid, pathinfo($uuid, PATHINFO_FILENAME)];
 
+        // the time of each step, in the Server-Timing header of the answer (the browser's
+        // developer tools): which step makes a download slow on a site (a cloud storage)
+        $timing = new FileTiming();
         $data = File::getData($uuid);
+        $timing->mark('fdb');
         if (!$data) {
             if ($options['asApi']) {
                 return abortJson(404, ErrorCode::DATA_NOT_FOUND());
@@ -197,6 +202,7 @@ class FileController extends AdminControllerBase
         }
 
         $accessResponse = static::authorizeFileView($data, $options);
+        $timing->mark('fauth');
         if ($accessResponse !== true) {
             return $accessResponse;
         }
@@ -208,27 +214,32 @@ class FileController extends AdminControllerBase
         if ($browserCache) {
             $cacheHeaders = static::browserCacheHeaders($data);
             if (in_array($cacheHeaders['ETag'], request()->getETags(), true)) {
-                return response('', 304, $cacheHeaders);
+                return $timing->send(response('', 304, $cacheHeaders));
             }
         }
 
         $path = $data->path;
+        $disk = null;
         try {
-            $exists = Storage::disk(config('admin.upload.disk'))->exists($path);
+            $disk = Storage::disk(config('admin.upload.disk'));
+            $timing->mark('fdisk');
+            $exists = $disk->exists($path);
+            $timing->mark('fexists');
         } catch (\Exception $e) {
             \Log::warning('FileController::downloadFile - storage check failed: ' . $e->getMessage(), ['path' => $path]);
             $exists = false;
         }
 
-        if (!$exists) {
+        // the disk is null only when making it failed (then $exists is false too)
+        if (!$exists || is_null($disk)) {
             if ($options['asApi']) {
                 return abortJson(404, ErrorCode::DATA_NOT_FOUND());
             }
             return response('', 404);
         }
 
-        $disk = Storage::disk(config('admin.upload.disk'));
         $type = $disk->mimeType($path);
+        $timing->mark('ftype');
         // get page name
         $name = rawurlencode($data->filename);
 
@@ -244,12 +255,27 @@ class FileController extends AdminControllerBase
         $disposition = static::isDispositionInline($name) ? 'inline' : 'attachment';
 
         $response = static::responseStream($disk, $path, $type, $name, $disposition);
-        // not on a redirect to a signed url of the storage, which runs out
+        $timing->mark('fsend');
         if ($browserCache && $response->getStatusCode() === 200) {
             $response->headers->add($cacheHeaders);
+        } elseif ($browserCache && $response->isRedirection()) {
+            // a redirect to a signed url of the storage (S3): kept by the browser for less time
+            // than the url lives, and without an ETag (a 304 would keep a url that ran out).
+            // Before, every page asked again, and each asking read the storage twice.
+            $response->headers->set('Cache-Control', 'private, max-age=' . static::redirectCacheSeconds());
         }
 
-        return $response;
+        return $timing->send($response);
+    }
+
+    /**
+     * How long the browser keeps a redirect to a signed url: a minute less than the url lives,
+     * and no longer than a file.
+     */
+    public static function redirectCacheSeconds(): int
+    {
+        $lives = intval(config('exment.file_download_temporary_url_minutes', 15)) * 60;
+        return max(0, min(static::BROWSER_CACHE_SECONDS, $lives - 60));
     }
 
     /**

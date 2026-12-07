@@ -107,6 +107,44 @@ class FileRoutesCoverageTest extends FeatureTestBase
         $this->assertNotSame(304, $this->get(admin_url("files/{$file->uuid}"), ['If-None-Match' => strval($changed->headers->get('ETag'))])->getStatusCode());
     }
 
+    /**
+     * The time of each step is in the Server-Timing header (the database, the rights, the disk,
+     * the storage asked whether the file is there and its type, the sending), and only the
+     * steps run: a 304 has the database and the rights. Off by the config.
+     */
+    public function testDownloadTellsTheTimeOfEachStep(): void
+    {
+        $this->loginAsAdmin();
+        $file = $this->store(FileType::CUSTOM_VALUE_DOCUMENT, TestDefine::FILE_TESTSTRING, 'claude_coverage', 'timing.txt');
+
+        $sent = $this->get(admin_url("files/{$file->uuid}"))->assertOk();
+        $header = strval($sent->headers->get('Server-Timing'));
+        foreach (['fdb', 'fauth', 'fdisk', 'fexists', 'ftype', 'fsend'] as $step) {
+            $this->assertMatchesRegularExpression('/(^|, )' . $step . ';dur=[0-9.]+/', $header, $step);
+        }
+
+        $kept = $this->get(admin_url("files/{$file->uuid}"), ['If-None-Match' => strval($sent->headers->get('ETag'))]);
+        $kept->assertStatus(304);
+        $this->assertMatchesRegularExpression('/^fdb;dur=[0-9.]+, fauth;dur=[0-9.]+$/', strval($kept->headers->get('Server-Timing')));
+
+        config(['exment.file_server_timing' => false]);
+        $this->assertNull($this->get(admin_url("files/{$file->uuid}"))->headers->get('Server-Timing'));
+    }
+
+    /**
+     * A redirect to a signed url is kept a minute less than the url lives, never longer than
+     * a file.
+     */
+    public function testRedirectToASignedUrlIsKeptLessThanItLives(): void
+    {
+        config(['exment.file_download_temporary_url_minutes' => 15]);
+        $this->assertSame(\Exceedone\Exment\Controllers\FileController::BROWSER_CACHE_SECONDS, \Exceedone\Exment\Controllers\FileController::redirectCacheSeconds());
+        config(['exment.file_download_temporary_url_minutes' => 5]);
+        $this->assertSame(240, \Exceedone\Exment\Controllers\FileController::redirectCacheSeconds());
+        config(['exment.file_download_temporary_url_minutes' => 1]);
+        $this->assertSame(0, \Exceedone\Exment\Controllers\FileController::redirectCacheSeconds());
+    }
+
     public function testDownloadAndDeleteARecordAttachment(): void
     {
         $this->loginAsAdmin();
