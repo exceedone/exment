@@ -41,7 +41,7 @@
         "laravel/socialite": "^5.20",
         "bacon/bacon-qr-code": "^3.0",
         "elibyy/tcpdf-laravel": "^13.0",
-        "exceedone/exment-admin-core": "^2.1.1",
+        "exceedone/exment-admin-core": "^3.0",
         "sabre/dav": "^4.7"
     },
     "suggest": {
