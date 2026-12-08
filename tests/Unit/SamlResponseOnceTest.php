@@ -80,10 +80,12 @@ class SamlResponseOnceTest extends UnitTestBase
     {
         $message = $this->id();
         $assertion = $this->id();
-        $this->assertNull($this->acs($message, $assertion));
+        $first = $this->acs($message, $assertion);
+        $this->assertNull($first);
 
-        $errors = $this->acs($message, $assertion);
-        $this->assertSame('Could not authenticate', $errors['error'] ?? null);
+        $second = $this->acs($message, $assertion);
+        $this->assertIsArray($second);
+        $this->assertSame('Could not authenticate', $second['error']);
     }
 
     /**
