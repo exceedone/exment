@@ -4879,6 +4879,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'plugin_installed_version' => 'Hier installiert',
         'plugin_installed' => 'Installiert: :name :version',
         'plugin_left_out' => 'Nicht installiert: :name :version (:reason). Bei Bedarf auf der Plugin-Seite von Hand installieren.',
+        'plugins_missing_tables' => 'Tabellen, die ein Plugin braucht, fehlen',
+        'plugin_missing_tables' => ':name arbeitet mit Tabellen, die weder auf dieser Seite noch in der Vorlage sind: :tables. Das Plugin tut für sie nichts, bis es diese Tabellen gibt (oder seine Zieltabellen auf der Plugin-Seite geändert werden).',
         'plugin_reasons' => [
             'feature_off' => 'die Funktion „Plugins in Vorlagen“ ist aus',
             'not_signed' => 'nicht signiert, und „Auch die Plugins installieren“ wurde nicht gewählt',

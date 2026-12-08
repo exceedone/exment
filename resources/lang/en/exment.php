@@ -4906,6 +4906,8 @@ If it was not you, change your password and tell the administrators.",
         'plugin_installed_version' => 'Installed here',
         'plugin_installed' => 'Installed: :name :version',
         'plugin_left_out' => 'Not installed: :name :version (:reason). Install it by hand on the plugin page if it is needed.',
+        'plugins_missing_tables' => 'Tables a plugin needs are missing',
+        'plugin_missing_tables' => ':name works on tables that are neither on this site nor in the template: :tables. It does nothing for them until they are there (or its target tables are changed on the plugin page).',
         'plugin_reasons' => [
             'feature_off' => 'the feature "Plugins in templates" is off',
             'not_signed' => 'not signed, and "Install the plugins too" was not chosen',

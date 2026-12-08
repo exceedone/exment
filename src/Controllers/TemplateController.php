@@ -324,6 +324,14 @@ class TemplateController extends AdminControllerBase
     }
 
     /**
+     * The tables the plugins of the template uploaded work on that are not there
+     * (TemplatePlugins::missingTables()).
+     *
+     * @var array<int, array{name: string, tables: array<int, string>}>
+     */
+    protected array $pluginMissingTables = [];
+
+    /**
      * Upload a template; its plugins (TemplatePlugins) are installed as the rules say, the
      * unsigned ones only when a system administrator chose "install the plugins too".
      *
@@ -342,6 +350,7 @@ class TemplateController extends AdminControllerBase
             && isset($user) && $user->hasPermission(Permission::SYSTEM);
         $importer = (new TemplateImportExport\TemplateImporter())->withPlugins($withPlugins);
         $importer->uploadTemplate($file);
+        $this->pluginMissingTables = $importer->pluginMissingTables();
         return $importer->pluginResults();
     }
 
@@ -362,6 +371,11 @@ class TemplateController extends AdminControllerBase
         }
         if (count($leftOut) > 0) {
             admin_warning(exmtrans('template.plugins_left_out'), admin_html_message(implode('<br />', array_map('esc_html', $leftOut))));
+        }
+        // the tables they work on that are neither on the site nor in the template
+        $missing = TemplateImportExport\TemplatePlugins::missingTablesMessages($this->pluginMissingTables);
+        if (count($missing) > 0) {
+            admin_warning(exmtrans('template.plugins_missing_tables'), admin_html_message(implode('<br />', array_map('esc_html', $missing))));
         }
     }
 
