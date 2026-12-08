@@ -342,6 +342,58 @@ EOT;
     }
 
 
+    /**
+     * The columns this form shows as read-only: their values are the record's (an edit) or the
+     * default (a new record), not the ones sent. A column filled by the data linkage of another
+     * column (changedata) is left as sent, as its value comes from the page.
+     *
+     * @param Form $form
+     * @param array<mixed> $input
+     * @return array<mixed>
+     */
+    protected function keepReadOnlyValues($form, array $input): array
+    {
+        if (!isset($this->custom_form)) {
+            return $input;
+        }
+        $model = $form->model();
+        foreach ($this->custom_form->custom_form_blocks as $custom_form_block) {
+            if (intval($custom_form_block->form_block_type) !== FormBlockType::DEFAULT) {
+                continue;
+            }
+            foreach ($custom_form_block->custom_form_columns as $form_column) {
+                if ($form_column->form_column_type != FormColumnType::COLUMN) {
+                    continue;
+                }
+                $options = $form_column->options ?? [];
+                $readOnly = array_boolval($options, 'read_only') || array_get($options, 'field_showing_type') == 'read_only';
+                if (!$readOnly) {
+                    continue;
+                }
+                if (array_key_value_exists('changedata_target_column_id', $options) && array_key_value_exists('changedata_column_id', $options)) {
+                    continue;
+                }
+                $column = CustomColumn::getEloquent($form_column->form_column_target_id);
+                if (!isset($column)) {
+                    continue;
+                }
+                $name = $column->column_name;
+                if ($model->exists) {
+                    $value = array_get($model->value, $name);
+                } else {
+                    $item = $column->column_item;
+                    if (!isset($item)) {
+                        continue;
+                    }
+                    $item->setFormColumnOptions($form_column);
+                    $value = $item->getDefaultValue();
+                }
+                array_set($input, 'value.' . $name, $value);
+            }
+        }
+        return $input;
+    }
+
     // @phpstan-ignore-next-line
     protected function manageFormSaving($form)
     {
@@ -428,9 +480,11 @@ EOT;
         });
 
         // form prepare callback event
-        $form->prepareCallback(function ($input) {
+        $form->prepareCallback(function ($input) use ($form) {
             array_forget($input, 'updated_at');
-            return $input;
+            // a column this form shows as read-only keeps the value it has (or its default on a
+            // new record): what was sent for it is not used
+            return $this->keepReadOnlyValues($form, $input);
         });
     }
 
