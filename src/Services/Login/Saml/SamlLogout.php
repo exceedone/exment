@@ -113,9 +113,11 @@ class SamlLogout
         }
         if (isset($parameters['SAMLResponse'])) {
             $type = static::TYPE_RESPONSE;
+            $encoded = $parameters['SAMLResponse'];
             unset($parameters['SAMLRequest']);
         } elseif (isset($parameters['SAMLRequest'])) {
             $type = static::TYPE_REQUEST;
+            $encoded = $parameters['SAMLRequest'];
         } else {
             return null;
         }
@@ -124,7 +126,7 @@ class SamlLogout
         $element = $type === static::TYPE_RESPONSE ? 'LogoutResponse' : 'LogoutRequest';
         try {
             // as onelogin reads it: base64, then deflated (HTTP-Redirect) or not (HTTP-POST)
-            $decoded = base64_decode($parameters['SAMLResponse'] ?? $parameters['SAMLRequest']);
+            $decoded = base64_decode($encoded);
             $inflated = @gzinflate($decoded);
             $document = Utils::loadXML(new \DOMDocument(), $inflated != false ? $inflated : $decoded);
             $root = $document instanceof \DOMDocument ? $document->documentElement : null;
