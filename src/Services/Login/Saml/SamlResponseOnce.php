@@ -34,7 +34,7 @@ class SamlResponseOnce
         $ids = array_values(array_filter([
             'response' => $auth->getLastMessageId(),
             'assertion' => $auth->getLastAssertionId(),
-        ], fn ($id) => is_string($id) && $id !== ''));
+        ], fn ($id) => strval($id) !== ''));
         if (count($ids) === 0) {
             return false;
         }
