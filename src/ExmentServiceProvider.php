@@ -504,6 +504,12 @@ class ExmentServiceProvider extends ServiceProvider
         // the class of a custom table is built when it is first used (ISS00413)
         Services\ClassBuilder::registerAutoloader();
 
+        // the classes of the plugins made while the application boots are for the boot only
+        Plugin::forgetBootClasses();
+        $this->app->booted(function () {
+            Plugin::forgetBootClasses();
+        });
+
         $this->mergeConfigFrom(
             __DIR__ . '/../config/exment.php',
             'exment'

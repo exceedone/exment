@@ -241,7 +241,9 @@ class GuestPolicy
     public static function columnExists(): bool
     {
         return System::requestSession('guest_column_exists', function () {
-            return Schema::hasTable('login_users') && Schema::hasColumn('login_users', 'user_type');
+            // the tables and the columns of login_users read once for the request (the boot and
+            // AccountSuspensions ask too)
+            return hasTable('login_users') && hasColumn('login_users', 'user_type');
         });
     }
 
