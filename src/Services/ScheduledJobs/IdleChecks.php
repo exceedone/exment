@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Services\ScheduledJobs;
 use Exceedone\Exment\Enums\PluginType;
 use Exceedone\Exment\Model\Plugin;
 use Exceedone\Exment\Services\Automation\Triggers;
+use Exceedone\Exment\Services\CoreExtensions;
 use Exceedone\Exment\Services\LogManagement\LogChain;
 use Exceedone\Exment\Services\MaintenanceMode;
 use Exceedone\Exment\Services\Plugin\PluginBootGuard;
@@ -26,6 +27,8 @@ use Illuminate\Console\Scheduling\Event;
  * A batch plugin tells whether it has something to do with a public static method of its class
  * PluginBatch: `public static function scheduleDue($plugin): bool` (false: nothing to do now, it
  * is not started). A plugin without it is started each time, as before.
+ *
+ * An application tells it for a job of its own with CoreExtensions::addScheduleIdleCheck().
  */
 class IdleChecks
 {
@@ -100,6 +103,11 @@ class IdleChecks
             }
             if (preg_match('/^exment:batch (\d+)$/D', $key, $m) === 1) {
                 return static::pluginIdle(intval($m[1]));
+            }
+            // a job of an application (CoreExtensions::addScheduleIdleCheck())
+            $check = CoreExtensions::scheduleIdleCheck($key);
+            if (!is_null($check)) {
+                return boolval($check());
             }
         } catch (\Throwable $e) {
             return false;

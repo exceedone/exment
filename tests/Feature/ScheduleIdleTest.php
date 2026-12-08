@@ -7,6 +7,7 @@ use Exceedone\Exment\Model\ScheduledJobRun;
 use Exceedone\Exment\Model\SyncConnection;
 use Exceedone\Exment\Model\SyncMapping;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\CoreExtensions;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\LogManagement\LogChain;
 use Exceedone\Exment\Services\MaintenanceMode;
@@ -184,6 +185,40 @@ class ScheduleIdleTest extends FeatureTestBase
         $page = ScheduledJobs::event('exment:log-seal');
         $this->assertNotNull($page);
         $this->assertTrue($page->filtersPass(app()));
+    }
+
+    public function testAnApplicationTellsWhetherItsJobIsIdle(): void
+    {
+        try {
+            $this->assertFalse(IdleChecks::check('app:idle-test'));
+
+            CoreExtensions::addScheduleIdleCheck('app:idle-test', function () {
+                return true;
+            });
+            $this->assertTrue(IdleChecks::check('app:idle-test'));
+            $event = (new Schedule())->command('app:idle-test');
+            $this->assertTrue(IdleChecks::idle($event));
+            $this->assertTrue(IdleChecks::wasIdle($event));
+            config(['exment.schedule_skip_idle' => false]);
+            $this->assertFalse(IdleChecks::idle($event));
+            config(['exment.schedule_skip_idle' => true]);
+
+            // something to do
+            CoreExtensions::addScheduleIdleCheck('app:idle-test', function () {
+                return false;
+            });
+            $this->assertFalse(IdleChecks::idle($event));
+            $this->assertFalse(IdleChecks::wasIdle($event));
+
+            // a check that fails: the job runs
+            CoreExtensions::addScheduleIdleCheck('app:idle-test', function () {
+                throw new \RuntimeException('broken');
+            });
+            $this->assertFalse(IdleChecks::check('app:idle-test'));
+        } finally {
+            CoreExtensions::reset();
+        }
+        $this->assertNull(CoreExtensions::scheduleIdleCheck('app:idle-test'));
     }
 
     protected function mapping(): SyncMapping
