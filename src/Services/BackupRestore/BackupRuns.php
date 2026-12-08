@@ -706,6 +706,7 @@ class BackupRuns
         }
         $limit = $now->copy()->subMinutes(static::staleMinutes());
         $count = 0;
+        $stalled = [];
         $runs = BackupRun::query()->whereIn('status', BackupRun::ACTIVE)->get();
         foreach ($runs as $run) {
             /** @var BackupRun $run */
@@ -720,9 +721,34 @@ class BackupRuns
             static::writeStatusFile($run);
             static::appendLog($run, 'ERROR', 'stalled: no heartbeat since ' . (isset($last) ? $last->format('Y-m-d H:i:s') : '-'));
             $count++;
+            $stalled[] = $run;
             static::afterFinish($run);
         }
+        static::removeWorkFolders($now, $stalled);
         return $count;
+    }
+
+    /**
+     * Remove the working folders that runs which stopped left behind (WorkFolders::cleanup), and
+     * write what was removed to the log of the runs just marked stalled.
+     *
+     * @param array<int, BackupRun> $stalled
+     * @return array<string, int> the names of the folders removed, and their bytes
+     */
+    public static function removeWorkFolders(?Carbon $now = null, array $stalled = []): array
+    {
+        try {
+            $removed = WorkFolders::cleanup($now);
+        } catch (\Throwable $e) {
+            \Log::warning('[Exment] backup: the working folders were not checked: ' . SecretMasker::mask($e->getMessage()));
+            return [];
+        }
+        foreach ($removed as $name => $bytes) {
+            foreach ($stalled as $run) {
+                static::appendLog($run, 'INFO', 'removed the working folder left behind: ' . $name . ' (' . $bytes . ' bytes)');
+            }
+        }
+        return $removed;
     }
 
     /**
