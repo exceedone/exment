@@ -20,7 +20,7 @@ class TableBuilder
     /** The types of column a table made here may have. */
     public const TYPES = [
         'text', 'textarea', 'editor', 'url', 'email', 'integer', 'decimal', 'currency', 'date', 'time', 'datetime',
-        'select', 'select_valtext', 'yesno', 'user', 'organization', 'file', 'image',
+        'select', 'select_valtext', 'select_table', 'yesno', 'user', 'organization', 'file', 'image',
     ];
 
     /** The owner of what MCP made in SchemaUpdates: its last one is taken back in Feature management. */
@@ -36,7 +36,7 @@ class TableBuilder
      * The request as a plan: checked and in a fixed form (a ToolError says what is wrong).
      *
      * @param array<string, mixed> $args
-     * @return array{table: string, label: string, description: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>}>}
+     * @return array{table: string, label: string, description: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null}>}
      */
     public static function plan(array $args): array
     {
@@ -59,7 +59,7 @@ class TableBuilder
      *
      * @param mixed $columns
      * @param array<int, string> $taken the names the table has already
-     * @return array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>}>
+     * @return array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null}>
      */
     public static function columns($columns, array $taken = []): array
     {
@@ -90,6 +90,10 @@ class TableBuilder
                     throw new ToolError("columns[$i].choices: 1 to " . static::MAX_CHOICES . ' choices for a select column.');
                 }
             }
+            $target = null;
+            if ($type === 'select_table') {
+                $target = static::target($column['target'] ?? null, "columns[$i].target");
+            }
             $columnLabel = trim(strval($column['label'] ?? ''));
             $out[] = [
                 'name' => $columnName,
@@ -97,9 +101,31 @@ class TableBuilder
                 'type' => $type,
                 'required' => boolval($column['required'] ?? false),
                 'choices' => $choices,
+                'target' => $target,
             ];
         }
         return $out;
+    }
+
+    /**
+     * The table a select_table column points to: a table made by people that is there (the users
+     * and the organizations have their own types, user and organization).
+     *
+     * @param mixed $target
+     */
+    public static function target($target, string $key): string
+    {
+        $name = is_string($target) ? trim($target) : '';
+        if ($name === '') {
+            throw new ToolError("$key: the name of the table the column points to (a select_table column needs it).");
+        }
+        if (in_array($name, SystemTableName::arrays(), true)) {
+            throw new ToolError("$key: \"$name\" is a table of the system: a select_table column points to a table made by people (use the types user and organization for the users and the organizations).");
+        }
+        if (!CustomTable::getEloquent($name) instanceof CustomTable) {
+            throw new ToolError("$key: there is no table \"$name\" (list_tables gives the tables).");
+        }
+        return $name;
     }
 
     /**
@@ -107,7 +133,7 @@ class TableBuilder
      * system table), new columns only.
      *
      * @param array<string, mixed> $args
-     * @return array{table: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>}>}
+     * @return array{table: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null}>}
      */
     public static function planColumns(CustomTable $table, array $args): array
     {
@@ -121,7 +147,7 @@ class TableBuilder
     /**
      * The options of a column of a plan (as the template importer and the column page keep them).
      *
-     * @param array{name: string, label: string, type: string, required: bool, choices: array<int, string>} $column
+     * @param array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null} $column
      * @return array<string, string>
      */
     protected static function options(array $column): array
@@ -131,6 +157,13 @@ class TableBuilder
             $options['select_item'] = implode("\n", $column['choices']);
         } elseif ($column['type'] === 'select_valtext') {
             $options['select_item_valtext'] = implode("\n", array_map(fn ($c, $k) => ($k + 1) . ',' . $c, $column['choices'], array_keys($column['choices'])));
+        } elseif ($column['type'] === 'select_table' && isset($column['target'])) {
+            // the option Exment keeps: the id of the table (ColumnItems\CustomColumns\SelectTable)
+            $target = CustomTable::getEloquent($column['target']);
+            if (!$target instanceof CustomTable) {
+                throw new ToolError("There is no table \"{$column['target']}\" any more.");
+            }
+            $options['select_target_table'] = strval($target->id);
         }
         return $options;
     }
@@ -139,7 +172,7 @@ class TableBuilder
      * Add the columns of a plan to its table: each in the default form and the default view (as
      * the column page does when its switches are on), and keep it in the operation log.
      *
-     * @param array{table: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>}>} $plan
+     * @param array{table: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null}>} $plan
      * @return array<int, string> the names of the columns added
      */
     public static function addColumns(CustomTable $table, array $plan, LoginUser $user): array
@@ -223,13 +256,18 @@ class TableBuilder
      * Make the table of a plan (its columns, as the template importer makes a table), and keep it
      * in the operation log.
      *
-     * @param array{table: string, label: string, description: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>}>} $plan
+     * @param array{table: string, label: string, description: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null}>} $plan
      */
     public static function create(array $plan, LoginUser $user): CustomTable
     {
         $columns = [];
         foreach ($plan['columns'] as $i => $column) {
-            $columns[] = ['column_name' => $column['name'], 'column_view_name' => $column['label'], 'column_type' => $column['type'], 'order' => strval($i + 1), 'options' => static::options($column)];
+            $options = static::options($column);
+            if (isset($column['target'])) {
+                // the template importer reads the table by its name
+                $options['select_target_table_name'] = $column['target'];
+            }
+            $columns[] = ['column_name' => $column['name'], 'column_view_name' => $column['label'], 'column_type' => $column['type'], 'order' => strval($i + 1), 'options' => $options];
         }
         app(TemplateImporter::class)->import(['custom_tables' => [[
             'table_name' => $plan['table'],

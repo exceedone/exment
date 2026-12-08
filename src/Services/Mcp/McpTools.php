@@ -152,7 +152,20 @@ class McpTools
                 'type' => ['type' => 'string', 'enum' => TableBuilder::TYPES],
                 'required' => ['type' => 'boolean'],
                 'choices' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The choices of a select column.'],
+                'target' => ['type' => 'string', 'description' => 'For a select_table column: the name of the table it points to (a table made by people that is there, as list_tables gives; for users and organizations use the types user and organization).'],
             ], 'required' => ['name', 'type']]],
+        ];
+        $relation = [
+            'parent' => ['type' => 'string', 'description' => 'The name of the parent table (as list_tables gives).'],
+            'child' => ['type' => 'string', 'description' => 'The name of the child table (as list_tables gives).'],
+            'type' => ['type' => 'string', 'enum' => array_keys(RelationBuilder::TYPES), 'description' => 'one_to_many: each row of the child belongs to one row of the parent (a table has one parent of one_to_many). many_to_many: the rows of the two tables are linked freely.'],
+        ];
+        $rows = [
+            'table' => ['type' => 'string', 'description' => 'The table name (as list_tables gives).'],
+            'rows' => ['type' => 'array', 'minItems' => 1, 'maxItems' => RowBuilder::MAX_ROWS, 'items' => ['type' => 'object', 'properties' => [
+                'values' => ['type' => 'object', 'description' => 'The values by column name (get_table gives the columns). A select_table, user or organization column takes the id of the row. No files or images.'],
+                'parent_id' => ['type' => 'integer', 'description' => 'The id of the row of the parent table, when the table is the child of a one_to_many relation (optional).'],
+            ], 'required' => ['values']]],
         ];
         $required = ['table', 'label', 'columns'];
         $menu = [
@@ -221,6 +234,30 @@ class McpTools
                 'name' => 'add_menu',
                 'description' => 'Add the item of a plan to the menu, after the person said yes to it: the same request as plan_menu, and its confirmation. A table in the menu already is refused; nothing that is there is moved or removed.' . $who,
                 'inputSchema' => ['type' => 'object', 'properties' => $menu + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_menu gave for this request.']], 'required' => ['table', 'confirmation']],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'plan_relation',
+                'description' => 'What add_relation would make: a new relation between two tables made by people (one_to_many or many_to_many), checked. Nothing is made. Show the plan to the person and ask before add_relation; give add_relation the same request and the confirmation of this answer.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $relation, 'required' => ['parent', 'child', 'type']],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'add_relation',
+                'description' => 'Make the new relation of a plan, after the person said yes to it: the same request as plan_relation, and its confirmation. Two tables related already are refused; nothing that is there is changed.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $relation + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_relation gave for this request.']], 'required' => ['parent', 'child', 'type', 'confirmation']],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'plan_rows',
+                'description' => 'What add_rows would add: 1 to ' . RowBuilder::MAX_ROWS . ' new rows of a table made by people (sample data to try an app), each checked as the API checks it, shown as they would be saved. Nothing is added. Show the plan to the person and ask before add_rows; give add_rows the same request and the confirmation of this answer. For users who may add data to the table, with a key or token of the scope "' . ApiScope::VALUE_WRITE . '".',
+                'inputSchema' => ['type' => 'object', 'properties' => $rows, 'required' => ['table', 'rows']],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'add_rows',
+                'description' => 'Add the rows of a plan, after the person said yes to it: the same request as plan_rows, and its confirmation. All the rows are added, or none. Gives the ids of the rows. For users who may add data to the table, with a key or token of the scope "' . ApiScope::VALUE_WRITE . '".',
+                'inputSchema' => ['type' => 'object', 'properties' => $rows + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_rows gave for this request.']], 'required' => ['table', 'rows', 'confirmation']],
                 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
             ],
         ];
@@ -300,10 +337,12 @@ class McpTools
                 case 'plan_table':
                     $this->needBuild();
                     $plan = TableBuilder::plan($args);
+                    $this->needTargets($plan['columns']);
                     return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user)]);
                 case 'create_table':
                     $this->needBuild();
                     $plan = TableBuilder::plan($args);
+                    $this->needTargets($plan['columns']);
                     if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user), strval($args['confirmation'] ?? ''))) {
                         throw new ToolError('The confirmation is not the one of this request: call plan_table with the same request, show the plan to the person, and use its confirmation.');
                     }
@@ -312,11 +351,13 @@ class McpTools
                 case 'plan_columns':
                     $this->needBuild();
                     $plan = TableBuilder::planColumns($this->table($args), $args);
+                    $this->needTargets($plan['columns']);
                     return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user, 'add_columns')]);
                 case 'add_columns':
                     $this->needBuild();
                     $table = $this->table($args);
                     $plan = TableBuilder::planColumns($table, $args);
+                    $this->needTargets($plan['columns']);
                     if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_columns'), strval($args['confirmation'] ?? ''))) {
                         throw new ToolError('The confirmation is not the one of this request: call plan_columns with the same request, show the plan to the person, and use its confirmation.');
                     }
@@ -348,6 +389,33 @@ class McpTools
                     }
                     $view = ViewBuilder::create($table, $plan, $this->user);
                     return $this->answer(['made' => ['table' => $table->table_name, 'view' => $view->view_view_name, 'url' => admin_urls('data', $table->table_name) . '?view=' . $view->suuid]]);
+                case 'plan_relation':
+                    $this->needBuild();
+                    $plan = RelationBuilder::plan($this->table(['table' => $args['parent'] ?? null]), $this->table(['table' => $args['child'] ?? null]), $args);
+                    return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user, 'add_relation')]);
+                case 'add_relation':
+                    $this->needBuild();
+                    $parent = $this->table(['table' => $args['parent'] ?? null]);
+                    $child = $this->table(['table' => $args['child'] ?? null]);
+                    $plan = RelationBuilder::plan($parent, $child, $args);
+                    if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_relation'), strval($args['confirmation'] ?? ''))) {
+                        throw new ToolError('The confirmation is not the one of this request: call plan_relation with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    RelationBuilder::add($parent, $child, $plan, $this->user);
+                    return $this->answer(['made' => $plan + ['url' => admin_urls('relation', $parent->table_name)]]);
+                case 'plan_rows':
+                    $this->needRows();
+                    $plan = RowBuilder::plan($this->table($args), $args, $this->user);
+                    return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user, 'add_rows')]);
+                case 'add_rows':
+                    $this->needRows();
+                    $table = $this->table($args);
+                    $plan = RowBuilder::plan($table, $args, $this->user);
+                    if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_rows'), strval($args['confirmation'] ?? ''))) {
+                        throw new ToolError('The confirmation is not the one of this request: call plan_rows with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    $ids = RowBuilder::add($table, $plan, $this->user);
+                    return $this->answer(['added' => ['table' => $table->table_name, 'ids' => $ids, 'url' => admin_urls('data', $table->table_name)]]);
             }
         } catch (ToolError $e) {
             return ['content' => [['type' => 'text', 'text' => $e->getMessage()]], 'isError' => true];
@@ -366,7 +434,44 @@ class McpTools
     protected function answer($data): array
     {
         $json = json_encode(['untrusted_data' => $data], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
-        return ['content' => [['type' => 'text', 'text' => static::DATA_NOTE . "\n" . $json]], 'isError' => false];
+        // the same object as structured content too (the text stays, for the clients before it):
+        // still under the key that says it is data written by people
+        $structured = json_decode($json, true);
+        return [
+            'content' => [['type' => 'text', 'text' => static::DATA_NOTE . "\n" . $json]],
+            'structuredContent' => is_array($structured) ? $structured : ['untrusted_data' => null],
+            'isError' => false,
+        ];
+    }
+
+    /**
+     * Adding rows: the feature (rows are sample data of an app made here) and the scope
+     * value_write; the permission to add data is checked on the table (RowBuilder).
+     */
+    protected function needRows(): void
+    {
+        if (!\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MCP_BUILD)) {
+            throw new ToolError('Making tables and adding rows from MCP is not used on this site.');
+        }
+        $this->needScope(ApiScope::VALUE_WRITE);
+    }
+
+    /**
+     * The tables the select_table columns of a plan point to: the key may use them too.
+     *
+     * @param array<int, array<string, mixed>> $columns
+     */
+    protected function needTargets(array $columns): void
+    {
+        foreach ($columns as $i => $column) {
+            if (isset($column['target'])) {
+                try {
+                    $this->table(['table' => strval($column['target'])]);
+                } catch (ToolError $e) {
+                    throw new ToolError("columns[$i].target: " . $e->getMessage());
+                }
+            }
+        }
     }
 
     /**
