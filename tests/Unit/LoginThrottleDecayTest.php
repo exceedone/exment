@@ -6,13 +6,15 @@ use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\Request;
 
 /**
- * The login throttle (Auth\ThrottlesLogins): an attempt is counted for decayMinutes minutes (1 by
- * default), so the lock lasts as many minutes, not seconds.
+ * The login throttle (Auth\ThrottlesLogins): an attempt is counted for decayMinutes minutes (1
+ * here), so the lock lasts as many minutes, not seconds.
  */
 class LoginThrottleDecayTest extends UnitTestBase
 {
     public function testTheLockLastsItsMinutes(): void
     {
+        // counted for one minute
+        config(['exment.decay_minutes' => 1]);
         $throttle = new LoginThrottleDecayTestThrottle();
         $request = Request::create('/admin/auth/login', 'POST', ['username' => 'login-throttle-decay-test']);
         $limiter = app(RateLimiter::class);
@@ -30,17 +32,10 @@ class LoginThrottleDecayTest extends UnitTestBase
 }
 
 /**
- * A login form with the throttle, as it is by default (five attempts, one minute).
+ * A class with the throttle (the e-mail second factor), opened for the test.
  */
-class LoginThrottleDecayTestThrottle
+class LoginThrottleDecayTestThrottle extends \Exceedone\Exment\Services\Auth2factor\Providers\Email
 {
-    use \Exceedone\Exment\Auth\ThrottlesLogins;
-
-    public function username(): string
-    {
-        return 'username';
-    }
-
     public function count(Request $request): void
     {
         $this->incrementLoginAttempts($request);
