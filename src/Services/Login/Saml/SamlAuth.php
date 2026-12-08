@@ -81,6 +81,10 @@ class SamlAuth
         if (!$this->auth->isAuthenticated()) {
             return ['error' => 'Could not authenticate', 'last_error_reason' => $this->auth->getLastErrorReason()];
         }
+        // a response is accepted once
+        if (!SamlResponseOnce::accept($this->auth)) {
+            return ['error' => 'Could not authenticate', 'last_error_reason' => 'This SAML response was used already. Sign in again from the start.'];
+        }
         return null;
     }
 
