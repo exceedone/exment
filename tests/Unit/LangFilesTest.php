@@ -144,6 +144,8 @@ class LangFilesTest extends TestCase
             'view_view_name', 'title', 'select_item_valtext', 'help', 'text', 'form_block_view_name',
             'view_column_name', 'dashboard_view_name', 'dashboard_box_view_name', 'true_label', 'false_label',
             'role_group_view_name', 'workflow_view_name', 'placeholder', 'notify_view_name',
+            // the label of the button of a copy (custom_copies.*.options.label)
+            'label',
         ];
 
         $langDirs = array_merge(

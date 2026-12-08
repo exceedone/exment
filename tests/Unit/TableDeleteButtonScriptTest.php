@@ -44,7 +44,6 @@ class TableDeleteButtonScriptTest extends UnitTestBase
         app()->setLocale($locale);
         $controller = new CustomTableController();
         $method = new \ReflectionMethod($controller, 'confirmDeleteButton');
-        $method->setAccessible(true);
         $html = $method->invoke($controller, 1);
         $script = implode("\n", Admin::$script);
 

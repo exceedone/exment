@@ -19,7 +19,6 @@ class AdminCoreFormInputsTest extends UnitTestBase
         $form->text('name');
 
         $method = new \ReflectionMethod(Form::class, 'getRelationInputs');
-        $method->setAccessible(true);
         $method->invoke($form, ['name' => 'x', 'wipeEverything' => '1', 'wipe_everything' => '1']);
 
         $this->assertSame([], AdminCoreFormInputsTestModel::$called);

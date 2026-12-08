@@ -7,6 +7,7 @@ How to send a pull request: [CONTRIBUTING.md](../CONTRIBUTING.md). Branches and 
 - This page is beta version. If you cannot set up, please write issue.
 - The following applications must be installed in advance.
     - Visual Studio Code
+    - PHP 8.3 or upper (PHP 8.4 recommended)
     - git
     - composer
     - node.js(npm)
@@ -22,7 +23,7 @@ How to send a pull request: [CONTRIBUTING.md](../CONTRIBUTING.md). Branches and 
 - Please execute this command on any path.
 
 ~~~
-composer create-project "laravel/laravel=12.*" (project name)
+composer create-project "laravel/laravel=13.*" (project name)
 cd (project name)
 ~~~
 
@@ -43,7 +44,6 @@ cd hirossyi73
 
 - Execute the following command.
 ~~~
-composer config --no-plugins allow-plugins.kylekatarnls/update-helper true
 composer require psr/simple-cache=^2.0.0
 ~~~
 
@@ -65,11 +65,11 @@ git clone https://github.com/hirossyi73/exment-admin-core.git
 
 ~~~
     "require": {
-        "php": "^8.2",
+        "php": "^8.3",
         "guzzlehttp/guzzle": "^7.10",
-        "laravel/framework": "^12.0",
-        "laravel/sanctum": "^4.2",
-        "laravel/tinker": "^2.10",
+        "laravel/framework": "^13.0",
+        "laravel/sanctum": "^4.3.1",
+        "laravel/tinker": "^3.0",
         "psr/simple-cache": "2.0.0",
         // Add this line
         "exceedone/exment": "*@dev"
@@ -252,4 +252,4 @@ The CI (GitHub Actions in `.github/workflows/`) runs the unit, feature and brows
 | 7.3 | `develop/7.3.0` | `exceedone/exment-admin-core` `^2.1.1` (the 2.x line) |
 | 7.2.x | `develop/7.2.<n>` (only while a 7.2.x release is being prepared) | `exceedone/exment-admin-core` 1.x (`^1.0.6`) |
 
-Both need PHP 8.2 or later and Laravel 12. When you clone `exment-admin-core` next to Exment (see above), check out the branch that matches: `2.x` for 7.3, `1.x` for 7.2.x.
+Both need PHP 8.3 or later (8.4 recommended) and Laravel 13. When you clone `exment-admin-core` next to Exment (see above), check out the branch that matches: `2.x` for 7.3, `1.x` for 7.2.x.

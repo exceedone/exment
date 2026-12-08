@@ -120,6 +120,14 @@ class EncryptedColumnsTest extends UnitTestBase
 
     public function testTheFeatureIsOffByDefault(): void
     {
+        // "by default": no row of the feature saved (the database of the machine may have one;
+        // the transaction of the test puts it back)
+        $settings = \Exceedone\Exment\Services\Features::settings();
+        unset($settings[EncryptedColumns::FEATURE]);
+        \Exceedone\Exment\Model\System::features($settings);
+        \Exceedone\Exment\Model\System::clearCache();
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        \Exceedone\Exment\Services\Features::reset();
         $this->assertArrayHasKey(EncryptedColumns::FEATURE, Features::core());
         $this->assertFalse(Features::enabled(EncryptedColumns::FEATURE));
     }
@@ -199,21 +207,94 @@ class EncryptedColumnsTest extends UnitTestBase
 
     public function testTheOptionNeedsAKeyAndNoIndex(): void
     {
-        request()->merge(['column_type' => 'text', 'options' => ['index_enabled' => '0']]);
+        request()->merge(['column_type' => 'text', 'options' => ['index_enabled' => '0', 'encrypted_key_backup' => '1']]);
         $rule = new EncryptedColumnRule();
         $this->assertTrue($rule->passes('options.encrypted', '1'));
         $this->assertTrue($rule->passes('options.encrypted', '0'));
 
-        request()->merge(['options' => ['index_enabled' => '1']]);
+        request()->merge(['options' => ['index_enabled' => '1', 'encrypted_key_backup' => '1']]);
         $this->assertFalse($rule->passes('options.encrypted', '1'));
 
-        request()->merge(['options' => ['index_enabled' => '0']]);
+        request()->merge(['options' => ['index_enabled' => '0', 'encrypted_key_backup' => '1']]);
         $this->keys('');
         $this->assertFalse($rule->passes('options.encrypted', '1'));
 
         // a type that is not encrypted: not checked (not kept)
         request()->merge(['column_type' => 'integer']);
         $this->assertTrue($rule->passes('options.encrypted', '1'));
+    }
+
+    public function testTheFirstTimeACopyOfTheKeyIsSaidToBeKeptApart(): void
+    {
+        // not said: refused, with the reason
+        request()->merge(['column_type' => 'text', 'options' => ['index_enabled' => '0']]);
+        $rule = new EncryptedColumnRule(false);
+        $this->assertFalse($rule->passes('options.encrypted', '1'));
+        $this->assertSame(strval(exmtrans('custom_column.help.encrypted_need_backup')), $rule->message());
+
+        // said: saved
+        request()->merge(['options' => ['index_enabled' => '0', 'encrypted_key_backup' => '1']]);
+        $this->assertTrue((new EncryptedColumnRule(false))->passes('options.encrypted', '1'));
+
+        // a column encrypted before: not asked again; turned off: not asked
+        request()->merge(['options' => ['index_enabled' => '0']]);
+        $this->assertTrue((new EncryptedColumnRule(true))->passes('options.encrypted', '1'));
+        $this->assertTrue((new EncryptedColumnRule(false))->passes('options.encrypted', '0'));
+    }
+
+    public function testACopyOfTheKeysLockedWithAPassphrase(): void
+    {
+        $keys = ['k2' => random_bytes(32), 'k1' => random_bytes(32)];
+        $copy = \Exceedone\Exment\Services\Encryption\DataKeyBackup::lock($keys, 'a long passphrase 1', 100000);
+        // the keys are not in the copy as they are
+        foreach ($keys as $raw) {
+            $this->assertStringNotContainsString(base64_encode($raw), $copy);
+        }
+        $this->assertSame(['k2', 'k1'], json_decode($copy, true)['ids']);
+
+        $this->assertSame($keys, \Exceedone\Exment\Services\Encryption\DataKeyBackup::unlock($copy, 'a long passphrase 1'));
+        $this->assertSame('DATA_ENCRYPTION_KEYS="k2:' . base64_encode($keys['k2']) . ',k1:' . base64_encode($keys['k1']) . '"', \Exceedone\Exment\Services\Encryption\DataKeyBackup::setting($keys));
+
+        foreach (['a wrong passphrase' => 'a long passphrase 2', 'a changed copy' => null] as $what => $passphrase) {
+            $text = $passphrase === null ? str_replace('"data": "', '"data": "AA', $copy) : $copy;
+            try {
+                \Exceedone\Exment\Services\Encryption\DataKeyBackup::unlock($text, $passphrase ?? 'a long passphrase 1');
+                $this->fail($what . ' is read');
+            } catch (\RuntimeException $e) {
+                $this->assertNotEmpty($e->getMessage());
+            }
+        }
+        $this->expectException(\RuntimeException::class);
+        \Exceedone\Exment\Services\Encryption\DataKeyBackup::lock($keys, 'too short');
+    }
+
+    public function testTheCommandWritesAndReadsACopy(): void
+    {
+        $this->keys('k1:' . base64_encode(random_bytes(32)));
+        $dir = sys_get_temp_dir() . '/exment-key-copy-' . bin2hex(random_bytes(4));
+        mkdir($dir, 0700);
+        $file = $dir . '/keys.json';
+        putenv('EXMENT_TEST_KEY_PASSPHRASE=a long passphrase for the test');
+        try {
+            $this->assertSame(0, \Artisan::call('exment:data-key', ['action' => 'export', '--file' => $file, '--passphrase-env' => 'EXMENT_TEST_KEY_PASSPHRASE']));
+            $this->assertFileExists($file);
+            $this->assertStringNotContainsString(config('exment.data_encryption_keys'), strval(file_get_contents($file)));
+            $this->assertNotNull(System::data_key_backup_at());
+            // a file there already is not written over
+            $this->assertSame(1, \Artisan::call('exment:data-key', ['action' => 'export', '--file' => $file, '--passphrase-env' => 'EXMENT_TEST_KEY_PASSPHRASE']));
+
+            $this->assertSame(0, \Artisan::call('exment:data-key', ['action' => 'import', '--file' => $file, '--passphrase-env' => 'EXMENT_TEST_KEY_PASSPHRASE', '--check' => true]));
+            $this->assertSame(0, \Artisan::call('exment:data-key', ['action' => 'import', '--file' => $file, '--passphrase-env' => 'EXMENT_TEST_KEY_PASSPHRASE']));
+            $this->assertStringContainsString('DATA_ENCRYPTION_KEYS="' . config('exment.data_encryption_keys') . '"', \Artisan::output());
+
+            // a new key: the copy does not have it
+            $this->keys('k2:' . base64_encode(random_bytes(32)) . ',' . config('exment.data_encryption_keys'));
+            $this->assertSame(1, \Artisan::call('exment:data-key', ['action' => 'import', '--file' => $file, '--passphrase-env' => 'EXMENT_TEST_KEY_PASSPHRASE', '--check' => true]));
+        } finally {
+            putenv('EXMENT_TEST_KEY_PASSPHRASE');
+            System::data_key_backup_at(null);
+            \File::deleteDirectory($dir);
+        }
     }
 
     public function testABackupDoesNotKeepTheKeys(): void

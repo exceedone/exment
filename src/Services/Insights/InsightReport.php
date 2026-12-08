@@ -121,7 +121,7 @@ class InsightReport
             });
         if ($this->includesToday()) {
             $today = Insights::now()->format('Y-m-d');
-            $live = \Cache::remember('exment_insights_today_' . $today, 300, function () {
+            $live = \Exceedone\Exment\Services\PlainCache::remember('exment_insights_today_' . $today, 300, function () {
                 return Insights::day(Insights::now()->startOfDay(), true);
             });
             foreach ((array)$live as $metric => $values) {
@@ -212,10 +212,14 @@ class InsightReport
         $inactive = [];
         if ($this->perPerson) {
             $model = getModelName(SystemTableName::USER);
-            $inactive = $model::query()->whereNotIn('id', $active ?: [0])->orderBy('id')->limit(100)->get()
-                ->map(function ($user) {
-                    return ['id' => intval($user->id), 'name' => strval($user->getLabel()), 'last' => static::lastActive(intval($user->id))];
-                })->all();
+            $users = $model::query()->whereNotIn('id', $active ?: [0])->orderBy('id')->limit(100)->get();
+            // the last day of all of them in three queries (not three for each)
+            $last = static::lastActiveOf($users->map(function ($user) {
+                return intval($user->id);
+            })->all());
+            $inactive = $users->map(function ($user) use ($last) {
+                return ['id' => intval($user->id), 'name' => strval($user->getLabel()), 'last' => $last[intval($user->id)] ?? null];
+            })->all();
         }
         return [
             'series' => ['day' => $day, 'week' => $week, 'month' => $month],
@@ -248,18 +252,46 @@ class InsightReport
     /** The last day a user read or wrote data or signed in (Y-m-d), null when never in the logs. */
     protected static function lastActive(int $userId): ?string
     {
-        $dates = [];
+        return static::lastActiveOf([$userId])[$userId] ?? null;
+    }
+
+    /**
+     * The last day each user read or wrote data or signed in (Y-m-d; a user never in the logs is
+     * not in the answer): three queries for all of them.
+     *
+     * @param array<int, int> $userIds
+     * @return array<int, string>
+     */
+    protected static function lastActiveOf(array $userIds): array
+    {
+        if (count($userIds) === 0) {
+            return [];
+        }
+        $queries = [];
         if (DataAccessLog::tableExists()) {
-            $dates[] = DataAccessDaily::query()->where('base_user_id', $userId)->max('date');
-            $dates[] = DataAccessLog::query()->where('base_user_id', $userId)->max('created_at');
+            $queries[] = DataAccessDaily::query()->whereIn('base_user_id', $userIds)->groupBy('base_user_id')
+                ->selectRaw('base_user_id, max(date) as last');
+            $queries[] = DataAccessLog::query()->whereIn('base_user_id', $userIds)->groupBy('base_user_id')
+                ->selectRaw('base_user_id, max(created_at) as last');
         }
         if (LoginLog::tableExists()) {
-            $dates[] = LoginLog::query()->where('base_user_id', $userId)->where('result', LoginLog::RESULT_SUCCESS)->max('created_at');
+            $queries[] = LoginLog::query()->whereIn('base_user_id', $userIds)->where('result', LoginLog::RESULT_SUCCESS)->groupBy('base_user_id')
+                ->selectRaw('base_user_id, max(created_at) as last');
         }
-        $dates = array_filter(array_map(function ($date) {
-            return is_null($date) ? null : substr(strval($date), 0, 10);
-        }, $dates));
-        return count($dates) > 0 ? max($dates) : null;
+        $out = [];
+        foreach ($queries as $query) {
+            foreach ($query->toBase()->get() as $row) {
+                if (is_null($row->last)) {
+                    continue;
+                }
+                $id = intval($row->base_user_id);
+                $date = substr(strval($row->last), 0, 10);
+                if (!isset($out[$id]) || $date > $out[$id]) {
+                    $out[$id] = $date;
+                }
+            }
+        }
+        return $out;
     }
 
     /**
@@ -531,7 +563,11 @@ class InsightReport
     {
         $features = [];
         foreach (Features::definitions() as $key => $definition) {
-            $features[] = ['key' => $key, 'label' => strval(trans($definition['label'])), 'enabled' => Features::enabled($key)];
+            // the features of the AI: only on a site with the AI (as on Feature management)
+            if (($definition['category'] ?? null) === Features::CATEGORY_AI && !Features::aiEnabled()) {
+                continue;
+            }
+            $features[] =['key' => $key, 'label' => strval(trans($definition['label'])), 'enabled' => Features::enabled($key)];
         }
         $uses = $this->byKey('plugin_use');
         $plugins = [];

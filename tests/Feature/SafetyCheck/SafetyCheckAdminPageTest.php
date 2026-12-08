@@ -120,7 +120,6 @@ class SafetyCheckAdminPageTest extends FeatureTestBase
     {
         $controller = new SafetyCheckController();
         $gate = new \ReflectionMethod($controller, 'authorizeSystemAdmin');
-        $gate->setAccessible(true);
 
         // setUp() logged the system admin in: the gate must stay silent.
         $gate->invoke($controller);

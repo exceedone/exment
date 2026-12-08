@@ -13,6 +13,9 @@ use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Database\ParameterBudget;
 use Exceedone\Exment\Services\AuthUserOrgHelper;
 
+/**
+ * @implements Scope<\Illuminate\Database\Eloquent\Model>
+ */
 class CustomValueModelScope implements Scope
 {
     /**

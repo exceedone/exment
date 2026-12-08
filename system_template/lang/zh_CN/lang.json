@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "版本精简"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "性能调优"
         },
@@ -612,6 +617,21 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "访客"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "未使用的账户"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "权限审查"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "日志管理"
         },
@@ -619,6 +639,11 @@
             "menu_type": "system",
             "menu_name": "mail_queue",
             "title": "发送失败的邮件和队列"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "automations",
+            "title": "业务自动化"
         },
         {
             "menu_type": "system",
@@ -634,6 +659,11 @@
             "menu_type": "system",
             "menu_name": "storage_conversion",
             "title": "表存储方式转换"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "外观"
         }
     ]
 }

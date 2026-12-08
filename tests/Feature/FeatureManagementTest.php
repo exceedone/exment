@@ -267,8 +267,20 @@ class FeatureManagementTest extends FeatureTestBase
         $this->assertSame('a::b c', Features::label('exment_test.plain'));
     }
 
+    /**
+     * No plugin of the machine's database: one whose class cannot be made there (its files are not
+     * on that machine) keeps the set from being cached. The transaction of the test puts them back.
+     */
+    protected function noPluginsOfTheMachine(): void
+    {
+        DB::table('plugins')->update(['active_flg' => false]);
+        Features::forgetPluginsCache();
+        Features::reset();
+    }
+
     public function testWithTheRoutesCachedThePluginsAreNotMadeEachTime(): void
     {
+        $this->noPluginsOfTheMachine();
         // the routes cached (php artisan route:cache)
         Features::routesCachedForTests(true);
         try {
@@ -300,6 +312,7 @@ class FeatureManagementTest extends FeatureTestBase
 
     public function testTheCacheOfThePluginsIsKeptOnlyWhenAll(): void
     {
+        $this->noPluginsOfTheMachine();
         Features::routesCachedForTests(true);
         $broken = null;
         $cache = null;
@@ -418,7 +431,6 @@ class FeatureManagementTest extends FeatureTestBase
             $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
             $controller = app(\Exceedone\Exment\Controllers\FeatureController::class);
             $method = new \ReflectionMethod($controller, 'featureRow');
-            $method->setAccessible(true);
             $draw = function (string $key) use ($controller, $method) {
                 $row = $method->invoke($controller, $key, Features::definitions()[$key]);
                 return view('exment::feature._row', ['f' => $row, 'child' => false, 'muted' => false, 'role_groups' => [], 'menu_url' => admin_url('menu')])->render();
@@ -457,6 +469,28 @@ class FeatureManagementTest extends FeatureTestBase
         // "who" is not asked for the portal: all who may use the desk
         $this->assertTrue(Features::allowed('exment_test.portal', $user1));
         $this->assertFalse(Features::allowed('exment_test.portal', $user2), 'not when the user may not use what it needs');
+    }
+
+    public function testAFeatureWithTwoMenus(): void
+    {
+        // the document layouts: two rows under the system settings (the layouts and the issuer)
+        $key = \Exceedone\Exment\Services\Document\DocumentLayouts::FEATURE;
+        DB::table('admin_menu')->where('menu_type', 'system')->whereIn('menu_name', ['document_layout', 'document_issuer'])->delete();
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->post(admin_url('feature'), ['features' => [$key => ['present' => '1', 'enabled' => '1', 'all' => '1', 'menu' => '1']], 'complete' => '1'])->assertRedirect();
+        foreach (['document_layout', 'document_issuer'] as $menu) {
+            $this->assertTrue(DB::table('admin_menu')->where('menu_type', 'system')->where('menu_name', $menu)->exists(), $menu);
+            $this->assertSame($key, Features::forSystemMenu($menu));
+        }
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertContains('document_layout', $this->systemMenus());
+        $this->assertContains('document_issuer', $this->systemMenus());
+        // off: both hidden, the rows kept
+        $this->setFeatures([$key => ['enabled' => false, 'role_groups' => null, 'menu' => true]]);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertNotContains('document_layout', $this->systemMenus());
+        $this->assertNotContains('document_issuer', $this->systemMenus());
+        $this->assertTrue(Features::hidesSystemMenu('document_issuer'));
     }
 
     public function testMenus(): void
@@ -502,6 +536,34 @@ class FeatureManagementTest extends FeatureTestBase
         $page->assertSee(strval(json_encode(exmtrans('feature.changes'))), false)
             ->assertSee('el.checked !== el.defaultChecked', false)
             ->assertSee('.exm-feature tr.exm-feature-changed > td:first-child', false);
+    }
+
+    public function testThePageIsShortAndCanBeSearched(): void
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $page = $this->get(admin_url('feature'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
+        $html = (string) $page->getContent();
+        // a search and a filter above the tables
+        $page->assertSee('data-feature-search', false)
+            ->assertSee('data-feature-filter="on"', false)
+            ->assertSee('data-feature-filter="off"', false)
+            ->assertSee('data-feature-filter="new"', false)
+            ->assertSee(e(exmtrans('feature.filter_on')), false);
+        // each feature can be found by its name
+        $this->assertStringContainsString('data-feature-text="' . e(mb_strtolower(Features::label('studio'))), $html);
+        // "who": one select a row, not two radio buttons
+        $this->assertMatchesRegularExpression('/<select class="form-control input-sm exm-feature-who" name="features\[studio\]\[all\]"/', $html);
+        $this->assertStringNotContainsString('type="radio" name="features[studio][all]"', $html);
+        // "the system administrators can always use it": once in the header of the column of each table
+        // of a category (the tabs, ISS01828), not on each row
+        $tables = count(array_unique(array_filter(array_column(Features::definitions(), 'category'), fn ($c) => $c !== Features::CATEGORY_PLUGIN)));
+        $this->assertSame($tables, substr_count($html, '<div class="exm-feature-help">' . e(exmtrans('feature.who_admin_help')) . '</div>'));
+        $this->assertSame(0, substr_count($html, '<p class="exm-feature-help">' . e(exmtrans('feature.who_admin_help')) . '</p>'));
+        // the text of a feature is cut at two lines
+        $page->assertSee('-webkit-line-clamp: 2', false)->assertSee('data-feature-desc', false);
+        // what goes to the server is the same: "all" is 1 or 0
+        $this->assertStringContainsString('<option value="1"', $html);
+        $this->assertStringContainsString('<option value="0"', $html);
     }
 
     public function testOnAPhoneTheRowsAreCards(): void
@@ -694,5 +756,55 @@ class FeatureManagementTest extends FeatureTestBase
         $this->assertSame(array_keys(Features::core()), $settings['_known']);
         $this->assertSame([], \Exceedone\Exment\Services\PluginDistribution\AdminNotices::newFeatures());
         $this->assertFalse(Features::enabled(Features::STUDIO));
+    }
+
+    public function testAFeatureOfAiNeedsTheAgreementToTheAiDataPolicyTheFirstTime(): void
+    {
+        $this->setFeatures([Features::MCP => ['enabled' => false, 'role_groups' => null, 'menu' => false]]);
+        System::ai_policy_consents([]);
+        System::clearCache();
+        $user = $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertTrue(Features::isAi(Features::MCP));
+        $this->assertFalse(Features::isAi(Features::STUDIO));
+
+        // the page shows the policy and the check box
+        $page = strval($this->get(admin_url('feature'))->assertOk()->getContent());
+        $this->assertStringContainsString(Features::aiPolicyUrl(), $page);
+        $this->assertStringContainsString('name="features[' . Features::MCP . '][ai_consent]"', $page);
+
+        // turned on without the agreement: nothing saved
+        $this->post(admin_url('feature'), ['features' => [Features::MCP => ['present' => '1', 'enabled' => '1', 'all' => '1']], 'complete' => '1'])->assertRedirect();
+        System::clearRequestSession();
+        Features::reset();
+        $this->assertFalse(Features::setting(Features::MCP)['enabled']);
+        $this->assertNull(Features::aiConsent(Features::MCP));
+
+        // with it: saved, and who agreed and when kept
+        $this->post(admin_url('feature'), ['features' => [Features::MCP => ['present' => '1', 'enabled' => '1', 'all' => '1', 'ai_consent' => '1']], 'complete' => '1'])->assertRedirect();
+        System::clearRequestSession();
+        System::clearCache();
+        Features::reset();
+        $this->assertTrue(Features::setting(Features::MCP)['enabled']);
+        $consent = Features::aiConsent(Features::MCP);
+        $this->assertNotNull($consent);
+        $this->assertSame(intval($user->getUserId()), intval($consent['user_id']));
+        $this->assertSame(Features::aiPolicyUrl(), $consent['url']);
+
+        // off and on again: agreed once, not asked again
+        $this->post(admin_url('feature'), ['features' => [Features::MCP => ['present' => '1', 'all' => '1']], 'complete' => '1'])->assertRedirect();
+        $this->post(admin_url('feature'), ['features' => [Features::MCP => ['present' => '1', 'enabled' => '1', 'all' => '1']], 'complete' => '1'])->assertRedirect();
+        System::clearRequestSession();
+        Features::reset();
+        $this->assertTrue(Features::setting(Features::MCP)['enabled']);
+        $page = strval($this->get(admin_url('feature'))->assertOk()->getContent());
+        $this->assertStringNotContainsString('name="features[' . Features::MCP . '][ai_consent]"', $page);
+    }
+
+    public function testThePolicyInTheLanguageOfTheUser(): void
+    {
+        $this->assertSame('https://exment.net/ai-data-policy/', Features::aiPolicyUrl('ja'));
+        $this->assertSame('https://exment.net/en/ai-data-policy/', Features::aiPolicyUrl('en'));
+        // a language without its page: the English one
+        $this->assertSame('https://exment.net/en/ai-data-policy/', Features::aiPolicyUrl('vi'));
     }
 }

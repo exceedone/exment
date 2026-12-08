@@ -17,7 +17,6 @@ class FeatureStudioUsedTest extends FeatureTestBase
     {
         $migration = require dirname(__DIR__, 2) . '/database/migrations/2026_11_23_000001_add_feature_management.php';
         $method = new \ReflectionMethod($migration, 'studioUsed');
-        $method->setAccessible(true);
         return (bool) $method->invoke($migration);
     }
 

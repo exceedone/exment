@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Unit;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Exceedone\Exment\Enums\NotifyActionTarget;
 use Exceedone\Exment\Enums\NotifyTrigger;
 use Exceedone\Exment\Services\TemplateImportExport\NotifyTemplate;
@@ -23,12 +24,11 @@ class PackNotifiesTest extends UnitTestBase
             'sales' => ['sales_pack', 1],
             'asset' => ['asset_pack', 2],
             'hr' => ['hr_pack', 1],
+            'contract' => ['contract_pack', 3],
         ];
     }
 
-    /**
-     * @dataProvider packs
-     */
+    #[DataProvider('packs')]
     public function testEveryNameOfANotifyIsInItsPack(string $pack, int $count): void
     {
         $config = json_decode((string) file_get_contents(exment_package_path("templates/$pack/config.json")), true);

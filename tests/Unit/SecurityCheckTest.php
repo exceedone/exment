@@ -58,7 +58,6 @@ class SecurityCheckTest extends UnitTestBase
     protected function shippedList(?array $hashes): void
     {
         $ref = new \ReflectionProperty(Security\AppKeySecurity::class, 'shipped');
-        $ref->setAccessible(true);
         $ref->setValue(null, $hashes);
     }
 
@@ -313,6 +312,109 @@ class SecurityCheckTest extends UnitTestBase
         $this->assertSame(exmtrans('security_check.item.headers.unknown'), $headers->getMessage());
         $this->assertStringContainsString('https://example.test/admin/auth/login', strval($headers->getFixText()));
         $this->assertFalse($exposed->isHigh());
+    }
+
+    /**
+     * A site that does not reach itself waits once: the other paths and items do not ask again
+     * (it is remembered for a while), and a short time out.
+     */
+    public function testOneProbeThatFailsStopsTheOthers(): void
+    {
+        config(['app.url' => 'https://example.test']);
+        $asked = 0;
+        Http::fake(function () use (&$asked) {
+            $asked++;
+            throw new \Illuminate\Http\Client\ConnectionException('timed out');
+        });
+        $this->assertNull((new Security\ExposedPathSecurity())->exposed());
+        $this->assertNull((new Security\HeadersSecurity())->missing());
+        $this->assertSame(1, $asked, 'one request, not one for each path and item');
+        $this->assertLessThanOrEqual(3, Security\SiteProbe::TIMEOUT_SECONDS);
+        // a site that answers again: asked once it is cleared
+        Security\SiteProbe::clear();
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake(['https://example.test/*' => Http::response('', 404)]);
+        $this->assertSame([], (new Security\ExposedPathSecurity())->exposed());
+    }
+
+    /**
+     * Without APP_URL (empty, or not in .env so that Laravel says http://localhost) the site is not
+     * asked, and the items say so: set APP_URL.
+     */
+    /**
+     * "Weak or not" of a password is kept for its hash: the candidates are hashed once for it,
+     * a password changed (another hash) is checked again, and the user code is in the key.
+     */
+    public function testTheWeakPasswordKeptForItsHash(): void
+    {
+        $weak = \Hash::make('adminadmin');
+        $this->assertTrue(Security\AdminPasswordSecurity::isWeak($weak, 'someone'));
+        $key = 'exment_admin_password_weak:' . hash('sha256', $weak . "\0" . 'someone');
+        $this->assertSame('weak', \Cache::get($key));
+        // kept: what is kept is answered, without hashing again
+        \Cache::put($key, 'not', 60);
+        $this->assertFalse(Security\AdminPasswordSecurity::isWeak($weak, 'someone'));
+        \Cache::forget($key);
+
+        // a password changed: another hash, checked
+        $strong = \Hash::make('a-long-pass-phrase-' . uniqid());
+        $this->assertFalse(Security\AdminPasswordSecurity::isWeak($strong, 'someone'));
+        // the user code: the same hash, another code
+        $code = \Hash::make('taro');
+        $this->assertTrue(Security\AdminPasswordSecurity::isWeak($code, 'taro'));
+        $this->assertFalse(Security\AdminPasswordSecurity::isWeak($code, 'jiro'));
+        $this->assertFalse(Security\AdminPasswordSecurity::isWeak('', 'taro'));
+    }
+
+    /**
+     * APP_URL of localhost (the .env of exment.zip) on a site opened at another address: the site
+     * is not asked, and the items say APP_URL is not its address.
+     */
+    public function testAppUrlOfLocalhostOnASiteOpenedElsewhere(): void
+    {
+        config(['app.url' => 'http://localhost', 'exment.site_probe_url' => '']);
+        $asked = 0;
+        Http::fake(function () use (&$asked) {
+            $asked++;
+            return Http::response('', 200);
+        });
+        $this->app->instance('request', \Illuminate\Http\Request::create('https://exment.example.com/admin/security_check'));
+        $this->assertSame('exment.example.com', Security\SiteProbe::otherAddress());
+        $this->assertNull(Security\SiteProbe::base());
+        $text = (new Security\HeadersSecurity())->getResultText();
+        $this->assertSame(exmtrans('security_check.app_url_other', ['app_url' => 'http://localhost', 'host' => 'exment.example.com']), $text);
+        $this->assertStringContainsString('exment.example.com', strval($text));
+        $this->assertSame(0, $asked);
+
+        // opened at localhost itself, or APP_URL its address: asked
+        $this->app->instance('request', \Illuminate\Http\Request::create('http://127.0.0.1/admin'));
+        $this->assertNull(Security\SiteProbe::otherAddress());
+        config(['app.url' => 'https://exment.example.com']);
+        $this->app->instance('request', \Illuminate\Http\Request::create('https://other.example.com/admin'));
+        $this->assertNull(Security\SiteProbe::otherAddress());
+        // EXMENT_SITE_PROBE_URL: asked there
+        config(['app.url' => 'http://localhost', 'exment.site_probe_url' => 'http://web']);
+        $this->assertNull(Security\SiteProbe::otherAddress());
+        $this->assertSame('http://web', Security\SiteProbe::base());
+    }
+
+    public function testWithoutAppUrlTheSiteIsNotAsked(): void
+    {
+        config(['app.url' => '', 'exment.site_probe_url' => '']);
+        $asked = 0;
+        Http::fake(function () use (&$asked) {
+            $asked++;
+            return Http::response('', 200);
+        });
+        $this->assertTrue(Security\SiteProbe::noAddress());
+        $headers = new Security\HeadersSecurity();
+        $this->assertNull($headers->missing());
+        $this->assertSame(exmtrans('security_check.no_app_url'), $headers->getResultText());
+        $this->assertSame(exmtrans('security_check.no_app_url'), (new Security\ExposedPathSecurity())->getResultText());
+        $this->assertSame(0, $asked);
+        // EXMENT_SITE_PROBE_URL alone is an address
+        config(['exment.site_probe_url' => 'http://web']);
+        $this->assertFalse(Security\SiteProbe::noAddress());
     }
 
     public function testStorageOpenToEveryone(): void

@@ -236,7 +236,7 @@
             "custom_columns": [
                 {
                     "column_name": "item_name",
-                    "column_view_name": "Artículo"
+                    "column_view_name": "Descripción"
                 },
                 {
                     "column_name": "quantity",
@@ -798,6 +798,147 @@
                     "column_view_name": "Nota"
                 }
             ]
+        },
+        {
+            "table_name": "sales_invoice_schedule",
+            "table_view_name": "Programas de facturas",
+            "description": "Programas que crean las facturas mensuales. Las facturas creadas son borradores; solo se envían cuando alguien pulsa Enviar.",
+            "custom_columns": [
+                {
+                    "column_name": "schedule_name",
+                    "column_view_name": "Nombre del programa"
+                },
+                {
+                    "column_name": "customer",
+                    "column_view_name": "Cliente"
+                },
+                {
+                    "column_name": "contract",
+                    "column_view_name": "Contrato"
+                },
+                {
+                    "column_name": "subject",
+                    "column_view_name": "Asunto de la factura"
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Fecha de inicio"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "Fecha de fin"
+                },
+                {
+                    "column_name": "invoice_day",
+                    "column_view_name": "Día de factura",
+                    "options": {
+                        "select_item_valtext": "1,Día 1\n2,Día 2\n3,Día 3\n4,Día 4\n5,Día 5\n6,Día 6\n7,Día 7\n8,Día 8\n9,Día 9\n10,Día 10\n11,Día 11\n12,Día 12\n13,Día 13\n14,Día 14\n15,Día 15\n16,Día 16\n17,Día 17\n18,Día 18\n19,Día 19\n20,Día 20\n21,Día 21\n22,Día 22\n23,Día 23\n24,Día 24\n25,Día 25\n26,Día 26\n27,Día 27\n28,Día 28\nend,Fin de mes"
+                    }
+                },
+                {
+                    "column_name": "interval_months",
+                    "column_view_name": "Cada cuántos meses"
+                },
+                {
+                    "column_name": "due_months",
+                    "column_view_name": "Vencimiento (meses después)"
+                },
+                {
+                    "column_name": "due_day",
+                    "column_view_name": "Vencimiento (día)",
+                    "options": {
+                        "select_item_valtext": "1,Día 1\n2,Día 2\n3,Día 3\n4,Día 4\n5,Día 5\n6,Día 6\n7,Día 7\n8,Día 8\n9,Día 9\n10,Día 10\n11,Día 11\n12,Día 12\n13,Día 13\n14,Día 14\n15,Día 15\n16,Día 16\n17,Día 17\n18,Día 18\n19,Día 19\n20,Día 20\n21,Día 21\n22,Día 22\n23,Día 23\n24,Día 24\n25,Día 25\n26,Día 26\n27,Día 27\n28,Día 28\nend,Fin de mes"
+                    }
+                },
+                {
+                    "column_name": "create_days_before",
+                    "column_view_name": "Crear cuántos días antes"
+                },
+                {
+                    "column_name": "next_date",
+                    "column_view_name": "Próxima fecha de factura"
+                },
+                {
+                    "column_name": "active",
+                    "column_view_name": "Activo"
+                },
+                {
+                    "column_name": "price_mode",
+                    "column_view_name": "Impuesto",
+                    "options": {
+                        "select_item_valtext": "exclusive,Sin impuestos\ninclusive,Con impuestos"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Nota"
+                },
+                {
+                    "column_name": "last_invoice",
+                    "column_view_name": "Última factura creada"
+                },
+                {
+                    "column_name": "last_created_at",
+                    "column_view_name": "Última creación"
+                }
+            ]
+        },
+        {
+            "table_name": "sales_invoice_schedule_detail",
+            "table_view_name": "Líneas de los programas de facturas",
+            "description": "Las líneas de las facturas que crea un programa.",
+            "custom_columns": [
+                {
+                    "column_name": "sort_no",
+                    "column_view_name": "Orden"
+                },
+                {
+                    "column_name": "line_type",
+                    "column_view_name": "Tipo de línea",
+                    "options": {
+                        "select_item_valtext": "normal,Normal\ntext,Texto\ndiscount,Descuento"
+                    }
+                },
+                {
+                    "column_name": "item",
+                    "column_view_name": "Artículo"
+                },
+                {
+                    "column_name": "item_code",
+                    "column_view_name": "Código"
+                },
+                {
+                    "column_name": "item_name",
+                    "column_view_name": "Descripción"
+                },
+                {
+                    "column_name": "quantity",
+                    "column_view_name": "Cantidad"
+                },
+                {
+                    "column_name": "unit",
+                    "column_view_name": "Unidad"
+                },
+                {
+                    "column_name": "unit_price",
+                    "column_view_name": "Precio unitario"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Importe"
+                },
+                {
+                    "column_name": "tax_rate",
+                    "column_view_name": "Tipo impositivo",
+                    "options": {
+                        "select_item_valtext": "10,10%\n8,8% (reducido)\n0,0% (exento)"
+                    }
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Nota"
+                }
+            ]
         }
     ],
     "custom_forms": [
@@ -807,7 +948,13 @@
         },
         {
             "suuid": "1e9cf01d6433f6d1e818",
-            "form_view_name": "Formulario"
+            "form_view_name": "Formulario",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_quote_detail",
+                    "form_block_view_name": "Líneas de presupuesto"
+                }
+            ]
         },
         {
             "suuid": "f0ae00967e983f28887f",
@@ -840,6 +987,16 @@
                 {
                     "form_block_target_table_name": "sales_invoice_detail",
                     "form_block_view_name": "Líneas de factura"
+                }
+            ]
+        },
+        {
+            "suuid": "7f21ea1f6adab23bfba8",
+            "form_view_name": "Formulario",
+            "custom_form_blocks": [
+                {
+                    "form_block_target_table_name": "sales_invoice_schedule_detail",
+                    "form_block_view_name": "Líneas de los programas de facturas"
                 }
             ]
         },
@@ -891,6 +1048,38 @@
         {
             "suuid": "5a1e5c0a7b3d4e2f9a06",
             "view_view_name": "Contratos que terminan pronto (30 días)"
+        },
+        {
+            "suuid": "e9a0b39e8f88f764ba90",
+            "view_view_name": "Lista"
+        },
+        {
+            "suuid": "0253024d8e23c1096f0a",
+            "view_view_name": "Lista"
+        },
+        {
+            "suuid": "5d420564aad8119ce156",
+            "view_view_name": "Lista"
+        },
+        {
+            "suuid": "83601c662829da8b340c",
+            "view_view_name": "Lista"
+        },
+        {
+            "suuid": "8a44e0a38d3e4d22b4dc",
+            "view_view_name": "Lista"
+        },
+        {
+            "suuid": "e28911b6d7ed7c288f8e",
+            "view_view_name": "Lista"
+        },
+        {
+            "suuid": "ba9c2aa9bd76cf6de7aa",
+            "view_view_name": "Lista"
+        },
+        {
+            "suuid": "cc5fb5106731e86b90c5",
+            "view_view_name": "Lista"
         }
     ],
     "dashboards": [
@@ -978,6 +1167,11 @@
             "menu_name": "sales_invoice"
         },
         {
+            "title": "Programas de facturas",
+            "menu_type": "table",
+            "menu_name": "sales_invoice_schedule"
+        },
+        {
             "title": "Recibos",
             "menu_type": "table",
             "menu_name": "sales_receipt"
@@ -999,6 +1193,74 @@
         {
             "suuid": "e5967aaf67c9ae4b4398",
             "notify_view_name": "Contrato por vencer (30 días antes)"
+        }
+    ],
+    "custom_copies": [
+        {
+            "suuid": "a7c31e0b5d2f4e6a9b10",
+            "options": {
+                "label": "Copiar las líneas"
+            }
+        },
+        {
+            "suuid": "b8d42f1c6e3a5f7b0c21",
+            "options": {
+                "label": "Copiar las líneas"
+            }
+        },
+        {
+            "suuid": "c9e5301d7f4b6a8c1d32",
+            "options": {
+                "label": "Copiar las líneas"
+            }
+        },
+        {
+            "suuid": "d0f6412e8a5c7b9d2e43",
+            "options": {
+                "label": "Copiar las líneas"
+            }
+        },
+        {
+            "suuid": "e1a7523f9b6d8c0e3f54",
+            "options": {
+                "label": "Copiar las líneas"
+            }
+        },
+        {
+            "suuid": "f2b8634a0c7e9d1f4a65",
+            "options": {
+                "label": "Crear pedido"
+            }
+        },
+        {
+            "suuid": "a3c9745b1d8f0e2a5b76",
+            "options": {
+                "label": "Crear factura"
+            }
+        },
+        {
+            "suuid": "b4d0856c2e9a1f3b6c87",
+            "options": {
+                "label": "Crear albarán"
+            }
+        },
+        {
+            "suuid": "c5e1967d3f0b2a4c7d98",
+            "options": {
+                "label": "Crear factura"
+            }
+        },
+        {
+            "suuid": "d6f2a78e4a1c3b5d8e09",
+            "options": {
+                "label": "Crear factura"
+            }
+        },
+        {
+            "suuid": "e7a3b89f5b2d4c6e9f1a",
+            "options": {
+                "label": "Crear recibo"
+            }
         }
     ]
 }

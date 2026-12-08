@@ -459,6 +459,20 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
             \Exceedone\Exment\Services\Storage\StorageGuard::assertColumnChangeAllowed($model, $model->exists ? 'update' : 'create');
 
             $model->filterGridStyleOptions();
+            // the description or the choices changed: their texts of the other languages were for the old ones
+            if ($model->exists) {
+                $options = $model->options;
+                if (is_array($options)) {
+                    $oldOptions = $model->getOriginal('options');
+                    $oldOptionsArray = is_string($oldOptions) ? json_decode($oldOptions, true) : $oldOptions;
+                    $options = \Exceedone\Exment\Services\NameLocales::forgetOld($oldOptions, $options, 'description', $model->getRawOriginal('description'), $model->getAttributes()['description'] ?? null);
+                    $options = \Exceedone\Exment\Services\NameLocales::forgetOld($oldOptions, $options, 'select_item_valtext',
+                        is_array($oldOptionsArray) ? ($oldOptionsArray['select_item_valtext'] ?? null) : null, $options['select_item_valtext'] ?? null);
+                    if ($options !== $model->options) {
+                        $model->options = $options;
+                    }
+                }
+            }
             $model->prepareJson('options');
         });
 

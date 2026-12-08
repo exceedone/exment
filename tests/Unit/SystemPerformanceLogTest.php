@@ -11,6 +11,7 @@ use Exceedone\Exment\Services\QueryLogger;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Illuminate\Http\Request;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * System performance log (ISS00155): only slow requests, SQL without the values, hidden URL values.
@@ -71,9 +72,7 @@ class SystemPerformanceLogTest extends UnitTestBase
         $this->assertStringNotContainsString('very-secret-1346', $all);
     }
 
-    /**
-     * @dataProvider urlProvider
-     */
+    #[DataProvider('urlProvider')]
     public function testMaskUrl(string $url, string $expected): void
     {
         $this->assertSame($expected, CheckLoggingEnabled::maskUrl($url));
@@ -179,7 +178,6 @@ class SystemPerformanceLogTest extends UnitTestBase
     {
         $request = $request ?? Request::create('/admin/data/user?query=secret', 'GET', [], [], [], ['REQUEST_TIME_FLOAT' => microtime(true)]);
         $method = new \ReflectionMethod(CheckLoggingEnabled::class, 'makeLog');
-        $method->setAccessible(true);
         return $method->invoke(null, $request);
     }
 }

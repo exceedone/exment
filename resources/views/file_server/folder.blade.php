@@ -55,6 +55,18 @@
             <span class="exm-fs-quota">{{ exmtrans('file_server.used') }}: <span data-fs-size="{{ $used_bytes }}"></span> / <span data-fs-size="{{ $quota }}"></span></span>
         @endif
         <button type="button" class="btn btn-sm btn-default" data-fs-copy-link="{{ $link }}" data-fs-copy-name="{{ $link_name }}" title="{{ exmtrans('file_server.copy_link_help') }}"><i class="fa fa-link" aria-hidden="true"></i> {{ exmtrans('file_server.copy_link') }}</button>
+        @if (!empty($dav_needs_update))
+            <span class="text-warning exm-fs-dav-missing" title="{{ exmtrans('file_server.dav_needs_update') }}"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{ exmtrans('file_server.dav_needs_update') }}</span>
+        @endif
+        @if (!empty($dav_error))
+            <span class="text-muted exm-fs-dav-error"><i class="fa fa-desktop" aria-hidden="true"></i> {{ exmtrans('file_server.dav_address_error') }}</span>
+        @endif
+        @if (!empty($dav_url))
+            <span class="btn-group exm-fs-dav">
+                <button type="button" class="btn btn-sm btn-default" data-fs-copy-link="{{ $dav_url }}" data-fs-copy-name="WebDAV" data-fs-copy-plain data-fs-copy-message="{{ exmtrans('file_server.dav_address_copied') }}" title="{{ exmtrans('file_server.dav_address_help') }}"><i class="fa fa-desktop" aria-hidden="true"></i> {{ exmtrans('file_server.dav_address') }}</button>
+                <a href="{{ $dav_keys_url }}" class="btn btn-sm btn-default" title="{{ exmtrans('file_server.dav_password_help') }}"><i class="fa fa-key" aria-hidden="true"></i><span class="sr-only">{{ exmtrans('file_server.dav_password_help') }}</span></a>
+            </span>
+        @endif
         @if (isset($folder))
             <a href="{{ $base_url }}/nodes/{{ $folder->id }}" class="btn btn-sm btn-default"><i class="fa fa-info-circle" aria-hidden="true"></i> {{ exmtrans('file_server.folder_detail') }}</a>
         @endif

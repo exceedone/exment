@@ -239,7 +239,9 @@
 
     <script>
     (function () {
-        var root = document.currentScript ? document.currentScript.closest('.exm-api-key') : document.querySelector('.exm-api-key');
+        // opened by pjax, document.currentScript is the script jQuery made in <head> (closest() finds nothing): the page then
+        var current = document.currentScript;
+        var root = (current && current.closest('.exm-api-key')) || document.querySelector('.exm-api-key');
         if (!root) { return; }
         // a purpose checks its scopes
         function markPurposes() {

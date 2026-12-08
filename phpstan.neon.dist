@@ -18,6 +18,14 @@ parameters:
         # reads the facade behind it (src/Facades/QrCodeFacade.php) wrongly: "return statement is
         # missing" in getFacadeAccessor(), when the same worker read this file first (CI, now and then).
         - vendor/exceedone/exment/tests/Unit/QrCodeAliasTest.php
+        # The same misreading for the facade of Exment: with the files of the thinning of versions
+        # (7.3.3), PHPStan 2.2 reported "return statement is missing" in its getFacadeAccessor()
+        # every run, though the method returns. The file is five lines; it is not checked.
+        - vendor/exceedone/exment/src/Facades/ExmentFacade.php
+        # The adapter of the old Azure package (league/flysystem-azure-blob-storage, abandoned), kept for the
+        # sites that still have it; the boilerplate of 7.4 has azure-oss instead. It extends a class of that
+        # package, an error PHPStan cannot ignore when the package is not installed. To be removed later.
+        - vendor/exceedone/exment/src/Storage/Adapter/ExmentAdapterAzure.php
     level: 7
     stubFiles:
         - exment/stubs/laravel/passport/Client.stub
@@ -34,6 +42,11 @@ parameters:
             identifier: class.notFound
             message: "#ReCaptcha#"
             path: vendor/exceedone/exment/src/Services/ReCaptchaService.php
+        # azure-oss/storage-blob-flysystem is optional (the site installs it for Azure); CI may not have it.
+        -
+            message: "#AzureOss#"
+            path: vendor/exceedone/exment/src/Storage/Adapter/ExmentAdapterAzureOss.php
+            reportUnmatched: false
 
         -
             message: "#^Call to an undefined method ExmentAdminCore\\\\Admin.#"
@@ -97,10 +110,6 @@ parameters:
 
         -
             message: "#^Part .* of encapsed string cannot be cast to string\\.#"
-            path: vendor/exceedone/exment/src/*
-
-        -
-            message: "#^Anonymous function should return Illuminate\\\\Database\\\\Eloquent\\\\Collection\\<int, Exceedone\\\\Exment\\\\Model\\\\[A-Za-z]+\\> but returns Illuminate\\\\Database\\\\Eloquent\\\\Collection\\<int, Exceedone\\\\Exment\\\\Model\\\\[A-Za-z]+\\>\\.$#"
             path: vendor/exceedone/exment/src/*
 
         -

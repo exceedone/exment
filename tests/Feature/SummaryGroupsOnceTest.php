@@ -29,6 +29,8 @@ class SummaryGroupsOnceTest extends FeatureTestBase
 
     /**
      * Run $call and count the statements with a GROUP BY on the table.
+     *
+     * @return array{0: mixed, 1: string[]}
      */
     protected function groupedQueries(string $db, \Closure $call): array
     {
@@ -48,7 +50,7 @@ class SummaryGroupsOnceTest extends FeatureTestBase
         $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL);
         $db = strtolower(getDBTableName($table));
         $query = fn () => $table->getValueModel()->query()->selectRaw('created_user_id, count(*) as c')->groupBy('created_user_id')->orderBy('created_user_id');
-        $groups = $query()->get()->count();
+        $groups = count($query()->get()->all());
         $this->assertGreaterThan(1, $groups, 'the test data has rows of more than one user');
 
         // once: no "count(*) ... from (...)"

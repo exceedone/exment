@@ -155,7 +155,6 @@ class ChartItemListViewFixedTest extends UnitTestBase
         ];
         $item = new ChartItem($box);
         $method = new \ReflectionMethod(ChartItem::class, 'getListData');
-        $method->setAccessible(true);
         $result = $method->invoke($item);
         $this->assertIsArray($result);
         /** @var \Illuminate\Support\Collection<int, mixed> $labels */

@@ -37,6 +37,19 @@ class TemplateImporter
     // @phpstan-ignore-next-line
     protected $diskService;
 
+    /** "install the plugins too" was chosen (TemplatePlugins). */
+    protected bool $withPlugins = false;
+
+    /** From the console (exment:template-import --with-plugins). */
+    protected bool $console = false;
+
+    /**
+     * What became of the plugins of the template uploaded last (TemplatePlugins::install()).
+     *
+     * @var array<int, array{name: string, version: string, signed: bool, installed: bool, reason: string|null, detail: string|null}>
+     */
+    protected array $pluginResults = [];
+
     public function __construct()
     {
         $this->diskService = new TemplateDiskService();
@@ -86,6 +99,27 @@ class TemplateImporter
             $initializer->initialize($table, (int)\Exment::getUserId());
         }
     }
+    /**
+     * Install the unsigned plugins the template carries too (only a system administrator,
+     * or the console, may: TemplatePlugins::install()).
+     *
+     * @return $this
+     */
+    public function withPlugins(bool $withPlugins, bool $console = false)
+    {
+        $this->withPlugins = $withPlugins;
+        $this->console = $console;
+        return $this;
+    }
+
+    /**
+     * @return array<int, array{name: string, version: string, signed: bool, installed: bool, reason: string|null, detail: string|null}>
+     */
+    public function pluginResults(): array
+    {
+        return $this->pluginResults;
+    }
+
     /**
      * get template list (get from app folder and vendor/exceedone/exment/templates)
      */
@@ -398,6 +432,7 @@ class TemplateImporter
     // @phpstan-ignore-next-line
     public function uploadTemplate($uploadFile)
     {
+        $this->pluginResults = [];
         try {
             list($json, $tmpfolderpath, $fullpath, $config_path, $thumbnail_path, $tmpDiskItem) = $this->extractZip($uploadFile);
 
@@ -421,6 +456,10 @@ class TemplateImporter
                 $this->importFromFile(File::get(path_join($tmpfolderpath, $config_path)), [
                     'basePath' => $tmpfolderpath,
                 ]);
+
+                // the plugins it carries are installed after the tables they work on, from a folder of
+                // their own: installing a plugin uses (and deletes) the temporary folder of this second
+                $pluginsPath = TemplatePlugins::stage($json, $tmpfolderpath);
             }
         } catch (\Exception $ex) {
             throw $ex;
@@ -436,6 +475,14 @@ class TemplateImporter
             }
 
             $this->diskService->deleteTmpDirectory();
+        }
+
+        if (isset($pluginsPath) && is_array($json)) {
+            try {
+                $this->pluginResults = TemplatePlugins::install($json, $pluginsPath, $this->withPlugins, $this->console);
+            } finally {
+                File::deleteDirectory($pluginsPath);
+            }
         }
     }
 
@@ -1165,6 +1212,13 @@ class TemplateImporter
                     if (is_array($box) && is_array($otherBox)) {
                         $put($json['dashboards'][$d]['dashboard_boxes'][$x], array_get($otherBox, 'dashboard_box_view_name'), strval($loc));
                     }
+                }
+            }
+            // the labels of the buttons of the copies (the same copy: its suuid)
+            foreach ((array) array_get($json, 'custom_copies', []) as $i => $copy) {
+                $otherCopy = array_get($other, "custom_copies.$i");
+                if (is_array($copy) && is_array($otherCopy) && array_get($otherCopy, 'suuid') === array_get($copy, 'suuid')) {
+                    $putField($json['custom_copies'][$i], 'label', array_get($otherCopy, 'options.label'), array_get($copy, 'options.label'), strval($loc));
                 }
             }
             foreach ((array) array_get($json, 'custom_views', []) as $v => $view) {

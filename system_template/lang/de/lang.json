@@ -592,6 +592,11 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "Ausdünnen der Versionen"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "tuning",
             "title": "Optimierung"
         },
@@ -612,6 +617,21 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "Gäste"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "Nicht genutzte Konten"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "Überprüfung der Berechtigungen"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "Protokollverwaltung"
         },
@@ -619,6 +639,11 @@
             "menu_type": "system",
             "menu_name": "mail_queue",
             "title": "Fehlgeschlagene Mails und Warteschlange"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "automations",
+            "title": "Automatisierungen"
         },
         {
             "menu_type": "system",
@@ -634,6 +659,11 @@
             "menu_type": "system",
             "menu_name": "storage_conversion",
             "title": "Umstellung der Tabellenspeicherung"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "Erscheinungsbild"
         }
     ]
 }

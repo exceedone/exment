@@ -16,6 +16,7 @@ namespace Exceedone\Exment\Services;
  * - data_form.tools         fn($tools, CustomTable $table, $id)             the buttons of the form of a row
  * - data_form.column        fn(CustomFormColumn $column, CustomTable $table): bool   false hides a field
  * - data_grid.tools         fn($tools, CustomTable $table, $view)           the buttons of the list of rows
+ * - data_show.tools         fn($tools, CustomTable $table, CustomValue $row) the buttons of the page of a row (not in the trash)
  * - data_show.attachment    fn(CustomTable $table): array                   ['uploader' => bool, 'title' => string]
  * - import.items            fn(array $items, CustomTable $table): array     the import items of the import menu
  * - notify.poll             fn(array $page): array                          the answer of the navbar poll

@@ -283,6 +283,15 @@ class CustomTableController extends AdminControllerBase
         $form->embeds('options', exmtrans("custom_column.options.header"), function ($form) use ($has_parent, $id) {
             $form->color('color', exmtrans("custom_table.color"))->help(exmtrans("custom_table.help.color"));
             $form->icon('icon', exmtrans("custom_table.icon"))->help(exmtrans("custom_table.help.icon"));
+            // an emoji in place of the icon in the left menu (ISS00357)
+            $form->text('emoji', exmtrans("custom_table.emoji"))
+                ->attribute(['maxlength' => \Exceedone\Exment\Services\TableEmoji::MAX_LENGTH, 'style' => 'max-width:8em', 'placeholder' => '📁'])
+                ->rules([function ($attribute, $value, $fail) {
+                    if (!\Exceedone\Exment\Services\TableEmoji::valid(is_string($value) ? $value : null)) {
+                        $fail(exmtrans('custom_table.emoji_invalid'));
+                    }
+                }])
+                ->help(exmtrans("custom_table.help.emoji"));
             \Exceedone\Exment\Services\ScreenExtensions::call('custom_table.options', $form, $id);
             $form->switchbool('search_enabled', exmtrans("custom_table.search_enabled"))->help(exmtrans("custom_table.help.search_enabled"))->default("1")
             ;
@@ -292,6 +301,11 @@ class CustomTableController extends AdminControllerBase
             ;
             $form->switchbool('one_record_flg', exmtrans("custom_table.one_record_flg"))
                 ->help(exmtrans("custom_table.help.one_record_flg"))
+                ->default("0")
+            ;
+            // the lines of this table typed like a spreadsheet, where a form shows them as a table
+            $form->switchbool('grid_input', exmtrans("custom_table.grid_input"))
+                ->help(exmtrans("custom_table.help.grid_input"))
                 ->default("0")
             ;
             $form->switchbool('attachment_flg', exmtrans("custom_table.attachment_flg"))->help(exmtrans("custom_table.help.attachment_flg"))

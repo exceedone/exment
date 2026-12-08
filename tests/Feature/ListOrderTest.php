@@ -94,24 +94,26 @@ class ListOrderTest extends FeatureTestBase
     {
         $table = $this->table();
         $db = getDBTableName($table);
-        $sqls = [];
-        DB::listen(function ($query) use (&$sqls, $db) {
+        // an object, not an array by reference: PHPStan reads such an array as always empty
+        /** @var \ArrayObject<int, string> $sqls */
+        $sqls = new \ArrayObject();
+        DB::listen(function ($query) use ($sqls, $db) {
             if (str_contains($query->sql, $db) && str_contains($query->sql, static::sqlServer() ? ' top ' : 'limit')) {
-                $sqls[] = $query->sql;
+                $sqls->append($query->sql);
             }
         });
         $this->get(admin_url('data/' . $table->table_name) . '?' . http_build_query(['_sort' => ['column' => 'created_at', 'type' => -1]]), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
-        $this->assertNotEmpty($sqls);
-        $sql = str_replace(['`', '[', ']'], '', $sqls[0]);
+        $this->assertGreaterThan(0, $sqls->count());
+        $sql = str_replace(['`', '[', ']'], '', strval($sqls[0]));
         // the id in the direction of the sort: MySQL can then read an index of the column backwards
         $this->assertStringContainsString('order by created_at desc, ' . $db . '.id desc', $sql);
         $this->assertStringNotContainsString($db . '.id asc', $sql);
 
         // ascending: the id ascending
-        $sqls = [];
+        $sqls->exchangeArray([]);
         $this->get(admin_url('data/' . $table->table_name) . '?' . http_build_query(['_sort' => ['column' => 'created_at', 'type' => 1]]), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
-        $this->assertNotEmpty($sqls);
-        $this->assertStringContainsString('order by created_at asc, ' . $db . '.id asc', str_replace(['`', '[', ']'], '', $sqls[0]));
+        $this->assertGreaterThan(0, $sqls->count());
+        $this->assertStringContainsString('order by created_at asc, ' . $db . '.id asc', str_replace(['`', '[', ']'], '', strval($sqls[0])));
     }
 
     public function testTheSettingIsOnThePageOfTheSystem(): void

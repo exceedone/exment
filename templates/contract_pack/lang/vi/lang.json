@@ -1,0 +1,173 @@
+{
+    "template_view_name": "Gói quản lý hợp đồng",
+    "description": "Hợp đồng (mua bán, dịch vụ, thuê, giấy phép, bảo mật...) cùng các sửa đổi và biên bản ghi nhớ, thông báo trước ngày kết thúc 90 và 30 ngày, quy trình đề nghị → pháp chế kiểm tra → phê duyệt, nhóm vai trò pháp chế và người phụ trách hợp đồng, và menu «Quản lý hợp đồng».",
+    "custom_tables": [
+        {
+            "table_name": "legal_contract",
+            "table_view_name": "Hợp đồng",
+            "description": "Hợp đồng với khách hàng, nhà cung cấp, bên cho thuê... (mua bán, dịch vụ, thuê, giấy phép, bảo mật...). Thông báo khi gần ngày kết thúc; phê duyệt qua đề nghị → pháp chế kiểm tra → phê duyệt.",
+            "custom_columns": [
+                {
+                    "column_name": "contract_no",
+                    "column_view_name": "Số hợp đồng"
+                },
+                {
+                    "column_name": "title",
+                    "column_view_name": "Tiêu đề"
+                },
+                {
+                    "column_name": "partner",
+                    "column_view_name": "Bên kia"
+                },
+                {
+                    "column_name": "contract_type",
+                    "column_view_name": "Loại",
+                    "options": {
+                        "select_item_valtext": "sales,Mua bán\nservice,Dịch vụ\nlease,Thuê\nlicense,Giấy phép\nnda,Bảo mật\nemployment,Lao động / phái cử\nother,Khác"
+                    }
+                },
+                {
+                    "column_name": "start_date",
+                    "column_view_name": "Ngày bắt đầu"
+                },
+                {
+                    "column_name": "end_date",
+                    "column_view_name": "Ngày kết thúc"
+                },
+                {
+                    "column_name": "auto_renewal",
+                    "column_view_name": "Tự động gia hạn"
+                },
+                {
+                    "column_name": "notice_period",
+                    "column_view_name": "Thời hạn báo chấm dứt (trước ngày kết thúc bao nhiêu ngày)"
+                },
+                {
+                    "column_name": "amount",
+                    "column_view_name": "Số tiền"
+                },
+                {
+                    "column_name": "staff",
+                    "column_view_name": "Người phụ trách"
+                },
+                {
+                    "column_name": "department",
+                    "column_view_name": "Bộ phận phụ trách"
+                },
+                {
+                    "column_name": "status",
+                    "column_view_name": "Trạng thái",
+                    "options": {
+                        "select_item_valtext": "draft,Đang soạn\nactive,Có hiệu lực\nrenewing,Đang gia hạn\nended,Đã kết thúc\ncancelled,Đã chấm dứt"
+                    }
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "Văn bản hợp đồng"
+                },
+                {
+                    "column_name": "note",
+                    "column_view_name": "Ghi chú"
+                }
+            ]
+        },
+        {
+            "table_name": "legal_contract_revision",
+            "table_view_name": "Sửa đổi hợp đồng",
+            "description": "Các sửa đổi, biên bản ghi nhớ và gia hạn của từng hợp đồng, kèm tài liệu.",
+            "custom_columns": [
+                {
+                    "column_name": "revision_type",
+                    "column_view_name": "Loại",
+                    "options": {
+                        "select_item_valtext": "amendment,Sửa đổi\nmemorandum,Biên bản ghi nhớ\nrenewal,Gia hạn"
+                    }
+                },
+                {
+                    "column_name": "revision_date",
+                    "column_view_name": "Ngày"
+                },
+                {
+                    "column_name": "summary",
+                    "column_view_name": "Nội dung"
+                },
+                {
+                    "column_name": "document",
+                    "column_view_name": "Tài liệu"
+                }
+            ]
+        }
+    ],
+    "custom_forms": [
+        {
+            "suuid": "a9fdf1774142674526d9",
+            "form_view_name": "Biểu mẫu"
+        }
+    ],
+    "admin_menu": [
+        {
+            "title": "Quản lý hợp đồng",
+            "menu_type": "parent_node",
+            "menu_name": "legal_contract_menu"
+        },
+        {
+            "title": "Hợp đồng",
+            "menu_type": "table",
+            "menu_name": "legal_contract"
+        },
+        {
+            "title": "Sửa đổi hợp đồng",
+            "menu_type": "table",
+            "menu_name": "legal_contract_revision"
+        }
+    ],
+    "roles": [
+        {
+            "role_group_name": "legal_admin_group",
+            "role_group_view_name": "Pháp chế · Tổng vụ",
+            "description": "Xem, tạo và sửa mọi hợp đồng và sửa đổi."
+        },
+        {
+            "role_group_name": "legal_member_group",
+            "role_group_view_name": "Người phụ trách hợp đồng",
+            "description": "Tạo và đề nghị hợp đồng của mình, ghi lại sửa đổi (không thấy hợp đồng của người khác)."
+        }
+    ],
+    "workflows": [
+        {
+            "workflow_view_name": "Phê duyệt hợp đồng (pháp chế, phê duyệt)"
+        }
+    ],
+    "notifies": [
+        {
+            "suuid": "9030814b91d4c16c23d6",
+            "notify_view_name": "Hợp đồng sắp kết thúc (trước 90 ngày)"
+        },
+        {
+            "suuid": "f8565835da75c537527d",
+            "notify_view_name": "Hợp đồng sắp kết thúc (trước 30 ngày)"
+        },
+        {
+            "suuid": "39da62dd91751abd93c1",
+            "notify_view_name": "Phê duyệt hợp đồng (đề nghị, kiểm tra, phê duyệt, trả lại)"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "d4ad6ffc38885010d7c0",
+            "view_view_name": "Danh sách"
+        },
+        {
+            "suuid": "41ba9afe6f067f0c4ebf",
+            "view_view_name": "Hợp đồng sắp kết thúc (90 ngày)"
+        },
+        {
+            "suuid": "f37f734f0dbe9cd05af7",
+            "view_view_name": "Kanban theo trạng thái"
+        },
+        {
+            "suuid": "5cf4e54fdd90e8b8a7ad",
+            "view_view_name": "Danh sách"
+        }
+    ]
+}

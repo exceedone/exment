@@ -726,6 +726,13 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             if ($model->isDirty('table_name') && !preg_match('/\A[a-zA-Z0-9_-]+\z/', (string)$model->table_name)) {
                 throw new \InvalidArgumentException('Invalid table name: ' . json_encode((string)$model->table_name));
             }
+            // the description changed: its texts of the other languages were for the old one
+            if ($model->exists && $model->isDirty('description')) {
+                $options = $model->options;
+                if (is_array($options)) {
+                    $model->options = \Exceedone\Exment\Services\NameLocales::forgetOld($model->getOriginal('options'), $options, 'description', $model->getRawOriginal('description'), $model->getAttributes()['description'] ?? null);
+                }
+            }
             $model->prepareJson('options');
         });
 
@@ -839,6 +846,12 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         // an encrypted column given a masked value that is not the one it has (ISS00148)
         $errors = array_merge(
             \Exceedone\Exment\Services\Encryption\EncryptedColumns::maskErrors($this, $value, $custom_value, $options),
+            $errors
+        );
+
+        // a parent that has its one child already (a relation of one child per parent, ISS02875)
+        $errors = array_merge(
+            \Exceedone\Exment\Services\Relation\OneChild::childErrors($this, (array) $value, $custom_value, $options),
             $errors
         );
 
@@ -1376,14 +1389,37 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     // @phpstan-ignore-next-line
     public function validatorLock($input, $custom_value = null, bool $asApi = false)
     {
+        // the system setting "data_optimistic_lock" (on at first) turns it off (ISS02991)
+        if (is_nullorempty($custom_value) || !\Exceedone\Exment\Services\EditConflict::enabled()) {
+            return [];
+        }
+
+        // the version the edit page opened (ISS02991): the values too, so two saves in the same
+        // second are told apart, and the child rows of the form
+        $version = array_get($input, \Exceedone\Exment\Services\EditConflict::FIELD);
+        if (!is_nullorempty($version)) {
+            // "overwrite anyway", chosen on the page after it was told: kept in the log
+            if (!$asApi && boolval(array_get($input, \Exceedone\Exment\Services\EditConflict::OVERWRITE))) {
+                \Exceedone\Exment\Services\EditConflict::recordOverwrite($custom_value, 'form');
+                return [];
+            }
+            $fresh = $this->getValueModel()->find($custom_value->id);
+            $fresh = $fresh instanceof CustomValue ? $fresh : null;
+            $conflict = isset($fresh) ? \Exceedone\Exment\Services\EditConflict::conflictOf($fresh, strval($version)) : null;
+            if (!isset($conflict)) {
+                return [];
+            }
+            if (!$asApi) {
+                \Exceedone\Exment\Services\EditConflict::tellThePage($fresh, $conflict);
+            }
+            return ['updated_at' => [$asApi ? exmtrans('custom_value.help.lock_error_api') : exmtrans('custom_value.help.lock_error')]];
+        }
+
+        // as before: the time it was updated (to the second), sent by the kanban, the API
         if (!array_key_value_exists('updated_at', $input)) {
             return [];
         }
         $display_updated_at = \Carbon\Carbon::parse($input['updated_at']);
-
-        if (is_nullorempty($custom_value)) {
-            return [];
-        }
         // re-get updated_at value
         $data_updated_at = $this->getValueQuery()->select(['updated_at'])->find($custom_value->id)->updated_at ?? null;
         if (!isset($data_updated_at)) {
@@ -2991,6 +3027,14 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         $table_name = $this->table_name;
         if (isset($display_table) && in_array($table_name, [SystemTableName::USER, SystemTableName::ORGANIZATION]) && in_array($display_table->table_name, [SystemTableName::USER, SystemTableName::ORGANIZATION])) {
             return $query;
+        }
+        // a guest sees, of the users, only those in the same place (ISS02980)
+        if ($table_name == SystemTableName::USER && !is_null($visible = \Exceedone\Exment\Services\Guest\GuestPolicy::visibleUserIds())) {
+            $query->whereIn(getDBTableName(SystemTableName::USER) . '.id', $visible);
+        }
+        // a guest sees, of the organizations, only its own (ISS02980)
+        if ($table_name == SystemTableName::ORGANIZATION && !is_null($visibleOrgs = \Exceedone\Exment\Services\Guest\GuestPolicy::visibleOrganizationIds())) {
+            $query->whereIn(getDBTableName(SystemTableName::ORGANIZATION) . '.id', $visibleOrgs);
         }
         // if $table_name is user or organization, get from getRoleUserOrOrg
         if ($table_name == SystemTableName::USER && !$all) {

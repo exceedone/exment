@@ -207,6 +207,9 @@ class SafetyCheckController extends AdminControllerBase
     {
         $confirm = trans('admin.confirm');
         $cancel = trans('admin.cancel');
+        // the words as JavaScript strings: a quote in a translation or a name must not end the string
+        $confirmJs = esc_js_string($confirm);
+        $cancelJs = esc_js_string($cancel);
         return <<<EOT
 $('a[data-safety-submit]').off('click.safety').on('click.safety', function () {
     var formId = $(this).data('safety-submit');
@@ -216,8 +219,8 @@ $('a[data-safety-submit]').off('click.safety').on('click.safety', function () {
         type: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#DD6B55',
-        confirmButtonText: '$confirm',
-        cancelButtonText: '$cancel'
+        confirmButtonText: {$confirmJs},
+        cancelButtonText: {$cancelJs}
     }).then(function (result) {
         if (result.value) {
             document.getElementById(formId).submit();

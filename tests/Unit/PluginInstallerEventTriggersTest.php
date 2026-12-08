@@ -64,7 +64,6 @@ class PluginInstallerEventTriggersTest extends UnitTestBase
     private function prepareData(array $json): Plugin
     {
         $method = new \ReflectionMethod(PluginInstaller::class, 'prepareData');
-        $method->setAccessible(true);
         $plugin = $method->invoke(null, array_merge([
             'plugin_name' => 'TestPluginIssue1712',
             'uuid' => '5d2f7a40-1712-4c1e-9a55-0a1b2c3d4e5f',

@@ -44,6 +44,9 @@ class Define
 
     public const API_FEATURE_TEST = 'API_FEATURE_TEST';
     public const API_FEATURE_TEST_APIKEY = 'API_FEATURE_TEST_APIKEY';
+    // Client secret of the API clients made by exment:inittest (test data only). Passport 13 stores
+    // secrets hashed, so the tests cannot read the plain value back from the database.
+    public const API_FEATURE_TEST_SECRET = 'exment-api-feature-test-secret-0123456789';
 
     public const MAX_SIZE_NUMBER = 1000000000000;
     public const MAX_FLOAT_PRECISION = 14;
@@ -61,9 +64,28 @@ class Define
         'site_skin' => ['config' => 'admin.skin', 'group' => 'initialize'],
         'site_layout' => ['default' => 'layout_default', 'group' => 'initialize'],
         'ui_design' => ['default' => 'modern', 'group' => 'initialize'],
+        // who agreed to the AI data policy for a feature of AI, and when (ISS00136): key => {user_id, at, url}
+        'ai_policy_consents' => ['type' => 'json', 'default' => []],
+        // the keys of the encrypted columns (ISS03002): when a copy was made (exment:data-key export), and
+        // who said a copy is kept apart when a column was encrypted first
+        'data_key_backup_at' => ['type' => 'datetime'],
+        'data_key_backup_confirmed' => ['type' => 'json', 'default' => []],
+        // the theme of the site (ISS03011, Appearance); EXMENT_SITE_THEME wins over it
+        'site_theme' => ['default' => null],
+        // the values of the settings of the themes, by theme (Services\Site\ThemeSettings, ISS03027)
+        'site_theme_settings' => ['type' => 'json'],
 
         'api_available' => ['type' => 'boolean', 'config' => 'exment.api', 'group' => 'initialize'],
+        // requests per minute of the API, when .env has no EXMENT_API_MAX_RATE_LIMIT (ApiRateRaises::base)
+        'api_max_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
+        // the whole site together (ISS00441): ApiRateRaises::siteLimit
+        'api_site_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
+        // the writes of each user, and the fixed limits of some users and API clients (ISS00441)
+        'api_write_rate_limit' => ['type' => 'int', 'group' => 'initialize'],
+        'api_rate_fixed' => ['type' => 'json', 'default' => []],
         'outside_api' => ['type' => 'boolean', 'group' => 'initialize', 'default' => true],
+        // a new version is told this many days after its release (ISS02936): 0, at once (as before)
+        'update_notice_days' => ['type' => 'int', 'group' => 'initialize', 'default' => '0'],
         'permission_available' => ['type' => 'boolean', 'default' => '1', 'group' => 'initialize'],
         'organization_available' => ['type' => 'boolean', 'default' => '1', 'group' => 'initialize'],
         'logging_toggle_available' => ['type' => 'boolean', 'default' => '0', 'group' => 'initialize'],
@@ -78,6 +100,8 @@ class Define
         'default_date_format' => ['default' => 'format_default', 'group' => 'advanced'],
         'grid_pager_count' => ['type' => 'int', 'default' => '20', 'group' => 'advanced'],
         'datalist_pager_count' => ['type' => 'int', 'default' => '5', 'group' => 'advanced'],
+        // a save stops when another one came after the page was opened (ISS02991); on at first
+        'data_optimistic_lock' => ['type' => 'boolean', 'default' => '1', 'group' => 'advanced'],
         // how an item of the left menu with items under it opens: "flyout" (to the side) or "inline" (ISS02958)
         'menu_open' => ['type' => 'string', 'default' => 'flyout', 'group' => 'advanced'],
         // the order of a list of data nobody sorted: "desc" (newest first) or "asc" (ISS02977)
@@ -114,6 +138,22 @@ class Define
         'publicform_available' => ['type' => 'boolean', 'default' => false, 'group' => 'advanced'],
         // the features an administrator turns on (Services\Features; Admin setting → Feature management)
         'features' => ['type' => 'json', 'default' => []],
+        // the rules of the guests (Services\Guest\GuestRules: domains, how many, two factors)
+        'guest_policy' => ['type' => 'json', 'default' => []],
+        // the accounts not used (ISS00151): Services\AccountInactivity::settings
+        'account_inactivity' => ['type' => 'json', 'default' => []],
+        // the night the care of the accounts not used first ran: nobody counted from before it
+        'account_inactivity_since' => ['type' => 'string', 'default' => null],
+        // the last night it ran: a gap (the feature off, or no cron) starts the counting again
+        'account_inactivity_ran' => ['type' => 'string', 'default' => null],
+        // the periodic review of the permissions (ISS00151): Services\AccessReviews::settings
+        'access_review' => ['type' => 'json', 'default' => []],
+        // the thinning of the older versions of the attachments (ISS02982): Services\VersionThinning::settings, and the record of the nights
+        'version_thinning' => ['type' => 'json', 'default' => []],
+        'version_thinning_log' => ['type' => 'json', 'default' => []],
+        // the storage of the older versions (counted every night) and what went by month (ISS02982, stage 2b)
+        'version_thinning_stats' => ['type' => 'json', 'default' => []],
+        'version_thinning_monthly' => ['type' => 'json', 'default' => []],
         // the menu before "Arrange in the standard order" (Services\MenuArranger), for undoing it
         'menu_arrange_backup' => ['type' => 'json', 'default' => []],
         // maintenance mode of the site (Services\MaintenanceMode)
@@ -144,6 +184,9 @@ class Define
         'password_expiration_days' => ['type' => 'int', 'default' => '0', 'group' => 'login'],
         'first_change_password' => ['type' => 'boolean', 'group' => 'login', 'default' => false],
         'password_history_cnt' => ['type' => 'int', 'default' => '0', 'group' => 'login'],
+        // the limit of the failed sign-ins (ISS00441, Services\Login\LoginThrottle); empty: .env
+        'login_max_attempts' => ['type' => 'int', 'group' => 'login'],
+        'login_decay_minutes' => ['type' => 'int', 'group' => 'login'],
         // a notice of a login from a new IP address (ISS00104)
         'login_notify_new_ip' => ['type' => 'boolean', 'default' => '0', 'group' => 'login'],
         'login_notify_new_ip_mail' => ['type' => 'boolean', 'default' => '0', 'group' => 'login'],
@@ -171,9 +214,17 @@ class Define
         'meili_index' => ['config' => 'meilisearch.index', 'group' => 'meili'],
         'meili_global_search' => ['type' => 'boolean', 'config' => 'meilisearch.global_search', 'group' => 'meili'],
         'meili_realtime_sync' => ['type' => 'boolean', 'config' => 'meilisearch.realtime_sync', 'group' => 'meili'],
+        // the text of the files of the records in the search (ISS00051): off at first, no .env
+        'meili_file_text' => ['type' => 'boolean', 'default' => false, 'group' => 'meili'],
+        // the days the records of the runs of the automations are kept (ISS00165)
+        'automation_run_days' => ['type' => 'int', 'default' => 90, 'group' => 'automation'],
+        // the webhook destinations of the automations (Automation\Destinations): name => url, secret (encrypted)
+        'automation_webhooks' => ['type' => 'json', 'default' => []],
         'meili_batch_size' => ['type' => 'int', 'config' => 'meilisearch.batch_size', 'group' => 'meili'],
         'meili_repair_enabled' => ['type' => 'boolean', 'config' => 'meilisearch.repair_enabled', 'group' => 'meili'],
         'meili_repair_at' => ['config' => 'meilisearch.repair_at', 'group' => 'meili'],
+        // the queue run by the scheduler of cron, without a resident worker (Services\QueueByCron)
+        'queue_by_cron' => ['type' => 'boolean', 'default' => false, 'group' => 'meili'],
         'meili_filter_mode' => ['config' => 'meilisearch.filter.mode', 'group' => 'meili'],
         'meili_indexed_at' => ['type' => 'json', 'group' => 'meili_state'],
 
@@ -289,6 +340,26 @@ class Define
         // what the logs keep of personal data (part 4)
         'log_store_input' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'log_ip_mode' => ['default' => 'keep', 'group' => 'log_management'],
+        // the alerts of the logs (ISS00150): Services\LogManagement\LogAlerts::settings
+        'log_alerts' => ['type' => 'json', 'default' => []],
+        // the end of the last hour the alerts read
+        'log_alerts_until' => ['type' => 'datetime'],
+        // the chain of the logs (ISS00150, stage 2): the end of each chain, the last check
+        'log_chain_heads' => ['type' => 'json', 'default' => []],
+        'log_chain_verified' => ['type' => 'json', 'default' => []],
+        'log_chain_pass' => ['type' => 'json', 'default' => []],
+        // the access by country (ISS00103): Services\CountryFilter\CountryFilter::settings
+        'country_filter' => ['type' => 'json', 'default' => []],
+        'country_filter_failures' => ['type' => 'int', 'default' => 0],
+        'country_filter_htaccess' => ['type' => 'json', 'default' => []],
+        'country_filter_told' => ['type' => 'boolean', 'default' => false],
+        // the daily runs, and when the addresses that always pass were used (stage 3: CountryFilterChecks)
+        'country_filter_checks' => ['type' => 'json', 'default' => []],
+        'country_filter_seen' => ['type' => 'json', 'default' => []],
+        // where exment:app-key migrate is (ISS00152): kind => the last id, or true when done
+        'app_key_migrate' => ['type' => 'json', 'default' => []],
+        // the fingerprints of the secrets and the days they were first seen (ISS00152, stage 4: SecretAges)
+        'secret_ages' => ['type' => 'json', 'default' => []],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'mail_log_no_body' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         // the log of the browsers (ISS02904): the pages opened too, the days kept
@@ -299,6 +370,9 @@ class Define
         // the reads and the writes of the data (ISS02905): the days their rows and their counts are kept
         'log_retention_data_access' => ['type' => 'int', 'group' => 'log_management'],
         'log_retention_data_access_daily' => ['type' => 'int', 'group' => 'log_management'],
+        'log_retention_log_alerts' => ['type' => 'int', 'group' => 'log_management'],
+        // the system performance log (ISS00155): empty or 0, kept until deleted (as before)
+        'log_retention_performance_log' => ['type' => 'int', 'group' => 'log_management'],
         'data_access_summarized_until' => [],
         'log_privacy_notice_shown' => ['type' => 'boolean', 'default' => '0'],
 
@@ -482,9 +556,21 @@ class Define
             'uri' => 'log_management',
             'icon' => 'fa-archive',
         ],
+        'log_alerts' => [
+            'uri' => 'log_alerts',
+            'icon' => 'fa-bell',
+        ],
         'mail_queue' => [
             'uri' => 'mail_queue',
             'icon' => 'fa-envelope',
+        ],
+        'automations' => [
+            'uri' => 'automations',
+            'icon' => 'fa-magic',
+        ],
+        'log_integrity' => [
+            'uri' => 'log_integrity',
+            'icon' => 'fa-lock',
         ],
         // the insights from the logs (ISS02964)
         'insights' => [
@@ -500,9 +586,34 @@ class Define
             'uri' => 'sync',
             'icon' => 'fa-refresh',
         ],
+        // the guests (ISS02980)
+        'guests' => [
+            'uri' => 'guests',
+            'icon' => 'fa-user-secret',
+        ],
+        // the accounts not used and stopped (ISS00151)
+        'account_inactivity' => [
+            'uri' => 'account_inactivity',
+            'icon' => 'fa-user-times',
+        ],
+        // the thinning of the older versions of the attachments (ISS02982)
+        'version_thinning' => [
+            'uri' => 'version_thinning',
+            'icon' => 'fa-scissors',
+        ],
+        // the periodic review of the permissions (ISS00151)
+        'access_reviews' => [
+            'uri' => 'access_reviews',
+            'icon' => 'fa-check-square-o',
+        ],
         'maintenance' => [
             'uri' => 'maintenance',
             'icon' => 'fa-wrench',
+        ],
+        // the site design (ISS03011): the themes, the screen design and the colors
+        'appearance' => [
+            'uri' => 'appearance',
+            'icon' => 'fa-paint-brush',
         ],
         'role_group' => [
             'uri' => 'role_group',
@@ -523,6 +634,20 @@ class Define
         'cell_style_preset' => [
             'uri' => 'cell_style_preset',
             'icon' => 'fa-paint-brush',
+        ],
+        // the access by country (ISS00103): the system administrators only
+        'country_filter' => [
+            'uri' => 'country_filter',
+            'icon' => 'fa-globe',
+        ],
+        // the layouts of the documents and their issuer (Document\DocumentLayouts)
+        'document_layout' => [
+            'uri' => 'document_layout',
+            'icon' => 'fa-file-pdf-o',
+        ],
+        'document_issuer' => [
+            'uri' => 'document_issuer',
+            'icon' => 'fa-building',
         ],
         // the deleted rows of all the tables (ISS00334)
         'trash' => [
@@ -681,10 +806,11 @@ class Define
     ];
 
     // min: the install stops below it. recommended: the versions that still get fixes from their
-    // makers (the security check and exment:update say so below it; ISS00216)
+    // makers (the security check and exment:update say so below it; ISS00216).
+    // 7.4: MySQL 8.0 and MariaDB 10.11 at least (MySQL 5.7 got its last fix in 2023-10)
     public const DATABASE_VERSION = [
-        'mysql' => ['min' => '5.7.8', 'recommended' => '8.0'],
-        'mariadb' => ['min' => '10.2.7', 'recommended' => '10.11'],
+        'mysql' => ['min' => '8.0', 'recommended' => '8.0'],
+        'mariadb' => ['min' => '10.11', 'recommended' => '10.11'],
         'sqlsrv' => ['min' => '13.0.0.0', 'recommended' => '13.0'],
     ];
 
@@ -693,8 +819,9 @@ class Define
      * min must match "php" in composer.json.
      */
     public const PHP_VERSION = [
-        '8.2.0',
-        '8.5.0',
+        '8.3.0',
+        // 7.4: PHP 8.5 too (the max is exclusive)
+        '8.6.0',
     ];
 
     public const CUSTOM_TABLE_ENDPOINTS = [
@@ -775,6 +902,10 @@ class Define
         ['uri'=> 'security_check', 'help_uri'=> 'security_check'],
         ['uri'=> 'scheduled_jobs', 'help_uri'=> 'scheduled_jobs'],
         ['uri'=> 'sync', 'help_uri'=> 'sync'],
+        ['uri'=> 'guests', 'help_uri'=> 'guest'],
+        ['uri'=> 'account_inactivity', 'help_uri'=> 'account_inactivity'],
+        ['uri'=> 'version_thinning', 'help_uri'=> 'version_thinning'],
+        ['uri'=> 'access_reviews', 'help_uri'=> 'access_review'],
         ['uri'=> 'log_management', 'help_uri'=> 'log_management'],
         ['uri'=> 'feature', 'help_uri'=> 'feature'],
         ['uri'=> 'maintenance', 'help_uri'=> 'maintenance'],

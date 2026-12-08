@@ -43,7 +43,7 @@ class PasswordGrant extends PasswordGrantBase
         $throttle = boolval(config('exment.throttle', true));
         $key = 'oauth-password|' . mb_strtolower(trim((string)$this->getRequestParameter('username', $request))) . '|' . \Exceedone\Exment\Services\IpAddress::limiterKey(request()->ip());
         $limiter = app(\Illuminate\Cache\RateLimiter::class);
-        $maxAttempts = (int)config('exment.max_attempts', 5);
+        $maxAttempts = \Exceedone\Exment\Services\Login\LoginThrottle::maxAttempts();
         if ($throttle && $limiter->tooManyAttempts($key, $maxAttempts)) {
             throw new OAuthServerException(exmtrans('login.throttle', ceil($limiter->availableIn($key) / 60)), 6, 'too_many_attempts', 429);
         }
@@ -52,7 +52,7 @@ class PasswordGrant extends PasswordGrantBase
             $user = $this->validateUserOnce($request, $client);
         } catch (OAuthServerException $ex) {
             if ($throttle && $ex->getErrorType() == 'invalid_grant') {
-                $limiter->hit($key, (int)config('exment.decay_minutes', 60) * 60);
+                $limiter->hit($key, \Exceedone\Exment\Services\Login\LoginThrottle::decayMinutes() * 60);
             }
             throw $ex;
         }
@@ -74,7 +74,12 @@ class PasswordGrant extends PasswordGrantBase
     {
         $login_type = $this->getRequestParameter('login_type', $request);
         if (is_null($login_type)) {
-            return parent::validateUser($request, $client);
+            try {
+                return parent::validateUser($request, $client);
+            } catch (OAuthServerException $ex) {
+                // league/oauth2-server 9 answers wrong credentials with 400; keep v7's 401
+                throw $ex->getCode() === 6 ? static::invalidCredentials() : $ex;
+            }
         }
 
         $username = $this->getRequestParameter('username', $request);
@@ -116,13 +121,24 @@ class PasswordGrant extends PasswordGrantBase
             if ($user instanceof UserEntityInterface === false) {
                 $this->getEmitter()->emit(new RequestEvent(RequestEvent::USER_AUTHENTICATION_FAILED, $request));
 
-                throw OAuthServerException::invalidCredentials();
+                throw static::invalidCredentials();
             }
 
             return $user;
         } catch (SsoLoginErrorException $ex) {
             throw new OAuthServerException($ex->getSsoErrorMessage(), 3, 'invalid_request', 400);
         }
+    }
+
+    /**
+     * Wrong user credentials. league/oauth2-server 9 made this a 400; Exment v7 (league 8)
+     * answered 401 and API clients may rely on it, so Exment keeps 401.
+     *
+     * @return OAuthServerException
+     */
+    protected static function invalidCredentials(): OAuthServerException
+    {
+        return new OAuthServerException('The user credentials were incorrect.', 6, 'invalid_grant', 401);
     }
 
 

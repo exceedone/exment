@@ -274,6 +274,11 @@ class ColumnType extends EnumBase
             $column_type = $column_type->column_type;
         }
 
+        // a column type of a plugin (ISS02874)
+        if (\Exceedone\Exment\Services\Plugin\PluginColumnTypes::exists(is_string($column_type) ? $column_type : null)) {
+            return \Exceedone\Exment\Services\Plugin\PluginColumnTypes::icon($column_type);
+        }
+
         switch ($column_type) {
             case static::TEXT:
                 return 'fa-font';
@@ -329,6 +334,8 @@ class ColumnType extends EnumBase
         }
 
         $icon = static::getFontAwesomeClass($column_type);
-        return \Exment::getSelectOptionHtml($icon, exmtrans("custom_column.column_type_options.{$column_type}"));
+        // a column type of a plugin: named as the plugin (ISS02874)
+        $label = \Exceedone\Exment\Services\Plugin\PluginColumnTypes::label(is_string($column_type) ? $column_type : null);
+        return \Exment::getSelectOptionHtml($icon, $label ?? exmtrans("custom_column.column_type_options.{$column_type}"));
     }
 }

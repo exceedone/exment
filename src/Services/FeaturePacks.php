@@ -8,6 +8,8 @@ use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomFormBlock;
 use Exceedone\Exment\Model\CustomFormColumn;
 use Exceedone\Exment\Model\CustomRelation;
+use Exceedone\Exment\Model\CustomCopy;
+use Exceedone\Exment\Services\Sales\SalesConversions;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\Dashboard;
@@ -80,7 +82,10 @@ class FeaturePacks
     }
 
     /**
-     * The pack of a feature in the language of the page (with the names in the other languages).
+     * The pack of a feature in the language of the site (APP_LOCALE, Menu::siteLocale), with the
+     * names in the other languages: the tables, menus, role groups and options it makes are for
+     * every user, so they do not depend on who turns the feature on, nor on the screen or the
+     * command line it is done from (as the document layouts of the pack, DocumentPresets).
      *
      * @return array<string, mixed>
      */
@@ -90,7 +95,13 @@ class FeaturePacks
         if (!isset($path) || !File::exists("$path/config.json")) {
             throw new \RuntimeException("The feature $key has no pack.");
         }
-        $json = (new TemplateImporter())->getMergeJson(File::get("$path/config.json"), ['basePath' => $path]);
+        $locale = app()->getLocale();
+        app()->setLocale(\Exceedone\Exment\Model\Menu::siteLocale());
+        try {
+            $json = (new TemplateImporter())->getMergeJson(File::get("$path/config.json"), ['basePath' => $path]);
+        } finally {
+            app()->setLocale($locale);
+        }
         if (!is_array($json)) {
             throw new \RuntimeException("The pack of the feature $key cannot be read.");
         }
@@ -175,6 +186,10 @@ class FeaturePacks
                 return $menu->menu_type . ':' . $menu->menu_name;
             })->all();
 
+        // what this install makes over a pack the site has (an update): kept, to undo it
+        $fromVersion = static::installedVersion($key);
+        $newNotifies = array_values(array_filter(array_map(fn ($notify) => is_array($notify) ? array_get($notify, 'suuid') : null, $json['notifies'])));
+
         // true: what is there is left as it is (only what is missing is made)
         // (from the container: a test may give one that fails)
         app(TemplateImporter::class)->import($json, false, true);
@@ -194,7 +209,100 @@ class FeaturePacks
 
         // all done: the pack is installed (Feature management does not install it again by itself)
         static::markInstalled($key);
+
+        // an update (the site had the pack): what it made, to undo it; an install asked for by a
+        // person takes back what an undo declined
+        if (count($existingTables) > 0) {
+            $menusAfter = Menu::query()->whereIn('menu_name', array_filter(array_column((array) array_get($json, 'admin_menu', []), 'menu_name')))
+                ->get(['menu_type', 'menu_name'])->map(fn ($menu) => $menu->menu_type . ':' . $menu->menu_name)->all();
+            $columns = [];
+            foreach ($missingColumns as $table => $names) {
+                foreach ($names as $name) {
+                    $columns[] = "$table.$name";
+                }
+            }
+            static::recordUpdate($key, [
+                'from' => $fromVersion, 'to' => static::version($key),
+                'tables' => $newTables, 'columns' => $columns,
+                'menus' => array_values(array_diff($menusAfter, $menusBefore)), 'notifies' => $newNotifies,
+            ]);
+        }
+        static::setDeclined($key, []);
         System::clearCache();
+    }
+
+    /** The setting of the updates of the packs (what each made), and of what an undo declined. */
+    public const UPDATES = SchemaUpdates::UPDATES;
+    public const DECLINED = SchemaUpdates::DECLINED;
+
+    /** The updates kept for each pack (the last ones). */
+    public const UPDATES_KEPT = SchemaUpdates::KEPT;
+
+    /**
+     * Keep what an update of a pack made (only when it made something): SchemaUpdates, the pack
+     * its owner.
+     *
+     * @param array{from: ?string, to: ?string, tables: string[], columns: string[], menus: string[], notifies: string[]} $made
+     */
+    protected static function recordUpdate(string $key, array $made): void
+    {
+        SchemaUpdates::record($key, $made);
+    }
+
+    /**
+     * The last update of a pack that can be undone, or null.
+     *
+     * @return array<string, mixed>|null
+     *
+     * @phpstan-impure
+     */
+    public static function lastUpdate(string $key): ?array
+    {
+        return SchemaUpdates::last($key);
+    }
+
+    /**
+     * What an undo declined for a pack ("table" or "table.column"): the update of Exment does not
+     * make them again by itself; an update asked for in Feature management does.
+     *
+     * @return string[]
+     *
+     * @phpstan-impure
+     */
+    public static function declined(string $key): array
+    {
+        return SchemaUpdates::declined($key);
+    }
+
+    /** @param string[] $items */
+    protected static function setDeclined(string $key, array $items): void
+    {
+        SchemaUpdates::setDeclined($key, $items);
+    }
+
+    /**
+     * Undo the last update of a pack (SchemaUpdates::undoLast: what holds no data is removed, what
+     * holds data stays, what was removed is declined), and its version goes back.
+     *
+     * @return array{removed: string[], kept: string[]}
+     */
+    public static function undoLastUpdate(string $key): array
+    {
+        $undone = SchemaUpdates::undoLast($key);
+        $last = $undone['update'];
+        if (isset($last)) {
+            $settings = Features::settings();
+            $versions = is_array($settings[static::VERSIONS] ?? null) ? $settings[static::VERSIONS] : [];
+            if (is_string($last['from'] ?? null) && $last['from'] !== '') {
+                $versions[$key] = $last['from'];
+            } else {
+                unset($versions[$key]);
+            }
+            $settings[static::VERSIONS] = $versions;
+            System::features($settings);
+            System::clearCache();
+        }
+        return ['removed' => $undone['removed'], 'kept' => $undone['kept']];
     }
 
     /**
@@ -209,13 +317,23 @@ class FeaturePacks
      *
      * @return string[] the columns made ("table.column")
      */
-    public static function addMissingColumns(string $key): array
+    public static function addMissingColumns(string $key, bool $automatic = false): array
     {
         if (!static::exists($key)) {
             return [];
         }
         $json = static::config($key);
         $missing = static::missingColumns($json, true);
+        // by itself (the update of Exment): not what an undo declined
+        if ($automatic) {
+            $declined = static::declined($key);
+            foreach ($missing as $table => $columns) {
+                $missing[$table] = array_values(array_filter($columns, fn ($column) => !SchemaUpdates::isDeclined($declined, $table, $column)));
+                if (count($missing[$table]) === 0) {
+                    unset($missing[$table]);
+                }
+            }
+        }
         if (count($missing) === 0) {
             return [];
         }
@@ -262,7 +380,7 @@ class FeaturePacks
                 if (static::installedAt($key) === null && !Features::setting($key)['enabled']) {
                     continue;
                 }
-                $made = array_merge($made, static::addMissingColumns($key));
+                $made = array_merge($made, static::addMissingColumns($key, true));
             } catch (\Throwable $e) {
                 \Log::warning('[Exment] the new columns of the pack of ' . $key . ': ' . $e->getMessage());
             }
@@ -279,28 +397,7 @@ class FeaturePacks
      */
     protected static function missingColumns(array $json, bool $targetsThere = false): array
     {
-        $missing = [];
-        foreach ((array) array_get($json, 'custom_tables', []) as $table) {
-            $name = is_array($table) ? strval(array_get($table, 'table_name')) : '';
-            $tableId = $name === '' ? null : CustomTable::query()->where('table_name', $name)->value('id');
-            if (!isset($tableId)) {
-                continue;
-            }
-            $there = CustomColumn::query()->where('custom_table_id', $tableId)->pluck('column_name')->map('strval')->all();
-            foreach ((array) array_get($table, 'custom_columns', []) as $column) {
-                $columnName = is_array($column) ? strval(array_get($column, 'column_name')) : '';
-                // a column that selects a table the site does not have yet (a table a newer version
-                // added): made later, after that table (addNewTables, then this again)
-                $target = is_array($column) ? array_get($column, 'options.select_target_table_name') : null;
-                if ($targetsThere && is_string($target) && $target !== '' && !CustomTable::query()->where('table_name', $target)->exists()) {
-                    continue;
-                }
-                if ($columnName !== '' && !in_array($columnName, $there, true)) {
-                    $missing[$name][] = $columnName;
-                }
-            }
-        }
-        return $missing;
+        return SchemaUpdates::missingColumns($json, $targetsThere);
     }
 
     /**
@@ -411,6 +508,62 @@ class FeaturePacks
      */
     public const INSTALLED = '_packs';
 
+    /** The setting of the versions of the packs as installed: feature => version (config.json "version"). */
+    public const VERSIONS = '_pack_versions';
+
+    /** The version of the pack of now (its config.json), or null. */
+    public static function version(string $key): ?string
+    {
+        $path = static::path($key);
+        if (!isset($path) || !File::exists("$path/config.json")) {
+            return null;
+        }
+        $json = json_decode_ex(File::get("$path/config.json"), true);
+        $version = is_array($json) ? array_get($json, 'version') : null;
+        return is_string($version) && $version !== '' ? $version : null;
+    }
+
+    /** The version of the pack the site installed last (null: before the versions were kept, or from a template). */
+    public static function installedVersion(string $key): ?string
+    {
+        $versions = array_get(Features::settings(), static::VERSIONS);
+        $version = is_array($versions) ? ($versions[$key] ?? null) : null;
+        return is_string($version) && $version !== '' ? $version : null;
+    }
+
+    /**
+     * What turning the feature on would add to the pack the site has: the tables it lacks and the
+     * columns its tables lack, by the names of the language of the page. Empty when the site has
+     * none of the tables (it is an install, not an update).
+     *
+     * @return array{tables: string[], columns: array<string, string[]>}
+     */
+    public static function pendingChanges(string $key): array
+    {
+        $out = ['tables' => [], 'columns' => []];
+        if (!static::exists($key)) {
+            return $out;
+        }
+        $json = static::config($key);
+        $names = array_filter(array_map(fn ($table) => is_array($table) ? strval(array_get($table, 'table_name')) : '', (array) array_get($json, 'custom_tables', [])));
+        // none of the tables there: it is an install, not an update
+        if (count($names) === 0 || !CustomTable::query()->whereIn('table_name', $names)->exists()) {
+            return $out;
+        }
+        $pending = SchemaUpdates::pending($json);
+        $labels = [];
+        foreach ((array) array_get($json, 'custom_tables', []) as $table) {
+            if (is_array($table) && is_string(array_get($table, 'table_name'))) {
+                $labels[strval($table['table_name'])] = strval(array_get($table, 'table_view_name') ?: $table['table_name']);
+            }
+        }
+        $out['tables'] = array_values($pending['tables']);
+        foreach ($pending['columns'] as $table => $columns) {
+            $out['columns'][$labels[$table] ?? $table] = array_values($columns);
+        }
+        return $out;
+    }
+
     /**
      * When the pack of a feature was installed completely (null: not yet, or an install stopped
      * on the way).
@@ -437,6 +590,13 @@ class FeaturePacks
         $added = is_array($added) ? $added : [];
         $added[$key] = array_values(array_unique(array_merge((array) ($added[$key] ?? []), array_keys(static::ADDED_TABLES[$key] ?? []))));
         $settings[static::ADDED] = $added;
+        $version = static::version($key);
+        if (isset($version)) {
+            $versions = array_get($settings, static::VERSIONS);
+            $versions = is_array($versions) ? $versions : [];
+            $versions[$key] = $version;
+            $settings[static::VERSIONS] = $versions;
+        }
         System::features($settings);
         System::clearCache();
     }
@@ -451,6 +611,20 @@ class FeaturePacks
         Features::SALES => [
             '7.3.0' => ['sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt',
                 'sales_order_detail', 'sales_delivery_detail', 'sales_invoice_detail'],
+            // the invoices made every month (ISS02990, S6)
+            '7.3.1' => ['sales_invoice_schedule', 'sales_invoice_schedule_detail'],
+        ],
+    ];
+
+    /**
+     * The copies (custom_copies of the pack, by suuid) a version of a pack added: a site that has
+     * the pack gets them with addNewTables, once (the conversions of the sales documents of 7.3.1).
+     *
+     * @var array<string, array<string, string[]>> feature => version => suuids
+     */
+    public const ADDED_COPIES = [
+        Features::SALES => [
+            '7.3.1' => SalesConversions::SUUIDS,
         ],
     ];
 
@@ -483,13 +657,15 @@ class FeaturePacks
             return [];
         }
         $done = static::addedVersions($key);
-        $versions = array_diff(array_keys(static::ADDED_TABLES[$key] ?? []), $done);
+        $versions = array_diff(array_unique(array_merge(array_keys(static::ADDED_TABLES[$key] ?? []), array_keys(static::ADDED_COPIES[$key] ?? []))), $done);
         if (count($versions) === 0) {
             return [];
         }
         $names = [];
+        $copySuuids = [];
         foreach ($versions as $version) {
-            $names = array_merge($names, static::ADDED_TABLES[$key][$version]);
+            $names = array_merge($names, static::ADDED_TABLES[$key][$version] ?? []);
+            $copySuuids = array_merge($copySuuids, static::ADDED_COPIES[$key][$version] ?? []);
         }
         $existing = CustomTable::query()->whereIn('table_name', $names)->pluck('table_name')->map('strval')->all();
         $newTables = array_values(array_diff($names, $existing));
@@ -510,6 +686,12 @@ class FeaturePacks
             })),
         ];
 
+        // the copies a version added (those not on the site yet), after the tables they copy to
+        $existingCopies = CustomCopy::query()->whereIn('suuid', $copySuuids)->pluck('suuid')->map('strval')->all();
+        $newCopies = array_values(array_filter((array) array_get($json, 'custom_copies', []), function ($copy) use ($copySuuids, $existingCopies) {
+            return is_array($copy) && in_array(array_get($copy, 'suuid'), $copySuuids, true) && !in_array(array_get($copy, 'suuid'), $existingCopies, true);
+        }));
+
         if (count($newTables) > 0) {
             $menusBefore = Menu::query()->whereIn('menu_name', $newTables)->get(['menu_type', 'menu_name'])->map(function ($menu) {
                 return $menu->menu_type . ':' . $menu->menu_name;
@@ -524,6 +706,16 @@ class FeaturePacks
             if ($groups->isNotEmpty()) {
                 static::addPermissions($roles, $groups, $newTables);
             }
+        }
+
+        if (count($newCopies) > 0) {
+            app(TemplateImporter::class)->import(['custom_copies' => $newCopies], false, true);
+            // the labels of their buttons in the other languages of the pack
+            $path = static::path($key);
+            if (isset($path)) {
+                \Exceedone\Exment\Services\TemplateImportExport\TemplateNames::applyCopies($path);
+            }
+            System::clearCache();
         }
 
         $settings = Features::settings();
@@ -616,6 +808,82 @@ class FeaturePacks
         unset($settings[static::NOTICES]);
         System::features($settings);
         System::clearCache();
+    }
+
+    /** The bundled packs whose blocks of lines are a table in their forms (templates/<name>). */
+    public const LINE_TABLE_PACKS = ['sales_pack', 'request_pack', 'asset_pack', 'hr_pack'];
+
+    /**
+     * The blocks of lines of the bundled packs as a table (one line a row), on a site that
+     * installed a pack before its template had them so (the lines of a quote, of an expense...).
+     * Only a block whose "table form" was never set is changed: one set either way by a person
+     * stays as it is. The column the lines are kept in order by is set too, when the block has
+     * none and the table has it. The update of Exment (a migration) calls it.
+     *
+     * @return string[] the blocks changed ("parent > lines")
+     */
+    public static function lineBlocksAsTables(): array
+    {
+        $changed = [];
+        foreach (static::LINE_TABLE_PACKS as $pack) {
+            try {
+                $file = exment_package_path("templates/$pack/config.json");
+                $json = File::exists($file) ? json_decode((string) File::get($file), true) : null;
+                if (!is_array($json)) {
+                    continue;
+                }
+                foreach ((array) array_get($json, 'custom_forms', []) as $form) {
+                    $parentName = strval(array_get($form, 'table_name'));
+                    foreach ((array) array_get($form, 'custom_form_blocks', []) as $block) {
+                        if (strval(array_get($block, 'form_block_type')) !== '1' || strval(array_get($block, 'options.hasmany_type')) !== '1') {
+                            continue;
+                        }
+                        $childName = strval(array_get($block, 'form_block_target_table_name'));
+                        $changed = array_merge($changed, static::lineBlockAsTable($parentName, $childName, array_get($block, 'options.sort_column')));
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('[Exment] the blocks of lines of ' . $pack . ' as a table: ' . $e->getMessage());
+            }
+        }
+        if (count($changed) > 0) {
+            System::clearCache();
+        }
+        return $changed;
+    }
+
+    /**
+     * The blocks of the lines of a child table in the forms of its parent, as a table.
+     *
+     * @param mixed $sortColumn
+     * @return string[]
+     */
+    protected static function lineBlockAsTable(string $parentName, string $childName, $sortColumn): array
+    {
+        $parent = CustomTable::query()->where('table_name', $parentName)->first();
+        $child = CustomTable::query()->where('table_name', $childName)->first();
+        if (!isset($parent) || !isset($child)) {
+            return [];
+        }
+        $sortThere = is_string($sortColumn) && $sortColumn !== ''
+            && CustomColumn::query()->where('custom_table_id', $child->id)->where('column_name', $sortColumn)->exists();
+        $changed = [];
+        $formIds = CustomForm::query()->where('custom_table_id', $parent->id)->pluck('id')->all();
+        $blocks = CustomFormBlock::query()->whereIn('custom_form_id', $formIds)->where('form_block_target_table_id', $child->id)->get();
+        foreach ($blocks as $block) {
+            $options = is_array($block->options) ? $block->options : [];
+            if (array_key_exists('hasmany_type', $options) && !is_null($options['hasmany_type'])) {
+                continue;
+            }
+            $options['hasmany_type'] = '1';
+            if ($sortThere && is_nullorempty(array_get($options, 'sort_column'))) {
+                $options['sort_column'] = $sortColumn;
+            }
+            $block->options = $options;
+            $block->save();
+            $changed[] = "$parentName > $childName";
+        }
+        return $changed;
     }
 
     /**
@@ -750,6 +1018,33 @@ class FeaturePacks
      * A site that installed the pack before the mark existed has all its tables and dashboards:
      * the mark is written then, so they too do not come back once removed.
      */
+    /**
+     * The site has some tables of the pack but lacks tables or columns of the version of now (a
+     * pack put in by a template, or by an older version, while the feature is off): turning the
+     * feature on adds them (the install), nothing adds them by itself. For the notices of the
+     * feature management and of the page of the document layouts.
+     */
+    public static function outdated(string $key): bool
+    {
+        // only while the feature is off: turned on, the install adds what is missing
+        if (!static::exists($key) || Features::setting($key)['enabled']) {
+            return false;
+        }
+        try {
+            $json = static::config($key);
+            $tables = array_values(array_filter(array_map(fn ($t) => is_array($t) ? strval(array_get($t, 'table_name')) : '', (array) array_get($json, 'custom_tables', []))));
+            $there = CustomTable::query()->whereIn('table_name', $tables)->count();
+            if ($there === 0) {
+                // the pack was never put in: nothing old
+                return false;
+            }
+            return $there < count($tables) || count(static::missingColumns($json, true)) > 0;
+        } catch (\Throwable $e) {
+            \Log::warning('[Exment] the pack of ' . $key . ': ' . $e->getMessage());
+            return false;
+        }
+    }
+
     public static function incomplete(string $key): bool
     {
         if (static::installedAt($key) !== null) {

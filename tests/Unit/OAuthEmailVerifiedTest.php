@@ -18,7 +18,6 @@ class OAuthEmailVerifiedTest extends UnitTestBase
         $provider_user = new \stdClass();
         $provider_user->user = $raw;
         $method = new \ReflectionMethod(OAuthUser::class, 'isEmailUnverified');
-        $method->setAccessible(true);
         return $method->invoke(null, $provider_user);
     }
 

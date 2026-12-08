@@ -246,7 +246,17 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
             return $set;
         }
 
-        return $this->hasManyCache(CustomViewColumn::class, 'custom_view_id');
+        // PERF-EXPERIMENT: load only THIS view's columns (scoped, ~9 rows) instead of
+        // hydrating ALL custom_view_columns in the system (~1549 rows) via hasManyCache.
+        if (is_null($this->id)) {
+            return $this->hasManyCache(CustomViewColumn::class, 'custom_view_id');
+        }
+        // Persistent cache (request memo + file cache) for this view's columns. Invalidated by the
+        // model-save full-flush (CustomViewColumn extends ModelBase => add/remove/reorder a column
+        // fires ClearCacheTrait::clearCacheTrait => System::clearCache()).
+        return \Exceedone\Exment\Model\System::cache('cvcols_' . $this->id, function () {
+            return $this->custom_view_columns()->get();
+        });
     }
 
     /**
@@ -781,9 +791,52 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
         $view->view_type = ViewType::SYSTEM;
         $view->view_kind_type = ViewKindType::ALLDATA;
         $view->view_view_name = exmtrans('custom_view.alldata_view_name');
+        // its name in the other languages (ISS02998): a name of Exment, not one somebody wrote
+        $options = is_array($view->options) ? $view->options : [];
+        $view->options = $options + static::alldataNameLocales(strval($view->view_view_name));
         $view->saveOrFail();
 
         return $view;
+    }
+
+    /**
+     * The name of the view of all the data in each language of Exment (locale => name).
+     *
+     * @return array<string, string>
+     */
+    public static function alldataNames(): array
+    {
+        $names = [];
+        foreach (glob(exment_package_path('resources/lang/*'), GLOB_ONLYDIR) ?: [] as $dir) {
+            $locale = basename($dir);
+            $name = trans('exment::exment.custom_view.alldata_view_name', [], $locale);
+            if (is_string($name) && $name !== '' && $name !== 'exment::exment.custom_view.alldata_view_name') {
+                $names[$locale] = $name;
+            }
+        }
+        return $names;
+    }
+
+    /**
+     * The other languages of a view of all the data still named as Exment names it ($stored, in one
+     * of its languages): name_locale_<locale> => the name in that language. Nothing for a name
+     * somebody changed.
+     *
+     * @return array<string, string>
+     */
+    public static function alldataNameLocales(string $stored): array
+    {
+        $names = static::alldataNames();
+        if (!in_array(trim($stored), array_map('trim', $names), true)) {
+            return [];
+        }
+        $out = [];
+        foreach ($names as $locale => $name) {
+            if (trim($name) !== trim($stored)) {
+                $out[\Exceedone\Exment\Services\NameLocales::key($locale)] = $name;
+            }
+        }
+        return $out;
     }
 
     /**
@@ -884,6 +937,8 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
         $systemColumnFunc(false, $view_columns);
 
         $this->custom_view_columns()->saveMany($view_columns);
+        // invalidate the per-view scoped cache (see getCustomViewColumnsCacheAttribute)
+        \Exceedone\Exment\Model\System::clearRequestSession('cvcols_' . $this->id);
         return $view_columns;
     }
 
@@ -913,6 +968,8 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
         }
 
         $this->custom_view_columns()->saveMany($view_columns);
+        // invalidate the per-view scoped cache (see getCustomViewColumnsCacheAttribute)
+        \Exceedone\Exment\Model\System::clearRequestSession('cvcols_' . $this->id);
         return $view_columns;
     }
 

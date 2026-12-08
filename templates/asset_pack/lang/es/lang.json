@@ -56,6 +56,14 @@
                 {
                     "column_name": "note",
                     "column_view_name": "Nota"
+                },
+                {
+                    "column_name": "warranty_end",
+                    "column_view_name": "Fin de garantía"
+                },
+                {
+                    "column_name": "next_maintenance",
+                    "column_view_name": "Próximo mantenimiento"
                 }
             ]
         },
@@ -232,6 +240,16 @@
         {
             "suuid": "bee2b3c2eed422884924",
             "notify_view_name": "Solicitudes de activos (enviadas, aprobadas, devueltas)"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "e0c11a9deac15fcb0844",
+            "view_view_name": "Lista"
+        },
+        {
+            "suuid": "2f7591271f630d99d33b",
+            "view_view_name": "Lista"
         }
     ]
 }

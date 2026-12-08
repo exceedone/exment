@@ -13,7 +13,8 @@ use Exceedone\Exment\Model\NotifyTarget;
 
 /**
  * RelationColumn. extends column.
- * Now only support email column.
+ * An email column, or a user or organization column, of the parent record (or of the record a
+ * select table column points at).
  */
 class RelationColumn extends Column
 {
@@ -65,7 +66,17 @@ class RelationColumn extends Column
         }
 
         foreach ($pivotValue as $value) {
-            // Now only support email
+            if (!$value instanceof CustomValue) {
+                continue;
+            }
+            // a user or organization column of the parent (the person in charge of it): the users
+            // it points at, as a column of the record itself is read (stored ids, whoever saved)
+            if ($this->column instanceof CustomColumn && \Exceedone\Exment\Enums\ColumnType::isUserOrganization($this->column->column_type)) {
+                $this->getSelectTableModels($value, $this->column)->filter()->each(function ($item) use (&$result) {
+                    $result->push($item);
+                });
+                continue;
+            }
             $email = $value->getValue($this->column);
             if (!is_nullorempty($email)) {
                 $result->push(NotifyTarget::getModelAsEmail($email));

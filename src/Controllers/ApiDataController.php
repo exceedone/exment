@@ -265,7 +265,16 @@ class ApiDataController extends AdminControllerTableBase
     // @phpstan-ignore-next-line
     public function dataFind(Request $request, $tableKey, $id)
     {
-        return $this->_dataFind($request, $id);
+        $result = $this->_dataFind($request, $id);
+        // the version of the record (ISS02991): an update may send it back as If-Match
+        if (!($result instanceof Response) && \Exceedone\Exment\Services\EditConflict::enabled() && is_numeric($id)) {
+            // read again, not the model cached in the request: the version as the database has it
+            $custom_value = getModelName($this->custom_table)::query()->find($id);
+            if (isset($custom_value)) {
+                return response()->json($result)->header('ETag', \Exceedone\Exment\Services\EditConflict::etagOf($custom_value));
+            }
+        }
+        return $result;
     }
 
     /**
@@ -468,6 +477,17 @@ class ApiDataController extends AdminControllerTableBase
             $this->screenWriteFromUser($request);
         }
 
+        // optimistic locking (ISS02991): only when the caller sends If-Match; a call without it
+        // saves as before (the updated_at of the body is still checked by the validation)
+        $ifMatch = $request->header('If-Match');
+        if (is_string($ifMatch) && $ifMatch !== '' && \Exceedone\Exment\Services\EditConflict::enabled()) {
+            $fresh = getModelName($this->custom_table)::query()->find($custom_value->id) ?? $custom_value;
+            if (!\Exceedone\Exment\Services\EditConflict::matchesIfMatch($fresh, $ifMatch)) {
+                $response = abortJson(412, ['code' => ErrorCode::VALIDATION_ERROR()->getValue(), 'message' => exmtrans('custom_value.help.lock_error_if_match')]);
+                $response->headers->set('ETag', \Exceedone\Exment\Services\EditConflict::etagOf($fresh));
+                return $response;
+            }
+        }
         return $this->saveData($request, $custom_value);
     }
 

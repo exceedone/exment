@@ -16,7 +16,6 @@ class CoreHardening3Test extends UnitTestBase
     {
         $item = (new \ReflectionClass(Url::class))->newInstanceWithoutConstructor();
         $method = new \ReflectionMethod(Url::class, 'isValidUrlScheme');
-        $method->setAccessible(true);
 
         foreach (['https://exment.net/', 'http://example.com/a', '/admin/data', '#top', '', null] as $url) {
             $this->assertTrue($method->invoke($item, $url), strval($url));

@@ -476,6 +476,9 @@ class WorkflowAction extends ModelBase
 
             // Feature 1 (part B): notify the other members of the assigned organization(s)
             \Exceedone\Exment\Services\Notify\SameOrganizationWorkflowNotify::notify($this, $custom_value, $sameOrgUserIds);
+
+            // the automations started by a step of a workflow (ISS00165)
+            \Exceedone\Exment\Services\Automation\Triggers::workflowMoved($custom_value, $status_to);
         }
 
         // execute plugin

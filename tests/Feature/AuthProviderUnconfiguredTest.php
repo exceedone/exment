@@ -51,7 +51,6 @@ class AuthProviderUnconfiguredTest extends FeatureTestBase
         System::clearCache();
 
         $map = new \ReflectionMethod(RouteServiceProvider::class, 'mapExmentAnonymousWebRotes');
-        $map->setAccessible(true);
         $map->invoke(new RouteServiceProvider($this->app));
         $routes = $this->app['router']->getRoutes();
         $routes->refreshNameLookups();

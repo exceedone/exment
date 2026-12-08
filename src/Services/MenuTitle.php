@@ -30,8 +30,21 @@ class MenuTitle
     /** the key of the titles in the cache of Laravel (with the times of the source files) */
     protected const CACHE_KEY = 'exment_menu_titles:';
 
-    /** the titles of the install template, then the ones of the language files */
-    protected const SOURCES = ['template', 'lang'];
+    /** the titles of the install template, then the ones of the language files, then the menus named by a key of their own */
+    protected const SOURCES = ['template', 'lang', 'keys'];
+
+    /**
+     * The menus an installer names with a lang key of its own (not menu.system_definitions):
+     * "type|name" => key. The groups of MenuArranger are added from MenuArranger::TITLES (the
+     * titles MenuArranger gives them, e.g. menu.arrange.title_master), with the titles of the
+     * versions before as aliases. This source is read last: a title the install template or
+     * menu.system_definitions knows (most of those aliases are there too) is answered by them,
+     * as before; this one answers the rest (LINE, the safety check, a group MenuArranger renamed).
+     */
+    protected const KEYED = [
+        MenuType::CUSTOM . '|line_link' => 'line.link_menu_title',
+        MenuType::CUSTOM . '|safety_check' => 'safety.menu_title',
+    ];
 
     /** the types of the menus the language files (menu.system_definitions) name */
     protected const LANG_TYPES = [MenuType::SYSTEM, MenuType::PARENT_NODE, MenuType::TABLE, MenuType::CUSTOM];
@@ -42,7 +55,7 @@ class MenuTitle
     /**
      * The known titles, for this request.
      *
-     * @var array<string, array<string, array<string, string>>>|null "type|name" => source => locale => title
+     * @var array<string, array<string, array<int|string, string>>>|null "type|name" => source => locale => title (and "aliases" => the titles of the versions before)
      */
     protected static $known = null;
 
@@ -142,7 +155,12 @@ class MenuTitle
         $text = trim($stored);
         foreach (static::SOURCES as $source) {
             $byLocale = array_get($titles, $source, []);
-            if (!is_array($byLocale) || !in_array($text, $byLocale, true)) {
+            if (!is_array($byLocale)) {
+                continue;
+            }
+            // a menu named by a key of its own also knows the titles of the versions before
+            $aliases = $source === 'keys' ? (array) array_get($titles, 'aliases', []) : [];
+            if (!in_array($text, $byLocale, true) && !in_array($text, $aliases, true)) {
                 continue;
             }
             $title = array_get($byLocale, $locale);
@@ -190,7 +208,7 @@ class MenuTitle
     }
 
     /**
-     * @return array<string, array<string, array<string, string>>>
+     * @return array<string, array<string, array<int|string, string>>>
      */
     protected static function known(): array
     {
@@ -199,7 +217,7 @@ class MenuTitle
         }
         $key = static::CACHE_KEY . static::sourceStamp();
         try {
-            $known = \Cache::remember($key, 86400, function () {
+            $known = \Exceedone\Exment\Services\PlainCache::remember($key, 86400, function () {
                 return static::build();
             });
         } catch (\Throwable $ex) {
@@ -213,7 +231,7 @@ class MenuTitle
     /**
      * Read the titles of the install template and of the language files, in every language.
      *
-     * @return array<string, array<string, array<string, string>>>
+     * @return array<string, array<string, array<int|string, string>>>
      */
     protected static function build(): array
     {
@@ -244,7 +262,46 @@ class MenuTitle
                 }
             }
         }
+
+        // the menus named by a key of their own: the groups MenuArranger renames, LINE and the safety check
+        foreach (static::keyedTitles() as $key => $keyed) {
+            $known[$key]['keys'] = $keyed['locales'];
+            $known[$key]['aliases'] = $keyed['aliases'];
+        }
         return $known;
+    }
+
+    /**
+     * The menus named by a lang key of their own, in every language: "type|name" =>
+     * locales (locale => title) and aliases (the titles of the versions before).
+     *
+     * @return array<string, array{locales: array<string, string>, aliases: array<int, string>}>
+     */
+    protected static function keyedTitles(): array
+    {
+        $keys = [];
+        foreach (MenuArranger::TITLES as $name => [$aliases, $langKey]) {
+            $type = $name === 'home' ? MenuType::SYSTEM : MenuType::PARENT_NODE;
+            $keys[$type . '|' . $name] = [$langKey, $aliases];
+        }
+        foreach (static::KEYED as $key => $langKey) {
+            $keys[$key] = [$langKey, []];
+        }
+
+        $all = [];
+        foreach ($keys as $key => [$langKey, $aliases]) {
+            $locales = [];
+            foreach (static::locales() as $locale) {
+                $title = trans('exment::exment.' . $langKey, [], $locale);
+                if (is_string($title) && trim($title) !== '' && !str_starts_with($title, 'exment::')) {
+                    $locales[$locale] = trim($title);
+                }
+            }
+            if (count($locales) > 0) {
+                $all[$key] = ['locales' => $locales, 'aliases' => $aliases];
+            }
+        }
+        return $all;
     }
 
     /**
@@ -305,6 +362,7 @@ class MenuTitle
             $stamp[] = $file . ':' . (is_file($file) ? filemtime($file) . ':' . filesize($file) : '0');
         }
         $stamp[] = md5(strval(json_encode(static::definitions())));
+        $stamp[] = md5(strval(json_encode(static::keyedTitles())));
         return md5(implode('|', $stamp));
     }
 

@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-<img src="https://exment.net/docs/img/view_kanban/kanban_board.png" alt="Kanban view của Exment" width="800">
+<img src=".github/images/screenshots/kanban.png" alt="Kanban view của Exment" width="800">
 </p>
 
 
@@ -86,9 +86,9 @@ Và còn rất nhiều chức năng khác.
 
 ## Môi trường hoạt động
 ### Máy chủ
-- PHP 8.2.0 trở lên
+- PHP 8.3.0 trở lên (khuyến nghị 8.4)
 - MySQL 8.0 trở lên, hoặc MariaDB 10.11 trở lên
-- Laravel 12.X
+- Laravel 13.X
 
 ### Trình duyệt hỗ trợ
 - Google Chrome
@@ -97,19 +97,19 @@ Và còn rất nhiều chức năng khác.
 ## Màn hình
 
 ### Danh sách dữ liệu
-![Danh sách dữ liệu](https://exment.net/wp-content/uploads/2020/03/list_of_data.gif)  
+![Danh sách dữ liệu](.github/images/screenshots/list.png)  
   
 ### Sửa dữ liệu
-![Sửa dữ liệu](https://exment.net/wp-content/uploads/2020/03/list_edit.gif)  
+![Sửa dữ liệu](.github/images/screenshots/edit.png)  
   
 ### Tìm kiếm
-![Tìm kiếm](https://exment.net/wp-content/uploads/2020/03/search.gif)
+![Tìm kiếm](.github/images/screenshots/search.png)
 
 ### Dashboard
-![Dashboard](https://exment.net/wp-content/uploads/2020/03/dashboard.gif)
+![Dashboard](.github/images/screenshots/dashboard.png)
 
 ### Lịch
-![Lịch](https://exment.net/wp-content/uploads/2019/05/capture_7_calendarview.png)
+![Lịch](.github/images/screenshots/calendar.png)
 
 
 ## Bắt đầu nhanh (QuickStart)
@@ -118,7 +118,7 @@ Và còn rất nhiều chức năng khác.
 - Tạo project Laravel bằng composer ("exment" là tên project).
 
 ~~~
-composer create-project "laravel/laravel=12.*" exment
+composer create-project "laravel/laravel=13.*" exment
 cd exment
 ~~~
 
@@ -152,7 +152,7 @@ APP_LOCALE=en
 
 > Giao diện Exment hiện có tiếng Anh (en) và tiếng Nhật (ja).
 
-- (Khuyến nghị) Thêm trang lỗi. Laravel 12 không có `app/Exceptions/Handler.php`; xử lý ngoại lệ được cài đặt trong `bootstrap/app.php`. Sửa khối `withExceptions` như sau.
+- (Khuyến nghị) Thêm trang lỗi. Laravel 13 không có `app/Exceptions/Handler.php`; xử lý ngoại lệ được cài đặt trong `bootstrap/app.php`. Sửa khối `withExceptions` như sau.
 
 ~~~ php
 use Illuminate\Foundation\Configuration\Exceptions;

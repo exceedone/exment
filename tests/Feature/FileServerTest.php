@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\FilePermission;
 use Exceedone\Exment\Model\FileWorkspace;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\FileServer\Access;
 use Exceedone\Exment\Services\FileServer\FileServerException;
 use Exceedone\Exment\Services\FileServer\Level;
@@ -16,6 +17,7 @@ use Exceedone\Exment\Services\FileServer\Library;
 use Exceedone\Exment\Services\FileServer\Preview;
 use Exceedone\Exment\Services\FileServer\TextFiles;
 use Exceedone\Exment\Services\FileServer\Uploader;
+use Exceedone\Exment\Services\VersionThinning;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Tests\TestTrait;
@@ -331,6 +333,14 @@ class FileServerTest extends FeatureTestBase
 
     public function testVersionsRestoreAndTheLimit(): void
     {
+        // the limit of the workspace (3) is for a site without the thinning of the versions; with it
+        // on, the maximum of its policy applies instead. Off here, whatever the database of the
+        // machine has (the transaction of the test puts it back)
+        Features::save([VersionThinning::FEATURE => ['enabled' => false, 'role_groups' => null]]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+        $this->assertFalse(VersionThinning::enabled());
         $lib = $this->admin();
         $ws = $this->workspace(); // keeps 3 versions
         $file = $lib->storeFile($ws, null, 'doc.txt', $this->local('one'));

@@ -522,7 +522,6 @@ class ChildRowOrderTest extends UnitTestBase
     private function setValue($field, array $rows): void
     {
         $property = new \ReflectionProperty($field, 'value');
-        $property->setAccessible(true);
         $property->setValue($field, $rows);
     }
 
@@ -533,7 +532,6 @@ class ChildRowOrderTest extends UnitTestBase
     private function sortValue($field): void
     {
         $method = new \ReflectionMethod($field, 'sortValueByRowUpDown');
-        $method->setAccessible(true);
         $method->invoke($field);
     }
 
@@ -544,7 +542,6 @@ class ChildRowOrderTest extends UnitTestBase
     private function namesOf($field): array
     {
         $property = new \ReflectionProperty($field, 'value');
-        $property->setAccessible(true);
         $rows = $property->getValue($field);
         $this->assertIsArray($rows);
 
@@ -563,7 +560,6 @@ class ChildRowOrderTest extends UnitTestBase
     {
         $flags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE;
         $method = new \ReflectionMethod($field, 'rowMoveScript');
-        $method->setAccessible(true);
         return strval($method->invoke($field, $flags));
     }
 

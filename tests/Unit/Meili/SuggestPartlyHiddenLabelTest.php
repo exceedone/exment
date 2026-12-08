@@ -33,7 +33,6 @@ class SuggestPartlyHiddenLabelTest extends TestCase
     {
         $suggester = (new \ReflectionClass(HeaderSuggester::class))->newInstanceWithoutConstructor();
         $method = new \ReflectionMethod(HeaderSuggester::class, 'permittedSnippet');
-        $method->setAccessible(true);
 
         return $method->invoke($suggester, $hit, $table, $model, $label);
     }

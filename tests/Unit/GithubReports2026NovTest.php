@@ -26,6 +26,33 @@ class GithubReports2026NovTest extends UnitTestBase
     use DatabaseTransactions;
     use CustomTableTrait;
 
+    /**
+     * The tables this test makes. A table is made with DDL, which ends the transaction of the test:
+     * its row stays after the test. Removed before (a run before left it) and after, so the test
+     * runs again on the same database (the tables are found by name).
+     */
+    private const MADE_TABLES = ['gh2160_owned'];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->removeMadeTables();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->removeMadeTables();
+        parent::tearDown();
+    }
+
+    private function removeMadeTables(): void
+    {
+        foreach (\Exceedone\Exment\Model\CustomTable::query()->whereIn('table_name', self::MADE_TABLES)->get() as $table) {
+            $table->delete();
+        }
+        \Exceedone\Exment\Model\System::clearCache();
+    }
+
     private function read(string $relative): string
     {
         $content = file_get_contents(dirname(__DIR__, 2) . '/' . $relative);
@@ -125,7 +152,6 @@ class GithubReports2026NovTest extends UnitTestBase
     {
         $grid = (new \ReflectionClass(KanbanGrid::class))->newInstanceWithoutConstructor();
         $method = new \ReflectionMethod(KanbanGrid::class, 'buildCardLabels');
-        $method->setAccessible(true);
 
         $labels = $method->invoke($grid, null, null, ['a' => 'A', 'b' => 'B'], collect(['a', 'b']));
         $this->assertSame([['key' => 'a', 'label' => 'A'], ['key' => 'b', 'label' => 'B']], $labels);

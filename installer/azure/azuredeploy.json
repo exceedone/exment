@@ -1,0 +1,577 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.49.2.45890",
+      "templateHash": "17170619957100577971"
+    }
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "The region of the resources."
+      }
+    },
+    "namePrefix": {
+      "type": "string",
+      "defaultValue": "exment",
+      "minLength": 1,
+      "maxLength": 20,
+      "metadata": {
+        "description": "The prefix of the names of the resources."
+      }
+    },
+    "vmSize": {
+      "type": "string",
+      "defaultValue": "Standard_B2s",
+      "metadata": {
+        "description": "The size of the VM (2 GB of memory or more)."
+      }
+    },
+    "osDiskSizeGB": {
+      "type": "int",
+      "defaultValue": 30,
+      "minValue": 30,
+      "maxValue": 1024,
+      "metadata": {
+        "description": "The size of the OS disk, in GB."
+      }
+    },
+    "osDiskType": {
+      "type": "string",
+      "defaultValue": "StandardSSD_LRS",
+      "allowedValues": [
+        "StandardSSD_LRS",
+        "Premium_LRS",
+        "Standard_LRS"
+      ],
+      "metadata": {
+        "description": "The type of the OS disk."
+      }
+    },
+    "adminUsername": {
+      "type": "string",
+      "defaultValue": "azureuser",
+      "metadata": {
+        "description": "The user name for SSH."
+      }
+    },
+    "sshPublicKey": {
+      "type": "string",
+      "metadata": {
+        "description": "The SSH public key of adminUsername (such as \"ssh-ed25519 AAAA...\"). Password login is turned off."
+      }
+    },
+    "adminCidr": {
+      "type": "string",
+      "metadata": {
+        "description": "The IPv4 range allowed to connect to port 22 (SSH), such as 203.0.113.10/32 (your own address). Ports 80 and 443 are open to everyone."
+      }
+    },
+    "language": {
+      "type": "string",
+      "defaultValue": "en",
+      "allowedValues": [
+        "en",
+        "ja"
+      ],
+      "metadata": {
+        "description": "The language of the installer messages and of the Exment release."
+      }
+    },
+    "domainName": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. The domain of the site (such as exment.example.com), for HTTPS with Let's Encrypt. Point its A record to the publicIpAddress output; the VM waits up to 60 minutes for it."
+      }
+    },
+    "email": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "The e-mail address for Let's Encrypt. Needed with domainName or useAzureDnsName."
+      }
+    },
+    "useAzureDnsName": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "true: HTTPS on the Azure DNS name of the public IP (<dnsLabelPrefix>.<region>.cloudapp.azure.com), when domainName is empty. Needs email."
+      }
+    },
+    "dnsLabelPrefix": {
+      "type": "string",
+      "defaultValue": "[toLower(format('{0}-{1}', parameters('namePrefix'), uniqueString(resourceGroup().id)))]",
+      "metadata": {
+        "description": "The DNS label of the public IP (unique in the region)."
+      }
+    },
+    "databaseType": {
+      "type": "string",
+      "defaultValue": "mariadb",
+      "allowedValues": [
+        "mariadb",
+        "mysql",
+        "azure-mysql"
+      ],
+      "metadata": {
+        "description": "mariadb / mysql: installed on the VM (the lowest cost). azure-mysql: Azure Database for MySQL Flexible Server, private access only, automated backups; its admin password is generated and kept in Key Vault."
+      }
+    },
+    "mysqlSkuName": {
+      "type": "string",
+      "defaultValue": "Standard_B1ms",
+      "metadata": {
+        "description": "The compute size of the MySQL Flexible Server (with azure-mysql)."
+      }
+    },
+    "mysqlSkuTier": {
+      "type": "string",
+      "defaultValue": "Burstable",
+      "allowedValues": [
+        "Burstable",
+        "GeneralPurpose",
+        "MemoryOptimized"
+      ],
+      "metadata": {
+        "description": "The tier of mysqlSkuName."
+      }
+    },
+    "mysqlVersion": {
+      "type": "string",
+      "defaultValue": "8.0.21",
+      "allowedValues": [
+        "8.0.21"
+      ],
+      "metadata": {
+        "description": "The MySQL version (with azure-mysql)."
+      }
+    },
+    "mysqlStorageGB": {
+      "type": "int",
+      "defaultValue": 20,
+      "minValue": 20,
+      "metadata": {
+        "description": "The storage of the MySQL Flexible Server, in GB."
+      }
+    },
+    "mysqlAdminLogin": {
+      "type": "string",
+      "defaultValue": "exmentadmin",
+      "metadata": {
+        "description": "The admin user of the MySQL Flexible Server. Exment gets a user of its own."
+      }
+    },
+    "mysqlAdminPassword": {
+      "type": "securestring",
+      "defaultValue": "[format('Ex-{0}', newGuid())]",
+      "metadata": {
+        "description": "Leave the default: a new password is generated at each deployment and kept in Key Vault only."
+      }
+    },
+    "installerUrl": {
+      "type": "string",
+      "defaultValue": "https://exment.net/downloads/install.sh",
+      "metadata": {
+        "description": "The URL of the Exment installer for Linux servers (install.sh)."
+      }
+    },
+    "installerSha256Url": {
+      "type": "string",
+      "defaultValue": "https://exment.net/downloads/install.sh.sha256",
+      "metadata": {
+        "description": "The URL of the sha256 of install.sh (used when installerSha256 is empty)."
+      }
+    },
+    "installerSha256": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. The sha256 of install.sh, to pin the version you checked. When empty, it is read from installerSha256Url. The VM stops when the download does not match."
+      }
+    }
+  },
+  "variables": {
+    "$fxv#0": "# The rest of the custom data of the VM: main.bicep puts \"#!/bin/bash\" and the settings\n# (INSTALLER_URL, DOMAIN, DB_MODE, ...) before it. It sets up Exment with the Exment installer\n# for Linux servers. The log is /var/log/exment-bootstrap.log; when it stopped, fix the cause and\n# run it again as root: sudo bash /root/exment-bootstrap.sh\n# shellcheck shell=bash\nset -euo pipefail\numask 022\n\nAPP_DIR=/var/www/exment\nWORK=/root/exment-installer\nDB_FILE=/root/exment-db.txt\nLOG=/var/log/exment-bootstrap.log\nCA_BUNDLE=/etc/ssl/certs/ca-certificates.crt\n\nif [ \"$0\" != /root/exment-bootstrap.sh ]; then\n    install -m 700 \"$0\" /root/exment-bootstrap.sh\nfi\ntouch \"$LOG\"\nchmod 600 \"$LOG\"\nexec > >(tee -a \"$LOG\") 2>&1\n\nlog() { printf '[exment] %s\\n' \"$*\"; }\nfail() { log \"ERROR: $*\"; log 'Fix it, then run again: sudo bash /root/exment-bootstrap.sh'; exit 1; }\n\n# the same as env_set of install.sh: one line KEY=value, the owner and the mode kept\nenv_set() {\n    local file=$1 key=$2 value=$3 tmp\n    tmp=$(mktemp)\n    grep -v \"^$key=\" \"$file\" > \"$tmp\" || true\n    printf '%s=%s\\n' \"$key\" \"$value\" >> \"$tmp\"\n    cat \"$tmp\" > \"$file\"\n    rm -f \"$tmp\"\n}\n\nwait_apt() {\n    local i\n    for i in $(seq 1 120); do\n        if ! fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1; then\n            return 0\n        fi\n        sleep 5\n    done\n    fail 'apt is still busy after 10 minutes.'\n}\n\nif [ -e \"$APP_DIR/artisan\" ]; then\n    log \"Exment is already in $APP_DIR: nothing to do.\"\n    exit 0\nfi\ninstall -d -m 700 \"$WORK\"\n\n# 1. the installer, checked against its sha256\nfor i in $(seq 1 60); do\n    if curl -fsS -o /dev/null --max-time 15 \"$INSTALLER_URL\"; then break; fi\n    if [ \"$i\" = 60 ]; then fail \"cannot reach $INSTALLER_URL\"; fi\n    sleep 10\ndone\ncurl -fsSL --proto '=https' --tlsv1.2 --retry 5 -o \"$WORK/install.sh\" \"$INSTALLER_URL\"\nif [ -z \"$INSTALLER_SHA256\" ]; then\n    curl -fsSL --proto '=https' --tlsv1.2 --retry 5 -o \"$WORK/install.sh.sha256\" \"$INSTALLER_SHA256_URL\"\n    INSTALLER_SHA256=$(awk 'NR == 1 { print tolower($1) }' \"$WORK/install.sh.sha256\")\nfi\nINSTALLER_SHA256=$(printf '%s' \"$INSTALLER_SHA256\" | tr 'A-F' 'a-f')\nif ! printf '%s' \"$INSTALLER_SHA256\" | grep -Eqx '[0-9a-f]{64}'; then\n    fail 'no valid sha256 for install.sh.'\nfi\nactual=$(sha256sum \"$WORK/install.sh\" | awk '{ print $1 }')\nif [ \"$actual\" != \"$INSTALLER_SHA256\" ]; then\n    fail \"install.sh does not match its sha256 (expected $INSTALLER_SHA256, got $actual).\"\nfi\ninstall -m 700 \"$WORK/install.sh\" /root/install.sh\nlog \"install.sh: sha256 OK ($actual)\"\n\n# 2. with a domain: wait until it points to this VM (Let's Encrypt checks it)\nif [ -n \"$DOMAIN\" ]; then\n    for i in $(seq 1 120); do\n        ips=$(getent ahostsv4 \"$DOMAIN\" | awk '{ print $1 }' | sort -u | tr '\\n' ' ' || true)\n        case \" $ips \" in *\" $ADDRESS \"*) break ;; esac\n        if [ \"$i\" = 120 ]; then fail \"$DOMAIN does not point to $ADDRESS after 60 minutes.\"; fi\n        log \"waiting until $DOMAIN points to $ADDRESS (an A record in its DNS)\"\n        sleep 30\n    done\nfi\n\n# 3. with Azure Database for MySQL: a user of its own for Exment, made with the admin password\n#    (read from Key Vault with the managed identity of the VM, never written to disk or printed)\nif [ \"$DB_MODE\" = external ]; then\n    wait_apt\n    apt-get -o DPkg::Lock::Timeout=600 update -q\n    DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -q --no-install-recommends mysql-client ca-certificates curl python3\n    if [ -f \"$DB_FILE\" ]; then\n        DB_PASS=$(sed -n 's/^DB_PASSWORD=//p' \"$DB_FILE\")\n    else\n        DB_PASS=$(openssl rand -base64 36 | tr -dc 'A-Za-z0-9')\n    fi\n    admin_cnf=$(mktemp)\n    trap 'rm -f \"$admin_cnf\"' EXIT\n    # the role on the secret can take some minutes to apply: retried for 15 minutes\n    python3 - \"$KEY_VAULT_RESOURCE\" \"$KEY_VAULT_SECRET_URL\" \"$DB_HOST\" \"$DB_ADMIN_USER\" > \"$admin_cnf\" <<'PY'\nimport json, sys, time, urllib.parse, urllib.request\nresource, secret_url, host, user = sys.argv[1:5]\ntoken_url = 'http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=' + urllib.parse.quote(resource, safe='')\nerror = None\nfor _ in range(90):\n    try:\n        with urllib.request.urlopen(urllib.request.Request(token_url, headers={'Metadata': 'true'}), timeout=10) as r:\n            token = json.load(r)['access_token']\n        with urllib.request.urlopen(urllib.request.Request(secret_url + '?api-version=7.4', headers={'Authorization': 'Bearer ' + token}), timeout=10) as r:\n            password = json.load(r)['value']\n        break\n    except Exception as e:  # not yet allowed, or the network is not ready\n        error = e\n        time.sleep(10)\nelse:\n    sys.exit('cannot read the admin password of MySQL from Key Vault: %s' % error)\ndef quote(v):\n    return '\"' + v.replace('\\\\', '\\\\\\\\').replace('\"', '\\\\\"') + '\"'\nprint('[client]')\nprint('host=' + host)\nprint('user=' + quote(user))\nprint('password=' + quote(password))\nPY\n    for i in $(seq 1 30); do\n        if mysql --defaults-extra-file=\"$admin_cnf\" --ssl-mode=VERIFY_IDENTITY --ssl-ca=\"$CA_BUNDLE\" -e 'SELECT 1' >/dev/null; then break; fi\n        if [ \"$i\" = 30 ]; then fail \"cannot connect to MySQL on $DB_HOST\"; fi\n        sleep 10\n    done\n    mysql --defaults-extra-file=\"$admin_cnf\" --ssl-mode=VERIFY_IDENTITY --ssl-ca=\"$CA_BUNDLE\" <<SQL\nCREATE DATABASE IF NOT EXISTS exment CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\nCREATE USER IF NOT EXISTS 'exment'@'%' IDENTIFIED BY '$DB_PASS';\nALTER USER 'exment'@'%' IDENTIFIED BY '$DB_PASS';\nGRANT ALL PRIVILEGES ON exment.* TO 'exment'@'%';\nSQL\n    rm -f \"$admin_cnf\"\n    (\n        umask 077\n        {\n            printf '# Exment: the database user made for Exment on Azure Database for MySQL. Only root can read this file.\\n'\n            printf '# The web installer of Exment asks for these; afterwards they are in %s/.env.\\n' \"$APP_DIR\"\n            printf 'DB_CONNECTION=mysql\\nDB_HOST=%s\\nDB_PORT=3306\\nDB_DATABASE=exment\\nDB_USERNAME=exment\\nDB_PASSWORD=%s\\n' \"$DB_HOST\" \"$DB_PASS\"\n        } > \"$DB_FILE.tmp\"\n    )\n    mv \"$DB_FILE.tmp\" \"$DB_FILE\"\n    DB_PASS=''\n    log \"database user exment on $DB_HOST: OK (password in $DB_FILE, root only)\"\nfi\n\n# 4. the installer, without questions\nset -- --non-interactive --lang \"$LANGUAGE\"\nif [ -n \"$DOMAIN\" ]; then\n    set -- \"$@\" --domain \"$DOMAIN\" --email \"$EMAIL\"\nelse\n    set -- \"$@\" --address \"$ADDRESS\"\nfi\nif [ \"$DB_MODE\" = external ]; then\n    set -- \"$@\" --db external --db-host \"$DB_HOST\" --db-port 3306 --db-name exment --db-user exment\nelse\n    set -- \"$@\" --db \"$DB_MODE\"\nfi\nwait_apt\nbash /root/install.sh \"$@\"\n\n# 5. a setting the installer does not know: TLS to the managed database (it requires it)\nif [ \"$DB_MODE\" = external ]; then\n    env_set \"$APP_DIR/.env\" MYSQL_ATTR_SSL_CA \"$CA_BUNDLE\"\nfi\nlog 'Done. Open the URL above, then run: sudo bash /root/install.sh --lock'\n",
+    "useMysql": "[equals(parameters('databaseType'), 'azure-mysql')]",
+    "suffix": "[uniqueString(resourceGroup().id, parameters('namePrefix'))]",
+    "vmSubnetName": "vm",
+    "mysqlSubnetName": "mysql",
+    "keyVaultSecretName": "mysql-admin-password",
+    "keyVaultSecretsUserRole": "4633458b-17de-408a-b874-0445c86b69e6",
+    "q": "'",
+    "qq": "'\"'\"'"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Network/networkSecurityGroups",
+      "apiVersion": "2023-11-01",
+      "name": "[format('{0}-nsg', parameters('namePrefix'))]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "securityRules": [
+          {
+            "name": "http",
+            "properties": {
+              "priority": 100,
+              "direction": "Inbound",
+              "access": "Allow",
+              "protocol": "Tcp",
+              "sourceAddressPrefix": "*",
+              "sourcePortRange": "*",
+              "destinationAddressPrefix": "*",
+              "destinationPortRange": "80"
+            }
+          },
+          {
+            "name": "https",
+            "properties": {
+              "priority": 110,
+              "direction": "Inbound",
+              "access": "Allow",
+              "protocol": "Tcp",
+              "sourceAddressPrefix": "*",
+              "sourcePortRange": "*",
+              "destinationAddressPrefix": "*",
+              "destinationPortRange": "443"
+            }
+          },
+          {
+            "name": "ssh-from-admin",
+            "properties": {
+              "priority": 120,
+              "direction": "Inbound",
+              "access": "Allow",
+              "protocol": "Tcp",
+              "sourceAddressPrefix": "[parameters('adminCidr')]",
+              "sourcePortRange": "*",
+              "destinationAddressPrefix": "*",
+              "destinationPortRange": "22"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks",
+      "apiVersion": "2023-11-01",
+      "name": "[format('{0}-vnet', parameters('namePrefix'))]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "addressSpace": {
+          "addressPrefixes": [
+            "10.20.0.0/16"
+          ]
+        },
+        "subnets": "[concat(createArray(createObject('name', variables('vmSubnetName'), 'properties', createObject('addressPrefix', '10.20.0.0/24', 'networkSecurityGroup', createObject('id', resourceId('Microsoft.Network/networkSecurityGroups', format('{0}-nsg', parameters('namePrefix'))))))), if(variables('useMysql'), createArray(createObject('name', variables('mysqlSubnetName'), 'properties', createObject('addressPrefix', '10.20.1.0/24', 'delegations', createArray(createObject('name', 'mysql-flexible-server', 'properties', createObject('serviceName', 'Microsoft.DBforMySQL/flexibleServers')))))), createArray()))]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/networkSecurityGroups', format('{0}-nsg', parameters('namePrefix')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Network/publicIPAddresses",
+      "apiVersion": "2023-11-01",
+      "name": "[format('{0}-ip', parameters('namePrefix'))]",
+      "location": "[parameters('location')]",
+      "sku": {
+        "name": "Standard"
+      },
+      "properties": {
+        "publicIPAllocationMethod": "Static",
+        "dnsSettings": {
+          "domainNameLabel": "[parameters('dnsLabelPrefix')]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Network/networkInterfaces",
+      "apiVersion": "2023-11-01",
+      "name": "[format('{0}-nic', parameters('namePrefix'))]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "ipConfigurations": [
+          {
+            "name": "ipconfig1",
+            "properties": {
+              "privateIPAllocationMethod": "Dynamic",
+              "subnet": {
+                "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets', format('{0}-vnet', parameters('namePrefix')), variables('vmSubnetName'))]"
+              },
+              "publicIPAddress": {
+                "id": "[resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix')))]"
+              }
+            }
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix')))]",
+        "[resourceId('Microsoft.Network/virtualNetworks', format('{0}-vnet', parameters('namePrefix')))]"
+      ]
+    },
+    {
+      "condition": "[variables('useMysql')]",
+      "type": "Microsoft.Network/privateDnsZones",
+      "apiVersion": "2020-06-01",
+      "name": "[format('{0}-{1}.private.mysql.database.azure.com', parameters('namePrefix'), variables('suffix'))]",
+      "location": "global"
+    },
+    {
+      "condition": "[variables('useMysql')]",
+      "type": "Microsoft.Network/privateDnsZones/virtualNetworkLinks",
+      "apiVersion": "2020-06-01",
+      "name": "[format('{0}/{1}', format('{0}-{1}.private.mysql.database.azure.com', parameters('namePrefix'), variables('suffix')), format('{0}-vnet', parameters('namePrefix')))]",
+      "location": "global",
+      "properties": {
+        "registrationEnabled": false,
+        "virtualNetwork": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworks', format('{0}-vnet', parameters('namePrefix')))]"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/privateDnsZones', format('{0}-{1}.private.mysql.database.azure.com', parameters('namePrefix'), variables('suffix')))]",
+        "[resourceId('Microsoft.Network/virtualNetworks', format('{0}-vnet', parameters('namePrefix')))]"
+      ]
+    },
+    {
+      "condition": "[variables('useMysql')]",
+      "type": "Microsoft.DBforMySQL/flexibleServers",
+      "apiVersion": "2023-12-30",
+      "name": "[format('{0}-mysql-{1}', parameters('namePrefix'), variables('suffix'))]",
+      "location": "[parameters('location')]",
+      "sku": {
+        "name": "[parameters('mysqlSkuName')]",
+        "tier": "[parameters('mysqlSkuTier')]"
+      },
+      "properties": {
+        "version": "[parameters('mysqlVersion')]",
+        "administratorLogin": "[parameters('mysqlAdminLogin')]",
+        "administratorLoginPassword": "[parameters('mysqlAdminPassword')]",
+        "storage": {
+          "storageSizeGB": "[parameters('mysqlStorageGB')]",
+          "autoGrow": "Enabled"
+        },
+        "backup": {
+          "backupRetentionDays": 7,
+          "geoRedundantBackup": "Disabled"
+        },
+        "highAvailability": {
+          "mode": "Disabled"
+        },
+        "network": {
+          "delegatedSubnetResourceId": "[resourceId('Microsoft.Network/virtualNetworks/subnets', format('{0}-vnet', parameters('namePrefix')), variables('mysqlSubnetName'))]",
+          "privateDnsZoneResourceId": "[resourceId('Microsoft.Network/privateDnsZones', format('{0}-{1}.private.mysql.database.azure.com', parameters('namePrefix'), variables('suffix')))]"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/privateDnsZones/virtualNetworkLinks', format('{0}-{1}.private.mysql.database.azure.com', parameters('namePrefix'), variables('suffix')), format('{0}-vnet', parameters('namePrefix')))]",
+        "[resourceId('Microsoft.Network/privateDnsZones', format('{0}-{1}.private.mysql.database.azure.com', parameters('namePrefix'), variables('suffix')))]",
+        "[resourceId('Microsoft.Network/virtualNetworks', format('{0}-vnet', parameters('namePrefix')))]"
+      ]
+    },
+    {
+      "condition": "[variables('useMysql')]",
+      "type": "Microsoft.DBforMySQL/flexibleServers/databases",
+      "apiVersion": "2023-12-30",
+      "name": "[format('{0}/{1}', format('{0}-mysql-{1}', parameters('namePrefix'), variables('suffix')), 'exment')]",
+      "properties": {
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_unicode_ci"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.DBforMySQL/flexibleServers', format('{0}-mysql-{1}', parameters('namePrefix'), variables('suffix')))]"
+      ]
+    },
+    {
+      "condition": "[variables('useMysql')]",
+      "type": "Microsoft.KeyVault/vaults",
+      "apiVersion": "2023-07-01",
+      "name": "[format('kv{0}', variables('suffix'))]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "tenantId": "[subscription().tenantId]",
+        "sku": {
+          "family": "A",
+          "name": "standard"
+        },
+        "enableRbacAuthorization": true,
+        "enableSoftDelete": true,
+        "softDeleteRetentionInDays": 7
+      }
+    },
+    {
+      "condition": "[variables('useMysql')]",
+      "type": "Microsoft.KeyVault/vaults/secrets",
+      "apiVersion": "2023-07-01",
+      "name": "[format('{0}/{1}', format('kv{0}', variables('suffix')), variables('keyVaultSecretName'))]",
+      "properties": {
+        "value": "[parameters('mysqlAdminPassword')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', format('kv{0}', variables('suffix')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Compute/virtualMachines",
+      "apiVersion": "2024-03-01",
+      "name": "[format('{0}-vm', parameters('namePrefix'))]",
+      "location": "[parameters('location')]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {
+        "hardwareProfile": {
+          "vmSize": "[parameters('vmSize')]"
+        },
+        "securityProfile": {
+          "securityType": "TrustedLaunch",
+          "uefiSettings": {
+            "secureBootEnabled": true,
+            "vTpmEnabled": true
+          }
+        },
+        "storageProfile": {
+          "imageReference": {
+            "publisher": "Canonical",
+            "offer": "ubuntu-24_04-lts",
+            "sku": "server",
+            "version": "latest"
+          },
+          "osDisk": {
+            "createOption": "FromImage",
+            "diskSizeGB": "[parameters('osDiskSizeGB')]",
+            "managedDisk": {
+              "storageAccountType": "[parameters('osDiskType')]"
+            },
+            "deleteOption": "Delete"
+          }
+        },
+        "osProfile": {
+          "computerName": "[take(format('{0}-vm', parameters('namePrefix')), 15)]",
+          "adminUsername": "[parameters('adminUsername')]",
+          "customData": "[base64(format('{0}{1}', join(createArray('#!/bin/bash', '# Exment on an Azure VM, from the template of Exment (installer/azure/main.bicep).', format('INSTALLER_URL={0}{1}{2}', variables('q'), replace(parameters('installerUrl'), variables('q'), variables('qq')), variables('q')), format('INSTALLER_SHA256_URL={0}{1}{2}', variables('q'), replace(parameters('installerSha256Url'), variables('q'), variables('qq')), variables('q')), format('INSTALLER_SHA256={0}{1}{2}', variables('q'), replace(parameters('installerSha256'), variables('q'), variables('qq')), variables('q')), format('LANGUAGE={0}{1}{2}', variables('q'), parameters('language'), variables('q')), format('DOMAIN={0}{1}{2}', variables('q'), replace(if(not(empty(parameters('domainName'))), parameters('domainName'), if(parameters('useAzureDnsName'), reference(resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix'))), '2023-11-01').dnsSettings.fqdn, '')), variables('q'), variables('qq')), variables('q')), format('EMAIL={0}{1}{2}', variables('q'), replace(parameters('email'), variables('q'), variables('qq')), variables('q')), format('ADDRESS={0}{1}{2}', variables('q'), reference(resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix'))), '2023-11-01').ipAddress, variables('q')), format('DB_MODE={0}{1}{2}', variables('q'), if(variables('useMysql'), 'external', parameters('databaseType')), variables('q')), format('DB_HOST={0}{1}{2}', variables('q'), if(variables('useMysql'), reference(resourceId('Microsoft.DBforMySQL/flexibleServers', format('{0}-mysql-{1}', parameters('namePrefix'), variables('suffix'))), '2023-12-30').fullyQualifiedDomainName, ''), variables('q')), format('DB_ADMIN_USER={0}{1}{2}', variables('q'), replace(parameters('mysqlAdminLogin'), variables('q'), variables('qq')), variables('q')), format('KEY_VAULT_SECRET_URL={0}{1}{2}', variables('q'), if(variables('useMysql'), format('{0}secrets/{1}', reference(resourceId('Microsoft.KeyVault/vaults', format('kv{0}', variables('suffix'))), '2023-07-01').vaultUri, variables('keyVaultSecretName')), ''), variables('q')), format('KEY_VAULT_RESOURCE={0}https://{1}{2}', variables('q'), skip(environment().suffixes.keyvaultDns, 1), variables('q')), ''), '\n'), variables('$fxv#0')))]",
+          "linuxConfiguration": {
+            "disablePasswordAuthentication": true,
+            "ssh": {
+              "publicKeys": [
+                {
+                  "path": "[format('/home/{0}/.ssh/authorized_keys', parameters('adminUsername'))]",
+                  "keyData": "[parameters('sshPublicKey')]"
+                }
+              ]
+            }
+          }
+        },
+        "networkProfile": {
+          "networkInterfaces": [
+            {
+              "id": "[resourceId('Microsoft.Network/networkInterfaces', format('{0}-nic', parameters('namePrefix')))]"
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', format('kv{0}', variables('suffix')))]",
+        "[resourceId('Microsoft.KeyVault/vaults/secrets', format('kv{0}', variables('suffix')), variables('keyVaultSecretName'))]",
+        "[resourceId('Microsoft.DBforMySQL/flexibleServers', format('{0}-mysql-{1}', parameters('namePrefix'), variables('suffix')))]",
+        "[resourceId('Microsoft.DBforMySQL/flexibleServers/databases', format('{0}-mysql-{1}', parameters('namePrefix'), variables('suffix')), 'exment')]",
+        "[resourceId('Microsoft.Network/networkInterfaces', format('{0}-nic', parameters('namePrefix')))]",
+        "[resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix')))]"
+      ]
+    },
+    {
+      "condition": "[variables('useMysql')]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.KeyVault/vaults/secrets', format('kv{0}', variables('suffix')), variables('keyVaultSecretName'))]",
+      "name": "[guid(resourceId('Microsoft.KeyVault/vaults/secrets', format('kv{0}', variables('suffix')), variables('keyVaultSecretName')), resourceId('Microsoft.Compute/virtualMachines', format('{0}-vm', parameters('namePrefix'))), variables('keyVaultSecretsUserRole'))]",
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsUserRole'))]",
+        "principalId": "[reference(resourceId('Microsoft.Compute/virtualMachines', format('{0}-vm', parameters('namePrefix'))), '2024-03-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults/secrets', format('kv{0}', variables('suffix')), variables('keyVaultSecretName'))]",
+        "[resourceId('Microsoft.Compute/virtualMachines', format('{0}-vm', parameters('namePrefix')))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "siteUrl": {
+      "type": "string",
+      "metadata": {
+        "description": "The URL of Exment."
+      },
+      "value": "[format('{0}/', if(not(empty(if(not(empty(parameters('domainName'))), parameters('domainName'), if(parameters('useAzureDnsName'), reference(resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix'))), '2023-11-01').dnsSettings.fqdn, '')))), format('https://{0}', if(not(empty(parameters('domainName'))), parameters('domainName'), if(parameters('useAzureDnsName'), reference(resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix'))), '2023-11-01').dnsSettings.fqdn, ''))), format('http://{0}', reference(resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix'))), '2023-11-01').ipAddress)))]"
+    },
+    "installUrl": {
+      "type": "string",
+      "metadata": {
+        "description": "Open it when the setup on the VM is done (about 10 minutes; see progressCommand) and follow the web installer of Exment."
+      },
+      "value": "[format('{0}/admin/install', if(not(empty(if(not(empty(parameters('domainName'))), parameters('domainName'), if(parameters('useAzureDnsName'), reference(resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix'))), '2023-11-01').dnsSettings.fqdn, '')))), format('https://{0}', if(not(empty(parameters('domainName'))), parameters('domainName'), if(parameters('useAzureDnsName'), reference(resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix'))), '2023-11-01').dnsSettings.fqdn, ''))), format('http://{0}', reference(resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix'))), '2023-11-01').ipAddress)))]"
+    },
+    "publicIpAddress": {
+      "type": "string",
+      "metadata": {
+        "description": "The public IP address of the VM (the A record of domainName points here)."
+      },
+      "value": "[reference(resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix'))), '2023-11-01').ipAddress]"
+    },
+    "azureDnsName": {
+      "type": "string",
+      "metadata": {
+        "description": "The Azure DNS name of the public IP."
+      },
+      "value": "[reference(resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix'))), '2023-11-01').dnsSettings.fqdn]"
+    },
+    "sshCommand": {
+      "type": "string",
+      "metadata": {
+        "description": "Connect to the VM."
+      },
+      "value": "[format('ssh {0}@{1}', parameters('adminUsername'), reference(resourceId('Microsoft.Network/publicIPAddresses', format('{0}-ip', parameters('namePrefix'))), '2023-11-01').ipAddress)]"
+    },
+    "progressCommand": {
+      "type": "string",
+      "metadata": {
+        "description": "On the VM, follow the setup."
+      },
+      "value": "sudo tail -f /var/log/exment-bootstrap.log"
+    },
+    "setupTokenCommand": {
+      "type": "string",
+      "metadata": {
+        "description": "On the VM, show the setup token that the first page of the web installer asks for."
+      },
+      "value": "sudo cat /root/exment-setup-token.txt"
+    },
+    "databaseSettingsCommand": {
+      "type": "string",
+      "metadata": {
+        "description": "On the VM, show the database settings that the web installer asks for (root only)."
+      },
+      "value": "sudo cat /root/exment-db.txt"
+    },
+    "lockCommand": {
+      "type": "string",
+      "metadata": {
+        "description": "On the VM, after the web installer, close the setup."
+      },
+      "value": "sudo bash /root/install.sh --lock"
+    },
+    "mysqlHost": {
+      "type": "string",
+      "metadata": {
+        "description": "The host of the MySQL Flexible Server (reachable from the virtual network only)."
+      },
+      "value": "[if(variables('useMysql'), reference(resourceId('Microsoft.DBforMySQL/flexibleServers', format('{0}-mysql-{1}', parameters('namePrefix'), variables('suffix'))), '2023-12-30').fullyQualifiedDomainName, '')]"
+    }
+  }
+}

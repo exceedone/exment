@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-<img src="https://exment.net/docs/ja/img/view_kanban/kanban_board.png" alt="Exment のカンバンビュー" width="800">
+<img src=".github/images/screenshots/kanban.png" alt="Exment のカンバンビュー" width="800">
 </p>
 
 
@@ -86,9 +86,9 @@ Exment（エクスメント）は、プログラミングなしで業務シス�
 
 ## 動作環境
 ### サーバー
-- PHP 8.2.0 以上
+- PHP 8.3.0 以上（8.4 推奨）
 - MySQL 8.0 以上、または MariaDB 10.11 以上
-- Laravel 12.X
+- Laravel 13.X
 
 ### 対応ブラウザ
 - Google Chrome
@@ -97,19 +97,19 @@ Exment（エクスメント）は、プログラミングなしで業務シス�
 ## 画面
 
 ### データ一覧
-![データ一覧](https://exment.net/wp-content/uploads/2020/03/list_of_data.gif)  
+![データ一覧](.github/images/screenshots/list.png)  
   
 ### データの編集
-![データの編集](https://exment.net/wp-content/uploads/2020/03/list_edit.gif)  
+![データの編集](.github/images/screenshots/edit.png)  
   
 ### 検索
-![検索](https://exment.net/wp-content/uploads/2020/03/search.gif)
+![検索](.github/images/screenshots/search.png)
 
 ### ダッシュボード
-![ダッシュボード](https://exment.net/wp-content/uploads/2020/03/dashboard.gif)
+![ダッシュボード](.github/images/screenshots/dashboard.png)
 
 ### カレンダー
-![カレンダー](https://exment.net/wp-content/uploads/2019/05/capture_7_calendarview.png)
+![カレンダー](.github/images/screenshots/calendar.png)
 
 
 ## クイックスタート
@@ -118,7 +118,7 @@ Exment（エクスメント）は、プログラミングなしで業務シス�
 - composer で Laravel のプロジェクトを作ります（「exment」はプロジェクト名です）。
 
 ~~~
-composer create-project "laravel/laravel=12.*" exment
+composer create-project "laravel/laravel=13.*" exment
 cd exment
 ~~~
 
@@ -150,7 +150,7 @@ APP_TIMEZONE=Asia/Tokyo
 APP_LOCALE=ja
 ~~~
 
-- （推奨）エラーページを追加します。Laravel 12 には `app/Exceptions/Handler.php` がなく、例外の処理は `bootstrap/app.php` で設定します。`withExceptions` のブロックを次のように変えてください。
+- （推奨）エラーページを追加します。Laravel 13 には `app/Exceptions/Handler.php` がなく、例外の処理は `bootstrap/app.php` で設定します。`withExceptions` のブロックを次のように変えてください。
 
 ~~~ php
 use Illuminate\Foundation\Configuration\Exceptions;

@@ -33,27 +33,48 @@ class ScheduledJobs
         'exment:schedule' => 'schedule',
         'exment:safetywatch' => 'safetywatch',
         'exment:file-server-purge' => 'file_server_purge',
+        'exment:invoice-schedule' => 'invoice_schedule',
+        'exment:guest-daily' => 'guest_daily',
+        'exment:account-inactivity' => 'account_inactivity',
+        'exment:version-thin schedule' => 'version_thinning',
+        'exment:access-review' => 'access_review',
         'exment:meili-reconcile' => 'meili_reconcile',
+        'exment:file-text-backfill' => 'file_text_backfill',
         'exment:maintenance tick' => 'maintenance_tick',
         'exment:log-maintenance' => 'log_maintenance',
+        'exment:log-alerts' => 'log_alerts',
+        'exment:log-seal' => 'log_seal',
+        'exment:log-verify' => 'log_verify',
+        'exment:geoip-update' => 'geoip_update',
         'exment:trash-purge' => 'trash_purge',
         'exment:data-archive schedule' => 'data_archive',
         'exment:audit-report' => 'audit_report',
         'exment:sync' => 'sync',
         'exment:queue-heartbeat' => 'queue_heartbeat',
+        'exment:queue-cron' => 'queue_cron',
         'exment:tuning-data' => 'tuning_data',
         'exment:db-maintenance scheduled' => 'db_maintenance',
         'exment:insights' => 'insights',
+        'exment:automation-schedule' => 'automation_schedule',
         'exment:postal-import --scheduled' => 'postal_import',
     ];
 
     /** The feature a job is for: when it is not used, the job does nothing. */
     public const JOB_FEATURES = [
+        'exment:log-alerts' => \Exceedone\Exment\Services\LogManagement\LogAlerts::FEATURE,
+        'exment:log-seal' => \Exceedone\Exment\Services\LogManagement\LogChain::FEATURE,
+        'exment:log-verify' => \Exceedone\Exment\Services\LogManagement\LogChain::FEATURE,
+        'exment:geoip-update' => \Exceedone\Exment\Services\CountryFilter\CountryFilter::FEATURE,
         'exment:safetywatch' => Features::SAFETY_CHECK,
+        'exment:invoice-schedule' => \Exceedone\Exment\Services\Sales\InvoiceSchedules::FEATURE,
+        'exment:guest-daily' => \Exceedone\Exment\Services\Guest\GuestPolicy::FEATURE,
+        'exment:account-inactivity' => \Exceedone\Exment\Services\AccountInactivity::FEATURE,
+        'exment:access-review' => \Exceedone\Exment\Services\AccessReviews::FEATURE,
         'exment:sync' => \Exceedone\Exment\Services\Sync\SyncEngine::FEATURE,
         'exment:postal-import --scheduled' => \Exceedone\Exment\Services\Lookup\Lookup::POSTAL_FEATURE,
         'exment:data-archive schedule' => \Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE,
         'exment:db-maintenance scheduled' => \Exceedone\Exment\Services\DbMaintenance\DbMaintenance::FEATURE,
+        'exment:automation-schedule' => \Exceedone\Exment\Services\Automation\Automations::FEATURE,
     ];
 
     /** A run of "Run now" still running after this many minutes is not waited for. */
@@ -73,6 +94,58 @@ class ScheduledJobs
         $schedule = new Schedule(config('app.schedule_timezone', config('app.timezone')));
         ExmentServiceProvider::registerSchedule($schedule);
         return $schedule;
+    }
+
+    /**
+     * The minutes the jobs of this site are shifted by (0..EXMENT_SCHEDULE_SPREAD_MINUTES): the same
+     * every time for a site (from EXMENT_SCHEDULE_SPREAD_SEED, else the URL of the site), so that
+     * the sites of one server (a SaaS) do not all start at the same second. 0 when it is not set.
+     */
+    public static function spreadMinutes(): int
+    {
+        $max = max(0, min(59, intval(config('exment.schedule_spread_minutes', 0))));
+        if ($max === 0) {
+            return 0;
+        }
+        $seed = strval(config('exment.schedule_spread_seed') ?: config('app.url') ?: config('app.name'));
+        return intval(sprintf('%u', crc32($seed)) % ($max + 1));
+    }
+
+    /**
+     * Shift the jobs of Exment at a time of the day or of the hour by spreadMinutes(): "M H * * *"
+     * and "M * * * *" (not "every 5 minutes", not the batches of the plugins, which keep their
+     * own time). A time that would pass midnight with a day set (monthly, weekly) is kept.
+     */
+    public static function spread(Schedule $schedule): void
+    {
+        $shift = static::spreadMinutes();
+        if ($shift === 0) {
+            return;
+        }
+        foreach ($schedule->events() as $event) {
+            $key = static::key($event);
+            if (!str_starts_with($key, 'exment:') || str_starts_with($key, 'exment:batch')) {
+                continue;
+            }
+            $parts = preg_split('/\s+/', trim(strval($event->expression)));
+            if (!is_array($parts) || count($parts) !== 5 || !ctype_digit($parts[0])) {
+                continue;
+            }
+            $minute = intval($parts[0]) + $shift;
+            if ($parts[1] === '*') {
+                $parts[0] = strval($minute % 60);
+            } elseif (ctype_digit($parts[1])) {
+                $hour = intval($parts[1]) + intdiv($minute, 60);
+                if ($hour > 23 && ($parts[2] !== '*' || $parts[4] !== '*')) {
+                    continue;
+                }
+                $parts[0] = strval($minute % 60);
+                $parts[1] = strval($hour % 24);
+            } else {
+                continue;
+            }
+            $event->expression = implode(' ', $parts);
+        }
     }
 
     /**
@@ -208,7 +281,7 @@ class ScheduledJobs
      *
      * @param array<string, mixed> $job a job of jobs()
      */
-    public static function runUnavailable(array $job): ?string
+    public static function runUnavailable(array $job, ?ScheduledJobRun $last = null): ?string
     {
         if (DemoMode::enabled()) {
             return 'demo';
@@ -224,7 +297,7 @@ class ScheduledJobs
         if (!boolval($job['enabled'] ?? false)) {
             return 'disabled';
         }
-        if (static::isRunning($event, $key)) {
+        if (static::isRunning($event, $key, $last)) {
             return 'running';
         }
         return null;
@@ -245,7 +318,7 @@ class ScheduledJobs
      * Whether the job runs now: its mutex is taken (withoutOverlapping, or a "Run now"), or
      * a run of it has not finished yet (not older than RUNNING_MINUTES).
      */
-    public static function isRunning(Event $event, string $key): bool
+    public static function isRunning(Event $event, string $key, ?ScheduledJobRun $last = null): bool
     {
         try {
             if ($event->mutex->exists(static::lockEvent($event))) {
@@ -254,7 +327,8 @@ class ScheduledJobs
         } catch (\Throwable $e) {
             // the cache cannot be read: the runs say
         }
-        $last = ScheduledJobRun::query()->where('job_key', $key)->orderByDesc('id')->first();
+        // the last run: given by the page of the jobs (it read them), else read
+        $last = $last ?? ScheduledJobRun::query()->where('job_key', $key)->orderByDesc('id')->first();
         return isset($last, $last->started_at) && $last->result === ScheduledJobRun::RESULT_RUNNING
             && $last->started_at->gt(\Carbon\Carbon::now()->subMinutes(static::RUNNING_MINUTES));
     }

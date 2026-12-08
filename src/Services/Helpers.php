@@ -16,7 +16,6 @@ use Exceedone\Exment\Enums\ErrorCode;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Webpatser\Uuid\Uuid;
 use Carbon\Carbon;
 use Mews\Purifier\Facades\Purifier;
 
@@ -78,6 +77,21 @@ if (!function_exists('esc_html')) {
     function esc_html($str)
     {
         return htmlspecialchars_ex($str, ENT_QUOTES|ENT_HTML5);
+    }
+}
+
+if (!function_exists('esc_js_string')) {
+    /**
+     * A text as a JavaScript string literal (with its quotes), to put into a script: a translation or
+     * a name may hold a quote, which would end a string written between quotes and stop the script of
+     * the page; "<", ">", "&" and the quotes are written as \u escapes.
+     *
+     * @param mixed $text
+     */
+    function esc_js_string($text): string
+    {
+        $json = json_encode(strval($text), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+        return $json === false ? '""' : $json;
     }
 }
 
@@ -306,6 +320,11 @@ if (!function_exists('trydecrypt')) {
     // @phpstan-ignore-next-line
     function trydecrypt($value)
     {
+        // the forms of the secrets of now (the keys of the columns, "app:", ISS00152)
+        if (is_string($value) && (\Exceedone\Exment\Services\Encryption\EncryptedValue::isEncrypted($value)
+            || str_starts_with($value, \Exceedone\Exment\Services\Encryption\Secrets::APP_PREFIX))) {
+            return \Exceedone\Exment\Services\Encryption\Secrets::decrypt($value);
+        }
         try {
             return isset($value) ? decrypt($value) : null;
         } catch (\Exception $ex) {
@@ -1249,7 +1268,9 @@ if (!function_exists('make_uuid')) {
     // @phpstan-ignore-next-line
     function make_uuid()
     {
-        return Uuid::generate()->string;
+        // ordered by the time it is made, as the uuid (version 1) of webpatser/laravel-uuid was
+        // (ISS00170: the package is not needed any more)
+        return (string) \Illuminate\Support\Str::orderedUuid();
     }
 }
 
@@ -1268,7 +1289,9 @@ if (!function_exists('is_uuid')) {
     // @phpstan-ignore-next-line
     function is_uuid($uuid): bool
     {
-        return Uuid::validate($uuid);
+        // the same forms as webpatser/laravel-uuid accepted: with or without hyphens and braces,
+        // "urn:uuid:" before it (ISS00170)
+        return is_string($uuid) && preg_match('/^(urn:)?(uuid:)?(\{)?[0-9a-f]{8}\-?[0-9a-f]{4}\-?[0-9a-f]{4}\-?[0-9a-f]{4}\-?[0-9a-f]{12}(?(3)\}|)$/i', $uuid) === 1;
     }
 }
 

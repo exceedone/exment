@@ -220,6 +220,10 @@ class SystemController extends AdminControllerBase
             ->default(5)
             ->help(exmtrans("system.help.datalist_pager_count"));
 
+        // two people saving the same record (ISS02991): on at first
+        $form->switchbool('data_optimistic_lock', exmtrans("system.data_optimistic_lock"))
+            ->default(1)
+            ->help(exmtrans("system.help.data_optimistic_lock"));
         // the order of a list nobody sorted (ISS02977): newest first by default
         $form->select('grid_default_order', exmtrans("system.grid_default_order"))
             ->options(\Exceedone\Exment\Services\ListOrder::options())
@@ -498,6 +502,12 @@ class SystemController extends AdminControllerBase
         }
         $form->display('version_compare', exmtrans('system.version_compare_label'))
             ->default($message);
+        // a new version waits some days after its release before it is told (ISS02936)
+        $waitDays = \Exment::updateNoticeDays();
+        if ($waitDays > 0) {
+            $form->display('version_wait_days', exmtrans('system.update_notice_days'))
+                ->default(exmtrans('system.update_notice_days_now', ['days' => $waitDays]));
+        }
 
         if ($updateButton) {
             // a version that "composer update" cannot reach: the steps of the manual for it
@@ -600,6 +610,47 @@ class SystemController extends AdminControllerBase
             DB::rollback();
             throw $exception;
         }
+    }
+
+    /**
+     * The update waiting after the files were replaced (the button of the dashboard): what
+     * `php artisan exment:update --force` does, the site in maintenance meanwhile.
+     *
+     * @param Request $request
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function runUpdate(Request $request)
+    {
+        // off where someone else runs the updates (config exment.pending_update_button)
+        if (!boolval(config('exment.pending_update_button', true))) {
+            abort(404);
+        }
+        // the system administrators only (the button is shown to them only)
+        if (!\Exment::user()->hasPermission(Enums\Permission::SYSTEM)) {
+            abort(403);
+        }
+        if (!\Exceedone\Exment\Services\Update\PendingUpdate::waiting()) {
+            admin_toastr(exmtrans('system.pending_update_none'));
+            return redirect(admin_url(''));
+        }
+        $result = \Exceedone\Exment\Services\Update\PendingUpdate::run();
+        if ($result['backup'] === 'failed') {
+            // the backup before the update failed: nothing was updated
+            admin_error(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_backup_failed'));
+            return redirect(admin_url(''));
+        }
+        if ($result['ok']) {
+            admin_toastr(exmtrans('system.pending_update_done'));
+        } else {
+            admin_error(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_failed'));
+        }
+        // the backup taken first (to go back with), or why there is none
+        if ($result['backup'] === 'taken') {
+            admin_info(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_backup_taken', ['name' => $result['backup_name']]));
+        } elseif ($result['backup'] === 'skipped') {
+            admin_warning(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_backup_skipped', ['reason' => $result['backup_note']]));
+        }
+        return redirect(admin_url(''));
     }
 
     /**

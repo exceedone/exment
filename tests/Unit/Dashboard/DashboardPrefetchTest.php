@@ -117,4 +117,34 @@ class DashboardPrefetchTest extends SecurityRegressionTestCase
             app('events')->forget(\Illuminate\Database\Events\QueryExecuted::class);
         }
     }
+
+    /**
+     * The count of a list box (for its page links) is kept a moment: the next opening reads the
+     * rows of the page, not the count again. The rows stay fresh, and another box, another page
+     * size or another user (another query) counts on its own.
+     */
+    public function test_a_list_box_keeps_its_count_a_moment(): void
+    {
+        $this->asAdmin();
+        $table = $this->table();
+        $viewId = $this->makeView(ViewKindType::DEFAULT, [[$table->id, $this->column('text')->id, []]]);
+        $box = $this->box(DashboardBoxType::LIST, ['target_table_id' => $table->id, 'target_view_id' => $viewId, 'pager_count' => 5]);
+        $dbTable = preg_quote(getDBTableName($table), '/');
+        $counts = function (array $queries) use ($dbTable): int {
+            return count((array) preg_grep('/select count\(\*\) as [`\"\[]?aggregate[`\"\]]? from [`"\[]?' . $dbTable . '/i', $queries));
+        };
+
+        [$first, $queries] = $this->render(new ListItem($box));
+        $this->assertSame(1, $counts($queries), 'counted the first time');
+        [$again, $queries] = $this->render(new ListItem($box));
+        $this->assertSame(0, $counts($queries), 'the count kept');
+        $this->assertSame($first, $again, 'the box draws the same, with its page links');
+        $this->assertNotEmpty(preg_grep('/ from [`"\[]?' . preg_quote(getDBTableName($table), '/') . '/', $queries), 'the rows read again');
+
+        // another box: its own count
+        [, $queries] = $this->render(new ListItem($this->box(DashboardBoxType::LIST, ['target_table_id' => $table->id, 'target_view_id' => $viewId, 'pager_count' => 5])));
+        $this->assertSame(1, $counts($queries));
+        $this->assertLessThanOrEqual(60, ListItem::COUNT_KEEP_SECONDS);
+        \Cache::flush();
+    }
 }

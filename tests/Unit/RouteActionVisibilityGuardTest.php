@@ -123,7 +123,6 @@ class RouteActionVisibilityGuardTest extends UnitTestBase
                 try {
                     $provider = new RouteServiceProvider($app);
                     $rm = new ReflectionMethod(RouteServiceProvider::class, $mapMethod);
-                    $rm->setAccessible(true);
                     $rm->invoke($provider);
 
                     foreach ($freshRouter->getRoutes()->getRoutes() as $route) {

@@ -15,6 +15,9 @@ use Cache;
  * @property mixed $system_value
  * @method static boolean|void initialized($arg = null)
  * @method static string|void site_name($arg = null)
+ * @method static boolean|void meili_file_text($arg = null)
+ * @method static int|void automation_run_days($arg = null)
+ * @method static mixed automation_webhooks($arg = null)
  * @method static string|void site_name_short($arg = null)
  * @method static string|void site_logo($arg = null)
  * @method static string|void site_logo_mini($arg = null)
@@ -23,7 +26,15 @@ use Cache;
  * @method static string|void site_layout($arg = null)
  * @method static string|void ui_design($arg = null)
  * @method static boolean|void api_available($arg = null)
+ * @method static int|null|void api_max_rate_limit($arg = null)
+ * @method static int|null|void login_max_attempts($arg = null)
+ * @method static int|null|void login_decay_minutes($arg = null)
+ * @method static int|null|void api_site_rate_limit($arg = null)
+ * @method static int|null|void api_write_rate_limit($arg = null)
+ * @method static mixed api_rate_fixed($arg = null)
+ * @method static string|null|void site_theme($arg = null)
  * @method static boolean|void outside_api($arg = null)
+ * @method static int|string|void update_notice_days($arg = null)
  * @method static boolean|void permission_available($arg = null)
  * @method static boolean|void organization_available($arg = null)
  * @method static boolean|void logging_toggle_available($arg = null)
@@ -50,6 +61,7 @@ use Cache;
  * @method static string|void default_date_format($arg = null)
  * @method static int|void grid_pager_count($arg = null)
  * @method static int|void datalist_pager_count($arg = null)
+ * @method static bool|void data_optimistic_lock($arg = null)
  * @method static string|void grid_default_order($arg = null)
  * @method static mixed db_maintenance_plan($arg = null)
  * @method static mixed db_maintenance_log($arg = null)
@@ -110,6 +122,19 @@ use Cache;
  * @method static int|null|void log_archive_years($arg = null)
  * @method static bool|void log_store_input($arg = null)
  * @method static string|null|void log_ip_mode($arg = null)
+ * @method static mixed log_alerts($arg = null)
+ * @method static mixed log_alerts_until($arg = null)
+ * @method static mixed log_chain_heads($arg = null)
+ * @method static mixed log_chain_verified($arg = null)
+ * @method static mixed log_chain_pass($arg = null)
+ * @method static mixed country_filter($arg = null)
+ * @method static mixed country_filter_failures($arg = null)
+ * @method static mixed country_filter_htaccess($arg = null)
+ * @method static mixed country_filter_told($arg = null)
+ * @method static mixed country_filter_checks($arg = null)
+ * @method static mixed country_filter_seen($arg = null)
+ * @method static mixed app_key_migrate($arg = null)
+ * @method static mixed secret_ages($arg = null)
  * @method static bool|void log_archive_encrypt($arg = null)
  * @method static bool|void mail_log_no_body($arg = null)
  * @method static bool|void browser_log_pages($arg = null)
@@ -117,6 +142,8 @@ use Cache;
  * @method static int|null|void log_retention_mcp_log($arg = null)
  * @method static int|null|void log_retention_data_access($arg = null)
  * @method static int|null|void log_retention_data_access_daily($arg = null)
+ * @method static int|null|void log_retention_log_alerts($arg = null)
+ * @method static int|null|void log_retention_performance_log($arg = null)
  * @method static string|null|void data_access_summarized_until($arg = null)
  * @method static bool|void log_privacy_notice_shown($arg = null)
  * @method static boolean|void login_use_2factor($arg = null)
@@ -166,6 +193,17 @@ use Cache;
  * @method static string|null|void comment_markdown_start($arg = null)
  * @method static bool|void publicform_available($arg = null)
  * @method static mixed features($arg = null)
+ * @method static bool|void queue_by_cron($arg = null)
+ * @method static mixed site_theme($arg = null)
+ * @method static mixed guest_policy($arg = null)
+ * @method static mixed account_inactivity($arg = null)
+ * @method static string|null|void account_inactivity_since($arg = null)
+ * @method static string|null|void account_inactivity_ran($arg = null)
+ * @method static mixed access_review($arg = null)
+ * @method static mixed version_thinning($arg = null)
+ * @method static mixed version_thinning_log($arg = null)
+ * @method static mixed version_thinning_stats($arg = null)
+ * @method static mixed version_thinning_monthly($arg = null)
  * @method static mixed data_archive_policies($arg = null)
  * @method static string|null|void data_archive_driver($arg = null)
  * @method static mixed menu_arrange_backup($arg = null)
@@ -189,6 +227,10 @@ use Cache;
  * @method static string|void meili_repair_at($arg = null)
  * @method static string|void meili_filter_mode($arg = null)
  * @method static array<string, mixed>|void meili_indexed_at($arg = null)
+ * @method static array<string, mixed>|string|null|void site_theme_settings($arg = null)
+ * @method static mixed ai_policy_consents($arg = null)
+ * @method static string|null|void data_key_backup_at($arg = null)
+ * @method static array<string, mixed>|null|void data_key_backup_confirmed($arg = null)
  * @phpstan-consistent-constructor
  */
 class System extends ModelBase
@@ -409,7 +451,7 @@ class System extends ModelBase
             }
 
             // one read of the store: has() reads the value too, and a null is not kept (ISS00413)
-            if (boolval(config('exment.use_cache', false)) && !is_null($val = static::store()->get(static::storeKey($key)))) {
+            if (boolval(config('exment.use_cache', false)) && !is_null($val = static::readStore($key))) {
                 static::setRequestSession($key, $val);
                 return $val;
             }
@@ -421,7 +463,7 @@ class System extends ModelBase
             }
 
             // one read of the store: has() reads the value too, and a null is not kept (ISS00413)
-            if (boolval(config('exment.use_cache', false)) && !is_null($val = static::store()->get(static::storeKey($key)))) {
+            if (boolval(config('exment.use_cache', false)) && !is_null($val = static::readStore($key))) {
                 static::setRequestSession($key, $val);
                 return $val;
             }
@@ -438,19 +480,59 @@ class System extends ModelBase
 
             // set cache
             if (boolval(config('exment.use_cache', false))) {
-                // data read inside an open transaction may be rolled back, and is not what other requests see:
-                // it stays in this request only
-                if (!static::inAnyTransaction()) {
-                    static::store()->put(static::storeKey($key), $val, Define::CACHE_CLEAR_MINUTE);
-                }
+                static::writeStore($key, $val);
             }
             return $val;
         }
 
         static::setRequestSession($key, $value);
-        if (!static::inAnyTransaction()) {
-            static::store()->put(static::storeKey($key), $value, Define::CACHE_CLEAR_MINUTE);
+        static::writeStore($key, $value);
+    }
+
+    /** A value that the store does not keep (an object other than a model or a collection). */
+    protected const NOT_CACHEABLE = "\0exment-not-cacheable";
+
+    /** The marker of a model or a collection kept as an array in the store. */
+    public const CACHE_MARKER = '__exment_cache';
+
+    /**
+     * A value of the cache as the store reads it: the models and the collections made again from
+     * their arrays (toCacheValue()); an object the store could not make (a site whose
+     * config/cache.php has serializable_classes => false, Laravel 13's default, and a value kept
+     * as an object before) is not used.
+     *
+     * @param string $key
+     * @return mixed
+     */
+    protected static function readStore($key)
+    {
+        $val = static::store()->get(static::storeKey($key));
+        if (is_null($val)) {
+            return null;
         }
+        $val = static::fromCacheValue($val);
+        return static::hasIncompleteObject($val) ? null : $val;
+    }
+
+    /**
+     * Keep a value in the store, as arrays and scalars only (toCacheValue()). A value with another
+     * object is not kept (it is read again on the next request).
+     *
+     * @param string $key
+     * @param mixed $value
+     */
+    protected static function writeStore($key, $value): void
+    {
+        // data read inside an open transaction may be rolled back, and is not what other requests see:
+        // it stays in this request only
+        if (static::inAnyTransaction()) {
+            return;
+        }
+        $plain = static::toCacheValue($value);
+        if ($plain === static::NOT_CACHEABLE) {
+            return;
+        }
+        static::store()->put(static::storeKey($key), $plain, Define::CACHE_CLEAR_MINUTE);
     }
 
     /**
@@ -466,6 +548,100 @@ class System extends ModelBase
             }
         } catch (\Throwable $e) {
             // no connection yet
+        }
+        return false;
+    }
+
+    /**
+     * A value of the cache as arrays and scalars (ISS00349): Laravel 13's config/cache.php does not
+     * let the cache make objects again (serializable_classes => false), so a model is kept as its
+     * class and attributes, a collection as its items.
+     *
+     * @param mixed $value
+     * @return mixed the plain value, or NOT_CACHEABLE
+     */
+    public static function toCacheValue($value)
+    {
+        if (is_null($value) || is_scalar($value)) {
+            return $value;
+        }
+        if ($value instanceof \Illuminate\Database\Eloquent\Model) {
+            return [static::CACHE_MARKER => 'model', 'class' => get_class($value), 'attributes' => $value->getAttributes(), 'exists' => $value->exists];
+        }
+        if ($value instanceof \Illuminate\Support\Collection) {
+            $items = static::toCacheValue($value->all());
+            if ($items === static::NOT_CACHEABLE) {
+                return static::NOT_CACHEABLE;
+            }
+            return [static::CACHE_MARKER => 'collection', 'class' => get_class($value), 'items' => $items];
+        }
+        if (is_array($value)) {
+            $result = [];
+            foreach ($value as $k => $item) {
+                $plain = static::toCacheValue($item);
+                if ($plain === static::NOT_CACHEABLE) {
+                    return static::NOT_CACHEABLE;
+                }
+                $result[$k] = $plain;
+            }
+            return $result;
+        }
+        return static::NOT_CACHEABLE;
+    }
+
+    /**
+     * The value of toCacheValue() made again: the models and the collections.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public static function fromCacheValue($value)
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        $kind = $value[static::CACHE_MARKER] ?? null;
+        if ($kind === 'model') {
+            $class = strval($value['class'] ?? '');
+            if (!is_subclass_of($class, \Illuminate\Database\Eloquent\Model::class)) {
+                return null;
+            }
+            /** @var \Illuminate\Database\Eloquent\Model $model */
+            $model = (new $class())->newFromBuilder((array) ($value['attributes'] ?? []));
+            $model->exists = boolval($value['exists'] ?? true);
+            return $model;
+        }
+        if ($kind === 'collection') {
+            $class = strval($value['class'] ?? '');
+            $items = static::fromCacheValue((array) ($value['items'] ?? []));
+            if ($class !== \Illuminate\Support\Collection::class && !is_subclass_of($class, \Illuminate\Support\Collection::class)) {
+                $class = \Illuminate\Support\Collection::class;
+            }
+            return new $class($items);
+        }
+        $result = [];
+        foreach ($value as $k => $item) {
+            $result[$k] = static::fromCacheValue($item);
+        }
+        return $result;
+    }
+
+    /**
+     * Whether a value of the store has an object it could not make (__PHP_Incomplete_Class).
+     *
+     * @param mixed $value
+     */
+    protected static function hasIncompleteObject($value): bool
+    {
+        if ($value instanceof \__PHP_Incomplete_Class) {
+            return true;
+        }
+        if (is_iterable($value)) {
+            foreach ($value as $item) {
+                if (static::hasIncompleteObject($item)) {
+                    return true;
+                }
+            }
         }
         return false;
     }
@@ -799,15 +975,8 @@ class System extends ModelBase
             } elseif ($type == 'file') {
                 $value = is_null($value) ? null : Storage::disk(config('admin.upload.disk'))->url($value);
             } elseif ($type == 'password') {
-                if (boolval(array_get($setting, 'data_key'))) {
-                    // the keys of the encrypted columns when the site has them (ISS02929)
-                    $value = is_null($value) ? null : \Exceedone\Exment\Services\Encryption\Secrets::decrypt(strval($value));
-                } else {
-                    try {
-                        $value = is_null($value) ? null : decrypt($value);
-                    } catch (\Exception $ex) {
-                    }
-                }
+                // every form: the keys of the encrypted columns (ISS02929), APP_KEY (before, ISS00152)
+                $value = is_null($value) ? null : \Exceedone\Exment\Services\Encryption\Secrets::decrypt(strval($value));
             }
             return $value;
         });
@@ -846,11 +1015,9 @@ class System extends ModelBase
                 Storage::disk(config('admin.upload.disk'))->delete($old_value);
             }
         } elseif ($type == 'password') {
-            // "data_key": with the keys of the encrypted columns when the site has them (ISS02929),
-            // else with APP_KEY as before (the bare payload, as the other secrets)
-            $system->system_value = is_null($value) ? null : (boolval(array_get($setting, 'data_key'))
-                ? \Exceedone\Exment\Services\Encryption\Secrets::encrypt(strval($value), false)
-                : encrypt($value));
+            // with the keys of the encrypted columns when the site has them (ISS02929; every password
+            // setting since ISS00152), else with APP_KEY (the bare payload, as before)
+            $system->system_value = is_null($value) ? null : \Exceedone\Exment\Services\Encryption\Secrets::encrypt(strval($value), false);
         } else {
             $system->system_value = $value;
         }

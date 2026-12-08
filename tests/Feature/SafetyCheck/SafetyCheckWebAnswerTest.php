@@ -349,7 +349,6 @@ class SafetyCheckWebAnswerTest extends FeatureTestBase
         $request = \Illuminate\Http\Request::create(admin_url('safety/answer'), 'POST');
 
         $method = new \ReflectionMethod($middleware, 'inExceptArray');
-        $method->setAccessible(true);
 
         $this->assertTrue(
             $method->invoke($middleware, $request),

@@ -379,7 +379,6 @@ class GridScreenEditTest extends UnitTestBase
 
         $menu = new GridContextMenu($this->table());
         $method = new \ReflectionMethod(GridContextMenu::class, 'findAssignColumn');
-        $method->setAccessible(true);
         $this->assertNull($method->invoke($menu), '"Set me as" is not offered for a column the forms keep view only');
     }
 
@@ -518,7 +517,6 @@ class GridScreenEditTest extends UnitTestBase
 
         $controller = new CustomViewController($table, $request);
         $method = new \ReflectionMethod(CustomViewController::class, 'getViewFromRequest');
-        $method->setAccessible(true);
         $view = $method->invoke($controller, $request, null);
 
         $this->assertInstanceOf(CustomView::class, $view);
@@ -539,7 +537,6 @@ class GridScreenEditTest extends UnitTestBase
 
         $controller = new CustomViewController($this->table(), $request);
         $method = new \ReflectionMethod(CustomViewController::class, 'getViewFromRequest');
-        $method->setAccessible(true);
         $this->assertNull($method->invoke($controller, $request, $other->id), 'a view of another table is not previewed here');
     }
 

@@ -23,12 +23,48 @@ class Bootstrap
      */
     public function handle(Request $request, \Closure $next)
     {
+        // the theme of the site (ISS03011): its views in front of Exment's, on the screens of
+        // the site only, with the feature "site_theme"
+        \Exceedone\Exment\Services\Site\Theme::apply();
         $this->setCssJs($request, $next);
         $this->setBackButton($request);
+        // phones and tablets (ISS00357, stage 4): the class of <body>
+        \Exceedone\Exment\Services\MobileLayout::applyLayout();
         // how the left menu opens, a class of <body> (ISS02958)
         \Exceedone\Exment\Services\MenuOpen::applyLayout();
+        // the dark mode (ISS00357): the class of <body>
+        \Exceedone\Exment\Services\DarkMode::applyLayout();
+        // one set of icons (ISS00357): the class of <body>
+        \Exceedone\Exment\Services\IconSet::applyLayout();
+
+        // Registered on every request (incl. pjax/ajax) — unlike setCssJs(),
+        // which early-returns for those. See setSwitchFoucStyle().
+        $this->setSwitchFoucStyle();
 
         return $next($request);
+    }
+
+    /**
+     * Prevent the bootstrap-switch "flash of unstyled checkbox" (FOUC).
+     *
+     * Grid switch columns (input.grid-switch-*) and form switch fields
+     * (input.la_checkbox) are rendered as a plain <input type="checkbox"> that
+     * JavaScript later converts into a bootstrap-switch. Until that JS runs the
+     * raw checkbox is painted, then morphs into a switch.
+     *
+     * This is emitted as an inline <style> (Admin::style, rendered inside
+     * #pjax-container right before the grid content), so it:
+     *   - applies from the very first paint, on full loads AND pjax navigations;
+     *   - is part of the HTML, so it is never served from a stale, version-
+     *     stamped common.css cache.
+     * bootstrap-switch hides the same input once wrapped, so the final switch
+     * and its toggle behave exactly as before.
+     *
+     * @return void
+     */
+    protected function setSwitchFoucStyle()
+    {
+        Ad::style('input[type="checkbox"].la_checkbox,input[type="checkbox"][class*="grid-switch-"]{position:absolute;z-index:-1;opacity:0;}');
     }
 
     /**
@@ -110,6 +146,8 @@ class Bootstrap
         static::setCssJsList([
             'vendor/exment/css/grid_tools.css',
             'vendor/exment/css/menu-flyout.css',
+            // the favorites and the search of the menu (ISS00357): only with #exm-menu-favorites
+            'vendor/exment/css/menu-favorites.css',
         ], true, true);
 
         // The "modern" screen design (system setting "Screen design", or
@@ -121,6 +159,38 @@ class Bootstrap
             static::setCssJsList([
                 'vendor/exment/css/modern.css',
             ], true, true);
+            // the dark mode (ISS00357): only the values of the variables, after modern.css
+            if (\Exceedone\Exment\Services\DarkMode::on()) {
+                static::setCssJsList([
+                    'vendor/exment/css/modern-dark.css',
+                ], true, true);
+            }
+            // one set of icons (ISS00357): the Lucide icons for the names of Font Awesome
+            if (\Exceedone\Exment\Services\IconSet::on()) {
+                static::setCssJsList([
+                    \Exceedone\Exment\Services\IconSet::STYLESHEET,
+                ], true, true);
+            }
+            // the colors of the theme of the site (ISS03011): its CSS variables over modern.css
+            $themeCss = \Exceedone\Exment\Services\Site\Theme::variablesCss();
+            if ($themeCss !== '') {
+                Ad::style($themeCss);
+            }
+            // its stylesheets (theme.json "css"): after modern.css (the same selectors: the later wins)
+            foreach (\Exceedone\Exment\Services\Site\Theme::cssUrls() as $themeCssUrl) {
+                // @phpstan-ignore-next-line the docblock of csslast() says null; it takes a URL
+                Ad::csslast($themeCssUrl);
+            }
+        }
+
+        // phones and tablets with the modern design (ISS00357, stage 4): below 768px only, after modern.css
+        if (\Exceedone\Exment\Services\MobileLayout::on()) {
+            static::setCssJsList([
+                'vendor/exment/css/modern-mobile.css',
+            ], true, true);
+            static::setCssJsList([
+                'vendor/exment/js/mobile-layout.js',
+            ], false, true);
         }
 
         static::setCssJsList([
@@ -142,6 +212,7 @@ class Bootstrap
             'vendor/exment/jstree/jstree.min.js',
             'vendor/exment/js/common_all.js',
             'vendor/exment/js/menu-flyout.js',
+            'vendor/exment/js/menu-favorites.js',
             'vendor/exment/js/common.js',
             'vendor/exment/js/confirm_submit.js',
             'vendor/exment/js/grid_tools.js',
@@ -165,6 +236,7 @@ class Bootstrap
             'vendor/exment/js/customform.js',
             'vendor/exment/js/hasmanytable-validation.js',
             'vendor/exment/js/hasmany-copy.js',
+            'vendor/exment/js/grid-input.js',
             'vendor/exment/js/preview.js',
             'vendor/exment/js/assign_me.js',
             'vendor/exment/js/paste_attach.js',
@@ -222,12 +294,27 @@ class Bootstrap
         $delete_confirm = trans('admin.delete_confirm');
         $confirm = trans('admin.confirm');
         $cancel = trans('admin.cancel');
-        // the label of the QR scanner's way back (zxing.js). It used to be set
-        // by the footer, which is gone; every admin page carries this script.
-        $back_button = json_encode(exmtrans('common.back_button'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        // the values every admin page gives its scripts, in one place (window.<name>; JSON, so a
+        // quote or a line break in a text cannot break the script)
+        $globals = [
+            // the label of the QR scanner's way back (zxing.js)
+            'backButton' => exmtrans('common.back_button'),
+            // the cancel button of the confirm dialogs (confirm_submit.js) in the language of the user
+            'exmentCancelLabel' => strval($cancel),
+            // the key of the bodies of the dashboard boxes the browser keeps (dashboard.js): a hash
+            // of the user and the language, so that none of them is given back to another
+            'exmentBoxCacheKey' => substr(hash('sha256', strval(\Exment::user()?->base_user_id) . '|' . app()->getLocale() . '|' . strval(config('app.key'))), 0, 16),
+        ];
+        $window_values = implode("\n", array_map(function ($name, $value) {
+            return '    window.' . $name . ' = ' . json_encode($value, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';';
+        }, array_keys($globals), array_values($globals)));
 
+        // the words as JavaScript strings: a quote in a translation or a name must not end the string
+        $delete_confirmJs = esc_js_string($delete_confirm);
+        $confirmJs = esc_js_string($confirm);
+        $cancelJs = esc_js_string($cancel);
         $script = <<<EOT
-    window.backButton = $back_button;
+$window_values
 
     ///// delete click event
     $(document).off('click', '[data-exment-delete]').on('click', '[data-exment-delete]', {}, function(ev){
@@ -237,10 +324,10 @@ class Bootstrap
         let url = $(ev.target).closest('[data-exment-delete]').data('exment-delete');
 
         Exment.CommonEvent.ShowSwal(url, {
-            title: "$delete_confirm",
-            confirm:"$confirm",
+            title: {$delete_confirmJs},
+            confirm:{$confirmJs},
             method: 'delete',
-            cancel:"$cancel",
+            cancel:{$cancelJs},
         });
     });
 

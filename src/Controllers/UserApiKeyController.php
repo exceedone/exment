@@ -41,6 +41,7 @@ class UserApiKeyController extends AdminControllerBase
         'user_org' => [ApiScope::ME, ApiScope::USER_ORG_READ, ApiScope::USER_ORG_WRITE, ApiScope::ROLE_GROUP_READ, ApiScope::ROLE_GROUP_WRITE],
         'plugin' => [ApiScope::PLUGIN],
         'log' => [ApiScope::LOG],
+        'build' => [ApiScope::TABLE_WRITE],
     ];
 
     /** The scopes of "from another system by the API": read, and write the data and the workflow. */
@@ -160,11 +161,13 @@ class UserApiKeyController extends AdminControllerBase
         }
 
         $scopeType = static::text($request, 'scope_type');
-        $scopes = $scopeType === 'custom'
+        // an app password of WebDAV (ISS02981): the file server only, on no table, a year by default
+        $dav = static::text($request, 'purpose') === 'dav' && array_key_exists('dav', static::purposes());
+        $scopes = $dav ? [UserApiKeys::DAV_SCOPE] : ($scopeType === 'custom'
             ? static::texts($request, 'scopes')
             // a key for MCP: what its tools read, and nothing more (ISS02879)
-            : ($scopeType === 'mcp' ? McpGuide::scopes() : UserApiKeys::readOnlyScopes());
-        $tables = static::text($request, 'table_type') === 'some'
+            : ($scopeType === 'mcp' ? McpGuide::scopes() : UserApiKeys::readOnlyScopes()));
+        $tables = !$dav && static::text($request, 'table_type') === 'some'
             ? static::texts($request, 'tables')
             : null;
         // only the tables the user may see (a name sent by hand is not taken)
@@ -176,7 +179,7 @@ class UserApiKeyController extends AdminControllerBase
         }
         $days = intval(static::text($request, 'days'));
         if (!in_array($days, static::days(), true)) {
-            $days = min(UserApiKeys::DEFAULT_DAYS, static::maxDaysOfLogin());
+            $days = min($dav ? UserApiKeys::MAX_DAYS : UserApiKeys::DEFAULT_DAYS, static::maxDaysOfLogin());
         }
 
         try {
@@ -379,6 +382,10 @@ class UserApiKeyController extends AdminControllerBase
         if (!Features::allowed(Features::API_KEYS)) {
             abort(403);
         }
+        // a guest makes no key (ISS02980): a key acts as its owner outside the screen
+        if (\Exceedone\Exment\Services\Guest\GuestPolicy::is()) {
+            abort(403);
+        }
     }
 
     /**
@@ -428,11 +435,17 @@ class UserApiKeyController extends AdminControllerBase
      */
     protected static function purposes(): array
     {
-        return [
+        $purposes = [
             'mcp' => ['icon' => 'fa-robot', 'scopes' => McpGuide::scopes()],
             'api' => ['icon' => 'fa-plug', 'scopes' => static::API_SCOPES],
             'read_only' => ['icon' => 'fa-eye', 'scopes' => UserApiKeys::readOnlyScopes()],
         ];
+        // the file server in WebDAV (ISS02981): an app password, while the feature is on
+        if (\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::FILE_SERVER_DAV)
+            && \Exceedone\Exment\Services\FileServer\Library::featureEnabled()) {
+            $purposes['dav'] = ['icon' => 'fa-folder-open', 'scopes' => [UserApiKeys::DAV_SCOPE]];
+        }
+        return $purposes;
     }
 
     /**

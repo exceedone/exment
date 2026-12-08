@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Unit\Pure;
 
 use Exceedone\Exment\Validator\YesNoRule;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class YesNoRuleTest extends PureTestBase
 {
@@ -17,9 +18,7 @@ class YesNoRuleTest extends PureTestBase
         $this->assertTrue((new YesNoRule())->passes('attr', false));
     }
 
-    /**
-     * @dataProvider acceptedProvider
-     */
+    #[DataProvider('acceptedProvider')]
     public function testAcceptedStringsPass(string $value): void
     {
         $this->assertTrue((new YesNoRule())->passes('attr', $value));

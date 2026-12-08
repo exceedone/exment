@@ -60,6 +60,41 @@ class ScheduledJobsTest extends FeatureTestBase
         $this->freeLocks();
     }
 
+    public function testTheJobsAreShiftedTheSameWayForASite(): void
+    {
+        $expressions = function (): array {
+            $out = [];
+            foreach (ScheduledJobs::schedule()->events() as $event) {
+                $out[ScheduledJobs::key($event)] = strval($event->expression);
+            }
+            return $out;
+        };
+        config(['exment.schedule_spread_minutes' => 0]);
+        $plain = $expressions();
+        $this->assertSame('40 3 * * *', $plain['exment:log-maintenance']);
+
+        config(['exment.schedule_spread_minutes' => 10, 'exment.schedule_spread_seed' => 'tenant-a']);
+        $shift = ScheduledJobs::spreadMinutes();
+        $this->assertGreaterThanOrEqual(0, $shift);
+        $this->assertLessThanOrEqual(10, $shift);
+        // the same every time
+        $this->assertSame($shift, ScheduledJobs::spreadMinutes());
+        $shifted = $expressions();
+        $this->assertSame((40 + $shift) % 60 . ' ' . (3 + intdiv(40 + $shift, 60)) . ' * * *', $shifted['exment:log-maintenance']);
+        // every 5 minutes and every minute are not shifted
+        $this->assertSame($plain['exment:maintenance tick'], $shifted['exment:maintenance tick']);
+        $this->assertSame($plain['exment:sync'], $shifted['exment:sync']);
+
+        // another site: most likely another shift; across sites the shifts spread over 0..10
+        $seen = [];
+        foreach (range(1, 40) as $i) {
+            config(['exment.schedule_spread_seed' => 'tenant-' . $i]);
+            $seen[ScheduledJobs::spreadMinutes()] = true;
+        }
+        $this->assertGreaterThan(5, count($seen));
+        config(['exment.schedule_spread_minutes' => 0, 'exment.schedule_spread_seed' => null]);
+    }
+
     protected function tearDown(): void
     {
         $this->freeLocks();

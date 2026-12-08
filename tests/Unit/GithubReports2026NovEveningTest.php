@@ -65,7 +65,6 @@ class GithubReports2026NovEveningTest extends UnitTestBase
     private function invoke(object $object, string $method, array $args = [])
     {
         $reflection = new \ReflectionMethod($object, $method);
-        $reflection->setAccessible(true);
         return $reflection->invokeArgs($object, $args);
     }
 

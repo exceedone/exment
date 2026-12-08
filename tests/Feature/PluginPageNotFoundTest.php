@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -36,9 +37,7 @@ class PluginPageNotFoundTest extends FeatureTestBase
         ];
     }
 
-    /**
-     * @dataProvider pages
-     */
+    #[DataProvider('pages')]
     public function testTheErrorPageOfExment(string $uri): void
     {
         $html = (string) $this->get(admin_url($uri))->assertNotFound()->getContent();

@@ -41,7 +41,7 @@ use Illuminate\Support\Facades\Schema;
  */
 class AuditReport
 {
-    public const SECTIONS = ['users', 'inactive', 'administrators', 'role_group_permissions', 'role_group_members', 'permission_changes', 'user_table_access', 'table_access', 'administrator_changes', 'logins', 'login_failures', 'lockouts', 'new_ips', 'ip_exemptions', 'ip_exempt_access', 'api_keys', 'file_shares', 'public_forms', 'data_access', 'data_access_heavy', 'mcp_calls', 'security', 'log_retention'];
+    public const SECTIONS = ['users', 'inactive', 'administrators', 'role_group_permissions', 'role_group_members', 'permission_changes', 'user_table_access', 'table_access', 'administrator_changes', 'logins', 'login_failures', 'lockouts', 'new_ips', 'ip_exemptions', 'ip_exempt_access', 'api_keys', 'file_shares', 'public_forms', 'data_access', 'data_access_heavy', 'mcp_calls', 'access_reviews', 'security', 'log_retention'];
 
     /** The sections shown only while their log is kept: the MCP calls (ISS02915). */
     public const OPTIONAL_SECTIONS = ['mcp_calls'];
@@ -239,6 +239,8 @@ class AuditReport
                 return ['user_code', 'user_name', 'reads', 'median', 'times'];
             case 'mcp_calls':
                 return ['user_code', 'user_name', 'mcp_calls', 'mcp_errors', 'mcp_refused', 'mcp_tools', 'first_call', 'last_call'];
+            case 'access_reviews':
+                return ['review_name', 'closed_at', 'user_code', 'user_name', 'decision', 'reviewer', 'comment'];
             case 'security':
                 return ['item', 'result', 'detail'];
             case 'log_retention':
@@ -385,7 +387,7 @@ class AuditReport
 
     protected function tableName(int $tableId): string
     {
-        $table = CustomTable::getEloquent($tableId);
+        $table = $this->tableById($tableId);
         return isset($table) ? strval($table->table_view_name) : '#' . $tableId;
     }
 
@@ -494,7 +496,7 @@ class AuditReport
         });
         $rows = [];
         foreach (array_slice($cells, 0, static::MAX_LOG_ROWS) as $cell) {
-            $table = CustomTable::getEloquent($cell['table']);
+            $table = $this->tableById($cell['table']);
             [$code, $name] = is_null($cell['user']) ? ['', static::text('made_by_job')] : $this->userOf($cell['user']);
             $row = [isset($table) ? strval($table->table_view_name) : '#' . $cell['table'], $code, $name];
             foreach ($kinds as $kind) {
@@ -1050,7 +1052,8 @@ class AuditReport
     protected function rowsPublicForms(): array
     {
         $rows = [];
-        foreach (PublicForm::query()->orderBy('id')->get() as $form) {
+        // their forms at once (one query, not one for each public form)
+        foreach (PublicForm::query()->with('custom_form')->orderBy('id')->get() as $form) {
             $customForm = $form->custom_form;
             $table = isset($customForm) ? CustomTable::getEloquent($customForm->custom_table_id) : null;
             $start = $form->getOption('validity_period_start');
@@ -1077,7 +1080,81 @@ class AuditReport
      *
      * @return array<int, array<int, string>>
      */
+    protected function rowsAccessReviews(): array
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('access_reviews')) {
+            return [];
+        }
+        $reviews = \Exceedone\Exment\Model\AccessReview::query()->where('status', \Exceedone\Exment\Model\AccessReview::CLOSED)
+            ->where('closed_at', '>=', $this->from)->where('closed_at', '<', $this->until)->orderBy('closed_at')->get();
+        if ($reviews->isEmpty()) {
+            return [];
+        }
+        $items = \Exceedone\Exment\Model\AccessReviewItem::query()->whereIn('access_review_id', $reviews->pluck('id'))->orderBy('id')->get();
+        $ids = $items->pluck('base_user_id')->merge($items->pluck('decided_user_id'))->filter()->unique()->values();
+        $users = getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->whereIn('id', $ids)->get()->keyBy('id');
+        $rows = [];
+        foreach ($reviews as $review) {
+            foreach ($items->where('access_review_id', $review->id) as $item) {
+                $user = $users[$item->base_user_id] ?? null;
+                $by = isset($item->decided_user_id) ? ($users[$item->decided_user_id] ?? null) : null;
+                $rows[] = [
+                    $review->name,
+                    $this->date($review->closed_at),
+                    isset($user) ? strval(array_get($user->value ?? [], 'user_code')) : '#' . $item->base_user_id,
+                    isset($user) ? strval(array_get($user->value ?? [], 'user_name')) : '',
+                    isset($item->decision) ? strval(exmtrans('access_review.decisions.' . $item->decision)) : strval(exmtrans('access_review.undecided')),
+                    isset($by) ? strval(array_get($by->value ?? [], 'user_name')) : '',
+                    strval($item->comment ?? ''),
+                ];
+            }
+        }
+        return $rows;
+    }
+
+    /**
+     * @return array<int, array<int, string>>
+     */
+    /** @var \Illuminate\Support\Collection<int|string, CustomTable>|null the tables of the site by id */
+    protected $tablesById;
+
+    /**
+     * A table by its id, from the tables of the site read once. The logs name tables deleted
+     * since; looking up an id that is not found reads every table again (CustomTable::getEloquent),
+     * for each row.
+     *
+     * @param mixed $id
+     */
+    protected function tableById($id): ?CustomTable
+    {
+        if (!isset($this->tablesById)) {
+            $this->tablesById = CustomTable::allRecords()->keyBy('id');
+        }
+        $table = $this->tablesById->get(intval($id));
+        return $table instanceof CustomTable ? $table : null;
+    }
+
+    /** How long the security of the report is kept (the checks ask the site itself and the backups). */
+    public const SECURITY_KEEP_SECONDS = 600;
+
+    /**
+     * The security: the checks of the security check and the last backup, kept
+     * SECURITY_KEEP_SECONDS for this site (it is the state now, not of the period).
+     *
+     * @return array<int, array<int, string>>
+     */
     protected function rowsSecurity(): array
+    {
+        $key = 'exment_audit_security:' . substr(hash('sha256', strval(config('app.key'))), 0, 16) . ':' . app()->getLocale();
+        return \Cache::remember($key, static::SECURITY_KEEP_SECONDS, function () {
+            return $this->securityRows();
+        });
+    }
+
+    /**
+     * @return array<int, array<int, string>>
+     */
+    protected function securityRows(): array
     {
         $rows = [];
         $rows[] = [static::text('security.version'), strval(\Exment::version(false)), 'PHP ' . PHP_VERSION];
@@ -1323,7 +1400,7 @@ class AuditReport
             return '';
         }
         if ($type === RoleType::TABLE) {
-            $table = CustomTable::getEloquent($targetId);
+            $table = $this->tableById($targetId);
             return isset($table) ? strval($table->table_view_name) : '#' . strval($targetId);
         }
         if ($type === RoleType::PLUGIN) {

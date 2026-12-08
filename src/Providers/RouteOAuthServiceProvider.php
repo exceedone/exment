@@ -39,6 +39,14 @@ class RouteOAuthServiceProvider extends ServiceProvider
      */
     protected function forAuthorization()
     {
+        // Passport 13 no longer registers its "passport" view namespace nor renders the consent
+        // screen by itself: register Exment's view (the published copy wins) and tell Passport to use it.
+        \Illuminate\Support\Facades\View::addNamespace('passport', [
+            resource_path('views/vendor/passport'),
+            __DIR__ . '/../../resources/views/vendor/passport',
+        ]);
+        Passport::authorizationView('passport::authorize');
+
         Route::group($this->getOauthWebOptions(), function ($router) {
             $router->get('/authorize', [
                 'uses' => 'AuthorizationController@authorize',
@@ -184,19 +192,35 @@ class RouteOAuthServiceProvider extends ServiceProvider
     {
         parent::boot();
 
-        if (canConnection() && hasTable(SystemTableName::SYSTEM) && System::api_available()) {
-            app(AuthorizationServer::class)->enableGrantType(
-                $this->makeApiKeyGrant(),
-                // @phpstan-ignore-next-line
-                Passport::tokensExpireIn()
-            );
-
-            app(AuthorizationServer::class)->enableGrantType(
-                $this->makePasswordGrant(),
-                // @phpstan-ignore-next-line
-                Passport::tokensExpireIn()
-            );
+        // The grants of Exment are added when the authorization server is made (a request for a
+        // token), not here. Making it here read the keys of OAuth and needed APP_KEY on every
+        // request and every artisan command: with Passport 13, a site with the API on and a key
+        // missing (moved to another server, storage made again) could not run any command,
+        // passport:keys and key:generate among them.
+        $this->app->afterResolving(AuthorizationServer::class, function (AuthorizationServer $server) {
+            $this->enableExmentGrants($server);
+        });
+        if ($this->app->resolved(AuthorizationServer::class)) {
+            $this->enableExmentGrants($this->app->make(AuthorizationServer::class));
         }
+    }
+
+    /**
+     * The grants of Exment (the API key, the password with Exment's login) on the server.
+     */
+    protected function enableExmentGrants(AuthorizationServer $server): void
+    {
+        if (!canConnection() || !hasTable(SystemTableName::SYSTEM) || !System::api_available()) {
+            return;
+        }
+        $server->enableGrantType(
+            $this->makeApiKeyGrant(),
+            Passport::tokensExpireIn()
+        );
+        $server->enableGrantType(
+            $this->makePasswordGrant(),
+            Passport::tokensExpireIn()
+        );
     }
 
     /**
@@ -208,7 +232,6 @@ class RouteOAuthServiceProvider extends ServiceProvider
             $this->app->make(RefreshTokenRepository::class)
         );
 
-        // @phpstan-ignore-next-line
         $grant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());
 
         return $grant;
@@ -224,7 +247,6 @@ class RouteOAuthServiceProvider extends ServiceProvider
             $this->app->make(Bridge\RefreshTokenRepository::class)
         );
 
-        // @phpstan-ignore-next-line
         $grant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());
 
         return $grant;

@@ -55,6 +55,33 @@ class TuningController extends AdminControllerBase
             'autoLast' => AutoTuning::last(),
             // the upkeep of the database (ISS02989), while its feature is on
             'db' => static::dbData(),
+            // the performance advice, while its feature is on (ISS03041)
+            'adviceUrl' => \Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\Tuning\UsageMeter::FEATURE) ? admin_urls('tuning', 'advice') : null,
+        ]));
+        return $content;
+    }
+
+    /**
+     * The performance advice (ISS03041): what would make the site faster, with its usage.
+     *
+     * @return Content
+     */
+    public function advice(Request $request, Content $content)
+    {
+        $this->setPageInfo(exmtrans('tuning.advice.header'), exmtrans('tuning.advice.header'), exmtrans('tuning.advice.description'), 'fa-tachometer');
+        $this->AdminContent($content);
+        $advice = new \Exceedone\Exment\Services\Tuning\TuningAdvice();
+        $content->row(view('exment::tuning.advice', [
+            'counted' => $advice->counted(),
+            'dataCounted' => $advice->dataCounted(),
+            'keepDays' => \Exceedone\Exment\Services\Tuning\UsageMeter::KEEP_DAYS,
+            'slowPages' => $advice->slowPages(),
+            'indexes' => $advice->indexes(),
+            'regularColumns' => $advice->regularColumns(),
+            'oldData' => $advice->oldData(),
+            'settings' => $advice->settings(),
+            'actionUrl' => admin_urls('tuning', 'action'),
+            'tuningUrl' => admin_url('tuning'),
         ]));
         return $content;
     }
@@ -90,6 +117,20 @@ class TuningController extends AdminControllerBase
         // the upkeep of the database (ISS02989)
         if (in_array($action, ['db_analyze', 'db_optimize', 'db_plan'], true)) {
             return $this->dbAction($request, $action);
+        }
+
+        // the data of the advice counted now, by its scheduled job (ISS03041)
+        if ($action === \Exceedone\Exment\Services\Tuning\TuningAdvice::ACTION_COUNT) {
+            if (!\Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\Tuning\UsageMeter::FEATURE)) {
+                abort(404);
+            }
+            [$done, $reason] = \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::runNow(\Exceedone\Exment\Services\Tuning\TuningAdvice::COUNT_JOB, \Exment::getUserId());
+            if ($done) {
+                admin_toastr(exmtrans('tuning.advice.count_started'));
+            } else {
+                admin_toastr(\Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::unavailableText($reason ?? 'failed') . ' ' . exmtrans('tuning.advice.count_command'), 'error');
+            }
+            return redirect()->to(admin_urls('tuning', 'advice'));
         }
 
         // the search index of the chosen columns, added in the background (ISS02927)

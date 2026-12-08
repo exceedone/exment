@@ -46,7 +46,6 @@ class JvnColumnItemXssFixedTest extends SecurityRegressionTestCase
         $item->setFormColumnOptions($options);
 
         $method = new ReflectionMethod($item, '_html');
-        $method->setAccessible(true);
 
         return (string) $method->invoke($item, $value);
     }
