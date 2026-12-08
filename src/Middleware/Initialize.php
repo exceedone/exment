@@ -236,7 +236,9 @@ class Initialize
     {
         //// set from env
         if (!is_null($env = config('exment.locale', env('APP_LOCALE')))) {
-            \App::setLocale($env);
+            // only an installed language (en-US -> en), else the default
+            $installed = \Exceedone\Exment\Services\UserLocale::installed();
+            \App::setLocale(\Exceedone\Exment\Services\UserLocale::match(is_string($env) ? $env : null, $installed) ?? 'en');
         }
         if (!is_null($env = config('exment.timezone', env('APP_TIMEZONE')))) {
             Config::set('app.timezone', $env);

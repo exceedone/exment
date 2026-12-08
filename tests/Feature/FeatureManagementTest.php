@@ -267,8 +267,20 @@ class FeatureManagementTest extends FeatureTestBase
         $this->assertSame('a::b c', Features::label('exment_test.plain'));
     }
 
+    /**
+     * No plugin of the machine's database: one whose class cannot be made there (its files are not
+     * on that machine) keeps the set from being cached. The transaction of the test puts them back.
+     */
+    protected function noPluginsOfTheMachine(): void
+    {
+        DB::table('plugins')->update(['active_flg' => false]);
+        Features::forgetPluginsCache();
+        Features::reset();
+    }
+
     public function testWithTheRoutesCachedThePluginsAreNotMadeEachTime(): void
     {
+        $this->noPluginsOfTheMachine();
         // the routes cached (php artisan route:cache)
         Features::routesCachedForTests(true);
         try {
@@ -300,6 +312,7 @@ class FeatureManagementTest extends FeatureTestBase
 
     public function testTheCacheOfThePluginsIsKeptOnlyWhenAll(): void
     {
+        $this->noPluginsOfTheMachine();
         Features::routesCachedForTests(true);
         $broken = null;
         $cache = null;

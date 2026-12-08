@@ -98,6 +98,30 @@ class MeiliSetupCommandTest extends FeatureTestBase
         $this->assertEmpty($this->requestsTo('GET', '/health'));
     }
 
+    /**
+     * A database that does not answer (docker: MySQL not up yet): it waits, then stops with what
+     * to do, not with an error of PDO. Tried on a connection of its own (the test's is in a
+     * transaction).
+     */
+    public function testADatabaseThatDoesNotAnswerStopsWithWhatToDo(): void
+    {
+        config(['database.connections.meili_setup_down' => array_merge((array) config('database.connections.' . config('database.default')), ['host' => '127.0.0.1', 'port' => 1])]);
+        $command = app(MeiliSetupCommand::class);
+        $buffer = new \Symfony\Component\Console\Output\BufferedOutput();
+        $command->setOutput(new \Illuminate\Console\OutputStyle(new \Symfony\Component\Console\Input\ArrayInput([]), $buffer));
+        $wait = new \ReflectionMethod($command, 'waitForDatabase');
+        $wait->setAccessible(true);
+        $started = microtime(true);
+        $this->assertFalse($wait->invoke($command, 2, 'meili_setup_down'));
+        $this->assertGreaterThanOrEqual(2, microtime(true) - $started, 'it waited');
+        $text = $buffer->fetch();
+        $this->assertStringContainsString('Waiting for the database', $text);
+        $this->assertStringContainsString('The database does not answer', $text);
+        // the database of the test answers at once
+        $this->assertTrue($wait->invoke($command, 0));
+        \DB::purge('meili_setup_down');
+    }
+
     public function testRejectsABadIndexNameAndTime(): void
     {
         $this->runArtisan('exment:meili-setup', ['--host' => 'http://127.0.0.1:1', '--index' => 'a b', '--key' => 'k', '--skip-env' => true])

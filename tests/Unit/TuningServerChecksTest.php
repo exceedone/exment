@@ -491,6 +491,12 @@ class TuningServerChecksTest extends UnitTestBase
         $this->assertLessThanOrEqual($tables + 1, count(array_filter($queries, function ($sql) {
             return stripos($sql, 'index') !== false && stripos($sql, 'custom_columns') === false;
         })));
+        // MySQL / MariaDB: every table in two queries of information_schema, not two for each table
+        if (in_array(\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->assertLessThanOrEqual(2, count(array_filter($queries, function ($sql) {
+                return stripos($sql, 'information_schema') !== false || stripos($sql, 'index_name as') !== false || stripos($sql, 'column_name as') !== false;
+            })), 'two queries of the schema');
+        }
         $this->assertFalse($check->isServerWide());
 
         // a column that says "search index" but has no index (inserted bare, as after a failed change)
@@ -506,6 +512,65 @@ class TuningServerChecksTest extends UnitTestBase
         } finally {
             \DB::table('custom_columns')->where('id', $columnId)->delete();
         }
+    }
+
+    /**
+     * PHP-FPM against the CPUs: the pools of all the sites on the server count together
+     * (ex1task, 2026-12: 10 pools of 6 on 2 vCPU).
+     *
+     * @return void
+     */
+    public function testPhpFpmCpu()
+    {
+        $pools = "";
+        for ($i = 1; $i <= 10; $i++) {
+            $pools .= "[tenant{$i}]\npm = ondemand\npm.max_children = 6\npm.process_idle_timeout = 3600s\n";
+        }
+        $check = new Tuning\PhpFpmTuning();
+        $check->files = [$this->tempFile($pools)];
+        $check->memoryMb = 64000;
+        $check->cpus = 2;
+        $this->assertSame(60, $check->totalChildren());
+        $this->assertTrue($check->tooManyForCpu());
+        $this->assertSame(SystemRequireResult::WARNING, $check->checkResult());
+        $this->assertStringContainsString(exmtrans('tuning.item.php_fpm.cpu', ['cpus' => 2]), strval($check->getResultText()));
+
+        // enough CPUs: no advice for the CPUs
+        $check = new Tuning\PhpFpmTuning();
+        $check->files = [$this->tempFile($pools)];
+        $check->memoryMb = 64000;
+        $check->cpus = 8;
+        $this->assertFalse($check->tooManyForCpu());
+        $this->assertSame(SystemRequireResult::OK, $check->checkResult());
+    }
+
+    /**
+     * LOG_LEVEL: debug and info are advised against; warning and above are fine.
+     *
+     * @return void
+     */
+    public function testLogLevel()
+    {
+        $check = new Tuning\LogLevelTuning();
+        $check->levels = ['single' => 'debug'];
+        $this->assertSame(SystemRequireResult::WARNING, $check->checkResult());
+        $this->assertSame(['single' => 'debug'], $check->noisy());
+        $this->assertStringContainsString('LOG_LEVEL=warning', strval($check->getFixText()));
+
+        $check = new Tuning\LogLevelTuning();
+        $check->levels = ['single' => 'warning', 'daily' => 'error'];
+        $this->assertSame(SystemRequireResult::OK, $check->checkResult());
+
+        // read from the config: a stack of channels, each with its level
+        config([
+            'logging.default' => 'stack',
+            'logging.channels.stack' => ['driver' => 'stack', 'channels' => ['single', 'daily']],
+            'logging.channels.single.level' => 'info',
+            'logging.channels.daily.level' => 'warning',
+        ]);
+        $check = new Tuning\LogLevelTuning();
+        $this->assertSame(['single' => 'info', 'daily' => 'warning'], $check->levels());
+        $this->assertSame(SystemRequireResult::WARNING, $check->checkResult());
     }
 
     /**

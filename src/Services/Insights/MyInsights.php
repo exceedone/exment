@@ -194,8 +194,11 @@ class MyInsights
                 });
         }
         $rows = [];
+        // the tables of the site at once: a table deleted since is in the log, and looking it up
+        // by its id read every table again, for each of them
+        $known = CustomTable::allRecords()->keyBy('id');
         foreach ($tables as $id => $counts) {
-            $table = CustomTable::getEloquent($id);
+            $table = $known->get($id);
             if (!isset($table)) {
                 continue;
             }

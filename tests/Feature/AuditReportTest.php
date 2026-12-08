@@ -246,6 +246,49 @@ class AuditReportTest extends FeatureTestBase
         $this->assertStringNotContainsString(hash('sha256', 'audit-ip'), json_encode($report->sections()) ?: '', 'never the hash of a key');
     }
 
+    /**
+     * Reading what the report shows at once: the public forms with their forms (one query, not
+     * one for each), the tables of the data even when the log names tables deleted since (they
+     * read every table again for each row), and the security kept for a while.
+     */
+    public function testTheSectionsReadAtOnce(): void
+    {
+        $admin = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->be($admin);
+        $table = \Exceedone\Exment\Model\CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL);
+        $form = \Exceedone\Exment\Model\CustomForm::getDefault($table);
+        $now = Carbon::now();
+        foreach (range(1, 8) as $i) {
+            \DB::table('public_forms')->insert(['uuid' => (string) \Illuminate\Support\Str::uuid(), 'custom_form_id' => $form->id, 'public_form_view_name' => "audit public form $i",
+                'active_flg' => 1, 'proxy_user_id' => $admin->base_user_id, 'options' => '{}', 'created_at' => $now, 'updated_at' => $now]);
+            // the log of a table deleted since
+            \DB::table('data_access_logs')->insert(['base_user_id' => $admin->base_user_id, 'custom_table_id' => 990000 + $i, 'kind' => 'read', 'via' => 'web', 'created_at' => $now->copy()->subHour()]);
+        }
+        $report = new AuditReport($now->copy()->subDay(), $now);
+        $queries = [];
+        \DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+
+        $forms = $report->section('public_forms');
+        $mine = array_values(array_filter($forms['rows'], fn ($row) => str_starts_with(strval($row[1] ?? ''), 'audit public form')));
+        $this->assertCount(8, $mine);
+        $this->assertStringContainsString(strval($table->table_view_name), implode(' ', $mine[0]));
+        $this->assertLessThanOrEqual(1, count(array_filter($queries, fn ($sql) => str_contains($sql, 'from `custom_forms`'))), 'the forms in one query');
+
+        $queries = [];
+        $data = $report->section('data_access');
+        $this->assertNotEmpty(array_filter($data['rows'], fn ($row) => str_starts_with(strval($row[0] ?? ''), '#9900')), 'a deleted table by its id');
+        $this->assertLessThanOrEqual(1, count(array_filter($queries, fn ($sql) => preg_match('/from `custom_tables`(?! where)/', $sql) === 1)), 'every table read once at most');
+
+        // the security: kept (the checks ask the site itself)
+        $report->section('security');
+        $queries = [];
+        (new AuditReport($now->copy()->subDay(), $now))->section('security');
+        $this->assertSame([], array_filter($queries, fn ($sql) => str_contains($sql, 'information_schema')), 'kept, not checked again');
+        \Cache::forget('exment_audit_security:' . substr(hash('sha256', strval(config('app.key'))), 0, 16) . ':' . app()->getLocale());
+    }
+
     public function testThePageTheCsvAndThePdf(): void
     {
         $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_ADMIN);

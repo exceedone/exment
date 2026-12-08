@@ -603,6 +603,31 @@ class SystemController extends AdminControllerBase
     }
 
     /**
+     * The update waiting after the files were replaced (the button of the dashboard): what
+     * `php artisan exment:update --force` does, the site in maintenance meanwhile.
+     *
+     * @param Request $request
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function runUpdate(Request $request)
+    {
+        // the system administrators only (the button is shown to them only)
+        if (!\Exment::user()->hasPermission(Enums\Permission::SYSTEM)) {
+            abort(403);
+        }
+        if (!\Exceedone\Exment\Services\Update\PendingUpdate::waiting()) {
+            admin_toastr(exmtrans('system.pending_update_none'));
+            return redirect(admin_url(''));
+        }
+        if (\Exceedone\Exment\Services\Update\PendingUpdate::run()) {
+            admin_toastr(exmtrans('system.pending_update_done'));
+        } else {
+            admin_error(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_failed'));
+        }
+        return redirect(admin_url(''));
+    }
+
+    /**
      * send test mail
      *
      * @param Request $request

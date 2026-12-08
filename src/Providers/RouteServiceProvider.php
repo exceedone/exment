@@ -53,7 +53,8 @@ class RouteServiceProvider extends ServiceProvider
             $token = $login_user instanceof \Exceedone\Exment\Model\LoginUser ? $login_user->token() : null;
             $client_id = $token instanceof \Laravel\Passport\Token ? $token->client_id : null;
             $per_minute = ApiRateRaises::perMinute($rate_limit, $login_user?->base_user_id, $client_id);
-            return Limit::perMinute($per_minute)->by($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()))
+            // by the site too: the same user id or IP on another tenant has its own count
+            return Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . ($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())))
                 ->response($tooMany(isset($login_user->base_user_id) ? intval($login_user->base_user_id) : null));
         });
     }
@@ -276,6 +277,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('system', 'SystemController@post');
             $router->put('system/filedelete', 'SystemController@filedelete');
             $router->post('system/send_testmail', 'SystemController@sendTestMail');
+            // the update waiting after the files were replaced, from the button of the dashboard
+            $router->post('system/run_update', 'SystemController@runUpdate');
 
             // the settings once on the detail page of the system settings (#2157)
             $router->get('safety_check_setting', 'SafetyCheckSettingController@index');
@@ -312,6 +315,7 @@ class RouteServiceProvider extends ServiceProvider
             // the security check (ISS02833)
             $router->get('security_check', 'SecurityCheckController@index');
             $router->post('security_check/fix', 'SecurityCheckController@fix');
+            $router->get('security_check/item/{key}', 'SecurityCheckController@item')->where('key', '[a-z0-9_]+');
             // ISS02935: a small body with an URL, an IP address and a path, sent through what is in front
             $router->post('security_check/firewall', 'SecurityCheckController@firewall');
             // the scheduled jobs (ISS02832)
@@ -319,6 +323,7 @@ class RouteServiceProvider extends ServiceProvider
             // the insights from the logs (ISS02964)
             $router->get('insights', 'InsightsController@index');
             $router->get('insights/export.csv', 'InsightsController@csv');
+            $router->get('insights/security/{card}', 'InsightsController@securityCard')->where('card', '[a-z]+');
             // the log management (ISS02839)
             $router->get('log_management', 'LogManagementController@index');
             // the alerts of the logs (ISS00150)

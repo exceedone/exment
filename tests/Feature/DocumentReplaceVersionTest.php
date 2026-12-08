@@ -94,6 +94,14 @@ class DocumentReplaceVersionTest extends FeatureTestBase
 
     public function testOnlyTheLimitOfOlderVersionsIsKept(): void
     {
+        // the limit of the server (2) is for a site without the thinning of the versions; with it on,
+        // the maximum of its policy applies instead. Off here, whatever the database of the machine
+        // has (the transaction of the test puts it back)
+        \Exceedone\Exment\Services\Features::save([\Exceedone\Exment\Services\VersionThinning::FEATURE => ['enabled' => false, 'role_groups' => null]]);
+        System::clearCache();
+        System::clearRequestSession();
+        \Exceedone\Exment\Services\Features::reset();
+        $this->assertFalse(\Exceedone\Exment\Services\VersionThinning::enabled());
         config(['exment.document_version_limit' => 2]);
         [$custom_value, $document] = $this->attach('docver-limit-1.txt', '1');
         $uuids = [strval($document->getValue('file_uuid', true))];

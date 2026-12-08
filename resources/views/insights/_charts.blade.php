@@ -1,7 +1,17 @@
 {{-- The charts of the insights pages: each canvas[data-insight] in the .exm-insights around it (Chart.js of Exment). --}}
     <script>
     (function () {
-        var root = document.currentScript ? document.currentScript.closest('.exm-insights') : document.querySelector('.exm-insights');
+        // Opened again by pjax (the period buttons), jQuery runs this in a script of its own in <head>: document.currentScript
+        // is that one, outside the page, and closest() finds nothing (the charts were left empty). Then the last
+        // .exm-insights not drawn yet is the page that came.
+        var current = document.currentScript;
+        var root = (current && current.closest('.exm-insights')) || (function () {
+            var all = document.querySelectorAll('.exm-insights');
+            for (var i = all.length - 1; i >= 0; i--) {
+                if (!all[i].dataset.drawn) { return all[i]; }
+            }
+            return null;
+        })();
         if (!root) { return; }
         // Chart.js comes at the end of the page: on the first load, draw when it is there
         if (!window.Chart) {

@@ -187,6 +187,32 @@ class ListItem implements ItemInterface
         return new self($dashboard_box);
     }
 
+    /** How long the count of a list box is kept (seconds): only the numbers of the page links. */
+    public const COUNT_KEEP_SECONDS = 60;
+
+    /**
+     * The count of the rows of the box, for its page links. Counting a big table (with its
+     * filters) can take longer than reading the rows of the page, on every opening of the
+     * dashboard, so it is kept COUNT_KEEP_SECONDS for the same query (this box, its filters,
+     * the user's permission: the SQL with its values) on this site. The rows are read each time.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model> $query
+     */
+    protected function countKept($query): int
+    {
+        $count = function () use ($query): int {
+            return intval($query->toBase()->getCountForPagination());
+        };
+        try {
+            $base = $query->toBase();
+            $key = 'exment_dashbox_count:' . substr(hash('sha256', strval(config('app.key'))), 0, 16) . ':' . $this->dashboard_box->suuid . ':'
+                . hash('sha256', $base->toSql() . "\0" . json_encode($base->getBindings()));
+            return intval(\Cache::remember($key, static::COUNT_KEEP_SECONDS, $count));
+        } catch (\Throwable $e) {
+            return $count();
+        }
+    }
+
     /**
      * set paginate
      */
@@ -219,8 +245,10 @@ class ListItem implements ItemInterface
 
         $this->custom_table->setQueryWith($query, $this->custom_view);
 
-        // get data
-        $this->paginate = $query->paginate($pager_count);
+        // get data: the rows each time, the count for the page links kept a moment (countKept)
+        $this->paginate = $query->paginate($pager_count, ['*'], 'page', null, function () use ($query) {
+            return $this->countKept($query);
+        });
 
         $this->prefetchReferences($this->paginate->getCollection(), $this->custom_view->custom_view_columns_cache);
     }
