@@ -115,6 +115,11 @@ class ViewBuilder
             if (!isset($columnsOf[$column])) {
                 throw new ToolError("sorts[$i].column: the table has no column \"$column\".");
             }
+            // as the view page offers: a column with a search index, of one value (a sort by
+            // another column is not applied to the list)
+            if (!$columnsOf[$column]->column_item->sortable()) {
+                throw new ToolError("sorts[$i].column: a view sorts only by a column with a search index and one value; \"$column\" has no search index (a system administrator can give it one in the settings of the column) or has more than one value.");
+            }
             $direction = strval($sort['direction'] ?? 'asc');
             if (!in_array($direction, ['asc', 'desc'], true)) {
                 throw new ToolError("sorts[$i].direction: asc or desc.");
