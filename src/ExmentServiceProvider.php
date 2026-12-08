@@ -730,6 +730,11 @@ class ExmentServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__ . '/../resources/views', 'exment');
         $this->loadTranslationsFrom(__DIR__ . '/../resources/lang', 'exment');
 
+        // exment:update and cache:clear: no plugin is read, so that a broken one cannot stop them
+        if (PluginBootGuard::skipsBoot()) {
+            return;
+        }
+
         // load plugins
         if (!canConnection() || !hasTable(SystemTableName::PLUGIN)) {
             return;
