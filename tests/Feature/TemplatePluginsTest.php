@@ -315,7 +315,11 @@ class TemplatePluginsTest extends FeatureTestBase
         $warning = session('warning');
         $this->assertNotNull($warning);
         // the message: [HtmlString] (admin_html_message)
-        $text = collect($warning->get('message'))->flatten()->map(fn ($m) => strval($m))->implode(' ');
+        $text = '';
+        $messages = (array) $warning->get('message');
+        array_walk_recursive($messages, function ($m) use (&$text) {
+            $text .= ' ' . strval($m);
+        });
         $this->assertStringContainsString('tp_missing_table', $text);
     }
 
