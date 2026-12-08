@@ -42,6 +42,38 @@ trait DriverSql
         }, $mysqlText);
     }
 
+    /**
+     * The alias Laravel gives the column of a count or a sum (`as aggregate` up to Laravel 12, quoted since 13):
+     * read from the grammar, so a test states the text of the Laravel it runs on.
+     */
+    protected static function aggregateAlias(): string
+    {
+        static $alias = null;
+        if ($alias === null) {
+            $sql = strval(\DB::pretend(function () {
+                \DB::table('exment_alias_probe')->count();
+            })[0]['query'] ?? '');
+            $alias = str_contains($sql, ' as ' . static::q('aggregate')) ? static::q('aggregate') : 'aggregate';
+        }
+        return $alias;
+    }
+
+    /**
+     * What MySQL / MariaDB compare json_type() with for a JSON null (`'NULL'` up to Laravel 12,
+     * `json_type('null')` since 13): read from the grammar of the Laravel the test runs on.
+     */
+    protected static function jsonNullType(): string
+    {
+        static $type = null;
+        if ($type === null) {
+            $sql = strval(\DB::pretend(function () {
+                \DB::table('exment_alias_probe')->whereNull('value->probe')->get();
+            })[0]['query'] ?? '');
+            $type = str_contains($sql, "json_type('null')") ? "json_type('null')" : "'NULL'";
+        }
+        return $type;
+    }
+
     /** The text value of a JSON key of a (already quoted) column, as the engine reads it for comparison. */
     protected static function jsonText(string $quotedColumn, string $key): string
     {

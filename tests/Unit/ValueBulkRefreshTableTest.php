@@ -133,7 +133,7 @@ class ValueBulkRefreshTableTest extends UnitTestBase
             if (static::sqlServer()) {
                 $expected = 'update ' . static::q($t) . ' set ' . static::q('value') . ' = JSON_MODIFY(' . static::q('value') . ", '$.\"$n\"', NULL) where " . static::jsonExtract(static::q('value'), $n) . ' is not null';
             } else {
-                $expected = "update `$t` set `value` = json_remove(`value`, '$.\"$n\"') where (json_extract(`value`, '$.\"$n\"') is not null AND json_type(json_extract(`value`, '$.\"$n\"')) != 'NULL')";
+                $expected = "update `$t` set `value` = json_remove(`value`, '$.\"$n\"') where (json_extract(`value`, '$.\"$n\"') is not null AND json_type(json_extract(`value`, '$.\"$n\"')) != " . static::jsonNullType() . ')';
             }
             $this->assertCount(1, array_filter($removes, function ($q) use ($expected) {
                 return $q['query'] === $expected && $q['bindings'] === [];

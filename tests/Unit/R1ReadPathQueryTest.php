@@ -304,7 +304,7 @@ class R1ReadPathQueryTest extends UnitTestBase
     {
         $db = getDBTableName($this->childTable());
         $key = static::sqlServer() ? "try_convert(float, $key)" : $key;
-        return static::quoted("select sum($key) as aggregate from `$db` where `$db`.`parent_type` = ? and `$db`.`parent_id` = ?"
+        return static::quoted("select sum($key) as " . static::aggregateAlias() . " from `$db` where `$db`.`parent_type` = ? and `$db`.`parent_id` = ?"
             . " and `$db`.`parent_id` is not null and `$db`.`deleted_at` is null");
     }
 

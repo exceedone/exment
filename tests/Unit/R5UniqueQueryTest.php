@@ -126,14 +126,14 @@ class R5UniqueQueryTest extends UnitTestBase
         }
         $errors = $result === true ? [] : $result;
         $log = array_values(array_filter($log, function ($q) {
-            return strpos($q['query'], 'select count(*) as aggregate from ' . static::q($this->db())) === 0;
+            return strpos($q['query'], 'select count(*) as ' . static::aggregateAlias() . ' from ' . static::q($this->db())) === 0;
         }));
         return [$errors, $log];
     }
 
     protected function countSql(array $conditions, array $extra = []): string
     {
-        return 'select count(*) as aggregate from ' . static::q($this->db()) . ' where ' . implode(' and ', array_merge($conditions, $extra, [static::q('deleted_at') . ' is null']));
+        return 'select count(*) as ' . static::aggregateAlias() . ' from ' . static::q($this->db()) . ' where ' . implode(' and ', array_merge($conditions, $extra, [static::q('deleted_at') . ' is null']));
     }
 
     protected function isUniqueError(array $errors, string $key, array $names): bool
@@ -277,7 +277,7 @@ class R5UniqueQueryTest extends UnitTestBase
         // for both a missing key and a JSON null, so a single IS NULL covers the same rows
         $nullCheck = static::sqlServer()
             ? static::jsonExtract(static::q('value'), 'integer') . ' is null'
-            : "(json_extract(`value`, '$.\"integer\"') is null OR json_type(json_extract(`value`, '$.\"integer\"')) = 'NULL')";
+            : "(json_extract(`value`, '$.\"integer\"') is null OR json_type(json_extract(`value`, '$.\"integer\"')) = " . static::jsonNullType() . ')';
         $this->assertSame($this->countSql([
             $nullCheck,
             "{$this->idx('time')} = ?", "{$this->idx('yesno')} = ?",
@@ -323,7 +323,7 @@ class R5UniqueQueryTest extends UnitTestBase
         \DB::disableQueryLog();
         $this->assertTrue($result === true || !isset($result['integer']));
         $this->assertCount(0, array_filter($log, function ($q) {
-            return strpos($q['query'], 'select count(*) as aggregate from `' . $this->db() . '`') === 0;
+            return strpos($q['query'], 'select count(*) as ' . static::aggregateAlias() . ' from `' . $this->db() . '`') === 0;
         }));
     }
 

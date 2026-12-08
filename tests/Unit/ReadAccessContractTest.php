@@ -155,7 +155,7 @@ class ReadAccessContractTest extends UnitTestBase
 
     protected function uniqueCounts(array $log): array
     {
-        return $this->matching($log, 'select count(*) as aggregate from ' . static::q(getDBTableName(SystemTableName::USER)));
+        return $this->matching($log, 'select count(*) as ' . static::aggregateAlias() . ' from ' . static::q(getDBTableName(SystemTableName::USER)));
     }
 
     public function testLoginUniquesForANewUser(): void
@@ -180,7 +180,7 @@ class ReadAccessContractTest extends UnitTestBase
         $codeKey = $code->index_enabled ? static::q('column_' . $code->suuid) : static::jsonText(static::q('value'), 'user_code');
         $codeQuery = $this->matching($counts, $codeKey);
         $this->assertCount(1, $codeQuery);
-        $this->assertSame('select count(*) as aggregate from ' . static::q(getDBTableName($userTable)) . " where $codeKey = ? and " . static::q('deleted_at') . ' is null', $codeQuery[0]['query']);
+        $this->assertSame('select count(*) as ' . static::aggregateAlias() . ' from ' . static::q(getDBTableName($userTable)) . " where $codeKey = ? and " . static::q('deleted_at') . ' is null', $codeQuery[0]['query']);
         $this->assertSame(['user1'], $codeQuery[0]['bindings']);
 
         $fresh = $this->loginUser('p13-new', ['user_code' => 'p13-new', 'user_name' => 'p13', 'email' => 'p13-new@example.test'], ['sso_jit' => '1']);

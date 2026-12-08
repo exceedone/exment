@@ -477,7 +477,7 @@ class KanbanQueryKeyTest extends UnitTestBase
             // whereNull() on a JSON path is Laravel's JSON null check, not "is null" on the unquoted value
             // (SQL Server: json_value() is NULL for a missing key and for a JSON null)
             $null = $json && !static::sqlServer()
-                ? "(json_extract(`$db`.`value`, '$.\"select\"') is null OR json_type(json_extract(`$db`.`value`, '$.\"select\"')) = 'NULL')"
+                ? "(json_extract(`$db`.`value`, '$.\"select\"') is null OR json_type(json_extract(`$db`.`value`, '$.\"select\"')) = " . static::jsonNullType() . ')'
                 : "$g is null";
             $this->assertStringContainsString((static::sqlServer() ? 'select top 201 ' : 'select ') . "{$this->storedSelect()} from {$this->qdb()} where ($null or $g not in (", $q[0]['query']);
             $this->assertStringEndsWith(")) and ($l is null or $l = '') and {$this->qcol('deleted_at')} is null order by {$this->qcol('id')} asc" . (static::sqlServer() ? '' : ' limit 201 offset 0'), $q[0]['query']);

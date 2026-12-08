@@ -92,7 +92,7 @@ class CustomItemQueryPurposeTest extends UnitTestBase
             return static::jsonText($this->col('value'), $name) . ($not ? ' is not null' : ' is null');
         }
         $e = static::jsonExtract($this->col('value'), $name);
-        return $not ? "({$e} is not null AND json_type({$e}) != 'NULL')" : "({$e} is null OR json_type({$e}) = 'NULL')";
+        return $not ? '(' . $e . ' is not null AND json_type(' . $e . ') != ' . static::jsonNullType() . ')' : '(' . $e . ' is null OR json_type(' . $e . ') = ' . static::jsonNullType() . ')';
     }
 
     protected function filterSql(int $option, CustomItem $item, $value = null): array
