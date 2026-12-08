@@ -3,9 +3,9 @@
 namespace Exceedone\Exment\Services\DataImportExport\Formats\SpOut;
 
 use Exceedone\Exment\Services\DataImportExport\Formats\FormatBase;
-use Box\Spout\Writer\Common\Creator\WriterEntityFactory;
-use Box\Spout\Common\Entity\Cell;
-use Box\Spout\Reader\SheetInterface;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Reader\SheetInterface;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 abstract class SpOut extends FormatBase
@@ -45,12 +45,12 @@ abstract class SpOut extends FormatBase
                     if ($o instanceof \Carbon\Carbon) {
                         $o = $o->__toString();
                     }
-                    return WriterEntityFactory::createCell($o);
+                    return Cell::fromValue($o);
                 }, $output);
             }, $outputs);
 
             // set sheet name and create
-            if ($writer instanceof \Box\Spout\Writer\XLSX\Writer) {
+            if ($writer instanceof \OpenSpout\Writer\XLSX\Writer) {
                 if ($index == 0) {
                     $sheet = $writer->getCurrentSheet();
                 } else {
@@ -60,7 +60,7 @@ abstract class SpOut extends FormatBase
             }
 
             foreach ($outputs as $output) {
-                $writer->addRow(WriterEntityFactory::createRow($output));
+                $writer->addRow(new Row($output));
             }
 
             // if output as zip, save file, and new writer
@@ -136,8 +136,8 @@ abstract class SpOut extends FormatBase
     /**
      * get cell value
      *
-     * @param \Box\Spout\Common\Entity\Cell|string $cell
-     * @param Worksheet|\Box\Spout\Reader\SheetInterface $sheet
+     * @param Cell|string $cell
+     * @param Worksheet|SheetInterface<\OpenSpout\Reader\RowIteratorInterface> $sheet
      * @param bool $isGetMerge
      * @return null
      */
@@ -157,12 +157,11 @@ abstract class SpOut extends FormatBase
 
         // If SpOut, already Calculated.
         // $value = $cell->getCalculatedValue();
-        $value = $cell->getValue();
-        // @phpstan-ignore-next-line
-        $type = $cell->getType();
+        // a formula: its value as computed by the program that saved the file (as spout 3 gave it)
+        $value = $cell instanceof Cell\FormulaCell ? $cell->getComputedValue() : $cell->getValue();
 
         // is datetime, convert to date string
-        if ($type === Cell::TYPE_DATE && isset($value)) {
+        if ($value instanceof \DateTimeInterface) {
             // check hmi
             if ($value->format('H') > 0 || $value->format('i') > 0 || $value->format('s') > 0) {
                 $value = $value->format('Y-m-d H:i:s');

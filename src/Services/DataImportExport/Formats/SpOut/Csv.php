@@ -3,8 +3,9 @@
 namespace Exceedone\Exment\Services\DataImportExport\Formats\SpOut;
 
 use Exceedone\Exment\Services\DataImportExport\Formats\CsvTrait;
-use Box\Spout\Reader\Common\Creator\ReaderEntityFactory;
-use Box\Spout\Writer\Common\Creator\WriterEntityFactory;
+use OpenSpout\Reader\CSV\Options as ReaderOptions;
+use OpenSpout\Reader\CSV\Reader;
+use OpenSpout\Writer\CSV\Writer;
 
 class Csv extends SpOut
 {
@@ -30,9 +31,8 @@ class Csv extends SpOut
 
         // get data count
         foreach ($files as $file) {
+            // UTF-8 and the comma: given when the reader is made (openspout)
             $reader = $this->createReader();
-            $reader->setEncoding('UTF-8');
-            $reader->setFieldDelimiter(",");
             $reader->open($file);
 
             // cannot row count directry, so loop
@@ -59,8 +59,6 @@ class Csv extends SpOut
         }
 
         $reader = $this->createReader();
-        $reader->setEncoding('UTF-8');
-        $reader->setFieldDelimiter(",");
         $reader->open($file);
 
         $array = [];
@@ -79,20 +77,23 @@ class Csv extends SpOut
 
 
     /**
-     * @return \Box\Spout\Writer\CSV\Writer
+     * @return Writer
      */
     // @phpstan-ignore-next-line
     protected function createWriter($spreadsheet)
     {
-        return WriterEntityFactory::createCSVWriter();
+        return new Writer();
     }
 
 
     /**
-     * @return \Box\Spout\Reader\CSV\Reader
+     * @return Reader UTF-8, comma
      */
     protected function createReader()
     {
-        return ReaderEntityFactory::createCSVReader();
+        $options = new ReaderOptions();
+        $options->ENCODING = 'UTF-8';
+        $options->FIELD_DELIMITER = ',';
+        return new Reader($options);
     }
 }
