@@ -25,6 +25,7 @@ class PendingUpdateButtonTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
+        \Exceedone\Exment\Services\SystemRequire\Security\SupportedVersionSecurity::$database = null;
         if ($this->dir !== '') {
             array_map('unlink', glob($this->dir . '/*.php') ?: []);
             @rmdir($this->dir);
@@ -132,5 +133,63 @@ class PendingUpdateButtonTest extends FeatureTestBase
         [$kind, , $message] = PendingUpdate::report(['ok' => false, 'backup' => 'failed', 'backup_name' => null, 'backup_note' => 'no space']);
         $this->assertSame('error', $kind);
         $this->assertSame(strval(exmtrans('system.pending_update_backup_failed')), $message);
+    }
+
+    /**
+     * A database older than this version needs (MariaDB 10.4, MySQL 5.7): exment:update stops on
+     * it. The dashboard gives the reason instead of the button, and the update, when asked anyway,
+     * stops before the maintenance and the backup, with the reason (not only "failed, see the log").
+     */
+    public function testATooOldDatabaseGivesTheReasonAndTakesNoBackup(): void
+    {
+        $this->pendingMigration();
+        \Exceedone\Exment\Services\SystemRequire\Security\SupportedVersionSecurity::$database = ['type' => 'mariadb', 'version' => '10.4.32-MariaDB'];
+        $reason = strval(\Exceedone\Exment\Services\Installer\DatabaseRequirement::tooOld());
+        $this->assertStringContainsString('10.4.32', $reason);
+        $this->assertSame($reason, PendingUpdate::blocked());
+
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $html = (string) $this->get(admin_url(''))->getContent();
+        $this->assertStringNotContainsString('system/run_update', $html, 'no button');
+        $this->assertStringContainsString(e($reason), $html, 'the reason instead');
+
+        $backups = fn () => count(array_filter(\Storage::disk(\Exceedone\Exment\Model\Define::DISKNAME_BACKUP)->allFiles(), fn ($f) => str_contains($f, 'before-update-')));
+        $before = $backups();
+        $result = PendingUpdate::run();
+        $this->assertFalse($result['ok']);
+        $this->assertTrue($result['blocked'] ?? false);
+        $this->assertSame('off', $result['backup'], 'no backup for an update that cannot run');
+        $this->assertSame($before, $backups());
+        [$kind, , $message] = PendingUpdate::report($result);
+        $this->assertSame('error', $kind);
+        $this->assertStringContainsString($reason, $message);
+        $this->assertStringContainsString(strval(exmtrans('system.pending_update_database_too_old')), $message);
+
+        // the same through the service (exment:total-update): stopped before the maintenance and the backup
+        try {
+            \Exceedone\Exment\Services\Update\UpdateService::update(['maintenance' => false, 'backup' => true, 'publish' => true]);
+            $this->fail('not stopped');
+        } catch (\Exceedone\Exment\Exceptions\DatabaseTooOldException $e) {
+            $this->assertSame($reason, $e->getMessage());
+        }
+        $this->assertSame($before, $backups());
+        $this->assertSame(1, \Artisan::call('exment:total-update'));
+        $this->assertStringContainsString('10.4.32', \Artisan::output());
+        $this->assertSame($before, $backups());
+    }
+
+    /**
+     * exment:update failed: what it wrote is the reason (its last lines), in the message too.
+     */
+    public function testTheReasonOfAFailedUpdateIsGiven(): void
+    {
+        $this->assertNull(PendingUpdate::reasonOf("\n  \n"));
+        $this->assertSame('step 2 step 3 SQLSTATE[42000]: Syntax error', PendingUpdate::reasonOf("step 1\nstep 2\n\nstep 3\r\nSQLSTATE[42000]: Syntax error\n"));
+
+        [$kind, , $message] = PendingUpdate::report(['ok' => false, 'backup' => 'taken', 'backup_name' => 'before-update-20991231235959', 'backup_note' => null, 'reason' => 'SQLSTATE[42000]: Syntax error']);
+        $this->assertSame('error', $kind);
+        $this->assertStringContainsString(strval(exmtrans('system.pending_update_failed')), $message);
+        $this->assertStringContainsString('SQLSTATE[42000]: Syntax error', $message);
+        $this->assertStringContainsString('before-update-20991231235959', $message);
     }
 }
