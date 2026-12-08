@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-<img src="https://exment.net/docs/img/view_kanban/kanban_board.png" alt="Kanban view của Exment" width="800">
+<img src=".github/images/screenshots/kanban.png" alt="Kanban view của Exment" width="800">
 </p>
 
 
@@ -97,19 +97,19 @@ Và còn rất nhiều chức năng khác.
 ## Màn hình
 
 ### Danh sách dữ liệu
-![Danh sách dữ liệu](https://exment.net/wp-content/uploads/2020/03/list_of_data.gif)  
+![Danh sách dữ liệu](.github/images/screenshots/list.png)  
   
 ### Sửa dữ liệu
-![Sửa dữ liệu](https://exment.net/wp-content/uploads/2020/03/list_edit.gif)  
+![Sửa dữ liệu](.github/images/screenshots/edit.png)  
   
 ### Tìm kiếm
-![Tìm kiếm](https://exment.net/wp-content/uploads/2020/03/search.gif)
+![Tìm kiếm](.github/images/screenshots/search.png)
 
 ### Dashboard
-![Dashboard](https://exment.net/wp-content/uploads/2020/03/dashboard.gif)
+![Dashboard](.github/images/screenshots/dashboard.png)
 
 ### Lịch
-![Lịch](https://exment.net/wp-content/uploads/2019/05/capture_7_calendarview.png)
+![Lịch](.github/images/screenshots/calendar.png)
 
 
 ## Bắt đầu nhanh (QuickStart)
