@@ -238,7 +238,7 @@ class NotifyTemplate
         $notify->trigger_settings = $triggerSettings;
         $notify->action_settings = $actions;
 
-        $viewSuuid = array_get($item, 'custom_view_suuid');
+        $viewSuuid = TemplateSuuids::get(CustomView::class, array_get($item, 'custom_view_suuid'));
         $notify->custom_view_id = $viewSuuid ? optional(CustomView::where('suuid', $viewSuuid)->first())->id : null;
 
         $mailKey = array_get($item, 'mail_key_name');
