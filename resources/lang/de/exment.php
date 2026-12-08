@@ -1884,6 +1884,7 @@ return [
         'password_reset_throttled' => 'Ein Link zum Zurücksetzen des Passworts wurde kürzlich gesendet. Bitte warten Sie, bevor Sie es erneut versuchen.',
         'back_login_page' => 'Zurück zur Anmeldeseite',
         'sso_provider_error' => 'Die Anmeldeinformationen konnten nicht vom Anbieter abgerufen werden. Wenn dies wiederholt fehlschlägt, wenden Sie sich bitte an Ihren Administrator.',
+        'saml_logout_not_confirmed' => 'Die Abmeldung beim Identitätsanbieter konnte nicht bestätigt werden. Sie sind von dieser Website abgemeldet. Schließen Sie den Browser, um auch die Sitzung beim Anbieter zu beenden.',
         'sso_email_unverified' => 'Die E-Mail-Adresse ist bei dem Dienst, mit dem Sie sich angemeldet haben, nicht bestätigt. Bitte bestätigen Sie sie und melden Sie sich erneut an.',
         'noexists_user' => 'Der Benutzer existiert nicht in Exment. Bitte bitten Sie Ihren Administrator, den Benutzer zuerst hinzuzufügen.',
         'throttle' => 'Zu viele Anmeldeversuche. Bitte versuchen Sie es nach %s Minuten erneut.',
