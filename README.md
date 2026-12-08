@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-<img src="https://exment.net/docs/img/view_kanban/kanban_board.png" alt="Exment kanban view" width="800">
+<img src=".github/images/screenshots/kanban.png" alt="Exment kanban view" width="800">
 </p>
 
 
@@ -97,19 +97,19 @@ And more and more and more functions....
 ## Screen Shot
 
 ### List of Data
-![List of Data](https://exment.net/wp-content/uploads/2020/03/list_of_data.gif)  
+![List of Data](.github/images/screenshots/list.png)  
   
 ### Data Edit
-![Data Edit](https://exment.net/wp-content/uploads/2020/03/list_edit.gif)  
+![Data Edit](.github/images/screenshots/edit.png)  
   
 ### Search
-![Search](https://exment.net/wp-content/uploads/2020/03/search.gif)
+![Search](.github/images/screenshots/search.png)
 
 ### Dashboard
-![Dashboard](https://exment.net/wp-content/uploads/2020/03/dashboard.gif)
+![Dashboard](.github/images/screenshots/dashboard.png)
 
 ### Calendar
-![Calendar](https://exment.net/wp-content/uploads/2019/05/capture_7_calendarview.png)
+![Calendar](.github/images/screenshots/calendar.png)
 
 
 ## QuickStart
