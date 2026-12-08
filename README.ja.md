@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-<img src="https://exment.net/docs/ja/img/view_kanban/kanban_board.png" alt="Exment のカンバンビュー" width="800">
+<img src=".github/images/screenshots/kanban.png" alt="Exment のカンバンビュー" width="800">
 </p>
 
 
@@ -97,19 +97,19 @@ Exment（エクスメント）は、プログラミングなしで業務シス�
 ## 画面
 
 ### データ一覧
-![データ一覧](https://exment.net/wp-content/uploads/2020/03/list_of_data.gif)  
+![データ一覧](.github/images/screenshots/list.png)  
   
 ### データの編集
-![データの編集](https://exment.net/wp-content/uploads/2020/03/list_edit.gif)  
+![データの編集](.github/images/screenshots/edit.png)  
   
 ### 検索
-![検索](https://exment.net/wp-content/uploads/2020/03/search.gif)
+![検索](.github/images/screenshots/search.png)
 
 ### ダッシュボード
-![ダッシュボード](https://exment.net/wp-content/uploads/2020/03/dashboard.gif)
+![ダッシュボード](.github/images/screenshots/dashboard.png)
 
 ### カレンダー
-![カレンダー](https://exment.net/wp-content/uploads/2019/05/capture_7_calendarview.png)
+![カレンダー](.github/images/screenshots/calendar.png)
 
 
 ## クイックスタート
