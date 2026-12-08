@@ -214,7 +214,7 @@ class McpTools
                 'condition' => ['type' => 'string', 'enum' => array_keys(ViewBuilder::CONDITIONS)],
                 'value' => ['description' => 'A text, a number, a date or a list of choices, as the condition needs.'],
             ], 'required' => ['column', 'condition']]],
-            'sorts' => ['type' => 'array', 'maxItems' => ViewBuilder::MAX_SORTS, 'items' => ['type' => 'object', 'properties' => [
+            'sorts' => ['type' => 'array', 'maxItems' => ViewBuilder::MAX_SORTS, 'description' => 'The order of the rows: by the columns get_table gives as sortable (with a search index, of one value).', 'items' => ['type' => 'object', 'properties' => [
                 'column' => ['type' => 'string'],
                 'direction' => ['type' => 'string', 'enum' => ['asc', 'desc']],
             ], 'required' => ['column']]],
@@ -697,6 +697,8 @@ class McpTools
                 'name_locales' => $column->name_locales,
                 'type' => $column->column_type,
                 'required' => boolval($column->getOption('required')),
+                // a view may sort by it (plan_view): a search index, one value
+                'sortable' => isset($column->column_item) && boolval($column->column_item->sortable()),
             ];
             $select = $column->getOption('select_item_valtext') ?? $column->getOption('select_item');
             if (is_string($select) && $select !== '') {

@@ -351,6 +351,50 @@ class McpBuildTest extends FeatureTestBase
         $this->assertTrue($this->tool($key, 'plan_view', ['table' => 'user', 'name' => 'x', 'columns' => ['user_name']])['isError']);
     }
 
+    /**
+     * A view sorts by a column with a search index only (as the view page offers): a sort by
+     * another column was kept and not applied, the rows came in the order they were made.
+     */
+    public function testAViewSortsByAnIndexedColumnOnly(): void
+    {
+        $key = $this->madeTable();
+        // a number: made without a search index
+        $columns = ['table' => static::TABLE, 'columns' => [['name' => 'amount', 'label' => 'Amount', 'type' => 'integer']]];
+        $planned = $this->data($this->tool($key, 'plan_columns', $columns));
+        $this->data($this->tool($key, 'add_columns', $columns + ['confirmation' => $planned['confirmation']]));
+        System::clearCache();
+        $table = CustomTable::getEloquent(static::TABLE);
+        $this->assertFalse(boolval(CustomColumn::getEloquent('amount', $table)->index_enabled));
+
+        $described = [];
+        foreach ((array) $this->data($this->tool($key, 'get_table', ['table' => static::TABLE]))['columns'] as $column) {
+            $described[$column['column']] = $column;
+        }
+        $this->assertFalse($described['amount']['sortable']);
+        $this->assertTrue($described['due']['sortable']);
+
+        $byAmount = ['table' => static::TABLE, 'name' => 'By amount', 'columns' => ['item', 'amount'], 'sorts' => [['column' => 'amount', 'direction' => 'desc']]];
+        $refused = $this->tool($key, 'plan_view', $byAmount);
+        $this->assertTrue($refused['isError']);
+        $this->assertStringContainsString('search index', (string) $refused['content'][0]['text']);
+
+        // by a column with one: the rows in that order
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        foreach ([['A', '2026-12-10'], ['B', '2026-12-12'], ['C', '2026-12-11']] as [$item, $due]) {
+            $row = $table->getValueModel();
+            $row->setValue(['item' => $item, 'due' => $due, 'state' => 'lent']);
+            $row->save();
+        }
+        $byDue = ['table' => static::TABLE, 'name' => 'By due', 'columns' => ['item', 'due'], 'sorts' => [['column' => 'due', 'direction' => 'desc']]];
+        $planned = $this->data($this->tool($key, 'plan_view', $byDue));
+        $this->data($this->tool($key, 'create_view', $byDue + ['confirmation' => $planned['confirmation']]));
+        System::clearCache();
+        $view = \Exceedone\Exment\Model\CustomView::query()->where('custom_table_id', $table->id)->where('view_view_name', 'By due')->firstOrFail();
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $rows = $view->filterSortModel(CustomTable::getEloquent(static::TABLE)->getValueModel()->query())->get();
+        $this->assertSame(['B', 'C', 'A'], $rows->map(fn ($r) => $r->getValue('item'))->all());
+    }
+
     public function testTheTableIsPutInTheMenu(): void
     {
         $key = $this->madeTable();
