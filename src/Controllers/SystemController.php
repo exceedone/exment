@@ -629,10 +629,22 @@ class SystemController extends AdminControllerBase
             admin_toastr(exmtrans('system.pending_update_none'));
             return redirect(admin_url(''));
         }
-        if (\Exceedone\Exment\Services\Update\PendingUpdate::run()) {
+        $result = \Exceedone\Exment\Services\Update\PendingUpdate::run();
+        if ($result['backup'] === 'failed') {
+            // the backup before the update failed: nothing was updated
+            admin_error(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_backup_failed'));
+            return redirect(admin_url(''));
+        }
+        if ($result['ok']) {
             admin_toastr(exmtrans('system.pending_update_done'));
         } else {
             admin_error(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_failed'));
+        }
+        // the backup taken first (to go back with), or why there is none
+        if ($result['backup'] === 'taken') {
+            admin_info(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_backup_taken', ['name' => $result['backup_name']]));
+        } elseif ($result['backup'] === 'skipped') {
+            admin_warning(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_backup_skipped', ['reason' => $result['backup_note']]));
         }
         return redirect(admin_url(''));
     }

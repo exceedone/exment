@@ -42,16 +42,24 @@ class PendingUpdate
 
     /**
      * The update, as `php artisan exment:update --force` (UpdateService: the site in maintenance
-     * meanwhile). True when it went through.
+     * meanwhile), with a backup first (named "before-update-<time>", on the backup page): when the
+     * backup fails, nothing is updated. A server that cannot make a backup is told, and updated.
+     *
+     * @return array{ok: bool, backup: string, backup_name: string|null, backup_note: string|null}
+     *     backup: "taken", "skipped" (backup_note says why), "failed" (nothing updated) or "off"
      */
-    public static function run(): bool
+    public static function run(): array
     {
+        $name = 'before-update-' . date('YmdHis');
         try {
-            UpdateService::update(['maintenance' => true, 'backup' => false, 'publish' => true]);
+            $result = UpdateService::update(['maintenance' => true, 'backup' => true, 'backup_name' => $name, 'publish' => true]);
+        } catch (\Exceedone\Exment\Exceptions\BackupFailedException $e) {
+            \Log::error('The update from the dashboard stopped: the backup before it failed.', ['exception' => $e]);
+            return ['ok' => false, 'backup' => 'failed', 'backup_name' => null, 'backup_note' => $e->getMessage()];
         } catch (\Throwable $e) {
             \Log::error('The update from the dashboard failed.', ['exception' => $e]);
-            return false;
+            return ['ok' => false, 'backup' => 'off', 'backup_name' => null, 'backup_note' => null];
         }
-        return !static::waiting();
+        return ['ok' => !static::waiting()] + $result;
     }
 }
