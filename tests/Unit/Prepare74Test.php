@@ -70,6 +70,7 @@ class Prepare74Test extends UnitTestBase
             'require php' => '^8.3',
             'require elibyy/tcpdf-laravel' => '^13.0',
             'require exceedone/exment' => '^7.4',
+            'require exceedone/exment-admin-core' => '^3.0',
             'require illuminate/support' => '^13.0',
             'require laravel/framework' => '^13.0',
             'require laravel/passport' => '^13.0',
@@ -96,7 +97,7 @@ class Prepare74Test extends UnitTestBase
     {
         $lines = Prepare74::commands(Prepare74::plan($this->boilerplate73()));
         $this->assertSame('composer remove --no-update dms/phpunit-arraysubset-asserts', $lines[0]);
-        $this->assertStringStartsWith('composer require --no-update "elibyy/tcpdf-laravel:^13.0" "exceedone/exment:^7.4"', $lines[1]);
+        $this->assertStringStartsWith('composer require --no-update "elibyy/tcpdf-laravel:^13.0" "exceedone/exment:^7.4" "exceedone/exment-admin-core:^3.0"', $lines[1]);
         $this->assertStringContainsString('"symfony/dom-crawler:^7.0|^8.0"', $lines[1]);
         $this->assertSame('composer require --dev --no-update "phpunit/phpunit:^12.5"', $lines[2]);
         $this->assertSame(['composer update -W', 'php artisan exment:update'], array_slice($lines, -2));
