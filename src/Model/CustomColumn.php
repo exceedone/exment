@@ -937,7 +937,7 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         ///// set view
         $update_flg = false;
         if (!is_null(array_get($json, 'options.select_target_view_suuid'))) {
-            $view = CustomView::where('suuid', array_get($json, 'options.select_target_view_suuid'))->first();
+            $view = CustomView::where('suuid', \Exceedone\Exment\Services\TemplateImportExport\TemplateSuuids::get(CustomView::class, array_get($json, 'options.select_target_view_suuid')))->first();
             if (isset($view)) {
                 $obj_column->setOption('select_target_view', $view->id);
                 $update_flg = true;

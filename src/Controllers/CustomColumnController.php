@@ -543,9 +543,13 @@ class CustomColumnController extends AdminControllerTableBase
 
         // set custom form columns --------------------------------------------------
         $add_custom_view_flg = app('request')->input('add_custom_view_flg');
-        if (boolval($add_custom_view_flg)) {
-            $view = CustomView::getDefault($this->custom_table, false);
-
+        $view = boolval($add_custom_view_flg) ? CustomView::getDefault($this->custom_table, false) : null;
+        // the view of all the data made just now (the first column of a new table) has the column
+        // already when it is indexed (createDefaultViewColumns): not twice
+        if (isset($view) && !$view->custom_view_columns()
+            ->where('view_column_type', ConditionType::COLUMN)
+            ->where('view_column_target_id', $model->id)
+            ->exists()) {
             // get order
             if ($view->custom_view_columns()->count() == 0) {
                 $order = 1;
