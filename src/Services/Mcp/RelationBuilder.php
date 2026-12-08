@@ -100,12 +100,55 @@ class RelationBuilder
         $relation->parent_custom_table_id = $parent->id;
         $relation->child_custom_table_id = $child->id;
         $relation->relation_type = static::TYPES[$plan['type']];
-        // the pivot table of many_to_many is made when it is saved (CustomRelation::boot)
+        // the pivot table of many_to_many is made when it is saved (CustomRelation::boot); not in a
+        // transaction (MySQL commits at a CREATE TABLE)
         $relation->save();
+        static::addBlock($parent, $child, intval($relation->relation_type));
         System::clearCache();
         TableBuilder::log('mcp/add_relation', $plan, $user);
         \Exceedone\Exment\Services\SchemaUpdates::record(TableBuilder::OWNER, ['relations' => [static::item($plan['parent'], $plan['child'])]]);
         return $relation;
+    }
+
+    /**
+     * The block of the child in the default form of the parent, as the form page adds it: for
+     * one_to_many, the rows of the child entered as a table on the page of the parent (with the
+     * columns of the child); for many_to_many, the select of the rows of the child. A relation
+     * removed takes its blocks with it (CustomRelation::deletingChildren).
+     */
+    protected static function addBlock(CustomTable $parent, CustomTable $child, int $type): void
+    {
+        System::clearRequestSession();
+        $form = \Exceedone\Exment\Model\CustomForm::getDefault($parent);
+        $blockType = $type === RelationType::ONE_TO_MANY ? \Exceedone\Exment\Enums\FormBlockType::ONE_TO_MANY : \Exceedone\Exment\Enums\FormBlockType::MANY_TO_MANY;
+        if ($form->custom_form_blocks()->where('form_block_type', $blockType)->where('form_block_target_table_id', $child->id)->exists()) {
+            return;
+        }
+        $block = new \Exceedone\Exment\Model\CustomFormBlock();
+        $block->custom_form_id = $form->id;
+        $block->form_block_type = $blockType;
+        $block->form_block_target_table_id = $child->id;
+        $block->form_block_view_name = $child->table_view_name;
+        $block->available = true;
+        if ($blockType !== \Exceedone\Exment\Enums\FormBlockType::ONE_TO_MANY) {
+            $block->save();
+            return;
+        }
+        // the rows as a table (as the form page sets it for a child block)
+        $block->setOption('hasmany_type', '1');
+        $block->save();
+        $order = 1;
+        foreach ($child->custom_columns()->orderBy('order')->get() as $column) {
+            $formColumn = new \Exceedone\Exment\Model\CustomFormColumn();
+            $formColumn->custom_form_block_id = $block->id;
+            $formColumn->form_column_type = \Exceedone\Exment\Enums\FormColumnType::COLUMN;
+            $formColumn->form_column_target_id = $column->id;
+            $formColumn->order = $order++;
+            $formColumn->row_no = 1;
+            $formColumn->column_no = 1;
+            $formColumn->width = 2;
+            $formColumn->save();
+        }
     }
 
     /** How SchemaUpdates keeps a relation: "parent>child". */

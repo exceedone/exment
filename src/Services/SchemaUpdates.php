@@ -4,7 +4,12 @@ namespace Exceedone\Exment\Services;
 
 use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\CustomRelation;
+use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\Workflow;
+use Exceedone\Exment\Model\WorkflowValue;
+use Exceedone\Exment\Services\Mcp\NotifyBuilder;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\Menu;
 use Exceedone\Exment\Model\Notify;
@@ -130,12 +135,12 @@ class SchemaUpdates
     /**
      * Keep what an update made for its owner (only when it made something).
      *
-     * @param array{from?: ?string, to?: ?string, tables?: string[], columns?: string[], menus?: string[], notifies?: string[], views?: string[], relations?: string[]} $made the views by suuid, the relations as "parent>child"
+     * @param array{from?: ?string, to?: ?string, tables?: string[], columns?: string[], menus?: string[], notifies?: string[], views?: string[], relations?: string[], workflows?: string[]} $made the views, the notifies and the workflows by suuid, the relations as "parent>child"
      */
     public static function record(string $owner, array $made): void
     {
-        $made += ['from' => null, 'to' => null, 'tables' => [], 'columns' => [], 'menus' => [], 'notifies' => [], 'views' => [], 'relations' => []];
-        if (count($made['tables']) + count($made['columns']) + count($made['menus']) + count($made['notifies']) + count($made['views']) + count($made['relations']) === 0) {
+        $made += ['from' => null, 'to' => null, 'tables' => [], 'columns' => [], 'menus' => [], 'notifies' => [], 'views' => [], 'relations' => [], 'workflows' => []];
+        if (count($made['tables']) + count($made['columns']) + count($made['menus']) + count($made['notifies']) + count($made['views']) + count($made['relations']) + count($made['workflows']) === 0) {
             return;
         }
         $settings = Features::settings();
@@ -229,6 +234,21 @@ class SchemaUpdates
                 }
             }
         }
+        // the workflows: only one no row has gone through (no workflow value); a workflow of a
+        // table removed below goes with it
+        foreach ((array) ($last['workflows'] ?? []) as $suuid) {
+            $workflow = Workflow::query()->where('suuid', strval($suuid))->first();
+            if (!$workflow instanceof Workflow) {
+                continue;
+            }
+            $name = strval($workflow->workflow_view_name);
+            if (WorkflowValue::query()->where('workflow_id', $workflow->id)->exists()) {
+                $out['kept'][] = $name;
+                continue;
+            }
+            $workflow->forceDelete();
+            $out['removed'][] = $name;
+        }
         foreach ((array) ($last['columns'] ?? []) as $item) {
             [$tableName, $columnName] = array_pad(explode('.', strval($item), 2), 2, '');
             $table = CustomTable::getEloquent($tableName);
@@ -270,7 +290,11 @@ class SchemaUpdates
             Menu::query()->where('menu_type', $type)->where('menu_name', $name)->get()->each(fn ($m) => $m->delete());
         }
         if (count((array) ($last['notifies'] ?? [])) > 0) {
-            Notify::query()->whereIn('suuid', (array) $last['notifies'])->get()->each(fn ($n) => $n->delete());
+            Notify::query()->whereIn('suuid', (array) $last['notifies'])->get()->each(function ($notify) {
+                $mailTemplateId = $notify->mail_template_id;
+                $notify->delete();
+                static::removeMadeMailTemplate($mailTemplateId);
+            });
         }
 
         $settings = Features::settings();
@@ -318,6 +342,23 @@ class SchemaUpdates
         }
         $relation->delete();
         return 'removed';
+    }
+
+    /**
+     * The mail template MCP made for a notify (its mail_key_name begins with
+     * NotifyBuilder::MAIL_KEY_PREFIX), when no notify uses it any more.
+     *
+     * @param mixed $id
+     */
+    protected static function removeMadeMailTemplate($id): void
+    {
+        if (!is_numeric($id) || Notify::query()->where('mail_template_id', $id)->exists()) {
+            return;
+        }
+        $template = getModelName(SystemTableName::MAIL_TEMPLATE)::find($id);
+        if ($template instanceof CustomValue && str_starts_with(strval($template->getValue('mail_key_name')), NotifyBuilder::MAIL_KEY_PREFIX)) {
+            $template->forceDelete();
+        }
     }
 
     /**

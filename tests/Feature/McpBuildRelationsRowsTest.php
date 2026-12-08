@@ -176,6 +176,37 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
         $this->error($this->tool($key, 'get_table', ['table' => 'no_such_table']));
     }
 
+    /** The block of a child in the default form of a parent. */
+    protected function block(CustomTable $parent, CustomTable $child, int $type): ?\Exceedone\Exment\Model\CustomFormBlock
+    {
+        $form = \Exceedone\Exment\Model\CustomForm::getDefault($parent);
+        return \Exceedone\Exment\Model\CustomFormBlock::query()->where('custom_form_id', $form->id)->where('form_block_type', $type)->where('form_block_target_table_id', $child->id)->first();
+    }
+
+    public function testSearchIndexesWithinTheLimitOfTheTable(): void
+    {
+        config(['exment.column_index_enabled_count' => 2]);
+        $key = $this->adminKey();
+        $request = ['table' => static::TAG, 'label' => 'Tags', 'columns' => [
+            ['name' => 'kind', 'type' => 'select', 'choices' => ['a', 'b']],
+            ['name' => 'note', 'type' => 'text'],
+            ['name' => 'since', 'type' => 'date'],
+            ['name' => 'owner', 'type' => 'user'],
+        ]];
+        $planned = $this->data($this->tool($key, 'plan_table', $request));
+        $this->assertSame([true, false, true, false], array_column($planned['plan']['columns'], 'indexed'));
+        $this->assertNull($planned['plan']['columns'][0]['why']);
+        $this->assertStringContainsString('without one', (string) $planned['plan']['columns'][3]['why']);
+        $this->data($this->tool($key, 'create_table', $request + ['confirmation' => $planned['confirmation']]));
+        System::clearCache();
+        $tag = CustomTable::getEloquent(static::TAG);
+        $this->assertTrue(boolval(CustomColumn::getEloquent('since', $tag)->getOption('index_enabled')));
+        $this->assertFalse(boolval(CustomColumn::getEloquent('owner', $tag)->getOption('index_enabled')));
+        // the table has 2: a new column is made without one
+        $more = $this->data($this->tool($key, 'plan_columns', ['table' => static::TAG, 'columns' => [['name' => 'due', 'type' => 'date']]]));
+        $this->assertFalse($more['plan']['columns'][0]['indexed']);
+    }
+
     public function testAColumnThatPointsToATable(): void
     {
         $key = $this->adminKey();
@@ -185,6 +216,10 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
         $this->assertInstanceOf(CustomColumn::class, $column);
         $this->assertSame('select_table', $column->column_type);
         $this->assertSame(intval($site->id), intval($column->getOption('select_target_table')));
+        // a column of a select type has a search index (its virtual column), a text column not
+        $this->assertTrue(boolval($column->getOption('index_enabled')));
+        $this->assertTrue(\Schema::hasColumn(getDBTableName($column->custom_table_id), $column->getIndexColumnName()));
+        $this->assertFalse(boolval(CustomColumn::getEloquent('city', $site)->getOption('index_enabled')));
         // get_table says the table it points to
         $columns = array_column($this->data($this->tool($key, 'get_table', ['table' => static::CHECK]))['columns'], null, 'column');
         $this->assertSame(static::SITE, $columns['checked_site']['target_table']);
@@ -227,6 +262,11 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
         $this->assertNotNull($relation);
         $this->assertSame(RelationType::ONE_TO_MANY, intval($relation->relation_type));
         $this->assertTrue(\DB::table('admin_operation_log')->where('path', 'mcp/add_relation')->exists(), 'kept in the operation log');
+        // the rows of the child are entered on the page of the parent: its block in the default form, with the columns of the child
+        $block = $this->block($site, $check, \Exceedone\Exment\Enums\FormBlockType::ONE_TO_MANY);
+        $this->assertNotNull($block);
+        $this->assertTrue(boolval($block->available));
+        $this->assertSame($check->custom_columns()->count(), $block->custom_form_columns()->count());
 
         // many_to_many: its pivot table is made
         $this->planned($key, 'plan_relation', 'add_relation', ['parent' => static::SITE, 'child' => static::TAG, 'type' => 'many_to_many']);
@@ -234,6 +274,7 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
         $this->assertNotNull($many);
         $this->assertSame(RelationType::MANY_TO_MANY, intval($many->relation_type));
         $this->assertTrue(\Schema::hasTable((string) $many->getRelationName()));
+        $this->assertNotNull($this->block($site, $tag, \Exceedone\Exment\Enums\FormBlockType::MANY_TO_MANY), 'the select of the tags on the form of the site');
 
         // refused: the same table, a table of the system, a relation there already (either
         // direction), a second parent of one_to_many, a table not there
@@ -273,6 +314,7 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
         System::clearCache();
         $this->assertFalse(CustomRelation::query()->where('parent_custom_table_id', $site->id)->where('child_custom_table_id', $tag->id)->exists());
         $this->assertFalse(\Schema::hasTable($pivot));
+        $this->assertNull($this->block($site, $tag, \Exceedone\Exment\Enums\FormBlockType::MANY_TO_MANY), 'its block went with it');
         // 2. the one_to_many relation: a child row has a parent, kept
         $undone = SchemaUpdates::undoLast(TableBuilder::OWNER);
         $this->assertSame([], $undone['removed']);

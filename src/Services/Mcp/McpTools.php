@@ -167,6 +167,39 @@ class McpTools
                 'parent_id' => ['type' => 'integer', 'description' => 'The id of the row of the parent table, when the table is the child of a one_to_many relation (optional).'],
             ], 'required' => ['values']]],
         ];
+        $actors = [
+            'users' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Users, by user_code or email.'],
+            'organizations' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Organizations, by organization_code or name.'],
+            'columns' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Columns of the table of type user or organization: the users or organizations of the row.'],
+            'created_user' => ['type' => 'boolean', 'description' => 'The user who made the row.'],
+        ];
+        $workflow = [
+            'table' => ['type' => 'string', 'description' => 'The table name (as list_tables gives): a table made by people without an active workflow.'],
+            'name' => ['type' => 'string', 'description' => 'The name of the new workflow: 1 to 40 characters, not the name of a workflow that is there.'],
+            'steps' => ['type' => 'array', 'minItems' => WorkflowBuilder::MIN_STEPS, 'maxItems' => WorkflowBuilder::MAX_STEPS, 'description' => 'The statuses in order. The first is the status of a new row (the start); the last ends the workflow. Each status but the last says who acts on it: they move the row on to the next status, and, from a status in the middle, back to the start.', 'items' => ['type' => 'object', 'properties' => ['name' => ['type' => 'string', 'description' => 'The name of the status: 1 to 30 characters.']] + $actors, 'required' => ['name']]],
+            'approve_label' => ['type' => 'string', 'description' => 'The name of the action to the next status (optional; "Approve", or "進める" on a site in Japanese).'],
+            'return_label' => ['type' => 'string', 'description' => 'The name of the action back to the start (optional; "Return", or "差し戻す" on a site in Japanese).'],
+        ];
+        $notify = [
+            'table' => ['type' => 'string', 'description' => 'The table name (as list_tables gives): a table made by people.'],
+            'name' => ['type' => 'string', 'description' => 'The name of the new notification: 1 to 40 characters, not the name of a notification of the table.'],
+            'trigger' => ['type' => 'string', 'enum' => array_keys(NotifyBuilder::TRIGGERS), 'description' => 'When it is sent: a row created, updated, or either.'],
+            'condition' => ['type' => 'object', 'description' => 'Only for the rows where a column equals a value (optional): a select, select_valtext, yesno or text column. It is made as a view of the kind "filter" of the table, the way the notification page limits a notification.', 'properties' => [
+                'column' => ['type' => 'string'],
+                'value' => ['description' => 'A choice (its key or text), 1 or 0 for yes / no, or a text.'],
+            ], 'required' => ['column', 'value']],
+            'targets' => ['type' => 'object', 'description' => 'Who gets it (at least one).', 'properties' => [
+                'users' => $actors['users'],
+                'organizations' => $actors['organizations'],
+                'columns' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Columns of the table of type user or organization.'],
+                'created_user' => ['type' => 'boolean', 'description' => 'The user who made the row.'],
+                'has_roles' => ['type' => 'boolean', 'description' => 'Everyone with permission on the table.'],
+            ]],
+            'channels' => ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string', 'enum' => array_keys(NotifyBuilder::CHANNELS)], 'description' => 'mail, and/or navbar (the bell of the app).'],
+            'subject' => ['type' => 'string', 'description' => 'The subject of the message (at most 200 characters); with body, or neither for the mail template of the site for saved data. The ${...} variables of the mail templates work, for example ${value_url}.'],
+            'body' => ['type' => 'string', 'description' => 'The text of the message (at most 2000 characters).'],
+            'notify_myself' => ['type' => 'boolean', 'description' => 'Also to the user who saved the row (optional; no by default, as on the notification page).'],
+        ];
         $required = ['table', 'label', 'columns'];
         $menu = [
             'table' => ['type' => 'string', 'description' => 'The table name (as list_tables gives).'],
@@ -258,6 +291,30 @@ class McpTools
                 'name' => 'add_rows',
                 'description' => 'Add the rows of a plan, after the person said yes to it: the same request as plan_rows, and its confirmation. All the rows are added, or none. Gives the ids of the rows. For users who may add data to the table, with a key or token of the scope "' . ApiScope::VALUE_WRITE . '".',
                 'inputSchema' => ['type' => 'object', 'properties' => $rows + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_rows gave for this request.']], 'required' => ['table', 'rows', 'confirmation']],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'plan_workflow',
+                'description' => 'What add_workflow would make: a new workflow of a table made by people (its statuses in order, and who acts on each), active for the table, checked. Nothing is made. Show the plan to the person and ask before add_workflow; give add_workflow the same request and the confirmation of this answer.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $workflow, 'required' => ['table', 'name', 'steps']],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'add_workflow',
+                'description' => 'Make the new workflow of a plan, after the person said yes to it: the same request as plan_workflow, and its confirmation. A table with an active workflow is refused; nothing that is there is changed.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $workflow + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_workflow gave for this request.']], 'required' => ['table', 'name', 'steps', 'confirmation']],
+                'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'plan_notify',
+                'description' => 'What add_notify would make: a new notification of a table made by people, sent when a row is created or updated, by mail and/or in the bell of the app, checked. Nothing is made. Show the plan to the person and ask before add_notify; give add_notify the same request and the confirmation of this answer.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $notify, 'required' => ['table', 'name', 'trigger', 'targets', 'channels']],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'add_notify',
+                'description' => 'Make the new notification of a plan, after the person said yes to it: the same request as plan_notify, and its confirmation. Nothing that is there is changed.' . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => $notify + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_notify gave for this request.']], 'required' => ['table', 'name', 'trigger', 'targets', 'channels', 'confirmation']],
                 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
             ],
         ];
@@ -407,6 +464,32 @@ class McpTools
                     $this->needRows();
                     $plan = RowBuilder::plan($this->table($args), $args, $this->user);
                     return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user, 'add_rows')]);
+                case 'plan_workflow':
+                    $this->needBuild();
+                    $plan = WorkflowBuilder::plan($this->table($args), $args);
+                    return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user, 'add_workflow')]);
+                case 'add_workflow':
+                    $this->needBuild();
+                    $table = $this->table($args);
+                    $plan = WorkflowBuilder::plan($table, $args);
+                    if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_workflow'), strval($args['confirmation'] ?? ''))) {
+                        throw new ToolError('The confirmation is not the one of this request: call plan_workflow with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    $workflow = WorkflowBuilder::add($table, $plan, $this->user);
+                    return $this->answer(['made' => ['table' => $table->table_name, 'workflow' => $workflow->workflow_view_name, 'url' => admin_urls('workflow', $workflow->id, 'edit')]]);
+                case 'plan_notify':
+                    $this->needBuild();
+                    $plan = NotifyBuilder::plan($this->table($args), $args);
+                    return $this->answer(['plan' => $plan, 'confirmation' => TableBuilder::confirmationOf($plan, $this->user, 'add_notify')]);
+                case 'add_notify':
+                    $this->needBuild();
+                    $table = $this->table($args);
+                    $plan = NotifyBuilder::plan($table, $args);
+                    if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_notify'), strval($args['confirmation'] ?? ''))) {
+                        throw new ToolError('The confirmation is not the one of this request: call plan_notify with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    $notify = NotifyBuilder::add($table, $plan, $this->user);
+                    return $this->answer(['made' => ['table' => $table->table_name, 'notify' => $notify->notify_view_name, 'url' => admin_urls('notify', $table->table_name, $notify->id, 'edit')]]);
                 case 'add_rows':
                     $this->needRows();
                     $table = $this->table($args);

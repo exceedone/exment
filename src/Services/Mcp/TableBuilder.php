@@ -23,6 +23,12 @@ class TableBuilder
         'select', 'select_valtext', 'select_table', 'yesno', 'user', 'organization', 'file', 'image',
     ];
 
+    /**
+     * The types of column made with a search index (the switch of the column page), so the views
+     * and the filters of the pages can use them, as many as a table may have.
+     */
+    public const INDEXED_TYPES = ['select', 'select_valtext', 'select_table', 'date', 'datetime', 'yesno', 'user', 'organization'];
+
     /** The owner of what MCP made in SchemaUpdates: its last one is taken back in Feature management. */
     public const OWNER = 'mcp';
 
@@ -36,7 +42,7 @@ class TableBuilder
      * The request as a plan: checked and in a fixed form (a ToolError says what is wrong).
      *
      * @param array<string, mixed> $args
-     * @return array{table: string, label: string, description: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null}>}
+     * @return array{table: string, label: string, description: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null, indexed: bool, why: string|null}>}
      */
     public static function plan(array $args): array
     {
@@ -59,10 +65,12 @@ class TableBuilder
      *
      * @param mixed $columns
      * @param array<int, string> $taken the names the table has already
-     * @return array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null}>
+     * @param int $indexed how many columns of the table have a search index already
+     * @return array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null, indexed: bool, why: string|null}>
      */
-    public static function columns($columns, array $taken = []): array
+    public static function columns($columns, array $taken = [], int $indexed = 0): array
     {
+        $limit = intval(config('exment.column_index_enabled_count', 20));
         if (!is_array($columns) || count($columns) === 0 || count($columns) > static::MAX_COLUMNS) {
             throw new ToolError('columns: 1 to ' . static::MAX_COLUMNS . ' columns.');
         }
@@ -94,6 +102,16 @@ class TableBuilder
             if ($type === 'select_table') {
                 $target = static::target($column['target'] ?? null, "columns[$i].target");
             }
+            // a search index, while the table may have one more (as the column page checks:
+            // exment.column_index_enabled_count)
+            $index = in_array($type, static::INDEXED_TYPES, true);
+            $why = null;
+            if ($index && $indexed >= $limit) {
+                $index = false;
+                $why = "The table has $limit columns with a search index already (the most a table may have): this column is made without one, so the views cannot filter or sort by it quickly.";
+            } elseif ($index) {
+                $indexed++;
+            }
             $columnLabel = trim(strval($column['label'] ?? ''));
             $out[] = [
                 'name' => $columnName,
@@ -102,6 +120,8 @@ class TableBuilder
                 'required' => boolval($column['required'] ?? false),
                 'choices' => $choices,
                 'target' => $target,
+                'indexed' => $index,
+                'why' => $why,
             ];
         }
         return $out;
@@ -133,7 +153,7 @@ class TableBuilder
      * system table), new columns only.
      *
      * @param array<string, mixed> $args
-     * @return array{table: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null}>}
+     * @return array{table: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null, indexed: bool, why: string|null}>}
      */
     public static function planColumns(CustomTable $table, array $args): array
     {
@@ -141,18 +161,19 @@ class TableBuilder
             throw new ToolError('Columns are added here to the tables made by people, not to the tables of the system.');
         }
         $taken = $table->custom_columns()->pluck('column_name')->map(fn ($n) => strval($n))->all();
-        return ['table' => strval($table->table_name), 'columns' => static::columns($args['columns'] ?? null, $taken)];
+        $indexed = \Exceedone\Exment\Model\CustomColumn::query()->where('custom_table_id', $table->id)->whereIn('options->index_enabled', [1, '1'])->count();
+        return ['table' => strval($table->table_name), 'columns' => static::columns($args['columns'] ?? null, $taken, $indexed)];
     }
 
     /**
      * The options of a column of a plan (as the template importer and the column page keep them).
      *
-     * @param array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null} $column
+     * @param array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null, indexed: bool, why: string|null} $column
      * @return array<string, string>
      */
     protected static function options(array $column): array
     {
-        $options = ['required' => $column['required'] ? '1' : '0', 'index_enabled' => '0'];
+        $options = ['required' => $column['required'] ? '1' : '0', 'index_enabled' => $column['indexed'] ? '1' : '0'];
         if ($column['type'] === 'select') {
             $options['select_item'] = implode("\n", $column['choices']);
         } elseif ($column['type'] === 'select_valtext') {
@@ -172,7 +193,7 @@ class TableBuilder
      * Add the columns of a plan to its table: each in the default form and the default view (as
      * the column page does when its switches are on), and keep it in the operation log.
      *
-     * @param array{table: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null}>} $plan
+     * @param array{table: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null, indexed: bool, why: string|null}>} $plan
      * @return array<int, string> the names of the columns added
      */
     public static function addColumns(CustomTable $table, array $plan, LoginUser $user): array
@@ -256,7 +277,7 @@ class TableBuilder
      * Make the table of a plan (its columns, as the template importer makes a table), and keep it
      * in the operation log.
      *
-     * @param array{table: string, label: string, description: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null}>} $plan
+     * @param array{table: string, label: string, description: string, columns: array<int, array{name: string, label: string, type: string, required: bool, choices: array<int, string>, target: string|null, indexed: bool, why: string|null}>} $plan
      */
     public static function create(array $plan, LoginUser $user): CustomTable
     {
