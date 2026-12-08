@@ -100,8 +100,6 @@ class AuthSamlController extends \ExmentAdminCore\Admin\Controllers\AuthControll
 
         $error_url = admin_url('auth/login');
         try {
-            $saml2Auth = LoginSetting::getSamlAuth($provider_name);
-
             $credentials = [
                 'login_type' => LoginType::SAML,
                 'login_setting' => LoginSetting::getSamlSetting($provider_name),
@@ -112,10 +110,10 @@ class AuthSamlController extends \ExmentAdminCore\Admin\Controllers\AuthControll
             if ($this->guard()->attempt($credentials)) {
                 session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
 
-                session([Define::SYSTEM_KEY_SESSION_SAML_SESSION => [
-                    'sessionIndex' => $saml2Auth->getSaml2User()->getSessionIndex(),
-                    'nameId' => $saml2Auth->getSaml2User()->getNameId(),
-                ]]);
+                // the NameID and the SessionIndex of the response, for the logout: kept by the
+                // object that processed it (SamlService::loginCallback). Another one made here
+                // has seen no response, and gives null.
+                session([Define::SYSTEM_KEY_SESSION_SAML_SESSION => \Exceedone\Exment\Services\Login\Saml\SamlAuth::keptSession(request())]);
 
                 // @phpstan-ignore-next-line
                 return $this->sendLoginResponse($request);
