@@ -117,27 +117,41 @@ class TableBuilder
                 'required' => boolval($column['required'] ?? false),
                 'choices' => $choices,
                 'target' => $target,
-                'indexed' => false,
-                'why' => null,
             ];
         }
         // a search index, while the table may have one more (as the column page checks:
         // exment.column_index_enabled_count): first the first column found by words (the name of
         // a record, mostly), then the columns the views filter by, then the other columns found
         // by words
-        $searched = array_keys(array_filter($out, fn ($c) => in_array($c['type'], static::SEARCHED_TYPES, true)));
-        $filtered = array_keys(array_filter($out, fn ($c) => in_array($c['type'], static::INDEXED_TYPES, true)));
+        $types = array_column($out, 'type');
+        $searched = array_keys(array_filter($types, fn ($t) => in_array($t, static::SEARCHED_TYPES, true)));
+        $filtered = array_keys(array_filter($types, fn ($t) => in_array($t, static::INDEXED_TYPES, true)));
+        $with = [];
+        $whys = [];
         foreach (array_merge(array_slice($searched, 0, 1), $filtered, array_slice($searched, 1)) as $i) {
             if ($indexed < $limit) {
-                $out[$i]['indexed'] = true;
+                $with[$i] = true;
                 $indexed++;
-            } elseif (in_array($out[$i]['type'], static::SEARCHED_TYPES, true)) {
-                $out[$i]['why'] = "The table has $limit columns with a search index already (the most a table may have): this column is made without one, so a search by words does not find the records by it.";
+            } elseif (in_array($types[$i], static::SEARCHED_TYPES, true)) {
+                $whys[$i] = "The table has $limit columns with a search index already (the most a table may have): this column is made without one, so a search by words does not find the records by it.";
             } else {
-                $out[$i]['why'] = "The table has $limit columns with a search index already (the most a table may have): this column is made without one, so the views cannot filter or sort by it quickly.";
+                $whys[$i] = "The table has $limit columns with a search index already (the most a table may have): this column is made without one, so the views cannot filter or sort by it quickly.";
             }
         }
-        return $out;
+        $planned = [];
+        foreach ($out as $i => $column) {
+            $planned[] = [
+                'name' => $column['name'],
+                'label' => $column['label'],
+                'type' => $column['type'],
+                'required' => $column['required'],
+                'choices' => $column['choices'],
+                'target' => $column['target'],
+                'indexed' => isset($with[$i]),
+                'why' => $whys[$i] ?? null,
+            ];
+        }
+        return $planned;
     }
 
     /**
