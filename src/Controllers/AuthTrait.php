@@ -126,9 +126,8 @@ trait AuthTrait
         $saml2Auth = LoginSetting::getSamlAuth($provider_name);
 
         $returnTo = route('exment.saml_sls');
-        $sessionIndex = array_get($options, Define::SYSTEM_KEY_SESSION_SAML_SESSION . '.sessionIndex');
-        $nameId = array_get($options, Define::SYSTEM_KEY_SESSION_SAML_SESSION . '.nameId');
-        $saml2Auth->logout($returnTo, $nameId, $sessionIndex, $login_setting->name_id_format_string); //will actually end up in the sls endpoint
+        // the NameID and the SessionIndex the IdP gave at the login (AuthSamlController::acs)
+        $saml2Auth->logoutSession($returnTo, array_get($options, Define::SYSTEM_KEY_SESSION_SAML_SESSION), $login_setting->name_id_format_string); //will actually end up in the sls endpoint
         //does not return
     }
 
