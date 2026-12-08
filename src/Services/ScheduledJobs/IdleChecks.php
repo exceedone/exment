@@ -118,10 +118,11 @@ class IdleChecks
         }
         return boolval(PluginBootGuard::run($plugin, 'schedule', function () use ($plugin) {
             $class = PluginType::getPluginClassName(PluginType::getEnum(PluginType::BATCH), $plugin);
-            if (!is_string($class) || !method_exists($class, static::PLUGIN_METHOD)) {
+            $method = is_string($class) ? [$class, static::PLUGIN_METHOD] : null;
+            if (!is_callable($method)) {
                 return false;
             }
-            return !boolval(call_user_func([$class, static::PLUGIN_METHOD], $plugin));
+            return !boolval($method($plugin));
         }, false));
     }
 
