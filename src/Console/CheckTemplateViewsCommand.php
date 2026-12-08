@@ -29,10 +29,11 @@ use Illuminate\Support\Facades\Schema;
  * - the same column more than once in a form block or a view (one more each import);
  * - the first table without a form or without its view of all the data.
  *
- * A table without a form or a view of all the data is reported (and given them with --fix) only
- * when it shows that it lost them so: a form or view of another table holds its columns (it was
- * taken over), and it is not a system table (system tables such as document, comment or base_info
- * have no form or view by design, and a table may have none on purpose).
+ * A table with columns and without a form or a view of all the data is reported (and given the
+ * default ones with --fix), unless it is a system table (system tables such as document, comment
+ * or base_info have no form or view by design). Exment makes both for every table it makes, so
+ * such a table lost them (an import took them over, or they were deleted). When a form or view of
+ * another table holds its columns, that is shown as well: it was probably this table's.
  *
  *   php artisan exment:check-template-views                 -- list the problems (nothing is changed)
  *   php artisan exment:check-template-views --fix           -- repair what is safe to repair
@@ -94,7 +95,7 @@ class CheckTemplateViewsCommand extends Command
     /** @var array<int, string> table id => table name */
     protected $tableNames = [];
 
-    /** @var array<int, bool> table id => a form or view of another table holds its columns */
+    /** @var array<int, array<string, array<int, string>>> table id => 'form'|'view' => the forms or views of other tables holding its columns */
     protected $takenFrom = [];
 
     /** @var array<int, bool> table id => a system table */
@@ -240,6 +241,19 @@ class CheckTemplateViewsCommand extends Command
     }
 
     /**
+     * Where the form or view of a table seems to be (a form or view of another table holding its
+     * columns), for the line saying it has none: '' when none is known.
+     */
+    protected function whereTaken(int $tableId, string $kind): string
+    {
+        $labels = array_values(array_unique($this->takenFrom[$tableId][$kind] ?? []));
+        if (count($labels) === 0) {
+            return '';
+        }
+        return ' (its ' . $kind . ' seems to be ' . implode(', ', $labels) . ': it holds columns of this table)';
+    }
+
+    /**
      * A table that has no form or no view of all the data by design (or may have none): a system
      * table, or a table of Exment's own.
      */
@@ -274,29 +288,29 @@ class CheckTemplateViewsCommand extends Command
             return;
         }
 
-        // a table without a form or a view of all the data: only when a form or view of another
-        // table holds its columns (an import took them over), never a system table
-        $lost = in_array($tableId, $this->columnTables, true)
-            && isset($this->takenFrom[$tableId])
-            && !$this->isSystemTable($tableId);
-        if ($lost && !DB::table('custom_forms')->where('custom_table_id', $tableId)->exists()) {
+        // a table with columns without a form or a view of all the data (Exment makes both for a
+        // new table): lost, never a system table (some have none by design)
+        $checked = in_array($tableId, $this->columnTables, true) && !$this->isSystemTable($tableId);
+        if ($checked && !DB::table('custom_forms')->where('custom_table_id', $tableId)->exists()) {
             $this->problems++;
+            $where = $this->whereTaken($tableId, 'form');
             if ($fix) {
                 System::clearCache();
                 $form = CustomForm::getDefault(CustomTable::getEloquent($tableId));
-                $lines[] = $this->done("no form: made the default form #{$form->id}", $tableName);
+                $lines[] = $this->done("no form{$where}: made the default form #{$form->id}", $tableName);
             } else {
-                $lines[] = 'no form (--fix makes the default form, as for a new table)';
+                $lines[] = "no form{$where} (--fix makes the default form, as for a new table)";
             }
         }
-        if ($lost && !DB::table('custom_views')->where('custom_table_id', $tableId)->where('view_kind_type', ViewKindType::ALLDATA)->exists()) {
+        if ($checked && !DB::table('custom_views')->where('custom_table_id', $tableId)->where('view_kind_type', ViewKindType::ALLDATA)->exists()) {
             $this->problems++;
+            $where = $this->whereTaken($tableId, 'view');
             if ($fix) {
                 System::clearCache();
                 $view = CustomView::getAllData(CustomTable::getEloquent($tableId));
-                $lines[] = $this->done("no view of all the data: made view #{$view->id}", $tableName);
+                $lines[] = $this->done("no view of all the data{$where}: made view #{$view->id}", $tableName);
             } else {
-                $lines[] = 'no view of all the data (--fix makes it, as Exment does when the list is first opened)';
+                $lines[] = "no view of all the data{$where} (--fix makes it, as Exment does when the list is first opened)";
             }
         }
 
@@ -413,7 +427,7 @@ class CheckTemplateViewsCommand extends Command
             }
         }
 
-        $this->tookOver($label, $tableId, $others, $lines);
+        $this->tookOver('form', $label, $tableId, $others, $lines);
     }
 
     /**
@@ -478,7 +492,7 @@ class CheckTemplateViewsCommand extends Command
             }
         }
 
-        $this->tookOver($label, $tableId, $others, $lines);
+        $this->tookOver('view', $label, $tableId, $others, $lines);
     }
 
     /**
@@ -571,19 +585,20 @@ class CheckTemplateViewsCommand extends Command
     /**
      * A form or view holding columns of other tables: taken over from one of them by an import.
      *
+     * @param string $kind 'form' or 'view'
      * @param array<int, bool> $others
      * @param array<int, string> $lines
      */
-    protected function tookOver(string $label, int $tableId, array $others, array &$lines): void
+    protected function tookOver(string $kind, string $label, int $tableId, array $others, array &$lines): void
     {
         $others = array_keys(array_intersect_key($others, $this->tableNames));
         if (count($others) === 0) {
             return;
         }
-        foreach ($others as $other) {
-            $this->takenFrom[$other] = true;
-        }
         if ($this->scanning) {
+            foreach ($others as $other) {
+                $this->takenFrom[$other][$kind][] = "{$label} of table " . $this->name($tableId);
+            }
             return;
         }
         $names = implode(', ', array_map(function ($id) {
