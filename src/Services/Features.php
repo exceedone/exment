@@ -426,6 +426,9 @@ class Features
             'description' => 'exment::exment.feature.features.mcp_log_help',
             'manual' => 'log_management',
             'who' => false,
+            // the log is kept on this site: it sends nothing to an AI, so no agreement to the AI
+            // data policy (that is asked for MCP itself)
+            'ai' => false,
         ]);
         // the data archive (ISS02970): old rows to files, deleted once the files are checked; off
         // until it is turned on; the system administrators (the role groups with "Audit" see it)
@@ -764,12 +767,14 @@ class Features
     }
 
     /**
-     * Whether a feature sends data to an AI (its definition says "ai"): the first time it is turned
-     * on, the person reads the AI data policy and agrees (ISS00136).
+     * Whether a feature sends data to an AI (its definition says "ai"; when it says nothing, a
+     * feature of the category "ai"): the first time it is turned on, the person reads the AI data
+     * policy and agrees (ISS00136). Feature management shows the agreement on the same features.
      */
     public static function isAi(string $key): bool
     {
-        return boolval(static::definitions()[$key]['ai'] ?? false) || static::category($key) === static::CATEGORY_AI;
+        $ai = static::definitions()[$key]['ai'] ?? null;
+        return is_bool($ai) ? $ai : static::category($key) === static::CATEGORY_AI;
     }
 
     /**
@@ -883,7 +888,8 @@ class Features
             // a template of Exment (templates/<pack>) installed when the feature is turned on (FeaturePacks)
             'pack' => static::packOf(array_get($definition, 'pack')),
             // the feature sends data to an AI: the AI data policy is agreed to the first time (ISS00136)
-            'ai' => boolval(array_get($definition, 'ai', false)),
+            // null: not said, the category "ai" decides (isAi())
+            'ai' => is_null(array_get($definition, 'ai')) ? null : boolval(array_get($definition, 'ai')),
             // the tab of Feature management (a feature of a plugin is with its plugin)
             'category' => static::categoryOf(array_get($definition, 'category'), array_get($definition, 'plugin')),
         ];

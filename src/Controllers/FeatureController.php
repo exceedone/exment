@@ -400,6 +400,8 @@ class FeatureController extends AdminControllerBase
     protected function featureRow(string $key, array $definition): array
     {
         $requires = $definition['requires'];
+        // a feature of AI: the same features the save asks the agreement for
+        $isAi = Features::isAi($key);
         return [
             'key' => $key,
             'label' => Features::label($key),
@@ -426,9 +428,9 @@ class FeatureController extends AdminControllerBase
             'mcp_undo' => $key === Features::MCP_BUILD && \Exceedone\Exment\Services\SchemaUpdates::last(\Exceedone\Exment\Services\Mcp\TableBuilder::OWNER) !== null,
             'action' => Features::action($key),
             // a feature of AI: the policy and the consent the first time (ISS00136)
-            'ai' => !empty($definition['ai']),
-            'ai_consent' => !empty($definition['ai']) ? Features::aiConsent($key) : null,
-            'ai_policy_url' => !empty($definition['ai']) ? Features::aiPolicyUrl() : null,
+            'ai' => $isAi,
+            'ai_consent' => $isAi ? Features::aiConsent($key) : null,
+            'ai_policy_url' => $isAi ? Features::aiPolicyUrl() : null,
         ];
     }
 

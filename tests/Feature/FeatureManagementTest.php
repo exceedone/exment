@@ -807,4 +807,35 @@ class FeatureManagementTest extends FeatureTestBase
         // a language without its page: the English one
         $this->assertSame('https://exment.net/en/ai-data-policy/', Features::aiPolicyUrl('vi'));
     }
+
+    /**
+     * The log of MCP keeps the calls on this site and sends nothing to an AI: turned on without an
+     * agreement to the AI data policy. Feature management asks the agreement on the very features
+     * the save asks it for: one of the category "ai" that says nothing shows the check box too.
+     */
+    public function testTheLogOfMcpNeedsNoAgreementAndTheRowsMatchTheSave(): void
+    {
+        $log = \Exceedone\Exment\Services\LogManagement\McpLogs::FEATURE;
+        $this->setFeatures([$log => ['enabled' => false, 'role_groups' => null, 'menu' => false]]);
+        System::ai_policy_consents([]);
+        System::clearCache();
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertFalse(Features::isAi($log));
+
+        $page = strval($this->get(admin_url('feature'))->assertOk()->getContent());
+        $this->assertStringNotContainsString('name="features[' . $log . '][ai_consent]"', $page);
+
+        $this->post(admin_url('feature'), ['features' => [$log => ['present' => '1', 'enabled' => '1', 'all' => '1']], 'complete' => '1'])->assertRedirect();
+        System::clearRequestSession();
+        Features::reset();
+        $this->assertTrue(Features::setting($log)['enabled'], 'turned on without the agreement');
+        $this->assertNull(Features::aiConsent($log));
+
+        // a feature of the site in the category "ai" that does not say: asked, and the row shows the check box
+        Features::register('exment_test_ai', ['label' => 'AI of the site', 'plugin' => false, 'category' => Features::CATEGORY_AI]);
+        $this->assertTrue(Features::isAi('exment_test_ai'));
+        $page = strval($this->get(admin_url('feature'))->assertOk()->getContent());
+        $this->assertStringContainsString('name="features[exment_test_ai][ai_consent]"', $page);
+        Features::reset();
+    }
 }
