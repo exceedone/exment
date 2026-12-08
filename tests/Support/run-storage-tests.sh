@@ -14,7 +14,8 @@
 # STORAGE_TEST_SKIP                 names (space separated) to leave out; default: StorageRestoreRoundTripTest
 #                                   (it runs the real backup and restore, which need the client of the same version as the server)
 # STORAGE_TEST_ALLOW_ALL_SKIPPED    files that may skip every test; default: StorageConversionHttpTest (it skips itself when the
-#                                   host binds conversion execution) and StorageLargeScaleTest (opt-in, large data)
+#                                   host binds conversion execution), StorageLargeScaleTest (opt-in, large data) and
+#                                   StorageSqlServerIndexWarningPageTest (only a SQL Server that is not Enterprise runs it)
 # EXMENT_TESTS_DIR                the folder tests of exment (default vendor/exceedone/exment/tests)
 #
 # Exit code 0 only when every file ended with its PHPUnit summary and without a failure, an error or a risky
@@ -31,7 +32,7 @@ esac
 TESTS=${EXMENT_TESTS_DIR:-vendor/exceedone/exment/tests}
 FILTER=${STORAGE_TEST_FILTER:-}
 SKIP=${STORAGE_TEST_SKIP-StorageRestoreRoundTripTest}
-ALLOW_ALL_SKIPPED=${STORAGE_TEST_ALLOW_ALL_SKIPPED-StorageConversionHttpTest StorageLargeScaleTest}
+ALLOW_ALL_SKIPPED=${STORAGE_TEST_ALLOW_ALL_SKIPPED-StorageConversionHttpTest StorageLargeScaleTest StorageSqlServerIndexWarningPageTest}
 LOG=${TMPDIR:-/tmp}/storage-tests.$$
 mkdir -p "$LOG"
 
