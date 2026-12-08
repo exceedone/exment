@@ -535,6 +535,15 @@ class ExmentServiceProvider extends ServiceProvider
         $this->app->make('events')->listen(\Illuminate\Queue\Events\Looping::class, function () {
             return \Exceedone\Exment\Services\MaintenanceMode::stopsQueue() ? false : null;
         });
+        // each job of a queue worker reads the data as it is now: what an earlier job kept in this
+        // process (the records it read, as the parent of a record) is dropped. Not on the sync
+        // queue, which runs inside the caller's request.
+        $this->app->make('events')->listen(\Illuminate\Queue\Events\JobProcessing::class, function ($event) {
+            if ($event->connectionName === 'sync' || $event->job instanceof \Illuminate\Queue\Jobs\SyncJob) {
+                return;
+            }
+            \Exceedone\Exment\Model\System::clearRequestSession();
+        });
 
         // register global middleware.
         $kernel = $this->app->make(Kernel::class);
