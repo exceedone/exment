@@ -6,6 +6,7 @@ use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\LoginSetting;
 use Exceedone\Exment\Enums\LoginType;
 use Exceedone\Exment\Exceptions\SsoLoginErrorException;
+use Exceedone\Exment\Services\Login\Saml\SamlLogout;
 use Illuminate\Http\Request;
 
 /**
@@ -157,6 +158,27 @@ class AuthSamlController extends \ExmentAdminCore\Admin\Controllers\AuthControll
     {
         $this->guard()->logout();
         $request->session()->invalidate();
+        // the login page then clears what this browser kept for the user (auth/layout)
+        $request->session()->flash('exment_logged_out', true);
+
+        // The IdP comes here with its LogoutResponse (the answer to the logout this site started)
+        // or with its LogoutRequest (a logout started at the IdP), with the HTTP-Redirect binding
+        // (GET) or the HTTP-POST binding. The session of this site is ended in any case; a message
+        // that is not valid is not taken as a finished logout at the IdP.
+        $result = SamlLogout::receive($request);
+
+        if (!$result['valid']) {
+            \Log::warning('SAML single logout: the ' . ($result['type'] === SamlLogout::TYPE_REQUEST ? 'LogoutRequest' : 'LogoutResponse') . ' of the IdP (' . $request->method() . ') was not accepted. ' . $result['reason']);
+
+            return redirect(\URL::route('exment.login'))->withErrors(
+                ['sso_error' => exmtrans('login.saml_logout_not_confirmed')]
+            );
+        }
+
+        // a logout started at the IdP: the LogoutResponse of this site goes back to it
+        if (isset($result['redirect'])) {
+            return redirect()->away($result['redirect']);
+        }
 
         return redirect(\URL::route('exment.login')); //may be set a configurable default
     }

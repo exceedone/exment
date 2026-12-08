@@ -66,6 +66,17 @@ class SamlAuthOnce extends \Aacotroneo\Saml2\Saml2Auth
     }
 
     /**
+     * The onelogin object (the single logout reads its settings and its last request).
+     */
+    public function oneLogin(): \OneLogin\Saml2\Auth
+    {
+        // (aacotroneo/laravel-saml2 documents its auth with the old class name of onelogin)
+        /** @var \OneLogin\Saml2\Auth $auth */
+        $auth = $this->auth;
+        return $auth;
+    }
+
+    /**
      * The response of the IdP. Null when the user is authenticated, or the errors.
      *
      * @return array<string, mixed>|null
