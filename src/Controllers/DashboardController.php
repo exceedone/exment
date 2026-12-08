@@ -644,6 +644,10 @@ class DashboardController extends AdminControllerBase
      */
     protected function showPendingUpdate(): void
     {
+        // off where someone else runs the updates (config exment.pending_update_button)
+        if (!boolval(config('exment.pending_update_button', true))) {
+            return;
+        }
         if (!\Exment::user()->hasPermission(Permission::SYSTEM)) {
             return;
         }
