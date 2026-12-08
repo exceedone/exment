@@ -37,9 +37,43 @@ class TemplateImporter
     // @phpstan-ignore-next-line
     protected $diskService;
 
+    /** "install the plugins too" was chosen (TemplatePlugins). */
+    protected bool $withPlugins = false;
+
+    /** From the console (exment:template-import --with-plugins). */
+    protected bool $console = false;
+
+    /**
+     * What became of the plugins of the template uploaded last (TemplatePlugins::install()).
+     *
+     * @var array<int, array{name: string, version: string, signed: bool, installed: bool, reason: string|null, detail: string|null}>
+     */
+    protected array $pluginResults = [];
+
     public function __construct()
     {
         $this->diskService = new TemplateDiskService();
+    }
+
+    /**
+     * Install the unsigned plugins the template carries too (only a system administrator,
+     * or the console, may: TemplatePlugins::install()).
+     *
+     * @return $this
+     */
+    public function withPlugins(bool $withPlugins, bool $console = false)
+    {
+        $this->withPlugins = $withPlugins;
+        $this->console = $console;
+        return $this;
+    }
+
+    /**
+     * @return array<int, array{name: string, version: string, signed: bool, installed: bool, reason: string|null, detail: string|null}>
+     */
+    public function pluginResults(): array
+    {
+        return $this->pluginResults;
     }
 
     /**
@@ -354,6 +388,7 @@ class TemplateImporter
     // @phpstan-ignore-next-line
     public function uploadTemplate($uploadFile)
     {
+        $this->pluginResults = [];
         try {
             list($json, $tmpfolderpath, $fullpath, $config_path, $thumbnail_path, $tmpDiskItem) = $this->extractZip($uploadFile);
 
@@ -377,6 +412,10 @@ class TemplateImporter
                 $this->importFromFile(File::get(path_join($tmpfolderpath, $config_path)), [
                     'basePath' => $tmpfolderpath,
                 ]);
+
+                // the plugins it carries are installed after the tables they work on, from a folder of
+                // their own: installing a plugin uses (and deletes) the temporary folder of this second
+                $pluginsPath = TemplatePlugins::stage($json, $tmpfolderpath);
             }
         } catch (\Exception $ex) {
             throw $ex;
@@ -392,6 +431,14 @@ class TemplateImporter
             }
 
             $this->diskService->deleteTmpDirectory();
+        }
+
+        if (isset($pluginsPath) && is_array($json)) {
+            try {
+                $this->pluginResults = TemplatePlugins::install($json, $pluginsPath, $this->withPlugins, $this->console);
+            } finally {
+                File::deleteDirectory($pluginsPath);
+            }
         }
     }
 

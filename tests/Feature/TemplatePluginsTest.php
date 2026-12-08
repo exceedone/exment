@@ -1,0 +1,426 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\TemplateExportTarget;
+use Exceedone\Exment\Exceptions\InvalidZipEntryException;
+use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\Plugin;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Plugin\PluginInstaller;
+use Exceedone\Exment\Services\PluginDistribution\ReleaseVerifier;
+use Exceedone\Exment\Services\TemplateImportExport\TemplateExporter;
+use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
+use Exceedone\Exment\Services\TemplateImportExport\TemplatePlugins;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\TestDefine;
+use Exceedone\Exment\Tests\TestTrait;
+use ExmentAdminCore\Admin\Auth\Database\OperationLog;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * The plugins a template carries (TemplatePlugins): off at first; on import a plugin is
+ * installed only when it is signed, or when a system administrator chose so.
+ */
+class TemplatePluginsTest extends FeatureTestBase
+{
+    use TestTrait;
+    use DatabaseTransactions;
+
+    public const NAME = 'TestTemplateCarried';
+    public const UUID = '6b1d2c3e-4f50-4a61-8b72-9c83d4e5f601';
+    public const TEMPLATE = 'test_template_carried';
+
+    /** The test key of BundledPluginsTest (test-release-1: trusted only in the tests). */
+    public const TEST_KEY_ID = 'test-release-1';
+    public const TEST_PUBLIC_KEY = 'XosHheXT+5cF3fcUZ16LVVzeOiwih3D/BvbgxYFDsYM=';
+    public const SIGNED_NAME = 'ExmentSignSample';
+    public const SIGNED_UUID = '2f3c8d0e-6a51-4b7e-9c2d-5e8f1a0b3c47';
+
+    protected string $dir = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        config(['exment.features_locked' => '', 'exment.plugin_upload_enabled' => true]);
+        Storage::fake(Define::DISKNAME_ADMIN);
+        ReleaseVerifier::resetTestKeys();
+        ReleaseVerifier::trustForTests(static::TEST_KEY_ID, static::TEST_PUBLIC_KEY);
+        // no bundled releases of the machine
+        $this->dir = sys_get_temp_dir() . '/exment_tplplg_' . uniqid();
+        File::makeDirectory($this->dir, 0777, true);
+        config(['exment.bundled_plugins_path' => $this->dir]);
+        $this->turn(false);
+        $this->be($this->admin());
+    }
+
+    protected function tearDown(): void
+    {
+        $this->turn(false);
+        ReleaseVerifier::resetTestKeys();
+        File::deleteDirectory($this->dir);
+        foreach ([Define::DISKNAME_PLUGIN_LOCAL, Define::DISKNAME_PLUGIN_SYNC] as $disk) {
+            foreach ([static::NAME, static::SIGNED_NAME] as $name) {
+                try {
+                    Storage::disk($disk)->deleteDirectory($name);
+                } catch (\Throwable $e) {
+                    // not there
+                }
+            }
+        }
+        try {
+            (new TemplateImporter())->deleteTemplate(static::TEMPLATE);
+        } catch (\Throwable $e) {
+            // not there
+        }
+        parent::tearDown();
+    }
+
+    protected function turn(bool $on): void
+    {
+        Features::save([TemplatePlugins::FEATURE => ['enabled' => $on, 'role_groups' => null]]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+    }
+
+    protected function admin(): LoginUser
+    {
+        return LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+    }
+
+    /**
+     * The files of the test plugin (an event plugin).
+     *
+     * @return array<string, string>
+     */
+    protected function pluginFiles(string $version): array
+    {
+        return [
+            'config.json' => strval(json_encode([
+                'plugin_name' => static::NAME,
+                'uuid' => static::UUID,
+                'plugin_view_name' => 'Test Template Carried',
+                'description' => 'carried by a template',
+                'author' => 'Exceed One',
+                'version' => $version,
+                'plugin_type' => 'event',
+                'event_triggers' => 'saved',
+                'target_tables' => 'custom_value_edit_all',
+            ])),
+            'Plugin.php' => "<?php\nnamespace App\\Plugins\\" . static::NAME . ";\n\nuse Exceedone\\Exment\\Services\\Plugin\\PluginEventBase;\n\nclass Plugin extends PluginEventBase\n{\n    public function execute()\n    {\n        return true;\n    }\n}\n",
+        ];
+    }
+
+    /**
+     * Install the test plugin as an uploaded one.
+     */
+    protected function installByHand(string $version): Plugin
+    {
+        $zipPath = $this->dir . '/' . static::NAME . '-' . $version . '.zip';
+        $zip = new \ZipArchive();
+        $zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        foreach ($this->pluginFiles($version) as $name => $content) {
+            $zip->addFromString($name, $content);
+        }
+        $zip->close();
+        session()->forget('errorMess');
+        PluginInstaller::uploadPlugin(new UploadedFile($zipPath, basename($zipPath), 'application/zip', null, true));
+        $this->assertNull(session()->pull('errorMess'));
+        System::clearRequestSession();
+        return Plugin::getPluginByUUID(static::UUID) ?? throw new \RuntimeException('not installed');
+    }
+
+    /**
+     * A template zip carrying the test plugin as files.
+     *
+     * @param array<string, string> $extra more entries
+     */
+    protected function template(string $version = '1.0.0', array $extra = [], bool $withFiles = true): string
+    {
+        $zipPath = $this->dir . '/' . static::TEMPLATE . '-' . uniqid() . '.zip';
+        $zip = new \ZipArchive();
+        $zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $zip->addFromString('config.json', strval(json_encode([
+            'template_name' => static::TEMPLATE,
+            'template_view_name' => 'Test template carried',
+            'description' => '',
+            TemplatePlugins::CONFIG_KEY => [['name' => static::NAME, 'version' => $version, 'uuid' => static::UUID, 'signed' => false]],
+        ])));
+        if ($withFiles) {
+            foreach ($this->pluginFiles($version) as $name => $content) {
+                $zip->addFromString(TemplatePlugins::DIR . '/' . static::NAME . '/' . $name, $content);
+            }
+        }
+        foreach ($extra as $name => $content) {
+            $zip->addFromString($name, $content);
+        }
+        $zip->close();
+        return $zipPath;
+    }
+
+    /**
+     * @return array<int, array{name: string, version: string, signed: bool, installed: bool, reason: string|null, detail: string|null}>
+     */
+    protected function import(string $zipPath, bool $withPlugins): array
+    {
+        $importer = (new TemplateImporter())->withPlugins($withPlugins);
+        $importer->uploadTemplate(new UploadedFile($zipPath, basename($zipPath), 'application/zip', null, true));
+        System::clearRequestSession();
+        return $importer->pluginResults();
+    }
+
+    public function testTheFeatureIsOffAtFirst(): void
+    {
+        $this->assertTrue(Features::exists(TemplatePlugins::FEATURE));
+        $settings = Features::settings();
+        unset($settings[TemplatePlugins::FEATURE]);
+        \DB::table('systems')->where('system_name', Features::SETTING)->update(['system_value' => json_encode($settings)]);
+        System::clearCache();
+        Features::reset();
+        $this->assertFalse(Features::enabled(TemplatePlugins::FEATURE));
+        $this->assertNotContains(TemplateExportTarget::PLUGIN, TemplateExportTarget::exportOptions());
+
+        // its endpoint answers "not found" while it is off
+        $this->post(admin_url('template/plugins'), [], ['X-Requested-With' => 'XMLHttpRequest'])->assertStatus(404);
+    }
+
+    public function testExportPutsThePluginIntoTheZip(): void
+    {
+        $plugin = $this->installByHand('1.0.0');
+
+        // off: nothing carried, even when asked
+        $config = $this->exportedConfig([TemplateExportTarget::PLUGIN], [], [$plugin->id]);
+        $this->assertArrayNotHasKey(TemplatePlugins::CONFIG_KEY, $config[0]);
+
+        $this->turn(true);
+        $this->assertContains(TemplateExportTarget::PLUGIN, TemplateExportTarget::exportOptions());
+        [$json, $names, $zip] = $this->exportedConfig([TemplateExportTarget::PLUGIN], [], [$plugin->id]);
+        $this->assertSame([['name' => static::NAME, 'version' => '1.0.0', 'uuid' => static::UUID, 'signed' => false]], $json[TemplatePlugins::CONFIG_KEY]);
+        $this->assertContains('plugins/' . static::NAME . '/config.json', $names);
+        $this->assertContains('plugins/' . static::NAME . '/Plugin.php', $names);
+        $this->assertStringContainsString('class Plugin extends PluginEventBase', $zip['plugins/' . static::NAME . '/Plugin.php']);
+        // the target tables set on this site travel with it
+        $this->assertSame(['custom_value_edit_all'], json_decode($zip['plugins/' . static::NAME . '/config.json'], true)['target_tables']);
+
+        // none chosen: the plugins of the tables exported
+        [$json] = $this->exportedConfig([TemplateExportTarget::PLUGIN], ['custom_value_edit_all'], []);
+        $this->assertContains(static::NAME, array_column($json[TemplatePlugins::CONFIG_KEY] ?? [], 'name'));
+        // a table it is not for: not carried
+        [$json] = $this->exportedConfig([TemplateExportTarget::PLUGIN], ['no_such_table_of_the_test'], []);
+        $this->assertNotContains(static::NAME, array_column($json[TemplatePlugins::CONFIG_KEY] ?? [], 'name'));
+    }
+
+    /**
+     * @param array<int, string> $targets
+     * @param array<int, string> $tables
+     * @param array<int, int|string> $plugins
+     * @return array{0: array<string, mixed>, 1: array<int, string>, 2: array<string, string>}
+     */
+    protected function exportedConfig(array $targets, array $tables, array $plugins): array
+    {
+        $response = TemplateExporter::exportTemplate(static::TEMPLATE, 'Test', '', null, [
+            'export_target' => $targets,
+            'target_tables' => $tables,
+            'target_plugins' => $plugins,
+        ]);
+        $path = $response->getFile()->getPathname();
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($path));
+        $names = [];
+        $contents = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = strval($zip->getNameIndex($i));
+            $names[] = $name;
+            $contents[$name] = strval($zip->getFromIndex($i));
+        }
+        $zip->close();
+        @unlink($path);
+        return [json_decode($contents['config.json'], true), $names, $contents];
+    }
+
+    public function testImportWithTheFeatureOff(): void
+    {
+        $results = $this->import($this->template(), true);
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID));
+        $this->assertCount(1, $results);
+        $this->assertFalse($results[0]['installed']);
+        $this->assertSame(TemplatePlugins::REASON_FEATURE_OFF, $results[0]['reason']);
+        [, $leftOut] = TemplatePlugins::messages($results);
+        $this->assertStringContainsString(static::NAME, $leftOut[0]);
+    }
+
+    public function testNotSignedAndNotChosen(): void
+    {
+        $this->turn(true);
+        $results = $this->import($this->template(), false);
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID));
+        $this->assertSame(TemplatePlugins::REASON_NOT_SIGNED, $results[0]['reason']);
+    }
+
+    public function testAnAdministratorChoseToInstallThem(): void
+    {
+        $this->turn(true);
+        $before = OperationLog::query()->where('path', 'template/import/plugins')->count();
+        $results = $this->import($this->template(), true);
+        $this->assertTrue($results[0]['installed'], strval($results[0]['reason'] . ' ' . $results[0]['detail']));
+        $plugin = Plugin::getPluginByUUID(static::UUID);
+        $this->assertNotNull($plugin);
+        $this->assertSame('1.0.0', strval($plugin->version));
+        $this->assertSame(['custom_value_edit_all'], array_values((array)array_get($plugin, 'options.target_tables')));
+
+        // the operation log: who, which plugins
+        $log = OperationLog::query()->where('path', 'template/import/plugins')->orderByDesc('id')->first();
+        $this->assertSame($before + 1, OperationLog::query()->where('path', 'template/import/plugins')->count());
+        $this->assertNotNull($log);
+        $this->assertSame(intval(TestDefine::TESTDATA_USER_LOGINID_ADMIN), intval($log->user_id));
+        $this->assertStringContainsString(static::NAME, strval($log->input));
+    }
+
+    public function testThePageWithAndWithoutTheChoice(): void
+    {
+        $this->turn(true);
+        $upload = function () {
+            $path = $this->template();
+            return new UploadedFile($path, basename($path), 'application/zip', null, true);
+        };
+
+        // the list before it is imported
+        $preview = $this->post(admin_url('template/plugins'), ['upload_template' => $upload()], ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->json('plugins');
+        $this->assertSame(static::NAME, $preview[0]['name'] ?? null);
+        $this->assertSame('1.0.0', $preview[0]['version'] ?? null);
+        $this->assertFalse($preview[0]['signed'] ?? null);
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID), 'the list installs nothing');
+
+        // not checked: [""]
+        $this->post(admin_url('template/import'), ['upload_template' => $upload(), 'with_plugins' => ['']])->assertRedirect();
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID));
+
+        System::clearRequestSession();
+        $this->post(admin_url('template/import'), ['upload_template' => $upload(), 'with_plugins' => ['', '1']])->assertRedirect();
+        System::clearRequestSession();
+        $this->assertSame('1.0.0', strval(Plugin::getPluginByUUID(static::UUID)->version ?? null));
+    }
+
+    public function testANonAdministratorCannotChoose(): void
+    {
+        $this->turn(true);
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
+        $results = $this->import($this->template(), true);
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID));
+        $this->assertSame(TemplatePlugins::REASON_NOT_ADMIN, $results[0]['reason']);
+        // nor the list of the page
+        $path = $this->template();
+        $response = $this->post(admin_url('template/plugins'), ['upload_template' => new UploadedFile($path, basename($path), 'application/zip', null, true)], ['X-Requested-With' => 'XMLHttpRequest']);
+        $this->assertStringNotContainsString(static::NAME, strval($response->getContent()));
+    }
+
+    public function testAPathTraversalEntryIsRefused(): void
+    {
+        $this->turn(true);
+        $zipPath = $this->template('1.0.0', ['plugins/' . static::NAME . '/../../../evil.php' => '<?php echo 1;']);
+        try {
+            $this->import($zipPath, true);
+            $this->fail('a template with a path traversal entry was imported');
+        } catch (InvalidZipEntryException $e) {
+            $this->assertNotSame('', $e->getMessage());
+        }
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID));
+        $this->assertNull(TemplatePlugins::preview($zipPath));
+    }
+
+    public function testAnOlderVersionDoesNotOverwrite(): void
+    {
+        $this->turn(true);
+        $this->installByHand('1.1.0');
+
+        $results = $this->import($this->template('1.0.0'), true);
+        $this->assertSame(TemplatePlugins::REASON_NOT_NEWER, $results[0]['reason']);
+        $this->assertSame('1.1.0', $results[0]['detail']);
+        $this->assertSame('1.1.0', strval(Plugin::getPluginByUUID(static::UUID)->version ?? null));
+
+        // the same version: nothing to do
+        $results = $this->import($this->template('1.1.0'), true);
+        $this->assertSame(TemplatePlugins::REASON_NOT_NEWER, $results[0]['reason']);
+
+        // a newer one: updated in place
+        $results = $this->import($this->template('1.2.0'), true);
+        $this->assertTrue($results[0]['installed']);
+        $this->assertSame('1.2.0', strval(Plugin::getPluginByUUID(static::UUID)->version ?? null));
+    }
+
+    public function testASignedOfficialPluginIsInstalledWithoutTheChoice(): void
+    {
+        $this->turn(true);
+        [$record, $releaseZip] = $this->makeRelease('1.0.0');
+
+        $zipPath = $this->dir . '/signed-template.zip';
+        $zip = new \ZipArchive();
+        $zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $zip->addFromString('config.json', strval(json_encode([
+            'template_name' => static::TEMPLATE,
+            'template_view_name' => 'Signed',
+            TemplatePlugins::CONFIG_KEY => [['name' => static::SIGNED_NAME, 'version' => '1.0.0', 'uuid' => static::SIGNED_UUID, 'signed' => true]],
+        ])));
+        $zip->addFile($releaseZip, 'plugins/' . static::SIGNED_NAME . TemplatePlugins::RELEASE_ZIP);
+        $zip->addFromString('plugins/' . static::SIGNED_NAME . TemplatePlugins::RELEASE_JSON, strval(json_encode($record)));
+        $zip->close();
+
+        $preview = TemplatePlugins::preview($zipPath);
+        $this->assertTrue($preview[0]['signed'] ?? null);
+
+        $results = $this->import($zipPath, false);
+        $this->assertTrue($results[0]['installed'], strval($results[0]['reason'] . ' ' . $results[0]['detail']));
+        $this->assertTrue($results[0]['signed']);
+        $this->assertSame('1.0.0', strval(Plugin::getPluginByUUID(static::SIGNED_UUID)->version ?? null));
+
+        // a record that does not match its zip: not signed, and not installed without the choice
+        $broken = $this->dir . '/broken-template.zip';
+        copy($zipPath, $broken);
+        $zip = new \ZipArchive();
+        $zip->open($broken);
+        $record['version'] = '1.0.1';
+        $zip->addFromString('plugins/' . static::SIGNED_NAME . TemplatePlugins::RELEASE_JSON, strval(json_encode($record)));
+        $zip->close();
+        $this->assertFalse(TemplatePlugins::preview($broken)[0]['signed'] ?? null);
+    }
+
+    /**
+     * A release of the sample plugin, signed with the test key (as BundledPluginsTest).
+     *
+     * @return array{0: array<string, mixed>, 1: string}
+     */
+    protected function makeRelease(string $version): array
+    {
+        $name = static::SIGNED_NAME;
+        $zipPath = $this->dir . '/release-' . $version . '.zip';
+        $zip = new \ZipArchive();
+        $zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $zip->addFromString('Plugin.php', "<?php\nnamespace App\\Plugins\\{$name};\n\nuse Exceedone\\Exment\\Services\\Plugin\\PluginPageBase;\n\nclass Plugin extends PluginPageBase\n{\n}\n");
+        $zip->addFromString('config.json', strval(json_encode([
+            'plugin_name' => $name, 'uuid' => static::SIGNED_UUID, 'plugin_view_name' => 'Exment Sign Sample', 'description' => 'sample',
+            'author' => 'Exceed One', 'version' => $version, 'plugin_type' => 'page', 'uri' => 'exment_sign_sample',
+        ])));
+        $zip->close();
+        $record = [
+            'format' => ReleaseVerifier::FORMAT,
+            'uuid' => static::SIGNED_UUID,
+            'name' => $name,
+            'version' => $version,
+            'exment_requires' => '>=6.2',
+            'php_requires' => '>=8.1',
+            'sha256' => strval(hash_file('sha256', $zipPath)),
+            'size' => intval(filesize($zipPath)),
+            'released_at' => '2026-11-21T07:00:00Z',
+            'key_id' => static::TEST_KEY_ID,
+        ];
+        $pair = sodium_crypto_sign_seed_keypair(hash('sha256', 'exment test release key 1 - do not trust', true));
+        $record['signature'] = base64_encode(sodium_crypto_sign_detached(ReleaseVerifier::canonical($record), sodium_crypto_sign_secretkey($pair)));
+        return [$record, $zipPath];
+    }
+}

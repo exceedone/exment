@@ -245,6 +245,16 @@ class Features
             'manual' => 'data_maintenance',
             'who' => false,
         ]);
+        // the plugins a template carries (TemplatePlugins): a plugin is PHP that runs on the site,
+        // so off until a system administrator turns it on; then a carried plugin is installed only
+        // when it is signed, or when a system administrator chooses so on the import
+        $core[\Exceedone\Exment\Services\TemplateImportExport\TemplatePlugins::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.template_plugins',
+            'description' => 'exment::exment.feature.features.template_plugins_help',
+            'endpoints' => ['template/plugins'],
+            'manual' => 'template',
+            'who' => false,
+        ]);
         // notifications to a person's Teams chat through a Teams workflow (ISS02863): off until a
         // system administrator turns it on (and sets the address of the workflow)
         $core[static::TEAMS_NOTIFY] = static::definition([

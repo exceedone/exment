@@ -227,7 +227,7 @@ class TemplateController extends AdminControllerBase
 
         // export target
         $form->checkbox('export_target', exmtrans('template.export_target'))
-            ->options(TemplateExportTarget::transArrayFilter('template.export_target_options', TemplateExportTarget::TEMPLATE_EXPORT_OPTIONS()))
+            ->options(TemplateExportTarget::transArrayFilter('template.export_target_options', TemplateExportTarget::exportOptions()))
             ->help(exmtrans('template.help.export_target'))
             ->default([TemplateExportTarget::TABLE, TemplateExportTarget::MENU])
         ;
@@ -237,6 +237,14 @@ class TemplateController extends AdminControllerBase
             ->help(exmtrans('template.help.target_tables'))
             ->settings(['nonSelectedListLabel' => exmtrans('common.bootstrap_duallistbox_container.nonSelectedListLabel'), 'selectedListLabel' => exmtrans('common.bootstrap_duallistbox_container.selectedListLabel')]);
         ;
+
+        // the plugins carried (only while the feature is on)
+        if (TemplateImportExport\TemplatePlugins::enabled()) {
+            $form->listbox('target_plugins', exmtrans('template.target_plugins'))
+                ->options(TemplateImportExport\TemplatePlugins::options())
+                ->help(exmtrans('template.plugin_help.target_plugins'))
+                ->settings(['nonSelectedListLabel' => exmtrans('common.bootstrap_duallistbox_container.nonSelectedListLabel'), 'selectedListLabel' => exmtrans('common.bootstrap_duallistbox_container.selectedListLabel')]);
+        }
 
         $form->hidden('_token')->default(csrf_token());
 
@@ -255,6 +263,7 @@ class TemplateController extends AdminControllerBase
 
         $form->descriptionHtml(exmtrans('template.description_import'));
         $this->addTemplateTile($form);
+        $this->addTemplatePlugins($form);
         $form->hidden('_token')->default(csrf_token());
         $content->row((new Box(exmtrans('template.header_import'), $form))->style('info'));
     }
@@ -281,6 +290,7 @@ class TemplateController extends AdminControllerBase
             [
                 'export_target' => array_filter($request->input('export_target')),
                 'target_tables' => array_filter($request->input('target_tables')),
+                'target_plugins' => array_filter((array)$request->input('target_plugins', [])),
             ]
         );
     }
@@ -295,7 +305,7 @@ class TemplateController extends AdminControllerBase
 
         // upload template file and install
         try {
-            $this->uploadTemplate($request);
+            $results = $this->uploadTemplateWithPlugins($request);
         } catch (InvalidZipEntryException $ex) {
             // the message is already translated and carries no attacker controlled text
             admin_toastr($ex->getMessage(), 'error');
@@ -308,8 +318,135 @@ class TemplateController extends AdminControllerBase
             $importer->importTemplate($request->input('template'));
         }
 
+        $this->tellPlugins($results);
         admin_toastr(trans('admin.save_succeeded'));
         return back();
+    }
+
+    /**
+     * Upload a template; its plugins (TemplatePlugins) are installed as the rules say, the
+     * unsigned ones only when a system administrator chose "install the plugins too".
+     *
+     * @return array<int, array{name: string, version: string, signed: bool, installed: bool, reason: string|null, detail: string|null}>
+     */
+    protected function uploadTemplateWithPlugins(Request $request): array
+    {
+        $file = $request->file('upload_template');
+        if (!$file instanceof \Illuminate\Http\UploadedFile || $file->getClientOriginalExtension() !== 'zip') {
+            $this->uploadTemplate($request);
+            return [];
+        }
+        $user = \Exment::user();
+        // a checkbox: [""] when it is not checked
+        $withPlugins = count(array_filter((array)$request->input('with_plugins', []))) > 0
+            && isset($user) && $user->hasPermission(Permission::SYSTEM);
+        $importer = (new TemplateImportExport\TemplateImporter())->withPlugins($withPlugins);
+        $importer->uploadTemplate($file);
+        return $importer->pluginResults();
+    }
+
+    /**
+     * Tell what became of the plugins of the template: those installed, and those left
+     * out with why (to install them by hand).
+     *
+     * @param array<int, array{name: string, version: string, signed: bool, installed: bool, reason: string|null, detail: string|null}> $results
+     */
+    protected function tellPlugins(array $results): void
+    {
+        if (count($results) === 0) {
+            return;
+        }
+        [$installed, $leftOut] = TemplateImportExport\TemplatePlugins::messages($results);
+        if (count($installed) > 0) {
+            admin_info(exmtrans('template.plugins_carried'), admin_html_message(implode('<br />', array_map('esc_html', $installed))));
+        }
+        if (count($leftOut) > 0) {
+            admin_warning(exmtrans('template.plugins_left_out'), admin_html_message(implode('<br />', array_map('esc_html', $leftOut))));
+        }
+    }
+
+    /**
+     * The import box: "install the plugins too" (system administrators, while the feature is
+     * on) and the list of the plugins of the zip chosen, before it is imported.
+     */
+    // @phpstan-ignore-next-line
+    protected function addTemplatePlugins($form)
+    {
+        if (!TemplateImportExport\TemplatePlugins::enabled()) {
+            return;
+        }
+        $user = \Exment::user();
+        if (isset($user) && $user->hasPermission(Permission::SYSTEM)) {
+            $form->checkbox('with_plugins', exmtrans('template.with_plugins'))
+                ->options([1 => exmtrans('template.with_plugins_option')])
+                ->help(exmtrans('template.plugin_help.with_plugins'));
+        }
+        $form->html('<div id="template-plugins-preview"></div>')->plain();
+
+        $url = admin_url('template/plugins');
+        $labels = json_encode([
+            'title' => exmtrans('template.plugins_carried'),
+            'none' => exmtrans('template.plugins_none'),
+            'name' => exmtrans('template.plugin_name'),
+            'version' => exmtrans('template.plugin_version'),
+            'signed' => exmtrans('template.plugin_signed'),
+            'not_signed' => exmtrans('template.plugin_not_signed'),
+            'invalid' => exmtrans('template.plugin_reasons.invalid'),
+            'installed' => exmtrans('template.plugin_installed_version'),
+        ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+        $script = <<<EOT
+    $(document).off('change.templatePlugins').on('change.templatePlugins', 'input[name="upload_template"]', function(){
+        var labels = $labels;
+        var box = $('#template-plugins-preview').empty();
+        var file = this.files && this.files[0];
+        if (!file || !/\.zip$/i.test(file.name)) {
+            return;
+        }
+        var data = new FormData();
+        data.append('upload_template', file);
+        data.append('_token', LA.token);
+        $.ajax({url: '$url', method: 'POST', data: data, processData: false, contentType: false}).done(function(res){
+            if (!res || !res.plugins) {
+                return;
+            }
+            box.append($('<label class="control-label"></label>').text(labels.title));
+            if (res.plugins.length === 0) {
+                box.append($('<p></p>').text(labels.none));
+                return;
+            }
+            var table = $('<table class="table table-bordered table-condensed"></table>');
+            table.append($('<tr></tr>').append($('<th></th>').text(labels.name), $('<th></th>').text(labels.version), $('<th></th>').text(labels.signed), $('<th></th>').text(labels.installed)));
+            $.each(res.plugins, function(i, p){
+                var signed = !p.valid ? labels.invalid : (p.signed ? labels.signed : labels.not_signed);
+                table.append($('<tr></tr>').append($('<td></td>').text(p.name), $('<td></td>').text(p.version), $('<td></td>').text(signed), $('<td></td>').text(p.installed || '-')));
+            });
+            box.append(table);
+        });
+    });
+EOT;
+        \Admin::script($script);
+    }
+
+    /**
+     * The plugins of a template zip, before it is imported (the import page). Only while
+     * the feature is on (its endpoint answers "not found" when it is off).
+     *
+     * @return \Illuminate\Http\JsonResponse|\Symfony\Component\HttpFoundation\Response
+     */
+    public function plugins(Request $request)
+    {
+        if (!TemplateImportExport\TemplatePlugins::enabled()) {
+            return \Exceedone\Exment\Services\Features::deny(TemplateImportExport\TemplatePlugins::FEATURE, $request);
+        }
+        $user = \Exment::user();
+        if (!isset($user) || !$user->hasPermission(Permission::SYSTEM)) {
+            abort(403);
+        }
+        $file = $request->file('upload_template');
+        if (!$file instanceof \Illuminate\Http\UploadedFile || !$file->isValid()) {
+            return response()->json(['plugins' => null]);
+        }
+        return response()->json(['plugins' => TemplateImportExport\TemplatePlugins::preview(strval($file->getRealPath()))]);
     }
 
     /**

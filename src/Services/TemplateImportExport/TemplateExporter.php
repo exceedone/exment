@@ -36,6 +36,8 @@ class TemplateExporter
         $options = array_merge([
             'export_target' => [],
             'target_tables' => [],
+            // the plugins carried (TemplatePlugins); none chosen: those of the tables exported
+            'target_plugins' => [],
             'zip_name' => null,
         ], $options);
 
@@ -69,6 +71,18 @@ class TemplateExporter
             $zip->addFile($thumbnail_fullpath, $thumbnail_name);
 
             $config['thumbnail'] = $thumbnail_name;
+        }
+
+        // the plugins (only while the feature is on)
+        if (in_array(TemplateExportTarget::PLUGIN, $options['export_target']) && TemplatePlugins::enabled()) {
+            $pluginIds = array_filter((array)$options['target_plugins']);
+            if (count($pluginIds) === 0) {
+                $pluginIds = TemplatePlugins::defaultIds(array_values(array_filter((array)$options['target_tables'])));
+            }
+            $plugins = TemplatePlugins::export($zip, $pluginIds);
+            if (count($plugins) > 0) {
+                $config[TemplatePlugins::CONFIG_KEY] = $plugins;
+            }
         }
 
         // add config array
