@@ -32,6 +32,13 @@ class WebhookUrlGuard
 
         $host = trim($parts['host'], '[]');
 
+        // a host written as numbers that is not an address written the usual way (0177.0.0.1,
+        // 127.1, 0x7f.1): the name lookup of PHP and the client that connects may read it as two
+        // different addresses, so it is never allowed
+        if (static::isOddNumericHost($host)) {
+            return false;
+        }
+
         // hosts the administrator allows (EXMENT_NOTIFY_WEBHOOK_ALLOW_HOSTS,
         // comma separated), e.g. a chat server on this server itself
         $allowHosts = array_filter(array_map(function ($h) {
@@ -79,6 +86,21 @@ class WebhookUrlGuard
             $ips = @gethostbynamel($host) ?: [];
         }
         return array_values(array_unique($ips));
+    }
+
+    /**
+     * Whether the host is made of numbers only (each part decimal, or hex with 0x), and is not an
+     * IPv4 address written the usual way (four decimal parts, no leading zero).
+     */
+    public static function isOddNumericHost(string $host): bool
+    {
+        $labels = explode('.', rtrim($host, '.'));
+        foreach ($labels as $label) {
+            if (!preg_match('/\A(?:0x[0-9a-f]*|[0-9]+)\z/i', $label)) {
+                return false;
+            }
+        }
+        return !filter_var(rtrim($host, '.'), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4);
     }
 
     protected static function isAllowedIp(string $ip, bool $denyPrivate): bool
