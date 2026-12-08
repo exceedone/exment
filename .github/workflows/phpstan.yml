@@ -139,6 +139,14 @@ jobs:
           docker compose -f docker-compose.yml exec -T php cp vendor/exceedone/exment/phpstan.neon.dist .
           docker compose -f docker-compose.yml exec -T php cp vendor/exceedone/exment/phpstan-baseline.neon .
 
+      - name: Known vulnerabilities of the packages (composer audit)
+        working-directory: docker-exment
+        # a warning on the run, not a failure: an advisory of any package would otherwise stop every pull request
+        run: |
+          if ! docker compose -f docker-compose.yml exec -T php composer audit --no-interaction --format=plain; then
+            echo "::warning title=composer audit::advisories found in the packages (see the log of this step)"
+          fi
+
       - name: run phpstan
         working-directory: docker-exment
         run: |
