@@ -229,7 +229,7 @@ class McpTools
             ],
             [
                 'name' => 'create_table',
-                'description' => 'Make the new table of a plan, after the person said yes to it: the same request as plan_table, and its confirmation. A table that is there is never changed.' . $who,
+                'description' => 'Make the new table of a plan, after the person said yes to it: the same request as plan_table, and its confirmation. Each column is in the default form and in the view of all the data; the text, email and url columns are found by words (search_data), as far as the table may have search indexes. A table that is there is never changed.' . $who,
                 'inputSchema' => ['type' => 'object', 'properties' => $request + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_table gave for this request.']], 'required' => array_merge($required, ['confirmation'])],
                 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
             ],
