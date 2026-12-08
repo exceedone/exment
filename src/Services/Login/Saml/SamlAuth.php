@@ -159,6 +159,14 @@ class SamlAuth
         return $metadata;
     }
 
+    /**
+     * The onelogin object (the single logout reads its settings and its last request).
+     */
+    public function oneLogin(): Auth
+    {
+        return $this->auth;
+    }
+
     public function getLastErrorReason(): ?string
     {
         return $this->auth->getLastErrorReason();

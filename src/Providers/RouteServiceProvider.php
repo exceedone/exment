@@ -912,7 +912,8 @@ class RouteServiceProvider extends ServiceProvider
                 }
                 // get config about login provider
                 if (LoginSetting::getSamlSettings()->count() > 0) {
-                    $router->get('saml/logout', 'AuthSamlController@sls')->name('exment.saml_sls');
+                    // the IdP comes back with the HTTP-Redirect binding (GET) or the HTTP-POST binding
+                    $router->match(['get', 'post'], 'saml/logout', 'AuthSamlController@sls')->name('exment.saml_sls');
                     $router->get('saml/login/{provider}', 'AuthSamlController@login')->name('exment.saml_login');
                     $router->get('saml/login/{provider}/metadata', 'AuthSamlController@metadata');
                     $router->post('saml/login/{provider}/acs', 'AuthSamlController@acs')->name('exment.saml_acs');
