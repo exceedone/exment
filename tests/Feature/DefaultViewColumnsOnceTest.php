@@ -158,7 +158,7 @@ class DefaultViewColumnsOnceTest extends FeatureTestBase
         foreach (['dvr_', 'dvq_'] as $prefix) {
             $renamed = $prefix . substr(md5(uniqid('', true)), 0, 8);
             $this->tables[] = $renamed;
-            $json = json_decode(str_replace($source, $renamed, json_encode($config)), true);
+            $json = json_decode(str_replace($source, $renamed, strval(json_encode($config))), true);
             (new TemplateImporter())->import($json);
             $this->fresh();
 
