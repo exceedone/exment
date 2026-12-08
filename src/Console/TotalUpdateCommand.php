@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Console;
 
 use Illuminate\Console\Command;
 use Exceedone\Exment\Exceptions\BackupFailedException;
+use Exceedone\Exment\Exceptions\DatabaseTooOldException;
 use Exceedone\Exment\Services\Update\UpdateService;
 
 class TotalUpdateCommand extends Command
@@ -45,7 +46,7 @@ class TotalUpdateCommand extends Command
     public function handle()
     {
         try {
-            UpdateService::update([
+            $result = UpdateService::update([
                 'backup' => boolval($this->option('backup') ?? true),
                 'publish' => boolval($this->option('publish') ?? true),
                 'output' => $this->output,
@@ -57,7 +58,13 @@ class TotalUpdateCommand extends Command
             $this->error($message);
             \Log::error('[Exment] total-update stopped, the backup failed: ' . $message);
             return 1;
+        } catch (DatabaseTooOldException $e) {
+            // the database is too old: nothing was done (no maintenance, no backup)
+            $this->error($e->getMessage());
+            $this->error(strval(exmtrans('install.error.database_too_old_nothing_changed')));
+            return 1;
         }
-        return 0;
+        // exment:update failed: so does this command
+        return intval($result['publish_code'] ?? 0) === 0 ? 0 : 1;
     }
 }

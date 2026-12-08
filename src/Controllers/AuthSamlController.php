@@ -109,6 +109,10 @@ class AuthSamlController extends \ExmentAdminCore\Admin\Controllers\AuthControll
             ];
 
             if ($this->guard()->attempt($credentials)) {
+                // a stopped account: the reason under the buttons of the providers
+                if (($refused = $this->refuseLogin($request, 'sso_error')) !== null) {
+                    return $refused;
+                }
                 session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
 
                 // the NameID and the SessionIndex of the response, for the logout: kept by the

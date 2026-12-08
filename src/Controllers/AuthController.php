@@ -109,6 +109,10 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
 
         try {
             if ($this->guard()->attempt($credentials, $remember)) {
+                // a stopped account: the reason, and the user name kept in the form
+                if (($refused = $this->refuseLogin($request, $this->username(), get_flash_input())) !== null) {
+                    return $refused;
+                }
                 // check change password first time.
                 if ($this->firstChangePassword($credentials['login_type'])) {
                     session([Define::SYSTEM_KEY_SESSION_FIRST_CHANGE_PASSWORD => true]);

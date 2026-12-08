@@ -135,6 +135,29 @@ trait AuthTrait
     }
 
     /**
+     * A login that may not come in now (a stopped account, a guest out of its time:
+     * Services\AccountGate): signed out at once, and back to the login page with the reason and
+     * what was typed. Checked right after the login, so the reason is not lost on the way (the
+     * pages would sign the user out too: Middleware\Authenticate). Null when it may come in.
+     *
+     * @param Request $request
+     * @param string $errorKey where the login page shows the reason ("username" under the form, "sso_error" under the buttons of the providers)
+     * @param array<string, mixed> $input what to show again in the form
+     * @return \Illuminate\Http\RedirectResponse|null
+     */
+    protected function refuseLogin(Request $request, string $errorKey, array $input = [])
+    {
+        $guard = \Auth::guard(Define::AUTHENTICATE_KEY_WEB);
+        $user = $guard->user();
+        $refusal = $user instanceof \Exceedone\Exment\Model\LoginUser ? \Exceedone\Exment\Services\AccountGate::refusal($user) : null;
+        if ($refusal === null) {
+            return null;
+        }
+        $guard->logout();
+        return redirect(admin_url('auth/login'))->withInput($input)->withErrors([$errorKey => $refusal]);
+    }
+
+    /**
      * Send the response after the user was authenticated.
      *
      * @param Request $request
