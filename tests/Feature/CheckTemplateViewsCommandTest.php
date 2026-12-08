@@ -63,16 +63,30 @@ class CheckTemplateViewsCommandTest extends FeatureTestBase
                 'column_view_name' => $column,
                 'column_type' => 'text',
                 'options' => ['index_enabled' => $indexed ? '1' : '0'],
-                'add_custom_form_flg' => $formAndView ? '1' : '0',
-                'add_custom_view_flg' => $formAndView ? '1' : '0',
+                'add_custom_form_flg' => '1',
+                'add_custom_view_flg' => '1',
             ]);
             $this->fresh();
         }
         $table = CustomTable::where('table_name', $name)->firstOrFail();
-        if ($formAndView) {
-            CustomView::getAllData($table);
-            $this->fresh();
+        $this->assertGreaterThan(0, $this->columnId($table, 'name'));
+        $this->assertGreaterThan(0, $this->columnId($table, 'memo'));
+        CustomView::getAllData($table);
+        if (!$formAndView) {
+            // as a table made by the import: its form and view are the ones it took over
+            $forms = DB::table('custom_forms')->where('custom_table_id', $table->id)->pluck('id')->all();
+            $blocks = DB::table('custom_form_blocks')->whereIn('custom_form_id', $forms)->pluck('id')->all();
+            DB::table('custom_form_columns')->whereIn('custom_form_block_id', $blocks)->delete();
+            DB::table('custom_form_blocks')->whereIn('id', $blocks)->delete();
+            DB::table('custom_form_priorities')->whereIn('custom_form_id', $forms)->delete();
+            DB::table('custom_forms')->whereIn('id', $forms)->delete();
+            $views = DB::table('custom_views')->where('custom_table_id', $table->id)->pluck('id')->all();
+            foreach (['custom_view_columns', 'custom_view_filters', 'custom_view_sorts', 'custom_view_summaries', 'custom_view_grid_filters'] as $child) {
+                DB::table($child)->whereIn('custom_view_id', $views)->delete();
+            }
+            DB::table('custom_views')->whereIn('id', $views)->delete();
         }
+        $this->fresh();
         return $table;
     }
 
