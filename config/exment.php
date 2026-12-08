@@ -2301,4 +2301,17 @@ return [
         ],
         'number_formats' => [],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | The "Update" button of the dashboard
+    |--------------------------------------------------------------------------
+    |
+    | When the files are newer than the database, the dashboard tells the system administrators,
+    | with a button that runs the update (SystemController::runUpdate()). Off on a site whose
+    | updates are run by someone else (a hosting service runs them for every site): then the
+    | dashboard says nothing of it and the button's address answers 404.
+    |
+    */
+    'pending_update_button' => env('EXMENT_PENDING_UPDATE_BUTTON', true),
 ];

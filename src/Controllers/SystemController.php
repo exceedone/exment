@@ -621,6 +621,10 @@ class SystemController extends AdminControllerBase
      */
     public function runUpdate(Request $request)
     {
+        // off where someone else runs the updates (config exment.pending_update_button)
+        if (!boolval(config('exment.pending_update_button', true))) {
+            abort(404);
+        }
         // the system administrators only (the button is shown to them only)
         if (!\Exment::user()->hasPermission(Enums\Permission::SYSTEM)) {
             abort(403);

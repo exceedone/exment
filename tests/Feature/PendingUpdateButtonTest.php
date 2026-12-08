@@ -78,4 +78,19 @@ class PendingUpdateButtonTest extends FeatureTestBase
         $this->assertGreaterThanOrEqual(400, $status, 'refused for a user');
         $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
     }
+
+    public function testOffWhereSomeoneElseRunsTheUpdates(): void
+    {
+        // a hosting service runs the updates of its sites: no button, and the address answers 404
+        config(['exment.pending_update_button' => false]);
+        $this->pendingMigration();
+
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $html = (string) $this->get(admin_url(''))->getContent();
+        $this->assertStringNotContainsString('system/run_update', $html);
+
+        $status = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->post(admin_url('system/run_update'))->getStatusCode();
+        $this->assertSame(404, $status);
+        $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
+    }
 }
