@@ -4,11 +4,8 @@ namespace Exceedone\Exment\Services\ScheduledJobs;
 
 use Exceedone\Exment\Enums\PluginType;
 use Exceedone\Exment\Model\Plugin;
-<<<<<<< HEAD
 use Exceedone\Exment\Services\Automation\Triggers;
-=======
 use Exceedone\Exment\Services\CoreExtensions;
->>>>>>> dd4666fc4 (IdleChecks: an application tells whether a job of its own has nothing to do (CoreExtensions::addScheduleIdleCheck))
 use Exceedone\Exment\Services\LogManagement\LogChain;
 use Exceedone\Exment\Services\MaintenanceMode;
 use Exceedone\Exment\Services\Plugin\PluginBootGuard;
