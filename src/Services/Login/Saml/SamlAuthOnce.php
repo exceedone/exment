@@ -19,10 +19,13 @@ class SamlAuthOnce extends \Aacotroneo\Saml2\Saml2Auth
     public function sessionOfResponse(): array
     {
         $text = fn ($value) => is_string($value) && $value !== '' ? $value : null;
+        // (aacotroneo/laravel-saml2 documents its auth with the old class name of onelogin)
+        /** @var \OneLogin\Saml2\Auth $auth */
+        $auth = $this->auth;
         return [
-            'sessionIndex' => $text($this->auth->getSessionIndex()),
-            'nameId' => $text($this->auth->getNameId()),
-            'nameIdFormat' => $text($this->auth->getNameIdFormat()),
+            'sessionIndex' => $text($auth->getSessionIndex()),
+            'nameId' => $text($auth->getNameId()),
+            'nameIdFormat' => $text($auth->getNameIdFormat()),
         ];
     }
 
