@@ -62,4 +62,29 @@ class PendingUpdate
         }
         return ['ok' => !static::waiting()] + $result;
     }
+
+    /**
+     * What to tell after run(), as one message: whether the update is done, and the backup taken
+     * first (its name, to go back with) or why there is none.
+     *
+     * @param array{ok: bool, backup: string, backup_name: string|null, backup_note: string|null} $result
+     * @return array{0: string, 1: string, 2: string} the kind ("success" or "error"), the title, the message
+     */
+    public static function report(array $result): array
+    {
+        if ($result['backup'] === 'failed') {
+            // the backup before the update failed: nothing was updated
+            return ['error', strval(exmtrans('system.pending_update_title')), strval(exmtrans('system.pending_update_backup_failed'))];
+        }
+        $backup = '';
+        if ($result['backup'] === 'taken') {
+            $backup = strval(exmtrans('system.pending_update_backup_taken', ['name' => strval($result['backup_name'])]));
+        } elseif ($result['backup'] === 'skipped') {
+            $backup = strval(exmtrans('system.pending_update_backup_skipped', ['reason' => strval($result['backup_note'])]));
+        }
+        if ($result['ok']) {
+            return ['success', strval(exmtrans('system.pending_update_done')), $backup];
+        }
+        return ['error', strval(exmtrans('system.pending_update_title')), trim(strval(exmtrans('system.pending_update_failed')) . ' ' . $backup)];
+    }
 }
