@@ -420,7 +420,8 @@ class LoginSetting extends ModelBase
             \OneLogin\Saml2\Utils::setProxyVars(true);
         }
 
-        $saml2Auth = new \Aacotroneo\Saml2\Saml2Auth(new \OneLogin\Saml2\Auth($config));
+        // a response is accepted once (SamlAuthOnce)
+        $saml2Auth = new \Exceedone\Exment\Services\Login\Saml\SamlAuthOnce(new \OneLogin\Saml2\Auth($config));
         return $saml2Auth;
     }
 
