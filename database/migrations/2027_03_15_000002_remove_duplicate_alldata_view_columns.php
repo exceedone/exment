@@ -55,9 +55,9 @@ return new class extends Migration
     /**
      * No name and no options of its own (as both rows were made).
      *
-     * @param object $row
+     * @param \stdClass $row
      */
-    protected function isPlain($row): bool
+    protected function isPlain(\stdClass $row): bool
     {
         if (!is_null($row->view_column_name) && $row->view_column_name !== '') {
             return false;
