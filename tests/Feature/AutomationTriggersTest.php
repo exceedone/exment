@@ -256,9 +256,14 @@ class AutomationTriggersTest extends FeatureTestBase
             [['type' => 'create_record', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'values' => ['text' => 'scheduled']]]);
 
         // the job at 9:03 runs it, once; the next job (9:08) does not; nor does the one before 9:00
+        // (the scheduler asks anyScheduleDue() first, and does not start the job when it says no)
+        $this->assertFalse(Triggers::anyScheduleDue(\Carbon\Carbon::parse('2027-03-01 08:58:00')));
         $this->assertCount(0, Triggers::scheduleDue(\Carbon\Carbon::parse('2027-03-01 08:58:00')));
+        $this->assertTrue(Triggers::anyScheduleDue(\Carbon\Carbon::parse('2027-03-01 09:03:00')));
         $this->assertCount(1, Triggers::scheduleDue(\Carbon\Carbon::parse('2027-03-01 09:03:00')));
+        $this->assertFalse(Triggers::anyScheduleDue(\Carbon\Carbon::parse('2027-03-01 09:03:30')), 'ran for that time');
         $this->assertCount(0, Triggers::scheduleDue(\Carbon\Carbon::parse('2027-03-01 09:03:30')), 'run again for the same time');
+        $this->assertFalse(Triggers::anyScheduleDue(\Carbon\Carbon::parse('2027-03-01 09:08:00')));
         $this->assertCount(0, Triggers::scheduleDue(\Carbon\Carbon::parse('2027-03-01 09:08:00')));
         $this->assertSame($before + 1, $count());
         $runs = $this->runs($flow);

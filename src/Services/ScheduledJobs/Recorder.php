@@ -162,7 +162,8 @@ class Recorder
 
     public static function skipped(Event $task): void
     {
-        if (!static::recording()) {
+        // nothing to do (IdleChecks): not a run, and the runs kept are not pushed out by it
+        if (IdleChecks::wasIdle($task) || !static::recording()) {
             return;
         }
         $key = ScheduledJobs::key($task);

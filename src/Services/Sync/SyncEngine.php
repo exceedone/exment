@@ -444,6 +444,59 @@ class SyncEngine
         return get_class($e);
     }
 
+    /** The values sent are forgotten (SyncExport::forgetValues) once in this many seconds. */
+    public const FORGET_SECONDS = 3600;
+
+    public const FORGOT_KEY = 'exment_sync_values_forgot_at';
+
+    /**
+     * Whether "exment:sync" has something to do now (the scheduler asks it before it starts the
+     * command): a mapping whose time has come, or the values sent to forget (once an hour).
+     */
+    public static function hasWork(): bool
+    {
+        if (!static::enabled()) {
+            return false;
+        }
+        return static::anyDue() || static::forgetDue();
+    }
+
+    /**
+     * Whether a mapping's time has come (as due(), without starting it).
+     */
+    public static function anyDue(): bool
+    {
+        return SyncMapping::query()->where('enabled', true)
+            ->where(function ($query) {
+                $query->whereNull('next_run_at')->orWhere('next_run_at', '<=', Carbon::now());
+            })->exists();
+    }
+
+    /**
+     * Whether the values sent are to be forgotten now: FORGET_SECONDS after the last time.
+     */
+    public static function forgetDue(): bool
+    {
+        try {
+            $at = Cache::get(static::FORGOT_KEY);
+        } catch (\Throwable $e) {
+            return true;
+        }
+        return !is_numeric($at) || time() - intval($at) >= static::FORGET_SECONDS;
+    }
+
+    /**
+     * The values sent were forgotten now.
+     */
+    public static function forgot(): void
+    {
+        try {
+            Cache::put(static::FORGOT_KEY, time(), static::FORGET_SECONDS * 2);
+        } catch (\Throwable $e) {
+            // then they are forgotten again at the next run
+        }
+    }
+
     /**
      * The mappings whose time has come (the schedule, every 5 minutes): a run each.
      *
