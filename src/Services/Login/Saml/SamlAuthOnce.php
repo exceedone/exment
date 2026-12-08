@@ -8,6 +8,60 @@ namespace Exceedone\Exment\Services\Login\Saml;
  */
 class SamlAuthOnce extends \Aacotroneo\Saml2\Saml2Auth
 {
+    /** Where the session of the response is kept in the request (see keepSession). */
+    public const REQUEST_KEY = 'exment_saml_session';
+
+    /**
+     * The session the processed response gave (after acs): what the IdP asks back at the logout.
+     *
+     * @return array{sessionIndex: string|null, nameId: string|null, nameIdFormat: string|null}
+     */
+    public function sessionOfResponse(): array
+    {
+        $text = fn ($value) => is_string($value) && $value !== '' ? $value : null;
+        return [
+            'sessionIndex' => $text($this->auth->getSessionIndex()),
+            'nameId' => $text($this->auth->getNameId()),
+            'nameIdFormat' => $text($this->auth->getNameIdFormat()),
+        ];
+    }
+
+    /**
+     * Keep the session of the processed response in the request. The response is processed where
+     * the user is looked up (SamlService::loginCallback), by this object; the controller that
+     * keeps it for the logout has another one, which has seen no response.
+     */
+    public function keepSession(\Illuminate\Http\Request $request): void
+    {
+        $request->attributes->set(static::REQUEST_KEY, $this->sessionOfResponse());
+    }
+
+    /**
+     * The session kept in the request by keepSession, or null.
+     *
+     * @return array{sessionIndex: string|null, nameId: string|null, nameIdFormat: string|null}|null
+     */
+    public static function keptSession(\Illuminate\Http\Request $request): ?array
+    {
+        $kept = $request->attributes->get(static::REQUEST_KEY);
+        return is_array($kept) ? ['sessionIndex' => $kept['sessionIndex'] ?? null, 'nameId' => $kept['nameId'] ?? null, 'nameIdFormat' => $kept['nameIdFormat'] ?? null] : null;
+    }
+
+    /**
+     * Starts the logout at the IdP for the session kept at the login (redirects, unless $stay):
+     * its NameID, in the format the IdP gave it in (or the one of the setting), and its
+     * SessionIndex.
+     *
+     * @param array<string, mixed>|null $session what sessionOfResponse gave at the login
+     * @return string|null the URL when $stay
+     */
+    public function logoutSession(?string $returnTo, ?array $session, ?string $nameIdFormat = null, bool $stay = false)
+    {
+        $text = fn ($value) => is_string($value) && $value !== '' ? $value : null;
+        $nameId = $text($session['nameId'] ?? null);
+        return $this->logout($returnTo, $nameId, $text($session['sessionIndex'] ?? null), isset($nameId) ? ($text($session['nameIdFormat'] ?? null) ?? $nameIdFormat) : $nameIdFormat, $stay);
+    }
+
     /**
      * The response of the IdP. Null when the user is authenticated, or the errors.
      *
