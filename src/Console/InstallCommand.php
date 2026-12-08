@@ -78,29 +78,6 @@ class InstallCommand extends AdminInstallCommand
     }
 
     /**
-     * The keys of Passport (the API, the MCP and the apps sign their tokens with them), as the web
-     * installer makes them: without them every call of the API stops with "Invalid key supplied".
-     * Made only when missing: keys already there (another server of the same site) are kept.
-     */
-    protected function makePassportKeys(): void
-    {
-        try {
-            $private = \Laravel\Passport\Passport::keyPath('oauth-private.key');
-            $public = \Laravel\Passport\Passport::keyPath('oauth-public.key');
-            if (file_exists($private) && file_exists($public)) {
-                return;
-            }
-            if (file_exists($private) || file_exists($public)) {
-                $this->warn('Only one of the keys of the API is there (' . (file_exists($private) ? $private : $public) . '). Check it, then run: php artisan passport:keys --force');
-                return;
-            }
-            $this->call('passport:keys');
-        } catch (\Throwable $e) {
-            $this->warn('The keys of the API could not be made: ' . $e->getMessage() . ' Run: php artisan passport:keys');
-        }
-    }
-
-    /**
      * The work in the background (notifications, mails, the search index) waits in the queue until
      * something runs it. With a queue other than "sync" and nothing running it, it only piles up:
      * say how to run it, the worker or cron (the system setting queue_by_cron).

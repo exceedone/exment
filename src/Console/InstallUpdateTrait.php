@@ -5,6 +5,30 @@ namespace Exceedone\Exment\Console;
 trait InstallUpdateTrait
 {
     /**
+     * The keys of Passport (the API, the MCP and the apps sign their tokens with them), as the web
+     * installer makes them: without them every call of the API stops with "Invalid key supplied".
+     * Made only when missing: keys already there (another server of the same site) are kept.
+     * exment:install and exment:update (also the update after a restore) call it.
+     */
+    protected function makePassportKeys(): void
+    {
+        try {
+            $private = \Laravel\Passport\Passport::keyPath('oauth-private.key');
+            $public = \Laravel\Passport\Passport::keyPath('oauth-public.key');
+            if (file_exists($private) && file_exists($public)) {
+                return;
+            }
+            if (file_exists($private) || file_exists($public)) {
+                $this->warn('Only one of the keys of the API is there (' . (file_exists($private) ? $private : $public) . '). Check it, then run: php artisan passport:keys --force');
+                return;
+            }
+            $this->call('passport:keys');
+        } catch (\Throwable $e) {
+            $this->warn('The keys of the API could not be made: ' . $e->getMessage() . ' Run: php artisan passport:keys');
+        }
+    }
+
+    /**
      * Install directory.
      *
      * @var string
