@@ -639,6 +639,19 @@ class System extends ModelBase
     // @phpstan-ignore-next-line
     protected static function get_system_value($name, $setting)
     {
+        // a file (the logo, the favicon...): the stored path is kept in the cache, and its URL is
+        // made for each request. The URL depends on the request (the host, the scheme, the path
+        // of the admin screens); a URL kept from another request (a login page, a scheduled
+        // job) was a broken link on every page until the cache was cleared (#2686). Its own
+        // key, so that a URL kept by an older version is not read as a path.
+        if (array_get($setting, 'type') == 'file') {
+            $path = static::cache(static::getConfigKey($name) . '_path', function () use ($name) {
+                $system = static::recordsCacheBy(['system_name'], [$name])->first();
+                return isset($system) ? $system->system_value : null;
+            });
+            return is_nullorempty($path) ? null : Storage::disk(config('admin.upload.disk'))->url($path);
+        }
+
         $key = static::getConfigKey($name);
         return static::cache($key, function () use ($name, $setting) {
             // by the index of system_name: a scan of every row was run for each setting (ISS00413)
