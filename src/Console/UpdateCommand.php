@@ -147,6 +147,10 @@ class UpdateCommand extends Command
             $this->warn($line);
         }
 
+        // the keys of the API, when missing (a site restored from a backup of an older version, a
+        // site installed by a version that did not make them): without them the API stops
+        $this->makePassportKeys();
+
         $this->restoreConfigCache($configCached);
 
         return 0;
