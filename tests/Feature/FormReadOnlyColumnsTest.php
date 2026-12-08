@@ -79,6 +79,7 @@ class FormReadOnlyColumnsTest extends FeatureTestBase
     protected function textOf(int $id): ?string
     {
         System::clearRequestSession();
+        /** @var \Exceedone\Exment\Model\CustomValue|null $value */
         $value = $this->table()->getValueModel()->query()->withoutGlobalScopes()->find($id);
         return isset($value) ? $value->getValue('text') : null;
     }
@@ -146,6 +147,7 @@ class FormReadOnlyColumnsTest extends FeatureTestBase
         $max = intval($model->query()->withoutGlobalScopes()->max('id'));
         $this->post($public->getUrl('create'), $data);
 
+        /** @var \Exceedone\Exment\Model\CustomValue|null $made */
         $made = $model->query()->withoutGlobalScopes()->where('id', '>', $max)->orderByDesc('id')->first();
         $this->assertNotNull($made, 'the public form saved a record');
         $this->assertNotSame('sent', $made->getValue('text'));
