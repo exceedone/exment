@@ -147,12 +147,13 @@ trait AuthTrait
      */
     protected function refuseLogin(Request $request, string $errorKey, array $input = [])
     {
-        $user = $this->guard()->user();
+        $guard = \Auth::guard(Define::AUTHENTICATE_KEY_WEB);
+        $user = $guard->user();
         $refusal = $user instanceof \Exceedone\Exment\Model\LoginUser ? \Exceedone\Exment\Services\AccountGate::refusal($user) : null;
         if ($refusal === null) {
             return null;
         }
-        $this->guard()->logout();
+        $guard->logout();
         return redirect(admin_url('auth/login'))->withInput($input)->withErrors([$errorKey => $refusal]);
     }
 
