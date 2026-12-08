@@ -12,6 +12,7 @@ use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\SafetyCheck\SafetyCheckDefine;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -27,6 +28,11 @@ use Illuminate\Support\Facades\Schema;
  * - forms and views holding columns of another table (the table they belonged to before);
  * - the same column more than once in a form block or a view (one more each import);
  * - the first table without a form or without its view of all the data.
+ *
+ * A table without a form or a view of all the data is reported (and given them with --fix) only
+ * when it shows that it lost them so: a form or view of another table holds its columns (it was
+ * taken over), and it is not a system table (system tables such as document, comment or base_info
+ * have no form or view by design, and a table may have none on purpose).
  *
  *   php artisan exment:check-template-views                 -- list the problems (nothing is changed)
  *   php artisan exment:check-template-views --fix           -- repair what is safe to repair
@@ -88,6 +94,15 @@ class CheckTemplateViewsCommand extends Command
     /** @var array<int, string> table id => table name */
     protected $tableNames = [];
 
+    /** @var array<int, bool> table id => a form or view of another table holds its columns */
+    protected $takenFrom = [];
+
+    /** @var array<int, bool> table id => a system table */
+    protected $systemTables = [];
+
+    /** @var bool looking for the taken-over forms and views only (nothing is written) */
+    protected $scanning = false;
+
     /** @var int */
     protected $problems = 0;
 
@@ -125,6 +140,7 @@ class CheckTemplateViewsCommand extends Command
         }
 
         $this->load();
+        $this->findTakenOver();
 
         $this->line($fix ? 'Checking and repairing the forms and views.' : 'Checking the forms and views (nothing is changed; --fix repairs).');
         foreach ($targets as $tableId => $tableName) {
@@ -164,6 +180,11 @@ class CheckTemplateViewsCommand extends Command
             $this->columnTables[intval($row->id)] = intval($row->custom_table_id);
         }
 
+        $this->systemTables = [];
+        foreach (DB::table('custom_tables')->where('system_flg', 1)->pluck('id') as $id) {
+            $this->systemTables[intval($id)] = true;
+        }
+
         $this->related = [];
         $this->children = [];
         foreach (array_keys($this->tableNames) as $id) {
@@ -199,6 +220,39 @@ class CheckTemplateViewsCommand extends Command
         }
     }
 
+    /**
+     * The tables whose columns a form or view of another table holds (on all the tables, before
+     * anything is repaired: a repair removes these columns).
+     */
+    protected function findTakenOver(): void
+    {
+        $this->takenFrom = [];
+        $this->scanning = true;
+        try {
+            foreach ($this->tableNames as $tableId => $tableName) {
+                $this->checkTable($tableId, $tableName, false);
+            }
+        } finally {
+            $this->scanning = false;
+            $this->problems = 0;
+            $this->needsPerson = 0;
+        }
+    }
+
+    /**
+     * A table that has no form or no view of all the data by design (or may have none): a system
+     * table, or a table of Exment's own.
+     */
+    protected function isSystemTable(int $tableId): bool
+    {
+        if (isset($this->systemTables[$tableId])) {
+            return true;
+        }
+        $name = $this->tableNames[$tableId] ?? null;
+        $names = array_merge(array_values(SystemTableName::toArray()), [SafetyCheckDefine::TABLE_EVENT, SafetyCheckDefine::TABLE_ANSWER]);
+        return in_array($name, $names, true);
+    }
+
     protected function link(int $a, int $b): void
     {
         $this->related[$a][$b] = true;
@@ -216,9 +270,16 @@ class CheckTemplateViewsCommand extends Command
             $this->checkView($view, $tableId, $fix, $lines);
         }
 
-        // a table with columns and without a form or a view of all the data
-        $hasColumns = in_array($tableId, $this->columnTables, true);
-        if ($hasColumns && !DB::table('custom_forms')->where('custom_table_id', $tableId)->exists()) {
+        if ($this->scanning) {
+            return;
+        }
+
+        // a table without a form or a view of all the data: only when a form or view of another
+        // table holds its columns (an import took them over), never a system table
+        $lost = in_array($tableId, $this->columnTables, true)
+            && isset($this->takenFrom[$tableId])
+            && !$this->isSystemTable($tableId);
+        if ($lost && !DB::table('custom_forms')->where('custom_table_id', $tableId)->exists()) {
             $this->problems++;
             if ($fix) {
                 System::clearCache();
@@ -228,7 +289,7 @@ class CheckTemplateViewsCommand extends Command
                 $lines[] = 'no form (--fix makes the default form, as for a new table)';
             }
         }
-        if ($hasColumns && !DB::table('custom_views')->where('custom_table_id', $tableId)->where('view_kind_type', ViewKindType::ALLDATA)->exists()) {
+        if ($lost && !DB::table('custom_views')->where('custom_table_id', $tableId)->where('view_kind_type', ViewKindType::ALLDATA)->exists()) {
             $this->problems++;
             if ($fix) {
                 System::clearCache();
@@ -519,6 +580,12 @@ class CheckTemplateViewsCommand extends Command
         if (count($others) === 0) {
             return;
         }
+        foreach ($others as $other) {
+            $this->takenFrom[$other] = true;
+        }
+        if ($this->scanning) {
+            return;
+        }
         $names = implode(', ', array_map(function ($id) {
             return $this->name($id);
         }, $others));
@@ -543,6 +610,9 @@ class CheckTemplateViewsCommand extends Command
 
     protected function personLine(string $what, string $tableName): string
     {
+        if ($this->scanning) {
+            return '';
+        }
         Log::warning(static::LOG_PREFIX . "table {$tableName}: needs a person: {$what}");
         return 'needs a person: ' . $what;
     }
