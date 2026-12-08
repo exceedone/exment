@@ -584,6 +584,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('template', 'TemplateController@index');
             $router->post('template/import', 'TemplateController@import');
             $router->post('template/export', 'TemplateController@export');
+            $router->post('template/plugins', 'TemplateController@plugins');
             $router->get('template/import', 'TemplateController@redirectIndex');
             $router->get('template/export', 'TemplateController@redirectIndex');
 

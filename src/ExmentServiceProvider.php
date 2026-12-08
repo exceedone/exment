@@ -70,6 +70,7 @@ class ExmentServiceProvider extends ServiceProvider
      */
     // @phpstan-ignore-next-line
     protected $commands = [
+        \Exceedone\Exment\Console\TemplateImportCommand::class,
         \Exceedone\Exment\Console\MeiliIndexCommand::class,
         \Exceedone\Exment\Console\MeiliSearchCommand::class,
         \Exceedone\Exment\Console\MeiliSettingsCommand::class,

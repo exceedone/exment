@@ -11,6 +11,8 @@ class TemplateExportTarget extends EnumBase
     public const PUBLIC_FORM = 'public_form';
     public const WORKFLOW = 'workflow';
     public const NOTIFY = 'notify';
+    /** The plugins (TemplatePlugins): only while the feature template_plugins is on. */
+    public const PLUGIN = 'plugin';
 
     // @phpstan-ignore-next-line
     public static function TEMPLATE_EXPORT_OPTIONS()
@@ -23,5 +25,19 @@ class TemplateExportTarget extends EnumBase
             static::WORKFLOW,
             static::NOTIFY,
         ];
+    }
+
+    /**
+     * The targets on the export page: the plugins only while the feature is on.
+     *
+     * @return array<int, string>
+     */
+    public static function exportOptions(): array
+    {
+        $options = static::TEMPLATE_EXPORT_OPTIONS();
+        if (\Exceedone\Exment\Services\TemplateImportExport\TemplatePlugins::enabled()) {
+            $options[] = static::PLUGIN;
+        }
+        return $options;
     }
 }
