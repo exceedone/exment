@@ -661,6 +661,20 @@ class MaintenanceMode
     }
 
     /**
+     * Whether "exment:maintenance tick" has something to do now: a maintenance, a planned start or
+     * end that has come, or an exment:schedule skipped in a maintenance to run after it. Cheap: a
+     * read of the setting, no lock and no write (the scheduler asks it before it starts the command).
+     */
+    public static function tickDue(): bool
+    {
+        // in a maintenance (rare) it runs each time, as before
+        if (static::isActive() || count(static::missedHours()) > 0) {
+            return true;
+        }
+        return static::transitionDue(static::settings());
+    }
+
+    /**
      * The hours whose exment:schedule a maintenance skipped.
      *
      * @return string[]

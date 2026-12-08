@@ -87,9 +87,46 @@ class Triggers
      */
     public static function scheduleDue(?\Carbon\Carbon $now = null): array
     {
+        $results = [];
+        foreach (static::dueSchedules($now) as [$flow, $key]) {
+            // once for that time, even when the job runs again (a retry, two servers)
+            if (!\Cache::add($key, true, now()->addDay())) {
+                continue;
+            }
+            try {
+                // each schedule is a trigger of its own (its chain)
+                $results[] = RunLimits::chain(fn () => Automations::run($flow, new RunContext(null, 'schedule'), Destinations::all()));
+            } catch (\Throwable $ex) {
+                \Log::warning('[Exment] automation ' . $flow->key() . ': ' . $ex->getMessage());
+            }
+        }
+        return $results;
+    }
+
+    /**
+     * Whether a flow of trigger "schedule" falls due now and has not run for that time (as
+     * scheduleDue(), without running it): the scheduler asks it before it starts the job.
+     */
+    public static function anyScheduleDue(?\Carbon\Carbon $now = null): bool
+    {
+        foreach (static::dueSchedules($now) as [$flow, $key]) {
+            if (!\Cache::has($key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The flows of trigger "schedule" whose cron fell due within SCHEDULE_EVERY minutes before
+     * $now, each with the key of the cache that it ran for that time.
+     *
+     * @return \Generator<int, array{0: AutomationFlow, 1: string}>
+     */
+    protected static function dueSchedules(?\Carbon\Carbon $now = null): \Generator
+    {
         $now = ($now ?? \Carbon\Carbon::now())->copy()->second(0);
         $since = $now->copy()->subMinutes(static::SCHEDULE_EVERY);
-        $results = [];
         foreach (static::flows() as $flow) {
             $trigger = $flow->flow()['trigger'] ?? null;
             if (!is_array($trigger) || ($trigger['type'] ?? null) !== 'schedule' || !is_string($trigger['cron'] ?? null)) {
@@ -104,19 +141,8 @@ class Triggers
             if ($dueAt->lte($since)) {
                 continue;
             }
-            // once for that time, even when the job runs again (a retry, two servers)
-            $key = 'exment_automation_schedule_' . $flow->id . '_' . $dueAt->format('YmdHi');
-            if (!\Cache::add($key, true, now()->addDay())) {
-                continue;
-            }
-            try {
-                // each schedule is a trigger of its own (its chain)
-                $results[] = RunLimits::chain(fn () => Automations::run($flow, new RunContext(null, 'schedule'), Destinations::all()));
-            } catch (\Throwable $ex) {
-                \Log::warning('[Exment] automation ' . $flow->key() . ': ' . $ex->getMessage());
-            }
+            yield [$flow, 'exment_automation_schedule_' . $flow->id . '_' . $dueAt->format('YmdHi')];
         }
-        return $results;
     }
 
     /**

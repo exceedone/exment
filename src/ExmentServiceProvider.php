@@ -795,6 +795,13 @@ class ExmentServiceProvider extends ServiceProvider
                 });
             }
 
+            // a job with nothing to do now is not started: each is a process that boots Exment
+            foreach ($schedule->events() as $event) {
+                $event->skip(function () use ($event) {
+                    return \Exceedone\Exment\Services\ScheduledJobs\IdleChecks::idle($event);
+                });
+            }
+
             // Log debug
             \Exceedone\Exment\Middleware\ExmentDebug::logSchedule($schedule);
         });

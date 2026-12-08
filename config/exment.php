@@ -760,6 +760,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The scheduled jobs with nothing to do
+    |--------------------------------------------------------------------------
+    |
+    | schedule:run does not start a job that has nothing to do now (the planned start and end of a
+    | maintenance when none is planned, the seal of the logs while it is not used, the data sync
+    | before a mapping's time, a batch plugin that says so): each job is a PHP process that boots
+    | Exment. false: every job is started at its time, as before.
+    |
+    */
+    'schedule_skip_idle' => env('EXMENT_SCHEDULE_SKIP_IDLE', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | maintenance mode: the operator's file
     |--------------------------------------------------------------------------
     |
