@@ -4879,6 +4879,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'plugin_installed_version' => 'Đã cài ở đây',
         'plugin_installed' => 'Đã cài: :name :version',
         'plugin_left_out' => 'Chưa cài: :name :version (:reason). Nếu cần, hãy cài thủ công ở trang plugin.',
+        'plugins_missing_tables' => 'Thiếu bảng mà plugin cần',
+        'plugin_missing_tables' => ':name dùng các bảng không có trên trang này và cũng không có trong mẫu: :tables. Plugin không làm gì với các bảng đó cho đến khi có chúng (hoặc khi đổi bảng đích ở trang plugin).',
         'plugin_reasons' => [
             'feature_off' => 'chức năng "Plugin trong mẫu" đang tắt',
             'not_signed' => 'không có chữ ký và chưa chọn "Cài cả plugin"',

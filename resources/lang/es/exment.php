@@ -4879,6 +4879,8 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'plugin_installed_version' => 'Instalado aquí',
         'plugin_installed' => 'Instalado: :name :version',
         'plugin_left_out' => 'No instalado: :name :version (:reason). Instálelo a mano en la página de plugins si hace falta.',
+        'plugins_missing_tables' => 'Faltan tablas que necesita un plugin',
+        'plugin_missing_tables' => ':name trabaja con tablas que no están en este sitio ni en la plantilla: :tables. No hace nada con ellas hasta que existan (o se cambien sus tablas de destino en la página de plugins).',
         'plugin_reasons' => [
             'feature_off' => 'la función «Plugins en plantillas» está desactivada',
             'not_signed' => 'sin firma, y no se eligió «Instalar también los plugins»',

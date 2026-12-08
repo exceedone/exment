@@ -53,6 +53,9 @@ class TemplateImportCommand extends Command
         foreach ($leftOut as $message) {
             $this->warn($message);
         }
+        foreach (TemplatePlugins::missingTablesMessages($importer->pluginMissingTables()) as $message) {
+            $this->warn($message);
+        }
         return self::SUCCESS;
     }
 }

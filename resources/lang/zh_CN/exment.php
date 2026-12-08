@@ -4879,6 +4879,8 @@ IP 地址: :ip
         'plugin_installed_version' => '本站点的版本',
         'plugin_installed' => '已安装：:name :version',
         'plugin_left_out' => '未安装：:name :version（:reason）。如有需要，请在插件页面手动安装。',
+        'plugins_missing_tables' => '缺少插件使用的表',
+        'plugin_missing_tables' => ':name 使用的表既不在本站点也不在模板中：:tables。在这些表存在之前（或在插件页面更改目标表之前），插件不会对它们执行任何操作。',
         'plugin_reasons' => [
             'feature_off' => '功能“模板中的插件”已关闭',
             'not_signed' => '未签名，且未选择“同时安装插件”',

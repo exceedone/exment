@@ -4879,6 +4879,8 @@ IP 주소: :ip
         'plugin_installed_version' => '이 사이트의 버전',
         'plugin_installed' => '설치했습니다: :name :version',
         'plugin_left_out' => '설치하지 않았습니다: :name :version (:reason). 필요하면 플러그인 화면에서 직접 설치하세요.',
+        'plugins_missing_tables' => '플러그인이 사용하는 테이블이 없습니다',
+        'plugin_missing_tables' => ':name 은(는) 이 사이트에도 템플릿에도 없는 테이블을 사용합니다: :tables. 그 테이블이 생길 때까지(또는 플러그인 화면에서 대상 테이블을 바꿀 때까지) 그 테이블에는 아무것도 하지 않습니다.',
         'plugin_reasons' => [
             'feature_off' => '기능 "템플릿의 플러그인"이 꺼져 있습니다',
             'not_signed' => '서명이 없고 "플러그인도 설치"가 선택되지 않았습니다',

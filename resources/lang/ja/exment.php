@@ -4906,6 +4906,8 @@ IPアドレス: :ip
         'plugin_installed_version' => 'このサイトのバージョン',
         'plugin_installed' => '入れました：:name :version',
         'plugin_left_out' => '入れませんでした：:name :version（:reason）。必要なら、プラグインの画面から手で入れてください。',
+        'plugins_missing_tables' => 'プラグインが使うテーブルがありません',
+        'plugin_missing_tables' => ':name は、このサイトにもテンプレートにもないテーブルを使います：:tables。そのテーブルができるまで（または、プラグインの画面で対象のテーブルを変えるまで）、そのテーブルには何もしません。',
         'plugin_reasons' => [
             'feature_off' => '機能「テンプレートのプラグイン」がオフです',
             'not_signed' => '署名がなく、「プラグインも入れる」が選ばれていません',
