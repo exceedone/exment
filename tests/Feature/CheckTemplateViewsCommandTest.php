@@ -5,12 +5,14 @@ namespace Exceedone\Exment\Tests\Feature;
 use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\FormBlockType;
 use Exceedone\Exment\Enums\FormColumnType;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\ViewKindType;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\SafetyCheck\SafetyCheckDefine;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +37,8 @@ class CheckTemplateViewsCommandTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
+        // a table made a system table by a test can be deleted again
+        DB::table('custom_tables')->whereIn('table_name', $this->tables)->update(['system_flg' => 0]);
         foreach (array_reverse($this->tables) as $name) {
             $table = CustomTable::where('table_name', $name)->first();
             if (isset($table)) {
@@ -330,6 +334,12 @@ class CheckTemplateViewsCommandTest extends FeatureTestBase
             TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST,
             TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL,
         ];
+        // and the system tables as an install makes them: some have no form or no view of all
+        // the data by design (document, comment, base_info, line_flex_template, safety_check_*...)
+        $tables = array_values(array_unique(array_merge($tables, $this->systemTableNames())));
+        $forms = DB::table('custom_forms')->count();
+        $views = DB::table('custom_views')->count();
+
         [$code, $output] = $this->runCheck(['--table' => implode(',', $tables)]);
         $this->assertSame(0, $code, $output);
         $this->assertStringContainsString('No problems found.', $output);
@@ -337,6 +347,78 @@ class CheckTemplateViewsCommandTest extends FeatureTestBase
         [$code, $output] = $this->runCheck(['--table' => implode(',', $tables), '--fix' => true]);
         $this->assertSame(0, $code, $output);
         $this->assertEquals($before, $this->snapshot(), 'Nothing to repair: nothing is changed.');
+        $this->assertSame($forms, DB::table('custom_forms')->count(), 'No form is made.');
+        $this->assertSame($views, DB::table('custom_views')->count(), 'No view is made.');
+
+        // and on all the tables of the site
+        [$code, $output] = $this->runCheck([]);
+        $this->assertStringNotContainsString('no form', $output);
+        $this->assertStringNotContainsString('no view of all the data', $output);
+    }
+
+    /**
+     * The system tables of the site (system_flg, or a table of Exment's own).
+     *
+     * @return string[]
+     */
+    protected function systemTableNames(): array
+    {
+        $names = array_merge(array_values(SystemTableName::toArray()), [SafetyCheckDefine::TABLE_EVENT, SafetyCheckDefine::TABLE_ANSWER]);
+        $out = DB::table('custom_tables')
+            ->where(function ($query) use ($names) {
+                $query->where('system_flg', 1)->orWhereIn('table_name', $names);
+            })
+            ->orderBy('id')->pluck('table_name')->map(function ($name) {
+                return strval($name);
+            })->all();
+        $this->assertContains(SystemTableName::USER, $out);
+        $this->assertContains(SystemTableName::DOCUMENT, $out);
+        return $out;
+    }
+
+    public function testATableWithoutAFormOrAViewIsNotReportedWithoutATakeOver(): void
+    {
+        // a table of the site with columns and without a form or a view (no form or view of
+        // another table holds its columns): it may be so on purpose
+        $table = $this->makeTable('ctvd_', false);
+        $this->assertSame(0, DB::table('custom_forms')->where('custom_table_id', $table->id)->count());
+        $before = $this->snapshot();
+
+        [$code, $output] = $this->runCheck(['--table' => $table->table_name]);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString('No problems found.', $output);
+
+        [$code, $output] = $this->runCheck(['--table' => $table->table_name, '--fix' => true]);
+        $this->assertSame(0, $code, $output);
+        $this->assertEquals($before, $this->snapshot(), 'Nothing is made for it.');
+    }
+
+    public function testASystemTableIsNotGivenAFormOrAView(): void
+    {
+        // the take-over, on a system table: no form or view is made for it
+        $d = $this->damage();
+        DB::table('custom_tables')->where('id', $d['first']->id)->update(['system_flg' => 1]);
+        $this->fresh();
+        $before = $this->snapshot();
+
+        [$code, $output] = $this->runCheck(['--table' => $d['first']->table_name]);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringNotContainsString('no form', $output);
+
+        [$code, $output] = $this->runCheck(['--table' => $d['first']->table_name, '--fix' => true]);
+        $this->assertSame(0, $code, $output);
+        $this->assertEquals($before, $this->snapshot(), 'Nothing is made for a system table.');
+    }
+
+    public function testTheTakenOverTableIsFoundWhenOnlyItIsChecked(): void
+    {
+        // the form and view holding its columns are of the other table, which is not checked
+        $d = $this->damage();
+
+        [$code, $output] = $this->runCheck(['--table' => $d['first']->table_name]);
+        $this->assertSame(1, $code, $output);
+        $this->assertStringContainsString('no form', $output);
+        $this->assertStringContainsString('no view of all the data', $output);
     }
 
     public function testAnUnknownTableIsAnError(): void
