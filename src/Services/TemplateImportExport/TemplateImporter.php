@@ -753,6 +753,7 @@ class TemplateImporter
     public function import($json, $system_flg = false, $is_update = false, $fromExcel = false)
     {
         System::clearCache();
+        TemplateSuuids::reset();
 
         \ExmentDB::transaction(function () use ($json, $system_flg, $is_update, $fromExcel) {
             // tables for default form and views
@@ -928,6 +929,7 @@ class TemplateImporter
         \Artisan::call('exment:patchdata', ['action' => 'use_label_flg']);
         \Artisan::call('exment:patchdata', ['action' => 'form_column_row_no']);
 
+        TemplateSuuids::reset();
         System::clearCache();
     }
 
