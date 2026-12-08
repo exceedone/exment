@@ -65,8 +65,27 @@ class InstallCommand extends AdminInstallCommand
             \Exceedone\Exment\Services\Installer\InstalledState::markInstalled();
         }
 
-        //$this->call('passport:keys');
+        $this->makePassportKeys();
+        $this->tellAboutTheQueue();
         return 0;
+    }
+
+    /**
+     * The work in the background (notifications, mails, the search index) waits in the queue until
+     * something runs it. With a queue other than "sync" and nothing running it, it only piles up:
+     * say how to run it, the worker or cron (the system setting queue_by_cron).
+     */
+    protected function tellAboutTheQueue(): void
+    {
+        $connection = strval(config('queue.default'));
+        if ($connection === 'sync' || $connection === '') {
+            return;
+        }
+        $base = base_path();
+        $this->line('');
+        $this->info("The queue of this site is \"{$connection}\": notifications and mails wait in it until something runs them. One of:");
+        $this->line("  - a worker that keeps running (supervisor, systemd): php {$base}" . DIRECTORY_SEPARATOR . 'artisan queue:work --tries=3');
+        $this->line("  - a server where nothing may keep running: cron every minute, * * * * * php {$base}" . DIRECTORY_SEPARATOR . 'artisan schedule:run, and turn on "' . strval(exmtrans('system.queue_by_cron')) . '" in the settings of the search (or QUEUE_CONNECTION=sync in .env: the work is done while the page saves)');
     }
 
     /**
