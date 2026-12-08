@@ -39,9 +39,15 @@ class ExportPivotCurrentPageTest extends UnitTestBase
         $classname = getModelName($table);
         $grid = new Grid(new $classname());
         $grid->paginate(5);
-        $grid->model()->buildData(false);
-        $this->assertInstanceOf(LengthAwarePaginator::class, $grid->model()->eloquent());
-        $pageIds = collect($grid->model()->eloquent()->items())->pluck('id')->map('strval')->all();
+        /** @var \ExmentAdminCore\Admin\Grid\Model $model */
+        $model = $grid->model();
+        $model->buildData(false);
+        $paginator = $model->eloquent();
+        $this->assertInstanceOf(LengthAwarePaginator::class, $paginator);
+        $pageIds = [];
+        foreach ($paginator->items() as $item) {
+            $pageIds[] = strval(array_get($item, 'id'));
+        }
         $this->assertNotEmpty($pageIds);
 
         $provider = new RelationPivotTableProvider(['relation' => $relation, 'grid' => $grid]);

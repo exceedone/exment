@@ -366,7 +366,10 @@ class McpBuildTest extends FeatureTestBase
         $table = CustomTable::getEloquent(static::TABLE);
         $this->assertFalse(boolval(CustomColumn::getEloquent('amount', $table)->index_enabled));
 
-        $described = collect($this->data($this->tool($key, 'get_table', ['table' => static::TABLE]))['columns'])->keyBy('column');
+        $described = [];
+        foreach ((array) $this->data($this->tool($key, 'get_table', ['table' => static::TABLE]))['columns'] as $column) {
+            $described[$column['column']] = $column;
+        }
         $this->assertFalse($described['amount']['sortable']);
         $this->assertTrue($described['due']['sortable']);
 
