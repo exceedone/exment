@@ -19,20 +19,26 @@ class SystemFileUrlTest extends UnitTestBase
         $before = DB::table('systems')->where('system_name', 'site_logo')->value('system_value');
         $exists = DB::table('systems')->where('system_name', 'site_logo')->exists();
         $useCache = config('exment.use_cache');
+        // a file of the site (the URL is made from its record)
+        $file = DB::table('files')->whereNotNull('local_dirname')->whereNotNull('local_filename')->first();
+        if (is_null($file)) {
+            $this->markTestSkipped('No file in the test data.');
+        }
+        $path = $file->local_dirname . '/' . $file->local_filename;
         try {
             config(['exment.use_cache' => true]);
-            DB::table('systems')->updateOrInsert(['system_name' => 'site_logo'], ['system_value' => 'system/test_logo_2686.png']);
+            DB::table('systems')->updateOrInsert(['system_name' => 'site_logo'], ['system_value' => $path]);
             System::clearCache();
 
             URL::forceRootUrl('https://first.example');
             $first = System::site_logo();
-            $this->assertSame(Storage::disk(config('admin.upload.disk'))->url('system/test_logo_2686.png'), $first);
+            $this->assertSame(Storage::disk(config('admin.upload.disk'))->url($path), $first);
 
             // the next request, with another root (the cache of the store is still there)
             System::clearRequestSession();
             URL::forceRootUrl('https://second.example');
             $second = System::site_logo();
-            $this->assertSame(Storage::disk(config('admin.upload.disk'))->url('system/test_logo_2686.png'), $second);
+            $this->assertSame(Storage::disk(config('admin.upload.disk'))->url($path), $second);
             $this->assertNotSame($first, $second, 'not the URL of the first request');
         } finally {
             URL::forceRootUrl(null);
