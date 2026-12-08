@@ -118,20 +118,18 @@ class PluginDiskService extends DiskServiceBase
         /// get plugin directory
         $pathDir = $this->plugin->getPath();
 
-        // if not has local sync disk -> need download now
+        // "updated_at.txt" of the local copy, read at once: no folder or no file -> need download
+        // now (one look at the disk, not three: each costs, more on a server with open_basedir)
         $localSyncDisk = $this->localSyncDiskItem()->disk();
-        if (!$localSyncDisk->exists($pathDir)) {
-            return true;
-        }
-
-        // get "updated_at.txt" from local sync disk
         $updated_at_path = path_join($pathDir, 'updated_at.txt');
-        if (!$localSyncDisk->exists($updated_at_path)) {
+        try {
+            $updated_at = $localSyncDisk->get($updated_at_path);
+        } catch (\Throwable $e) {
+            $updated_at = null;
+        }
+        if (!is_string($updated_at)) {
             return true;
         }
-
-        // read text
-        $updated_at = $localSyncDisk->get($updated_at_path);
 
         // if outdated, sync inline so the current request uses the refreshed local copy
         if ($updated_at != $this->plugin->updated_at->format('YmdHis')) {
