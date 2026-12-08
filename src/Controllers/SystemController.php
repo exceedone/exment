@@ -634,21 +634,15 @@ class SystemController extends AdminControllerBase
             return redirect(admin_url(''));
         }
         $result = \Exceedone\Exment\Services\Update\PendingUpdate::run();
-        if ($result['backup'] === 'failed') {
-            // the backup before the update failed: nothing was updated
-            admin_error(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_backup_failed'));
-            return redirect(admin_url(''));
-        }
-        if ($result['ok']) {
-            admin_toastr(exmtrans('system.pending_update_done'));
+        // one message, a success or an error: the dashboard it goes to writes its own notices as
+        // info and warning (new features, a new version, an update that is waiting), and a page
+        // shows one message of each kind, so a message of those kinds from here was replaced
+        [$kind, $title, $message] = \Exceedone\Exment\Services\Update\PendingUpdate::report($result);
+        if ($kind === 'success') {
+            admin_toastr($title);
+            admin_success($title, $message);
         } else {
-            admin_error(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_failed'));
-        }
-        // the backup taken first (to go back with), or why there is none
-        if ($result['backup'] === 'taken') {
-            admin_info(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_backup_taken', ['name' => $result['backup_name']]));
-        } elseif ($result['backup'] === 'skipped') {
-            admin_warning(exmtrans('system.pending_update_title'), exmtrans('system.pending_update_backup_skipped', ['reason' => $result['backup_note']]));
+            admin_error($title, $message);
         }
         return redirect(admin_url(''));
     }
