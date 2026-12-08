@@ -116,6 +116,11 @@ class McpServer
     protected function log(string $tool, array $args): void
     {
         try {
+            // the rows of plan_rows and add_rows are data people wrote: only how many (the
+            // operation log of add_rows keeps the table and the count too)
+            if (in_array($tool, ['plan_rows', 'add_rows'], true) && array_key_exists('rows', $args)) {
+                $args['rows'] = is_array($args['rows']) ? ['_count' => count($args['rows'])] : null;
+            }
             $input = json_encode(\Exceedone\Exment\Middleware\LogOperation::maskInputArray($args, 'mcp'), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
             if (strlen($input) > static::MAX_LOG_INPUT) {
                 $input = json_encode(['_cut' => mb_strcut($input, 0, static::MAX_LOG_INPUT)], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';

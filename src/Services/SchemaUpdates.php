@@ -2,7 +2,9 @@
 
 namespace Exceedone\Exment\Services;
 
+use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\Menu;
 use Exceedone\Exment\Model\Notify;
@@ -128,12 +130,12 @@ class SchemaUpdates
     /**
      * Keep what an update made for its owner (only when it made something).
      *
-     * @param array{from?: ?string, to?: ?string, tables?: string[], columns?: string[], menus?: string[], notifies?: string[], views?: string[]} $made the views by suuid
+     * @param array{from?: ?string, to?: ?string, tables?: string[], columns?: string[], menus?: string[], notifies?: string[], views?: string[], relations?: string[]} $made the views by suuid, the relations as "parent>child"
      */
     public static function record(string $owner, array $made): void
     {
-        $made += ['from' => null, 'to' => null, 'tables' => [], 'columns' => [], 'menus' => [], 'notifies' => [], 'views' => []];
-        if (count($made['tables']) + count($made['columns']) + count($made['menus']) + count($made['notifies']) + count($made['views']) === 0) {
+        $made += ['from' => null, 'to' => null, 'tables' => [], 'columns' => [], 'menus' => [], 'notifies' => [], 'views' => [], 'relations' => []];
+        if (count($made['tables']) + count($made['columns']) + count($made['menus']) + count($made['notifies']) + count($made['views']) + count($made['relations']) === 0) {
             return;
         }
         $settings = Features::settings();
@@ -217,6 +219,16 @@ class SchemaUpdates
         }
         $out['update'] = $last;
         $declined = static::declined($owner);
+        // the relations first (a table removed below takes its relations with it)
+        foreach ((array) ($last['relations'] ?? []) as $item) {
+            $result = static::undoRelation(strval($item));
+            if (isset($result)) {
+                $out[$result][] = strval($item);
+                if ($result === 'removed') {
+                    $declined[] = strval($item);
+                }
+            }
+        }
         foreach ((array) ($last['columns'] ?? []) as $item) {
             [$tableName, $columnName] = array_pad(explode('.', strval($item), 2), 2, '');
             $table = CustomTable::getEloquent($tableName);
@@ -271,6 +283,41 @@ class SchemaUpdates
         System::clearCache();
         static::setDeclined($owner, $declined);
         return $out;
+    }
+
+    /**
+     * Undo a relation ("parent>child") when it holds no data: no row of the child linked to a row
+     * of the parent (one_to_many: parent_type, also in the trash; many_to_many: a row of its
+     * pivot table). Null: the relation is not there.
+     *
+     * @return 'removed'|'kept'|null
+     */
+    protected static function undoRelation(string $item): ?string
+    {
+        [$parentName, $childName] = array_pad(explode('>', $item, 2), 2, '');
+        $parent = CustomTable::getEloquent($parentName);
+        $child = CustomTable::getEloquent($childName);
+        if (!$parent instanceof CustomTable || !$child instanceof CustomTable) {
+            return null;
+        }
+        $relation = CustomRelation::query()->where('parent_custom_table_id', $parent->id)->where('child_custom_table_id', $child->id)->first();
+        if (!$relation instanceof CustomRelation) {
+            return null;
+        }
+        if (intval($relation->relation_type) === RelationType::MANY_TO_MANY) {
+            $pivot = strval($relation->getRelationName());
+            if (\Schema::hasTable($pivot) && \DB::table($pivot)->exists()) {
+                return 'kept';
+            }
+            $relation->delete();
+            \Schema::dropIfExists($pivot);
+            return 'removed';
+        }
+        if (\DB::table(getDBTableName($child))->where('parent_type', $parent->table_name)->exists()) {
+            return 'kept';
+        }
+        $relation->delete();
+        return 'removed';
     }
 
     /**
