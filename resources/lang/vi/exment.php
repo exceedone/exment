@@ -5692,7 +5692,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'plugin_column_types' => 'Loại cột (plugin)',
             'plugin_column_types_help' => 'Cho phép tạo cột mới với các loại cột do plugin thêm (plugin loại "Loại cột"). Khi tắt, các cột đã tạo vẫn dùng được.',
             'mcp_build' => 'Tạo bảng (MCP)',
-            'mcp_build_help' => 'AI tạo bảng mới, thêm cột và chế độ xem danh sách vào bảng đã có, hoặc đưa bảng vào menu qua MCP: trước tiên đưa ra kế hoạch để người kiểm tra, sau đó làm đúng như kế hoạch. Không thay đổi những gì đã có và không xóa gì. Dành cho quản trị viên hệ thống, dùng khóa có phạm vi "Tạo bảng". Những gì được tạo được ghi vào nhật ký thao tác.',
+            'mcp_build_help' => 'AI tạo bảng mới, thêm cột và chế độ xem danh sách vào bảng đã có, đưa bảng vào menu, và tạo quan hệ, quy trình, thông báo và dữ liệu thử (dữ liệu: người được thêm dữ liệu vào bảng, dùng khóa có phạm vi "Thêm, cập nhật và xóa dữ liệu") qua MCP: trước tiên đưa ra kế hoạch để người kiểm tra, sau đó làm đúng như kế hoạch. Không thay đổi những gì đã có và không xóa gì. Dành cho quản trị viên hệ thống, dùng khóa có phạm vi "Tạo bảng". Những gì được tạo được ghi vào nhật ký thao tác.',
             'template_plugins' => 'Plugin trong mẫu',
             'template_plugins_help' => 'Mẫu được xuất mang theo các plugin mà bảng của nó cần (như plugin sự kiện), để cài cùng với mẫu ở trang khác. Plugin là chương trình chạy trên trang: plugin mang theo chỉ được cài khi là plugin chính thức có chữ ký hợp lệ, hoặc khi quản trị viên hệ thống chọn "Cài cả plugin" lúc nhập. Các plugin khác bị bỏ qua, và việc nhập cho biết đó là plugin nào. Những gì được cài được ghi vào nhật ký thao tác.',
             'api' => 'Kết nối hệ thống khác bằng API',
