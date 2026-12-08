@@ -80,10 +80,21 @@ class SamlResponseOnceTest extends UnitTestBase
     {
         $message = $this->id();
         $assertion = $this->id();
-        $this->assertNull((new SamlAuthOnce($this->auth($message, $assertion)))->acs());
+        $first = $this->acs($message, $assertion);
+        $this->assertNull($first);
 
-        $errors = (new SamlAuthOnce($this->auth($message, $assertion)))->acs();
-        $this->assertNotNull($errors);
-        $this->assertSame('Could not authenticate', $errors['error']);
+        $second = $this->acs($message, $assertion);
+        $this->assertIsArray($second);
+        $this->assertSame('Could not authenticate', $second['error']);
+    }
+
+    /**
+     * The assertion consumer service for a valid response with these IDs.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function acs(string $message, string $assertion): ?array
+    {
+        return (new SamlAuthOnce($this->auth($message, $assertion)))->acs();
     }
 }

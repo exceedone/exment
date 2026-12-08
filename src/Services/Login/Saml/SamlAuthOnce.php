@@ -20,6 +20,8 @@ class SamlAuthOnce extends \Aacotroneo\Saml2\Saml2Auth
             return $errors;
         }
         // a response is accepted once
+        // (aacotroneo/laravel-saml2 documents its auth with the old class name of onelogin)
+        // @phpstan-ignore argument.type
         if (!SamlResponseOnce::accept($this->auth)) {
             return ['error' => 'Could not authenticate', 'last_error_reason' => 'This SAML response was used already. Sign in again from the start.'];
         }
