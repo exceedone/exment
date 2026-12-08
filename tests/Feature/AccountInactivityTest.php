@@ -87,6 +87,32 @@ class AccountInactivityTest extends FeatureTestBase
         $this->assertSame(1, AccountStatusLog::query()->where('base_user_id', $user->base_user_id)->where('action', AccountStatusLog::RESTORED)->count());
     }
 
+    /**
+     * A stopped account signs in (ID and password; SAML and OAuth go the same way, under the
+     * buttons of the providers): refused at once, and the login page says why, with the user name
+     * still in the form.
+     */
+    public function testTheLoginPageSaysTheAccountIsStopped(): void
+    {
+        $user = $this->user1();
+        AccountSuspensions::suspend($user, 'Left the company', intval($this->admin()->base_user_id));
+        \Auth::guard('admin')->logout();
+        $this->flushSession();
+
+        $message = strval(exmtrans('account_inactivity.suspended_message'));
+        $this->post(admin_url('auth/login'), ['username' => 'user1', 'password' => 'user1user1'])
+            ->assertRedirect(admin_url('auth/login'))
+            ->assertSessionHasErrors(['username' => $message])
+            ->assertSessionHasInput('username', 'user1');
+        $this->assertGuest('admin');
+
+        $page = strval($this->get(admin_url('auth/login'))->getContent());
+        $this->assertStringContainsString(e($message), $page);
+        $this->assertStringContainsString('value="user1"', $page);
+
+        AccountSuspensions::restore($user->refresh(), 'Came back', intval($this->admin()->base_user_id));
+    }
+
     public function testTheLastAdministratorAndOneselfAreNeverStopped(): void
     {
         $admin = $this->admin();
