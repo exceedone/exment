@@ -38,13 +38,13 @@ class NotifyParentUserColumnTest extends FeatureTestBase
         $key = $this->key($child, $parentUser);
 
         foreach ([NotifyAction::SHOW_PAGE, NotifyAction::EMAIL] as $action) {
-            $ids = collect(NotifyService::getNotifyTargetColumns($child, $action, ['get_realtion_email' => true]))->pluck('id')->all();
+            $ids = array_column(NotifyService::getNotifyTargetColumns($child, $action, ['get_realtion_email' => true]), 'id');
             $this->assertContains($key, $ids, "the user column of the parent, for the action {$action}");
             $this->assertNotContains($this->key($child, $parentText), $ids, 'a text column is not a target');
         }
 
         // without the relation option (the public form, the workflow): as before
-        $ids = collect(NotifyService::getNotifyTargetColumns($child, NotifyAction::SHOW_PAGE, []))->pluck('id')->all();
+        $ids = array_column(NotifyService::getNotifyTargetColumns($child, NotifyAction::SHOW_PAGE, []), 'id');
         $this->assertNotContains($key, $ids);
     }
 
@@ -54,10 +54,12 @@ class NotifyParentUserColumnTest extends FeatureTestBase
         $parent = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
         $parentUser = CustomColumn::getEloquent('user', $parent);
 
+        /** @var \Exceedone\Exment\Model\CustomValue|null $childValue */
         $childValue = $child->getValueModel()->query()->whereNotNull('parent_id')->first();
         $this->assertNotNull($childValue);
-        $parentValue = $parent->getValueModel()->query()->find($childValue->parent_id);
-        $userId = array_get($parentValue->value, 'user');
+        /** @var \Exceedone\Exment\Model\CustomValue $parentValue */
+        $parentValue = $parent->getValueModel()->query()->find($childValue->getAttribute('parent_id'));
+        $userId = array_get((array) $parentValue->getAttribute('value'), 'user');
         if (is_nullorempty($userId)) {
             $parentValue->setValue('user', TestDefine::TESTDATA_USER_LOGINID_USER1)->save();
             $userId = TestDefine::TESTDATA_USER_LOGINID_USER1;
