@@ -1275,8 +1275,24 @@ class NotifyService
             }
 
 
-            // Get parent 1:n, n:n, select table's relation email column.
-            if ($options['get_realtion_email'] && isMatchString($notify_action, NotifyAction::EMAIL)) {
+            // The columns of the parent (1:n, n:n) and of the tables selected (select table): an
+            // email column (for a mail), and a user or organization column (the person in charge
+            // of the parent record), for a mail and for the actions that go to users.
+            if ($options['get_realtion_email']) {
+                $isEmail = isMatchString($notify_action, NotifyAction::EMAIL);
+                $takes = function ($custom_column) use ($isEmail, $options): bool {
+                    if (ismatchString($custom_column->column_type, ColumnType::EMAIL)) {
+                        return $isEmail;
+                    }
+                    if (ismatchString($custom_column->column_type, ColumnType::USER)) {
+                        return $isEmail || $options['get_user'];
+                    }
+                    if (ismatchString($custom_column->column_type, ColumnType::ORGANIZATION)) {
+                        return $isEmail || $options['get_organization'];
+                    }
+                    return false;
+                };
+
                 // get parent tables.
                 $relationTables = RelationTable::getRelationTables($custom_table, false, [
                     'get_child_relation_tables' => false,
@@ -1285,8 +1301,8 @@ class NotifyService
 
                 // loop $relationTables
                 foreach ($relationTables as $relationTable) {
-                    $relationTable->table->custom_columns_cache->each(function ($custom_column) use ($relationTable, &$items) {
-                        if (!ismatchString($custom_column->column_type, ColumnType::EMAIL)) {
+                    $relationTable->table->custom_columns_cache->each(function ($custom_column) use ($relationTable, &$items, $takes) {
+                        if (!$takes($custom_column)) {
                             return;
                         }
 
