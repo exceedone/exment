@@ -35,19 +35,45 @@ class BulkLoadPreflightTest extends FeatureTestBase
     private array $zips = [];
     /** @var array<int, string> bulkinsert folders to delete */
     private array $dirs = [];
+    /** @var string|null a folder with a fake mysql client, to delete */
+    private ?string $fakeClientDir = null;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
-        config(['exment.backup_info.mysql_dir' => env('W4_MYSQL_DIR', 'C:\\xampp\\mysql\\bin')]);
+        config(['exment.backup_info.mysql_dir' => $this->clientDir()]);
         // the restore of a screen starts in a process of its own where PHP can start one: the queries and the rejection of the
         // preflight would then be in that process, not in this one that watches them
         config(['exment.backup.detach_restore' => false]);
         if (!static::sqlServer() && !\Schema::hasTable($this->probeTable())) {
             \Schema::createValueTable($this->probeTable());
         }
+    }
+
+    /**
+     * The folder of the mysql client the backup check runs ("--version", "--help"). W4_MYSQL_DIR names a real one (XAMPP on
+     * the isolated host). Without it, and where a shell script can run (CI), a folder with a fake "mysql" and "mysqldump"
+     * answers the check: these tests watch the preflight, which is asked after the check, and no dump is made.
+     */
+    private function clientDir(): string
+    {
+        $dir = env('W4_MYSQL_DIR');
+        if (is_string($dir) && $dir !== '') {
+            return $dir;
+        }
+        if (DIRECTORY_SEPARATOR === '\\') {
+            return 'C:\\xampp\\mysql\\bin';
+        }
+        $this->fakeClientDir = sys_get_temp_dir() . '/exment-w4-client-' . bin2hex(random_bytes(4));
+        mkdir($this->fakeClientDir, 0700);
+        foreach (['mysqldump', 'mysql'] as $name) {
+            $script = "#!/bin/sh\ncase \"\$1\" in\n  --version) echo '{$name}  Ver 8.0.0 (fake)'; exit 0;;\n  --help) echo 'fake'; exit 0;;\nesac\nexit 0\n";
+            file_put_contents("{$this->fakeClientDir}/{$name}", $script);
+            chmod("{$this->fakeClientDir}/{$name}", 0700);
+        }
+        return $this->fakeClientDir;
     }
 
     /**
@@ -86,6 +112,10 @@ class BulkLoadPreflightTest extends FeatureTestBase
         }
         foreach ($this->dirs as $dir) {
             \File::deleteDirectory($dir);
+        }
+        if ($this->fakeClientDir !== null) {
+            \File::deleteDirectory($this->fakeClientDir);
+            $this->fakeClientDir = null;
         }
         if (app()->isDownForMaintenance()) {
             \Artisan::call('up');

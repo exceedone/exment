@@ -22,9 +22,10 @@ use Exceedone\Exment\Tests\TestDefine;
  * -> ColumnItem: unconditional index-column name, index_enabled gate.
  *
  * Needs the fixture table p10_workflow_multi (Tests\Support\HybridP1Fixture), provisioned outside
- * any transaction with tests/Support/provision-hybrid-p1-fixture.php. Without it the tests FAIL -
- * the coverage must not disappear silently. Run them on a database that has the fixture, and the
- * workflow-count tests (Feature\Api3WorkflowTest) on one that does not.
+ * any transaction with tests/Support/provision-hybrid-p1-fixture.php. Without it the tests skip, except
+ * when EXMENT_REQUIRE_HYBRID_FIXTURE is set (tests/Support/run-storage-tests.sh provisions the fixture on
+ * its own database and sets it), where they FAIL: the coverage must not disappear silently. Run them on a
+ * database that has the fixture, and the workflow-count tests (Feature\Api3WorkflowTest) on one that does not.
  * Workflow values, authorities and rows are written with DB::table() inside the transaction.
  */
 class R3MultiValueWorkflowAuthorityTest extends UnitTestBase
@@ -69,6 +70,12 @@ class R3MultiValueWorkflowAuthorityTest extends UnitTestBase
     {
         $table = CustomTable::getEloquent(static::FIXTURE);
         if (!isset($table)) {
+            // A plain run (CI "unit", a developer's database) has no fixture: the tests skip. The conversion job
+            // (tests/Support/run-storage-tests.sh) provisions it and sets the variable, so there a missing fixture
+            // FAILS - the coverage cannot disappear silently where it is meant to run.
+            if (!filter_var(getenv('EXMENT_REQUIRE_HYBRID_FIXTURE'), FILTER_VALIDATE_BOOLEAN)) {
+                $this->markTestSkipped('fixture ' . static::FIXTURE . ' is missing (provisioned by tests/Support/run-storage-tests.sh)');
+            }
             $this->fail('fixture ' . static::FIXTURE . ' is missing: run tests/Support/provision-hybrid-p1-fixture.php --yes on the test database');
         }
         return $table;

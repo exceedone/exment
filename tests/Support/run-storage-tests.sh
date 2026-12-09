@@ -47,7 +47,10 @@ fi
 
 failed=0
 ran=0
-for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php; do
+# R3MultiValueWorkflowAuthorityTest needs the fixture table of the first slice (a table with index DDL and a
+# workflow, provisioned outside any transaction): it skips on a database without it, so it runs here, on its own
+# database, with the fixture provisioned and its absence a failure.
+for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$TESTS"/Unit/R3MultiValueWorkflowAuthorityTest.php; do
     [ -f "$file" ] || continue
     name=$(basename "$file" .php)
     case " $SKIP " in *" $name "*) echo "skip   $name (STORAGE_TEST_SKIP)"; continue ;; esac
@@ -62,6 +65,19 @@ for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php; do
         failed=$((failed + 1))
         continue
     fi
+
+    case "$name" in
+        R3MultiValueWorkflowAuthorityTest)
+            if ! php "$TESTS/Support/provision-hybrid-p1-fixture.php" --yes >> "$LOG/$name.init" 2>&1; then
+                echo "::error::the fixture of the first slice could not be provisioned for $name"
+                tail -20 "$LOG/$name.init"
+                failed=$((failed + 1))
+                continue
+            fi
+            export EXMENT_REQUIRE_HYBRID_FIXTURE=1
+            ;;
+        *) unset EXMENT_REQUIRE_HYBRID_FIXTURE ;;
+    esac
 
     ran=$((ran + 1))
     php -d memory_limit=3G vendor/bin/phpunit "$file" --no-progress --colors=never >"$LOG/$name.out" 2>&1
