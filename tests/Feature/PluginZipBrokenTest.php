@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Storage;
  * An uploaded plugin file that is itself broken: not a zip, empty, cut off, or with data that does
  * not match the CRC of the zip. It is answered with "the zip file is broken or is not a zip file";
  * before, a file that could not be opened got the message of the data import, and the data of a
- * zip with a wrong CRC was extracted and installed as it was.
+ * zip with a wrong CRC was extracted and installed as it was. A good zip without config.json,
+ * or with a config.json that is not right, is answered with its own message.
  */
 class PluginZipBrokenTest extends FeatureTestBase
 {
@@ -166,5 +167,58 @@ class PluginZipBrokenTest extends FeatureTestBase
         $plugin = Plugin::getPluginByUUID(static::UUID);
         $this->assertNotNull($plugin);
         $this->assertSame(static::DESCRIPTION, $plugin->description);
+    }
+
+    /**
+     * A good zip with these entries.
+     *
+     * @param array<string, string> $entries name => content
+     */
+    protected function zipBytes(array $entries): string
+    {
+        $path = $this->dir . '/entries.zip';
+        $zip = new \ZipArchive();
+        $zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        foreach ($entries as $name => $content) {
+            $zip->addFromString($name, $content);
+        }
+        $zip->close();
+        return strval(file_get_contents($path));
+    }
+
+    /**
+     * A zip without config.json (in no folder) is answered with "no config.json"; before, the
+     * answer was empty (a blank page).
+     */
+    public function testAZipWithoutConfigIsReported(): void
+    {
+        $plugin = "<?php\nnamespace App\\Plugins\\" . static::NAME . ";\n\nclass Plugin\n{\n}\n";
+        foreach (['top' => ['Plugin.php' => $plugin], 'in a folder' => [static::NAME . '/Plugin.php' => $plugin, static::NAME . '/readme.txt' => 'x']] as $label => $entries) {
+            $this->assertSame(exmtrans('plugin.error.no_config'), $this->upload($this->zipBytes($entries)), $label);
+            $this->assertNull(Plugin::getPluginByUUID(static::UUID), $label);
+        }
+    }
+
+    /**
+     * A config.json that is not a json object is answered with "config.json is wrong" (a number or
+     * a text used to stop the validator with an error).
+     */
+    public function testAWrongConfigIsReported(): void
+    {
+        foreach (['not json' => '{ plugin_name: ', 'empty object' => '{}', 'number' => '123', 'text' => '"plugin"', 'empty' => ''] as $label => $config) {
+            $this->assertSame(exmtrans('common.message.wrongconfig'), $this->upload($this->zipBytes(['config.json' => $config])), $label);
+        }
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID));
+    }
+
+    /**
+     * A config.json without the keys it needs is answered with the messages of the validation.
+     */
+    public function testAConfigWithoutTheKeysIsReported(): void
+    {
+        $message = $this->upload($this->zipBytes(['config.json' => strval(json_encode(['description' => 'no keys']))]));
+        $this->assertNotNull($message);
+        $this->assertNotSame('', trim(strval($message)));
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID));
     }
 }
