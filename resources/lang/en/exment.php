@@ -1683,6 +1683,7 @@ return [
             'cannot_read' => 'The plugin :plugin_view_name could not be loaded successfully. Please check the plug-in file itself or contact your system administrator.',
             'class_requirement' => 'The required libraries were not installed. Please install the following libraries with composer. :composer',
             'class_wrongnamespace' => 'The namespaces in the following classes may be incorrect. Review the namespace description. :classes',
+            'file_unreadable' => 'The following files in the plugin could not be read. Make the zip again (for example with 7-Zip or Windows Explorer\'s "Send to > Compressed folder") and upload it. :files',
             'crud_autherror_setting' => 'Setting Error',
             'crud_autherror_auth' => 'Auth Error',
             'crud_autherror_setting_auth' => 'Auth Setting Error',
