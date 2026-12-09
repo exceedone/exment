@@ -61,6 +61,8 @@ class McpTools
         $id = ['type' => 'integer', 'description' => 'The id of the record.'];
         $readOnly = ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false];
         $members = ' Read only: adding or removing members is done with the REST API, not here. For system administrators and users who may manage role groups, when the feature "API for members" is on.';
+        // reading for a work of an AI worker (BYO AI), while the feature is on
+        $task = AiTaskTools::enabled() ? ['task' => ['type' => 'integer', 'description' => 'The number of a work of an AI worker you took (get_ai_task): read for it, in the tables it may read.']] : [];
         $paging = [
             'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => static::maxRows(), 'description' => 'How many (at most ' . static::maxRows() . ').'],
             'offset' => ['type' => 'integer', 'minimum' => 0, 'description' => 'How many to skip: the next_offset of the answer before.'],
@@ -86,13 +88,13 @@ class McpTools
                     'q' => ['type' => 'string', 'description' => 'Words to search.'],
                     'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => static::maxRows()],
                     'cursor' => ['type' => 'string', 'description' => 'The next_cursor of the answer before, to read on.'],
-                ], 'required' => ['table']],
+                ] + $task, 'required' => ['table']],
                 'annotations' => $readOnly,
             ],
             [
                 'name' => 'get_data',
                 'description' => 'One record of a table, with its values.' . $untrusted,
-                'inputSchema' => ['type' => 'object', 'properties' => ['table' => $table, 'id' => $id], 'required' => ['table', 'id']],
+                'inputSchema' => ['type' => 'object', 'properties' => ['table' => $table, 'id' => $id] + $task, 'required' => ['table', 'id']],
                 'annotations' => $readOnly,
             ],
             [
@@ -136,12 +138,6 @@ class McpTools
         // the work of the AI workers (BYO AI): only while the feature is on; search_data and
         // get_data read for a work with "task"
         if (AiTaskTools::enabled()) {
-            $taskArg = ['type' => 'integer', 'description' => 'The number of a work of an AI worker you took (get_ai_task): read for it, in the tables it may read.'];
-            foreach ($tools as $i => $tool) {
-                if (in_array($tool['name'], ['search_data', 'get_data'], true)) {
-                    $tools[$i]['inputSchema']['properties']['task'] = $taskArg;
-                }
-            }
             $tools = array_merge($tools, AiTaskTools::definitions());
         }
         // making a table (ISS02962): only while the feature is on

@@ -221,7 +221,7 @@ class AiTaskToolsTest extends ApiTestBase
         $this->assertSame(['text'], $written['written']);
         $this->assertTrue($written['comment']);
 
-        $this->assertSame('A draft of the reply', CustomTable::getEloquent(static::TABLE)->getValueModel()->newQueryWithoutScopes()->find($row->id)->getValue('text'));
+        $this->assertSame('A draft of the reply', CustomTable::getEloquent(static::TABLE)->getValueModel()->newQueryWithoutScopes()->where('id', $row->id)->firstOrFail()->getValue('text'));
         $run->refresh();
         $this->assertSame(AiAgentRun::DONE, $run->status);
         $this->assertNotNull($run->comment_id);
