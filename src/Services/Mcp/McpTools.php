@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\DataAccessLog;
 use Exceedone\Exment\Services\LogManagement\DataAccessLogs;
 use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\MemberDirectory;
 use Exceedone\Exment\Services\UserApiKeys;
 
@@ -570,6 +571,12 @@ class McpTools
         if (!$can) {
             throw new ToolError('The token or key does not have the scope "' . $scopes[0] . '".');
         }
+        // the users and organizations hidden from AI (BYO AI)
+        foreach ([\Exceedone\Exment\Enums\SystemTableName::USER, \Exceedone\Exment\Enums\SystemTableName::ORGANIZATION] as $name) {
+            if (AiDataFilter::tableHidden(CustomTable::getEloquent($name))) {
+                throw new ToolError('Not allowed: the users and organizations are hidden from AI on this site.');
+            }
+        }
         if (!MemberDirectory::allowed($this->user)) {
             throw new ToolError('Not allowed: the feature "API for members" is off, or the user may not manage role groups.');
         }
@@ -639,7 +646,8 @@ class McpTools
         $name = $args['table'] ?? null;
         $custom_table = is_string($name) && $name !== '' ? CustomTable::getEloquent($name) : null;
         // the same answer for a table that is not there and one the user may not see
-        if (!isset($custom_table) || $custom_table->enableAccess() !== true || !UserApiKeys::allowsTable($this->user, $custom_table->table_name)) {
+        // a table hidden from AI (BYO AI) is as a table that is not there
+        if (!isset($custom_table) || AiDataFilter::tableHidden($custom_table) || $custom_table->enableAccess() !== true || !UserApiKeys::allowsTable($this->user, $custom_table->table_name)) {
             throw new ToolError('No such table, or no permission for it.');
         }
         return $custom_table;
@@ -670,7 +678,7 @@ class McpTools
     {
         $rows = [];
         foreach (CustomTable::filterList(null, ['permissions' => Permission::AVAILABLE_VIEW_CUSTOM_VALUE]) as $custom_table) {
-            if (!UserApiKeys::allowsTable($this->user, $custom_table->table_name)) {
+            if (!UserApiKeys::allowsTable($this->user, $custom_table->table_name) || AiDataFilter::tableHidden($custom_table)) {
                 continue;
             }
             $rows[] = [
@@ -690,7 +698,8 @@ class McpTools
     protected function getTable(CustomTable $custom_table): array
     {
         $columns = [];
-        foreach ($custom_table->custom_columns_cache as $column) {
+        // the columns "Not given to AI" (BYO AI) are not told of
+        foreach (AiDataFilter::columns($custom_table) as $column) {
             $row = [
                 'column' => $column->column_name,
                 'label' => $column->column_view_name,
@@ -707,7 +716,7 @@ class McpTools
             // the table a column selects from: only when the user and the key may see it
             $target = $column->getOption('select_target_table');
             $target_table = isset($target) ? CustomTable::getEloquent($target) : null;
-            if (isset($target_table) && $target_table->enableAccess() === true && UserApiKeys::allowsTable($this->user, $target_table->table_name)) {
+            if (isset($target_table) && !AiDataFilter::tableHidden($target_table) && $target_table->enableAccess() === true && UserApiKeys::allowsTable($this->user, $target_table->table_name)) {
                 $row['target_table'] = $target_table->table_name;
             }
             $columns[] = $row;
@@ -740,7 +749,8 @@ class McpTools
             // search of searchValue has no order, so its pages would repeat and skip records.
             $dbTable = getDBTableName($custom_table);
             $query = $custom_table->getValueQuery();
-            $custom_table->getValueModel()->setSearchQueryOrWhere($query, $q);
+            // not the columns "Not given to AI" or encrypted: a search would tell what they hold
+            $custom_table->getValueModel()->setSearchQueryOrWhere($query, $q, ['searchColumns' => AiDataFilter::searchColumns($custom_table)]);
             if (isset($cursor)) {
                 $query->where($dbTable . '.id', '<', intval($cursor['i'] ?? 0));
             }
@@ -863,9 +873,10 @@ class McpTools
     {
         return [
             'id' => $value->id,
-            'label' => $value->getLabel(),
-            // the encrypted columns masked (ISS00148): their plain values are never given to an AI
-            'value' => \Exceedone\Exment\Services\Encryption\EncryptedColumns::maskValues($value->value, $value->custom_table),
+            // the label and the values as an AI may be given them (BYO AI): the columns "Not given
+            // to AI" left out, the encrypted columns masked (ISS00148)
+            'label' => AiDataFilter::label($value),
+            'value' => AiDataFilter::values($value->value, $value->custom_table),
             'created_at' => $value->created_at?->format('Y-m-d H:i:s'),
             'updated_at' => $value->updated_at?->format('Y-m-d H:i:s'),
         ];

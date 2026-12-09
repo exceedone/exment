@@ -17,6 +17,8 @@ class AiAgentException extends \RuntimeException
     public const INSTRUCTION_TOO_LONG = 'instruction_too_long';
     /** The row is not saved yet. */
     public const NO_RECORD = 'no_record';
+    /** The table of the row is "Hidden from AI" (BYO AI). */
+    public const TABLE_HIDDEN = 'table_hidden';
 
     public function __construct(public string $reason, string $message = '')
     {

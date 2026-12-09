@@ -58,6 +58,9 @@ class AiAgents
         if (!isset($record->id) || !$record->exists) {
             throw new AiAgentException(AiAgentException::NO_RECORD, 'The row is not saved.');
         }
+        if (\Exceedone\Exment\Services\Ai\AiDataFilter::tableHidden($record->custom_table)) {
+            throw new AiAgentException(AiAgentException::TABLE_HIDDEN, 'The table is hidden from AI.');
+        }
         if (!AiAgentUsers::isUser($agentUserId)) {
             throw new AiAgentException(AiAgentException::NOT_AGENT_USER, 'The user is not of an AI agent.');
         }
