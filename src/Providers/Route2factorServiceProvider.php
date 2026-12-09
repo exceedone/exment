@@ -33,6 +33,9 @@ class Route2factorServiceProvider extends ServiceProvider
             $router->get('auth-2factor', 'Auth2factorController@index');
             $router->post('auth-2factor/verify', 'Auth2factorController@verify');
             $router->get('auth-2factor/logout', 'Auth2factorController@logout');
+            // the grace period of the registration
+            $router->post('auth-2factor/later', 'Auth2factorController@later');
+            $router->post('auth-2factor/enroll', 'Auth2factorController@enroll');
 
             $router->get('auth-2factor/google/sendmail', 'Auth2factorController@sendmail');
             $router->get('auth-2factor/google/register', 'Auth2factorController@register');
