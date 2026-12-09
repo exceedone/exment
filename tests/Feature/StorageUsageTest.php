@@ -188,8 +188,7 @@ class StorageUsageTest extends FeatureTestBase
         // more entries than a measure may read: what was read, and said to be partial
         StorageUsage::$scanEntries = 3;
         $result = StorageUsage::measure();
-        $this->assertTrue($result['partial']);
-        $this->assertSame(3, $result['groups']['logs']);
+        $this->assertSame(['partial' => true, 'logs' => 3], ['partial' => $result['partial'], 'logs' => $result['groups']['logs']]);
     }
 
     public function testOnlyTheOldTemporaryFilesAreDeleted(): void
@@ -231,8 +230,10 @@ class StorageUsageTest extends FeatureTestBase
         // the working folder of a backup that runs: its marker is locked
         $dump = $this->file('app/admin_tmp/20260101000000/dump.sql', 100, 3);
         $this->file('app/admin_tmp/20260101000000/' . WorkFolders::MARKER, 1, 3);
-        $this->marker = fopen($this->root . '/app/admin_tmp/20260101000000/' . WorkFolders::MARKER, 'c');
-        $this->assertTrue(flock($this->marker, LOCK_EX | LOCK_NB));
+        $marker = fopen($this->root . '/app/admin_tmp/20260101000000/' . WorkFolders::MARKER, 'c');
+        $this->assertNotFalse($marker);
+        $this->marker = $marker;
+        $this->assertTrue(flock($marker, LOCK_EX | LOCK_NB));
         $other = $this->file('app/admin_tmp/other.txt', 10, 3);
 
         $result = StorageUsage::clean();
@@ -242,7 +243,7 @@ class StorageUsageTest extends FeatureTestBase
         $this->assertSame(0, StorageUsage::measure()['temps']['admin_tmp']['deletable_bytes']);
 
         // while a backup or a restore runs: nothing in admin_tmp, the other folders are cleaned
-        flock($this->marker, LOCK_UN);
+        flock($marker, LOCK_UN);
         $other = $this->file('app/admin_tmp/other.txt', 10, 3);
         $upload = $this->file('app/tmpupload/uuid', 10, 3);
         StorageUsage::$busy = true;

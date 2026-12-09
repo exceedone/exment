@@ -331,14 +331,10 @@ class StorageUsage
         $limit = $now - static::minAgeMinutes() * 60;
         $busy = static::busy();
         $prefixes = static::prefixes();
+        /** @var array<string, array<string, mixed>> $temps */
         $temps = [];
         foreach (static::temps() as $key => $path) {
-            $temps[$key] = [
-                'path' => $path, 'exists' => is_dir($path), 'bytes' => 0, 'files' => 0, 'oldest' => null, 'newest' => null,
-                'deletable_bytes' => 0, 'deletable_files' => 0, 'entries' => [],
-                'busy' => $key === 'admin_tmp' && $busy,
-                'in_use' => $key === 'admin_tmp' ? static::workFoldersInUse($path) : [],
-            ];
+            $temps[$key] = static::emptyTemp($key, $path, $busy);
         }
         $root = static::root();
 
@@ -425,6 +421,21 @@ class StorageUsage
             'folders' => $top,
             'temps' => $temps,
             'busy' => $busy,
+        ];
+    }
+
+    /**
+     * The counts of a temporary folder before it is read.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function emptyTemp(string $key, string $path, bool $busy): array
+    {
+        return [
+            'path' => $path, 'exists' => is_dir($path), 'bytes' => 0, 'files' => 0, 'oldest' => null, 'newest' => null,
+            'deletable_bytes' => 0, 'deletable_files' => 0, 'entries' => [],
+            'busy' => $key === 'admin_tmp' && $busy,
+            'in_use' => $key === 'admin_tmp' ? static::workFoldersInUse($path) : [],
         ];
     }
 
@@ -544,7 +555,7 @@ class StorageUsage
         });
         $total = 0;
         $tables = [];
-        foreach (array_values($all) as $index => $table) {
+        foreach ($all as $index => $table) {
             $total += intval($table['bytes'] ?? 0);
             if ($index < static::TOP) {
                 $tables[] = [
