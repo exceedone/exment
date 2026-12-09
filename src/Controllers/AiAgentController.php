@@ -156,7 +156,7 @@ class AiAgentController extends AdminControllerBase
         if (count($tables) === 0) {
             return;
         }
-        $names = array_map(fn ($name) => strval(CustomTable::getEloquent($name)?->table_view_name ?? $name), array_slice($tables, 0, 10));
+        $names = array_map(fn ($name) => strval(CustomTable::getEloquent($name)->table_view_name), array_slice($tables, 0, 10));
         $form->descriptionHtml('<div class="alert alert-warning" style="margin-bottom:0">' . esc_html(exmtrans('ai_agent.warning_wider', ['tables' => implode(', ', $names)])) . '</div>');
     }
 

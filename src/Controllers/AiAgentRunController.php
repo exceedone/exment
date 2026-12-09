@@ -135,10 +135,10 @@ class AiAgentRunController extends AdminControllerBase
             return e(strval($agents[$agentId] ?? ''));
         });
         $grid->column('table_name', exmtrans('ai_agent.run.row'))->display(function ($tableName) {
-            /** @var AiAgentRun $this */
             $table = CustomTable::getEloquent(strval($tableName));
-            return e((isset($table) ? strval($table->table_view_name) : strval($tableName)) . ' #' . intval($this->record_id));
+            return e(isset($table) ? strval($table->table_view_name) : strval($tableName));
         });
+        $grid->column('record_id', '#');
         $grid->column('mode', exmtrans('ai_agent.mode'))->display(function ($mode) {
             return e(strval(exmtrans('ai_agent.mode_options.' . (in_array($mode, AiAgentRun::MODES, true) ? $mode : AiAgentRun::MODE_SERVER))));
         });

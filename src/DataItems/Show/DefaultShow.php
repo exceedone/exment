@@ -825,14 +825,15 @@ EOT;
     // @phpstan-ignore-next-line
     protected function setAiAgentBox($row)
     {
-        if ($this->modal || !isset($this->custom_value) || !isset($this->custom_value->id)) {
+        $record = $this->custom_value;
+        if ($this->modal || !$record instanceof \Exceedone\Exment\Model\CustomValue || !isset($record->id)) {
             return;
         }
         if (!\Exceedone\Exment\Services\AiAgent\AiAgentReview::enabled()) {
             return;
         }
         try {
-            $runs = \Exceedone\Exment\Services\AiAgent\AiAgentReview::runsOf($this->custom_value);
+            $runs = \Exceedone\Exment\Services\AiAgent\AiAgentReview::runsOf($record);
         } catch (\Throwable $e) {
             return;
         }
@@ -841,7 +842,7 @@ EOT;
         }
         $html = '<div id="ai-agent-runs">';
         foreach ($runs as $run) {
-            $view = \Exceedone\Exment\Services\AiAgent\AiAgentReview::view($run, $this->custom_value, false);
+            $view = \Exceedone\Exment\Services\AiAgent\AiAgentReview::view($run, $record, false);
             $html .= view('exment::ai_agent._run', ['run' => $view, 'actions' => true])->render();
         }
         $html .= '</div>';
