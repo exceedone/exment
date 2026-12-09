@@ -154,12 +154,12 @@ class PluginNamespaceRule implements Rule
             return true;
         }
         try {
-            token_get_all($content, TOKEN_PARSE);
+            $tokens = token_get_all($content, TOKEN_PARSE);
         } catch (\CompileError $e) {
             // ParseError is a CompileError
             return true;
         }
-        return false;
+        return count($tokens) === 0;
     }
 
     /**
