@@ -388,15 +388,6 @@ class WorkflowAction extends ModelBase
         }
     }
 
-    /**
-     * Execute workflow action
-     *
-     * @param CustomValue $custom_value
-     * @param array $data
-     * @return WorkflowValue|null
-     */
-
-    // @phpstan-ignore-next-line
     /** The longest description of the work for the worker. */
     public const WORK_DESCRIPTION_LENGTH = 4000;
 
@@ -410,6 +401,15 @@ class WorkflowAction extends ModelBase
         return $description === '' ? null : $description;
     }
 
+    /**
+     * Execute workflow action
+     *
+     * @param CustomValue $custom_value
+     * @param array $data
+     * @return WorkflowValue|null
+     */
+
+    // @phpstan-ignore-next-line
     public function executeAction($custom_value, $data = [])
     {
         $custom_table = $custom_value->custom_table;

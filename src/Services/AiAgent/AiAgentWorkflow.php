@@ -50,9 +50,6 @@ class AiAgentWorkflow
             $record->load(['workflow_value', 'workflow_value.workflow_value_authorities']);
             $actions = WorkflowStatus::getActionsByFrom($statusTo, $workflow, true);
             foreach ($agents as $agent) {
-                if (!$agent instanceof AiAgent) {
-                    continue;
-                }
                 $user = static::baseUser(intval($agent->agent_user_id));
                 if (!isset($user)) {
                     continue;
