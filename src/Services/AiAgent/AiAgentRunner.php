@@ -11,7 +11,7 @@ use Exceedone\Exment\Services\AccountSuspensions;
 use Exceedone\Exment\Services\Ai\AiProviderException;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiResponse;
-use Exceedone\Exment\Services\Encryption\EncryptedColumns;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Mcp\McpTools;
 
 /**
@@ -42,6 +42,8 @@ class AiAgentRunner
     public const AGENT_USER = 'agent_user';
     public const REQUESTER_NO_PERMISSION = 'requester_no_permission';
     public const NO_PERMISSION = 'no_permission';
+    /** The table is "Hidden from AI" (BYO AI). */
+    public const TABLE_HIDDEN = 'table_hidden';
     public const ERROR = 'error';
 
     /**
@@ -56,6 +58,11 @@ class AiAgentRunner
         }
         if (!AiAgents::enabled()) {
             $run->markFailed(static::FEATURE_OFF);
+            return;
+        }
+        // a table hidden from AI is never given to one
+        if (AiDataFilter::tableHidden(CustomTable::getEloquent(strval($run->table_name)))) {
+            $run->markFailed(static::TABLE_HIDDEN);
             return;
         }
         $agent = AiAgentUsers::loginOf(intval($run->agent_user_id));
@@ -251,21 +258,18 @@ class AiAgentRunner
     }
 
     /**
-     * The row as data: inside untrusted_data, after the note that it is data; the encrypted
-     * columns left out (not even masked), long texts cut.
+     * The row as data: inside untrusted_data, after the note that it is data; the columns "Not
+     * given to AI" and the encrypted columns left out (not even masked: AiDataFilter), long texts cut.
      */
     public static function data(CustomValue $record): string
     {
         $table = $record->custom_table;
-        $values = (array)EncryptedColumns::maskValues((array)$record->value, $table);
-        foreach (EncryptedColumns::namesOf($table) as $name) {
-            unset($values[$name]);
-        }
+        $values = AiDataFilter::values($record->value, $table, true);
         $row = [
             'table' => ['name' => $table->table_name, 'label' => $table->table_view_name],
             'row' => [
                 'id' => $record->id,
-                'label' => $record->getLabel(),
+                'label' => AiDataFilter::label($record),
                 'values' => static::cut($values),
                 'updated_at' => $record->updated_at?->format('Y-m-d H:i:s'),
             ],
