@@ -89,7 +89,7 @@ class AiAgentController extends AdminControllerBase
             ->help(exmtrans('ai_agent.help.name'));
         if (isset($id)) {
             $form->display('agent_user_id', exmtrans('ai_agent.agent_user'))->with(function ($value) {
-                return is_numeric($value) ? getUserName(intval($value)) : '';
+                return is_numeric($value) ? getUserName(strval($value)) : '';
             });
         }
 
