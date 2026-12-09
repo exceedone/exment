@@ -77,7 +77,12 @@ class AiAgentPlans
         if (in_array($run->status, [AiAgentRun::DONE, AiAgentRun::FAILED], true)) {
             throw new AiPlanException(['The work is finished.'], 'finished');
         }
-        if ($record->enableEdit() !== true) {
+        // a step that locks the data: its workers still edit the row, the AI worker among them (BYO AI)
+        $editable = $record->enableEdit();
+        if ($editable !== true && AiAgentWorkflow::actorOfStep($record)) {
+            $editable = $record->enableEdit(false, true, false);
+        }
+        if ($editable !== true) {
             throw new AiPlanException(['The AI agent may not edit the row.'], 'no_permission');
         }
         $rules = $run->writeRules();
@@ -478,6 +483,8 @@ class AiAgentPlans
                     'columns' => $columns,
                     'comment' => $commentId,
                     'requested_user_id' => $run->requested_user_id,
+                    // the person whose AI did the work (MCP)
+                    'acted_by' => $run->claimed_by,
                     'mode' => $run->mode,
                 ], JSON_UNESCAPED_UNICODE)),
             ];

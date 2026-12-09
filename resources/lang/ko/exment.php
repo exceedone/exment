@@ -2258,6 +2258,7 @@ IP 주소: :ip
         'next_work_users' => '다음 작업 사용자',
         'login_work_user' => '내가 작업 사용자',
         'ignore_work' => '특수 액션',
+        'work_description' => '작업자에 대한 설명',
         'beginning' => '이용 설정',
         'active_start_date' => '사용 시작일',
         'active_end_date' => '사용 종료일',
@@ -2427,6 +2428,7 @@ IP 주소: :ip
             'setting_complete' => '이 워크플로의 설정을 완료합니다. 설정을 완료하면 다음 작업을 할 수 없게 됩니다.<br />· 워크플로 삭제<br />· 상태의 추가, 삭제, 순서 변경',
             'deactivate_complete' => '<span class="red bold">이 워크플로를 삭제합니다.</span>삭제할 때는 다음 사항에 주의하십시오.<br />· 워크플로를 복원할 수 없게 됩니다.<br />· 진행 중인 워크플로가 무효화됩니다.<br />· 상태 설정에서 "데이터 편집 불가"가 YES로 설정되어 있더라도 편집 불가였던 데이터를 다시 편집할 수 있게 됩니다.<br /><br />정말로 삭제하려는 경우에만 실행하십시오.',
             'ignore_work' => '체크하면 이 액션에 설정된 "실행 가능 사용자"는 작업 사용자에 포함되지 않습니다.<br />"반려", "되돌리기" 등 이전 상태로 돌아가는 액션이나 관리자가 특례로 승인하는 경우 등에 체크하십시오.',
+            'work_description' => '이 액션의 작업자에 대한 설명입니다(4,000자까지). 사람에게는 액션 화면에 표시됩니다. 작업자에 AI 작업자(BYO AI)가 있으면 AI에 대한 지시도 됩니다.',
             'flow_executed_user_count' => '필요한 인원이 액션을 실행할 때까지 상태는 변경되지 않습니다.',
             'add_notify_flg' => '워크플로 실행 시 "다음 작업 사용자"를 대상으로 시스템 내 알림을 보내는 설정을 추가합니다. 추가하려면 YES로 설정하십시오.<br/>※워크플로 설정 완료 시에만 이 화면에서 설정할 수 있습니다. 업데이트 시에는 "알림" 화면에서 설정하십시오.',
             'target_column' => '사용자 정의 열 종류가 "사용자", "조직"인 열이 선택지에 표시됩니다.',
@@ -5426,6 +5428,7 @@ IP 주소: :ip
             'user_org_write' => '조직의 사용자 가져오기·추가·삭제',
             'role_group_read' => '역할 그룹 가져오기',
             'role_group_write' => '역할 그룹의 사용자·조직 가져오기·추가·삭제',
+            'ai_work' => 'AI 작업자의 작업을 한다 (BYO AI)',
         ],
         'errors' => [
             'members_ids' => ':name에는 ID 배열을 지정하세요.',
@@ -5756,6 +5759,7 @@ IP 주소: :ip
             'user_org_write' => '조직에 사용자 추가·제외',
             'role_group_read' => '역할 그룹 보기',
             'role_group_write' => '역할 그룹에 사용자·조직 추가·제외',
+            'ai_work' => 'AI 작업자의 작업을 한다 (BYO AI)',
             'plugin' => '플러그인 API 호출',
             'log' => '로그인 기록 보기',
         ],
@@ -9307,6 +9311,8 @@ ${document_summary}
     ],
     // the AI agents (ISS03067)
     'ai_agent' => [
+        'notify_subject' => 'AI 작업이 있습니다: :name',
+        'notify_body' => 'AI 작업자 ":name"의 작업이 생겼습니다(:table). 평소 사용하는 AI를 Exment에 연결해 작업을 가져가세요.',
         'header' => 'BYO AI: AI 작업자',
         'description' => '평소 사용하는 AI에게 맡기는 작업자를 만듭니다. 대신 작업할 수 있는 사람, 작동 방식, 설명, 읽을 테이블과 쓸 열을 정합니다.',
         'open' => 'AI 작업자',
