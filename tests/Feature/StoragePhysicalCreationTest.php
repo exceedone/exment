@@ -6,6 +6,7 @@ use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\StorageMode;
 use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
+use Exceedone\Exment\Jobs\StorageColumnDropJob;
 use Exceedone\Exment\Jobs\StorageConversionJob;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
@@ -54,6 +55,9 @@ class StoragePhysicalCreationTest extends FeatureTestBase
                 return [];
             }
         });
+        // the typed column of a deleted column is dropped by StorageColumnDropJob: run it inside the call, whatever queue
+        // the host is set to (the tests that look at the queue itself fake it)
+        config(['queue.default' => 'sync']);
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         System::clearRequestSession();
     }
@@ -357,6 +361,81 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         $this->assertSame('num', DB::table('custom_columns')->where('id', $column->id)->value('column_name'));
         $this->assertSame($schemaBefore, Schema::getColumnListing($db), 'no DDL ran for a refused change');
         $this->assertSame($columns, DB::table($db)->count());
+    }
+
+    public function testColumnDeleteQueuesTheDropAndTheJobDropsTheTypedColumn(): void
+    {
+        $table = $this->physicalTable('hyb_pc_dropjob');
+        $this->addColumn($table, 'num', ColumnType::INTEGER);
+        $table = $this->fresh('hyb_pc_dropjob');
+        $db = getDBTableName($table);
+        $suuid = CustomColumn::getEloquent('num', $table)->suuid;
+        $pcol = PhysicalNaming::STAGING_PREFIX . $suuid;
+
+        \Illuminate\Support\Facades\Queue::fake();
+        CustomColumn::getEloquent('num', $table)->delete();
+        System::clearCache();
+
+        // the request does not run the DROP: the metadata is gone, the typed column waits for the job as an orphan
+        \Illuminate\Support\Facades\Queue::assertPushed(StorageColumnDropJob::class, function ($job) use ($table, $suuid) {
+            return $job->tableId === (int)$table->id && $job->suuid === $suuid;
+        });
+        $this->assertTrue(Schema::hasColumn($db, $pcol), 'not dropped inside the request');
+        $this->assertSame([$pcol], app(PhysicalSchemaManager::class)->orphanStagingColumns($this->fresh('hyb_pc_dropjob')));
+
+        $job = \Illuminate\Support\Facades\Queue::pushed(StorageColumnDropJob::class)->first();
+        $job->handle();
+        System::clearCache();
+        $this->assertFalse(Schema::hasColumn($db, $pcol), 'the job dropped it');
+
+        $job->handle(); // a second run (duplicate delivery) finds nothing and does nothing
+        $this->assertFalse(Schema::hasColumn($db, $pcol));
+        $this->assertTrue(Schema::hasColumn($db, PhysicalNaming::VALUE_ORIGINAL), 'only the typed column was dropped');
+    }
+
+    public function testADropJobThatRunsLateKeepsATypedColumnThatAColumnOwnsAgain(): void
+    {
+        $table = $this->physicalTable('hyb_pc_latejob');
+        $this->addColumn($table, 'kind', ColumnType::SELECT, ['select_item' => "a\nb"]);
+        $table = $this->fresh('hyb_pc_latejob');
+        $db = getDBTableName($table);
+        $pcol = PhysicalNaming::STAGING_PREFIX . CustomColumn::getEloquent('kind', $table)->suuid;
+
+        \Illuminate\Support\Facades\Queue::fake();
+        // single -> multi (empty table): the typed column is to be dropped by a job ...
+        $column = CustomColumn::getEloquent('kind', $table);
+        $column->setOption('multiple_enabled', '1');
+        $column->save();
+        System::clearCache();
+        \Illuminate\Support\Facades\Queue::assertPushed(StorageColumnDropJob::class);
+        $this->assertTrue(Schema::hasColumn($db, $pcol), 'waits for the job');
+
+        // ... and back to single-valued before the job runs: the column owns the typed column again
+        $column = CustomColumn::getEloquent('kind', $this->fresh('hyb_pc_latejob'));
+        $column->setOption('multiple_enabled', '0');
+        $column->save();
+        System::clearCache();
+        $this->assertTrue(Schema::hasColumn($db, $pcol));
+
+        \Illuminate\Support\Facades\Queue::pushed(StorageColumnDropJob::class)->first()->handle();
+        System::clearCache();
+        $this->assertTrue(Schema::hasColumn($db, $pcol), 'the late job did not drop a column that is in use');
+    }
+
+    public function testADropJobDoesNothingForATableThatDoesNotReadPhysical(): void
+    {
+        $table = $this->physicalTable('hyb_pc_jsonjob');
+        $this->addColumn($table, 'num', ColumnType::INTEGER);
+        $table = $this->fresh('hyb_pc_jsonjob');
+        $db = getDBTableName($table);
+        $suuid = CustomColumn::getEloquent('num', $table)->suuid;
+        $pcol = PhysicalNaming::STAGING_PREFIX . $suuid;
+        // not physical_read now: the job leaves the table alone
+        DB::table('custom_tables')->where('id', $table->id)->update(['storage_state' => StorageState::PROVISIONED]);
+
+        (new StorageColumnDropJob((int)$table->id, $suuid, 1))->handle();
+
+        $this->assertTrue(Schema::hasColumn($db, $pcol));
     }
 
     public function testSingleMultiSwitchNeedsAnEmptyColumnAndIsExplicit(): void

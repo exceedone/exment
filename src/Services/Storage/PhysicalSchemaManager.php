@@ -59,14 +59,14 @@ class PhysicalSchemaManager
             return 'mariadb';
         }
         // Exment may run MariaDB through the mysql driver: ask the server once per process
-        if (!isset(static::$familyOfMysqlDriver)) {
+        if (!isset(self::$familyOfMysqlDriver)) {
             try {
-                static::$familyOfMysqlDriver = \Schema::isMariaDB() ? 'mariadb' : 'mysql';
+                self::$familyOfMysqlDriver = \Schema::isMariaDB() ? 'mariadb' : 'mysql';
             } catch (\Throwable $ex) {
                 return 'mysql';
             }
         }
-        return static::$familyOfMysqlDriver;
+        return self::$familyOfMysqlDriver;
     }
 
     /** @var string|null */
@@ -167,8 +167,8 @@ class PhysicalSchemaManager
             } elseif (!PhysicalColumnType::matches($type, $existing, $family)) {
                 $entry['action'] = 'blocked';
                 $blockers[] = ['code' => 'staging_name_taken', 'column' => $column->column_name,
-                    'message' => "$staging exists with type " . ($existing['type'] ?? '?') . ", expected $type; it is not altered"];
-            } elseif (!($existing['nullable'] ?? true)) {
+                    'message' => "$staging exists with type " . $existing['type'] . ", expected $type; it is not altered"];
+            } elseif (!$existing['nullable']) {
                 $entry['action'] = 'blocked';
                 $blockers[] = ['code' => 'staging_column_not_nullable', 'column' => $column->column_name,
                     'message' => "$staging exists NOT NULL; staging columns are nullable"];
@@ -394,7 +394,7 @@ class PhysicalSchemaManager
             case 'decimal':
             case 'numeric':
                 $scale = isset($m[2]) ? (int)$m[2] : 0;
-                return static::decimalBytes(($len ?? 10) - $scale) + static::decimalBytes($scale);
+                return self::decimalBytes(($len ?? 10) - $scale) + self::decimalBytes($scale);
             case 'tinytext':
             case 'text':
             case 'mediumtext':
@@ -449,14 +449,14 @@ class PhysicalSchemaManager
     /** InnoDB in-page record limit: innodb_page_size / 2 - 66 (8126 for 16K pages). */
     public static function innodbInRowLimit(): int
     {
-        if (!isset(static::$innodbPageSize)) {
+        if (!isset(self::$innodbPageSize)) {
             try {
-                static::$innodbPageSize = (int)(DB::selectOne('select @@innodb_page_size as v')->v ?? 16384);
+                self::$innodbPageSize = (int)(DB::selectOne('select @@innodb_page_size as v')->v ?? 16384);
             } catch (\Throwable $ex) {
-                static::$innodbPageSize = 16384;
+                self::$innodbPageSize = 16384;
             }
         }
-        return intdiv(static::$innodbPageSize, 2) - 66;
+        return intdiv(self::$innodbPageSize, 2) - 66;
     }
 
     /** @var int|null */
@@ -502,7 +502,11 @@ class PhysicalSchemaManager
         return 4;
     }
 
-    /** Fixed in-row bytes of an existing SQL Server column (variable-length: 0, may overflow). */
+    /**
+     * Fixed in-row bytes of an existing SQL Server column (variable-length: 0, may overflow).
+     *
+     * @param array<string, mixed> $c
+     */
     public static function sqlServerFixedBytesOf(array $c): int
     {
         switch (strtolower((string)($c['type_name'] ?? ''))) {
@@ -609,6 +613,11 @@ class PhysicalSchemaManager
         $db_table_name = $plan->dbTableName();
         $added = [];
         try {
+            // One ALTER for value_original and every missing typed column: each ALTER waits for the metadata lock of
+            // the table on its own (DdlLockTimeout), and a MySQL table takes only 64 instant changes. When the database
+            // refuses the whole (a row size limit), the columns below are added one by one, so that the refusal falls
+            // on the column that causes it, with the columns added before it kept (as before).
+            $this->addMissingTogether($db_table_name, $plan);
             // value_original first: a typed column without it could not hold a non-lossless cell
             if (($plan->valueOriginal()['action'] ?? null) === 'add') {
                 $this->addValueOriginalColumn($db_table_name);
@@ -629,6 +638,7 @@ class PhysicalSchemaManager
                 ['operation' => 'provision_failed', 'db_error' => $code, 'added' => $added]);
             throw new StorageConversionException('provisioning stopped: the database refused a schema change (' . $code . ')'
                 . ($code === 'mysql:1118' ? ' - row size limit; this table cannot be converted in this release' : '')
+                . (DdlLockTimeout::isLockWait($ex) ? ' - the table is in use (a long query or an open transaction holds it); try again later' : '')
                 . '; the table stays provisioned and incomplete', ['added' => $added, 'db_error' => $code]);
         } finally {
             // also after a failure: the columns added so far exist (DDL auto-commits); the table
@@ -640,6 +650,43 @@ class PhysicalSchemaManager
     }
 
     /**
+     * The missing value_original and typed columns of a plan, in one ALTER. Nothing to do for fewer than two missing
+     * columns (the per-column path is the same ALTER). A refusal of the database other than a lock wait is left to the
+     * per-column path, which tells which column the database refuses; a lock wait is thrown (the table is held).
+     *
+     * @throws \Illuminate\Database\QueryException a lock wait that ended
+     */
+    private function addMissingTogether(string $db_table_name, PhysicalSchemaPlan $plan): void
+    {
+        $withOriginal = ($plan->valueOriginal()['action'] ?? null) === 'add';
+        $columns = [];
+        foreach ($plan->toAdd() as $entry) {
+            if ($this->liveColumn($db_table_name, (string)$entry['staging_column']) === null) {
+                $columns[(string)$entry['staging_column']] = (string)$entry['physical_type'];
+            }
+        }
+        if (count($columns) + ($withOriginal ? 1 : 0) < 2) {
+            return;
+        }
+        try {
+            DdlLockTimeout::run(function () use ($db_table_name, $withOriginal, $columns) {
+                DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($withOriginal, $columns) {
+                    if ($withOriginal) {
+                        $blueprint->json(PhysicalNaming::VALUE_ORIGINAL)->nullable();
+                    }
+                    foreach ($columns as $name => $type) {
+                        PhysicalColumnType::addTo($blueprint, $type, $name);
+                    }
+                });
+            });
+        } catch (\Illuminate\Database\QueryException $ex) {
+            if (DdlLockTimeout::isLockWait($ex)) {
+                throw $ex;
+            }
+        }
+    }
+
+    /**
      * Idempotent ADD COLUMN: re-checks the live schema; a concurrent add of the same column with
      * the expected type is accepted, anything else is an error (never altered or replaced).
      */
@@ -648,8 +695,10 @@ class PhysicalSchemaManager
         $schema = DB::connection()->getSchemaBuilder();
         if ($this->liveColumn($db_table_name, $name) === null) {
             try {
-                $schema->table($db_table_name, function (Blueprint $blueprint) use ($type, $name) {
-                    PhysicalColumnType::addTo($blueprint, $type, $name);
+                DdlLockTimeout::run(function () use ($schema, $db_table_name, $type, $name) {
+                    $schema->table($db_table_name, function (Blueprint $blueprint) use ($type, $name) {
+                        PhysicalColumnType::addTo($blueprint, $type, $name);
+                    });
                 });
             } catch (\Illuminate\Database\QueryException $ex) {
                 $now = $this->liveColumn($db_table_name, $name);
@@ -671,7 +720,7 @@ class PhysicalSchemaManager
     public static function dbErrorCode(\Illuminate\Database\QueryException $ex): string
     {
         $info = $ex->errorInfo ?? null;
-        if (is_array($info) && isset($info[1]) && $info[1] !== null) {
+        if (is_array($info) && isset($info[1])) {
             return (static::driverFamily() === 'sqlsrv' ? 'sqlsrv:' : 'mysql:') . $info[1];
         }
         return 'sqlstate:' . (string)$ex->getCode();
@@ -688,8 +737,10 @@ class PhysicalSchemaManager
         };
         if ($this->liveColumn($db_table_name, $name) === null) {
             try {
-                DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($name) {
-                    $blueprint->json($name)->nullable();
+                DdlLockTimeout::run(function () use ($db_table_name, $name) {
+                    DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($name) {
+                        $blueprint->json($name)->nullable();
+                    });
                 });
             } catch (\Illuminate\Database\QueryException $ex) {
                 if (!$ok()) {
@@ -702,7 +753,10 @@ class PhysicalSchemaManager
         }
     }
 
-    /** @return array<string, mixed>|null */
+    /**
+     * @phpstan-impure the live schema changes between two calls (an ADD COLUMN in between)
+     * @return array<string, mixed>|null
+     */
     private function liveColumn(string $db_table_name, string $name): ?array
     {
         foreach (DB::connection()->getSchemaBuilder()->getColumns($db_table_name) as $c) {
@@ -798,8 +852,10 @@ class PhysicalSchemaManager
         }
 
         if (!empty($drop)) {
-            DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($drop) {
-                $blueprint->dropColumn($drop);
+            DdlLockTimeout::run(function () use ($db_table_name, $drop) {
+                DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($drop) {
+                    $blueprint->dropColumn($drop);
+                });
             });
             $this->forgetColumnListing($db_table_name);
         }
@@ -833,7 +889,8 @@ class PhysicalSchemaManager
         } catch (\Illuminate\Database\QueryException $ex) {
             $code = static::dbErrorCode($ex);
             throw new StorageConversionException('the database refused the column change (' . $code . ')'
-                . ($code === 'mysql:1118' ? ' - row size limit' : ''), ['db_error' => $code, 'column' => $column->column_name]);
+                . ($code === 'mysql:1118' ? ' - row size limit' : '')
+                . (DdlLockTimeout::isLockWait($ex) ? ' - the table is in use (a long query or an open transaction holds it); try again later' : ''), ['db_error' => $code, 'column' => $column->column_name]);
         } finally {
             $this->forgetColumnListing($db_table_name);
         }
@@ -864,19 +921,24 @@ class PhysicalSchemaManager
             $schema = DB::connection()->getSchemaBuilder();
             foreach ($schema->getIndexes($db_table_name) as $i) {
                 if ((string)$i['name'] === $index) {
-                    $schema->table($db_table_name, function (Blueprint $blueprint) use ($index) {
-                        $blueprint->dropIndex($index);
+                    DdlLockTimeout::run(function () use ($schema, $db_table_name, $index) {
+                        $schema->table($db_table_name, function (Blueprint $blueprint) use ($index) {
+                            $blueprint->dropIndex($index);
+                        });
                     });
                     break;
                 }
             }
-            $schema->table($db_table_name, function (Blueprint $blueprint) use ($name) {
-                $blueprint->dropColumn($name);
+            DdlLockTimeout::run(function () use ($schema, $db_table_name, $name) {
+                $schema->table($db_table_name, function (Blueprint $blueprint) use ($name) {
+                    $blueprint->dropColumn($name);
+                });
             });
         } catch (\Illuminate\Database\QueryException $ex) {
             if ($this->liveColumn($db_table_name, $name) !== null) {
                 $code = static::dbErrorCode($ex);
-                throw new StorageConversionException('the database refused to drop the column (' . $code . ')', ['db_error' => $code]);
+                throw new StorageConversionException('the database refused to drop the column (' . $code . ')'
+                    . (DdlLockTimeout::isLockWait($ex) ? ' - the table is in use (a long query or an open transaction holds it); try again later' : ''), ['db_error' => $code]);
             }
         } finally {
             $this->forgetColumnListing($db_table_name);

@@ -255,7 +255,7 @@ class StorageAutoIndexer
             return ['outcome' => 'claimed', 'run_id' => $runId, 'next' => $next, 'generation' => $locked->generation()];
         });
         if ($claim['outcome'] !== 'claimed') {
-            return ['outcome' => $claim['outcome'], 'reason' => $claim['reason'] ?? null, 'index_name' => $claim['index_name'] ?? null, 'remaining' => $this->remaining($table)];
+            return ['outcome' => $claim['outcome'], 'reason' => $claim['reason'], 'index_name' => $claim['index_name'] ?? null, 'remaining' => $this->remaining($table)];
         }
         $next = $claim['next'];
         $runId = (int)$claim['run_id'];
@@ -274,11 +274,15 @@ class StorageAutoIndexer
             if ($claim['sqlsrv_mode'] === 'online') {
                 // SQL Server: ONLINE = ON keeps the table readable/writable while the index builds
                 $grammar = DB::connection()->getQueryGrammar();
-                DB::statement('CREATE INDEX ' . $grammar->wrap($next['index_name']) . ' ON ' . $grammar->wrapTable($db_table_name)
-                    . ' (' . $grammar->wrap($next['staging_column']) . ') WITH (ONLINE = ON)');
+                DdlLockTimeout::run(function () use ($grammar, $next, $db_table_name) {
+                    DB::statement('CREATE INDEX ' . $grammar->wrap($next['index_name']) . ' ON ' . $grammar->wrapTable($db_table_name)
+                        . ' (' . $grammar->wrap($next['staging_column']) . ') WITH (ONLINE = ON)');
+                });
             } else {
-                DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($next) {
-                    $blueprint->index([$next['staging_column']], $next['index_name']);
+                DdlLockTimeout::run(function () use ($db_table_name, $next) {
+                    DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($next) {
+                        $blueprint->index([$next['staging_column']], $next['index_name']);
+                    });
                 });
             }
         } catch (\Illuminate\Database\QueryException $ex) {
@@ -319,6 +323,8 @@ class StorageAutoIndexer
 
     /**
      * Settle an earlier claim from the actual schema. Returns null while it may still be running.
+     *
+     * @param \stdClass $run
      */
     private function reconcile(CustomTable $table, $run): ?string
     {

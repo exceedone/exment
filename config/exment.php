@@ -1271,7 +1271,22 @@ return [
     // SQL Server editions without ONLINE index builds (Standard/Express...): automatic indexes are
     // refused unless this is true - an offline build blocks the table (maintenance window only).
     'storage_auto_index_sqlsrv_allow_offline' => env('EXMENT_STORAGE_AUTO_INDEX_SQLSRV_ALLOW_OFFLINE', false),
-    
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: lock wait of a schema change
+    |--------------------------------------------------------------------------
+    |
+    | ALTER TABLE (add or drop a column, create an index) waits for the metadata lock of its table, and every query
+    | that comes after it waits behind it. While a long query or an open transaction holds the table, the table
+    | stops - for as long as the server's wait (1 day to 1 year on MySQL / MariaDB, no limit on SQL Server).
+    | A schema change of a converted table waits at most this many seconds for the lock (0: the server's value),
+    | and is tried again (with a pause that grows) up to the number of attempts, then refused with "try again later".
+    |
+    */
+    'storage_ddl_lock_wait_seconds' => env('EXMENT_STORAGE_DDL_LOCK_WAIT_SECONDS', 5),
+    'storage_ddl_lock_attempts' => env('EXMENT_STORAGE_DDL_LOCK_ATTEMPTS', 3),
+
     /*
     |--------------------------------------------------------------------------
     | 7-zip path(for Windows)

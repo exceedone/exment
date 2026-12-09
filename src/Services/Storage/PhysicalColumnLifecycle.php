@@ -19,7 +19,12 @@ use Illuminate\Support\Facades\DB;
  *   - create: the typed column is added BEFORE the metadata row exists (no writer knows the column yet);
  *     a failed insert leaves an unreferenced empty column (reported as an orphan, removed by reconcile());
  *   - delete: the metadata row is deleted first (writers stop projecting the column), the typed column is
- *     dropped afterwards; a failed drop leaves an orphan, never a metadata row without its column.
+ *     dropped afterwards by StorageColumnDropJob (a queued job: the DROP waits for the table's metadata lock and
+ *     nobody waits for it; QUEUE_CONNECTION=sync runs it inside the request); a failed or not yet run drop leaves
+ *     an orphan, never a metadata row without its column.
+ *   - the ADD of a typed column stays in the request: the column must exist before its metadata row does (a writer
+ *     that knows the column projects it); the ALTER waits at most DdlLockTimeout seconds per try and a refusal says
+ *     the table is in use.
  * A writer that loaded the old column list in another process may fail once with a database error after
  * the column was dropped; it cannot write a wrong value (DualWriter::assertColumnsExist).
  *
@@ -179,14 +184,11 @@ final class PhysicalColumnLifecycle
         if (!($table instanceof CustomTable)) {
             return;
         }
-        try {
-            $this->schema->dropColumnDdl($table, (string)$work['drop']);
-        } catch (StorageConversionException $ex) {
-            // the metadata is already saved: the typed column stays as an unreferenced orphan (never read)
-            StorageAudit::record((int)$table->id, StorageState::PHYSICAL_READ, StorageState::PHYSICAL_READ, (int)$work['generation'], (int)$work['generation'],
-                ['operation' => 'column_drop_failed', 'column' => 'pcol_' . $work['drop']]);
-            throw $ex;
-        }
+        // The DROP waits for the metadata lock of the table; in a job nobody waits for it and a wait that ends is tried
+        // again later (StorageColumnDropJob). The metadata is already saved: until the job ran, the typed column is an
+        // unreferenced orphan (never read), and a job that never ran (no queue worker) is made up by reconcile().
+        // With QUEUE_CONNECTION=sync the job runs here, as the DROP did before (a failure is recorded in the audit by the job).
+        \Exceedone\Exment\Jobs\StorageColumnDropJob::dispatch((int)$table->id, (string)$work['drop'], (int)$work['generation']);
     }
 
     /**
