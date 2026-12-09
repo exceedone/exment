@@ -9395,6 +9395,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'undo_skipped' => 'Spalten, die eine Person seitdem geändert hat, wurden belassen: :columns',
             'cancel' => 'KI-Arbeit beenden',
             'cancel_confirm' => 'Diese KI-Arbeit beenden? Eine Person übernimmt.',
+            'sent' => 'An KI gegeben: :rows Zeilen, :values Werte, :kb KB',
             'cancelled' => 'Die KI-Arbeit wurde beendet.',
         ],
     ],

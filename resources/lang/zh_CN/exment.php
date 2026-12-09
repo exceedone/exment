@@ -9395,6 +9395,7 @@ ${document_summary}
             'undo_skipped' => '之后由人修改过的列未恢复：:columns',
             'cancel' => '停止 AI 的工作',
             'cancel_confirm' => '停止此 AI 工作并由人处理吗？',
+            'sent' => '提供给 AI 的量：:rows 行、:values 个值、:kb KB',
             'cancelled' => '已停止 AI 的工作。',
         ],
     ],

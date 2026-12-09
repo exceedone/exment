@@ -9395,6 +9395,7 @@ ${document_summary}
             'undo_skipped' => '나중에 사람이 고친 열은 되돌리지 않았습니다: :columns',
             'cancel' => 'AI 작업 중지',
             'cancel_confirm' => '이 AI 작업을 중지하고 사람이 처리합니다. 괜찮습니까?',
+            'sent' => 'AI에 준 양: :rows 행, 값 :values 개, :kb KB',
             'cancelled' => 'AI 작업을 중지했습니다.',
         ],
     ],

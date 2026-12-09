@@ -84,6 +84,8 @@ class AiAgentReview
             'client' => $run->client_name,
             // done with an AI app not in the list of the apps allowed (BYO AI)
             'client_flagged' => boolval($run->client_flagged),
+            // how much was given to the AI (BYO AI)
+            'sent' => ['rows' => intval($run->sent_rows), 'values' => intval($run->sent_values), 'kb' => round(intval($run->sent_bytes) / 1024, 1)],
             'created_at' => $run->created_at?->format('Y-m-d H:i'),
             'written_at' => $run->written_at?->format('Y-m-d H:i'),
             'undone_at' => $run->undone_at?->format('Y-m-d H:i'),

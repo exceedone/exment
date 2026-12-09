@@ -334,6 +334,8 @@ class AiTaskTools
         if (!$take && !$run->claimedBy($me)) {
             throw new ToolError('Take the work first with get_ai_task (it is kept for you ' . AiAgentRun::CLAIM_MINUTES . ' minutes).');
         }
+        // what this call gives to the AI is counted on the work too
+        \Exceedone\Exment\Services\Ai\AiSent::forRun($run);
         return $run;
     }
 

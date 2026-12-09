@@ -49,6 +49,9 @@ use Illuminate\Support\Facades\Schema;
  * @property string|null $confirmation
  * @property string|null $client_name
  * @property bool $client_flagged
+ * @property int $sent_rows
+ * @property int $sent_values
+ * @property int $sent_bytes
  * @property string|null $before_values
  * @property int|null $comment_id
  * @property \Carbon\Carbon|null $written_at

@@ -9423,6 +9423,7 @@ ${document_summary}
             'undo_skipped' => 'あとで人が直した列は戻していません：:columns',
             'cancel' => 'AI の作業をやめる',
             'cancel_confirm' => 'この AI の作業をやめて、人が対応します。よろしいですか？',
+            'sent' => 'AI に渡した量：:rows 行・値 :values 個・:kb KB',
             'cancelled' => 'AI の作業をやめました。',
         ],
     ],

@@ -133,6 +133,8 @@ class AiDataFilter
             }
             $values[$name] = AiMasking::maskValue($value);
         }
+        // how much is given to an AI (never the values)
+        AiSent::row(strval($table->table_name), count($values));
         return $values;
     }
 
