@@ -490,7 +490,13 @@ class Plugin extends ModelBase
         // whether the plugin is there. A local copy that was up to date is not asked of the cloud
         // disk again (ISS00413): it was copied from there, and the request costs time on each page
         if (!$diskService->isLocalCopyCurrent()) {
-            $this->initPluginDisk(null, $diskService);
+            // once a request for a plugin: asked for each class of the plugin, and each look at the
+            // disk costs, more on a server with open_basedir
+            $checkedKey = 'plugin_disk_checked:' . $this->getPath();
+            if (System::requestSession($checkedKey) !== true) {
+                $this->initPluginDisk(null, $diskService);
+                System::setRequestSession($checkedKey, true);
+            }
         }
 
         return \Exment::replaceBackToSlash($diskService->localSyncDiskItem()->dirFullPath());
@@ -841,7 +847,7 @@ class Plugin extends ModelBase
 
             try {
                 foreach ($targetPluginTypes as $targetPluginType) {
-                    $class = $plugin->getClass($targetPluginType, ['throw_ex' => false]);
+                    $class = static::getBootClass($plugin, $targetPluginType);
                     if (isset($class)) {
                         return $class;
                     }
@@ -852,6 +858,45 @@ class Plugin extends ModelBase
                 return null;
             }
         })->filter();
+    }
+
+    /**
+     * The classes of the plugins made while the application boots, by the plugin and the type.
+     *
+     * @var array<string, mixed>
+     */
+    protected static $bootClasses = [];
+
+    /**
+     * The class of a plugin for a type. While the application boots, one class for each plugin
+     * and type: the boot asks for them three times (the views, the routes of the pages, the routes
+     * of the scripts and styles), and the constructor of a plugin may read the database. After
+     * the boot each call makes a new class, as before.
+     *
+     * @param Plugin $plugin
+     * @param mixed $pluginType
+     * @return mixed
+     */
+    protected static function getBootClass($plugin, $pluginType)
+    {
+        if (app()->isBooted()) {
+            static::$bootClasses = [];
+            return $plugin->getClass($pluginType, ['throw_ex' => false]);
+        }
+
+        $key = $plugin->id . ':' . ($pluginType instanceof PluginType ? strval($pluginType->getValue()) : strval($pluginType));
+        if (!array_key_exists($key, static::$bootClasses)) {
+            static::$bootClasses[$key] = $plugin->getClass($pluginType, ['throw_ex' => false]);
+        }
+        return static::$bootClasses[$key];
+    }
+
+    /**
+     * Forget the classes made while the application booted (when it starts and ends booting).
+     */
+    public static function forgetBootClasses(): void
+    {
+        static::$bootClasses = [];
     }
 
 
