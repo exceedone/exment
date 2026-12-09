@@ -162,6 +162,7 @@ class AiMaskingMcpTest extends ApiTestBase
         // a user who is not a system administrator
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2));
         System::clearRequestSession();
-        $this->assertNotSame(200, $this->get(admin_url('ai_masking'))->getStatusCode());
+        // (asked as ajax: the page of a refusal ends the process)
+        $this->assertNotSame(200, $this->get(admin_url('ai_masking'), ['X-Requested-With' => 'XMLHttpRequest'])->getStatusCode());
     }
 }
