@@ -317,7 +317,6 @@ class PluginInstaller
             return back()->with('errorMess', exmtrans('common.message.wrongconfig'));
         } else {
             //Validate json file with fields require
-            // @phpstan-ignore-next-line
             $checkRuleConfig = static::checkRuleConfigFile($json, $tmpDiskItem, $pluginFileBasePath);
             // a theme (ISS03011): its theme.json, its views and its variables before it is installed
             if ($checkRuleConfig === true && static::isTheme($json)) {
@@ -328,24 +327,20 @@ class PluginInstaller
             }
             if ($checkRuleConfig === true) {
                 //Check if the name of the plugin has existed
-                // @phpstan-ignore-next-line
                 $plugineExistByName = Plugin::getPluginByName(array_get($json, 'plugin_name'));
                 //Check if the uuid of the plugin has existed
-                // @phpstan-ignore-next-line
                 $plugineExistByUUID = Plugin::getPluginByUUID(array_get($json, 'uuid'));
 
                 // Already installed: keep whatever the administrator changed
                 // since the first install instead of resetting it.
                 $isPluginUpdate = !is_null($plugineExistByName) && !is_null($plugineExistByUUID);
 
-                // @phpstan-ignore-next-line
                 $templateInstall = static::templateInstall($pluginFileBasePath, $diskService, $json, $isPluginUpdate);
                 if ($templateInstall === false) {
                     return back()->with('errorMess', exmtrans('common.message.template_error'));
                 }
 
                 //If json pass validation, prepare data to do continue
-                // @phpstan-ignore-next-line
                 $plugin = static::prepareData($json);
                 //Make path of folder where contain plugin with name is plugin's name
                 $pluginFolder = $plugin->getPath();
@@ -355,7 +350,6 @@ class PluginInstaller
                 if ($isPluginUpdate) {
                     // Upload to S3 first — if it fails, do NOT save to DB
                     try {
-                        // @phpstan-ignore-next-line
                         static::copyPluginNameFolder($plugin, $json, $pluginFolder, $pluginFileBasePath, $diskService);
                     } catch (\Throwable $e) {
                         \Log::error('PluginInstaller: upload failed for plugin [' . ($plugin->plugin_name ?? '') . ']: ', [
@@ -377,7 +371,6 @@ class PluginInstaller
                 elseif (is_null($plugineExistByName) && is_null($plugineExistByUUID)) {
                     // Upload to S3 first — if it fails, do NOT save to DB
                     try {
-                        // @phpstan-ignore-next-line
                         static::copyPluginNameFolder($plugin, $json, $pluginFolder, $pluginFileBasePath, $diskService);
                     } catch (\Throwable $e) {
                         \Log::error('PluginInstaller: upload failed for plugin [' . ($plugin->plugin_name ?? '') . ']: ', [
