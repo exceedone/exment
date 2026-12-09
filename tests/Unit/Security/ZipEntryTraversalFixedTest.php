@@ -240,7 +240,12 @@ class ZipEntryTraversalFixedTest extends SecurityRegressionTestCase
     {
         $content = $this->exmentSource($relativePath);
 
+        // ZipService::extractNormalized() extracts with extractTo() too (or entry by entry when
+        // the names use "\"); it leaves the check of the entries to its caller
         $extractPos  = strpos($content, '->extractTo(');
+        if ($extractPos === false) {
+            $extractPos = strpos($content, 'ZipService::extractNormalized(');
+        }
         $validatePos = strpos($content, 'ZipService::validateZipEntries(');
 
         $this->assertNotFalse($extractPos, "No extractTo() found in {$relativePath} - did it move?");
