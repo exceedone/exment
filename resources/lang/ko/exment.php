@@ -1638,6 +1638,7 @@ return [
             'cannot_read' => '플러그인 :plugin_view_name을(를) 정상적으로 불러올 수 없었습니다. 플러그인 파일 자체를 확인하거나 시스템 관리자에게 문의하십시오.',
             'class_requirement' => '필수 라이브러리가 설치되어 있지 않습니다. 다음 라이브러리를 composer로 설치하십시오. :composer',
             'class_wrongnamespace' => '다음 클래스의 namespace가 잘못되었을 수 있습니다. namespace 기술을 검토하십시오. :classes',
+            'file_unreadable' => '플러그인의 다음 파일을 읽을 수 없습니다. zip을 다시 만들어(예: 7-Zip 또는 탐색기의 "보내기 > 압축(ZIP) 폴더") 다시 업로드하십시오. :files',
             'crud_autherror_setting' => '설정 오류',
             'crud_autherror_auth' => '인증 오류',
             'crud_autherror_setting_auth' => '인증 설정 오류',
