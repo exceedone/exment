@@ -83,7 +83,7 @@ class AiAgentRunner
 
         $run->markRunning();
         try {
-            static::actingAs($agent, function () use ($run) {
+            static::actingAs($agent, function () use ($run, $agent) {
                 $record = static::record($run);
                 if (!isset($record)) {
                     static::finish($run, fn (AiAgentRun $fresh) => $fresh->markFailed(static::NO_PERMISSION));

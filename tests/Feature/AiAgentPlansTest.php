@@ -85,7 +85,7 @@ class AiAgentPlansTest extends FeatureTestBase
     /**
      * @param array<string, mixed> $rules
      */
-    protected function run(CustomValue $row, LoginUser $agent, array $rules): AiAgentRun
+    protected function newRun(CustomValue $row, LoginUser $agent, array $rules): AiAgentRun
     {
         return AiAgentRun::start([
             'source' => AiAgentRun::SOURCE_PLUGIN,
@@ -128,7 +128,7 @@ class AiAgentPlansTest extends FeatureTestBase
     {
         $row = $this->row();
         $agent = AiAgentUsers::create('AI agent (plans)');
-        $run = $this->run($row, $agent, ['columns' => ['text', 'select'], 'comment' => true]);
+        $run = $this->newRun($row, $agent, ['columns' => ['text', 'select'], 'comment' => true]);
 
         $plan = $this->check($run, $agent, [
             'values' => [['column' => 'text', 'value' => 'a draft'], ['column' => 'select', 'value' => 'bar']],
@@ -221,7 +221,7 @@ class AiAgentPlansTest extends FeatureTestBase
         $textarea->setOption(AiDataFilter::COLUMN_OPTION, '1');
         $textarea->save();
         System::clearCache();
-        $run = $this->run($row, $agent, ['columns' => ['text', 'select', 'integer', 'textarea', 'select_table'], 'comment' => false]);
+        $run = $this->newRun($row, $agent, ['columns' => ['text', 'select', 'integer', 'textarea', 'select_table'], 'comment' => false]);
 
         $cases = [
             'not one of the columns this work may write' => ['values' => ['decimal' => 1]],
@@ -239,7 +239,7 @@ class AiAgentPlansTest extends FeatureTestBase
         }
 
         // a long comment, when the work may write one
-        $withComment = $this->run($row, $agent, ['columns' => [], 'comment' => true]);
+        $withComment = $this->newRun($row, $agent, ['columns' => [], 'comment' => true]);
         $this->assertStringContainsString('at most ' . AiAgentPlans::COMMENT_LENGTH, $this->errorsOf($withComment, $agent, ['comment' => str_repeat('a', AiAgentPlans::COMMENT_LENGTH + 1)]));
 
         // the row changed after it was read
@@ -265,7 +265,7 @@ class AiAgentPlansTest extends FeatureTestBase
         $table->setOption('all_user_editable_flg', '0');
         $table->save();
         System::clearCache();
-        $run = $this->run($row, $agent, ['columns' => ['text'], 'comment' => false]);
+        $run = $this->newRun($row, $agent, ['columns' => ['text'], 'comment' => false]);
         try {
             $this->check($run, $agent, ['values' => ['text' => 'x']]);
             $this->fail('a row the AI may not edit was planned');
