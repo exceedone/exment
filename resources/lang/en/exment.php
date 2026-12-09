@@ -9279,4 +9279,9 @@ This link can be used until ${document_expires}. If you do not know why you rece
             ],
         ],
     ],
+    // the AI agents (ISS03067)
+    'ai_agent' => [
+        'default_user_name' => 'AI agent',
+        'cannot_sign_in' => 'This is the user of an AI agent. It cannot sign in.',
+    ],
 ];

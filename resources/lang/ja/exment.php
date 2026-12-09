@@ -9278,4 +9278,9 @@ ${document_summary}
             ],
         ],
     ],
+    // the AI agents (ISS03067)
+    'ai_agent' => [
+        'default_user_name' => 'AI エージェント',
+        'cannot_sign_in' => 'AI エージェント用のユーザーです。ログインできません。',
+    ],
 ];

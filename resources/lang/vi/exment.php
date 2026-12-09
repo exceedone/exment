@@ -9250,4 +9250,9 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             ],
         ],
     ],
+    // the AI agents (ISS03067)
+    'ai_agent' => [
+        'default_user_name' => 'Tác tử AI',
+        'cannot_sign_in' => 'Đây là người dùng của một tác tử AI. Không thể đăng nhập.',
+    ],
 ];
