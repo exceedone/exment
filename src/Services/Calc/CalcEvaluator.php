@@ -72,6 +72,44 @@ class CalcEvaluator
     }
 
     /**
+     * Whether a column is a number column with a calc formula.
+     */
+    public static function hasFormula(CustomColumn $custom_column): bool
+    {
+        if (!in_array($custom_column->column_type, static::NUMBER_TYPES, true)) {
+            return false;
+        }
+        $formula = $custom_column->getOption('calc_formula');
+        return is_string($formula) && trim($formula) !== '' && $formula !== 'null';
+    }
+
+    /**
+     * Whether the formula of a column reads the rows of a child table (${sum:...}, ${count:...}).
+     * The server sees the rows saved, not the ones of the form being sent.
+     */
+    public static function readsChildren(CustomColumn $custom_column, CustomTable $custom_table): bool
+    {
+        foreach (CalcService::getCalcParamsFromString(strval($custom_column->getOption('calc_formula')), $custom_table) as $param) {
+            if (in_array(array_get($param, 'type'), ['sum', 'summary', 'count'], true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The value of a calc column for a record, as the column keeps it (rounded), or null when
+     * it is not worked out.
+     *
+     * @return int|float|null
+     */
+    public static function result(CustomColumn $custom_column, CustomValue $custom_value)
+    {
+        $result = static::evaluate(strval($custom_column->getOption('calc_formula')), $custom_value);
+        return is_null($result) ? null : static::round($result, $custom_column);
+    }
+
+    /**
      * The number columns of a table that have a calc formula.
      *
      * @return array<int, CustomColumn>
@@ -80,11 +118,7 @@ class CalcEvaluator
     {
         $columns = [];
         foreach ($custom_table->custom_columns_cache as $custom_column) {
-            if (!in_array($custom_column->column_type, static::NUMBER_TYPES, true)) {
-                continue;
-            }
-            $formula = $custom_column->getOption('calc_formula');
-            if (!is_string($formula) || trim($formula) === '' || $formula === 'null') {
+            if (!static::hasFormula($custom_column)) {
                 continue;
             }
             $columns[] = $custom_column;

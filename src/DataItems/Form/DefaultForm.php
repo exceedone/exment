@@ -27,6 +27,7 @@ use Exceedone\Exment\Enums\ShowPositionType;
 use Exceedone\Exment\Enums\DataSubmitRedirectEx;
 use Exceedone\Exment\Services\PartialCrudService;
 use Exceedone\Exment\Services\Calc\CalcService;
+use Exceedone\Exment\Services\Calc\CalcEvaluator;
 use Exceedone\Exment\ColumnItems\ItemInterface;
 
 class DefaultForm extends FormBase
@@ -587,7 +588,8 @@ EOT;
     /**
      * The columns this form shows as read-only: their values are the record's (an edit) or the
      * default (a new record), not the ones sent. A column filled by the data linkage of another
-     * column (changedata) is left as sent, as its value comes from the page.
+     * column (changedata) is left as sent, as its value comes from the page. A column with a calc
+     * formula is worked out here from the values sent, as the page does (readOnlyCalcValues).
      *
      * @param Form $form
      * @param array<mixed> $input
@@ -599,6 +601,7 @@ EOT;
             return $input;
         }
         $model = $form->model();
+        $calc_columns = [];
         foreach ($this->custom_form->custom_form_blocks as $custom_form_block) {
             if (intval($custom_form_block->form_block_type) !== FormBlockType::DEFAULT) {
                 continue;
@@ -619,6 +622,11 @@ EOT;
                 if (!isset($column)) {
                     continue;
                 }
+                // a calc column: its value comes from the other columns (below)
+                if (CalcEvaluator::hasFormula($column)) {
+                    $calc_columns[] = $column;
+                    continue;
+                }
                 $name = $column->column_name;
                 if ($model->exists) {
                     $value = array_get($model->value, $name);
@@ -631,6 +639,69 @@ EOT;
                     $value = $item->getDefaultValue();
                 }
                 array_set($input, 'value.' . $name, $value);
+            }
+        }
+        if (count($calc_columns) > 0) {
+            $input = $this->readOnlyCalcValues($model, $input, $calc_columns);
+        }
+        return $input;
+    }
+
+    /**
+     * The read-only columns with a calc formula: the page works them out and shows the result,
+     * so they are worked out here again from the values sent (the record's values for the
+     * columns not sent), not taken as sent. A formula that cannot be worked out (a value it
+     * reads is empty) keeps the record's value. A formula with the rows of a child table
+     * (sum, count) is left as sent: the rows of the form are not saved yet.
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param array<mixed> $input
+     * @param array<int, CustomColumn> $calc_columns
+     * @return array<mixed>
+     */
+    protected function readOnlyCalcValues($model, array $input, array $calc_columns): array
+    {
+        $record = $this->custom_table->getValueModel();
+        $record->setRawAttributes($model->getAttributes());
+        $record->exists = $model->exists;
+        foreach (['parent_id', 'parent_type'] as $key) {
+            if (array_key_exists($key, $input) && !is_array($input[$key])) {
+                $record->{$key} = $input[$key];
+            }
+        }
+        $sent = array_get($input, 'value');
+        if (is_array($sent)) {
+            $record->setValue(array_filter($sent, function ($value) {
+                return !is_array($value);
+            }));
+        }
+
+        $columns = [];
+        foreach ($calc_columns as $column) {
+            if (CalcEvaluator::readsChildren($column, $this->custom_table)) {
+                continue;
+            }
+            $columns[] = $column;
+            // the record's value until it is worked out
+            $kept = $model->exists ? array_get($model->value, $column->column_name) : null;
+            $record->setValue($column->column_name, $kept);
+            array_set($input, 'value.' . $column->column_name, $kept);
+        }
+        // a formula may read the result of another one: again until nothing changes
+        for ($pass = 0; $pass <= count($columns); $pass++) {
+            $changed = false;
+            foreach ($columns as $column) {
+                $result = CalcEvaluator::result($column, $record);
+                $now = array_get($input, 'value.' . $column->column_name);
+                if (is_null($result) || (is_numeric($now) && (string)(0 + $now) === (string)(0 + $result))) {
+                    continue;
+                }
+                $record->setValue($column->column_name, $result);
+                array_set($input, 'value.' . $column->column_name, $result);
+                $changed = true;
+            }
+            if (!$changed) {
+                break;
             }
         }
         return $input;
