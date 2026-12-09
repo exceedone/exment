@@ -1640,6 +1640,7 @@ return [
             'class_requirement' => 'Các thư viện bắt buộc chưa được cài đặt. Vui lòng cài đặt các thư viện sau bằng composer. :composer',
             'class_wrongnamespace' => 'Namespace của các lớp sau có thể không đúng. Vui lòng xem lại phần khai báo namespace. :classes',
             'file_unreadable' => 'Không thể đọc các tệp sau của plugin. Vui lòng tạo lại tệp zip (ví dụ bằng 7-Zip hoặc "Send to > Compressed (zipped) folder" của Explorer) rồi tải lên lại. :files',
+            'file_broken' => 'Các tệp PHP sau của plugin bị hỏng hoặc không phải là tệp PHP. Vui lòng kiểm tra nội dung, tạo lại tệp zip rồi tải lên lại. :files',
             'crud_autherror_setting' => 'Lỗi cài đặt',
             'crud_autherror_auth' => 'Lỗi xác thực',
             'crud_autherror_setting_auth' => 'Lỗi cài đặt xác thực',
