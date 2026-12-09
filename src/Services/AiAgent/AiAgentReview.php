@@ -96,6 +96,9 @@ class AiAgentReview
             'summary' => isset($plan['summary']) ? static::text($plan['summary'], $mask, 2000) : null,
             'notes' => array_map(fn ($note) => static::text($note, $mask, 500), array_values((array)($plan['notes'] ?? []))),
             'references' => static::references((array)($plan['references'] ?? []), $mask),
+            // the rows added under the row (stage 3), checked with the permissions of who looks
+            'children' => static::children((array)($plan['children'] ?? []), $mask),
+            'undo_kept' => isset($undo) ? array_map('strval', (array)($undo['kept'] ?? [])) : [],
             'can_undo' => false,
             'can_cancel' => false,
             'url' => null,
@@ -110,7 +113,7 @@ class AiAgentReview
                 $editable = false;
             }
             $view['can_undo'] = $editable && $run->status === AiAgentRun::DONE && isset($run->written_at)
-                && !isset($run->undone_at) && count($values) > 0 && $record->enableEdit() === true;
+                && !isset($run->undone_at) && (count($values) > 0 || count($view['children']) > 0) && $record->enableEdit() === true;
             $view['can_cancel'] = $editable && in_array($run->status, [AiAgentRun::PENDING, AiAgentRun::RUNNING], true);
         }
         if ($mask) {
@@ -158,6 +161,49 @@ class AiAgentReview
                 }
             }
             $out[] = ['label' => $label, 'url' => $url];
+        }
+        return $out;
+    }
+
+    /**
+     * The rows a work added under its row: the table, the values (masked when asked), whether still
+     * a draft, the link; a row who looks may not read is only "a data without permission".
+     *
+     * @param array<int, mixed> $children
+     * @return array<int, array{table: string, label: string, values: array<int, array{label: string, value: string}>, draft: bool, url: string|null}>
+     */
+    public static function children(array $children, bool $mask = false): array
+    {
+        $out = [];
+        foreach ($children as $child) {
+            if (!is_array($child) || !isset($child['table'])) {
+                continue;
+            }
+            $table = CustomTable::getEloquent(strval($child['table']));
+            $row = null;
+            if (isset($child['id']) && isset($table) && $table->enableAccess() === true) {
+                /** @var CustomValue|null $row */
+                $row = $table->getValueQuery()->where('id', intval($child['id']))->first();
+                if (isset($row) && $row->enableAccess() !== true) {
+                    $row = null;
+                }
+            }
+            $readable = isset($row) || (!isset($child['id']) && isset($table) && $table->enableAccess() === true);
+            $values = [];
+            if ($readable) {
+                foreach ((array)($child['values'] ?? []) as $value) {
+                    if (is_array($value) && isset($value['column'])) {
+                        $values[] = ['label' => strval($value['label'] ?? $value['column']), 'value' => static::text($value['value'] ?? null, $mask)];
+                    }
+                }
+            }
+            $out[] = [
+                'table' => $readable && isset($table) ? strval($table->table_view_name) : strval(exmtrans('ai_agent.run.no_permission')),
+                'label' => isset($row) ? static::text(strval($row->getLabel()), $mask) : '',
+                'values' => $values,
+                'draft' => isset($row) && AiAgentChildren::isDraft($row),
+                'url' => isset($row) && isset($table) ? admin_urls('data', $table->table_name, $row->id) : null,
+            ];
         }
         return $out;
     }

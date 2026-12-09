@@ -233,20 +233,31 @@ class AiAgent extends Model
     }
 
     /**
-     * What it may write on a row of a table: the columns of that table chosen here, and whether one comment.
+     * What it may write on a row of a table: the columns of that table chosen here, whether one
+     * comment, and the child tables it may add rows to under that row: the tables of the columns
+     * chosen here that are children of the table (a relation one to many), not hidden from AI.
      *
-     * @return array{columns: array<int, string>, comment: bool}
+     * @return array{columns: array<int, string>, comment: bool, children: array<string, array<int, string>>}
      */
     public function rulesFor(string $tableName): array
     {
         $columns = [];
+        $children = [];
         foreach ((array)$this->write_columns as $key) {
             $parts = explode('.', strval($key), 2);
-            if (count($parts) === 2 && $parts[0] === $tableName && $parts[1] !== '') {
+            if (count($parts) !== 2 || $parts[1] === '') {
+                continue;
+            }
+            if ($parts[0] === $tableName) {
                 $columns[] = $parts[1];
+            } elseif (\Exceedone\Exment\Services\AiAgent\AiAgentChildren::isChildTable($tableName, $parts[0])) {
+                $children[$parts[0]][] = $parts[1];
             }
         }
-        return ['columns' => array_values(array_unique($columns)), 'comment' => boolval($this->write_comment)];
+        foreach ($children as $childName => $childColumns) {
+            $children[$childName] = array_values(array_unique($childColumns));
+        }
+        return ['columns' => array_values(array_unique($columns)), 'comment' => boolval($this->write_comment), 'children' => $children];
     }
 
     /** The people compared by widerTables() at most. */

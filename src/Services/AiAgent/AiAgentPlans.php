@@ -7,6 +7,7 @@ use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\ValidateCalledType;
 use Exceedone\Exment\Model\AiAgentRun;
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\DataAccessLog;
 use Exceedone\Exment\Model\LoginUser;
@@ -30,13 +31,19 @@ use ExmentAdminCore\Admin\Auth\Database\OperationLog as OperationLogModel;
  * - a value of a select column is one of its choices; every value is checked as the API checks it
  * - nothing masked is written back ("＊＊＊")
  * - one comment at most, when the run may write one, not longer than COMMENT_LENGTH
+ * - the rows added under the row of the work (children, stage 3): in the child tables the run may
+ *   add rows to (AiAgentChildren: Exment decides the parent and the tables, never the AI), the
+ *   columns of those rows checked as above, each row as the API checks a row; at most
+ *   AiAgentChildren::MAX_ROWS
  * - the row did not change since the AI read it (updated_at)
  * - the user of the AI may edit the row
  *
  * The writing (write()): only the plan kept in the run, checked again; as the user of the AI, the
  * request marked "ai" (the change history and the operation log), the reads and writes of the data
  * marked "ai"; the values before are kept to undo it, the comment is linked to the run; who asked
- * stays on the run and in the operation log.
+ * stays on the run and in the operation log. The rows added are saved as drafts (no notification,
+ * no plugin, no automation until a person saves them); their ids are kept in the plan, and undo
+ * deletes those still drafts.
  */
 class AiAgentPlans
 {
@@ -115,18 +122,10 @@ class AiAgentPlans
                 continue;
             }
             /** @var CustomColumn $column */
-            if (static::hasMask($value)) {
-                $errors[] = "values.$name: a masked value (" . AiMasking::MASK . ') is not written back.';
+            $error = static::valueError($column, $name, $value);
+            if (isset($error)) {
+                $errors[] = $error;
                 continue;
-            }
-            if (in_array($column->column_type, [ColumnType::SELECT, ColumnType::SELECT_VALTEXT], true)) {
-                $choices = array_map('strval', array_keys((array)$column->createSelectOptions()));
-                foreach ((array)$value as $one) {
-                    if ($one !== null && $one !== '' && !in_array(strval($one), $choices, true)) {
-                        $errors[] = "values.$name: \"" . mb_substr(strval(is_scalar($one) ? $one : json_encode($one)), 0, 50) . '" is not one of its choices (' . implode(', ', $choices) . ').';
-                        continue 2;
-                    }
-                }
             }
             $columns[$name] = $column;
             $planned[$name] = $value;
@@ -152,8 +151,10 @@ class AiAgentPlans
                 $errors[] = 'comment: a masked value (' . AiMasking::MASK . ') is not written back.';
             }
         }
-        if (count($planned) === 0 && $comment === '' && count($errors) === 0) {
-            $errors[] = 'Nothing to write: give values or a comment.';
+        // the rows added under the row of the work (stage 3)
+        $children = static::checkChildren($table, $record, $proposal['children'] ?? null, $rules['children'], $errors);
+        if (count($planned) === 0 && $comment === '' && count($children) === 0 && count($errors) === 0) {
+            $errors[] = 'Nothing to write: give values, a comment or rows to add.';
         }
 
         // as the API checks a row (only the errors of the columns written)
@@ -193,7 +194,135 @@ class AiAgentPlans
         foreach ($planned as $name => $value) {
             $plan['values'][] = ['column' => $name, 'label' => strval($columns[$name]->column_view_name), 'before' => $current[$name] ?? null, 'after' => $value];
         }
+        // only when there are (a plan without them stays as before)
+        if (count($children) > 0) {
+            $plan['children'] = $children;
+        }
         return $plan;
+    }
+
+    /**
+     * Check the rows a plan adds under the row of the work: the tables, the columns and the values
+     * of each row (as the API checks a row). The errors are added to $errors.
+     *
+     * @param mixed $children a list of {table, values}; the table may be left out when the run adds rows to one table only
+     * @param array<string, array<int, string>> $allowed the child tables the run adds rows to, with their columns
+     * @param array<int, string> $errors
+     * @return array<int, array{table: string, label: string, values: array<int, array{column: string, label: string, value: mixed}>}>
+     * @throws AiPlanException when the AI worker may not add rows to a table
+     */
+    protected static function checkChildren(CustomTable $table, CustomValue $record, $children, array $allowed, array &$errors): array
+    {
+        if ($children === null || $children === []) {
+            return [];
+        }
+        if (!is_array($children) || !array_is_list($children)) {
+            $errors[] = 'children: a list of {table, values}.';
+            return [];
+        }
+        if (count($allowed) === 0) {
+            $errors[] = 'children: this work does not add rows.';
+            return [];
+        }
+        if (count($children) > AiAgentChildren::MAX_ROWS) {
+            $errors[] = 'children: at most ' . AiAgentChildren::MAX_ROWS . ' rows.';
+            return [];
+        }
+        $tables = implode(', ', array_keys($allowed));
+        $out = [];
+        foreach ($children as $i => $child) {
+            if (!is_array($child)) {
+                $errors[] = "children[$i]: an object of table and values.";
+                continue;
+            }
+            $childName = $child['table'] ?? null;
+            if ($childName === null || $childName === '') {
+                if (count($allowed) !== 1) {
+                    $errors[] = "children[$i].table: one of $tables.";
+                    continue;
+                }
+                $childName = strval(array_key_first($allowed));
+            }
+            $childName = is_scalar($childName) ? strval($childName) : '';
+            $childTable = AiAgentChildren::childTable($table, $childName);
+            if (!array_key_exists($childName, $allowed) || !isset($childTable)) {
+                $errors[] = "children[$i].table: not one of the tables this work adds rows to ($tables).";
+                continue;
+            }
+            if ($childTable->enableCreate() !== true) {
+                throw new AiPlanException(["children[$i]: the AI agent may not add rows to the table \"$childName\"."], 'no_permission');
+            }
+            $values = static::valuesOf($child['values'] ?? null);
+            if (!isset($values) || count($values) === 0) {
+                $errors[] = "children[$i].values: a list of {column, value}, or an object of column => value.";
+                continue;
+            }
+            $planned = [];
+            $bad = false;
+            foreach ($values as $name => $value) {
+                $column = CustomColumn::getEloquent($name, $childTable);
+                $error = static::columnError($column, $name, $allowed[$childName]);
+                if (!isset($error)) {
+                    /** @var CustomColumn $column */
+                    $error = static::valueError($column, $name, $value);
+                }
+                if (isset($error)) {
+                    $errors[] = "children[$i].$error";
+                    $bad = true;
+                    continue;
+                }
+                /** @var CustomColumn $column */
+                $planned[$name] = ['column' => strval($name), 'label' => strval($column->column_view_name), 'value' => $value];
+            }
+            if ($bad) {
+                continue;
+            }
+            // as the API checks a new row under its parent
+            $validator = $childTable->validateValue([
+                'value' => $childTable->setDefaultValue(array_map(fn ($one) => $one['value'], $planned)),
+                'parent_id' => intval($record->id),
+                'parent_type' => strval($table->table_name),
+            ], null, [
+                'systemColumn' => true,
+                'column_name_prefix' => 'value.',
+                'appendKeyName' => false,
+                'asApi' => true,
+                'calledType' => ValidateCalledType::API,
+                'batch' => true,
+            ]);
+            if ($validator->fails()) {
+                foreach ((array)$validator->getMessages() as $key => $messages) {
+                    $errors[] = "children[$i]." . preg_replace('/^value\./', 'values.', strval($key)) . ': ' . strval(is_array($messages) ? ($messages[0] ?? '') : $messages);
+                }
+                continue;
+            }
+            $out[] = ['table' => $childName, 'label' => strval($childTable->table_view_name), 'values' => array_values($planned)];
+        }
+        return $out;
+    }
+
+    /**
+     * The columns of a table an AI may write, as the AI is given them: name, label, type, whether
+     * required, the choices (of the names given: those it may not write are left out).
+     *
+     * @param array<int, string> $names
+     * @return array<int, array<string, mixed>>
+     */
+    public static function columnsForAi(CustomTable $table, array $names): array
+    {
+        $columns = [];
+        foreach ($names as $columnName) {
+            $column = CustomColumn::getEloquent($columnName, $table);
+            if (!isset($column) || AiDataFilter::columnExcluded($column) || EncryptedColumns::isEncrypted($column) || !in_array($column->column_type, static::WRITABLE_TYPES, true)) {
+                continue;
+            }
+            $row = ['column' => $columnName, 'label' => $column->column_view_name, 'type' => $column->column_type, 'required' => boolval($column->getOption('required'))];
+            if (in_array($column->column_type, [ColumnType::SELECT, ColumnType::SELECT_VALTEXT], true)) {
+                $row['choices'] = array_map('strval', array_keys((array)$column->createSelectOptions()));
+            }
+            $columns[] = $row;
+        }
+        return $columns;
     }
 
     /**
@@ -226,7 +355,7 @@ class AiAgentPlans
      * is done; nothing is written when the check fails (AiPlanException).
      *
      * @param array<string, mixed> $usage what the AI used (the server), kept on the run
-     * @return array{written: array<int, string>, comment_id: int|null}
+     * @return array{written: array<int, string>, comment_id: int|null, added: array<int, array{table: string, id: int}>}
      * @throws AiPlanException
      */
     public static function write(AiAgentRun $run, LoginUser $agent, array $usage = []): array
@@ -247,9 +376,23 @@ class AiAgentPlans
                     $values[strval($value['column'])] = $value['after'] ?? null;
                 }
             }
+            $children = [];
+            foreach ((array)($plan['children'] ?? []) as $child) {
+                if (!is_array($child) || !isset($child['table'])) {
+                    continue;
+                }
+                $childValues = [];
+                foreach ((array)($child['values'] ?? []) as $value) {
+                    if (is_array($value) && isset($value['column'])) {
+                        $childValues[strval($value['column'])] = $value['value'] ?? null;
+                    }
+                }
+                $children[] = ['table' => strval($child['table']), 'values' => $childValues];
+            }
             // the plan kept, checked again on the row now
             $checked = static::check($run, $record, [
                 'values' => $values,
+                'children' => $children,
                 'comment' => $plan['comment'] ?? null,
                 'summary' => $plan['summary'] ?? null,
                 'notes' => $plan['notes'] ?? [],
@@ -263,8 +406,9 @@ class AiAgentPlans
                 $before[$name] = $current[$name] ?? null;
             }
             $commentId = null;
-            static::asAi(function () use ($record, $values, $checked, &$commentId) {
-                \DB::transaction(function () use ($record, $values, $checked, &$commentId) {
+            $added = [];
+            static::asAi(function () use ($record, $values, $checked, &$commentId, &$added) {
+                \DB::transaction(function () use ($record, $values, $checked, &$commentId, &$added) {
                     if (count($values) > 0) {
                         $record->setValue($values);
                         $record->saveOrFail();
@@ -273,8 +417,14 @@ class AiAgentPlans
                         $comment = $record->addComment($checked['comment']);
                         $commentId = intval($comment->id);
                     }
+                    // the rows under it, as drafts
+                    $added = AiAgentChildren::add($record, (array)($checked['children'] ?? []));
                 });
             });
+            // the rows added are kept in the plan (to show and to undo them)
+            foreach ($added as $i => $id) {
+                $checked['children'][$i]['id'] = $id;
+            }
 
             $fresh = AiAgentRun::query()->find($run->id) ?? $run;
             $fresh->before_values = strval(json_encode($before, JSON_UNESCAPED_UNICODE));
@@ -285,9 +435,9 @@ class AiAgentPlans
                 $checked['references']
             ));
             $fresh->markDone($checked, $references, $usage);
-            static::log($fresh, $agent, array_keys($values), $commentId);
+            static::log($fresh, $agent, array_keys($values), $commentId, $checked['children'] ?? []);
             $written = [$record, $fresh];
-            return ['written' => array_map('strval', array_keys($values)), 'comment_id' => $commentId];
+            return ['written' => array_map('strval', array_keys($values)), 'comment_id' => $commentId, 'added' => static::addedOf($checked)];
         });
         if (isset($written)) {
             static::tellWritten($written[0], $written[1], $result['written'], $result['comment_id']);
@@ -322,9 +472,11 @@ class AiAgentPlans
 
     /**
      * Undo the writing of a run: each column back to its value before, when it still has the value
-     * the AI wrote (a column a person changed since is left, and said so). As the person.
+     * the AI wrote (a column a person changed since is left, and said so); the rows it added
+     * deleted, when they are still drafts (a row a person saved since is kept, and said so). As the
+     * person.
      *
-     * @return array{restored: array<int, string>, skipped: array<int, string>}
+     * @return array{restored: array<int, string>, skipped: array<int, string>, deleted: array<int, string>, kept: array<int, string>}
      * @throws AiPlanException
      */
     public static function undo(AiAgentRun $run, LoginUser $by): array
@@ -366,12 +518,36 @@ class AiAgentPlans
                 $record->saveOrFail();
             }
             $plan = $run->planArray();
-            $plan['undo'] = ['by' => intval($by->base_user_id), 'at' => Carbon::now()->format('Y-m-d H:i:s'), 'restored' => array_keys($restore), 'skipped' => $skipped];
+            // the rows it added (stage 3)
+            $rows = AiAgentChildren::undo((array)($plan['children'] ?? []));
+            $plan['undo'] = ['by' => intval($by->base_user_id), 'at' => Carbon::now()->format('Y-m-d H:i:s'), 'restored' => array_keys($restore), 'skipped' => $skipped]
+                + (count($rows['deleted']) + count($rows['kept']) > 0 ? ['deleted' => $rows['deleted'], 'kept' => $rows['kept']] : []);
             $run->plan = strval(json_encode($plan, JSON_UNESCAPED_UNICODE));
             $run->undone_at = Carbon::now();
             $run->save();
-            return ['restored' => array_map('strval', array_keys($restore)), 'skipped' => $skipped];
+            return ['restored' => array_map('strval', array_keys($restore)), 'skipped' => $skipped, 'deleted' => $rows['deleted'], 'kept' => $rows['kept']];
         });
+    }
+
+    /**
+     * What is wrong with a value of a column (a masked value, not one of the choices), or null.
+     *
+     * @param mixed $value
+     */
+    protected static function valueError(CustomColumn $column, string $name, $value): ?string
+    {
+        if (static::hasMask($value)) {
+            return "values.$name: a masked value (" . AiMasking::MASK . ') is not written back.';
+        }
+        if (in_array($column->column_type, [ColumnType::SELECT, ColumnType::SELECT_VALTEXT], true)) {
+            $choices = array_map('strval', array_keys((array)$column->createSelectOptions()));
+            foreach ((array)$value as $one) {
+                if ($one !== null && $one !== '' && !in_array(strval($one), $choices, true)) {
+                    return "values.$name: \"" . mb_substr(strval(is_scalar($one) ? $one : json_encode($one)), 0, 50) . '" is not one of its choices (' . implode(', ', $choices) . ').';
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -443,6 +619,23 @@ class AiAgentPlans
     }
 
     /**
+     * The rows a plan written added: their tables and ids.
+     *
+     * @param array<string, mixed> $plan
+     * @return array<int, array{table: string, id: int}>
+     */
+    public static function addedOf(array $plan): array
+    {
+        $out = [];
+        foreach ((array)($plan['children'] ?? []) as $child) {
+            if (is_array($child) && isset($child['table'], $child['id'])) {
+                $out[] = ['table' => strval($child['table']), 'id' => intval($child['id'])];
+            }
+        }
+        return $out;
+    }
+
+    /**
      * @param mixed $value
      */
     protected static function hasMask($value): bool
@@ -500,8 +693,9 @@ class AiAgentPlans
      * The line of the operation log: the user of the AI wrote, for whom (never the values).
      *
      * @param array<int, string> $columns
+     * @param array<int, mixed> $children the rows added (only their tables and ids are logged)
      */
-    protected static function log(AiAgentRun $run, LoginUser $agent, array $columns, ?int $commentId): void
+    protected static function log(AiAgentRun $run, LoginUser $agent, array $columns, ?int $commentId, array $children = []): void
     {
         try {
             $row = [
@@ -515,6 +709,7 @@ class AiAgentPlans
                     'id' => $run->record_id,
                     'columns' => $columns,
                     'comment' => $commentId,
+                    'added' => static::addedOf(['children' => $children]),
                     'requested_user_id' => $run->requested_user_id,
                     // the person whose AI did the work (MCP)
                     'acted_by' => $run->claimed_by,

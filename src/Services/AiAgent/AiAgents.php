@@ -53,7 +53,8 @@ class AiAgents
      * @param int $agentUserId the user of the AI agent (AiAgentUsers; its base user id)
      * @param LoginUser|int|null $requestedBy who asks (a login or a base user id); null: nobody (a mail made the row)
      * @param array<string, mixed> $options source (plugin by default), source_name, instruction, ai_agent_id, workflow_action_id, workflow_value_id, mode (mcp or server; by default that of the AI worker, else server),
-     *   columns (the names of the columns the AI may write; none by default), comment (whether the AI may write one comment; no by default)
+     *   columns (the names of the columns the AI may write; none by default), comment (whether the AI may write one comment; no by default),
+     *   children (the child tables the AI may add rows to under the row, as drafts: table name => the names of the columns; those of the AI worker by default)
      * @throws AiAgentException
      */
     public static function request(CustomValue $record, int $agentUserId, $requestedBy = null, array $options = []): AiAgentRun
@@ -95,7 +96,11 @@ class AiAgents
         if (!in_array($mode, AiAgentRun::MODES, true)) {
             $mode = AiAgentRun::MODE_SERVER;
         }
-        $rules = isset($setting) ? $setting->rulesFor($tableName) : ['columns' => [], 'comment' => false];
+        $rules = isset($setting) ? $setting->rulesFor($tableName) : ['columns' => [], 'comment' => false, 'children' => []];
+        // the child tables it may add rows to (table name => columns): only the children of the table
+        if (array_key_exists('children', $options)) {
+            $rules['children'] = array_filter((array)$options['children'], fn ($columns, $childName) => is_string($childName) && AiAgentChildren::isChildTable($tableName, $childName), ARRAY_FILTER_USE_BOTH);
+        }
         if (array_key_exists('columns', $options)) {
             $rules['columns'] = (array)$options['columns'];
         }

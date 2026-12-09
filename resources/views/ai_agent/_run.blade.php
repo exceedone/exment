@@ -31,6 +31,21 @@
             </tbody>
         </table>
     @endif
+    @if (!empty($run['children']))
+        <div><strong>{{ exmtrans('ai_agent.run.children') }}</strong>
+            <ul style="margin-bottom:4px">
+                @foreach ($run['children'] as $child)
+                    <li>
+                        @if (isset($child['url']))<a href="{{ $child['url'] }}">{{ $child['table'] }}@if ($child['label'] !== '') : {{ $child['label'] }}@endif</a>@else<span style="opacity:.7">{{ $child['table'] }}</span>@endif
+                        @if ($child['draft']) <span class="label label-warning" title="{{ exmtrans('ai_agent.run.draft_help') }}">{{ exmtrans('ai_agent.run.draft') }}</span> @endif
+                        @foreach ($child['values'] as $value)
+                            <div style="white-space:pre-wrap;font-size:.95em"><span style="opacity:.75">{{ $value['label'] }}:</span> {{ $value['value'] }}</div>
+                        @endforeach
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
     @if (isset($run['summary']) && $run['summary'] !== '')
         <div><strong>{{ exmtrans('ai_agent.run.summary') }}</strong><div style="white-space:pre-wrap">{{ $run['summary'] }}</div></div>
     @endif
@@ -54,11 +69,14 @@
     @if (count($run['undo_skipped']) > 0)
         <div class="text-warning">{{ exmtrans('ai_agent.run.undo_skipped', ['columns' => implode(', ', $run['undo_skipped'])]) }}</div>
     @endif
+    @if (!empty($run['undo_kept']))
+        <div class="text-warning">{{ exmtrans('ai_agent.run.undo_kept', ['rows' => implode(', ', $run['undo_kept'])]) }}</div>
+    @endif
 
     @if (!empty($actions) && isset($run['url']) && ($run['can_undo'] || $run['can_cancel']))
         <div style="margin-top:6px">
             @if ($run['can_undo'])
-                <form method="POST" action="{{ $run['url'] }}/ai_runs/{{ $run['id'] }}/undo" style="display:inline" onsubmit="return confirm(@json(exmtrans('ai_agent.run.undo_confirm')))">
+                <form method="POST" action="{{ $run['url'] }}/ai_runs/{{ $run['id'] }}/undo" style="display:inline" onsubmit="return confirm(@json(exmtrans(empty($run['children']) ? 'ai_agent.run.undo_confirm' : 'ai_agent.run.undo_confirm_children')))">
                     {{ csrf_field() }}
                     <button type="submit" class="btn btn-xs btn-default"><i class="fa fa-undo" aria-hidden="true"></i> {{ exmtrans('ai_agent.run.undo') }}</button>
                 </form>

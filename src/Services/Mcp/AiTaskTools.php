@@ -3,22 +3,20 @@
 namespace Exceedone\Exment\Services\Mcp;
 
 use Exceedone\Exment\Enums\ApiScope;
-use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Model\AiAgent;
 use Exceedone\Exment\Model\AiAgentRun;
-use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiMasking;
+use Exceedone\Exment\Services\AiAgent\AiAgentChildren;
 use Exceedone\Exment\Services\AiAgent\AiAgentPlans;
 use Exceedone\Exment\Services\AiAgent\AiAgentRunner;
 use Exceedone\Exment\Services\AiAgent\AiAgents;
 use Exceedone\Exment\Services\AiAgent\AiAgentUsers;
 use Exceedone\Exment\Services\AiAgent\AiPlanException;
-use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Features;
 
 /**
@@ -31,7 +29,8 @@ use Exceedone\Exment\Services\Features;
  * - search_data / get_data with "task": the tables of the AI worker only, what both the person and
  *   the AI worker may read; the rows read are kept on the work
  * - plan_ai_task: the plan checked (AiAgentPlans) and kept with the confirmation of the person;
- *   nothing written
+ *   nothing written. A plan may add rows to the child tables of the row of the work the AI worker
+ *   may write (stage 3): the parent is the row of the work, saved as drafts
  * - submit_ai_task: after the person said yes, the plan kept is written as the AI worker
  *
  * What the AI reads is masked (AiDataFilter); what was masked is counted on the work. The AI never
@@ -76,17 +75,21 @@ class AiTaskTools
             ],
             [
                 'name' => 'get_ai_task',
-                'description' => 'Take one work for ' . AiAgentRun::CLAIM_MINUTES . ' minutes: the instruction (what to do), the row, the columns you may write (with their choices), whether a comment, the tables you may read (search_data / get_data with "task"). Some values are masked (' . AiMasking::MASK . '): never write them back.' . $untrusted . $who,
+                'description' => 'Take one work for ' . AiAgentRun::CLAIM_MINUTES . ' minutes: the instruction (what to do), the row, the columns you may write (with their choices), whether a comment, the child tables you may add rows to under the row (with their rows there are), the tables you may read (search_data / get_data with "task"). Some values are masked (' . AiMasking::MASK . '): never write them back.' . $untrusted . $who,
                 'inputSchema' => ['type' => 'object', 'properties' => ['task' => $task], 'required' => ['task']],
                 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
             ],
             [
                 'name' => 'plan_ai_task',
-                'description' => 'Check a plan of the work: the values of the columns you may write, at most one comment, the rows you referred to (rows you read in this work). Nothing is written. Show the plan to the person and ask before submit_ai_task; a new plan replaces the one before.' . $who,
+                'description' => 'Check a plan of the work: the values of the columns you may write, at most one comment, the rows to add under the row of the work (children: at most ' . AiAgentChildren::MAX_ROWS . ', in the child tables get_ai_task gives; saved as drafts a person checks), the rows you referred to (rows you read in this work). Nothing is written. Show the plan to the person and ask before submit_ai_task; a new plan replaces the one before.' . $who,
                 'inputSchema' => ['type' => 'object', 'properties' => [
                     'task' => $task,
                     'values' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['column' => ['type' => 'string'], 'value' => ['description' => 'A text, a number, a date (YYYY-MM-DD) or one of the choices.']], 'required' => ['column', 'value']]],
                     'comment' => ['type' => 'string', 'description' => 'One comment for the people (when the work may write one).'],
+                    'children' => ['type' => 'array', 'description' => 'Rows to add under the row of the work (when get_ai_task gives child tables). The table may be left out when there is one.', 'items' => ['type' => 'object', 'properties' => [
+                        'table' => ['type' => 'string'],
+                        'values' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['column' => ['type' => 'string'], 'value' => ['description' => 'A text, a number, a date (YYYY-MM-DD) or one of the choices.']], 'required' => ['column', 'value']]],
+                    ], 'required' => ['values']]],
                     'summary' => ['type' => 'string'],
                     'notes' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'What a person should check.'],
                     'references' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['table' => ['type' => 'string'], 'id' => ['type' => 'integer']], 'required' => ['table', 'id']]],
@@ -202,17 +205,14 @@ class AiTaskTools
         $run->claim(intval($this->user->base_user_id), McpClients::of($this->user));
         $table = $record->custom_table;
         $rules = $run->writeRules();
-        $columns = [];
-        foreach ($rules['columns'] as $columnName) {
-            $column = CustomColumn::getEloquent($columnName, $table);
-            if (!isset($column) || AiDataFilter::columnExcluded($column) || EncryptedColumns::isEncrypted($column) || !in_array($column->column_type, AiAgentPlans::WRITABLE_TYPES, true)) {
-                continue;
+        $columns = AiAgentPlans::columnsForAi($table, $rules['columns']);
+        // the child tables it adds rows to, with the rows there are (what both read)
+        $children = AiAgentChildren::forAi($run, $record, fn (CustomValue $row) => $this->agentReads($run, $row));
+        $read = [];
+        foreach ($children as $child) {
+            foreach ($child['rows'] as $row) {
+                $read[] = ['table_name' => strval($child['table']), 'id' => intval($row['id'])];
             }
-            $row = ['column' => $columnName, 'label' => $column->column_view_name, 'type' => $column->column_type, 'required' => boolval($column->getOption('required'))];
-            if (in_array($column->column_type, [ColumnType::SELECT, ColumnType::SELECT_VALTEXT], true)) {
-                $row['choices'] = array_map('strval', array_keys((array)$column->createSelectOptions()));
-            }
-            $columns[] = $row;
         }
         $tables = [];
         foreach ((array)$agent->read_tables as $name) {
@@ -235,6 +235,10 @@ class AiTaskTools
             'comment' => $rules['comment'] ? 'You may write one comment (at most ' . AiAgentPlans::COMMENT_LENGTH . ' characters).' : 'No comment.',
             'tables_you_may_read' => $tables,
         ];
+        if (count($children) > 0) {
+            $data['child_tables_you_may_add_to'] = $children;
+            $run->addRead($read);
+        }
         $this->count($run);
         return ['instruction' => strval($run->instruction), 'data' => $data];
     }
@@ -261,6 +265,7 @@ class AiTaskTools
                 }
                 return AiAgentPlans::check($run, $record, [
                     'values' => $args['values'] ?? [],
+                    'children' => $args['children'] ?? null,
                     'comment' => $args['comment'] ?? null,
                     'summary' => $args['summary'] ?? null,
                     'notes' => $args['notes'] ?? [],
@@ -301,6 +306,8 @@ class AiTaskTools
         return [
             'written' => $written['written'],
             'comment' => isset($written['comment_id']),
+            // the rows added under the row, as drafts
+            'added' => $written['added'],
             'url' => admin_urls('data', strval($run->table_name), intval($run->record_id)),
             'next' => 'The people check it, correct it and move the work on (the AI never runs the actions of a workflow).',
         ];
