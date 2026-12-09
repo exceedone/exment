@@ -25,6 +25,8 @@ use Exceedone\Exment\Exceptions\SsoLoginErrorException;
 use Exceedone\Exment\Services\Installer\InitializeFormTrait;
 use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\Auth2factor\Auth2factorService;
+use Exceedone\Exment\Services\Auth2factor\Auth2factorSettings;
+use Exceedone\Exment\Services\Auth2factor\RememberedDevices;
 use Exceedone\Exment\Services\Login\LoginService;
 use Exceedone\Exment\Services\Login as LoginServiceBase;
 use ExmentAdminCore\Admin\Layout\Content;
@@ -34,6 +36,11 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class LoginSettingController extends AdminControllerBase
 {
+    /** The most minutes a code by mail may be good (a day). */
+    public const MAX_2FACTOR_VALID_PERIOD = 1440;
+    /** The most days of the grace period and of a remembered browser. */
+    public const MAX_2FACTOR_DAYS = 365;
+
     use HasResourceActions;
     use InitializeFormTrait;
 
@@ -55,7 +62,7 @@ class LoginSettingController extends AdminControllerBase
         $content->row($this->globalSettingBox($request));
 
         // 2factor box
-        if (boolval(config('exment.login_use_2factor', false))) {
+        if (Auth2factorSettings::configurable()) {
             $form = $this->get2factorSettingForm();
             $content->row(new Box(exmtrans("2factor.2factor"), $form->render()));
         }
@@ -689,34 +696,72 @@ class LoginSettingController extends AdminControllerBase
      */
     protected function get2factorSettingForm(): WidgetForm
     {
-        $form = new WidgetForm(System::get_system_values(['2factor']));
+        $values = System::get_system_values(['2factor']);
+        $required = Auth2factorSettings::required();
+        if ($required) {
+            $values['login_use_2factor'] = true;
+        }
+        $form = new WidgetForm($values);
         $form->action(route('exment.post2factor'));
         $form->disableReset();
 
         $form->descriptionHtml(exmtrans("2factor.message.description", getManualUrl('login_2factor_setting')));
 
-        $form->switchbool('login_use_2factor', exmtrans("2factor.login_use_2factor"))
-            ->help(exmtrans("2factor.help.login_use_2factor"))
-            ->attribute(['data-filtertrigger' =>true]);
+        // required by the server (.env): shown as on, and not changed here
+        $filter = $required ? [] : ['data-filter' => json_encode(['key' => 'login_use_2factor', 'value' => '1'])];
+        if ($required) {
+            $form->display('login_use_2factor_fixed', exmtrans("2factor.login_use_2factor"))
+                ->default(exmtrans('2factor.required_fixed'))
+                ->help(exmtrans('2factor.help.required_fixed'));
+        } else {
+            $form->switchbool('login_use_2factor', exmtrans("2factor.login_use_2factor"))
+                ->help(exmtrans("2factor.help.login_use_2factor"))
+                ->attribute(['data-filtertrigger' =>true]);
+        }
 
         $form->select('login_2factor_provider', exmtrans("2factor.login_2factor_provider"))
             ->options(Login2FactorProviderType::transKeyArray('2factor.2factor_provider_options'))
             ->disableClear()
             ->default(Login2FactorProviderType::EMAIL)
             ->help(exmtrans("2factor.help.login_2factor_provider"))
-            ->attribute(['data-filter' => json_encode(['key' => 'login_use_2factor', 'value' => '1'])]);
+            ->attribute($filter);
+
+        // the minutes of the codes by mail: empty = .env (EXMENT_LOGIN_2FACTOR_VALID_PERIOD)
+        $form->number('login_2factor_valid_period', exmtrans("2factor.login_2factor_valid_period"))
+            ->min(1)
+            ->max(static::MAX_2FACTOR_VALID_PERIOD)
+            ->rules('nullable|integer|min:1|max:' . static::MAX_2FACTOR_VALID_PERIOD)
+            ->help(exmtrans("2factor.help.login_2factor_valid_period", ['env' => intval(config('exment.login_2factor_valid_period', 10))]))
+            ->attribute(array_merge($filter, ['placeholder' => strval(intval(config('exment.login_2factor_valid_period', 10)))]));
+
+        // the days to put off the registration: empty = .env (EXMENT_LOGIN_2FACTOR_GRACE_DAYS), 0 = none
+        $form->number('login_2factor_grace_days', exmtrans("2factor.login_2factor_grace_days"))
+            ->min(0)
+            ->max(static::MAX_2FACTOR_DAYS)
+            ->rules('nullable|integer|min:0|max:' . static::MAX_2FACTOR_DAYS)
+            ->help(exmtrans("2factor.help.login_2factor_grace_days"))
+            ->attribute(array_merge($filter, ['placeholder' => strval(intval(config('exment.login_2factor_grace_days', 0)))]));
+
+        // the days a browser is remembered: 0 = not remembered
+        $form->number('login_2factor_remember_days', exmtrans("2factor.login_2factor_remember_days"))
+            ->default(0)
+            ->min(0)
+            ->max(static::MAX_2FACTOR_DAYS)
+            ->rules('nullable|integer|min:0|max:' . static::MAX_2FACTOR_DAYS)
+            ->help(exmtrans("2factor.help.login_2factor_remember_days"))
+            ->attribute($filter);
 
         $form->ajaxButton('login_2factor_verify_button', exmtrans("2factor.submit_verify_code"))
             ->help(exmtrans("2factor.help.submit_verify_code"))
             ->url(route('exment.2factor_verify'))
             ->button_class('btn-sm btn-info')
             ->button_label(exmtrans('2factor.submit_verify_code'))
-            ->attribute(['data-filter' => json_encode(['key' => 'login_use_2factor', 'value' => '1'])]);
+            ->attribute($filter);
 
         $form->text('login_2factor_verify_code', exmtrans("2factor.login_2factor_verify_code"))
             ->required()
             ->help(exmtrans("2factor.help.login_2factor_verify_code"))
-            ->attribute(['data-filter' => json_encode(['key' => 'login_use_2factor', 'value' => '1'])]);
+            ->attribute($filter);
 
         return $form;
     }
@@ -730,8 +775,13 @@ class LoginSettingController extends AdminControllerBase
     // @phpstan-ignore-next-line
     public function post2factor(Request $request)
     {
+        $required = Auth2factorSettings::required();
+        $wasOn = Auth2factorSettings::enabled();
+        $oldProvider = strval(System::login_2factor_provider());
+        $oldRememberDays = Auth2factorSettings::rememberDays();
+
         $login_2factor_verify_code = $request->get('login_2factor_verify_code');
-        if (boolval($request->get('login_use_2factor'))) {
+        if ($required || boolval($request->get('login_use_2factor'))) {
             // check verifyCode
             if (!Auth2factorService::verifyCode('system', $login_2factor_verify_code)) {
                 // error
@@ -753,10 +803,34 @@ class LoginSettingController extends AdminControllerBase
 
             // set system_key and value
             foreach ($inputs as $k => $input) {
+                // required by the server: the switch of the screen is not changed
+                if ($k === 'login_use_2factor' && $required) {
+                    continue;
+                }
+                // a number left empty: the value of .env (not 0)
+                if (in_array($k, ['login_2factor_valid_period', 'login_2factor_grace_days', 'login_2factor_remember_days'], true) && ($input === '' || is_null($input))) {
+                    $input = $k === 'login_2factor_remember_days' ? 0 : null;
+                }
                 System::{$k}($input);
+            }
+            System::clearCache();
+
+            // the start of the grace period: when it is turned on; none when it is off
+            $isOn = Auth2factorSettings::enabled();
+            if (!$wasOn && $isOn) {
+                System::login_2factor_started_at(Carbon::now());
+            } elseif ($wasOn && !$isOn) {
+                System::login_2factor_started_at(null);
+            }
+
+            // the remembered browsers forgotten: turned off or on, another provider, not remembered any more
+            $newRememberDays = intval(System::login_2factor_remember_days() ?? 0);
+            if ($wasOn !== $isOn || $oldProvider !== strval(System::login_2factor_provider()) || ($oldRememberDays > 0 && $newRememberDays <= 0)) {
+                RememberedDevices::forgetAll();
             }
 
             DB::commit();
+            System::clearCache();
 
             if (isset($login_2factor_verify_code)) {
                 Auth2factorService::deleteCode('system', $login_2factor_verify_code);

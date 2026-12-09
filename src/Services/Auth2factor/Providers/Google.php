@@ -5,7 +5,6 @@ namespace Exceedone\Exment\Services\Auth2factor\Providers;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Auth2factor\Auth2factorService;
 use Exceedone\Exment\Auth\ThrottlesLogins;
-use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Controllers\AuthTrait;
 use PragmaRX\Google2FA\Google2FA;
 use Carbon\Carbon;
@@ -194,8 +193,8 @@ class Google
             Auth2factorService::verifyCode('google', $request->get('code'), true);
         }
 
-        // set session for 2factor
-        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        // set session for 2factor; the browser remembered when the user asked for it
+        Auth2factorService::completeVerification($loginuser, \Exceedone\Exment\Enums\Login2FactorProviderType::GOOGLE, $request->boolean('remember_device'));
         admin_toastr(trans('admin.login_successful'));
 
         return redirect(admin_url(''));
