@@ -1,0 +1,105 @@
+<?php
+
+namespace Exceedone\Exment\Services\AiAgent;
+
+use Exceedone\Exment\Jobs\AiAgentRunJob;
+use Exceedone\Exment\Model\AiAgentRun;
+use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Services\Features;
+
+/**
+ * The entry of the AI agents (ISS03067): ask an AI agent to work on a row. A plugin calls it (as
+ * the support desk: a draft of the reply of a ticket); the step of a workflow will call it too.
+ *
+ *     $run = AiAgents::request($ticket, $agentUserId, \Exment::user(), [
+ *         'source' => AiAgentRun::SOURCE_PLUGIN,
+ *         'source_name' => 'exment_support_desk',
+ *         'instruction' => 'Write a draft of the reply ...',
+ *     ]);
+ *
+ * The run is kept (ai_agent_runs) and put in the queue (AiAgentRunJob); the job reads, asks the
+ * AI and keeps what happened (AiAgentRunner). Nothing is asked when the feature is off, when the
+ * user is not of an AI agent, or while another run works on the row. Past the monthly cost limit
+ * of the site the run is kept as failed and not queued: the work stays with a person.
+ */
+class AiAgents
+{
+    public const FEATURE = Features::AI_AGENT;
+
+    /** The longest instruction of a run (the description of the work). */
+    public const INSTRUCTION_LENGTH = 4000;
+
+    /** The reason of a run not queued: the monthly cost limit of the site is reached. */
+    public const MONTHLY_LIMIT = 'monthly_limit';
+
+    /**
+     * Whether the AI agents are used on the site.
+     */
+    public static function enabled(): bool
+    {
+        return Features::enabled(static::FEATURE);
+    }
+
+    /**
+     * Ask an AI agent to work on a row.
+     *
+     * @param CustomValue $record the row
+     * @param int $agentUserId the user of the AI agent (AiAgentUsers; its base user id)
+     * @param LoginUser|int|null $requestedBy who asks (a login or a base user id); null: nobody (a mail made the row)
+     * @param array<string, mixed> $options source (plugin by default), source_name, instruction, ai_agent_id, workflow_action_id, workflow_value_id
+     * @throws AiAgentException
+     */
+    public static function request(CustomValue $record, int $agentUserId, $requestedBy = null, array $options = []): AiAgentRun
+    {
+        if (!static::enabled()) {
+            throw new AiAgentException(AiAgentException::FEATURE_OFF, 'The AI agents are not used on this site.');
+        }
+        if (!isset($record->id) || !$record->exists) {
+            throw new AiAgentException(AiAgentException::NO_RECORD, 'The row is not saved.');
+        }
+        if (!AiAgentUsers::isUser($agentUserId)) {
+            throw new AiAgentException(AiAgentException::NOT_AGENT_USER, 'The user is not of an AI agent.');
+        }
+        $instruction = trim(strval($options['instruction'] ?? ''));
+        if (mb_strlen($instruction) > static::INSTRUCTION_LENGTH) {
+            throw new AiAgentException(AiAgentException::INSTRUCTION_TOO_LONG, 'The instruction is longer than ' . static::INSTRUCTION_LENGTH . ' characters.');
+        }
+        $tableName = strval($record->custom_table_name);
+        if (AiAgentRun::busy($tableName, intval($record->id))) {
+            throw new AiAgentException(AiAgentException::BUSY, 'An AI agent already works on the row.');
+        }
+
+        $requestedUserId = $requestedBy instanceof LoginUser ? intval($requestedBy->base_user_id) : (is_numeric($requestedBy) ? intval($requestedBy) : null);
+        $run = AiAgentRun::start([
+            'source' => strval($options['source'] ?? AiAgentRun::SOURCE_PLUGIN),
+            'source_name' => isset($options['source_name']) ? mb_substr(strval($options['source_name']), 0, 100) : null,
+            'ai_agent_id' => isset($options['ai_agent_id']) ? intval($options['ai_agent_id']) : null,
+            'workflow_action_id' => isset($options['workflow_action_id']) ? intval($options['workflow_action_id']) : null,
+            'workflow_value_id' => isset($options['workflow_value_id']) ? intval($options['workflow_value_id']) : null,
+            'table_name' => $tableName,
+            'record_id' => intval($record->id),
+            'requested_user_id' => $requestedUserId,
+            'agent_user_id' => $agentUserId,
+            'instruction' => $instruction === '' ? null : $instruction,
+        ]);
+
+        if (static::monthlyLimitReached()) {
+            $run->markFailed(static::MONTHLY_LIMIT, 'The monthly cost limit of the AI agents is reached.');
+            return $run;
+        }
+
+        // after the transaction of the caller (the row saved with it); without a worker, after the answer
+        AiAgentRunJob::start($run->id);
+        return $run;
+    }
+
+    /**
+     * Whether the cost of the runs of this month reached the limit of the site (0: no limit).
+     */
+    public static function monthlyLimitReached(): bool
+    {
+        $limit = floatval(config('exment.ai_agent.monthly_cost_limit', 0));
+        return $limit > 0 && AiAgentRun::costThisMonth() >= $limit;
+    }
+}
