@@ -1609,6 +1609,7 @@ return [
                 'workflow_action_executed' => 'Después de la acción del flujo de trabajo',
                 'notify_executing' => 'Antes de la notificación',
                 'notify_executed' => 'Después de la notificación',
+                'ai_agent_written' => 'BYO AI: después de que la IA escribió',
             ],
         ],
         'help' => [

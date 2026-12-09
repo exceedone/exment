@@ -235,7 +235,8 @@ class AiAgentPlans
         if (!isset($plan['values']) || !is_array($plan['values'])) {
             throw new AiPlanException(['No plan is kept for the work.']);
         }
-        return AiAgentRunner::actingAs($agent, function () use ($run, $agent, $plan, $usage) {
+        $written = null;
+        $result = AiAgentRunner::actingAs($agent, function () use ($run, $agent, $plan, $usage, &$written) {
             $record = AiAgentRunner::record($run);
             if (!isset($record)) {
                 throw new AiPlanException(['No such row, or the AI agent may not read it.'], 'no_permission');
@@ -285,8 +286,38 @@ class AiAgentPlans
             ));
             $fresh->markDone($checked, $references, $usage);
             static::log($fresh, $agent, array_keys($values), $commentId);
-            return ['written' => array_keys($values), 'comment_id' => $commentId];
+            $written = [$record, $fresh];
+            return ['written' => array_map('strval', array_keys($values)), 'comment_id' => $commentId];
         });
+        if (isset($written)) {
+            static::tellWritten($written[0], $written[1], $result['written'], $result['comment_id']);
+        }
+        return $result;
+    }
+
+    /**
+     * After the AI wrote: the event of Laravel (AiAgentWritten) and the event plugins of the table
+     * with the trigger "After the AI wrote". As the user of the request (the person whose AI did
+     * the work, or the queue); what they do fails alone (the writing is done).
+     *
+     * @param array<int, string> $columns
+     */
+    protected static function tellWritten(CustomValue $record, AiAgentRun $run, array $columns, ?int $commentId): void
+    {
+        try {
+            event(new \Exceedone\Exment\Events\AiAgentWritten($record, $run, $columns, $commentId));
+        } catch (\Throwable $e) {
+            \Log::warning('[AiAgentPlans] a listener of the writing of run ' . $run->id . ': ' . get_class($e) . ' ' . $e->getMessage());
+        }
+        try {
+            \Exceedone\Exment\Model\Plugin::pluginExecuteEvent(\Exceedone\Exment\Enums\PluginEventTrigger::AI_AGENT_WRITTEN, $record->custom_table, [
+                'custom_table' => $record->custom_table,
+                'custom_value' => $record,
+                'ai_agent_run' => $run,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('[AiAgentPlans] a plugin after the writing of run ' . $run->id . ': ' . get_class($e) . ' ' . $e->getMessage());
+        }
     }
 
     /**

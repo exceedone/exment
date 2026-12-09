@@ -16,4 +16,6 @@ class PluginEventTrigger extends EnumBase
     public const WORKFLOW_ACTION_EXECUTED = 'workflow_action_executed';
     public const NOTIFY_EXECUTING = 'notify_executing';
     public const NOTIFY_EXECUTED = 'notify_executed';
+    // an AI worker wrote its plan on a row (BYO AI)
+    public const AI_AGENT_WRITTEN = 'ai_agent_written';
 }

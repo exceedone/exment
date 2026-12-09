@@ -1651,6 +1651,7 @@ return [
                 'workflow_action_executed' => 'After Workflow Action',
                 'notify_executing' => 'Before notification',
                 'notify_executed' => 'After notification',
+                'ai_agent_written' => 'BYO AI: after the AI wrote',
             ]
         ],
 
