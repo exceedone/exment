@@ -42,6 +42,16 @@ use Illuminate\Support\Facades\Schema;
  * @property float|null $cost
  * @property string|null $request_ids
  * @property string|null $masked
+ * @property string|null $mode
+ * @property string|null $write_rules
+ * @property int|null $claimed_by
+ * @property \Carbon\Carbon|null $claimed_until
+ * @property string|null $confirmation
+ * @property string|null $client_name
+ * @property string|null $before_values
+ * @property int|null $comment_id
+ * @property \Carbon\Carbon|null $written_at
+ * @property \Carbon\Carbon|null $undone_at
  * @property int|null $duration_ms
  * @property string|null $prompt_text
  * @property string|null $answer_text
@@ -68,6 +78,11 @@ class AiAgentRun extends Model
     public const SOURCE_BUTTON = 'button';
     public const SOURCES = [self::SOURCE_WORKFLOW, self::SOURCE_PLUGIN, self::SOURCE_BUTTON];
 
+    /** How a run is done: the AI of a person takes it (MCP), or Exment calls the AI (server). */
+    public const MODE_MCP = 'mcp';
+    public const MODE_SERVER = 'server';
+    public const MODES = [self::MODE_MCP, self::MODE_SERVER];
+
     /** The longest error kept (no secret is ever in it). */
     public const ERROR_LENGTH = 1000;
 
@@ -92,6 +107,11 @@ class AiAgentRun extends Model
         'duration_ms' => 'integer',
         'started_at' => 'datetime',
         'finished_at' => 'datetime',
+        'claimed_by' => 'integer',
+        'claimed_until' => 'datetime',
+        'comment_id' => 'integer',
+        'written_at' => 'datetime',
+        'undone_at' => 'datetime',
     ];
 
     /** @var bool|null whether the table is there (asked once a process) */
@@ -114,8 +134,15 @@ class AiAgentRun extends Model
             throw new \InvalidArgumentException('The source of a run of an AI agent: ' . implode(', ', static::SOURCES));
         }
         $allowed = ['ai_agent_id', 'source_name', 'workflow_action_id', 'workflow_value_id', 'table_name', 'record_id',
-            'requested_user_id', 'agent_user_id', 'instruction'];
+            'requested_user_id', 'agent_user_id', 'instruction', 'mode'];
         $row = array_intersect_key($values, array_flip($allowed));
+        if (isset($row['mode']) && !in_array($row['mode'], static::MODES, true)) {
+            throw new \InvalidArgumentException('The mode of a run of an AI agent: ' . implode(', ', static::MODES));
+        }
+        // what it may write: the columns and whether a comment
+        if (array_key_exists('write_rules', $values) && is_array($values['write_rules'])) {
+            $row['write_rules'] = strval(json_encode(static::rulesOf($values['write_rules']), JSON_UNESCAPED_UNICODE));
+        }
         return static::query()->create(array_merge($row, ['source' => $source, 'status' => static::PENDING]));
     }
 
@@ -189,6 +216,43 @@ class AiAgentRun extends Model
     {
         $plan = json_decode(strval($this->plan), true);
         return is_array($plan) ? $plan : [];
+    }
+
+    /**
+     * What the run may write: the columns (names) and whether one comment.
+     *
+     * @return array{columns: array<int, string>, comment: bool}
+     */
+    public function writeRules(): array
+    {
+        $rules = json_decode(strval($this->write_rules), true);
+        return static::rulesOf(is_array($rules) ? $rules : []);
+    }
+
+    /**
+     * @param array<mixed> $rules
+     * @return array{columns: array<int, string>, comment: bool}
+     */
+    public static function rulesOf(array $rules): array
+    {
+        $columns = [];
+        foreach ((array)($rules['columns'] ?? []) as $column) {
+            if (is_string($column) && $column !== '') {
+                $columns[] = $column;
+            }
+        }
+        return ['columns' => array_values(array_unique($columns)), 'comment' => boolval($rules['comment'] ?? false)];
+    }
+
+    /**
+     * The values before the writing, by column (to undo it).
+     *
+     * @return array<string, mixed>
+     */
+    public function beforeValues(): array
+    {
+        $values = json_decode(strval($this->before_values), true);
+        return is_array($values) ? $values : [];
     }
 
     /**

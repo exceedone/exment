@@ -6303,6 +6303,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'api' => 'API',
             'mcp' => 'MCP',
             'system' => 'System',
+            'ai' => 'KI-Agent',
         ],
         'record_access' => [
             'header' => 'Wer gelesen und wer geändert hat',

@@ -6303,6 +6303,7 @@ IP 地址: :ip
             'api' => 'API',
             'mcp' => 'MCP',
             'system' => '系统',
+            'ai' => 'AI 代理',
         ],
         'record_access' => [
             'header' => '谁读取、谁变更',

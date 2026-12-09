@@ -6303,6 +6303,7 @@ IP 주소: :ip
             'api' => 'API',
             'mcp' => 'MCP',
             'system' => '시스템',
+            'ai' => 'AI 에이전트',
         ],
         'record_access' => [
             'header' => '읽은 사람과 변경한 사람',

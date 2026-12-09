@@ -6330,6 +6330,7 @@ IPアドレス: :ip
             'api' => 'API',
             'mcp' => 'MCP',
             'system' => 'システム',
+            'ai' => 'AI エージェント',
         ],
         'record_access' => [
             'header' => 'このデータを閲覧した人・変更した人',
