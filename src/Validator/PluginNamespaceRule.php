@@ -26,6 +26,13 @@ class PluginNamespaceRule implements Rule
     protected $errors = [];
 
     /**
+     * The PHP files that could not be read.
+     *
+     * @var string[]
+     */
+    protected $unreadable = [];
+
+    /**
      *
      * @var DiskServiceItem
      */
@@ -83,6 +90,12 @@ class PluginNamespaceRule implements Rule
 
             // read php file
             $phpFile = $disk->get($file);
+            if (!is_string($phpFile)) {
+                // not readable (a name the disk cannot reach, such as one with "\" in it):
+                // said as a message, not an error page
+                $this->unreadable[] = $basePath;
+                continue;
+            }
 
             if ($this->isEncodedPhpFile($phpFile)) {
                 continue;
@@ -93,7 +106,7 @@ class PluginNamespaceRule implements Rule
             }
         }
 
-        return count($this->errors) == 0;
+        return count($this->errors) == 0 && count($this->unreadable) == 0;
     }
 
     /**
@@ -103,6 +116,9 @@ class PluginNamespaceRule implements Rule
      */
     public function message()
     {
+        if (count($this->unreadable) > 0) {
+            return exmtrans('plugin.error.file_unreadable', ['files' => implode(exmtrans('common.separate_word'), $this->unreadable)]);
+        }
         $classes = implode(exmtrans('common.separate_word'), $this->errors);
         return exmtrans('plugin.error.class_wrongnamespace', ['classes' => $classes]);
     }
