@@ -74,6 +74,10 @@ class AiAgentController extends AdminControllerBase
         if (isset($stopped)) {
             $content->row('<div class="alert alert-danger">' . esc_html($stopped) . '</div>');
         }
+        // the button to stop or resume this AI worker
+        if ($agent instanceof AiAgent) {
+            $content->row('<div class="ai-agent-stop" style="margin-bottom:10px">' . static::stopButton($agent, false) . '</div>');
+        }
         return $content->row($this->form($id)->edit($id));
     }
 
@@ -170,7 +174,7 @@ class AiAgentController extends AdminControllerBase
         $grid->column('id', exmtrans('ai_guard.stop.column'))->display(function ($id) {
             $agent = AiAgent::query()->find(intval($id));
             return $agent instanceof AiAgent ? AiAgentController::stopButton($agent) : '';
-        });
+        })->escape(false);
         $grid->column('updated_at', trans('admin.updated_at'))->sortable();
         $grid->model()->orderBy('id');
         $grid->disableExport();
@@ -250,21 +254,22 @@ class AiAgentController extends AdminControllerBase
     }
 
     /**
-     * The button to stop an AI worker, or the words of its stop and the button to resume it.
+     * The button to stop an AI worker, or the words of its stop and the button to resume it (built
+     * of escaped values: shown as HTML in the list and on the edit page).
      */
-    public static function stopButton(AiAgent $agent): string
+    public static function stopButton(AiAgent $agent, bool $withText = true): string
     {
         $stopped = AiGuard::describe($agent->stopInfo());
         $id = intval($agent->id);
         if (isset($stopped)) {
-            return '<span class="text-danger">' . esc_html($stopped) . '</span> '
+            return ($withText ? '<span class="text-danger">' . esc_html($stopped) . '</span> ' : '')
                 . '<form method="POST" action="' . esc_html(admin_urls('ai_agents', $id, 'resume')) . '" style="display:inline" onsubmit="return confirm(' . esc_html(strval(json_encode(strval(exmtrans('ai_guard.stop.resume_agent_confirm'))))) . ')">'
                 . csrf_field()
-                . '<button type="submit" class="btn btn-xs btn-default"><i class="fa fa-play" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_guard.stop.resume')) . '</button></form>';
+                . '<button type="submit" class="btn ' . ($withText ? 'btn-xs' : 'btn-sm') . ' btn-default"><i class="fa fa-play" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_guard.stop.resume')) . '</button></form>';
         }
         return '<form method="POST" action="' . esc_html(admin_urls('ai_agents', $id, 'stop')) . '" style="display:inline" onsubmit="return confirm(' . esc_html(strval(json_encode(strval(exmtrans('ai_guard.stop.stop_agent_confirm'))))) . ')">'
             . csrf_field()
-            . '<button type="submit" class="btn btn-xs btn-danger"><i class="fa fa-stop" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_guard.stop.stop_agent')) . '</button></form>';
+            . '<button type="submit" class="btn ' . ($withText ? 'btn-xs' : 'btn-sm') . ' btn-danger"><i class="fa fa-stop" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_guard.stop.stop_agent')) . '</button></form>';
     }
 
     /**
