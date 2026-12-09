@@ -234,7 +234,7 @@ class AiAgentRunner
         System::clearRequestSession();
         foreach ($names as $name) {
             $guard = \Auth::guard($name);
-            $before[$name] = method_exists($guard, 'hasUser') && $guard->hasUser() ? $guard->user() : null;
+            $before[$name] = $guard->hasUser() ? $guard->user() : null;
             $guard->setUser($login);
         }
         try {
