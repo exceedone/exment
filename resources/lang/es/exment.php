@@ -1638,6 +1638,7 @@ return [
             'class_requirement' => 'No se han instalado las bibliotecas necesarias. Instale las siguientes bibliotecas con composer. :composer',
             'class_wrongnamespace' => 'Es posible que los namespaces de las siguientes clases sean incorrectos. Revise la declaración de namespace. :classes',
             'file_unreadable' => 'No se pudieron leer los siguientes archivos del plugin. Vuelva a crear el zip (por ejemplo con 7-Zip o con "Enviar a > Carpeta comprimida" del Explorador) y súbalo de nuevo. :files',
+            'file_broken' => 'Los siguientes archivos PHP del plugin están dañados o no son archivos PHP. Revise su contenido, vuelva a crear el zip y súbalo de nuevo. :files',
             'crud_autherror_setting' => 'Error de configuración',
             'crud_autherror_auth' => 'Error de autenticación',
             'crud_autherror_setting_auth' => 'Error de configuración de autenticación',

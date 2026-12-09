@@ -29,6 +29,20 @@ class CoreFixes3Test extends UnitTestBase
         $this->assertFalse($method->invoke($rule, ''));
     }
 
+    public function testABrokenPluginFileIsFound(): void
+    {
+        $rule = (new \ReflectionClass(PluginNamespaceRule::class))->newInstanceWithoutConstructor();
+        $method = new \ReflectionMethod(PluginNamespaceRule::class, 'isBrokenPhpFile');
+
+        $this->assertFalse($method->invoke($rule, "<?php\nnamespace App\Plugins\Sample;\nclass Plugin {}\n"));
+        $this->assertFalse($method->invoke($rule, "\xEF\xBB\xBF<?php\nnamespace App\Plugins\Sample;\n"));
+        $this->assertFalse($method->invoke($rule, "<?PHP\r\nnamespace App\Plugins\Sample;\r\n"));
+        $this->assertTrue($method->invoke($rule, "<?php\nnamespace App\Plugins\Sample;\n\0\0\0"));
+        $this->assertTrue($method->invoke($rule, "garbage text, no open tag"));
+        $this->assertTrue($method->invoke($rule, ''));
+        $this->assertTrue($method->invoke($rule, "<?php\nclass Plugin { public function ( {\n"));
+    }
+
     public function testPluginUploadCanBeTurnedOff(): void
     {
         $this->assertTrue(config('exment.plugin_upload_enabled'));
