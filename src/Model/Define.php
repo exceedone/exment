@@ -609,6 +609,11 @@ class Define
             'uri' => 'version_thinning',
             'icon' => 'fa-scissors',
         ],
+        // the storage usage (ISS03075)
+        'storage_usage' => [
+            'uri' => 'storage_usage',
+            'icon' => 'fa-hdd-o',
+        ],
         // the periodic review of the permissions (ISS00151)
         'access_reviews' => [
             'uri' => 'access_reviews',
