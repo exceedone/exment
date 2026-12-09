@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Ai\AiMasking;
+use Exceedone\Exment\Services\AiAgent\AiAgentFake;
 use Exceedone\Exment\Services\AiAgent\AiAgentPlans;
 use Exceedone\Exment\Services\AiAgent\AiAgentReview;
 use Exceedone\Exment\Services\AiAgent\AiAgentRunner;
@@ -190,5 +191,73 @@ class AiAgentReviewTest extends FeatureTestBase
         $agent->act_users = [];
         $agent->save();
         $this->assertSame([], $agent->widerTables([static::TABLE]));
+    }
+
+    /**
+     * A column empty before the AI wrote is empty again after the undo, saved (a revision) as the
+     * person who pressed it; a column a person changed since is left.
+     */
+    public function testUndoOfAColumnEmptyBefore(): void
+    {
+        $table = CustomTable::getEloquent(static::TABLE);
+        $table->setOption('all_user_editable_flg', '1');
+        $table->setOption('all_user_viewable_flg', '1');
+        $table->save();
+        System::clearCache();
+        $made = $table->getValueModel();
+        $made->setValue(['select' => 'foo']);
+        $made->save();
+        System::clearRequestSession();
+        $agent = AiAgentUsers::create('AI agent (empty before)');
+        $agentUserId = intval($agent->base_user_id);
+
+        /** @var CustomValue $row */
+        $row = $table->getValueModel($made->id);
+        $this->assertNull($row->getValue('text'));
+        $run = $this->newRun($row, $agent);
+        AiAgentFake::complete($run, ['values' => ['text' => 'A draft by the AI']]);
+        $run->refresh();
+        $this->assertSame(['text' => null], $run->beforeValues());
+
+        // the AI worker wrote it: the row and the revision are of its user
+        $written = $this->fresh($row);
+        $this->assertSame('A draft by the AI', $written->getValue('text'));
+        $this->assertSame($agentUserId, intval($written->updated_user_id));
+        $this->assertSame($agentUserId, intval($this->lastRevision($written)?->getAttribute('create_user_id')));
+
+        $revisions = $written->revisionHistory()->count();
+        $undone = AiAgentPlans::undo($run, $this->admin());
+        $this->assertSame(['text'], $undone['restored']);
+        $back = $this->fresh($row);
+        $this->assertNull($back->getValue('text'), 'empty again');
+        $this->assertGreaterThan($revisions, $back->revisionHistory()->count(), 'the undo is a revision');
+        $this->assertSame(intval($this->admin()->base_user_id), intval($this->lastRevision($back)?->getAttribute('create_user_id')), 'as the person who pressed it');
+        $this->assertSame(intval($this->admin()->base_user_id), intval($back->updated_user_id));
+
+        // a column a person changed after the AI wrote is left
+        $second = $this->newRun($back, $agent);
+        AiAgentFake::complete($second, ['values' => ['text' => 'Another draft']]);
+        $edited = $this->fresh($row);
+        $edited->setValue('text', 'Changed by a person');
+        $edited->save();
+        $left = AiAgentPlans::undo($second->refresh(), $this->admin());
+        $this->assertSame([], $left['restored']);
+        $this->assertSame(['text'], $left['skipped']);
+        $this->assertSame('Changed by a person', $this->fresh($row)->getValue('text'));
+    }
+
+    protected function fresh(CustomValue $row): CustomValue
+    {
+        System::clearRequestSession();
+        /** @var CustomValue $fresh */
+        $fresh = CustomTable::getEloquent(static::TABLE)->getValueModel()->newQueryWithoutScopes()->where('id', $row->id)->firstOrFail();
+        return $fresh;
+    }
+
+    protected function lastRevision(CustomValue $row): ?\Exceedone\Exment\Revisionable\Revision
+    {
+        /** @var \Exceedone\Exment\Revisionable\Revision|null $revision */
+        $revision = $row->revisionHistory()->orderByDesc('id')->first();
+        return $revision;
     }
 }

@@ -226,17 +226,27 @@ class AiAgentRunner
      */
     public static function actingAs(LoginUser $login, \Closure $callback)
     {
-        $guard = \Auth::guard(config('admin.auth.guard', 'admin'));
-        $before = $guard->hasUser() ? $guard->user() : null;
+        // the guard of the admin pages, the one Exment reads the user from (\Exment::user(): the API
+        // and MCP have their own) and the default one: who saves a row (updated_user_id, the
+        // revision) is read there
+        $names = array_values(array_unique(array_filter([strval(config('admin.auth.guard', 'admin')), strval(\Exment::getGuard() ?? ''), strval(\Auth::getDefaultDriver())])));
+        $before = [];
         System::clearRequestSession();
-        $guard->setUser($login);
+        foreach ($names as $name) {
+            $guard = \Auth::guard($name);
+            $before[$name] = method_exists($guard, 'hasUser') && $guard->hasUser() ? $guard->user() : null;
+            $guard->setUser($login);
+        }
         try {
             return $callback();
         } finally {
-            if (isset($before)) {
-                $guard->setUser($before);
-            } else {
-                $guard->forgetUser();
+            foreach ($names as $name) {
+                $guard = \Auth::guard($name);
+                if (isset($before[$name])) {
+                    $guard->setUser($before[$name]);
+                } elseif (method_exists($guard, 'forgetUser')) {
+                    $guard->forgetUser();
+                }
             }
             System::clearRequestSession();
         }

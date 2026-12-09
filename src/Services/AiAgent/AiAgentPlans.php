@@ -359,7 +359,9 @@ class AiAgentPlans
             }
             if (count($restore) > 0) {
                 foreach ($restore as $name => $value) {
-                    $record->setValue($name, $value, $value === null);
+                    // an empty value before is set as empty (forgetting the key leaves the value
+                    // of the AI: the saving keeps the values not given)
+                    $record->setValue($name, $value);
                 }
                 $record->saveOrFail();
             }
