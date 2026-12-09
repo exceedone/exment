@@ -82,6 +82,8 @@ class AiAgentReview
             'requested_by' => static::userName($run->requested_user_id),
             'acted_by' => static::userName($run->claimed_by),
             'client' => $run->client_name,
+            // done with an AI app not in the list of the apps allowed (BYO AI)
+            'client_flagged' => boolval($run->client_flagged),
             'created_at' => $run->created_at?->format('Y-m-d H:i'),
             'written_at' => $run->written_at?->format('Y-m-d H:i'),
             'undone_at' => $run->undone_at?->format('Y-m-d H:i'),

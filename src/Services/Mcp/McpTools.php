@@ -355,6 +355,10 @@ class McpTools
             if (AiAgents::enabled() && AiGuard::siteStopped() !== null) {
                 throw new ToolError(AiGuard::SITE_STOPPED_MESSAGE);
             }
+            // an AI app not in the list of the apps allowed (BYO AI): nothing is given to it
+            if (AiAgents::enabled() && AiGuard::clientRefused($client = McpClients::of($this->user))) {
+                throw new ToolError(AiGuard::clientRefusedMessage($client));
+            }
             switch ($name) {
                 case 'list_tables':
                     $this->needScope(ApiScope::TABLE_READ);

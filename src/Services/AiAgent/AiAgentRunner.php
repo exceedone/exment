@@ -134,13 +134,21 @@ class AiAgentRunner
      */
     protected static function ask(AiAgentRun $run, CustomValue $record, LoginUser $agent): void
     {
+        // the provider and the model of the settings, when the administrators limit them (BYO AI)
+        $refusal = AiGuard::serverRefusal();
+        if (isset($refusal)) {
+            static::finish($run, fn (AiAgentRun $fresh) => $fresh->markFailed($refusal));
+            return;
+        }
         $system = static::system(strval($run->instruction), static::rulesText($run, $record));
         $readAt = $record->updated_at?->format('Y-m-d H:i:s');
         // what the data masks is counted (kept in the run, never the text)
         AiMasking::takeCounts();
         $user = static::data($record);
         $masked = AiMasking::takeCounts();
-        $request = AiProviders::request($system, $user, [], static::outputSchema());
+        $model = strval(config('exment.ai_agent.model', AiProviders::DEFAULT_MODEL));
+        $fallbacks = AiGuard::allowedModels(AiProviders::fallbackModelsOf(config('exment.ai_agent.fallbacks', ''), $model === '' ? AiProviders::DEFAULT_MODEL : $model));
+        $request = AiProviders::request($system, $user, [], static::outputSchema(), ['fallbacks' => $fallbacks]);
         $provider = AiProviders::make();
         $response = $provider->run($request);
 

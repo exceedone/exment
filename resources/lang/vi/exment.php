@@ -9392,6 +9392,32 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         ],
     ],
     'ai_guard' => [
+        'header' => 'BYO AI: bảo vệ',
+        'description' => 'Quyết định AI nào trang web được dùng với BYO AI: các ứng dụng AI mà người dùng kết nối qua MCP, và các nhà cung cấp, mô hình mà máy chủ gọi.',
+        'allow' => [
+            'flagged' => 'Ứng dụng không có trong danh sách',
+            'clients_header' => 'Ứng dụng AI (MCP)',
+            'clients_enabled' => 'Giới hạn ứng dụng AI',
+            'client_names' => 'Ứng dụng AI được phép',
+            'clients_unknown' => 'Ứng dụng không có trong danh sách',
+            'unknown_options' => [
+                'refuse' => 'Từ chối (không đưa gì)',
+                'flag' => 'Cho chạy và đánh dấu',
+            ],
+            'server_header' => 'Máy chủ (cần khóa API)',
+            'server_enabled' => 'Giới hạn nhà cung cấp và mô hình',
+            'server_providers' => 'Nhà cung cấp được phép',
+            'server_models' => 'Mô hình được phép',
+            'help' => [
+                'clients_enabled' => 'Khi CÓ, trong lúc BYO AI bật, chỉ các ứng dụng AI trong danh sách dưới đây được dùng máy chủ MCP.',
+                'client_names' => 'Mỗi dòng một tên (tối đa :max). Ứng dụng khớp khi tên nó tự xưng bắt đầu bằng một dòng, không phân biệt chữ hoa chữ thường. Ví dụ: Claude, ChatGPT, Microsoft Copilot, Visual Studio Code.',
+                'clients_unknown' => '"Từ chối": MCP trả lời ứng dụng không được phép và không đưa gì. "Đánh dấu": vẫn chạy, và công việc AI của nó được đánh dấu "Ứng dụng không có trong danh sách".',
+                'self_declared' => 'Tên ứng dụng là do ứng dụng tự xưng: ứng dụng dùng tên giả không bị chặn bằng cách này. Để giới hạn chặt, hãy giới hạn người được tạo khóa API (Quản lý chức năng: khóa API và MCP).',
+                'server_enabled' => 'Khi CÓ, máy chủ chỉ gọi các nhà cung cấp và mô hình chọn dưới đây. Công việc AI với mô hình khác được trả lại cho người.',
+                'server_providers' => 'Không có nhà cung cấp, nhân viên AI không thể chạy "Bằng máy chủ".',
+                'server_models' => 'Hãy chọn ở đây mô hình trong cài đặt (và các mô hình dự phòng).',
+            ],
+        ],
         'stop' => [
             'column' => 'Dừng',
             'stop_all' => 'Dừng toàn bộ BYO AI',

@@ -9392,6 +9392,32 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         ],
     ],
     'ai_guard' => [
+        'header' => 'BYO AI: Schutz',
+        'description' => 'Legen Sie fest, welche KI die Website mit BYO AI nutzen darf: die KI-Apps, die Personen über MCP verbinden, und die Anbieter und Modelle, die der Server aufruft.',
+        'allow' => [
+            'flagged' => 'App nicht in der Liste',
+            'clients_header' => 'KI-Apps (MCP)',
+            'clients_enabled' => 'KI-Apps einschränken',
+            'client_names' => 'Erlaubte KI-Apps',
+            'clients_unknown' => 'Eine App, die nicht in der Liste ist',
+            'unknown_options' => [
+                'refuse' => 'Ablehnen (sie erhält nichts)',
+                'flag' => 'Arbeiten lassen und markieren',
+            ],
+            'server_header' => 'Der Server (benötigt einen API-Schlüssel)',
+            'server_enabled' => 'Anbieter und Modelle einschränken',
+            'server_providers' => 'Erlaubte Anbieter',
+            'server_models' => 'Erlaubte Modelle',
+            'help' => [
+                'clients_enabled' => 'Bei JA dürfen, solange BYO AI aktiv ist, nur die KI-Apps der Liste unten den MCP-Server nutzen.',
+                'client_names' => 'Ein Name pro Zeile (höchstens :max). Eine App passt, wenn ihr Name mit einer Zeile beginnt, ohne Unterscheidung von Groß- und Kleinschreibung. Zum Beispiel: Claude, ChatGPT, Microsoft Copilot, Visual Studio Code.',
+                'clients_unknown' => '"Ablehnen": MCP antwortet, dass die App nicht erlaubt ist, und gibt nichts. "Markieren": Sie arbeitet, und ihre KI-Arbeit wird als "App nicht in der Liste" markiert.',
+                'self_declared' => 'Der Name einer App ist das, was die App über sich selbst sagt: Eine App mit falschem Namen wird so nicht gestoppt. Für eine starke Einschränkung begrenzen Sie, wer API-Schlüssel erstellen darf (Funktionsverwaltung: API-Schlüssel und MCP).',
+                'server_enabled' => 'Bei JA ruft der Server nur die unten gewählten Anbieter und Modelle auf. KI-Arbeit mit einem anderen Modell geht an eine Person zurück.',
+                'server_providers' => 'Ohne Anbieter können die KI-Mitarbeiter nicht "Über den Server" arbeiten.',
+                'server_models' => 'Wählen Sie hier das Modell der Einstellungen (und seine Ausweichmodelle).',
+            ],
+        ],
         'stop' => [
             'column' => 'Stoppen',
             'stop_all' => 'BYO AI komplett stoppen',

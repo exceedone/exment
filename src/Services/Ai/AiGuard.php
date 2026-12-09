@@ -19,6 +19,11 @@ use Exceedone\Exment\Model\System;
  * the site, the tools of the work of the AI worker for one. What people do (undo, stop a work) is
  * not stopped. Stopping is not turning the feature off: the pages stay, with who stopped, when and
  * why, until someone resumes. Each stop and resume is in the operation log (the request to the page).
+ *
+ * The AI allowed: the apps a person may connect through MCP (the name an app gives of itself, so
+ * only a label: a key is the strong limit), and what to do with an app not in the list (refuse it,
+ * or let it work and flag it); the providers and the models the server may call. Off by default:
+ * every app and every model of the settings, as before.
  */
 class AiGuard
 {
@@ -37,10 +42,22 @@ class AiGuard
     /** The answer of MCP for the work of an AI worker that is stopped. */
     public const AGENT_STOPPED_MESSAGE = 'An administrator stopped this AI worker. Its work cannot be done until it is resumed.';
 
+    /** What to do with an app not in the list. */
+    public const UNKNOWN_REFUSE = 'refuse';
+    public const UNKNOWN_FLAG = 'flag';
+    public const UNKNOWNS = [self::UNKNOWN_REFUSE, self::UNKNOWN_FLAG];
+
+    /** The most names of apps. */
+    public const MAX_CLIENTS = 50;
+
+    /** The reasons of a work of the server given back. */
+    public const PROVIDER_NOT_ALLOWED = 'provider_not_allowed';
+    public const MODEL_NOT_ALLOWED = 'model_not_allowed';
+
     /**
      * The settings (read once a request; a job of the queue reads them again).
      *
-     * @return array{stopped: array{at: string, by: int, reason: string}|null}
+     * @return array{stopped: array{at: string, by: int, reason: string}|null, clients: array{enabled: bool, names: array<int, string>, unknown: string}, server: array{enabled: bool, providers: array<int, string>, models: array<int, string>}}
      */
     public static function settings(): array
     {
@@ -53,17 +70,165 @@ class AiGuard
     }
 
     /**
-     * @return array{stopped: array{at: string, by: int, reason: string}|null}
+     * @return array{stopped: array{at: string, by: int, reason: string}|null, clients: array{enabled: bool, names: array<int, string>, unknown: string}, server: array{enabled: bool, providers: array<int, string>, models: array<int, string>}}
      */
     protected static function read(): array
     {
         $saved = static::saved();
         $stopped = $saved['stopped'] ?? null;
+        $clients = is_array($saved['clients'] ?? null) ? $saved['clients'] : [];
+        $server = is_array($saved['server'] ?? null) ? $saved['server'] : [];
+        $unknown = strval($clients['unknown'] ?? static::UNKNOWN_REFUSE);
         return [
             'stopped' => is_array($stopped) && isset($stopped['at'])
                 ? ['at' => strval($stopped['at']), 'by' => intval($stopped['by'] ?? 0), 'reason' => strval($stopped['reason'] ?? '')]
                 : null,
+            'clients' => [
+                'enabled' => boolval($clients['enabled'] ?? false),
+                'names' => static::namesOf($clients['names'] ?? []),
+                'unknown' => in_array($unknown, static::UNKNOWNS, true) ? $unknown : static::UNKNOWN_REFUSE,
+            ],
+            'server' => [
+                'enabled' => boolval($server['enabled'] ?? false),
+                'providers' => static::namesOf($server['providers'] ?? []),
+                'models' => static::namesOf($server['models'] ?? []),
+            ],
         ];
+    }
+
+    /**
+     * Names: one a line (a text) or a list; trimmed, without control characters, each once.
+     *
+     * @param mixed $names
+     * @return array<int, string>
+     */
+    public static function namesOf($names): array
+    {
+        $list = is_array($names) ? $names : preg_split('/\r\n|\r|\n/', strval($names));
+        $out = [];
+        foreach ((array)$list as $name) {
+            $name = trim(strval(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', strval($name))));
+            if ($name !== '' && !in_array($name, $out, true)) {
+                $out[] = mb_substr($name, 0, 100);
+            }
+        }
+        return array_slice($out, 0, static::MAX_CLIENTS);
+    }
+
+    /**
+     * Save the AI allowed (the page "BYO AI: guard").
+     *
+     * @param array<int, string> $clientNames
+     * @param array<int, string> $providers
+     * @param array<int, string> $models
+     */
+    public static function saveAllowed(bool $clientsOn, array $clientNames, string $unknown, bool $serverOn, array $providers, array $models): void
+    {
+        static::put('clients', [
+            'enabled' => $clientsOn,
+            'names' => static::namesOf($clientNames),
+            'unknown' => in_array($unknown, static::UNKNOWNS, true) ? $unknown : static::UNKNOWN_REFUSE,
+        ]);
+        static::put('server', [
+            'enabled' => $serverOn,
+            'providers' => static::namesOf($providers),
+            'models' => static::namesOf($models),
+        ]);
+    }
+
+    // ---------------------------------------------------------------- the AI allowed
+
+    /**
+     * Whether an app (the name it gave of itself) is in the list: the name starts with a name of
+     * the list, letters of any case. Always when the list is not used.
+     */
+    public static function clientListed(?string $name): bool
+    {
+        $clients = static::settings()['clients'];
+        if (!$clients['enabled']) {
+            return true;
+        }
+        $name = mb_strtolower(trim(strval($name)));
+        if ($name === '') {
+            return false;
+        }
+        foreach ($clients['names'] as $allowed) {
+            $allowed = mb_strtolower($allowed);
+            if ($allowed !== '' && str_starts_with($name, $allowed)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether an app is refused: not in the list, and the list refuses the others.
+     */
+    public static function clientRefused(?string $name): bool
+    {
+        return !static::clientListed($name) && static::settings()['clients']['unknown'] === static::UNKNOWN_REFUSE;
+    }
+
+    /**
+     * Whether an app works but is flagged: not in the list, and the list lets the others work.
+     */
+    public static function clientFlagged(?string $name): bool
+    {
+        return !static::clientListed($name) && static::settings()['clients']['unknown'] === static::UNKNOWN_FLAG;
+    }
+
+    /**
+     * The answer of MCP to an app refused (English, as the other answers of MCP).
+     */
+    public static function clientRefusedMessage(?string $name): string
+    {
+        $name = trim(strval($name));
+        return 'This AI app is not allowed on this site by the administrators: ' . ($name === '' ? '(the app gave no name)' : $name) . '.';
+    }
+
+    /**
+     * Whether the server may call a provider (always when the server is not limited).
+     */
+    public static function providerAllowed(string $provider): bool
+    {
+        $server = static::settings()['server'];
+        return !$server['enabled'] || in_array($provider, $server['providers'], true);
+    }
+
+    /**
+     * Whether the server may call a model (always when the server is not limited).
+     */
+    public static function modelAllowed(string $model): bool
+    {
+        $server = static::settings()['server'];
+        return !$server['enabled'] || in_array($model, $server['models'], true);
+    }
+
+    /**
+     * The models allowed of a list (the fallbacks).
+     *
+     * @param array<int, string> $models
+     * @return array<int, string>
+     */
+    public static function allowedModels(array $models): array
+    {
+        return array_values(array_filter($models, fn ($model) => static::modelAllowed(strval($model))));
+    }
+
+    /**
+     * Why the server may not call the AI of the settings now, or null (it may).
+     */
+    public static function serverRefusal(): ?string
+    {
+        $provider = strval(config('exment.ai_agent.provider', AnthropicProvider::NAME));
+        if (!static::providerAllowed($provider === '' ? AnthropicProvider::NAME : $provider)) {
+            return static::PROVIDER_NOT_ALLOWED;
+        }
+        $model = strval(config('exment.ai_agent.model', AiProviders::DEFAULT_MODEL));
+        if (!static::modelAllowed($model === '' ? AiProviders::DEFAULT_MODEL : $model)) {
+            return static::MODEL_NOT_ALLOWED;
+        }
+        return null;
     }
 
     /**

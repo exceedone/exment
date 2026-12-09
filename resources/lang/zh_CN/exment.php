@@ -9392,6 +9392,32 @@ ${document_summary}
         ],
     ],
     'ai_guard' => [
+        'header' => 'BYO AI：防护',
+        'description' => '决定站点在 BYO AI 中可以使用哪些 AI：人员通过 MCP 连接的 AI 应用，以及服务器调用的提供商和模型。',
+        'allow' => [
+            'flagged' => '不在列表中的应用',
+            'clients_header' => 'AI 应用（MCP）',
+            'clients_enabled' => '限制 AI 应用',
+            'client_names' => '允许的 AI 应用',
+            'clients_unknown' => '不在列表中的应用',
+            'unknown_options' => [
+                'refuse' => '拒绝（不提供任何内容）',
+                'flag' => '允许运行并标记',
+            ],
+            'server_header' => '服务器（需要 API 密钥）',
+            'server_enabled' => '限制提供商和模型',
+            'server_providers' => '允许的提供商',
+            'server_models' => '允许的模型',
+            'help' => [
+                'clients_enabled' => '选择 YES 时，在 BYO AI 开启期间，只有下方列表中的 AI 应用可以使用 MCP 服务器。',
+                'client_names' => '每行一个名称（最多 :max 个）。应用自称的名称以某一行开头即匹配（不区分大小写）。例如：Claude、ChatGPT、Microsoft Copilot、Visual Studio Code。',
+                'clients_unknown' => '“拒绝”：MCP 回答该应用不被允许，不提供任何内容。“标记”：可以运行，其 AI 工作会被标记为“不在列表中的应用”。',
+                'self_declared' => '应用名称是应用自己声明的：使用虚假名称的应用无法通过此方式阻止。如需严格限制，请限制可以创建 API 密钥的人员（功能管理：API 密钥和 MCP）。',
+                'server_enabled' => '选择 YES 时，服务器只调用下方选择的提供商和模型。使用其他模型的 AI 工作会退回给人员。',
+                'server_providers' => '如果没有提供商，AI 工作者无法以“由服务器自动”方式运行。',
+                'server_models' => '请在此选择设置中的模型（及其备用模型）。',
+            ],
+        ],
         'stop' => [
             'column' => '停止',
             'stop_all' => '停止全部 BYO AI',

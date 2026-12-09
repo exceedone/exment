@@ -48,6 +48,7 @@ use Illuminate\Support\Facades\Schema;
  * @property \Carbon\Carbon|null $claimed_until
  * @property string|null $confirmation
  * @property string|null $client_name
+ * @property bool $client_flagged
  * @property string|null $before_values
  * @property int|null $comment_id
  * @property \Carbon\Carbon|null $written_at
@@ -112,6 +113,7 @@ class AiAgentRun extends Model
         'comment_id' => 'integer',
         'written_at' => 'datetime',
         'undone_at' => 'datetime',
+        'client_flagged' => 'boolean',
     ];
 
     /** @var bool|null whether the table is there (asked once a process) */
@@ -244,6 +246,14 @@ class AiAgentRun extends Model
         return ['columns' => array_values(array_unique($columns)), 'comment' => boolval($rules['comment'] ?? false)];
     }
 
+    /** @var bool|null whether the column client_flagged is there */
+    protected static ?bool $flagColumn = null;
+
+    public static function hasFlagColumn(): bool
+    {
+        return static::$flagColumn ??= static::tableExists() && Schema::hasColumn('ai_agent_runs', 'client_flagged');
+    }
+
     /** How long a person's AI keeps the work it took (minutes). */
     public const CLAIM_MINUTES = 30;
 
@@ -275,6 +285,10 @@ class AiAgentRun extends Model
         $this->claimed_until = Carbon::now()->addMinutes(static::CLAIM_MINUTES);
         if (isset($clientName) && $clientName !== '') {
             $this->client_name = mb_substr($clientName, 0, 100);
+        }
+        // an app not in the list of the apps allowed, let work and flagged (BYO AI)
+        if (\Exceedone\Exment\Services\Ai\AiGuard::clientFlagged($clientName) && static::hasFlagColumn()) {
+            $this->client_flagged = true;
         }
         $this->save();
     }

@@ -153,6 +153,10 @@ class AiAgentRunController extends AdminControllerBase
             return is_numeric($userId) ? e(strval(getUserName(strval($userId)))) : '';
         });
         $grid->column('client_name', exmtrans('ai_agent.run.client'));
+        // done with an AI app not in the list of the apps allowed (BYO AI)
+        $grid->column('client_flagged', exmtrans('ai_guard.allow.flagged'))->display(function ($flagged) {
+            return boolval($flagged) ? '<span class="label label-warning">' . e(strval(exmtrans('ai_guard.allow.flagged'))) . '</span>' : '';
+        });
         $grid->column('cost', exmtrans('ai_agent.run.cost'));
         $grid->model()->orderByDesc('id');
         $grid->disableCreateButton();

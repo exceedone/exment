@@ -345,6 +345,8 @@ class Permission
             case "ai_masking":
             // the AI workers (BYO AI)
             case "ai_agents":
+            // the guard of BYO AI: the AI allowed
+            case "ai_guard":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_key_exists('system', $this->permission_details);
                 }

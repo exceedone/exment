@@ -9392,6 +9392,32 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         ],
     ],
     'ai_guard' => [
+        'header' => 'BYO AI: protección',
+        'description' => 'Decida qué IA puede usar el sitio con BYO AI: las aplicaciones de IA que las personas conectan por MCP, y los proveedores y modelos que llama el servidor.',
+        'allow' => [
+            'flagged' => 'Aplicación fuera de la lista',
+            'clients_header' => 'Aplicaciones de IA (MCP)',
+            'clients_enabled' => 'Limitar las aplicaciones de IA',
+            'client_names' => 'Aplicaciones de IA permitidas',
+            'clients_unknown' => 'Una aplicación fuera de la lista',
+            'unknown_options' => [
+                'refuse' => 'Rechazarla (no se le da nada)',
+                'flag' => 'Dejarla trabajar y marcarla',
+            ],
+            'server_header' => 'El servidor (requiere una clave de API)',
+            'server_enabled' => 'Limitar proveedores y modelos',
+            'server_providers' => 'Proveedores permitidos',
+            'server_models' => 'Modelos permitidos',
+            'help' => [
+                'clients_enabled' => 'Con SÍ, mientras BYO AI está activo, solo las aplicaciones de IA de la lista pueden usar el servidor MCP.',
+                'client_names' => 'Un nombre por línea (como máximo :max). Una aplicación coincide cuando el nombre que da empieza por una línea, sin distinguir mayúsculas. Por ejemplo: Claude, ChatGPT, Microsoft Copilot, Visual Studio Code.',
+                'clients_unknown' => '"Rechazar": MCP responde que la aplicación no está permitida y no da nada. "Marcar": funciona, y su trabajo de IA se marca como "Aplicación fuera de la lista".',
+                'self_declared' => 'El nombre de una aplicación es lo que la aplicación dice de sí misma: una aplicación con un nombre falso no se detiene así. Para limitar de verdad, limite quién puede crear claves de API (Gestión de funciones: claves de API y MCP).',
+                'server_enabled' => 'Con SÍ, el servidor solo llama a los proveedores y modelos elegidos abajo. El trabajo de IA con otro modelo vuelve a una persona.',
+                'server_providers' => 'Sin proveedor, los trabajadores de IA no pueden trabajar "Por el servidor".',
+                'server_models' => 'Elija aquí el modelo de la configuración (y sus alternativos).',
+            ],
+        ],
         'stop' => [
             'column' => 'Detener',
             'stop_all' => 'Detener todo BYO AI',
