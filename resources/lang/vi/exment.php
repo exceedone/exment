@@ -2258,6 +2258,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'next_work_users' => 'Người xử lý tiếp theo',
         'login_work_user' => 'Tôi là người xử lý',
         'ignore_work' => 'Hành động đặc biệt',
+        'work_description' => 'Mô tả cho người thực hiện',
         'beginning' => 'Cài đặt sử dụng',
         'active_start_date' => 'Ngày bắt đầu sử dụng',
         'active_end_date' => 'Ngày kết thúc sử dụng',
@@ -2427,6 +2428,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'setting_complete' => 'Hoàn tất cài đặt cho quy trình làm việc này.<br />Sau khi hoàn tất cài đặt, không thể thực hiện các thao tác sau.<br />• Thêm, xóa, thay đổi thứ tự trạng thái',
             'deactivate_complete' => '<span class="red bold">Xóa quy trình làm việc này.</span>Khi xóa, vui lòng lưu ý các điểm sau.<br />• Không thể khôi phục quy trình làm việc.<br />• Các quy trình làm việc đang tiến hành sẽ bị vô hiệu hóa.<br />• Ngay cả khi thiết lập "Không cho chỉnh sửa dữ liệu" trong cài đặt trạng thái là YES, dữ liệu đang bị khóa chỉnh sửa sẽ có thể chỉnh sửa lại.<br /><br />Chỉ thực hiện khi bạn thực sự muốn xóa.',
             'ignore_work' => 'Khi chọn mục này, "người dùng có thể thực thi" được thiết lập cho hành động này sẽ không được tính là người xử lý.<br />Vui lòng chọn khi hành động quay lại trạng thái trước như "Từ chối", "Trả lại", hoặc khi quản trị viên phê duyệt theo trường hợp đặc biệt.',
+            'work_description' => 'Mô tả công việc cho người thực hiện hành động này (tối đa 4.000 ký tự). Người dùng thấy trên màn hình hành động. Khi có nhân viên AI (BYO AI) trong số người thực hiện, đây cũng là hướng dẫn cho AI.',
             'flow_executed_user_count' => 'Trạng thái sẽ không thay đổi cho đến khi đủ số người cần thiết thực thi hành động.',
             'add_notify_flg' => 'Thêm thiết lập thông báo trong hệ thống cho "người xử lý tiếp theo" khi thực thi quy trình làm việc. Chọn YES để thêm.<br/>*Chỉ có thể thiết lập tại màn hình này khi hoàn tất cài đặt quy trình làm việc. Khi cập nhật, vui lòng thiết lập từ màn hình "Thông báo".',
             'target_column' => 'Các cột có loại cột tùy chỉnh là "Người dùng" và "Tổ chức" sẽ được hiển thị trong danh sách lựa chọn.',
@@ -9304,6 +9306,8 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
     ],
     // the AI agents (ISS03067)
     'ai_agent' => [
+        'notify_subject' => 'Có công việc cho AI: :name',
+        'notify_body' => 'Có công việc cho nhân viên AI ":name" (:table). Hãy kết nối AI quen dùng với Exment để nhận công việc.',
         'header' => 'BYO AI: Nhân viên AI',
         'description' => 'Tạo nhân viên mà công việc do AI quen dùng của bạn thực hiện: ai được làm thay, cách hoạt động, hướng dẫn, bảng được đọc và cột được ghi.',
         'open' => 'Nhân viên AI',

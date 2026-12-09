@@ -35,6 +35,33 @@ class AiAgentUsers
     public const MAIL_DOMAIN = 'ai-agent.invalid';
 
     /**
+     * Whether a mail address is of a user of an AI agent (nothing is sent to it).
+     */
+    public static function isAddress(string $address): bool
+    {
+        return str_ends_with(strtolower(trim($address)), '@' . static::MAIL_DOMAIN);
+    }
+
+    /**
+     * Whether a target of a notification is a user of an AI agent (no mail, no bell: nobody reads them).
+     *
+     * @param mixed $target a NotifyTarget, a user (CustomValue) or a login
+     */
+    public static function isTarget($target): bool
+    {
+        if ($target instanceof \Exceedone\Exment\Model\NotifyTarget) {
+            return is_string($target->email()) && static::isAddress($target->email());
+        }
+        if ($target instanceof CustomValue) {
+            return is_string($email = $target->getValue('email')) && static::isAddress($email);
+        }
+        if ($target instanceof LoginUser) {
+            return is_string($target->email) && static::isAddress($target->email);
+        }
+        return false;
+    }
+
+    /**
      * Make a user for an AI agent: the user (the table user) and its login, marked.
      *
      * @param string $name the name shown (as "AI agent (Support replies)")

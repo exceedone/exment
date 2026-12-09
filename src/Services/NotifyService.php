@@ -1369,6 +1369,9 @@ class NotifyService
                 throw new \Exception('getAddress value is wrong!');
             }
         }
-        return $addresses->filter()->unique()->toArray();
+        // the users of the AI workers (BYO AI): their addresses are of a reserved domain, nothing is sent there
+        return $addresses->filter(function ($address) {
+            return !is_nullorempty($address) && !\Exceedone\Exment\Services\AiAgent\AiAgentUsers::isAddress(strval($address));
+        })->unique()->values()->toArray();
     }
 }
