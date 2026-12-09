@@ -10,7 +10,9 @@ use Exceedone\Exment\Model\DataAccessLog;
 use Exceedone\Exment\Services\LogManagement\DataAccessLogs;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
+use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiMasking;
+use Exceedone\Exment\Services\AiAgent\AiAgents;
 use Exceedone\Exment\Services\MemberDirectory;
 use Exceedone\Exment\Services\UserApiKeys;
 
@@ -349,6 +351,10 @@ class McpTools
         // what this call masks is counted from 0 (kept in the log of the MCP calls)
         AiMasking::takeCounts();
         try {
+            // an administrator stopped BYO AI on the site: nothing is given to an AI
+            if (AiAgents::enabled() && AiGuard::siteStopped() !== null) {
+                throw new ToolError(AiGuard::SITE_STOPPED_MESSAGE);
+            }
             switch ($name) {
                 case 'list_tables':
                     $this->needScope(ApiScope::TABLE_READ);

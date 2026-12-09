@@ -365,6 +365,8 @@ class Define
         'secret_ages' => ['type' => 'json', 'default' => []],
         // the masking of the texts given to an AI (BYO AI): Services\Ai\AiMasking::settings
         'ai_masking' => ['type' => 'json', 'default' => []],
+        // the guard of BYO AI (the stop, ...): Services\Ai\AiGuard::settings
+        'ai_guard' => ['type' => 'json', 'default' => []],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'mail_log_no_body' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         // the log of the browsers (ISS02904): the pages opened too, the days kept

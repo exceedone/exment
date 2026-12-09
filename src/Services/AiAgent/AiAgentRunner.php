@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\AccountSuspensions;
 use Exceedone\Exment\Services\Ai\AiProviderException;
+use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiResponse;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
@@ -58,6 +59,11 @@ class AiAgentRunner
         }
         if (!AiAgents::enabled()) {
             $run->markFailed(static::FEATURE_OFF);
+            return;
+        }
+        // stopped by an administrator (BYO AI): nothing is asked
+        if (AiGuard::stoppedFor($run->ai_agent_id)) {
+            $run->markFailed(AiGuard::STOPPED);
             return;
         }
         // a table hidden from AI is never given to one
@@ -186,6 +192,12 @@ class AiAgentRunner
         /** @var AiAgentRun|null $fresh */
         $fresh = AiAgentRun::query()->find($run->id);
         if (!isset($fresh) || $fresh->status !== AiAgentRun::RUNNING) {
+            return null;
+        }
+        // stopped while the AI worked: nothing is written
+        AiGuard::reset();
+        if (AiGuard::stoppedFor($fresh->ai_agent_id)) {
+            $fresh->markFailed(AiGuard::STOPPED);
             return null;
         }
         $finish($fresh);

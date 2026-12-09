@@ -70,6 +70,14 @@ class AiAgents
         if (!AiAgentUsers::isUser($agentUserId)) {
             throw new AiAgentException(AiAgentException::NOT_AGENT_USER, 'The user is not of an AI agent.');
         }
+        // stopped by an administrator: the site, or the AI worker (BYO AI)
+        if (\Exceedone\Exment\Services\Ai\AiGuard::siteStopped() !== null) {
+            throw new AiAgentException(AiAgentException::STOPPED, 'An administrator stopped the AI on this site.');
+        }
+        $setting = \Exceedone\Exment\Model\AiAgent::ofUser($agentUserId);
+        if (isset($setting) && $setting->isStopped()) {
+            throw new AiAgentException(AiAgentException::STOPPED, 'An administrator stopped the AI worker.');
+        }
         $instruction = trim(strval($options['instruction'] ?? ''));
         if (mb_strlen($instruction) > static::INSTRUCTION_LENGTH) {
             throw new AiAgentException(AiAgentException::INSTRUCTION_TOO_LONG, 'The instruction is longer than ' . static::INSTRUCTION_LENGTH . ' characters.');
@@ -83,7 +91,6 @@ class AiAgents
 
         // the settings of the AI worker of the user (BYO AI): how it works, its instruction first,
         // what it writes on this table; what the caller gives is taken over them
-        $setting = \Exceedone\Exment\Model\AiAgent::ofUser($agentUserId);
         $mode = strval($options['mode'] ?? ($setting->mode ?? AiAgentRun::MODE_SERVER));
         if (!in_array($mode, AiAgentRun::MODES, true)) {
             $mode = AiAgentRun::MODE_SERVER;

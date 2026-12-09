@@ -499,7 +499,11 @@ class RouteServiceProvider extends ServiceProvider
             // the design document of the site (SiteSpec)
             $router->get('site_spec', 'SiteSpecController@index');
             $router->post('site_spec/download', 'SiteSpecController@download');
-            // the AI workers (BYO AI)
+            // the AI workers (BYO AI); the stop of all of them, or of one (AiGuard)
+            $router->post('ai_agents/stop_all', 'AiAgentController@stopAll');
+            $router->post('ai_agents/resume_all', 'AiAgentController@resumeAll');
+            $router->post('ai_agents/{id}/stop', 'AiAgentController@stop')->where('id', '[0-9]+');
+            $router->post('ai_agents/{id}/resume', 'AiAgentController@resume')->where('id', '[0-9]+');
             $this->setResouce($router, 'ai_agents', 'AiAgentController');
             // the works of the AI workers (BYO AI): the system administrators and Audit
             $router->get('ai_agent_runs', 'AiAgentRunController@index');

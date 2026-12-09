@@ -21,6 +21,8 @@ class AiAgentException extends \RuntimeException
     public const TABLE_HIDDEN = 'table_hidden';
     /** No active AI worker of that id or name (AiAgents::requestOf). */
     public const NO_AI_WORKER = 'no_ai_worker';
+    /** An administrator stopped BYO AI on the site, or the AI worker (Services\Ai\AiGuard). */
+    public const STOPPED = 'stopped';
 
     public function __construct(public string $reason, string $message = '')
     {

@@ -9,12 +9,15 @@ use Exceedone\Exment\Model\AiAgentRun;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\RoleGroup;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
+use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\AiAgent\AiAgentPlans;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use ExmentAdminCore\Admin\Auth\Permission as Checker;
 use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Grid;
+use ExmentAdminCore\Admin\Layout\Content;
+use Illuminate\Http\Request;
 
 /**
  * The AI workers (BYO AI, ISS03067): the system administrators make them and say who may act for
@@ -48,6 +51,109 @@ class AiAgentController extends AdminControllerBase
     }
 
     /**
+     * The list, under the stop of all of BYO AI (a red band while it is stopped).
+     *
+     * @return Content
+     */
+    public function index(Request $request, Content $content)
+    {
+        return $this->AdminContent($content)->row(static::stopBox())->row($this->grid());
+    }
+
+    /**
+     * The settings of an AI worker, under a red band when it (or the site) is stopped.
+     *
+     * @param mixed $id
+     * @return Content
+     */
+    public function edit(Request $request, Content $content, $id)
+    {
+        $content = $this->AdminContent($content);
+        $agent = AiAgent::query()->find(intval($id));
+        $stopped = AiGuard::describe(AiGuard::siteStopped()) ?? ($agent instanceof AiAgent ? AiGuard::describe($agent->stopInfo()) : null);
+        if (isset($stopped)) {
+            $content->row('<div class="alert alert-danger">' . esc_html($stopped) . '</div>');
+        }
+        return $content->row($this->form($id)->edit($id));
+    }
+
+    /**
+     * The stop of all of BYO AI, or the band and the button to resume it.
+     */
+    public static function stopBox(): string
+    {
+        return view('exment::ai_agent.stop', [
+            'stopped' => AiGuard::describe(AiGuard::siteStopped()),
+            'stop_url' => admin_urls('ai_agents', 'stop_all'),
+            'resume_url' => admin_urls('ai_agents', 'resume_all'),
+            'max' => AiGuard::REASON_LENGTH,
+        ])->render();
+    }
+
+    /**
+     * Stop all of BYO AI: no new work, the works waiting given back to a person, MCP answers that
+     * the AI is stopped (the request is in the operation log).
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function stopAll(Request $request)
+    {
+        $count = AiGuard::stopAll($this->me(), strval($request->get('reason')));
+        admin_toastr(strval(exmtrans('ai_guard.stop.stopped_all', ['count' => $count])));
+        return redirect(admin_url('ai_agents'));
+    }
+
+    /**
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function resumeAll(Request $request)
+    {
+        AiGuard::resumeAll($this->me());
+        admin_toastr(strval(exmtrans('ai_guard.stop.resumed_all')));
+        return redirect(admin_url('ai_agents'));
+    }
+
+    /**
+     * Who presses the button (the pages are of the signed-in system administrators).
+     */
+    protected function me(): \Exceedone\Exment\Model\LoginUser
+    {
+        $user = \Exment::user();
+        if (!$user instanceof \Exceedone\Exment\Model\LoginUser) {
+            abort(403);
+        }
+        return $user;
+    }
+
+    /**
+     * Stop one AI worker.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function stop(Request $request, $id)
+    {
+        /** @var AiAgent $agent */
+        $agent = AiAgent::query()->findOrFail(intval($id));
+        $count = AiGuard::stop($agent, $this->me(), strval($request->get('reason')));
+        admin_toastr(strval(exmtrans('ai_guard.stop.stopped_agent', ['name' => $agent->name, 'count' => $count])));
+        return redirect(admin_url('ai_agents'));
+    }
+
+    /**
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function resume(Request $request, $id)
+    {
+        /** @var AiAgent $agent */
+        $agent = AiAgent::query()->findOrFail(intval($id));
+        AiGuard::resume($agent, $this->me());
+        admin_toastr(strval(exmtrans('ai_guard.stop.resumed_agent', ['name' => $agent->name])));
+        return redirect(admin_url('ai_agents'));
+    }
+
+    /**
      * @return Grid
      */
     protected function grid()
@@ -59,6 +165,11 @@ class AiAgentController extends AdminControllerBase
         });
         $grid->column('active', exmtrans('ai_agent.active'))->display(function ($active) {
             return boolval($active) ? exmtrans('common.yes') : exmtrans('common.no');
+        });
+        // the stop of one AI worker (AiGuard): the button, or who stopped it and the button to resume
+        $grid->column('id', exmtrans('ai_guard.stop.column'))->display(function ($id) {
+            $agent = AiAgent::query()->find(intval($id));
+            return $agent instanceof AiAgent ? AiAgentController::stopButton($agent) : '';
         });
         $grid->column('updated_at', trans('admin.updated_at'))->sortable();
         $grid->model()->orderBy('id');
@@ -135,6 +246,24 @@ class AiAgentController extends AdminControllerBase
 
         $form->disableEditingCheck(false);
         return $form;
+    }
+
+    /**
+     * The button to stop an AI worker, or the words of its stop and the button to resume it.
+     */
+    public static function stopButton(AiAgent $agent): string
+    {
+        $stopped = AiGuard::describe($agent->stopInfo());
+        $id = intval($agent->id);
+        if (isset($stopped)) {
+            return '<span class="text-danger">' . esc_html($stopped) . '</span> '
+                . '<form method="POST" action="' . esc_html(admin_urls('ai_agents', $id, 'resume')) . '" style="display:inline" onsubmit="return confirm(' . esc_html(strval(json_encode(strval(exmtrans('ai_guard.stop.resume_agent_confirm'))))) . ')">'
+                . csrf_field()
+                . '<button type="submit" class="btn btn-xs btn-default"><i class="fa fa-play" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_guard.stop.resume')) . '</button></form>';
+        }
+        return '<form method="POST" action="' . esc_html(admin_urls('ai_agents', $id, 'stop')) . '" style="display:inline" onsubmit="return confirm(' . esc_html(strval(json_encode(strval(exmtrans('ai_guard.stop.stop_agent_confirm'))))) . ')">'
+            . csrf_field()
+            . '<button type="submit" class="btn btn-xs btn-danger"><i class="fa fa-stop" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_guard.stop.stop_agent')) . '</button></form>';
     }
 
     /**
