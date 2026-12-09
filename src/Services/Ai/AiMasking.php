@@ -76,7 +76,9 @@ class AiMasking
      */
     protected static function read(): array
     {
+        // a json setting is read as objects
         $saved = System::ai_masking();
+        $saved = is_object($saved) ? json_decode(strval(json_encode($saved)), true) : $saved;
         $saved = is_array($saved) ? $saved : [];
         $patterns = [];
         foreach ((array)($saved['patterns'] ?? []) as $pattern) {
