@@ -78,7 +78,6 @@ class PluginInstaller
 
             //Get folder into zip file
             //Check existed file config (config.json)
-            $config_path = null;
             // A plugin that ships templates contains more than one config.json
             // (its own, plus one per template folder). The plugin's own file is
             // always the shallowest, so pick that rather than whichever entry
@@ -105,26 +104,32 @@ class PluginInstaller
                 $statname = $entryName;
             }
 
-            if (isset($statname)) {
-                if (!ZipService::extractNormalized($zip, $tmpfolderfullpath)) {
-                    $zip->close();
-                    $tmpDiskItem->disk()->delete($filename);
-                    return back()->with('errorMess', exmtrans('error.failure_import_file'));
-                }
+            // a zip without config.json: no plugin to install (the answer used to be empty, a blank page)
+            if (!isset($statname)) {
+                $zip->close();
+                $tmpDiskItem->disk()->delete($filename);
 
-                $config_path = path_join($tmpfolderfullpath, $statname);
+                return back()->with('errorMess', exmtrans('plugin.error.no_config'));
+            }
 
-                // get dirname
-                $dirname = pathinfo($statname, PATHINFO_DIRNAME);
+            if (!ZipService::extractNormalized($zip, $tmpfolderfullpath)) {
+                $zip->close();
+                $tmpDiskItem->disk()->delete($filename);
+                return back()->with('errorMess', exmtrans('error.failure_import_file'));
+            }
 
-                // if dirname is '.', $pluginFileBasePath is $tmpfolderpath
-                if ($dirname == '.') {
-                    $pluginFileBasePath = $tmpdir;
-                }
-                // else, $pluginFileBasePath is join $dirname
-                else {
-                    $pluginFileBasePath = path_join($tmpdir, $dirname);
-                }
+            $config_path = path_join($tmpfolderfullpath, $statname);
+
+            // get dirname
+            $dirname = pathinfo($statname, PATHINFO_DIRNAME);
+
+            // if dirname is '.', $pluginFileBasePath is $tmpfolderpath
+            if ($dirname == '.') {
+                $pluginFileBasePath = $tmpdir;
+            }
+            // else, $pluginFileBasePath is join $dirname
+            else {
+                $pluginFileBasePath = path_join($tmpdir, $dirname);
             }
 
             // remove zip
@@ -134,14 +139,7 @@ class PluginInstaller
             // delete zip
             $tmpDiskItem->disk()->delete($filename);
 
-            //Extract file if $checkExistedConfig = true
-            if (isset($config_path)) {
-                $response = static::copySavePlugin($config_path, $pluginFileBasePath, $diskService);
-            }
-            //return response
-            if (isset($response)) {
-                return $response;
-            }
+            return static::copySavePlugin($config_path, $pluginFileBasePath, $diskService);
         } catch (\Exception $ex) {
             throw $ex;
         } finally {
@@ -314,7 +312,8 @@ class PluginInstaller
         $json = json_decode_ex(File::get($config_path), true);
 
         //If $json nothing, then delete folder extracted, return admin/plugin with error message 'config.json wrong'
-        if ($json == null) {
+        // (a json that is not an object, such as a number or a text, is wrong too: the validator needs an array)
+        if (!is_array($json) || count($json) === 0) {
             return back()->with('errorMess', exmtrans('common.message.wrongconfig'));
         } else {
             //Validate json file with fields require
