@@ -1,0 +1,191 @@
+<?php
+
+namespace Exceedone\Exment\Services\AiAgent;
+
+use Exceedone\Exment\Model\AiAgent;
+use Exceedone\Exment\Model\AiAgentRun;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Services\Ai\AiMasking;
+use Exceedone\Exment\Services\Features;
+
+/**
+ * What people see of the works of the AI workers (BYO AI, ISS03067): the box "the suggestion of
+ * the AI" on the page of a data, and the list of the works for the system administrators and
+ * Audit. The rows the AI referred to are checked with the permissions of who looks, every time
+ * (a row they may not read is only "a data without permission"). People undo what the AI wrote
+ * (AiAgentPlans::undo) or stop a work that waits.
+ */
+class AiAgentReview
+{
+    /** The works shown on the page of a data, the newest first. */
+    public const BOX_RUNS = 5;
+
+    /** The reason of a work a person stopped. */
+    public const CANCELLED = 'cancelled';
+
+    /** The longest text of a value shown. */
+    public const VALUE_LENGTH = 1000;
+
+    public static function enabled(): bool
+    {
+        return Features::enabled(Features::AI_AGENT) && AiAgentRun::tableExists();
+    }
+
+    /**
+     * The works of a row, the newest first.
+     *
+     * @return \Illuminate\Support\Collection<int, AiAgentRun>
+     */
+    public static function runsOf(CustomValue $record, int $limit = self::BOX_RUNS)
+    {
+        if (!isset($record->id) || !static::enabled()) {
+            return collect();
+        }
+        return AiAgentRun::query()
+            ->where('table_name', strval($record->custom_table_name))
+            ->where('record_id', intval($record->id))
+            ->orderByDesc('id')->limit($limit)->get();
+    }
+
+    /**
+     * A work as it is shown.
+     *
+     * @param CustomValue|null $record the row of the work (to know whether who looks may undo it)
+     * @param bool $mask whether the values are masked (the list of the works: who looks may not read the row)
+     * @return array<string, mixed>
+     */
+    public static function view(AiAgentRun $run, ?CustomValue $record, bool $mask): array
+    {
+        $plan = $run->planArray();
+        $values = [];
+        foreach ((array)($plan['values'] ?? []) as $value) {
+            if (!is_array($value) || !isset($value['column'])) {
+                continue;
+            }
+            $values[] = [
+                'column' => strval($value['column']),
+                'label' => strval($value['label'] ?? $value['column']),
+                'before' => static::text($value['before'] ?? null, $mask),
+                'after' => static::text($value['after'] ?? null, $mask),
+            ];
+        }
+        $undo = is_array($plan['undo'] ?? null) ? $plan['undo'] : null;
+        $view = [
+            'id' => intval($run->id),
+            'agent' => static::agentName($run),
+            'status' => $run->status,
+            'status_label' => strval(exmtrans('ai_agent.run.statuses.' . $run->status)),
+            'reason' => $run->reason,
+            'mode' => strval(exmtrans('ai_agent.mode_options.' . (in_array($run->mode, AiAgentRun::MODES, true) ? $run->mode : AiAgentRun::MODE_SERVER))),
+            'requested_by' => static::userName($run->requested_user_id),
+            'acted_by' => static::userName($run->claimed_by),
+            'client' => $run->client_name,
+            'created_at' => $run->created_at?->format('Y-m-d H:i'),
+            'written_at' => $run->written_at?->format('Y-m-d H:i'),
+            'undone_at' => $run->undone_at?->format('Y-m-d H:i'),
+            'undo_skipped' => isset($undo) ? array_map('strval', (array)($undo['skipped'] ?? [])) : [],
+            'values' => $values,
+            'comment' => isset($plan['comment']) ? static::text($plan['comment'], $mask, 2000) : null,
+            'summary' => isset($plan['summary']) ? static::text($plan['summary'], $mask, 2000) : null,
+            'notes' => array_map(fn ($note) => static::text($note, $mask, 500), array_values((array)($plan['notes'] ?? []))),
+            'references' => static::references((array)($plan['references'] ?? []), $mask),
+            'can_undo' => false,
+            'can_cancel' => false,
+            'url' => null,
+        ];
+        if (isset($record)) {
+            $view['url'] = admin_urls('data', $record->custom_table_name, $record->id);
+            $editable = $record->enableEdit() === true || AiAgentWorkflow::actorOfStep($record);
+            $view['can_undo'] = $editable && $run->status === AiAgentRun::DONE && isset($run->written_at)
+                && !isset($run->undone_at) && count($values) > 0 && $record->enableEdit() === true;
+            $view['can_cancel'] = $editable && in_array($run->status, [AiAgentRun::PENDING, AiAgentRun::RUNNING], true);
+        }
+        if ($mask) {
+            // the counts of this masking are not of a work
+            AiMasking::takeCounts();
+        }
+        return $view;
+    }
+
+    /**
+     * Stop a work that waits or runs: nothing is written, a person handles it.
+     *
+     * @throws AiPlanException
+     */
+    public static function cancel(AiAgentRun $run, LoginUser $by): void
+    {
+        if (!in_array($run->status, [AiAgentRun::PENDING, AiAgentRun::RUNNING], true)) {
+            throw new AiPlanException(['The work is finished.'], 'finished');
+        }
+        $run->markFailed(static::CANCELLED, 'Stopped by user ' . intval($by->base_user_id) . '.');
+    }
+
+    /**
+     * The rows referred to, checked with the permissions of who looks (their labels masked when asked).
+     *
+     * @param array<int, mixed> $references
+     * @return array<int, array{label: string, url: string|null}>
+     */
+    public static function references(array $references, bool $mask = false): array
+    {
+        $out = [];
+        foreach ($references as $reference) {
+            if (!is_array($reference) || !isset($reference['table'], $reference['id'])) {
+                continue;
+            }
+            $label = strval(exmtrans('ai_agent.run.no_permission'));
+            $url = null;
+            $table = CustomTable::getEloquent(strval($reference['table']));
+            if (isset($table) && $table->enableAccess() === true) {
+                /** @var CustomValue|null $row */
+                $row = $table->getValueQuery()->where('id', intval($reference['id']))->first();
+                if (isset($row) && $row->enableAccess() === true) {
+                    $label = strval($table->table_view_name) . ' : ' . static::text(strval($row->getLabel()), $mask);
+                    $url = admin_urls('data', $table->table_name, $row->id);
+                }
+            }
+            $out[] = ['label' => $label, 'url' => $url];
+        }
+        return $out;
+    }
+
+    /**
+     * The text of a value (a list as one line), masked when asked.
+     *
+     * @param mixed $value
+     */
+    public static function text($value, bool $mask, int $length = self::VALUE_LENGTH): string
+    {
+        if (is_array($value)) {
+            $value = implode(', ', array_map(fn ($v) => is_scalar($v) ? strval($v) : strval(json_encode($v, JSON_UNESCAPED_UNICODE)), $value));
+        } elseif (is_bool($value)) {
+            $value = $value ? '1' : '0';
+        } elseif (!is_scalar($value)) {
+            $value = '';
+        }
+        $text = mb_substr(strval($value), 0, $length);
+        return $mask ? AiMasking::mask($text) : $text;
+    }
+
+    protected static function agentName(AiAgentRun $run): string
+    {
+        if (isset($run->ai_agent_id) && AiAgent::tableExists()) {
+            $agent = AiAgent::query()->find($run->ai_agent_id);
+            if ($agent instanceof AiAgent) {
+                return strval($agent->name);
+            }
+        }
+        return static::userName($run->agent_user_id) ?? strval(exmtrans('ai_agent.default_user_name'));
+    }
+
+    protected static function userName(?int $id): ?string
+    {
+        if (!isset($id)) {
+            return null;
+        }
+        $name = getUserName(strval($id));
+        return is_string($name) && $name !== '' ? $name : null;
+    }
+}

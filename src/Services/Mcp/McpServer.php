@@ -79,6 +79,8 @@ class McpServer
         switch ($method) {
             case 'initialize':
                 $asked = $params['protocolVersion'] ?? null;
+                // the name of the app, kept for the works of the AI workers (BYO AI)
+                McpClients::remember($this->user, $params['clientInfo'] ?? null);
                 return [
                     'protocolVersion' => in_array($asked, static::PROTOCOL_VERSIONS, true) ? $asked : static::PROTOCOL_VERSIONS[0],
                     'capabilities' => ['tools' => ['listChanged' => false]],
