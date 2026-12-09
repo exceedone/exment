@@ -209,6 +209,8 @@ class Features
             'api' => ['mcp'],
             // an AI (a client of MCP) reads and writes the data
             'ai' => true,
+            // what of the data an AI is given (BYO AI): the masking of the texts
+            'action' => ['label' => 'exment::exment.ai_masking.open', 'url' => admin_url('ai_masking')],
         ]);
         // making tables from MCP (ISS02962): the plan first, then the table as planned; for the
         // system administrators with a key of the scope table_write; off until it is turned on
@@ -232,6 +234,7 @@ class Features
             'who' => false,
             // the data of the tables chosen goes to the service of the AI
             'ai' => true,
+            'action' => ['label' => 'exment::exment.ai_masking.open', 'url' => admin_url('ai_masking')],
         ]);
         // the safety check: its page, the answer page (SafetyCheckAnswerController),
         // the automatic sending (exment:safetywatch) and its LINE answers. Every

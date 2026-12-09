@@ -12,6 +12,7 @@ use Exceedone\Exment\Services\Ai\AiProviderException;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiResponse;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
+use Exceedone\Exment\Services\Ai\AiMasking;
 use Exceedone\Exment\Services\Mcp\McpTools;
 
 /**
@@ -20,7 +21,8 @@ use Exceedone\Exment\Services\Mcp\McpTools;
  * 1. the checks: the feature is on, the user of the AI is there and not stopped, the one who asked
  *    may read the row (the AI never reads more than the one who asked), the user of the AI may read it
  * 2. the request: the instructions of Exment and of the administrator (the only instructions), the
- *    row as data (inside untrusted_data, the encrypted columns left out, long texts cut)
+ *    row as data (inside untrusted_data, through AiDataFilter: the columns "Not given to AI" and
+ *    the encrypted columns left out, the texts masked; long texts cut)
  * 3. the AI (AiProviders::make()), as the user of the AI
  * 4. what happened is kept in the run: done, or given back to a person with the reason; the
  *    tokens and the cost in both cases
@@ -129,7 +131,10 @@ class AiAgentRunner
     protected static function ask(AiAgentRun $run, CustomValue $record): void
     {
         $system = static::system(strval($run->instruction));
+        // what the data masks is counted (kept in the run, never the text)
+        AiMasking::takeCounts();
         $user = static::data($record);
+        $masked = AiMasking::takeCounts();
         $request = AiProviders::request($system, $user, [], static::outputSchema());
         $provider = AiProviders::make();
         $response = $provider->run($request);
@@ -140,6 +145,7 @@ class AiAgentRunner
             'model' => $response->model,
             'cost' => $response->cost,
             'request_ids' => $response->requestIds,
+            'masked' => $masked,
         ];
         $finished = static::finish($run, function (AiAgentRun $fresh) use ($response, $usage) {
             if (!$response->ok()) {

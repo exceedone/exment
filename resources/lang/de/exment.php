@@ -9254,6 +9254,31 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             ],
         ],
     ],
+    // the masking of the texts given to an AI (BYO AI, ISS03067)
+    'ai_masking' => [
+        'header' => 'BYO AI: Maskierung',
+        'description' => 'Im Text, der an eine KI geht (Antworten von MCP, Daten für die KI-Agenten), wird alles, was eine der Formen unten hat, vor der Übergabe durch "＊＊＊" ersetzt. Nur die Anzahl je Form wird festgehalten (nie der Text).',
+        'open' => 'Maskierung',
+        'enabled' => 'Texte maskieren',
+        'defaults' => 'Standardformen',
+        'patterns' => 'Weitere Formen',
+        'patterns_placeholder' => 'Personalnummer: EMP-[0-9]{6}',
+        'error_line' => 'Zeile :line: "Name: regulärer Ausdruck" schreiben (Name höchstens 40 Zeichen).',
+        'error_regex' => 'Zeile :line: Der reguläre Ausdruck ist ungültig.',
+        'error_count' => 'Höchstens :max weitere Formen.',
+        'help' => [
+            'enabled' => 'Standardmäßig an. Wenn aus, gehen Telefonnummern, E-Mail-Adressen usw. unverändert an die KI.',
+            'defaults' => 'Eine nicht angehakte Form wird nicht maskiert. Zahlenformen werden mit Prüfziffer und Länge geprüft, damit Datumsangaben, IDs usw. nicht versehentlich maskiert werden.',
+            'patterns' => 'Eine pro Zeile: "Name: regulärer Ausdruck" (ohne Begrenzer wie /). Der ganze Treffer wird maskiert. Höchstens :max.',
+        ],
+        'patterns_default' => [
+            'my_number' => 'Persönliche Nummer Japans (12 Ziffern, mit Prüfziffer)',
+            'credit_card' => 'Kartennummer (13 bis 19 Ziffern, Luhn-Prüfung)',
+            'phone' => 'Telefonnummer (Japan, auch +81)',
+            'email' => 'E-Mail-Adresse',
+            'bank_account' => 'Bankkonto (7 Ziffern nahe "口座", "普通", "当座")',
+        ],
+    ],
     // the AI agents (ISS03067)
     'ai_agent' => [
         'default_user_name' => 'KI-Agent',

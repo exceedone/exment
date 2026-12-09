@@ -494,6 +494,9 @@ class RouteServiceProvider extends ServiceProvider
             // the design document of the site (SiteSpec)
             $router->get('site_spec', 'SiteSpecController@index');
             $router->post('site_spec/download', 'SiteSpecController@download');
+            // the masking of the texts given to an AI (BYO AI)
+            $router->get('ai_masking', 'AiMaskingController@index');
+            $router->post('ai_masking', 'AiMaskingController@post');
             // a pack: bring it up to date, or undo its last update
             $router->post('feature/pack/{key}/update', 'FeatureController@packUpdate');
             $router->post('feature/pack/{key}/undo', 'FeatureController@packUndo');

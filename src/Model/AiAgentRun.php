@@ -41,6 +41,7 @@ use Illuminate\Support\Facades\Schema;
  * @property int $tool_calls
  * @property float|null $cost
  * @property string|null $request_ids
+ * @property string|null $masked
  * @property int|null $duration_ms
  * @property string|null $prompt_text
  * @property string|null $answer_text
@@ -250,6 +251,10 @@ class AiAgentRun extends Model
         }
         if (array_key_exists('cost', $usage)) {
             $this->cost = is_null($usage['cost']) ? null : floatval($usage['cost']);
+        }
+        // what was masked in the text given to the AI, by pattern (never the text: AiMasking)
+        if (array_key_exists('masked', $usage)) {
+            $this->masked = is_array($usage['masked']) ? \Exceedone\Exment\Services\Ai\AiMasking::countsText($usage['masked']) : null;
         }
         if (isset($usage['request_ids'])) {
             $this->request_ids = strval(json_encode(array_values(array_map('strval', (array)$usage['request_ids']))));

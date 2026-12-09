@@ -10,6 +10,7 @@ use Exceedone\Exment\Model\DataAccessLog;
 use Exceedone\Exment\Services\LogManagement\DataAccessLogs;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
+use Exceedone\Exment\Services\Ai\AiMasking;
 use Exceedone\Exment\Services\MemberDirectory;
 use Exceedone\Exment\Services\UserApiKeys;
 
@@ -335,6 +336,8 @@ class McpTools
      */
     public function call(string $name, array $args): array
     {
+        // what this call masks is counted from 0 (kept in the log of the MCP calls)
+        AiMasking::takeCounts();
         try {
             switch ($name) {
                 case 'list_tables':
@@ -370,14 +373,14 @@ class McpTools
                     if (!isset($found)) {
                         throw new ToolError('No such organization.');
                     }
-                    return $this->answer(['organization' => $found['organization']] + $this->page($found['users'], $args, 'users'));
+                    return $this->answer(AiMasking::maskValue(['organization' => $found['organization']] + $this->page($found['users'], $args, 'users')));
                 case 'list_user_organizations':
                     $this->needMembers(ApiScope::USER_ORG_READ, ApiScope::USER_ORG_WRITE);
                     $found = MemberDirectory::userOrganizations($this->intArg($args, 'user_id'));
                     if (!isset($found)) {
                         throw new ToolError('No such user.');
                     }
-                    return $this->answer(['user' => $found['user']] + $this->page($found['organizations'], $args, 'organizations'));
+                    return $this->answer(AiMasking::maskValue(['user' => $found['user']] + $this->page($found['organizations'], $args, 'organizations')));
                 case 'list_role_groups':
                     $this->needMembers(ApiScope::ROLE_GROUP_READ, ApiScope::ROLE_GROUP_WRITE);
                     return $this->answer($this->page(MemberDirectory::roleGroups(), $args, 'role_groups'));
@@ -391,7 +394,7 @@ class McpTools
                     $users = $this->page($found['user'], $args, 'user');
                     $organizations = $this->page($found['organization'], $args, 'organization');
                     unset($found['user'], $found['organization']);
-                    return $this->answer($found + ['user' => $users, 'organization' => $organizations]);
+                    return $this->answer(AiMasking::maskValue($found + ['user' => $users, 'organization' => $organizations]));
                 case 'plan_table':
                     $this->needBuild();
                     $plan = TableBuilder::plan($args);
@@ -897,7 +900,7 @@ class McpTools
             }
             $rows[] = [
                 'id' => $document->id,
-                'name' => $document->getValue('document_name'),
+                'name' => AiDataFilter::text($document->getValue('document_name')),
                 'file' => $document->getValue('file_uuid'),
                 'created_at' => $document->created_at?->format('Y-m-d H:i:s'),
                 'created_user' => getUserName($document->created_user_id),

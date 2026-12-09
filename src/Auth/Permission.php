@@ -340,6 +340,8 @@ class Permission
             case "log_alerts":
             case "log_integrity":
             case "country_filter":
+            // the masking of the texts given to an AI (BYO AI)
+            case "ai_masking":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_key_exists('system', $this->permission_details);
                 }

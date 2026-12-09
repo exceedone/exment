@@ -9282,6 +9282,31 @@ ${document_summary}
             ],
         ],
     ],
+    // the masking of the texts given to an AI (BYO AI, ISS03067)
+    'ai_masking' => [
+        'header' => 'BYO AI：伏せ字',
+        'description' => 'AI に渡す文（MCP の答え、AI エージェントに渡すデータ）の中で、決めた形に合うところを「＊＊＊」に置きかえてから渡します。伏せたことは、形ごとの数だけを記録に残します（中身は残しません）。',
+        'open' => '伏せ字の設定',
+        'enabled' => '伏せ字を使う',
+        'defaults' => '初期値の形',
+        'patterns' => '足す形',
+        'patterns_placeholder' => '社員番号: EMP-[0-9]{6}',
+        'error_line' => ':line 行目：「名前: 正規表現」の形で書いてください（名前は 40 字まで）。',
+        'error_regex' => ':line 行目：正規表現が正しくありません。',
+        'error_count' => '足す形は :max 個までです。',
+        'help' => [
+            'enabled' => '初期値は「使う」です。使わないにすると、電話番号・メールアドレスなども、そのまま AI に渡ります。',
+            'defaults' => 'チェックを外した形は伏せません。数字の形は、検査の数字や桁で確かめ、日付や ID などを間違えて伏せないようにしています。',
+            'patterns' => '1 行に 1 つ、「名前: 正規表現」の形で書きます（区切りの記号 / などは付けません）。合ったところ全体を伏せます。:max 個まで。',
+        ],
+        'patterns_default' => [
+            'my_number' => 'マイナンバー（12 桁、検査の数字を確かめる）',
+            'credit_card' => 'カード番号（13〜19 桁、Luhn で確かめる）',
+            'phone' => '電話番号（日本の番号、+81 も）',
+            'email' => 'メールアドレス',
+            'bank_account' => '口座番号（「口座」「普通」「当座」などの近くの 7 桁）',
+        ],
+    ],
     // the AI agents (ISS03067)
     'ai_agent' => [
         'default_user_name' => 'AI エージェント',
