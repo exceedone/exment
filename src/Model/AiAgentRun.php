@@ -180,6 +180,38 @@ class AiAgentRun extends Model
     }
 
     /**
+     * The reason of a run as words in the language of the page (the code when there are none):
+     * "limit_<what>" names the limit.
+     */
+    public static function reasonText(?string $reason): ?string
+    {
+        if (!isset($reason) || $reason === '') {
+            return null;
+        }
+        if (preg_match('/\Alimit_([a-z_]+)\z/', $reason, $m) === 1) {
+            return strval(exmtrans('ai_agent.run.reasons.limit', ['limit' => $m[1]]));
+        }
+        if (preg_match('/\A[a-z_]+\z/', $reason) === 1 && \Lang::has('exment::exment.ai_agent.run.reasons.' . $reason)) {
+            return strval(exmtrans('ai_agent.run.reasons.' . $reason));
+        }
+        return $reason;
+    }
+
+    /**
+     * The reason as HTML: the words, and the code in small text (escaped).
+     */
+    public static function reasonHtml(?string $reason): string
+    {
+        $text = static::reasonText($reason);
+        if (!isset($text)) {
+            return '';
+        }
+        $code = strval($reason);
+        return '<span title="' . e($code) . '">' . e($text) . '</span>'
+            . ($text !== $code ? ' <small class="text-muted">(' . e($code) . ')</small>' : '');
+    }
+
+    /**
      * Given back to a person: nothing was written.
      *
      * @param array<string, mixed> $usage what the AI used before (also a failed run costs)

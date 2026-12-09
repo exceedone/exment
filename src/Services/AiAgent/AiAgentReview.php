@@ -78,6 +78,7 @@ class AiAgentReview
             'status' => $run->status,
             'status_label' => strval(exmtrans('ai_agent.run.statuses.' . $run->status)),
             'reason' => $run->reason,
+            'reason_html' => AiAgentRun::reasonHtml($run->reason),
             'mode' => strval(exmtrans('ai_agent.mode_options.' . (in_array($run->mode, AiAgentRun::MODES, true) ? $run->mode : AiAgentRun::MODE_SERVER))),
             'requested_by' => static::userName($run->requested_user_id),
             'acted_by' => static::userName($run->claimed_by),
