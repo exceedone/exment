@@ -3,7 +3,7 @@
 namespace Exceedone\Exment\Services\Auth2factor\Providers;
 
 use Exceedone\Exment\Services\Auth2factor\Auth2factorService;
-use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Services\Auth2factor\Auth2factorSettings;
 use Exceedone\Exment\Auth\ThrottlesLogins;
 use Exceedone\Exment\Enums\MailKeyName;
 use Exceedone\Exment\Controllers\AuthTrait;
@@ -32,7 +32,7 @@ class Email
     public function index()
     {
         return view('exment::auth.2factor.2factor-email', $this->getLoginPageData([
-            'email_send_verify' => exmtrans('2factor.message.email_send_verify', config('exment.login_2factor_valid_period', 10))
+            'email_send_verify' => exmtrans('2factor.message.email_send_verify', Auth2factorSettings::validPeriod())
         ]));
     }
 
@@ -67,8 +67,8 @@ class Email
             ]);
         }
 
-        // set session for 2factor
-        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        // set session for 2factor; the browser remembered when the user asked for it
+        Auth2factorService::completeVerification($loginuser, \Exceedone\Exment\Enums\Login2FactorProviderType::EMAIL, $request->boolean('remember_device'));
         admin_toastr(trans('admin.login_successful'));
 
         return redirect(admin_url(''));
@@ -81,8 +81,8 @@ class Email
 
         // set 2factor params
         $verify_code = random_int(100000, 999999);
-        // (int): read from .env as a string, which Carbon 3 refuses
-        $valid_period_datetime = Carbon::now()->addMinutes((int) config('exment.login_2factor_valid_period', 10));
+        // the value of the screen, else .env (an int: Carbon 3 refuses a string)
+        $valid_period_datetime = Carbon::now()->addMinutes(Auth2factorSettings::validPeriod());
 
         // send verify
         if (!Auth2factorService::addAndSendVerify('email', $verify_code, $valid_period_datetime, MailKeyName::VERIFY_2FACTOR, [

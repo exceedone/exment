@@ -166,6 +166,8 @@ class AccountSuspensions
                 $each->suspended_by = $byUserId;
                 $each->save();
                 GuestSwitches::endSessions($each);
+                // the browsers remembered for the 2-step verification
+                \Exceedone\Exment\Services\Auth2factor\RememberedDevices::forgetLogin(intval($each->id));
             }
             UserApiKeys::revokeAllOfUser($userId, $byUserId);
             GuestPolicy::revokeOAuthTokens($userId);

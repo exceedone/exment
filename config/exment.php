@@ -415,6 +415,14 @@ return [
     */
     'login_2factor_valid_period' =>  env('EXMENT_LOGIN_2FACTOR_VALID_PERIOD', 10),
 
+    // the 2-step verification required (a hosted service): on whatever the screen says, and the
+    // screen cannot turn it off. The logins by SSO (SAML, OAuth) are not asked, as before.
+    'login_2factor_required' => env('EXMENT_LOGIN_2FACTOR_REQUIRED', false),
+
+    // the days a user may put off the registration of the 2-step verification after it is turned
+    // on, when the screen has no value (0: none, as before)
+    'login_2factor_grace_days' => env('EXMENT_LOGIN_2FACTOR_GRACE_DAYS', 0),
+
     // the mails of the 2-step verification: the country and the region from the headers of the CDN in
     // front of the site (CloudFront, Cloudflare). Only with a CDN that sets them: anyone could send them.
     'login_location_headers' => env('EXMENT_LOGIN_LOCATION_HEADERS', false),
