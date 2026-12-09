@@ -260,11 +260,23 @@ class AiDataFilterTest extends ApiTestBase
         $this->assertFalse(AiDataFilter::settingShown());
         $this->assertStringNotContainsString(AiDataFilter::COLUMN_OPTION, $columnPage());
         $this->assertStringNotContainsString(AiDataFilter::TABLE_OPTION, $tablePage());
+    }
 
-        // set already: shown, so it can be turned off
+    public function testASettingMadeIsShownWhileTheFeaturesAreOff(): void
+    {
+        $this->setFeatures([Features::MCP => ['enabled' => false], AiAgents::FEATURE => ['enabled' => false]]);
         $this->exclude(static::TABLE, static::COLUMN);
         $this->hide(static::TABLE);
-        $this->assertStringContainsString(AiDataFilter::COLUMN_OPTION, $columnPage());
-        $this->assertStringContainsString(AiDataFilter::TABLE_OPTION, $tablePage());
+        $this->be($this->admin());
+        $column = CustomColumn::getEloquent(static::COLUMN, static::TABLE);
+        $table = CustomTable::getEloquent(static::TABLE);
+        $this->assertFalse(AiDataFilter::settingShown());
+        $this->assertTrue(AiDataFilter::columnExcluded(CustomColumn::query()->find($column->id)), 'the option is saved');
+        $this->assertTrue(AiDataFilter::tableHidden(CustomTable::query()->find($table->id)), 'the option is saved');
+
+        // set already: shown, so it can be turned off
+        $this->assertStringContainsString(AiDataFilter::TABLE_OPTION, (string)$this->get(admin_urls('table', $table->id, 'edit'))->assertOk()->getContent());
+        System::clearRequestSession();
+        $this->assertStringContainsString(AiDataFilter::COLUMN_OPTION, (string)$this->get(admin_urls('column', static::TABLE, $column->id, 'edit'))->assertOk()->getContent());
     }
 }
