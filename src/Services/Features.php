@@ -477,6 +477,16 @@ class Features
             'manual' => 'version_thinning',
             'who' => false,
         ]);
+        // the storage usage (ISS03075): the breakdown of the storage, the largest tables and
+        // folders, the temporary files left behind; off until it is turned on (the system
+        // administrators only)
+        $core[\Exceedone\Exment\Services\StorageUsage::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.storage_usage',
+            'description' => 'exment::exment.feature.features.storage_usage_help',
+            'endpoints' => ['storage_usage'],
+            'menu' => 'storage_usage',
+            'who' => false,
+        ]);
         // the periodic review of the permissions (Services\AccessReviews, ISS00151): off until it is
         // turned on; the system administrators start it, the reviewers chosen decide
         $core[AccessReviews::FEATURE] = static::definition([

@@ -434,6 +434,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('account_inactivity/settings', 'AccountInactivityController@settings');
             $router->post('account_inactivity/suspend', 'AccountInactivityController@suspend');
             $router->post('account_inactivity/{id}/restore', 'AccountInactivityController@restore');
+            // the storage usage (ISS03075)
+            $router->get('storage_usage', 'StorageUsageController@index');
+            $router->post('storage_usage/clean', 'StorageUsageController@clean');
             // the thinning of the older versions of the attachments (ISS02982)
             $router->get('version_thinning', 'VersionThinningController@index');
             $router->post('version_thinning/settings', 'VersionThinningController@settings');

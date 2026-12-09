@@ -33,7 +33,7 @@ class MenuArranger
         ['master', [['table', 'base_info'], ['table', 'organization'], ['table', 'user'], ['table', 'information']]],
         ['admin_data', [['system', 'custom_table'], ['system', 'studio'], ['system', 'menu'], ['system', 'workflow'], ['table', 'mail_template'], ['system', 'notify'], ['system', 'cell_style_preset'], ['system', 'template'], ['system', 'trash']]],
         ['admin_user', [['system', 'loginuser'], ['system', 'role_group'], ['system', 'login_setting'], ['system', 'api_setting'], ['system', 'operation_log']]],
-        ['admin', [['system', 'system'], ['system', 'safety_check_setting'], ['system', 'meili_setting'], ['system', 'feature'], ['system', 'plugin'], ['system', 'backup'], ['system', 'version_thinning'], ['system', 'tuning'], ['system', 'security_check'], ['system', 'scheduled_jobs'], ['system', 'sync'], ['system', 'guests'], ['system', 'account_inactivity'], ['system', 'access_reviews'], ['system', 'log_management'], ['system', 'mail_queue'], ['system', 'automations'], ['system', 'insights'], ['system', 'maintenance']]],
+        ['admin', [['system', 'system'], ['system', 'safety_check_setting'], ['system', 'meili_setting'], ['system', 'feature'], ['system', 'plugin'], ['system', 'backup'], ['system', 'version_thinning'], ['system', 'tuning'], ['system', 'security_check'], ['system', 'scheduled_jobs'], ['system', 'sync'], ['system', 'guests'], ['system', 'account_inactivity'], ['system', 'access_reviews'], ['system', 'log_management'], ['system', 'storage_usage'], ['system', 'mail_queue'], ['system', 'automations'], ['system', 'insights'], ['system', 'maintenance']]],
     ];
 
     /** The settings, after the groups of the feature map (master is 90). */
