@@ -211,6 +211,10 @@ class AiAgentRequestTest extends FeatureTestBase
             $run->refresh();
             $this->assertSame(AiAgentRun::FAILED, $run->status, $reason);
             $this->assertSame($reason, $run->reason);
+            if ($reason === 'refused') {
+                // told plainly, with the category; the AI was asked once
+                $this->assertSame(strval(exmtrans('ai_agent.refused')) . ' (cyber)', $run->error);
+            }
         }
 
         // the feature turned off while it waited

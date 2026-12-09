@@ -136,7 +136,11 @@ class AiAgentRunner
         ];
         $finished = static::finish($run, function (AiAgentRun $fresh) use ($response, $usage) {
             if (!$response->ok()) {
-                $fresh->markFailed(static::reasonOf($response), null, $usage);
+                // declined: never asked of another model, the work goes back to a person
+                $error = $response->status === AiResponse::STATUS_REFUSED
+                    ? strval(exmtrans('ai_agent.refused')) . (isset($response->refusalCategory) ? ' (' . $response->refusalCategory . ')' : '')
+                    : null;
+                $fresh->markFailed(static::reasonOf($response), $error, $usage);
                 return;
             }
             // stage 1 skeleton: the columns proposed only (checked and written in the next part)

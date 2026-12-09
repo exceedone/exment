@@ -9254,5 +9254,6 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
     'ai_agent' => [
         'default_user_name' => 'KI-Agent',
         'cannot_sign_in' => 'Dies ist der Benutzer eines KI-Agenten. Er kann sich nicht anmelden.',
+        'refused' => 'Die KI konnte dies nicht bearbeiten (sie hat abgelehnt). Eine Person übernimmt.',
     ],
 ];

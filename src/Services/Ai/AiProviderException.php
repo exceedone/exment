@@ -22,6 +22,11 @@ class AiProviderException extends \RuntimeException
     public const AUTH = 'auth';
     /** Too many requests (after the retries). */
     public const RATE_LIMIT = 'rate_limit';
+    /** The service is overloaded or has a server error (5xx, after the retries). */
+    public const UNAVAILABLE = 'unavailable';
+
+    /** The reasons for which another model may be tried (the service, not the request, is the cause). */
+    public const AVAILABILITY = [self::TIMEOUT, self::CONNECTION, self::RATE_LIMIT, self::UNAVAILABLE];
     /** Another error of the service (as a request it refused). */
     public const API = 'api';
 

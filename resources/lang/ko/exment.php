@@ -9254,5 +9254,6 @@ ${document_summary}
     'ai_agent' => [
         'default_user_name' => 'AI 에이전트',
         'cannot_sign_in' => 'AI 에이전트용 사용자입니다. 로그인할 수 없습니다.',
+        'refused' => 'AI가 처리할 수 없었습니다(AI가 거절했습니다). 사람이 처리해 주세요.',
     ],
 ];

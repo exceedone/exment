@@ -9282,5 +9282,6 @@ ${document_summary}
     'ai_agent' => [
         'default_user_name' => 'AI エージェント',
         'cannot_sign_in' => 'AI エージェント用のユーザーです。ログインできません。',
+        'refused' => 'AI が対応できませんでした（AI が断りました）。人が対応してください。',
     ],
 ];

@@ -9283,5 +9283,6 @@ This link can be used until ${document_expires}. If you do not know why you rece
     'ai_agent' => [
         'default_user_name' => 'AI agent',
         'cannot_sign_in' => 'This is the user of an AI agent. It cannot sign in.',
+        'refused' => 'The AI could not handle this (it declined). A person handles it.',
     ],
 ];
