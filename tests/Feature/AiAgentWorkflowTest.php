@@ -158,7 +158,7 @@ class AiAgentWorkflowTest extends FeatureTestBase
         $this->assertSame(AiAgentRun::PENDING, $run->status);
         $this->assertSame($agent->id, $run->ai_agent_id);
         $this->assertSame('Write a draft in memo.', $run->instruction);
-        $this->assertSame(['columns' => ['memo'], 'comment' => true], $run->writeRules());
+        $this->assertSame(['columns' => ['memo'], 'comment' => true, 'children' => []], $run->writeRules());
 
         // the bell to the people who may act for it
         $user1 = LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER1)->firstOrFail();

@@ -89,8 +89,14 @@ class AiAgentRunController extends AdminControllerBase
         try {
             $result = AiAgentPlans::undo($run, \Exment::user());
             admin_toastr(strval(exmtrans('ai_agent.run.undone', ['count' => count($result['restored'])])));
+            if (count($result['deleted']) > 0) {
+                admin_toastr(strval(exmtrans('ai_agent.run.undone_rows', ['count' => count($result['deleted'])])));
+            }
             if (count($result['skipped']) > 0) {
                 admin_toastr(strval(exmtrans('ai_agent.run.undo_skipped', ['columns' => implode(', ', $result['skipped'])])), 'warning');
+            }
+            if (count($result['kept']) > 0) {
+                admin_toastr(strval(exmtrans('ai_agent.run.undo_kept', ['rows' => implode(', ', $result['kept'])])), 'warning');
             }
         } catch (AiPlanException $e) {
             admin_toastr(implode(' ', $e->errors), 'error');

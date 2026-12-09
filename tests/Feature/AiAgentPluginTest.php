@@ -86,7 +86,7 @@ class AiAgentPluginTest extends FeatureTestBase
         $run = AiAgents::requestOf($row, 'Plugin reply draft', \Exment::user(), ['source_name' => 'test_plugin', 'instruction' => 'The ticket.']);
         $this->assertSame(AiAgentRun::PENDING, $run->status, 'the AI of a person takes it: it waits');
         $this->assertSame(intval($agent->id), intval($run->ai_agent_id));
-        $this->assertSame(['columns' => ['text'], 'comment' => true], $run->writeRules());
+        $this->assertSame(['columns' => ['text'], 'comment' => true, 'children' => []], $run->writeRules());
         $this->assertSame("Write a draft.\n\nThe ticket.", $run->instruction);
 
         $heard = [];

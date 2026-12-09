@@ -259,9 +259,10 @@ class AiAgentRun extends Model
     }
 
     /**
-     * What the run may write: the columns (names) and whether one comment.
+     * What the run may write: the columns (names), whether one comment, and the child tables it
+     * may add rows to under the row of the work (table name => the columns of those rows).
      *
-     * @return array{columns: array<int, string>, comment: bool}
+     * @return array{columns: array<int, string>, comment: bool, children: array<string, array<int, string>>}
      */
     public function writeRules(): array
     {
@@ -271,7 +272,7 @@ class AiAgentRun extends Model
 
     /**
      * @param array<mixed> $rules
-     * @return array{columns: array<int, string>, comment: bool}
+     * @return array{columns: array<int, string>, comment: bool, children: array<string, array<int, string>>}
      */
     public static function rulesOf(array $rules): array
     {
@@ -281,7 +282,17 @@ class AiAgentRun extends Model
                 $columns[] = $column;
             }
         }
-        return ['columns' => array_values(array_unique($columns)), 'comment' => boolval($rules['comment'] ?? false)];
+        $children = [];
+        foreach ((array)($rules['children'] ?? []) as $tableName => $childColumns) {
+            if (!is_string($tableName) || $tableName === '') {
+                continue;
+            }
+            $names = array_values(array_unique(array_filter((array)$childColumns, fn ($name) => is_string($name) && $name !== '')));
+            if (count($names) > 0) {
+                $children[$tableName] = $names;
+            }
+        }
+        return ['columns' => array_values(array_unique($columns)), 'comment' => boolval($rules['comment'] ?? false), 'children' => $children];
     }
 
     /** @var bool|null whether the column client_flagged is there */

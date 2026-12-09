@@ -113,8 +113,8 @@ class AiAgentSettingsTest extends FeatureTestBase
             'write_columns' => [TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL . '.text', TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL . '.text', 'nonsense'],
             'write_comment' => true,
         ]);
-        $this->assertSame(['columns' => ['text'], 'comment' => true], $agent->rulesFor(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL));
-        $this->assertSame(['columns' => [], 'comment' => true], $agent->rulesFor(TestDefine::TESTDATA_TABLE_NAME_EDIT));
+        $this->assertSame(['columns' => ['text'], 'comment' => true, 'children' => []], $agent->rulesFor(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL));
+        $this->assertSame(['columns' => [], 'comment' => true, 'children' => []], $agent->rulesFor(TestDefine::TESTDATA_TABLE_NAME_EDIT));
         $this->assertTrue($agent->readsTable(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL));
         $this->assertFalse($agent->readsTable(TestDefine::TESTDATA_TABLE_NAME_EDIT));
 
@@ -142,7 +142,7 @@ class AiAgentSettingsTest extends FeatureTestBase
         $this->assertSame(AiAgentRun::MODE_MCP, $run->mode);
         $this->assertSame(AiAgentRun::PENDING, $run->status, 'it waits for the AI of a person');
         $this->assertSame($agent->id, $run->ai_agent_id);
-        $this->assertSame(['columns' => ['text'], 'comment' => true], $run->writeRules());
+        $this->assertSame(['columns' => ['text'], 'comment' => true, 'children' => []], $run->writeRules());
         $this->assertSame("Write a draft of the reply.\n\nMind the date.", $run->instruction);
         Queue::assertNotPushed(AiAgentRunJob::class);
     }

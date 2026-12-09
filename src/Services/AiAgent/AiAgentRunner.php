@@ -146,11 +146,11 @@ class AiAgentRunner
         // what the data masks is counted (kept in the run, never the text); how much is given too
         AiMasking::takeCounts();
         \Exceedone\Exment\Services\Ai\AiSent::reset();
-        $user = static::data($record);
+        $user = static::data($record, $run);
         $masked = AiMasking::takeCounts();
         $model = strval(config('exment.ai_agent.model', AiProviders::DEFAULT_MODEL));
         $fallbacks = AiGuard::allowedModels(AiProviders::fallbackModelsOf(config('exment.ai_agent.fallbacks', ''), $model === '' ? AiProviders::DEFAULT_MODEL : $model));
-        $request = AiProviders::request($system, $user, [], static::outputSchema(), ['fallbacks' => $fallbacks]);
+        $request = AiProviders::request($system, $user, [], static::outputSchema(count($run->writeRules()['children']) > 0), ['fallbacks' => $fallbacks]);
         $provider = AiProviders::make();
         $response = $provider->run($request);
         \Exceedone\Exment\Services\Ai\AiSent::forRun($run);
@@ -183,6 +183,7 @@ class AiAgentRunner
             try {
                 $plan = AiAgentPlans::check($fresh, $record, [
                     'values' => $response->data['values'] ?? [],
+                    'children' => $response->data['children'] ?? null,
                     'comment' => $response->data['comment'] ?? null,
                     'summary' => $response->data['summary'] ?? null,
                     'notes' => $response->data['notes'] ?? [],
@@ -313,9 +314,10 @@ class AiAgentRunner
 
     /**
      * The row as data: inside untrusted_data, after the note that it is data; the columns "Not
-     * given to AI" and the encrypted columns left out (not even masked: AiDataFilter), long texts cut.
+     * given to AI" and the encrypted columns left out (not even masked: AiDataFilter), long texts
+     * cut. With the run: the rows there are in the child tables it adds rows to (stage 3).
      */
-    public static function data(CustomValue $record): string
+    public static function data(CustomValue $record, ?AiAgentRun $run = null): string
     {
         $table = $record->custom_table;
         $values = AiDataFilter::values($record->value, $table, true);
@@ -328,6 +330,15 @@ class AiAgentRunner
                 'updated_at' => $record->updated_at?->format('Y-m-d H:i:s'),
             ],
         ];
+        if (isset($run)) {
+            $children = [];
+            foreach (AiAgentChildren::forAi($run, $record) as $child) {
+                $children[] = ['table' => $child['table'], 'label' => $child['label'], 'rows' => array_map(fn ($one) => ['values' => static::cut($one['values'])] + $one, $child['rows'])];
+            }
+            if (count($children) > 0) {
+                $row['child_rows'] = $children;
+            }
+        }
         $json = json_encode(['untrusted_data' => $row], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
         return McpTools::DATA_NOTE . "\n" . $json;
     }
@@ -361,17 +372,52 @@ class AiAgentRunner
         $lines[] = $rules['comment']
             ? 'You may write one comment for the people (at most ' . AiAgentPlans::COMMENT_LENGTH . ' characters).'
             : 'Do not write a comment (leave "comment" empty).';
+        // the child tables it adds rows to under the row (stage 3): saved as drafts a person checks
+        $children = AiAgentChildren::forAi($run, $record, null, false);
+        if (count($children) > 0) {
+            $lines[] = 'You may add rows under the row (in "children", at most ' . AiAgentChildren::MAX_ROWS . '; leave it empty when none is needed). They are saved as drafts a person checks. The tables and their columns:';
+            foreach ($children as $child) {
+                $lines[] = '- table ' . $child['table'] . ' (' . $child['label'] . '):';
+                foreach ($child['columns_you_may_write'] as $column) {
+                    $lines[] = '  - ' . $column['column'] . ' (' . $column['label'] . '): ' . $column['type']
+                        . (isset($column['choices']) ? '; choices: ' . implode(' | ', $column['choices']) : '')
+                        . ($column['required'] ? '; required' : '');
+                }
+            }
+        }
         return implode("
 ", $lines);
     }
 
     /**
      * The form of the answer of stage 1: a summary, the values proposed (column and value), one
-     * comment for the people, the points to check.
+     * comment for the people, the points to check; with $children (stage 3), the rows to add under
+     * the row (table and values).
      *
      * @return array<string, mixed>
      */
-    public static function outputSchema(): array
+    public static function outputSchema(bool $children = false): array
+    {
+        $schema = static::baseSchema();
+        if ($children) {
+            $schema['properties']['children'] = [
+                'type' => 'array',
+                'items' => [
+                    'type' => 'object',
+                    'properties' => ['table' => ['type' => 'string'], 'values' => $schema['properties']['values']],
+                    'required' => ['table', 'values'],
+                    'additionalProperties' => false,
+                ],
+            ];
+            $schema['required'][] = 'children';
+        }
+        return $schema;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected static function baseSchema(): array
     {
         return [
             'type' => 'object',
