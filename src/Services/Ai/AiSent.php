@@ -244,7 +244,7 @@ class AiSent
         if (isset($userId)) {
             $query->where('user_id', $userId);
         }
-        $row = $query->selectRaw(static::SUMS_SQL)->first();
+        $row = $query->selectRaw(self::SUMS_SQL)->first();
         foreach (static::COUNTS as $name) {
             $out[$name] = intval($row->{$name} ?? 0);
         }
