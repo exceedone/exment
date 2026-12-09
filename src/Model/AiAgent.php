@@ -106,9 +106,9 @@ class AiAgent extends Model
             return null;
         }
         $query = static::query()->where('active', true);
-        if (is_int($key) || (is_string($key) && ctype_digit($key))) {
+        if (is_int($key) || ctype_digit($key)) {
             $query->where('id', intval($key));
-        } elseif (is_string($key) && $key !== '') {
+        } elseif ($key !== '') {
             $query->where('name', $key);
         } else {
             return null;
