@@ -384,6 +384,14 @@ class Define
         // 2factor ----------------------------------
         'login_use_2factor' => ['type' => 'boolean', 'default' => '0', 'group' => '2factor'],
         'login_2factor_provider' => ['default' => 'email', 'group' => '2factor'],
+        // the minutes a code by mail is good (empty: EXMENT_LOGIN_2FACTOR_VALID_PERIOD)
+        'login_2factor_valid_period' => ['type' => 'int', 'group' => '2factor'],
+        // the days a user may put off the registration (empty: EXMENT_LOGIN_2FACTOR_GRACE_DAYS, 0: none)
+        'login_2factor_grace_days' => ['type' => 'int', 'group' => '2factor'],
+        // the days a browser is remembered after a code (0: not remembered)
+        'login_2factor_remember_days' => ['type' => 'int', 'default' => '0', 'group' => '2factor'],
+        // when the 2-step verification was turned on: the start of the grace period (not on the screen)
+        'login_2factor_started_at' => ['type' => 'datetime'],
     ];
 
     public const SYSTEM_SKIN = [

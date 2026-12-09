@@ -25,6 +25,9 @@ use Exceedone\Exment\Model\WorkflowValue;
  */
 class AiAgentWorkflow
 {
+    /** @var string|null what kept the last step from making the work (for the log and the tests) */
+    public static ?string $lastError = null;
+
     /**
      * A row came to a step (after the action and its notifications): make the work of each AI worker
      * among the workers of the actions of the step.
@@ -38,6 +41,7 @@ class AiAgentWorkflow
             return [];
         }
         $runs = [];
+        static::$lastError = null;
         try {
             $workflow = Workflow::getEloquent($action->workflow_id);
             if (!isset($workflow)) {
@@ -76,13 +80,15 @@ class AiAgentWorkflow
                         }
                     } catch (AiAgentException $e) {
                         // another run works on the row, or the feature was turned off: the people do the step
-                        \Log::info('[AiAgentWorkflow] no run of the AI worker ' . $agent->id . ': ' . $e->reason);
+                        static::$lastError = 'no run of the AI worker ' . $agent->id . ': ' . $e->reason;
+                        \Log::info('[AiAgentWorkflow] ' . static::$lastError);
                     }
                 }
             }
         } catch (\Throwable $e) {
             // the action is done: the work of the AI is never what stops it
-            \Log::warning('[AiAgentWorkflow] ' . get_class($e) . ' ' . $e->getMessage());
+            static::$lastError = get_class($e) . ' ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')';
+            \Log::warning('[AiAgentWorkflow] ' . static::$lastError);
         }
         return $runs;
     }

@@ -5,6 +5,8 @@ namespace Exceedone\Exment\Controllers;
 use Exceedone\Exment\Services\MenuOpen;
 use Exceedone\Exment\Exceptions\SsoLoginErrorException;
 use Exceedone\Exment\Services\Auth2factor\Auth2factorService;
+use Exceedone\Exment\Services\Auth2factor\Auth2factorSettings;
+use Exceedone\Exment\Services\Auth2factor\RememberedDevices;
 use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\UserLocale;
 use Exceedone\Exment\Services\UserTimezone;
@@ -241,12 +243,62 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
     // @phpstan-ignore-next-line
     protected function postVerifyEmail2factor()
     {
-        if (!boolval(config('exment.login_use_2factor', false)) || !boolval(System::login_use_2factor())) {
+        if (!Auth2factorSettings::enabled()) {
             return;
+        }
+
+        $user = \Exment::user();
+        if ($user instanceof LoginUser) {
+            // a browser the user asked to remember: no code (no mail)
+            if (RememberedDevices::passes($user, request())) {
+                Auth2factorService::passByRememberedDevice($user);
+                return;
+            }
+            // the grace period: the code is sent when the user chooses to register now
+            if (Auth2factorSettings::inGrace($user)) {
+                return;
+            }
         }
 
         $auth2factor = Auth2factorService::getProvider();
         $auth2factor->insertVerify();
+    }
+
+    /**
+     * The box of the browsers remembered for the user (null: none, and they are not remembered).
+     */
+    protected static function rememberedDevicesBox(): ?\ExmentAdminCore\Admin\Widgets\Box
+    {
+        $user = \Exment::user();
+        if (!$user instanceof LoginUser || !RememberedDevices::tableExists() || !Auth2factorSettings::enabled()) {
+            return null;
+        }
+        $devices = RememberedDevices::of($user);
+        if ($devices->isEmpty() && !RememberedDevices::available($user)) {
+            return null;
+        }
+        $view = view('exment::auth.2factor.remembered-devices', [
+            'devices' => $devices,
+            'action' => admin_url('auth/setting/2factor-devices/clear'),
+        ]);
+        return new \ExmentAdminCore\Admin\Widgets\Box(exmtrans('2factor.remembered_devices'), $view->render());
+    }
+
+    /**
+     * "Clear the remembered browsers": the user's own (every browser asks for a code again).
+     *
+     * @return \Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector
+     */
+    public function clear2factorDevices(Request $request)
+    {
+        $user = \Exment::user();
+        if ($user instanceof LoginUser) {
+            $count = RememberedDevices::forgetLogin(intval($user->id));
+            RememberedDevices::forgetCookie($user);
+            Auth2factorService::writeLog($user, 'devices_cleared', ['count' => $count, 'login_user_id' => intval($user->id)]);
+        }
+        admin_toastr(exmtrans('2factor.message.devices_cleared'));
+        return redirect(admin_url('auth/setting'));
     }
 
     /**
@@ -275,6 +327,16 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
     public function getSetting(\ExmentAdminCore\Admin\Layout\Content $content)
     {
         $content = parent::getSetting($content);
+        // the browsers remembered for the 2-step verification, with "clear them all"
+        try {
+            $devices = static::rememberedDevicesBox();
+        } catch (\Throwable $e) {
+            \Log::warning('Exment: the remembered browsers were not shown: ' . get_class($e));
+            $devices = null;
+        }
+        if (isset($devices)) {
+            $content->row($devices);
+        }
         try {
             $box = \Exceedone\Exment\Services\LogManagement\LoginHistory::box();
         } catch (\Throwable $e) {
@@ -361,7 +423,7 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
             });
 
             // show 2factor setting if use
-            if (boolval(config('exment.login_use_2factor', false)) && boolval(System::login_use_2factor())) {
+            if (Auth2factorSettings::enabled()) {
                 $login_2factor_provider = \Exment::user()->getSettingValue(
                     implode(".", [UserSetting::USER_SETTING, 'login_2factor_provider']),
                     System::login_2factor_provider() ?? Login2FactorProviderType::EMAIL
@@ -423,10 +485,14 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
                     $form->password = $form_password;
                 }
 
-                \Exment::user()->setSettingValue(
-                    implode(".", [UserSetting::USER_SETTING, 'login_2factor_provider']),
-                    request()->get('login_2factor_provider')
-                );
+                // another provider: the browsers remembered for the one before are forgotten
+                $providerKey = implode(".", [UserSetting::USER_SETTING, 'login_2factor_provider']);
+                $me = \Exment::user();
+                $oldProvider = $me instanceof LoginUser ? Auth2factorSettings::providerOf($me) : null;
+                $me->setSettingValue($providerKey, request()->get('login_2factor_provider'));
+                if ($me instanceof LoginUser && $oldProvider !== Auth2factorSettings::providerOf($me)) {
+                    RememberedDevices::forgetLogin(intval(\Exment::user()->id));
+                }
 
                 static::saveLocaleTimezone(request()->get('user_locale'), request()->get('user_timezone'));
                 MenuOpen::save(request()->get('user_menu_open'));
