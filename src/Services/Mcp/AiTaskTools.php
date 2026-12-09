@@ -190,7 +190,7 @@ class AiTaskTools
         if (!isset($record)) {
             throw new ToolError('No such work, or no permission for it.');
         }
-        $run->claim(intval($this->user->base_user_id));
+        $run->claim(intval($this->user->base_user_id), McpClients::of($this->user));
         $table = $record->custom_table;
         $rules = $run->writeRules();
         $columns = [];

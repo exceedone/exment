@@ -166,6 +166,46 @@ class AiAgent extends Model
         return ['columns' => array_values(array_unique($columns)), 'comment' => boolval($this->write_comment)];
     }
 
+    /** The people compared by widerTables() at most. */
+    public const WIDER_USERS = 20;
+
+    /**
+     * The tables its user reads that a person chosen to act for it does not (the users chosen by
+     * name; the organizations and role groups are not looked into). The AI reads only what both
+     * read, so these are only a warning on the settings page.
+     *
+     * @param array<int, string> $tableNames the tables compared
+     * @return array<int, string> the names of the tables
+     */
+    public function widerTables(array $tableNames): array
+    {
+        $agentLogin = LoginUser::query()->where('base_user_id', intval($this->agent_user_id))->orderBy('id')->first();
+        $userIds = array_slice(static::ids($this->act_users), 0, static::WIDER_USERS);
+        if (!$agentLogin instanceof LoginUser || count($userIds) === 0 || count($tableNames) === 0) {
+            return [];
+        }
+        $readable = function (LoginUser $login) use ($tableNames): array {
+            return \Exceedone\Exment\Services\AiAgent\AiAgentRunner::actingAs($login, function () use ($tableNames) {
+                $out = [];
+                foreach ($tableNames as $tableName) {
+                    $table = CustomTable::getEloquent($tableName);
+                    if (isset($table) && $table->enableAccess() === true) {
+                        $out[] = $tableName;
+                    }
+                }
+                return $out;
+            });
+        };
+        $agentTables = $readable($agentLogin);
+        $wider = [];
+        foreach ($userIds as $userId) {
+            $login = LoginUser::query()->where('base_user_id', $userId)->orderBy('id')->first();
+            $theirs = $login instanceof LoginUser ? $readable($login) : [];
+            $wider = array_merge($wider, array_diff($agentTables, $theirs));
+        }
+        return array_values(array_unique($wider));
+    }
+
     /**
      * @param mixed $values
      * @return array<int, int>

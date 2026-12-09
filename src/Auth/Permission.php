@@ -352,6 +352,8 @@ class Permission
             case "log_management":
             // the insights from the logs (ISS02964): the same people
             case "insights":
+            // the works of the AI workers (BYO AI): the same people
+            case "ai_agent_runs":
             // the data archive: Audit reads it; the controller lets only the system administrators change it
             case "data_archive":
                 if ($this->role_type == RoleType::SYSTEM) {
