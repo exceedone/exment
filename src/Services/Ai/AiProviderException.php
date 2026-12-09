@@ -1,0 +1,32 @@
+<?php
+
+namespace Exceedone\Exment\Services\Ai;
+
+/**
+ * The service of the AI could not be used. The reason is one of the constants (for the record of
+ * the run and the words of the screens); the message never has the key.
+ */
+class AiProviderException extends \RuntimeException
+{
+    /** The package of the provider is not installed (composer require anthropic-ai/sdk). */
+    public const NOT_INSTALLED = 'not_installed';
+    /** No key: neither on the server (.env, ServerSecrets) nor saved on the screen. */
+    public const NO_KEY = 'no_key';
+    /** The provider named in the settings is not known. */
+    public const UNKNOWN_PROVIDER = 'unknown_provider';
+    /** The service did not answer in time. */
+    public const TIMEOUT = 'timeout';
+    /** The service could not be reached. */
+    public const CONNECTION = 'connection';
+    /** The key was refused. */
+    public const AUTH = 'auth';
+    /** Too many requests (after the retries). */
+    public const RATE_LIMIT = 'rate_limit';
+    /** Another error of the service (as a request it refused). */
+    public const API = 'api';
+
+    public function __construct(public string $reason, string $message = '', ?\Throwable $previous = null)
+    {
+        parent::__construct($message === '' ? $reason : $message, 0, $previous);
+    }
+}

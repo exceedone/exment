@@ -267,6 +267,9 @@ class Define
         // never shown again; the column of the users with their Chatwork account id (mentions)
         'system_chatwork_api_token' => ['type' => 'password', 'group' => 'notify', 'data_key' => true],
         'system_chatwork_user_column' => ['group' => 'notify'],
+        // the key of the AI agents entered on the screen (ISS03067, Ai\AiProviders): kept encrypted, never
+        // shown again; the key of the server (.env, ServerSecrets) comes first
+        'ai_agent_anthropic_api_key' => ['type' => 'password', 'group' => 'ai_agent_secret', 'data_key' => true],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
 
         // the postal code, the corporate number and the invoice number (Services\Lookup): its page

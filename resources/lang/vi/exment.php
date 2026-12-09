@@ -966,6 +966,7 @@ return [
                     'db_password' => 'mật khẩu cơ sở dữ liệu',
                     'mail_password' => 'mật khẩu mail',
                     'redis_password' => 'mật khẩu Redis',
+                    'ai_api_key' => 'khóa của tác tử AI',
                 ],
             ],
             'data_key' => [
@@ -5943,6 +5944,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'plugin_column_types_help' => 'Cho phép tạo cột mới với các loại cột do plugin thêm (plugin loại "Loại cột"). Khi tắt, các cột đã tạo vẫn dùng được.',
             'mcp_build' => 'Tạo bảng (MCP)',
             'mcp_build_help' => 'AI tạo bảng mới, thêm cột và chế độ xem danh sách vào bảng đã có, đưa bảng vào menu, và tạo quan hệ, quy trình, thông báo và dữ liệu thử (dữ liệu: người được thêm dữ liệu vào bảng, dùng khóa có phạm vi "Thêm, cập nhật và xóa dữ liệu") qua MCP: trước tiên đưa ra kế hoạch để người kiểm tra, sau đó làm đúng như kế hoạch. Không thay đổi những gì đã có và không xóa gì. Dành cho quản trị viên hệ thống, dùng khóa có phạm vi "Tạo bảng". Những gì được tạo được ghi vào nhật ký thao tác.',
+            'ai_agent' => 'Tác tử AI',
+            'ai_agent_help' => 'AI làm một phần công việc của một bước trong quy trình (hoặc của một plugin): đọc dữ liệu và các bảng đã chọn, rồi viết bản nháp (câu trả lời, ghi chú) vào các cột đã chọn. Con người kiểm tra, sửa và tiếp tục công việc. Dữ liệu của các bảng đã chọn được gửi đến dịch vụ AI. Dành cho quản trị viên hệ thống.',
             'template_plugins' => 'Plugin trong mẫu',
             'template_plugins_help' => 'Mẫu được xuất mang theo các plugin mà bảng của nó cần (như plugin sự kiện), để cài cùng với mẫu ở trang khác. Plugin là chương trình chạy trên trang: plugin mang theo chỉ được cài khi là plugin chính thức có chữ ký hợp lệ, hoặc khi quản trị viên hệ thống chọn "Cài cả plugin" lúc nhập. Các plugin khác bị bỏ qua, và việc nhập cho biết đó là plugin nào. Những gì được cài được ghi vào nhật ký thao tác.',
             'safety_check' => 'Xác nhận an toàn',
