@@ -672,7 +672,7 @@ class StorageStageBIntegrationTest extends FeatureTestBase
             }
             return $out;
         };
-        $expectedWithout = function (string $key, array $only = null) use ($rows) {
+        $expectedWithout = function (string $key, ?array $only = null) use ($rows) {
             $out = $rows;
             foreach ($out as $name => $value) {
                 if (($only === null || in_array($name, $only, true))) {
@@ -1008,12 +1008,19 @@ class StorageStageBIntegrationTest extends FeatureTestBase
         $table = $this->createFixtureTable('hyb_stageb_kanban');
         $this->seedRows($table);
         $kind = CustomColumn::getEloquent('kind', $table);
+        // the deadline and the age column are typed (date, datetime) once the table reads physical: the KPI row must not
+        // compare them with '' (MySQL 8 strict: 1525 Incorrect DATE value), and gives the same figures as on JSON
         $view = \Exceedone\Exment\Model\CustomView::create([
             'custom_table_id' => $table->id,
             'view_view_name' => 'stageb kanban',
             'view_type' => \Exceedone\Exment\Enums\ViewType::SYSTEM,
             'view_kind_type' => \Exceedone\Exment\Enums\ViewKindType::KANBAN,
-            'options' => ['kanban_col_count' => 200, 'kanban_group_column_id' => $kind->id],
+            'options' => [
+                'kanban_col_count' => 200,
+                'kanban_group_column_id' => $kind->id,
+                'kanban_limit_column_id' => CustomColumn::getEloquent('day', $table)->id,
+                'kanban_age_column_id' => CustomColumn::getEloquent('stamp', $table)->id,
+            ],
         ]);
 
         $board = function () use ($table, $view) {
@@ -1068,7 +1075,19 @@ class StorageStageBIntegrationTest extends FeatureTestBase
         }
         $this->assertCount(1, $lists, 'one select list for every board query');
         $this->assertSame($before['cards'], $after['cards'], 'the cards of every board column');
-        $this->assertSame($before['stats'], $after['stats'], 'the statistics of the board');
+        // The age of the cards (agesum, agen) is measured from now, so two reads seconds apart differ, and a date that does
+        // not exist (2025-02-30, the row "odd2") is text with an age on JSON but NULL on a typed column (its text stays in
+        // value_original): blank, no age. Every other figure - the counts, the sums, the unassigned and the cards past their
+        // deadline - is the same.
+        $withoutAge = function (array $stats) {
+            array_walk_recursive($stats, function (&$value, $key) {
+                if (in_array($key, ['agesum', 'agen'], true)) {
+                    $value = null;
+                }
+            });
+            return $stats;
+        };
+        $this->assertSame($withoutAge($before['stats']), $withoutAge($after['stats']), 'the statistics of the board');
     }
     /**
      * With the persistent cache on (EXMENT_USE_CACHE), a new request - whose request session is empty, so only the persistent cache is left -
