@@ -5405,6 +5405,7 @@ IP 地址: :ip
             'user_org_write' => '获取、添加、删除组织的用户',
             'role_group_read' => '获取角色组',
             'role_group_write' => '获取、添加、删除角色组的用户和组织',
+            'ai_work' => '执行 AI 作业者的工作（BYO AI）',
         ],
         'errors' => [
             'members_ids' => '请将 :name 指定为 ID 数组。',
@@ -5735,6 +5736,7 @@ IP 地址: :ip
             'user_org_write' => '向组织添加或移除用户',
             'role_group_read' => '查看角色组',
             'role_group_write' => '向角色组添加或移除用户和组织',
+            'ai_work' => '执行 AI 作业者的工作（BYO AI）',
             'plugin' => '调用插件的 API',
             'log' => '查看登录记录',
         ],

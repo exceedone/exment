@@ -70,6 +70,10 @@ class McpLogs
 
             $args = null;
             if ($method === 'tools/call' && is_array($params['arguments'] ?? null)) {
+                // the plan of a work of an AI worker (BYO AI): not the values or the texts
+                if ($tool === 'plan_ai_task') {
+                    $params['arguments'] = ['task' => $params['arguments']['task'] ?? null, 'values' => is_array($params['arguments']['values'] ?? null) ? count($params['arguments']['values']) : 0];
+                }
                 $masked = static::maskGenericSecrets(\Exceedone\Exment\Middleware\LogOperation::maskInputArray($params['arguments'], 'mcp'));
                 $args = json_encode($masked, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: null;
                 if (isset($args) && strlen($args) > static::MAX_ARGS) {

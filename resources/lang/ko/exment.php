@@ -5405,6 +5405,7 @@ IP 주소: :ip
             'user_org_write' => '조직의 사용자 가져오기·추가·삭제',
             'role_group_read' => '역할 그룹 가져오기',
             'role_group_write' => '역할 그룹의 사용자·조직 가져오기·추가·삭제',
+            'ai_work' => 'AI 작업자의 작업을 한다 (BYO AI)',
         ],
         'errors' => [
             'members_ids' => ':name에는 ID 배열을 지정하세요.',
@@ -5735,6 +5736,7 @@ IP 주소: :ip
             'user_org_write' => '조직에 사용자 추가·제외',
             'role_group_read' => '역할 그룹 보기',
             'role_group_write' => '역할 그룹에 사용자·조직 추가·제외',
+            'ai_work' => 'AI 작업자의 작업을 한다 (BYO AI)',
             'plugin' => '플러그인 API 호출',
             'log' => '로그인 기록 보기',
         ],

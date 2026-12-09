@@ -483,6 +483,8 @@ class AiAgentPlans
                     'columns' => $columns,
                     'comment' => $commentId,
                     'requested_user_id' => $run->requested_user_id,
+                    // the person whose AI did the work (MCP)
+                    'acted_by' => $run->claimed_by,
                     'mode' => $run->mode,
                 ], JSON_UNESCAPED_UNICODE)),
             ];

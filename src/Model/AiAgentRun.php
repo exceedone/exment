@@ -244,6 +244,97 @@ class AiAgentRun extends Model
         return ['columns' => array_values(array_unique($columns)), 'comment' => boolval($rules['comment'] ?? false)];
     }
 
+    /** How long a person's AI keeps the work it took (minutes). */
+    public const CLAIM_MINUTES = 30;
+
+    /** The most rows kept as read by a run. */
+    public const MAX_READ_ROWS = 200;
+
+    /**
+     * Whether a person took the run and still has it.
+     */
+    public function claimedBy(int $userId): bool
+    {
+        return intval($this->claimed_by) === $userId && isset($this->claimed_until) && $this->claimed_until->isFuture();
+    }
+
+    /**
+     * Whether a person may take the run: nobody has it, or they have it, or the time is over.
+     */
+    public function claimableBy(int $userId): bool
+    {
+        return !isset($this->claimed_by) || intval($this->claimed_by) === $userId || !isset($this->claimed_until) || !$this->claimed_until->isFuture();
+    }
+
+    /**
+     * Take the run for a person (the time starts again).
+     */
+    public function claim(int $userId, ?string $clientName = null): void
+    {
+        $this->claimed_by = $userId;
+        $this->claimed_until = Carbon::now()->addMinutes(static::CLAIM_MINUTES);
+        if (isset($clientName) && $clientName !== '') {
+            $this->client_name = mb_substr($clientName, 0, 100);
+        }
+        $this->save();
+    }
+
+    /**
+     * Keep the rows read for the run (table and id only).
+     *
+     * @param array<int, array{table_name: string, id: int|string}> $rows
+     */
+    public function addRead(array $rows): void
+    {
+        if (count($rows) === 0) {
+            return;
+        }
+        $kept = array_slice(static::rowsOf(array_merge($this->referencedRows(), $rows)), 0, static::MAX_READ_ROWS);
+        $this->referenced_rows = strval(json_encode($kept));
+        $this->save();
+    }
+
+    /**
+     * Whether the run read a row (or it is its own row).
+     */
+    public function hasRead(string $tableName, int $id): bool
+    {
+        if ($tableName === strval($this->table_name) && $id === intval($this->record_id)) {
+            return true;
+        }
+        foreach ($this->referencedRows() as $row) {
+            if ($row['table_name'] === $tableName && intval($row['id']) === $id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Add what was masked for the run (by pattern, never the text).
+     *
+     * @param array<string, int> $counts
+     */
+    public function addMasked(array $counts): void
+    {
+        if (count($counts) === 0) {
+            return;
+        }
+        $all = [];
+        foreach (explode(',', strval($this->masked)) as $part) {
+            $pair = explode(':', $part, 2);
+            if (count($pair) === 2 && $pair[0] !== '') {
+                $all[$pair[0]] = intval($pair[1]);
+            }
+        }
+        foreach ($counts as $name => $count) {
+            $all[strval($name)] = ($all[strval($name)] ?? 0) + intval($count);
+        }
+        ksort($all);
+        $this->masked = \Exceedone\Exment\Services\Ai\AiMasking::countsText($all);
+        $this->save();
+    }
+
     /**
      * The values before the writing, by column (to undo it).
      *

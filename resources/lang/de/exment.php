@@ -5405,6 +5405,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'user_org_write' => 'Benutzer von Organisationen abrufen, hinzufügen und entfernen',
             'role_group_read' => 'Rollengruppen abrufen',
             'role_group_write' => 'Benutzer und Organisationen von Rollengruppen abrufen, hinzufügen und entfernen',
+            'ai_work' => 'Arbeit von KI-Mitarbeitern erledigen (BYO AI)',
         ],
         'errors' => [
             'members_ids' => 'Geben Sie :name als Liste von IDs an.',
@@ -5735,6 +5736,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'user_org_write' => 'Benutzer zu Organisationen hinzufügen oder daraus entfernen',
             'role_group_read' => 'Die Rollengruppen ansehen',
             'role_group_write' => 'Benutzer und Organisationen zu Rollengruppen hinzufügen oder daraus entfernen',
+            'ai_work' => 'Arbeit von KI-Mitarbeitern erledigen (BYO AI)',
             'plugin' => 'Die API von Plugins aufrufen',
             'log' => 'Die Anmeldeprotokolle ansehen',
         ],
