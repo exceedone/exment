@@ -129,6 +129,10 @@ class AiTaskToolsTest extends ApiTestBase
         $table->setOption('all_user_viewable_flg', '1');
         $table->setOption('all_user_editable_flg', '1');
         $table->save();
+        // the AI worker reads with its own permissions: the other table it reads is opened to all users too
+        $other = CustomTable::getEloquent(static::OTHER);
+        $other->setOption('all_user_viewable_flg', '1');
+        $other->save();
         System::clearCache();
         /** @var CustomValue $row */
         $row = $table->getValueModel()->query()->orderBy('id')->firstOrFail();
