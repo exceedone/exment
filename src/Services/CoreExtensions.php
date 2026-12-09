@@ -39,6 +39,9 @@ class CoreExtensions
     /** @var array<string, array<int, \Closure>> kind (env, file, before, after) => rules */
     protected static $restoreRules = [];
 
+    /** @var array<int, \Closure> the sections an application adds on the top of the page "Storage usage" */
+    protected static $storageUsageSections = [];
+
     /** The kinds of the rules of a restore (addRestoreRule()). */
     public const RESTORE_RULE_KINDS = ['env', 'file', 'before', 'after'];
 
@@ -241,6 +244,26 @@ class CoreExtensions
     }
 
     /**
+     * Add a section on the top of the page "Storage usage" (StorageUsageController), as the quota
+     * of a SaaS. The closure gets the breakdown (StorageUsage::breakdown()) and gives back the
+     * HTML of the section (escaped by it), or null for nothing.
+     *
+     * @param \Closure(array<string, mixed>): ?string $section
+     */
+    public static function addStorageUsageSection(\Closure $section): void
+    {
+        static::$storageUsageSections[] = $section;
+    }
+
+    /**
+     * @return array<int, \Closure>
+     */
+    public static function storageUsageSections(): array
+    {
+        return static::$storageUsageSections;
+    }
+
+    /**
      * Forget the additions (tests).
      */
     public static function reset(): void
@@ -254,5 +277,6 @@ class CoreExtensions
         static::$scheduleIdleChecks = [];
         static::$restoreRules = [];
         static::$operatorConfigPaths = [];
+        static::$storageUsageSections = [];
     }
 }
