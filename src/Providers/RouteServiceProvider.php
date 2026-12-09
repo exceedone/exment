@@ -273,6 +273,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->put('auth/setting/filedelete', 'AuthController@filedelete');
             $router->get('auth/setting', 'AuthController@getSetting');
             $router->put('auth/setting', 'AuthController@putSetting');
+            // the browsers remembered for the 2-step verification: cleared by the user
+            $router->post('auth/setting/2factor-devices/clear', 'AuthController@clear2factorDevices');
             // the language from the user menu (ISS02835)
             $router->post('auth/setting/locale', 'AuthController@postLocale');
             // the API keys of the users (ISS00437): of the login user, and of the site
@@ -664,6 +666,8 @@ class RouteServiceProvider extends ServiceProvider
 
             $router->get("loginuser/importModal", 'LoginUserController@importModal');
             $router->post("loginuser/import", 'LoginUserController@import');
+            // the browsers remembered for the 2-step verification: cleared by an administrator
+            $router->post("loginuser/{id}/2factor-devices/clear", 'LoginUserController@clear2factorDevices')->where('id', '[0-9]+');
             $router->resource('loginuser', 'LoginUserController', ['except'=> ['create']]);
 
             $router->get("role_group/importModal", 'RoleGroupController@importModal');

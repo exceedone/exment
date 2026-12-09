@@ -8,6 +8,11 @@ use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\UserSetting;
 use Exceedone\Exment\Enums\Login2FactorProviderType;
+use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\OperationLog;
+use Exceedone\Exment\Services\LogManagement\LogPrivacy;
+use Exceedone\Exment\Services\LogManagement\LogWriter;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
@@ -16,6 +21,9 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 class Auth2factorService
 {
     protected const VERIFY_TYPE_2FACTOR = '2factor_';
+
+    /** The session: the user chose to register now in the grace period. */
+    public const SESSION_ENROLLING = 'auth_2factor_enrolling';
 
     // @phpstan-ignore-next-line
     protected static $providers = [
@@ -176,6 +184,63 @@ class Auth2factorService
         return $sender;
     }
 
+
+    /**
+     * The user passed the 2-step verification: the session marked (with a new id), the
+     * registration of the mail kept, and the browser remembered when the user asked for it.
+     *
+     * @param mixed $loginuser
+     */
+    public static function completeVerification($loginuser, string $provider, bool $rememberDevice = false): void
+    {
+        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        session()->forget(static::SESSION_ENROLLING);
+        // a new id for the session: it is worth more now (the second factor is passed)
+        session()->regenerate();
+
+        if (!$loginuser instanceof LoginUser) {
+            return;
+        }
+        if ($provider === Login2FactorProviderType::EMAIL) {
+            Auth2factorSettings::markEmailEnrolled($loginuser);
+        }
+        if ($rememberDevice && RememberedDevices::available($loginuser)) {
+            RememberedDevices::remember($loginuser, request());
+            static::writeLog($loginuser, 'device_remembered', ['days' => Auth2factorSettings::rememberDays()]);
+        }
+    }
+
+    /**
+     * A browser remembered by the user: the code not asked this time.
+     */
+    public static function passByRememberedDevice(LoginUser $loginuser): void
+    {
+        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        session()->regenerate();
+    }
+
+    /**
+     * An event of the 2-step verification kept in the operation log ("later" in the grace period,
+     * a browser remembered, the remembered browsers cleared).
+     *
+     * @param mixed $user the login user who did it
+     * @param array<string, mixed> $values
+     */
+    public static function writeLog($user, string $event, array $values = []): void
+    {
+        try {
+            $request = request();
+            LogWriter::insert(OperationLog::class, [
+                'user_id' => is_object($user) ? intval($user->id ?? 0) : 0,
+                'path' => 'auth-2factor/' . $event,
+                'method' => $request->method(),
+                'ip' => LogPrivacy::ip($request->ip()),
+                'input' => json_encode(array_merge(['2factor' => $event], $values), JSON_UNESCAPED_UNICODE),
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('[2factor] the operation log was not written: ' . get_class($e));
+        }
+    }
 
     // @phpstan-ignore-next-line
     public static function deleteCode($verify_type, $verify_code)

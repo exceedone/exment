@@ -366,6 +366,10 @@ class LoginUser extends ModelBase implements \Illuminate\Contracts\Auth\Authenti
         });
 
         static::saved(function ($model) {
+            // a new password: the browsers remembered for the 2-step verification ask for a code again
+            if ($model->wasChanged('password')) {
+                \Exceedone\Exment\Services\Auth2factor\RememberedDevices::forgetLogin(intval($model->id));
+            }
             if ($model->changePassword) {
                 // save password history
                 PasswordHistory::create([
