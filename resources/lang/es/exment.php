@@ -9254,5 +9254,6 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
     'ai_agent' => [
         'default_user_name' => 'Agente de IA',
         'cannot_sign_in' => 'Este es el usuario de un agente de IA. No puede iniciar sesión.',
+        'refused' => 'La IA no pudo encargarse de esto (lo rechazó). Lo atiende una persona.',
     ],
 ];

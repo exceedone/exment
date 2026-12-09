@@ -10,16 +10,16 @@ namespace Exceedone\Exment\Services\Ai;
  * - the effort of the model and the form of the last answer (a JSON schema) in output_config
  * - the turns with the tools: the answer of the model is given back as it came (its thinking
  *   blocks unchanged), the results of all the tool calls of a turn in one message
- * - refusal: the run ends as refused (with the fallbacks of the service first, when the settings
- *   ask for them)
+ * - refusal: the run ends as refused and the work goes back to a person. Another model is never
+ *   asked: that would go around the decision of the model, and could not be explained to the people
+ * - the fallback models (config exment.ai_agent.fallbacks) only when the service is not available
+ *   (overloaded, a server error, too many requests, no answer in time, not reached), after the
+ *   retries of the package; once used, the rest of the run stays on that model
  * - the key is given to the client (never read from the environment of the process)
  */
 class AnthropicProvider implements AiProvider
 {
     public const NAME = 'anthropic';
-
-    /** The beta of the fallbacks of the service (the models that answer when the model declines). */
-    public const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
     /** The longest error message kept (the record of the run, the log). */
     public const MESSAGE_LENGTH = 300;
@@ -52,9 +52,12 @@ class AnthropicProvider implements AiProvider
         $toolCalls = 0;
         $requestIds = [];
         $model = $request->model;
+        // the model, then the fallbacks (only for a service not available)
+        $models = array_values(array_unique(array_merge([$request->model], $request->fallbackModels)));
+        $current = 0;
 
         while (true) {
-            $message = $this->send($client, $this->params($request, $messages));
+            $message = $this->sendWithFallbacks($client, $request, $messages, $models, $current);
             $content = $message->content ?? [];
             $usage = $usage->plus(static::usageOf($message->usage ?? null));
             $model = strval($message->model ?? $model);
@@ -131,10 +134,10 @@ class AnthropicProvider implements AiProvider
      * @param array<int, array<string, mixed>> $messages
      * @return array<string, mixed>
      */
-    public function params(AiRequest $request, array $messages): array
+    public function params(AiRequest $request, array $messages, ?string $model = null): array
     {
         $params = [
-            'model' => $request->model,
+            'model' => $model ?? $request->model,
             'maxTokens' => $request->maxOutputTokens,
             // the same for many runs: kept in the cache of the prompt
             'system' => [['type' => 'text', 'text' => $request->system, 'cacheControl' => ['type' => 'ephemeral']]],
@@ -163,24 +166,40 @@ class AnthropicProvider implements AiProvider
                 return $definition;
             }, $request->tools);
         }
-        if ($request->fallbacks !== '') {
-            $params['fallbacks'] = $request->fallbacks;
-            $params['betas'] = [static::FALLBACK_BETA];
-        }
         return $params;
     }
 
     /**
-     * One call (the beta endpoint when the fallbacks are asked for).
+     * One call with the model of now; when the service is not available, with the next fallback
+     * model (which the rest of the run keeps). A refusal is an answer, not an error: it never
+     * comes here.
+     *
+     * @param array<int, array<string, mixed>> $messages
+     * @param string[] $models
+     */
+    protected function sendWithFallbacks(mixed $client, AiRequest $request, array $messages, array $models, int &$current): mixed
+    {
+        while (true) {
+            try {
+                return $this->send($client, $this->params($request, $messages, $models[$current]));
+            } catch (AiProviderException $e) {
+                if (!in_array($e->reason, AiProviderException::AVAILABILITY, true) || $current + 1 >= count($models)) {
+                    throw $e;
+                }
+                \Log::warning('[AnthropicProvider] ' . $models[$current] . ' not available (' . $e->reason . '): ' . $models[$current + 1] . ' is used');
+                $current++;
+            }
+        }
+    }
+
+    /**
+     * One call.
      *
      * @param array<string, mixed> $params
      */
     protected function send(mixed $client, array $params): mixed
     {
         try {
-            if (array_key_exists('fallbacks', $params)) {
-                return $client->beta->messages->create(...$params);
-            }
             return $client->messages->create(...$params);
         } catch (AiProviderException $e) {
             throw $e;
@@ -225,11 +244,16 @@ class AnthropicProvider implements AiProvider
     {
         $class = get_class($e);
         $name = substr($class, intval(strrpos($class, '\\')) + 1);
+        // the status of the answer of the service (APIStatusException of the package)
+        $status = property_exists($e, 'status') && is_numeric($e->status) ? intval($e->status) : null;
         $reason = match (true) {
             str_contains($name, 'Timeout') => AiProviderException::TIMEOUT,
             $name === 'APIConnectionException' => AiProviderException::CONNECTION,
             $name === 'AuthenticationException', $name === 'PermissionDeniedException' => AiProviderException::AUTH,
-            $name === 'RateLimitException' => AiProviderException::RATE_LIMIT,
+            $name === 'RateLimitException', $status === 429 => AiProviderException::RATE_LIMIT,
+            // overloaded (529), a server error (5xx)
+            in_array($name, ['OverloadedException', 'InternalServerException', 'ServiceUnavailableException'], true),
+            isset($status) && $status >= 500 => AiProviderException::UNAVAILABLE,
             default => AiProviderException::API,
         };
         $message = mb_substr(preg_replace('/sk-ant-[A-Za-z0-9_\-]+/', '***', $e->getMessage()) ?? '', 0, static::MESSAGE_LENGTH);

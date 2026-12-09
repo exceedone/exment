@@ -10,7 +10,7 @@ class AiResponse
 {
     /** The model finished: text (and data, when a form of the answer was asked). */
     public const STATUS_OK = 'ok';
-    /** The model declined (stop_reason refusal, also after the fallbacks). */
+    /** The model declined (stop_reason refusal): given back to a person, never asked of another model. */
     public const STATUS_REFUSED = 'refused';
     /** A limit of the request was reached (limit: tool_calls, input_tokens, cost). */
     public const STATUS_LIMIT = 'limit';

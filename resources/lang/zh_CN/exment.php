@@ -9254,5 +9254,6 @@ ${document_summary}
     'ai_agent' => [
         'default_user_name' => 'AI 代理',
         'cannot_sign_in' => '这是 AI 代理使用的用户，无法登录。',
+        'refused' => 'AI 无法处理此事（AI 已拒绝）。请由人来处理。',
     ],
 ];

@@ -9254,5 +9254,6 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
     'ai_agent' => [
         'default_user_name' => 'Tác tử AI',
         'cannot_sign_in' => 'Đây là người dùng của một tác tử AI. Không thể đăng nhập.',
+        'refused' => 'AI không thể xử lý việc này (AI đã từ chối). Vui lòng để người xử lý.',
     ],
 ];

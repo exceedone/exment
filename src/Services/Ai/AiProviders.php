@@ -63,7 +63,7 @@ class AiProviders
      *
      * @param array<int, array{name: string, description?: string, input_schema?: array<string, mixed>, strict?: bool}> $tools
      * @param array<string, mixed>|null $outputSchema
-     * @param array<string, mixed> $overrides model, effort, fallbacks, max_output_tokens, max_input_tokens, max_tool_calls, max_cost, timeout
+     * @param array<string, mixed> $overrides model, effort, fallbacks (models), max_output_tokens, max_input_tokens, max_tool_calls, max_cost, timeout
      */
     public static function request(string $system, string $user, array $tools = [], ?array $outputSchema = null, array $overrides = []): AiRequest
     {
@@ -74,20 +74,40 @@ class AiProviders
             $value = config('exment.ai_agent.' . $key);
             return is_null($value) || $value === '' ? $default : $value;
         };
+        $model = strval($setting('model', static::DEFAULT_MODEL));
         return new AiRequest(
             system: $system,
             user: $user,
             tools: $tools,
             outputSchema: $outputSchema,
-            model: strval($setting('model', static::DEFAULT_MODEL)),
+            model: $model,
             effort: static::effortOf($overrides['effort'] ?? config('exment.ai_agent.effort', 'medium')),
-            fallbacks: strval($overrides['fallbacks'] ?? config('exment.ai_agent.fallbacks', '')),
+            fallbackModels: static::fallbackModelsOf($overrides['fallbacks'] ?? config('exment.ai_agent.fallbacks', ''), $model),
             maxOutputTokens: max(1, intval($setting('max_output_tokens', 16000))),
             maxInputTokens: max(1, intval($setting('max_input_tokens', 50000))),
             maxToolCalls: max(0, intval($setting('max_tool_calls', 10))),
             maxCost: max(0.0, floatval($setting('max_cost_per_run', 0))),
             timeout: max(1, intval($setting('timeout', 120))),
         );
+    }
+
+    /**
+     * The models of the fallbacks (a list, or names with commas), without the model itself.
+     *
+     * @return string[]
+     */
+    public static function fallbackModelsOf(mixed $fallbacks, string $model): array
+    {
+        $list = is_array($fallbacks) ? $fallbacks : explode(',', strval($fallbacks));
+        $models = [];
+        foreach ($list as $name) {
+            $name = trim(strval($name));
+            // a model name: letters, digits, "-", ".", "_" (as claude-sonnet-5-5)
+            if ($name !== '' && $name !== $model && preg_match('/\A[A-Za-z0-9._\-]+\z/', $name) === 1) {
+                $models[] = $name;
+            }
+        }
+        return array_values(array_unique($models));
     }
 
     /**

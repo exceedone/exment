@@ -1618,8 +1618,11 @@ return [
     | provider: anthropic (the Messages API, with the package anthropic-ai/sdk: composer require
     |   anthropic-ai/sdk)
     | model: the model of the runs; effort: low, medium, high, xhigh, max ('' : the default of the model)
-    | fallbacks: the models that answer when the model declines ("default": as the service decides;
-    |   '' none). Declined after them, the run gives the work back to a person.
+    | fallbacks: other models (names with commas, as claude-sonnet-5-5) tried in their order only
+    |   when the service of the model is not available: overloaded (529), a server error (5xx), too
+    |   many requests (429), no answer in time, not reached; after the retries of max_retries.
+    |   '' (the default): none. When the model declines (refusal), no other model is asked: the run
+    |   is kept as failed (refused) and the work goes back to a person.
     | anthropic.api_key: the key, on the server first (here, or EXMENT_AI_ANTHROPIC_API_KEY in the
     |   secrets service of EXMENT_SECRETS_PROVIDER); else the key saved on the screen (encrypted)
     | the limits of one run: timeout (seconds of one call), max_retries (of the package, for a busy
@@ -1636,7 +1639,7 @@ return [
         'provider' => env('EXMENT_AI_AGENT_PROVIDER', 'anthropic'),
         'model' => env('EXMENT_AI_AGENT_MODEL', 'claude-opus-5-5'),
         'effort' => env('EXMENT_AI_AGENT_EFFORT', 'medium'),
-        'fallbacks' => env('EXMENT_AI_AGENT_FALLBACKS', 'default'),
+        'fallbacks' => env('EXMENT_AI_AGENT_FALLBACKS', ''),
         'anthropic' => [
             'api_key' => env('EXMENT_AI_ANTHROPIC_API_KEY'),
             'base_url' => env('EXMENT_AI_ANTHROPIC_BASE_URL'),
@@ -1654,7 +1657,7 @@ return [
             'claude-opus-5-5' => ['input' => 4.00, 'output' => 20.00, 'cache_read' => 0.20, 'cache_write' => 5.00],
             'claude-sonnet-5-5' => ['input' => 2.00, 'output' => 10.00, 'cache_read' => 0.10, 'cache_write' => 2.50],
             'claude-haiku-5-5' => ['input' => 0.10, 'output' => 0.50],
-            // the models the fallbacks may use
+            // other models (as fallbacks, for a service not available)
             'claude-opus-5' => ['input' => 5.00, 'output' => 25.00],
             'claude-opus-4-8' => ['input' => 5.00, 'output' => 25.00],
             'claude-sonnet-5' => ['input' => 2.00, 'output' => 10.00],

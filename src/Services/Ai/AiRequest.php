@@ -16,7 +16,8 @@ class AiRequest
      * @param array<string, mixed>|null $outputSchema the JSON schema of the last answer (null: text)
      * @param string $model the model (as claude-opus-5-5)
      * @param string $effort the effort of the model (low, medium, high, xhigh, max; '' not sent)
-     * @param string $fallbacks the models that answer when the model declines ('default': as the service decides; '' none)
+     * @param string[] $fallbackModels the models tried, in their order, when the service of the model is not available
+     *   (overloaded, a server error, too many requests, no answer in time, not reached); never when the model declines
      * @param int $maxOutputTokens the most tokens of one answer of the model
      * @param int $maxInputTokens the most input tokens of the whole run (all the turns together)
      * @param int $maxToolCalls the most tool calls of the whole run
@@ -30,7 +31,7 @@ class AiRequest
         public ?array $outputSchema = null,
         public string $model = '',
         public string $effort = '',
-        public string $fallbacks = '',
+        public array $fallbackModels = [],
         public int $maxOutputTokens = 16000,
         public int $maxInputTokens = 50000,
         public int $maxToolCalls = 10,

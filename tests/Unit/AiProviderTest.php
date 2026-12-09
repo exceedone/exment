@@ -168,13 +168,82 @@ class AiProviderTest extends UnitTestBase
         $this->assertArrayHasKey('inputSchema', $params['tools'][0]);
         // thinking is not sent: adaptive, the default of the model
         $this->assertArrayNotHasKey('thinking', $params);
-        $this->assertSame('default', $params['fallbacks']);
-        $this->assertSame([AnthropicProvider::FALLBACK_BETA], $params['betas']);
-
-        config(['exment.ai_agent.fallbacks' => '']);
-        $params = (new AnthropicProvider(new \stdClass()))->params(AiProviders::request('s', 'u'), []);
+        // no fallback of the service (it would answer a refusal with another model)
         $this->assertArrayNotHasKey('fallbacks', $params);
         $this->assertArrayNotHasKey('betas', $params);
+
+        // the fallback models of the settings: a list, without the model itself
+        $this->assertSame([], AiProviders::request('s', 'u')->fallbackModels, 'none by default');
+        config(['exment.ai_agent.fallbacks' => 'claude-sonnet-5-5, claude-opus-5-5,,bad name']);
+        $request = AiProviders::request('s', 'u');
+        $this->assertSame(['claude-sonnet-5-5'], $request->fallbackModels);
+        $params = (new AnthropicProvider(new \stdClass()))->params($request, []);
+        $this->assertArrayNotHasKey('fallbacks', $params);
+        $this->assertSame('claude-sonnet-5-5', (new AnthropicProvider(new \stdClass()))->params($request, [], 'claude-sonnet-5-5')['model']);
+    }
+
+    public function testARefusalIsNeverAskedOfAnotherModel(): void
+    {
+        config(['exment.ai_agent.fallbacks' => 'claude-sonnet-5-5']);
+        $refused = (object)['type' => 'refusal', 'category' => 'cyber', 'explanation' => null];
+        $client = $this->client([$this->message('refusal', [], $refused), $this->message('end_turn', [(object)['type' => 'text', 'text' => 'x']])]);
+        $response = (new AnthropicProvider($client))->run(AiProviders::request('s', 'u'));
+        $this->assertSame(AiResponse::STATUS_REFUSED, $response->status);
+        $this->assertSame('refusal', $response->stopReason);
+        $this->assertCount(1, $client->messages->calls, 'no second call');
+        $this->assertSame('claude-opus-5-5', $client->messages->calls[0]['model']);
+    }
+
+    public function testAnotherModelOnlyWhenTheServiceIsNotAvailable(): void
+    {
+        config(['exment.ai_agent.fallbacks' => 'claude-sonnet-5-5']);
+        $status = fn (int $code) => new class ($code) extends \RuntimeException {
+            public ?int $status;
+
+            public function __construct(int $code)
+            {
+                parent::__construct('status ' . $code);
+                $this->status = $code;
+            }
+        };
+        $cases = [
+            'overloaded' => [$status(529), AiProviderException::UNAVAILABLE],
+            'server error' => [$status(500), AiProviderException::UNAVAILABLE],
+            'too many requests' => [$status(429), AiProviderException::RATE_LIMIT],
+            'timeout' => [new AiProviderException(AiProviderException::TIMEOUT), AiProviderException::TIMEOUT],
+        ];
+        foreach ($cases as $label => [$error, $reason]) {
+            $this->assertSame($reason, $error instanceof AiProviderException ? $error->reason : AnthropicProvider::exceptionOf($error)->reason, $label);
+            $client = $this->client([$this->message('end_turn', [(object)['type' => 'text', 'text' => 'from the fallback']], null, 'claude-sonnet-5-5')]);
+            $client->messages->throwFor = ['claude-opus-5-5' => $error];
+            $response = (new AnthropicProvider($client))->run(AiProviders::request('s', 'u'));
+            $this->assertSame(AiResponse::STATUS_OK, $response->status, $label);
+            $this->assertSame('from the fallback', $response->text, $label);
+            $this->assertSame('claude-sonnet-5-5', $response->model, $label);
+            $this->assertSame(['claude-opus-5-5', 'claude-sonnet-5-5'], array_column($client->messages->calls, 'model'), $label);
+        }
+
+        // not for an error of the request (as a key refused)
+        $client = $this->client([$this->message('end_turn', [(object)['type' => 'text', 'text' => 'x']])]);
+        $client->messages->throwFor = ['claude-opus-5-5' => $status(400)];
+        try {
+            (new AnthropicProvider($client))->run(AiProviders::request('s', 'u'));
+            $this->fail('another model for a bad request');
+        } catch (AiProviderException $e) {
+            $this->assertSame(AiProviderException::API, $e->reason);
+            $this->assertCount(1, $client->messages->calls);
+        }
+
+        // the fallbacks not available either: the reason of the last
+        $client = $this->client([]);
+        $client->messages->throwFor = ['claude-opus-5-5' => $status(529), 'claude-sonnet-5-5' => $status(503)];
+        try {
+            (new AnthropicProvider($client))->run(AiProviders::request('s', 'u'));
+            $this->fail('no error');
+        } catch (AiProviderException $e) {
+            $this->assertSame(AiProviderException::UNAVAILABLE, $e->reason);
+            $this->assertCount(2, $client->messages->calls);
+        }
     }
 
     public function testATurnWithATool(): void
@@ -200,7 +269,7 @@ class AiProviderTest extends UnitTestBase
         $this->assertNotNull($response->cost);
 
         // the second call: the answer as it came, then the results in one message
-        $second = $client->beta->messages->calls[1];
+        $second = $client->messages->calls[1];
         $this->assertCount(3, $second['messages']);
         $this->assertSame('assistant', $second['messages'][1]['role']);
         $this->assertSame('tool_result', $second['messages'][2]['content'][0]['type']);
@@ -209,7 +278,7 @@ class AiProviderTest extends UnitTestBase
 
     public function testTheEndsThatGiveTheWorkBack(): void
     {
-        // refused (after the fallbacks of the service)
+        // refused
         $refused = (object)['type' => 'refusal', 'category' => 'cyber', 'explanation' => null];
         $response = (new AnthropicProvider($this->client([$this->message('refusal', [], $refused)])))->run(AiProviders::request('s', 'u'));
         $this->assertSame(AiResponse::STATUS_REFUSED, $response->status);
@@ -250,7 +319,7 @@ class AiProviderTest extends UnitTestBase
         $this->assertStringNotContainsString('SECRETSECRET', $e->getMessage());
 
         $client = $this->client([]);
-        $client->beta->messages->throw = new \RuntimeException('down');
+        $client->messages->throw = new \RuntimeException('down');
         try {
             (new AnthropicProvider($client))->run(AiProviders::request('s', 'u'));
             $this->fail('no exception');
@@ -290,12 +359,12 @@ class AiProviderTest extends UnitTestBase
      *
      * @param array<int, object> $content
      */
-    protected function message(string $stopReason, array $content, ?object $stopDetails = null): object
+    protected function message(string $stopReason, array $content, ?object $stopDetails = null, string $model = 'claude-opus-5-5'): object
     {
         $this->messageId++;
         return (object)[
             'id' => 'msg_' . $this->messageId,
-            'model' => 'claude-opus-5-5',
+            'model' => $model,
             'stopReason' => $stopReason,
             'stopDetails' => $stopDetails,
             'content' => $content,
@@ -304,7 +373,7 @@ class AiProviderTest extends UnitTestBase
     }
 
     /**
-     * A client with messages->create and beta->messages->create that answer the messages in their order.
+     * A client with messages->create that answers the messages in their order (or throws the error of a model).
      *
      * @param array<int, object> $answers
      */
@@ -314,6 +383,8 @@ class AiProviderTest extends UnitTestBase
             /** @var array<int, array<int|string, mixed>> */
             public array $calls = [];
             public ?\Throwable $throw = null;
+            /** @var array<string, \Throwable> the error of each model */
+            public array $throwFor = [];
 
             /** @param array<int, object> $answers */
             public function __construct(public array $answers)
@@ -326,9 +397,12 @@ class AiProviderTest extends UnitTestBase
                     throw $this->throw;
                 }
                 $this->calls[] = $params;
+                if (isset($this->throwFor[strval($params['model'] ?? '')])) {
+                    throw $this->throwFor[strval($params['model'] ?? '')];
+                }
                 return array_shift($this->answers) ?? throw new \RuntimeException('no answer left');
             }
         };
-        return (object)['messages' => $messages, 'beta' => (object)['messages' => $messages]];
+        return (object)['messages' => $messages];
     }
 }
