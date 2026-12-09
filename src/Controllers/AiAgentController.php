@@ -71,6 +71,7 @@ class AiAgentController extends AdminControllerBase
             $filter->like('name', exmtrans('ai_agent.name'));
         });
         $grid->tools(function ($tools) {
+            $tools->append('<a href="' . e(admin_url('ai_agent_runs')) . '" class="btn btn-sm btn-default"><i class="fa fa-list"></i> ' . e(exmtrans('ai_agent.run.header')) . '</a> ');
             $tools->append('<a href="' . e(admin_url('ai_masking')) . '" class="btn btn-sm btn-default"><i class="fa fa-eye-slash"></i> ' . e(exmtrans('ai_masking.header')) . '</a>');
         });
         return $grid;
@@ -88,6 +89,7 @@ class AiAgentController extends AdminControllerBase
         $form->text('name', exmtrans('ai_agent.name'))->required()->rules('max:100')
             ->help(exmtrans('ai_agent.help.name'));
         if (isset($id)) {
+            $this->warnWider($form, $id);
             $form->display('agent_user_id', exmtrans('ai_agent.agent_user'))->with(function ($value) {
                 return is_numeric($value) ? getUserName(strval($value)) : '';
             });
@@ -133,6 +135,29 @@ class AiAgentController extends AdminControllerBase
 
         $form->disableEditingCheck(false);
         return $form;
+    }
+
+    /**
+     * A yellow warning when the user of the AI reads tables a person chosen to act for it does not.
+     *
+     * @param mixed $id
+     */
+    protected function warnWider(Form $form, $id): void
+    {
+        try {
+            $agent = AiAgent::query()->find(intval($id));
+            if (!$agent instanceof AiAgent) {
+                return;
+            }
+            $tables = $agent->widerTables(array_keys(static::tableOptions()));
+        } catch (\Throwable $e) {
+            return;
+        }
+        if (count($tables) === 0) {
+            return;
+        }
+        $names = array_map(fn ($name) => strval(CustomTable::getEloquent($name)->table_view_name), array_slice($tables, 0, 10));
+        $form->descriptionHtml('<div class="alert alert-warning" style="margin-bottom:0">' . esc_html(exmtrans('ai_agent.warning_wider', ['tables' => implode(', ', $names)])) . '</div>');
     }
 
     /**

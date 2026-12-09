@@ -230,7 +230,7 @@ class Features
             'label' => 'exment::exment.feature.features.ai_agent',
             'category' => static::CATEGORY_AI,
             'description' => 'exment::exment.feature.features.ai_agent_help',
-            'endpoints' => ['ai_agents'],
+            'endpoints' => ['ai_agents', 'ai_agent_runs'],
             'who' => false,
             // the data of the tables chosen goes to the service of the AI
             'ai' => true,
@@ -492,6 +492,16 @@ class Features
             'endpoints' => ['version_thinning'],
             'menu' => 'version_thinning',
             'manual' => 'version_thinning',
+            'who' => false,
+        ]);
+        // the storage usage (ISS03075): the breakdown of the storage, the largest tables and
+        // folders, the temporary files left behind; off until it is turned on (the system
+        // administrators only)
+        $core[\Exceedone\Exment\Services\StorageUsage::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.storage_usage',
+            'description' => 'exment::exment.feature.features.storage_usage_help',
+            'endpoints' => ['storage_usage'],
+            'menu' => 'storage_usage',
             'who' => false,
         ]);
         // the periodic review of the permissions (Services\AccessReviews, ISS00151): off until it is

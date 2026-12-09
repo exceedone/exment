@@ -129,7 +129,7 @@ class AiAgentWorkflow
     {
         $subject = strval(exmtrans('ai_agent.notify_subject', ['name' => $agent->name]));
         $body = strval(exmtrans('ai_agent.notify_body', ['name' => $agent->name, 'table' => $record->custom_table->table_view_name]))
-            . "\n" . admin_urls('data', $record->custom_table_name, $record->id);
+            . "\n" . admin_urls('data', $record->custom_table_name, $record->id) . '#ai-agent-runs';
         foreach (array_unique(array_map('intval', array_filter((array)$agent->act_users, 'is_numeric'))) as $userId) {
             try {
                 $navbar = new NotifyNavbar();

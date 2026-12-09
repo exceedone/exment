@@ -434,6 +434,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('account_inactivity/settings', 'AccountInactivityController@settings');
             $router->post('account_inactivity/suspend', 'AccountInactivityController@suspend');
             $router->post('account_inactivity/{id}/restore', 'AccountInactivityController@restore');
+            // the storage usage (ISS03075)
+            $router->get('storage_usage', 'StorageUsageController@index');
+            $router->post('storage_usage/clean', 'StorageUsageController@clean');
             // the thinning of the older versions of the attachments (ISS02982)
             $router->get('version_thinning', 'VersionThinningController@index');
             $router->post('version_thinning/settings', 'VersionThinningController@settings');
@@ -498,6 +501,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('site_spec/download', 'SiteSpecController@download');
             // the AI workers (BYO AI)
             $this->setResouce($router, 'ai_agents', 'AiAgentController');
+            // the works of the AI workers (BYO AI): the system administrators and Audit
+            $router->get('ai_agent_runs', 'AiAgentRunController@index');
+            $router->get('ai_agent_runs/{id}', 'AiAgentRunController@show')->where('id', '[0-9]+');
             // the masking of the texts given to an AI (BYO AI)
             $router->get('ai_masking', 'AiMaskingController@index');
             $router->post('ai_masking', 'AiMaskingController@post');
@@ -743,6 +749,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->post("data/{tableKey}/{id}/document_delivery/{issueId}", 'DocumentDeliveryController@send')->where('issueId', '[0-9]+')->middleware('throttle:30,1');
             $router->post("data/{tableKey}/{id}/document_delivery/{issueId}/{deliveryId}/revoke", 'DocumentDeliveryController@revoke')->where(['issueId' => '[0-9]+', 'deliveryId' => '[0-9]+']);
             $router->post("data/{tableKey}/{id}/operationClick", 'CustomValueController@operationClick');
+            // the works of the AI workers on a data (BYO AI): undo what the AI wrote, stop a work
+            $router->post("data/{tableKey}/{id}/ai_runs/{runId}/undo", 'AiAgentRunController@undo')->where('runId', '[0-9]+');
+            $router->post("data/{tableKey}/{id}/ai_runs/{runId}/cancel", 'AiAgentRunController@cancel')->where('runId', '[0-9]+');
             // the button of an automation (ISS00165)
             $router->post("data/{tableKey}/{id}/automation/{flowId}", 'AutomationButtonController@press')->where('flowId', '[0-9]+');
             $router->get("data/{tableKey}/{id}/actionModal", 'CustomValueController@actionModal');
