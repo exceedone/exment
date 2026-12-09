@@ -129,6 +129,10 @@ class AiTaskToolsTest extends ApiTestBase
         $table->setOption('all_user_viewable_flg', '1');
         $table->setOption('all_user_editable_flg', '1');
         $table->save();
+        // the AI worker reads with its own permissions: the other table it reads is opened to all users too
+        $other = CustomTable::getEloquent(static::OTHER);
+        $other->setOption('all_user_viewable_flg', '1');
+        $other->save();
         System::clearCache();
         /** @var CustomValue $row */
         $row = $table->getValueModel()->query()->orderBy('id')->firstOrFail();
@@ -221,7 +225,14 @@ class AiTaskToolsTest extends ApiTestBase
         $this->assertSame(['text'], $written['written']);
         $this->assertTrue($written['comment']);
 
-        $this->assertSame('A draft of the reply', CustomTable::getEloquent(static::TABLE)->getValueModel()->newQueryWithoutScopes()->where('id', $row->id)->firstOrFail()->getValue('text'));
+        /** @var CustomValue $saved */
+        $saved = CustomTable::getEloquent(static::TABLE)->getValueModel()->newQueryWithoutScopes()->where('id', $row->id)->firstOrFail();
+        $this->assertSame('A draft of the reply', $saved->getValue('text'));
+        // written as the AI worker (not the person whose key called MCP): the row and its revision
+        $this->assertSame(intval($agent->agent_user_id), intval($saved->updated_user_id));
+        $revision = $saved->revisionHistory()->orderByDesc('id')->first();
+        $this->assertNotNull($revision);
+        $this->assertSame(intval($agent->agent_user_id), intval($revision->getAttribute('create_user_id')));
         $run->refresh();
         $this->assertSame(AiAgentRun::DONE, $run->status);
         $this->assertNotNull($run->comment_id);
