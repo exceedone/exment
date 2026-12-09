@@ -72,6 +72,13 @@ class AiAgent extends Model
             if (!in_array($agent->mode, AiAgentRun::MODES, true)) {
                 $agent->mode = AiAgentRun::MODE_MCP;
             }
+            // the defaults of the table, also on the model made now
+            if (is_null($agent->getAttributes()['active'] ?? null)) {
+                $agent->active = true;
+            }
+            if (is_null($agent->getAttributes()['write_comment'] ?? null)) {
+                $agent->write_comment = false;
+            }
         });
     }
 
