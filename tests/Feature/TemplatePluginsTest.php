@@ -323,6 +323,34 @@ class TemplatePluginsTest extends FeatureTestBase
         $this->assertStringContainsString('tp_missing_table', $text);
     }
 
+    /**
+     * A plugin left out and a table a plugin needs missing at once: the page tells both
+     * (admin_warning() keeps only the last one of a request, so they are flashed as one).
+     */
+    public function testThePageTellsThePluginLeftOutAndTheMissingTables(): void
+    {
+        $this->turn(true);
+        // not signed and "install the plugins too" not chosen: left out
+        $path = $this->template('1.0.0', [], true, ['tp_missing_table']);
+        $this->post(admin_url('template/import'), ['upload_template' => new UploadedFile($path, basename($path), 'application/zip', null, true), 'with_plugins' => ['']])->assertRedirect();
+        System::clearRequestSession();
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID), 'left out');
+
+        $warning = session('warning');
+        $this->assertNotNull($warning);
+        $text = strval($warning->get('title')[0] ?? '');
+        $messages = (array) $warning->get('message');
+        array_walk_recursive($messages, function ($m) use (&$text) {
+            $text .= ' ' . strval($m);
+        });
+        // the plugin left out
+        $this->assertStringContainsString(esc_html(strval(exmtrans('template.plugins_left_out'))), $text);
+        $this->assertStringContainsString(static::NAME, $text);
+        // the table it needs
+        $this->assertStringContainsString(esc_html(strval(exmtrans('template.plugins_missing_tables'))), $text);
+        $this->assertStringContainsString('tp_missing_table', $text);
+    }
+
     public function testThePageWithAndWithoutTheChoice(): void
     {
         $this->turn(true);
