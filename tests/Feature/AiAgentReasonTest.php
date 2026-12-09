@@ -75,6 +75,14 @@ class AiAgentReasonTest extends FeatureTestBase
 
         $list = $this->get(admin_url('ai_agent_runs'));
         $list->assertOk()->assertSee($words)->assertSee('<small class="text-muted">(daily_limit)</small>', false)->assertDontSee('&lt;span', false);
+        // the flag of an app not in the list is a real label; the time is as stored, not ISO 8601
+        $run->forceFill(['client_flagged' => true])->save();
+        $list = $this->get(admin_url('ai_agent_runs'));
+        $list->assertOk()->assertSee('<span class="label label-warning">' . e(strval(exmtrans('ai_guard.allow.flagged'))) . '</span>', false)
+            ->assertDontSee('&lt;span', false)
+            ->assertSee(strval($run->getRawOriginal('created_at')))
+            ->assertDontSee('.000000Z');
+        $this->get(admin_url('ai_agents'))->assertOk()->assertDontSee('.000000Z');
         $this->get(admin_urls('ai_agent_runs', $run->id))->assertOk()->assertSee($words)->assertSee('(daily_limit)', false);
         $this->get(admin_urls('data', $table->table_name, $row->id))->assertOk()->assertSee($words);
     }

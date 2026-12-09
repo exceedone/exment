@@ -9379,6 +9379,9 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'reasons' => [
                 'stopped' => 'Detenido por un administrador',
                 'daily_limit' => 'Se alcanzó el límite diario de datos dados a la IA',
+                'daily_limit_site' => 'Se alcanzó el límite diario del sitio de datos dados a la IA',
+                'daily_limit_agent' => 'Se alcanzó el límite diario de filas dadas a la IA para este trabajador de IA',
+                'daily_limit_user' => 'Se alcanzó el límite diario de filas dadas a la IA para la persona',
                 'provider_not_allowed' => 'El proveedor de IA no está permitido',
                 'model_not_allowed' => 'Ningún modelo de IA permitido',
                 'step_moved' => 'El flujo de trabajo avanzó antes de que la IA terminara',

@@ -13,6 +13,7 @@ use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\AiAgent\AiAgentPlans;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
+use Exceedone\Exment\Services\UserTimezone;
 use ExmentAdminCore\Admin\Auth\Permission as Checker;
 use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Grid;
@@ -176,7 +177,10 @@ class AiAgentController extends AdminControllerBase
             $agent = AiAgent::query()->find(intval($id));
             return $agent instanceof AiAgent ? AiAgentController::stopButton($agent) : '';
         })->escape(false);
-        $grid->column('updated_at', trans('admin.updated_at'))->sortable();
+        // the time as stored, in the time zone of the user (the model writes its dates as ISO 8601 in UTC)
+        $grid->column('updated_at', trans('admin.updated_at'))->sortable()->display(function ($value, $column, AiAgent $agent) {
+            return e(strval(UserTimezone::display($agent->getRawOriginal('updated_at') ?? $value, 'Y-m-d H:i:s') ?? ''));
+        });
         $grid->model()->orderBy('id');
         $grid->disableExport();
         $grid->actions(function (Grid\Displayers\Actions $actions) {

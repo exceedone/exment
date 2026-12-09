@@ -9407,6 +9407,9 @@ ${document_summary}
             'reasons' => [
                 'stopped' => '管理者が止めました',
                 'daily_limit' => 'AI に渡すデータの 1 日の上限に届きました',
+                'daily_limit_site' => 'サイトの AI に渡すデータの 1 日の上限に届きました',
+                'daily_limit_agent' => 'この AI 作業者の AI に渡す行の 1 日の上限に届きました',
+                'daily_limit_user' => '人ごとの AI に渡す行の 1 日の上限に届きました',
                 'provider_not_allowed' => 'AI のプロバイダーが許可されていません',
                 'model_not_allowed' => '許可された AI のモデルがありません',
                 'step_moved' => 'AI が終わる前にワークフローが進みました',

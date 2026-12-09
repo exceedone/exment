@@ -50,11 +50,26 @@ class AiGuard
     /** The most names of apps. */
     public const MAX_CLIENTS = 50;
 
-    /** The reason of a work given back: the daily limit of the data given to AI is reached. */
+    /** The reason of a work given back: a daily limit of the data given to AI is reached (kept for the works of before). */
     public const DAILY_LIMIT = 'daily_limit';
 
-    /** The answer of MCP when the daily limit is reached. */
-    public const DAILY_LIMIT_MESSAGE = 'The daily limit of the data given to AI on this site is reached. It is counted again from 0:00.';
+    /** The reasons of a work given back, by the daily limit reached: of the site, of the AI worker, of the person. */
+    public const DAILY_LIMIT_SITE = 'daily_limit_site';
+    public const DAILY_LIMIT_AGENT = 'daily_limit_agent';
+    public const DAILY_LIMIT_USER = 'daily_limit_user';
+
+    /** The reason of each daily limit (by the name of the limit). */
+    public const DAILY_LIMIT_REASONS = ['site_bytes' => self::DAILY_LIMIT_SITE, 'agent_rows' => self::DAILY_LIMIT_AGENT, 'user_rows' => self::DAILY_LIMIT_USER];
+
+    /** The answers of MCP when a daily limit is reached (English, as the other answers of MCP). */
+    public const DAILY_LIMIT_MESSAGES = [
+        'site_bytes' => 'The daily limit of the data given to AI on this site is reached. It is counted again from 0:00.',
+        'agent_rows' => 'The daily limit of the rows given to AI for this AI worker is reached. It is counted again from 0:00.',
+        'user_rows' => 'Your daily limit of the rows given to AI is reached. It is counted again from 0:00.',
+    ];
+
+    /** The tools of MCP that give the values of rows: the daily limits stop them (the others go on, and are counted). */
+    public const DATA_TOOLS = ['get_data', 'search_data', 'get_ai_task'];
 
     /** The reasons of a work of the server given back. */
     public const PROVIDER_NOT_ALLOWED = 'provider_not_allowed';
@@ -187,12 +202,28 @@ class AiGuard
     }
 
     /**
-     * Whether a tool of MCP gives data (the daily limits stop it): the tools that list, get or
-     * search. Those that plan and write do not.
+     * Whether a tool of MCP gives the values of rows (the daily limits stop it). The tools that
+     * list the works, the tables or the people, and those that plan and write, do not.
      */
-    public static function readingTool(string $name): bool
+    public static function givesRowData(string $name): bool
     {
-        return str_starts_with($name, 'get_') || str_starts_with($name, 'list_') || str_starts_with($name, 'search_');
+        return in_array($name, static::DATA_TOOLS, true);
+    }
+
+    /**
+     * The answer of MCP for a daily limit reached (site_bytes, agent_rows, user_rows).
+     */
+    public static function limitMessage(string $limit): string
+    {
+        return static::DAILY_LIMIT_MESSAGES[$limit] ?? static::DAILY_LIMIT_MESSAGES['site_bytes'];
+    }
+
+    /**
+     * The reason of a work given back for a daily limit reached.
+     */
+    public static function limitReason(string $limit): string
+    {
+        return static::DAILY_LIMIT_REASONS[$limit] ?? static::DAILY_LIMIT;
     }
 
     // ---------------------------------------------------------------- the AI allowed

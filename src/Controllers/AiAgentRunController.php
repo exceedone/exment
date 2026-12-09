@@ -10,6 +10,7 @@ use Exceedone\Exment\Services\AiAgent\AiAgentPlans;
 use Exceedone\Exment\Services\AiAgent\AiAgentReview;
 use Exceedone\Exment\Services\AiAgent\AiAgentRunner;
 use Exceedone\Exment\Services\AiAgent\AiPlanException;
+use Exceedone\Exment\Services\UserTimezone;
 use ExmentAdminCore\Admin\Grid;
 use ExmentAdminCore\Admin\Layout\Content;
 use ExmentAdminCore\Admin\Widgets\Box;
@@ -128,7 +129,10 @@ class AiAgentRunController extends AdminControllerBase
     {
         $grid = new Grid(new AiAgentRun());
         $grid->column('id', 'ID')->sortable();
-        $grid->column('created_at', trans('admin.created_at'))->sortable();
+        // the time as stored, in the time zone of the user (the model writes its dates as ISO 8601 in UTC)
+        $grid->column('created_at', trans('admin.created_at'))->sortable()->display(function ($value, $column, AiAgentRun $run) {
+            return e(strval(UserTimezone::display($run->getRawOriginal('created_at') ?? $value, 'Y-m-d H:i:s') ?? ''));
+        });
         $agents = AiAgent::tableExists() ? AiAgent::query()->pluck('name', 'id')->all() : [];
         $grid->column('ai_agent_id', exmtrans('ai_agent.run.agent'))->display(function ($agentId) use ($agents) {
             return e(strval($agents[$agentId] ?? ''));
@@ -157,7 +161,7 @@ class AiAgentRunController extends AdminControllerBase
         // done with an AI app not in the list of the apps allowed (BYO AI)
         $grid->column('client_flagged', exmtrans('ai_guard.allow.flagged'))->display(function ($flagged) {
             return boolval($flagged) ? '<span class="label label-warning">' . e(strval(exmtrans('ai_guard.allow.flagged'))) . '</span>' : '';
-        });
+        })->escape(false);
         $grid->column('cost', exmtrans('ai_agent.run.cost'));
         $grid->model()->orderByDesc('id');
         $grid->disableCreateButton();
