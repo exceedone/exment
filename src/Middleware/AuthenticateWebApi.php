@@ -45,7 +45,7 @@ class AuthenticateWebApi extends \ExmentAdminCore\Admin\Middleware\Authenticate
      */
     protected static function isWaiting2factor(): bool
     {
-        if (!boolval(config('exment.login_use_2factor', false)) || !boolval(System::login_use_2factor())) {
+        if (!\Exceedone\Exment\Services\Auth2factor\Auth2factorSettings::enabled()) {
             return false;
         }
         return !boolval(session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR));

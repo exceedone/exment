@@ -1365,7 +1365,7 @@ class AuditReport
         if (strval($type) !== LoginType::PURE) {
             return static::text('mfa.provider');
         }
-        if (!boolval(System::login_use_2factor())) {
+        if (!boolval(System::login_use_2factor()) && !\Exceedone\Exment\Services\Auth2factor\Auth2factorSettings::required()) {
             return static::text('mfa.off');
         }
         $provider = is_nullorempty($provider) ? (System::login_2factor_provider() ?? 'email') : $provider;

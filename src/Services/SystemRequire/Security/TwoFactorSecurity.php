@@ -24,7 +24,7 @@ class TwoFactorSecurity extends SecurityBase
     public function checkResult(): string
     {
         try {
-            return boolval(System::login_use_2factor()) ? SystemRequireResult::OK : SystemRequireResult::WARNING;
+            return (boolval(System::login_use_2factor()) || \Exceedone\Exment\Services\Auth2factor\Auth2factorSettings::required()) ? SystemRequireResult::OK : SystemRequireResult::WARNING;
         } catch (\Throwable $e) {
             return SystemRequireResult::WARNING;
         }
