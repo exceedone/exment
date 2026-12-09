@@ -126,6 +126,10 @@ class AiAgentWorkflowTest extends FeatureTestBase
         foreach (WorkflowStatus::getActionsByFrom($status->id, $workflow, true) as $action) {
             $action->setOption('work_description', 'Write a draft in memo.');
             $action->save();
+            // the AI worker is a worker of the step, as a person chosen on the page of the workflow
+            if (!\Exceedone\Exment\Model\WorkflowAuthority::query()->where('workflow_action_id', $action->id)->where('related_type', 'user')->where('related_id', $agent->agent_user_id)->exists()) {
+                \Exceedone\Exment\Model\WorkflowAuthority::insert([['workflow_action_id' => $action->id, 'related_type' => 'user', 'related_id' => $agent->agent_user_id]]);
+            }
         }
         System::clearCache();
         return [$table, $agent, $workflow];
@@ -147,7 +151,8 @@ class AiAgentWorkflowTest extends FeatureTestBase
 
         /** @var AiAgentRun|null $run */
         $run = AiAgentRun::query()->where('table_name', static::TABLE)->where('record_id', $row->id)->first();
-        $this->assertNotNull($run, 'the work of the AI worker is made: ' . strval(AiAgentWorkflow::$lastError));
+        $this->assertNotNull($run, 'the work of the AI worker is made: ' . strval(AiAgentWorkflow::$lastError) . ' / user ' . $agent->agent_user_id . ' / authorities '
+            . json_encode(\Exceedone\Exment\Model\WorkflowAuthority::query()->whereIn('workflow_action_id', WorkflowAction::query()->where('workflow_id', $workflow->id)->pluck('id'))->get(['workflow_action_id', 'related_type', 'related_id'])->toArray()));
         $this->assertSame(AiAgentRun::SOURCE_WORKFLOW, $run->source);
         $this->assertSame(AiAgentRun::MODE_MCP, $run->mode);
         $this->assertSame(AiAgentRun::PENDING, $run->status);
