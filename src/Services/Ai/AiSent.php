@@ -151,10 +151,10 @@ class AiSent
                     $total['sent_rows'] += $counts['rows'];
                     $total['sent_values'] += $counts['values'];
                 }
-                AiAgentRun::query()->where('id', $run->id)->update([
-                    'sent_rows' => DB::raw('sent_rows + ' . intval($total['sent_rows'])),
-                    'sent_values' => DB::raw('sent_values + ' . intval($total['sent_values'])),
-                    'sent_bytes' => DB::raw('sent_bytes + ' . max(0, $bytes)),
+                DB::table('ai_agent_runs')->where('id', $run->id)->incrementEach([
+                    'sent_rows' => $total['sent_rows'],
+                    'sent_values' => $total['sent_values'],
+                    'sent_bytes' => max(0, $bytes),
                 ]);
             }
             static::purgeOnceADay();
@@ -174,7 +174,7 @@ class AiSent
         $update = [];
         foreach ($add as $name => $count) {
             if (in_array($name, static::COUNTS, true) && $count > 0) {
-                $update[$name] = DB::raw($name . ' + ' . intval($count));
+                $update[$name] = intval($count);
             }
         }
         if (count($update) === 0 && !array_key_exists('calls', $add)) {
@@ -183,8 +183,7 @@ class AiSent
         $query = DB::table(static::TABLE)->where($key);
         if ($query->exists()) {
             if (count($update) > 0) {
-                $update['updated_at'] = Carbon::now();
-                DB::table(static::TABLE)->where($key)->update($update);
+                DB::table(static::TABLE)->where($key)->incrementEach($update, ['updated_at' => Carbon::now()]);
             }
             return;
         }
@@ -198,7 +197,7 @@ class AiSent
         } catch (\Illuminate\Database\QueryException $e) {
             // made at the same time by another call: add to it
             if (count($update) > 0) {
-                DB::table(static::TABLE)->where($key)->update($update);
+                DB::table(static::TABLE)->where($key)->incrementEach($update, ['updated_at' => Carbon::now()]);
             }
         }
     }
@@ -224,6 +223,14 @@ class AiSent
     }
 
     /**
+     * The sums of the counts, as SQL (the names are the constants of COUNTS).
+     */
+    public static function sumsSql(): string
+    {
+        return implode(', ', array_map(fn (string $name) => 'SUM(' . $name . ') as ' . $name, static::COUNTS));
+    }
+
+    /**
      * The counts of a day: of the site, of an AI worker, or of a person.
      *
      * @return array<string, int>
@@ -241,11 +248,7 @@ class AiSent
         if (isset($userId)) {
             $query->where('user_id', $userId);
         }
-        $sums = [];
-        foreach (static::COUNTS as $name) {
-            $sums[] = DB::raw('SUM(' . $name . ') as ' . $name);
-        }
-        $row = $query->select($sums)->first();
+        $row = $query->selectRaw(static::sumsSql())->first();
         foreach (static::COUNTS as $name) {
             $out[$name] = intval($row->{$name} ?? 0);
         }

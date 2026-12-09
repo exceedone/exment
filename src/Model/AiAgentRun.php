@@ -117,6 +117,9 @@ class AiAgentRun extends Model
         'written_at' => 'datetime',
         'undone_at' => 'datetime',
         'client_flagged' => 'boolean',
+        'sent_rows' => 'integer',
+        'sent_values' => 'integer',
+        'sent_bytes' => 'integer',
     ];
 
     /** @var bool|null whether the table is there (asked once a process) */
