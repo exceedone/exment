@@ -367,6 +367,7 @@ class Permission
                 return false;
             // the works of the AI workers (BYO AI): those, and Audit
             case "ai_agent_runs":
+            case "ai_usage":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_keys_exists([PermissionEnum::SYSTEM, PermissionEnum::AI_AGENT_MANAGE, PermissionEnum::AUDIT], $this->permission_details);
                 }

@@ -359,6 +359,13 @@ class McpTools
             if (AiAgents::enabled() && AiGuard::clientRefused($client = McpClients::of($this->user))) {
                 throw new ToolError(AiGuard::clientRefusedMessage($client));
             }
+            // the daily limits of the data given to AI (BYO AI): the tools that give data
+            if (AiAgents::enabled() && AiGuard::readingTool($name)) {
+                $task = isset($args['task']) && is_numeric($args['task']) ? \Exceedone\Exment\Model\AiAgentRun::query()->find(intval($args['task'])) : null;
+                if (AiGuard::limitReached(isset($task) ? intval($task->ai_agent_id) : null, intval($this->user->base_user_id)) !== null) {
+                    throw new ToolError(AiGuard::DAILY_LIMIT_MESSAGE);
+                }
+            }
             switch ($name) {
                 case 'list_tables':
                     $this->needScope(ApiScope::TABLE_READ);

@@ -50,6 +50,12 @@ class AiGuard
     /** The most names of apps. */
     public const MAX_CLIENTS = 50;
 
+    /** The reason of a work given back: the daily limit of the data given to AI is reached. */
+    public const DAILY_LIMIT = 'daily_limit';
+
+    /** The answer of MCP when the daily limit is reached. */
+    public const DAILY_LIMIT_MESSAGE = 'The daily limit of the data given to AI on this site is reached. It is counted again from 0:00.';
+
     /** The reasons of a work of the server given back. */
     public const PROVIDER_NOT_ALLOWED = 'provider_not_allowed';
     public const MODEL_NOT_ALLOWED = 'model_not_allowed';
@@ -57,7 +63,7 @@ class AiGuard
     /**
      * The settings (read once a request; a job of the queue reads them again).
      *
-     * @return array{stopped: array{at: string, by: int, reason: string}|null, clients: array{enabled: bool, names: array<int, string>, unknown: string}, server: array{enabled: bool, providers: array<int, string>, models: array<int, string>}}
+     * @return array{stopped: array{at: string, by: int, reason: string}|null, clients: array{enabled: bool, names: array<int, string>, unknown: string}, server: array{enabled: bool, providers: array<int, string>, models: array<int, string>}, limits: array{site_bytes: int, agent_rows: int, user_rows: int}}
      */
     public static function settings(): array
     {
@@ -70,7 +76,7 @@ class AiGuard
     }
 
     /**
-     * @return array{stopped: array{at: string, by: int, reason: string}|null, clients: array{enabled: bool, names: array<int, string>, unknown: string}, server: array{enabled: bool, providers: array<int, string>, models: array<int, string>}}
+     * @return array{stopped: array{at: string, by: int, reason: string}|null, clients: array{enabled: bool, names: array<int, string>, unknown: string}, server: array{enabled: bool, providers: array<int, string>, models: array<int, string>}, limits: array{site_bytes: int, agent_rows: int, user_rows: int}}
      */
     protected static function read(): array
     {
@@ -78,6 +84,7 @@ class AiGuard
         $stopped = $saved['stopped'] ?? null;
         $clients = is_array($saved['clients'] ?? null) ? $saved['clients'] : [];
         $server = is_array($saved['server'] ?? null) ? $saved['server'] : [];
+        $limits = is_array($saved['limits'] ?? null) ? $saved['limits'] : [];
         $unknown = strval($clients['unknown'] ?? static::UNKNOWN_REFUSE);
         return [
             'stopped' => is_array($stopped) && isset($stopped['at'])
@@ -92,6 +99,11 @@ class AiGuard
                 'enabled' => boolval($server['enabled'] ?? false),
                 'providers' => static::namesOf($server['providers'] ?? []),
                 'models' => static::namesOf($server['models'] ?? []),
+            ],
+            'limits' => [
+                'site_bytes' => max(0, intval($limits['site_bytes'] ?? 0)),
+                'agent_rows' => max(0, intval($limits['agent_rows'] ?? 0)),
+                'user_rows' => max(0, intval($limits['user_rows'] ?? 0)),
             ],
         ];
     }
@@ -134,6 +146,53 @@ class AiGuard
             'providers' => static::namesOf($providers),
             'models' => static::namesOf($models),
         ]);
+    }
+
+    // ---------------------------------------------------------------- the daily limits
+
+    /**
+     * Save the daily limits (0: none).
+     */
+    public static function saveLimits(int $siteBytes, int $agentRows, int $userRows): void
+    {
+        static::put('limits', ['site_bytes' => max(0, $siteBytes), 'agent_rows' => max(0, $agentRows), 'user_rows' => max(0, $userRows)]);
+    }
+
+    /**
+     * Which daily limit is reached (site_bytes, agent_rows, user_rows), or null: of the site, of
+     * an AI worker (its id, or none), of a person (a base user id, or none). Checked before a call:
+     * a call may go past a limit by what it gives. When the counts cannot be read, as reached.
+     */
+    public static function limitReached(?int $agentId, ?int $userId): ?string
+    {
+        $limits = static::settings()['limits'];
+        if ($limits['site_bytes'] + $limits['agent_rows'] + $limits['user_rows'] === 0) {
+            return null;
+        }
+        try {
+            if ($limits['site_bytes'] > 0 && AiSent::totalOf()['bytes_sent'] >= $limits['site_bytes']) {
+                return 'site_bytes';
+            }
+            if ($limits['agent_rows'] > 0 && isset($agentId) && $agentId > 0 && AiSent::totalOf(null, $agentId)['rows_sent'] >= $limits['agent_rows']) {
+                return 'agent_rows';
+            }
+            if ($limits['user_rows'] > 0 && isset($userId) && $userId > 0 && AiSent::totalOf(null, null, $userId)['rows_sent'] >= $limits['user_rows']) {
+                return 'user_rows';
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('[AiGuard] the counts of the data given to an AI cannot be read: ' . get_class($e));
+            return 'site_bytes';
+        }
+        return null;
+    }
+
+    /**
+     * Whether a tool of MCP gives data (the daily limits stop it): the tools that list, get or
+     * search. Those that plan and write do not.
+     */
+    public static function readingTool(string $name): bool
+    {
+        return str_starts_with($name, 'get_') || str_starts_with($name, 'list_') || str_starts_with($name, 'search_');
     }
 
     // ---------------------------------------------------------------- the AI allowed

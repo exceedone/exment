@@ -188,6 +188,7 @@ class AiAgentController extends AdminControllerBase
         });
         $grid->tools(function ($tools) {
             $tools->append('<a href="' . e(admin_url('ai_agent_runs')) . '" class="btn btn-sm btn-default"><i class="fa fa-list"></i> ' . e(exmtrans('ai_agent.run.header')) . '</a> ');
+            $tools->append('<a href="' . e(admin_url('ai_usage')) . '" class="btn btn-sm btn-default"><i class="fa fa-bar-chart"></i> ' . e(exmtrans('ai_usage.header')) . '</a> ');
             // the settings of the whole site: the system administrators
             $user = \Exment::user();
             if (isset($user) && $user->hasPermission(Permission::SYSTEM)) {

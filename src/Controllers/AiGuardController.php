@@ -48,6 +48,9 @@ class AiGuardController extends SystemSettingPageControllerBase
             'server_enabled' => $settings['server']['enabled'] ? '1' : '0',
             'server_providers' => $settings['server']['providers'],
             'server_models' => $settings['server']['models'],
+            'limit_site_mb' => intdiv($settings['limits']['site_bytes'], 1048576),
+            'limit_agent_rows' => $settings['limits']['agent_rows'],
+            'limit_user_rows' => $settings['limits']['user_rows'],
         ];
     }
 
@@ -100,6 +103,14 @@ class AiGuardController extends SystemSettingPageControllerBase
             ->options(static::modelOptions())
             ->help(exmtrans('ai_guard.allow.help.server_models'));
 
+        // the daily limits of the data given to AI (0: none)
+        $form->exmheader(exmtrans('ai_guard.limits.header'))->hr();
+        $form->descriptionHtml(esc_html(exmtrans('ai_guard.limits.help')));
+        $form->number('limit_site_mb', exmtrans('ai_guard.limits.site_mb'))->min(0)->default(0);
+        $form->number('limit_agent_rows', exmtrans('ai_guard.limits.agent_rows'))->min(0)->default(0);
+        $form->number('limit_user_rows', exmtrans('ai_guard.limits.user_rows'))->min(0)->default(0);
+
+        $form->descriptionHtml('<a href="' . esc_html(admin_url('ai_usage')) . '"><i class="fa fa-bar-chart" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_usage.header')) . '</a>');
         $form->descriptionHtml('<a href="' . esc_html(admin_url('ai_masking')) . '"><i class="fa fa-eye-slash" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_masking.header')) . '</a>');
     }
 
@@ -116,6 +127,11 @@ class AiGuardController extends SystemSettingPageControllerBase
             boolval($request->get('server_enabled')),
             array_values(array_intersect($list('server_providers'), [AnthropicProvider::NAME])),
             array_values(array_intersect($list('server_models'), array_keys(static::modelOptions())))
+        );
+        AiGuard::saveLimits(
+            max(0, intval($request->get('limit_site_mb'))) * 1048576,
+            max(0, intval($request->get('limit_agent_rows'))),
+            max(0, intval($request->get('limit_user_rows')))
         );
         admin_toastr(trans('admin.save_succeeded'));
         return redirect(admin_url($this->uri()));
