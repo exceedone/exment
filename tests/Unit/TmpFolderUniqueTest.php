@@ -47,7 +47,8 @@ class TmpFolderUniqueTest extends UnitTestBase
 
             foreach ([0, 1] as $i) {
                 $item = $services[$i]->tmpDiskItem();
-                $this->assertFalse($item->disk()->exists($item->dirName()));
+                $this->assertFalse($item->disk()->exists($item->dirName() . '/work.txt'), "the file of operation {$i}");
+                $this->assertFalse(is_dir($item->dirFullPath()), "the folder of operation {$i}: " . $item->dirFullPath());
             }
             foreach ([2, 3] as $i) {
                 $item = $services[$i]->tmpDiskItem();
