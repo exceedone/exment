@@ -9409,6 +9409,9 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'reasons' => [
                 'stopped' => 'Stopped by an administrator',
                 'daily_limit' => 'The daily limit of the data given to AI was reached',
+                'daily_limit_site' => 'The daily limit of the data given to AI on the site was reached',
+                'daily_limit_agent' => 'The daily limit of the rows given to AI for this AI worker was reached',
+                'daily_limit_user' => 'The daily limit of the rows given to AI for the person was reached',
                 'provider_not_allowed' => 'The AI provider is not allowed',
                 'model_not_allowed' => 'No AI model allowed',
                 'step_moved' => 'The workflow moved on before the AI finished',

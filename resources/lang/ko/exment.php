@@ -9380,6 +9380,9 @@ ${document_summary}
             'reasons' => [
                 'stopped' => '관리자가 중지했습니다',
                 'daily_limit' => 'AI에 주는 데이터의 하루 한도에 도달했습니다',
+                'daily_limit_site' => '사이트의 AI에 주는 데이터 하루 한도에 도달했습니다',
+                'daily_limit_agent' => '이 AI 작업자의 AI에 주는 행 하루 한도에 도달했습니다',
+                'daily_limit_user' => '사람별 AI에 주는 행 하루 한도에 도달했습니다',
                 'provider_not_allowed' => 'AI 제공자가 허용되지 않습니다',
                 'model_not_allowed' => '허용된 AI 모델이 없습니다',
                 'step_moved' => 'AI가 끝나기 전에 워크플로가 진행되었습니다',

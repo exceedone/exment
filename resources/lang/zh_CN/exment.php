@@ -9380,6 +9380,9 @@ ${document_summary}
             'reasons' => [
                 'stopped' => '管理员已停止',
                 'daily_limit' => '已达到每日提供给 AI 的数据上限',
+                'daily_limit_site' => '已达到站点每日提供给 AI 的数据上限',
+                'daily_limit_agent' => '已达到此 AI 工作者每日提供给 AI 的行数上限',
+                'daily_limit_user' => '已达到个人每日提供给 AI 的行数上限',
                 'provider_not_allowed' => '不允许该 AI 提供商',
                 'model_not_allowed' => '没有允许的 AI 模型',
                 'step_moved' => 'AI 完成前工作流已前进',

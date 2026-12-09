@@ -9380,6 +9380,9 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'reasons' => [
                 'stopped' => 'Quản trị viên đã dừng',
                 'daily_limit' => 'Đã đạt giới hạn hằng ngày của dữ liệu đưa cho AI',
+                'daily_limit_site' => 'Đã đạt giới hạn hằng ngày của trang về dữ liệu đưa cho AI',
+                'daily_limit_agent' => 'Đã đạt giới hạn hằng ngày về số dòng đưa cho AI của nhân viên AI này',
+                'daily_limit_user' => 'Đã đạt giới hạn hằng ngày về số dòng đưa cho AI của người này',
                 'provider_not_allowed' => 'Nhà cung cấp AI không được phép',
                 'model_not_allowed' => 'Không có mô hình AI được phép',
                 'step_moved' => 'Quy trình đã chuyển bước trước khi AI xong',
