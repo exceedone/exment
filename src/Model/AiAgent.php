@@ -26,6 +26,9 @@ use Illuminate\Support\Facades\Schema;
  * @property array<int, mixed>|null $act_users
  * @property array<int, mixed>|null $act_organizations
  * @property array<int, mixed>|null $act_role_groups
+ * @property array<int, mixed>|null $review_users
+ * @property array<int, mixed>|null $review_organizations
+ * @property array<int, mixed>|null $review_role_groups
  * @property array<int, mixed>|null $read_tables
  * @property array<int, mixed>|null $write_columns
  * @property bool $write_comment
@@ -47,6 +50,9 @@ class AiAgent extends Model
         'act_users' => 'json',
         'act_organizations' => 'json',
         'act_role_groups' => 'json',
+        'review_users' => 'json',
+        'review_organizations' => 'json',
+        'review_role_groups' => 'json',
         'read_tables' => 'json',
         'write_columns' => 'json',
         'write_comment' => 'boolean',
@@ -153,11 +159,38 @@ class AiAgent extends Model
         if (!$this->active) {
             return false;
         }
-        $userId = intval($user->base_user_id);
-        if (in_array($userId, static::ids($this->act_users), true)) {
+        return static::chosen($user, $this->act_users, $this->act_organizations, $this->act_role_groups);
+    }
+
+    /**
+     * Whether a person may undo or stop its work on a row (who may edit the row is checked apart):
+     * anybody when nobody is chosen; else those chosen, and who manages the AI workers.
+     */
+    public function mayReview(LoginUser $user): bool
+    {
+        if (count(static::ids($this->review_users)) + count(static::ids($this->review_organizations)) + count(static::ids($this->review_role_groups)) === 0) {
             return true;
         }
-        $organizations = static::ids($this->act_organizations);
+        if (\Exceedone\Exment\Services\AiAgent\AiAgentRoles::canManage($user)) {
+            return true;
+        }
+        return static::chosen($user, $this->review_users, $this->review_organizations, $this->review_role_groups);
+    }
+
+    /**
+     * Whether a person is chosen: by user, by one of their organizations or role groups.
+     *
+     * @param mixed $users
+     * @param mixed $organizations
+     * @param mixed $roleGroups
+     */
+    protected static function chosen(LoginUser $user, $users, $organizations, $roleGroups): bool
+    {
+        $userId = intval($user->base_user_id);
+        if (in_array($userId, static::ids($users), true)) {
+            return true;
+        }
+        $organizations = static::ids($organizations);
         if (count($organizations) > 0) {
             $enum = JoinedOrgFilterType::getEnum(System::org_joined_type_role_group(), JoinedOrgFilterType::ALL);
             $mine = array_map('intval', (array)AuthUserOrgHelper::getOrganizationIdsForQuery($enum, $userId));
@@ -165,7 +198,7 @@ class AiAgent extends Model
                 return true;
             }
         }
-        $groups = static::ids($this->act_role_groups);
+        $groups = static::ids($roleGroups);
         return count($groups) > 0 && count(array_intersect($groups, Features::roleGroupIds($user))) > 0;
     }
 

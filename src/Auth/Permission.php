@@ -343,8 +343,6 @@ class Permission
             case "country_filter":
             // the masking of the texts given to an AI (BYO AI)
             case "ai_masking":
-            // the AI workers (BYO AI)
-            case "ai_agents":
             // the guard of BYO AI: the AI allowed
             case "ai_guard":
                 if ($this->role_type == RoleType::SYSTEM) {
@@ -355,12 +353,22 @@ class Permission
             case "log_management":
             // the insights from the logs (ISS02964): the same people
             case "insights":
-            // the works of the AI workers (BYO AI): the same people
-            case "ai_agent_runs":
             // the data archive: Audit reads it; the controller lets only the system administrators change it
             case "data_archive":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_keys_exists([PermissionEnum::SYSTEM, PermissionEnum::AUDIT], $this->permission_details);
+                }
+                return false;
+            // the AI workers (BYO AI): the system administrators and "manage the AI workers"
+            case "ai_agents":
+                if ($this->role_type == RoleType::SYSTEM) {
+                    return array_keys_exists([PermissionEnum::SYSTEM, PermissionEnum::AI_AGENT_MANAGE], $this->permission_details);
+                }
+                return false;
+            // the works of the AI workers (BYO AI): those, and Audit
+            case "ai_agent_runs":
+                if ($this->role_type == RoleType::SYSTEM) {
+                    return array_keys_exists([PermissionEnum::SYSTEM, PermissionEnum::AI_AGENT_MANAGE, PermissionEnum::AUDIT], $this->permission_details);
                 }
                 return false;
                 ///// each permissions

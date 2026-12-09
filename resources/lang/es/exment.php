@@ -4479,6 +4479,10 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'role_group' => 'Grupo de roles',
         ],
         'role_type_option_system' => [
+            'ai_agent_manage' => [
+                'label' => 'BYO AI: gestionar los trabajadores de IA',
+                'help' => 'Puede crear, cambiar, detener y reanudar los trabajadores de IA de BYO AI, ver su trabajo y cuántos datos se dieron a la IA, y elegir trabajadores de IA como trabajadores de un flujo de trabajo (con la configuración de flujos).',
+            ],
             'audit' => ['label' => 'Auditoría', 'help' => 'Los usuarios pueden leer los registros y el informe de auditoría de TI (sin cambiar nada).'],
             'system' => [
                 'label' => 'Administración del sistema',
@@ -9344,12 +9348,15 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'act' => 'De las personas cuya clave de API tiene el ámbito "Hacer el trabajo de los trabajadores de IA", solo las elegidas aquí toman su trabajo.',
             'read_tables' => 'Tablas en las que la IA puede buscar además de la fila del trabajo (no las ocultas para la IA).',
             'write_columns' => 'Columnas que la IA puede escribir (texto, opciones, números, fechas; no las cifradas ni las que no se entregan a la IA).',
+            'review' => 'Si se eligen, solo estas personas (y quienes gestionan los trabajadores de IA) pueden deshacer lo que escribió este trabajador de IA o detener su trabajo en una fila; también deben poder editar la fila. Vacío: quien pueda editar la fila.',
             'write_comment' => 'Si es SÍ, la IA puede escribir un comentario en la fila del trabajo.',
             'active' => 'Si es NO, no se crea trabajo nuevo para este trabajador de IA y no se puede tomar por MCP.',
         ],
         'default_user_name' => 'Agente de IA',
         'cannot_sign_in' => 'Este es el usuario de un agente de IA. No puede iniciar sesión.',
         'refused' => 'La IA no pudo encargarse de esto (lo rechazó). Lo atiende una persona.',
+        'review_header' => 'Quién puede deshacer o detener su trabajo',
+        'message_manage_needed' => 'Para elegir un trabajador de IA como trabajador se necesita el permiso "BYO AI: gestionar los trabajadores de IA".',
         'warning_wider' => 'El usuario de la IA lee tablas que una persona elegida para actuar por ella no lee: :tables. La IA solo lee los datos que pueden leer tanto el usuario de la IA como la persona que hace el trabajo. Si no es necesario, reduzca los permisos del usuario de la IA.',
         'run' => [
             'header' => 'BYO AI: trabajos de IA',
