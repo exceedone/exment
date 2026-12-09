@@ -485,6 +485,7 @@ class Features
             'description' => 'exment::exment.feature.features.storage_usage_help',
             'endpoints' => ['storage_usage'],
             'menu' => 'storage_usage',
+            'manual' => 'storage_usage',
             'who' => false,
         ]);
         // the periodic review of the permissions (Services\AccessReviews, ISS00151): off until it is
