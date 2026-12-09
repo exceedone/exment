@@ -483,6 +483,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Storage usage (ISS03075: the page "Storage usage")
+    |--------------------------------------------------------------------------
+    |
+    | tmp_min_age_minutes: the temporary files can be deleted on the page only when not changed
+    |   for this long (at least 60), so an import, an export or a form being filled keeps its files.
+    |
+    */
+    'storage_usage' => [
+        'tmp_min_age_minutes' => env('EXMENT_STORAGE_TMP_MIN_AGE_MINUTES', 1440),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | The runs of the backup and the restore (ISS02943)
     |--------------------------------------------------------------------------
     |
