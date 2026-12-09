@@ -223,11 +223,17 @@ class AiGuardStopTest extends ApiTestBase
     {
         [$first] = $this->work();
         $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
-        $this->get(admin_url('ai_agents'))->assertOk()->assertSee(exmtrans('ai_guard.stop.stop_all'));
+        $stopForm = '<form method="POST" action="' . admin_urls('ai_agents', $first->id, 'stop') . '"';
+        $resumeForm = '<form method="POST" action="' . admin_urls('ai_agents', $first->id, 'resume') . '"';
+        // the button of each AI worker is a real form in the list (not its text), with the token
+        $this->get(admin_url('ai_agents'))->assertOk()->assertSee(exmtrans('ai_guard.stop.stop_all'))
+            ->assertSee($stopForm, false)->assertDontSee('&lt;form', false)->assertSee('name="_token"', false);
+        $this->get(admin_urls('ai_agents', $first->id, 'edit'))->assertOk()->assertSee($stopForm, false)->assertDontSee('&lt;form', false);
 
         $this->post(admin_urls('ai_agents', $first->id, 'stop'), ['reason' => 'From the page'])->assertRedirect();
         $this->assertSame('From the page', $first->refresh()->stop_reason);
-        $this->get(admin_urls('ai_agents', $first->id, 'edit'))->assertOk()->assertSee('alert-danger', false);
+        $this->get(admin_url('ai_agents'))->assertOk()->assertSee($resumeForm, false)->assertSee('<span class="text-danger">', false)->assertDontSee('&lt;span', false);
+        $this->get(admin_urls('ai_agents', $first->id, 'edit'))->assertOk()->assertSee('alert-danger', false)->assertSee($resumeForm, false);
         $this->post(admin_urls('ai_agents', $first->id, 'resume'))->assertRedirect();
         $this->assertFalse($first->refresh()->isStopped());
 
