@@ -47,7 +47,8 @@ class AiAgents
      * @param CustomValue $record the row
      * @param int $agentUserId the user of the AI agent (AiAgentUsers; its base user id)
      * @param LoginUser|int|null $requestedBy who asks (a login or a base user id); null: nobody (a mail made the row)
-     * @param array<string, mixed> $options source (plugin by default), source_name, instruction, ai_agent_id, workflow_action_id, workflow_value_id
+     * @param array<string, mixed> $options source (plugin by default), source_name, instruction, ai_agent_id, workflow_action_id, workflow_value_id,
+     *   columns (the names of the columns the AI may write; none by default), comment (whether the AI may write one comment; no by default)
      * @throws AiAgentException
      */
     public static function request(CustomValue $record, int $agentUserId, $requestedBy = null, array $options = []): AiAgentRun
@@ -85,6 +86,8 @@ class AiAgents
             'requested_user_id' => $requestedUserId,
             'agent_user_id' => $agentUserId,
             'instruction' => $instruction === '' ? null : $instruction,
+            'mode' => AiAgentRun::MODE_SERVER,
+            'write_rules' => ['columns' => (array)($options['columns'] ?? []), 'comment' => boolval($options['comment'] ?? false)],
         ]);
 
         if (static::monthlyLimitReached()) {

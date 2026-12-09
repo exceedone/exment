@@ -6303,6 +6303,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'api' => 'API',
             'mcp' => 'MCP',
             'system' => 'Sistema',
+            'ai' => 'Agente de IA',
         ],
         'record_access' => [
             'header' => 'Quién leyó y quién cambió',

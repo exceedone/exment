@@ -6303,6 +6303,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'api' => 'API',
             'mcp' => 'MCP',
             'system' => 'Hệ thống',
+            'ai' => 'Tác tử AI',
         ],
         'record_access' => [
             'header' => 'Ai đã đọc và ai đã thay đổi',

@@ -6331,6 +6331,7 @@ If it was not you, change your password and tell the administrators.",
             'api' => 'API',
             'mcp' => 'MCP',
             'system' => 'System',
+            'ai' => 'AI agent',
         ],
         'record_access' => [
             'header' => 'Who read and who changed it',
