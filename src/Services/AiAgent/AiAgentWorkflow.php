@@ -38,6 +38,7 @@ class AiAgentWorkflow
     public static function stepEntered(CustomValue $record, WorkflowAction $action, ?WorkflowValue $workflowValue, $statusTo): array
     {
         if (!AiAgents::enabled() || !AiAgent::tableExists()) {
+            static::$lastError = 'off';
             return [];
         }
         $runs = [];
@@ -49,6 +50,7 @@ class AiAgentWorkflow
             }
             $agents = AiAgent::query()->where('active', true)->orderBy('id')->get();
             if ($agents->count() === 0) {
+                static::$lastError = 'no AI worker';
                 return [];
             }
             $record->load(['workflow_value', 'workflow_value.workflow_value_authorities']);
@@ -64,6 +66,9 @@ class AiAgentWorkflow
                     if ($action->hasAuthority($record, $user) && (!isset($next) || ($next->workDescription() === null && $action->workDescription() !== null))) {
                         $next = $action;
                     }
+                }
+                if (!isset($next)) {
+                    static::$lastError = 'the AI worker ' . $agent->id . ' is not a worker of the ' . $actions->count() . ' actions of the status ' . strval($statusTo);
                 }
                 if (isset($next)) {
                     try {

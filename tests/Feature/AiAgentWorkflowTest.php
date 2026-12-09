@@ -142,6 +142,7 @@ class AiAgentWorkflowTest extends FeatureTestBase
 
         /** @var WorkflowAction $start */
         $start = WorkflowStatus::getActionsByFrom(null, $workflow, true)->first();
+        AiAgentWorkflow::$lastError = 'not called';
         $start->executeAction($row, ['comment' => '']);
 
         /** @var AiAgentRun|null $run */
