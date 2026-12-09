@@ -413,6 +413,7 @@ class McpTools
                 case 'get_ai_task':
                 case 'plan_ai_task':
                 case 'submit_ai_task':
+                case 'read_ai_task_attachments':
                     $out = (new AiTaskTools($this->user))->call($name, $args);
                     return $this->answer($out['data'], $out['instruction'] ?? null);
                 case 'list_attachments':

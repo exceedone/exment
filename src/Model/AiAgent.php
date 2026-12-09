@@ -32,6 +32,7 @@ use Illuminate\Support\Facades\Schema;
  * @property array<int, mixed>|null $read_tables
  * @property array<int, mixed>|null $write_columns
  * @property bool $write_comment
+ * @property bool|null $read_attachments
  * @property bool $active
  * @property \Carbon\Carbon|null $stopped_at
  * @property int|null $stopped_by
@@ -56,6 +57,7 @@ class AiAgent extends Model
         'read_tables' => 'json',
         'write_columns' => 'json',
         'write_comment' => 'boolean',
+        'read_attachments' => 'boolean',
         'active' => 'boolean',
         'stopped_at' => 'datetime',
         'stopped_by' => 'integer',

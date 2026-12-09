@@ -270,6 +270,9 @@ class AiAgentController extends AdminControllerBase
             ->help(exmtrans('ai_agent.help.write_columns'));
         $form->switchbool('write_comment', exmtrans('ai_agent.write_comment'))->default('0')
             ->help(exmtrans('ai_agent.help.write_comment'));
+        // the text of the attachments of the row of the work (off by default)
+        $form->switchbool('read_attachments', exmtrans('ai_agent.read_attachments'))->default('0')
+            ->help(exmtrans('ai_agent.help.read_attachments', ['files' => \Exceedone\Exment\Services\AiAgent\AiAgentAttachments::MAX_FILES, 'kb' => intval(\Exceedone\Exment\Services\AiAgent\AiAgentAttachments::MAX_TEXT_BYTES / 1024)]));
         $form->switchbool('active', exmtrans('ai_agent.active'))->default('1')
             ->help(exmtrans('ai_agent.help.active'));
 
