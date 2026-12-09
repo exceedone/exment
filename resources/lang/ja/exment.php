@@ -1686,6 +1686,7 @@ return [
             'file_unreadable' => 'プラグインの次のファイルを読み込めませんでした。zip を作り直して（7-Zip や エクスプローラーの「送る → 圧縮(zip 形式)フォルダー」など）、もう一度アップロードしてください。 :files',
             'file_broken' => 'プラグインの次の PHP ファイルは壊れているか、PHP のファイルではありません。ファイルの中身を確かめて zip を作り直し、もう一度アップロードしてください。 :files',
             'zip_broken' => 'zip ファイルが壊れているか、zip ではありません。',
+            'no_config' => 'zip の中に config.json がありません。プラグインの zip か確かめてください。',
             'crud_autherror_setting' => '設定エラー',
             'crud_autherror_auth' => '認証エラー',
             'crud_autherror_setting_auth' => '認証設定エラー',
