@@ -29,6 +29,8 @@ class Options extends Select
         $this->column['flow_next_type'] = 'flow_next_type';
         $this->column['flow_next_count'] = 'flow_next_count';
         $this->column['ignore_work'] = 'ignore_work';
+        // the description of the work for the worker (BYO AI: the instruction of an AI worker too)
+        $this->column['work_description'] = 'work_description';
 
         $this->label = $this->formatLabel($arguments);
         $this->id = $this->formatId($this->column);
@@ -61,6 +63,12 @@ class Options extends Select
             $value['ignore_work'] = 0;
         } else {
             $value['ignore_work'] = 1;
+        }
+        $description = trim(strval($value['work_description'] ?? ''));
+        if ($description === '') {
+            unset($value['work_description']);
+        } else {
+            $value['work_description'] = mb_substr($description, 0, \Exceedone\Exment\Model\WorkflowAction::WORK_DESCRIPTION_LENGTH);
         }
 
         return $value;

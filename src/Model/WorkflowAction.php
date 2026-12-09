@@ -397,6 +397,19 @@ class WorkflowAction extends ModelBase
      */
 
     // @phpstan-ignore-next-line
+    /** The longest description of the work for the worker. */
+    public const WORK_DESCRIPTION_LENGTH = 4000;
+
+    /**
+     * The description of the work for the worker of the step this action leaves from (null: none):
+     * shown to the people on the page of the action, and the instruction of an AI worker (BYO AI).
+     */
+    public function workDescription(): ?string
+    {
+        $description = trim(strval($this->getOption('work_description')));
+        return $description === '' ? null : $description;
+    }
+
     public function executeAction($custom_value, $data = [])
     {
         $custom_table = $custom_value->custom_table;
@@ -479,6 +492,9 @@ class WorkflowAction extends ModelBase
 
             // the automations started by a step of a workflow (ISS00165)
             \Exceedone\Exment\Services\Automation\Triggers::workflowMoved($custom_value, $status_to);
+
+            // the AI workers among the workers of the next step: their work is made (BYO AI)
+            \Exceedone\Exment\Services\AiAgent\AiAgentWorkflow::stepEntered($custom_value, $this, $workflow_value, $status_to);
         }
 
         // execute plugin
@@ -975,6 +991,12 @@ class WorkflowAction extends ModelBase
 
         $form->display('action_name', exmtrans('workflow.action_name'))
             ->default($this->action_name);
+
+        // the description of the work, written by the administrator
+        if (!is_null($description = $this->workDescription())) {
+            $form->display('work_description', exmtrans('workflow.work_description'))
+                ->displayText(nl2br(esc_html($description)))->escape(false);
+        }
 
         $form->display('status', exmtrans('workflow.status'))
             ->displayText($showStatus)->escape(false);

@@ -2236,6 +2236,7 @@ IP 地址: :ip
         'next_work_users' => '下一处理用户',
         'login_work_user' => '我是处理用户',
         'ignore_work' => '特殊操作',
+        'work_description' => '给作业者的说明',
         'beginning' => '使用设置',
         'active_start_date' => '使用开始日期',
         'active_end_date' => '使用结束日期',
@@ -2405,6 +2406,7 @@ IP 地址: :ip
             'setting_complete' => '完成此工作流的设置。完成设置后，将无法执行以下操作。<br />・删除工作流<br />・添加、删除状态及更改其顺序',
             'deactivate_complete' => '<span class="red bold">将删除此工作流。</span>删除时请注意以下几点。<br />・工作流将无法恢复。<br />・进行中的工作流将失效。<br />・即使状态设置中“禁止编辑数据”设置为 YES，原本禁止编辑的数据也将恢复为可编辑。<br /><br />请仅在确实需要删除时执行。',
             'ignore_work' => '勾选后，此操作中设置的“可执行用户”将不计入处理用户。<br />对于“驳回”“退回”等返回上一状态的操作，或管理员特例批准等情况，请勾选此项。',
+            'work_description' => '给此操作作业者的工作说明（最多 4,000 个字符）。人会在操作页面看到。作业者中有 AI 作业者（BYO AI）时，也作为给 AI 的指示。',
             'flow_executed_user_count' => '在所需人数执行操作之前，状态不会改变。',
             'add_notify_flg' => '添加在执行工作流时向“下一处理用户”发送系统内通知的设置。如需添加，请设置为 YES。<br/>※仅在完成工作流设置时可以在此页面设置。更新时请在“通知”页面中设置。',
             'target_column' => '自定义列类型为“用户”“组织”的列将显示在选项中。',
@@ -9282,6 +9284,8 @@ ${document_summary}
     ],
     // the AI agents (ISS03067)
     'ai_agent' => [
+        'notify_subject' => '有 AI 的工作：:name',
+        'notify_body' => 'AI 作业者“:name”有新的工作（:table）。请将常用的 AI 连接到 Exment 并领取工作。',
         'header' => 'BYO AI：AI 作业者',
         'description' => '创建由您常用的 AI 完成工作的作业者：谁可以代为操作、运行方式、说明、可读的表和可写的列。',
         'open' => 'AI 作业者',

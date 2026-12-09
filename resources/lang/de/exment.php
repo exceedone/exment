@@ -2236,6 +2236,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'next_work_users' => 'Nächste Bearbeiter',
         'login_work_user' => 'Ich bin Bearbeiter',
         'ignore_work' => 'Sonderaktion',
+        'work_description' => 'Beschreibung für die Bearbeiter',
         'beginning' => 'Verwendungseinstellungen',
         'active_start_date' => 'Verwendungsbeginn',
         'active_end_date' => 'Verwendungsende',
@@ -2405,6 +2406,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'setting_complete' => 'Schließen Sie die Einstellung dieses Workflows ab. Nach Abschluss der Einstellung ist Folgendes nicht mehr möglich:<br />Workflow löschen<br />Hinzufügen, Löschen und Neuanordnen von Status',
             'deactivate_complete' => '<span class="red bold">Dieser Workflow wird gelöscht.</span>Bitte beachten Sie beim Löschen Folgendes:<br />*Der Workflow kann nicht wiederhergestellt werden.<br />*Laufende Workflows werden deaktiviert.<br />*Auch wenn in den Statuseinstellungen „Daten nicht bearbeitbar“ auf YES gesetzt ist, werden die gesperrten Daten wieder bearbeitbar.<br /><br />Führen Sie dies nur aus, wenn Sie den Workflow wirklich löschen möchten.',
             'ignore_work' => 'Wenn aktiviert, werden die in dieser Aktion festgelegten „ausführenden Benutzer“ nicht zu den Bearbeitern gezählt.<br />Aktivieren Sie dies für Aktionen, die zu einem vorherigen Status zurückführen, wie „Ablehnen“ oder „Zurückgeben“, oder wenn ein Administrator ausnahmsweise genehmigt.',
+            'work_description' => 'Die Beschreibung der Arbeit für die Bearbeiter dieser Aktion (höchstens 4.000 Zeichen). Personen sehen sie auf der Seite der Aktion. Ist ein KI-Mitarbeiter (BYO AI) Bearbeiter, ist sie auch die Anweisung der KI.',
             'flow_executed_user_count' => 'Der Status ändert sich erst, wenn die erforderliche Anzahl von Personen die Aktion ausgeführt hat.',
             'add_notify_flg' => 'Fügt eine Einstellung hinzu, mit der bei Ausführung des Workflows die „nächsten Bearbeiter“ im System benachrichtigt werden. Setzen Sie dies auf YES, um sie hinzuzufügen.<br/>*Kann auf dieser Seite nur beim Abschluss der Workflow-Einstellung festgelegt werden. Nehmen Sie spätere Änderungen auf der Seite „Benachrichtigung“ vor.',
             'target_column' => 'Spalten mit den benutzerdefinierten Spaltentypen „Benutzer“ und „Organisation“ werden zur Auswahl angezeigt.',
@@ -9282,6 +9284,8 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
     ],
     // the AI agents (ISS03067)
     'ai_agent' => [
+        'notify_subject' => 'Arbeit für die KI: :name',
+        'notify_body' => 'Es gibt Arbeit für den KI-Mitarbeiter ":name" (:table). Verbinden Sie Ihre eigene KI mit Exment und übernehmen Sie die Arbeit.',
         'header' => 'BYO AI: KI-Mitarbeiter',
         'description' => 'Mitarbeiter, deren Arbeit Ihre eigene KI erledigt: wer für sie handeln darf, wie sie arbeiten, ihre Anweisung, die Tabellen, die sie lesen, und die Spalten, die sie schreiben.',
         'open' => 'KI-Mitarbeiter',
