@@ -145,8 +145,9 @@ class CustomColumnController extends AdminControllerTableBase
         $grid->column('index_enabled', exmtrans("custom_column.options.index_enabled"))->display(function ($val) {
             return \Exment::getTrueMark($val);
         })->escape(false);
-        $grid->column('options->freeword_search', exmtrans("custom_column.options.freeword_search"))->display(function ($val) {
-            return \Exment::getTrueMark($val);
+        $grid->column('options->freeword_search', exmtrans("custom_column.options.freeword_search"))->display(function ($val, $column, CustomColumn $custom_column) {
+            // freeword search works only with the index (#2755)
+            return \Exment::getTrueMark(boolval($val) && boolval($custom_column->index_enabled));
         })->escape(false);
         $grid->column('unique', exmtrans("custom_column.options.unique"))->display(function ($val) {
             return \Exment::getTrueMark($val);
