@@ -453,6 +453,83 @@ class Auth2factorGraceRememberTest extends FeatureTestBase
         $this->assertNull(System::login_2factor_started_at());
     }
 
+    // the login settings page: nothing stored --------------------------------
+
+    /**
+     * Nothing stored: the minutes of the codes and the days of the grace period are shown empty
+     * (the value of .env), not 0. A 0 in the minutes was refused (min:1) when the page was saved.
+     */
+    public function testTheNumbersAreEmptyWhenNothingIsStored(): void
+    {
+        $this->forgetStoredNumbers();
+        System::login_use_2factor(false);
+        System::clearCache();
+        $this->asAdmin();
+
+        $html = $this->get(admin_url('login_setting'))->assertOk()->getContent();
+        $this->assertSame('', $this->inputValue(strval($html), 'login_2factor_valid_period'));
+        $this->assertSame('', $this->inputValue(strval($html), 'login_2factor_grace_days'));
+        $this->assertSame('0', $this->inputValue(strval($html), 'login_2factor_remember_days'));
+    }
+
+    /**
+     * Turned on with the page as it is shown: saved, and the empty numbers stay empty (.env).
+     */
+    public function testTurningOnWithThePageAsItIsSaves(): void
+    {
+        $this->forgetStoredNumbers();
+        System::login_use_2factor(false);
+        System::clearCache();
+        $this->asAdmin();
+        $admin = LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertInstanceOf(LoginUser::class, $admin);
+        \DB::table(SystemTableName::EMAIL_CODE_VERIFY)->insert([
+            'login_user_id' => $admin->id,
+            'email' => $admin->email,
+            'verify_code' => '654321',
+            'verify_type' => '2factor_system',
+            'valid_period_datetime' => Carbon::now()->addMinutes(10)->format('Y/m/d H:i'),
+        ]);
+
+        $response = $this->post(admin_url('login_setting/2factor'), [
+            'login_use_2factor' => '1',
+            'login_2factor_provider' => 'email',
+            'login_2factor_valid_period' => '',
+            'login_2factor_grace_days' => '',
+            'login_2factor_remember_days' => '0',
+            'login_2factor_verify_code' => '654321',
+        ]);
+        $response->assertSessionHasNoErrors();
+        $response->assertRedirect(admin_url('login_setting'));
+
+        System::clearCache();
+        $this->assertTrue(boolval(System::login_use_2factor()));
+        $this->assertNull(System::login_2factor_valid_period());
+        $this->assertNull(System::login_2factor_grace_days());
+        $this->assertSame(10, Auth2factorSettings::validPeriod());
+        $this->assertSame(0, Auth2factorSettings::graceDays());
+    }
+
+    protected function forgetStoredNumbers(): void
+    {
+        System::query()->whereIn('system_name', ['login_2factor_valid_period', 'login_2factor_grace_days', 'login_2factor_remember_days'])->delete();
+        System::clearCache();
+    }
+
+    /**
+     * The value of the input of the name in the page (null: no such input).
+     */
+    protected function inputValue(string $html, string $name): ?string
+    {
+        if (!preg_match('/<input\b[^>]*\bname="' . preg_quote($name, '/') . '"[^>]*>/u', $html, $input)) {
+            return null;
+        }
+        if (!preg_match('/\svalue="([^"]*)"/u', $input[0], $value)) {
+            return '';
+        }
+        return html_entity_decode($value[1]);
+    }
+
     protected function asAdmin(): void
     {
         $admin = LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
