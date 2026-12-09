@@ -138,7 +138,7 @@ class AiUsageTest extends ApiTestBase
         $this->assertTrue($result['isError']);
         $this->assertSame(AiGuard::DAILY_LIMIT_MESSAGE, $result['content'][0]['text']);
         // the tools that do not read data go on
-        $plan = $this->tool($key, 'plan_rows', ['table' => static::TABLE, 'rows' => [['text' => 'x']]], true);
+        $plan = $this->tool($key, 'plan_ai_task', ['task' => 99999999, 'values' => []], true);
         $this->assertNotSame(AiGuard::DAILY_LIMIT_MESSAGE, $plan['content'][0]['text'] ?? '');
         $this->assertNull(AiGuard::limitReached(null, (int)$this->login(TestDefine::TESTDATA_USER_LOGINID_USER2)->base_user_id), 'another person');
         // counted again the next day
@@ -167,7 +167,9 @@ class AiUsageTest extends ApiTestBase
         $this->tool($key, 'get_data', ['table' => static::TABLE, 'id' => $row->id]);
         $tableName = strval(CustomTable::getEloquent(static::TABLE)->table_view_name);
 
-        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        // the pages, with the guard of the pages (the call of MCP used the guard of the API)
+        \Exment::setGuard('admin');
+        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
         System::clearRequestSession();
         $this->get(admin_url('ai_usage'))->assertOk()
             ->assertSee(exmtrans('ai_usage.by_table'))
@@ -187,7 +189,7 @@ class AiUsageTest extends ApiTestBase
         $this->assertSame(['site_bytes' => 2097152, 'agent_rows' => 30, 'user_rows' => 0], AiGuard::settings()['limits']);
 
         // not for the other users (asked as ajax: the page of a refusal ends the process)
-        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_USER2));
+        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_USER2), 'admin');
         System::clearRequestSession();
         $this->assertNotSame(200, $this->get(admin_url('ai_usage'), ['X-Requested-With' => 'XMLHttpRequest'])->getStatusCode());
     }
