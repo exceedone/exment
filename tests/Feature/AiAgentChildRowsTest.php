@@ -229,7 +229,6 @@ class AiAgentChildRowsTest extends FeatureTestBase
         $child->ai_draft(true);
         // the notification of the saving is off for a draft
         $this->assertFalse((function () {
-            /** @phpstan-ignore-next-line */
             return $this->saved_notify;
         })->call($child));
         $child->save();

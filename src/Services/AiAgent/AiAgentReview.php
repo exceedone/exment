@@ -202,7 +202,7 @@ class AiAgentReview
                 'label' => isset($row) ? static::text(strval($row->getLabel()), $mask) : '',
                 'values' => $values,
                 'draft' => isset($row) && AiAgentChildren::isDraft($row),
-                'url' => isset($row) && isset($table) ? admin_urls('data', $table->table_name, $row->id) : null,
+                'url' => isset($row) ? admin_urls('data', strval($row->custom_table_name), $row->id) : null,
             ];
         }
         return $out;
