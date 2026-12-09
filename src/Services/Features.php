@@ -234,7 +234,7 @@ class Features
             'who' => false,
             // the data of the tables chosen goes to the service of the AI
             'ai' => true,
-            'action' => ['label' => 'exment::exment.ai_masking.open', 'url' => admin_url('ai_masking')],
+            'action' => ['label' => 'exment::exment.ai_agent.open', 'url' => admin_url('ai_agents')],
         ]);
         // the safety check: its page, the answer page (SafetyCheckAnswerController),
         // the automatic sending (exment:safetywatch) and its LINE answers. Every
