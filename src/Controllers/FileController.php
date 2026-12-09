@@ -285,6 +285,15 @@ class FileController extends AdminControllerBase
     public const BROWSER_CACHE_SECONDS = 600;
 
     /**
+     * How long the browser keeps a user's avatar: a day. The avatars are on many pages (the
+     * menu, the comments, the members of a project) and each asking again is a request of its
+     * own. A new picture saved in the personal settings is a new file (a new address), so it
+     * shows at once; a picture taken again from the login's provider keeps its address and
+     * shows within the day. Private too, and an asking after that still checks the login.
+     */
+    public const AVATAR_CACHE_SECONDS = 86400;
+
+    /**
      * Cache-Control and ETag of a file. The ETag changes with the file's row (a file put again
      * under the same uuid moves updated_at and the path).
      *
@@ -293,8 +302,12 @@ class FileController extends AdminControllerBase
      */
     public static function browserCacheHeaders($data): array
     {
+        $seconds = (string) $data->file_type === FileType::AVATAR && is_nullorempty($data->parent_id)
+            ? static::AVATAR_CACHE_SECONDS
+            : static::BROWSER_CACHE_SECONDS;
+
         return [
-            'Cache-Control' => 'private, max-age=' . static::BROWSER_CACHE_SECONDS,
+            'Cache-Control' => 'private, max-age=' . $seconds,
             'ETag' => '"' . md5(strval($data->uuid) . '|' . strval($data->path) . '|' . strval($data->updated_at)) . '"',
         ];
     }
