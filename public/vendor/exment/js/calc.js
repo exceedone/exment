@@ -262,6 +262,19 @@ var Exment;
         _a.calcDataList = datalist;
         // reset calc event
         $(document).off('change.exment_calc').off('click.exment_calc_plusminus');
+        // +/- buttons of a number field (bootstrapNumber): they set the value from the script, so the
+        // browser fires no change event and the calc formulas that use the field were not recalculated
+        // (typing a value was). Fire 'change' on the field once per click, like typing does; the
+        // 'change.exment_calc' events below then calculate each formula once. Also in the rows of a
+        // child table (the event is on the document, so rows added later are covered too).
+        $(document).on('click.exment_calc_plusminus', '.input-group-btn > .btn', {}, (ev) => {
+            let $input = $(ev.currentTarget).closest('.input-group').children('input.initialized');
+            if ($input.length !== 1 || !hasValue($input.val())) {
+                return;
+            }
+            _a.resetLoopConnt();
+            $input.trigger('change');
+        });
         // get block_name
         for (let block_name in datalist) {
             let blockData = _a.calcDataList[block_name];
@@ -277,15 +290,6 @@ var Exment;
                         _a.resetLoopConnt();
                     }
                     await _a.setCalc(ev.data.calc_formula, $(ev.target), columns);
-                });
-                // set event for plus minus button
-                $triggerBox.on('click.exment_calc_plusminus', '.btn-number-plus,.btn-number-minus', { data: blockData, calc_formula: calc_formula }, async (ev) => {
-                    // call only has $target. $target is autocalc's key
-                    let $target = $(ev.target).closest('.input-group').find(Exment.CommonEvent.getClassKey(ev.data.data.trigger_column));
-                    if (!hasValue($target)) {
-                        return;
-                    }
-                    await $target.trigger('change.exment_calc');
                 });
                 // set event for row add remove event to child block if type is parent
                 if (calc_formula.type == 'parent') {
