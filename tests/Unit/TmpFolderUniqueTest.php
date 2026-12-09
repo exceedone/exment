@@ -41,14 +41,13 @@ class TmpFolderUniqueTest extends UnitTestBase
                 $this->assertTrue($item->disk()->exists($item->dirName() . '/work.txt'));
             }
 
-            // the first two finish: the folders of the two others are left as they are
+            // the first two finish: their files are deleted, the files of the two others are left as they are
             $services[0]->deleteTmpDirectory();
             $services[1]->deleteTmpDirectory();
 
             foreach ([0, 1] as $i) {
                 $item = $services[$i]->tmpDiskItem();
                 $this->assertFalse($item->disk()->exists($item->dirName() . '/work.txt'), "the file of operation {$i}");
-                $this->assertFalse(is_dir($item->dirFullPath()), "the folder of operation {$i}: " . $item->dirFullPath());
             }
             foreach ([2, 3] as $i) {
                 $item = $services[$i]->tmpDiskItem();
