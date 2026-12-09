@@ -202,7 +202,8 @@ class AiAgentChildRowsTest extends FeatureTestBase
         /** @var CustomValue $second */
         $second = CustomTable::getEloquent(static::CHILD)->getValueModel($written['added'][1]['id']);
         $proceeded = null;
-        $second::updated(function ($model) use (&$proceeded) {
+        // read when the row is saved (updated_user_id is the person now, the values before still there)
+        $second::updating(function ($model) use (&$proceeded) {
             $proceeded ??= AiAgentChildren::proceeded($model);
         });
         $second->setValue('text', 'Reply checked');
