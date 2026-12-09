@@ -510,6 +510,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('ai_agent_runs/{id}', 'AiAgentRunController@show')->where('id', '[0-9]+');
             // the guard of BYO AI: the AI apps and models allowed (AiGuard)
             $router->get('ai_guard', 'AiGuardController@index');
+            $router->get('ai_usage/export.csv', 'AiUsageController@export');
+            $router->get('ai_usage', 'AiUsageController@index');
             $router->post('ai_guard', 'AiGuardController@post');
             // the masking of the texts given to an AI (BYO AI)
             $router->get('ai_masking', 'AiMaskingController@index');

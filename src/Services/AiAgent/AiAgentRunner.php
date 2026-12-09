@@ -135,7 +135,7 @@ class AiAgentRunner
     protected static function ask(AiAgentRun $run, CustomValue $record, LoginUser $agent): void
     {
         // the provider and the model of the settings, when the administrators limit them (BYO AI)
-        $refusal = AiGuard::serverRefusal();
+        $refusal = AiGuard::serverRefusal() ?? (AiGuard::limitReached(isset($run->ai_agent_id) ? intval($run->ai_agent_id) : null, isset($run->requested_user_id) ? intval($run->requested_user_id) : null) !== null ? AiGuard::DAILY_LIMIT : null);
         if (isset($refusal)) {
             static::finish($run, fn (AiAgentRun $fresh) => $fresh->markFailed($refusal));
             return;
