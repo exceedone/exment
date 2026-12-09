@@ -1651,6 +1651,7 @@ return [
                 'workflow_action_executed' => 'ワークフロー実行後',
                 'notify_executing' => '通知前',
                 'notify_executed' => '通知後',
+                'ai_agent_written' => 'BYO AI：AI が書いた後',
             ]
         ],
 

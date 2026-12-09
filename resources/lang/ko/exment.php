@@ -1609,6 +1609,7 @@ return [
                 'workflow_action_executed' => '워크플로 실행 후',
                 'notify_executing' => '알림 전',
                 'notify_executed' => '알림 후',
+                'ai_agent_written' => 'BYO AI: AI가 쓴 후',
             ],
         ],
         'help' => [

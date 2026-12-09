@@ -22,6 +22,11 @@ use Exceedone\Exment\Services\Features;
  * AI and keeps what happened (AiAgentRunner). Nothing is asked when the feature is off, when the
  * user is not of an AI agent, or while another run works on the row. Past the monthly cost limit
  * of the site the run is kept as failed and not queued: the work stays with a person.
+ *
+ * A plugin names the AI worker the administrators made (BYO AI) with requestOf(): its id or its
+ * name. The run waits for the AI of a person (MCP) or is queued (the server) as the AI worker
+ * says. After the AI wrote, the event AiAgentWritten and the event plugins "After the AI wrote"
+ * are called. In the tests of a plugin, AiAgentFake::complete() does the work of the AI.
  */
 class AiAgents
 {
@@ -121,6 +126,28 @@ class AiAgents
         // after the transaction of the caller (the row saved with it); without a worker, after the answer
         AiAgentRunJob::start($run->id);
         return $run;
+    }
+
+    /**
+     * Ask an AI worker (BYO AI) to work on a row: by its id or its name (the first active one of
+     * the name). Its settings are used: how it works, its instruction (the one given comes after),
+     * the columns it writes on the table of the row, whether a comment.
+     *
+     * @param int|string $agent the id or the name of the AI worker
+     * @param LoginUser|int|null $requestedBy
+     * @param array<string, mixed> $options as request()
+     * @throws AiAgentException
+     */
+    public static function requestOf(CustomValue $record, $agent, $requestedBy = null, array $options = []): AiAgentRun
+    {
+        if (!static::enabled()) {
+            throw new AiAgentException(AiAgentException::FEATURE_OFF, 'The AI agents are not used on this site.');
+        }
+        $setting = \Exceedone\Exment\Model\AiAgent::findActive($agent);
+        if (!isset($setting)) {
+            throw new AiAgentException(AiAgentException::NO_AI_WORKER, 'No active AI worker: ' . mb_substr(strval($agent), 0, 100));
+        }
+        return static::request($record, intval($setting->agent_user_id), $requestedBy, ['ai_agent_id' => intval($setting->id)] + $options);
     }
 
     /**

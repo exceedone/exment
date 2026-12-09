@@ -19,6 +19,8 @@ class AiAgentException extends \RuntimeException
     public const NO_RECORD = 'no_record';
     /** The table of the row is "Hidden from AI" (BYO AI). */
     public const TABLE_HIDDEN = 'table_hidden';
+    /** No active AI worker of that id or name (AiAgents::requestOf). */
+    public const NO_AI_WORKER = 'no_ai_worker';
 
     public function __construct(public string $reason, string $message = '')
     {

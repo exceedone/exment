@@ -1609,6 +1609,7 @@ return [
                 'workflow_action_executed' => '工作流执行后',
                 'notify_executing' => '通知前',
                 'notify_executed' => '通知后',
+                'ai_agent_written' => 'BYO AI：AI 写入后',
             ],
         ],
         'help' => [
