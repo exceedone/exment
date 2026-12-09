@@ -96,6 +96,29 @@ class AiAgent extends Model
     }
 
     /**
+     * An active AI worker by its id, or by its name (the first of the name).
+     *
+     * @param int|string $key
+     */
+    public static function findActive($key): ?self
+    {
+        if (!static::tableExists()) {
+            return null;
+        }
+        $query = static::query()->where('active', true);
+        if (is_int($key) || ctype_digit($key)) {
+            $query->where('id', intval($key));
+        } elseif ($key !== '') {
+            $query->where('name', $key);
+        } else {
+            return null;
+        }
+        /** @var self|null $agent */
+        $agent = $query->orderBy('id')->first();
+        return $agent;
+    }
+
+    /**
      * Whether a person may act for it: chosen by user, by one of their organizations or role groups.
      */
     public function mayAct(LoginUser $user): bool

@@ -1609,6 +1609,7 @@ return [
                 'workflow_action_executed' => 'Nach der Workflow-Aktion',
                 'notify_executing' => 'Vor der Benachrichtigung',
                 'notify_executed' => 'Nach der Benachrichtigung',
+                'ai_agent_written' => 'BYO AI: nachdem die KI geschrieben hat',
             ],
         ],
         'help' => [

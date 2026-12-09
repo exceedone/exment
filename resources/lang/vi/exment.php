@@ -1609,6 +1609,7 @@ return [
                 'workflow_action_executed' => 'Sau khi thực hiện quy trình làm việc',
                 'notify_executing' => 'Trước khi thông báo',
                 'notify_executed' => 'Sau khi thông báo',
+                'ai_agent_written' => 'BYO AI: sau khi AI đã ghi',
             ],
         ],
         'help' => [
