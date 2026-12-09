@@ -470,6 +470,11 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
                     }
                 }
             }
+            // freeword search uses the index: without the index it is off (#2755). The screen hides
+            // the switch when the index is off but still sends its value.
+            if (!boolval($model->getOption('index_enabled')) && boolval($model->getOption('freeword_search'))) {
+                $model->setOption('freeword_search', '0');
+            }
             $model->prepareJson('options');
         });
 
@@ -937,7 +942,7 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         ///// set view
         $update_flg = false;
         if (!is_null(array_get($json, 'options.select_target_view_suuid'))) {
-            $view = CustomView::where('suuid', array_get($json, 'options.select_target_view_suuid'))->first();
+            $view = CustomView::where('suuid', \Exceedone\Exment\Services\TemplateImportExport\TemplateSuuids::get(CustomView::class, array_get($json, 'options.select_target_view_suuid')))->first();
             if (isset($view)) {
                 $obj_column->setOption('select_target_view', $view->id);
                 $update_flg = true;

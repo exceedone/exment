@@ -24,6 +24,7 @@ class Prepare74
     public const PACKAGES = [
         'php' => '^8.3',
         'laravel/framework' => '^13.0',
+        'exceedone/exment-admin-core' => '^3.0',
         'illuminate/support' => '^13.0',
         'laravel/passport' => '^13.0',
         'laravel/sanctum' => '^4.3.1',
