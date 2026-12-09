@@ -146,7 +146,7 @@ class AiAgentWorkflowTest extends FeatureTestBase
 
         /** @var AiAgentRun|null $run */
         $run = AiAgentRun::query()->where('table_name', static::TABLE)->where('record_id', $row->id)->first();
-        $this->assertNotNull($run, 'the work of the AI worker is made');
+        $this->assertNotNull($run, 'the work of the AI worker is made: ' . strval(AiAgentWorkflow::$lastError));
         $this->assertSame(AiAgentRun::SOURCE_WORKFLOW, $run->source);
         $this->assertSame(AiAgentRun::MODE_MCP, $run->mode);
         $this->assertSame(AiAgentRun::PENDING, $run->status);

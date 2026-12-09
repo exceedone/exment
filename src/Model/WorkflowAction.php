@@ -276,6 +276,27 @@ class WorkflowAction extends ModelBase
     }
 
 
+    /**
+     * The description of the work (BYO AI), kept in the options as the other settings of an action.
+     *
+     * @return string|null
+     */
+    public function getWorkDescriptionAttribute()
+    {
+        return $this->workDescription();
+    }
+
+    /**
+     * @param mixed $work_description
+     * @return $this
+     */
+    public function setWorkDescriptionAttribute($work_description)
+    {
+        $description = trim(strval($work_description));
+        $this->setOption('work_description', $description === '' ? null : mb_substr($description, 0, static::WORK_DESCRIPTION_LENGTH), true);
+        return $this;
+    }
+
     // @phpstan-ignore-next-line
     public function getFlowNextCountAttribute()
     {
