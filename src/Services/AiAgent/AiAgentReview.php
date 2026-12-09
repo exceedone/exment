@@ -90,7 +90,7 @@ class AiAgentReview
             'comment' => isset($plan['comment']) ? static::text($plan['comment'], $mask, 2000) : null,
             'summary' => isset($plan['summary']) ? static::text($plan['summary'], $mask, 2000) : null,
             'notes' => array_map(fn ($note) => static::text($note, $mask, 500), array_values((array)($plan['notes'] ?? []))),
-            'references' => static::references((array)($plan['references'] ?? [])),
+            'references' => static::references((array)($plan['references'] ?? []), $mask),
             'can_undo' => false,
             'can_cancel' => false,
             'url' => null,
@@ -123,12 +123,12 @@ class AiAgentReview
     }
 
     /**
-     * The rows referred to, checked with the permissions of who looks.
+     * The rows referred to, checked with the permissions of who looks (their labels masked when asked).
      *
      * @param array<int, mixed> $references
      * @return array<int, array{label: string, url: string|null}>
      */
-    public static function references(array $references): array
+    public static function references(array $references, bool $mask = false): array
     {
         $out = [];
         foreach ($references as $reference) {
@@ -142,7 +142,7 @@ class AiAgentReview
                 /** @var CustomValue|null $row */
                 $row = $table->getValueQuery()->where('id', intval($reference['id']))->first();
                 if (isset($row) && $row->enableAccess() === true) {
-                    $label = strval($table->table_view_name) . ' : ' . strval($row->getLabel());
+                    $label = strval($table->table_view_name) . ' : ' . static::text(strval($row->getLabel()), $mask);
                     $url = admin_urls('data', $table->table_name, $row->id);
                 }
             }
