@@ -175,6 +175,52 @@ final class TableStorage
     }
 
     /**
+     * Ids of the tables that are neither plain JSON nor settled on physical reading (storage_mode physical, state
+     * physical_read): the tables in the middle of a conversion (initializing, provisioned, dual-write ... awaiting
+     * confirmation, cleaning, failed). Their schema and their data are about to change, so a load that replaces the
+     * whole database waits for them (fresh). Empty before the migration.
+     *
+     * @return array<int, int>
+     */
+    public static function inConversionTableIds(): array
+    {
+        if (!static::installed()) {
+            return [];
+        }
+        return DB::table('custom_tables')
+            ->where(function ($query) {
+                $query->where('storage_state', '<>', StorageState::JSON)
+                    ->orWhere('storage_mode', '<>', StorageMode::JSON);
+            })
+            ->where(function ($query) {
+                $query->where('storage_state', '<>', StorageState::PHYSICAL_READ)
+                    ->orWhere('storage_mode', '<>', StorageMode::PHYSICAL);
+            })
+            ->pluck('id')->map(function ($id) {
+                return (int)$id;
+            })->all();
+    }
+
+    /**
+     * Ids of the tables settled on physical reading (storage_mode physical, state physical_read; fresh). Empty before
+     * the migration.
+     *
+     * @return array<int, int>
+     */
+    public static function physicalReadTableIds(): array
+    {
+        if (!static::installed()) {
+            return [];
+        }
+        return DB::table('custom_tables')
+            ->where('storage_state', StorageState::PHYSICAL_READ)
+            ->where('storage_mode', StorageMode::PHYSICAL)
+            ->pluck('id')->map(function ($id) {
+                return (int)$id;
+            })->all();
+    }
+
+    /**
      * The table's storage metadata read under an EXCLUSIVE row lock of custom_tables (transitions).
      * Must run inside a transaction; waits for every write holding the shared lock.
      */

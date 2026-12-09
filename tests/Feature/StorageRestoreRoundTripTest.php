@@ -21,8 +21,10 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * ISS00064 H-11 item 6: a real backup and a real restore (mysqldump and mysql of the XAMPP client) on a site with
- * a converted table. A restore is refused while a table is converted and changes nothing; once the table is back on
- * JSON (rollback, cancel, cleanup, deprovision) the restore runs and the site has the rows of the backup.
+ * a converted table. A table that reads physical is restored like any other. A restore is refused, and changes
+ * nothing, while a table is in the middle of a conversion, or when the backup holds as JSON only a table that reads
+ * physical now; once the table is back on JSON (rollback, cancel, cleanup, deprovision) the restore runs and the site
+ * has the rows of the backup.
  * MySQL and MariaDB only (the backup needs the mysql client). ISOLATED test database only; NOT transactional.
  * A restore replaces the whole database: run it only on a database that is wiped and re-initialised afterwards.
  */
@@ -183,6 +185,56 @@ class StorageRestoreRoundTripTest extends FeatureTestBase
         // reads and writes work on what came back
         $restored->getValueModel()->setValue(['label' => 'd', 'qty' => '4'])->save();
         $this->assertSame(['a', 'b', 'none', 'd'], $this->labels($name));
+
+        // leave no converted table behind: a restore of another test of this file would be skipped by setUp()
+        $this->stepBackToJson(CustomTable::getEloquent($name));
+    }
+
+    /**
+     * A table that reads physical is restored like any other: the backup was made while it was converted, a row is
+     * written after it, and the restore (the table still converted) brings the rows of the backup back with their typed
+     * columns - no step back to JSON first. The restore refused every site with a converted table before.
+     */
+    public function testARestoreRunsWhileATableReadsPhysical(): void
+    {
+        $name = 'hyb_rsp_' . substr(md5((string)microtime(true)), 0, 8);
+        $table = $this->newTable($name, [
+            ['label', ColumnType::TEXT, []],
+            ['qty', ColumnType::INTEGER, ['index_enabled' => '1']],
+        ]);
+        foreach ([['a', '1'], ['b', '2'], ['none', null]] as [$label, $qty]) {
+            $table->getValueModel()->setValue(['label' => $label, 'qty' => $qty])->save();
+        }
+        $this->toPhysicalRead($table);
+        $table = CustomTable::getEloquent($name);
+        $file = $this->backupNow();
+
+        $table->getValueModel()->setValue(['label' => 'c', 'qty' => '3'])->save();
+        $this->assertSame(['a', 'b', 'none', 'c'], $this->labels($name));
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+
+        $code = \Artisan::call('exment:restore', ['file' => $file, '--yes' => true]);
+        $output = \Artisan::output();
+        System::clearCache();
+        System::clearRequestSession();
+        $this->assertSame(0, $code, $output . ' | ' . $this->lastRestoreMessage());
+        $this->assertFalse(app()->isDownForMaintenance(), 'the site is up again');
+
+        $restored = CustomTable::getEloquent($name);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($restored)->state(), 'still reading physical');
+        $this->assertSame(['a', 'b', 'none'], $this->labels($name), 'the rows of the backup, not the one written after it');
+        $pcol = PhysicalNaming::stagingColumn(CustomColumn::getEloquent('qty', $restored));
+        $typed = DB::table(getDBTableName($restored))->orderBy('id')->pluck($pcol)->map(function ($v) {
+            return is_null($v) ? null : (int)$v;
+        })->all();
+        $this->assertSame([1, 2, null], $typed, 'the typed column came back (a NULL stays NULL)');
+
+        // the table is usable: a write, a typed read
+        $restored->getValueModel()->setValue(['label' => 'd', 'qty' => '4'])->save();
+        $this->assertSame(['a', 'b', 'none', 'd'], $this->labels($name));
+
+        // leave no converted table behind: a restore of another test of this file would be skipped by setUp()
+        $this->stepBackToJson(CustomTable::getEloquent($name));
     }
 
     private function lastRestoreMessage(): string

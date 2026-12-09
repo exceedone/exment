@@ -8,8 +8,9 @@ namespace Exceedone\Exment\Services\BulkLoad;
  * truncated or replaced).
  *
  * To refuse, throw BulkLoadRejectedException; return to allow. Production implementation since
- * Stage B block 1: Services\Storage\StorageStateBulkLoadPreflight (refuses only while a table is
- * not plain JSON storage). AllowAllBulkLoadPreflight remains as the allow-everything variant.
+ * Stage B block 1: Services\Storage\StorageStateBulkLoadPreflight (exment:bulkinsert, which writes the JSON value only,
+ * is refused for a table that is not plain JSON; a restore, which loads the typed columns too, is refused only while a
+ * table is in the middle of a conversion). AllowAllBulkLoadPreflight remains as the allow-everything variant.
  */
 interface BulkLoadPreflight
 {
