@@ -1,0 +1,334 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Unit;
+
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Ai\AiProviderException;
+use Exceedone\Exment\Services\Ai\AiProviders;
+use Exceedone\Exment\Services\Ai\AiResponse;
+use Exceedone\Exment\Services\Ai\AiUsage;
+use Exceedone\Exment\Services\Ai\AnthropicProvider;
+use Exceedone\Exment\Services\Ai\FakeAiProvider;
+use Exceedone\Exment\Services\Encryption\ServerSecrets;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+
+/**
+ * The provider of the AI agents (ISS03067, stage 1): the feature (off until it is turned on, an AI
+ * feature), the settings, the key (the server first, then the screen, encrypted), the cost, the
+ * calls of the Messages API (with a client that answers what the test wrote: nothing leaves the
+ * machine) and the fake for the tests.
+ */
+class AiProviderTest extends UnitTestBase
+{
+    use DatabaseTransactions;
+
+    /** @var array<string, mixed> */
+    protected array $kept = [];
+
+    protected int $messageId = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->kept = ['exment.ai_agent' => config('exment.ai_agent'), 'exment.ai_enable' => config('exment.ai_enable'),
+            'exment.features_locked' => config('exment.features_locked')];
+        config(['exment.ai_agent.anthropic.api_key' => null, 'exment.ai_enable' => true, 'exment.features_locked' => '']);
+        AiProviders::reset();
+        Features::reset();
+        System::clearCache();
+    }
+
+    protected function tearDown(): void
+    {
+        config($this->kept);
+        AiProviders::reset();
+        Features::reset();
+        System::clearCache();
+        parent::tearDown();
+    }
+
+    public function testTheFeatureIsOffUntilItIsTurnedOn(): void
+    {
+        $this->assertTrue(Features::exists(Features::AI_AGENT));
+        $this->assertSame(Features::CATEGORY_AI, Features::category(Features::AI_AGENT));
+        $this->assertTrue(Features::isAi(Features::AI_AGENT), 'the AI data policy is agreed to first');
+        $this->assertFalse(Features::enabled(Features::AI_AGENT), 'off on a site that did not turn it on');
+        // its pages answer "not found" while it is off
+        $this->assertSame(Features::AI_AGENT, Features::forPath('ai_agents/1/edit'));
+
+        Features::save([Features::AI_AGENT => ['enabled' => true]]);
+        $this->assertTrue(Features::enabled(Features::AI_AGENT));
+        // a site without the AI, or a server that locks it
+        config(['exment.ai_enable' => false]);
+        $this->assertFalse(Features::enabled(Features::AI_AGENT));
+        config(['exment.ai_enable' => true, 'exment.features_locked' => 'ai_agent']);
+        $this->assertFalse(Features::enabled(Features::AI_AGENT));
+    }
+
+    public function testTheSettingsAndTheRequest(): void
+    {
+        $this->assertSame('claude-opus-5-5', config('exment.ai_agent.model'), 'the model of the owner\'s decision');
+        $request = AiProviders::request('system', 'user');
+        $this->assertSame('claude-opus-5-5', $request->model);
+        $this->assertSame('medium', $request->effort);
+        $this->assertSame(50000, $request->maxInputTokens);
+        $this->assertSame(10, $request->maxToolCalls);
+
+        config(['exment.ai_agent.model' => 'claude-sonnet-5-5', 'exment.ai_agent.effort' => 'nonsense']);
+        $request = AiProviders::request('system', 'user', [], null, ['max_tool_calls' => 3, 'effort' => 'high']);
+        $this->assertSame('claude-sonnet-5-5', $request->model);
+        $this->assertSame('high', $request->effort);
+        $this->assertSame(3, $request->maxToolCalls);
+        $this->assertSame('', AiProviders::request('s', 'u')->effort, 'an effort not known is not sent');
+    }
+
+    public function testTheKeyOfTheServerComesFirst(): void
+    {
+        $this->assertNull(AiProviders::anthropicKey());
+        $this->assertNull(AiProviders::keySource());
+
+        // the key saved on the screen: kept encrypted
+        AiProviders::saveScreenKey('screen-key-123');
+        System::clearCache();
+        $stored = strval(\DB::table('systems')->where('system_name', AiProviders::SCREEN_KEY_SETTING)->value('system_value'));
+        $this->assertNotSame('', $stored);
+        $this->assertStringNotContainsString('screen-key-123', $stored);
+        $this->assertSame('screen-key-123', AiProviders::anthropicKey());
+        $this->assertSame(AiProviders::KEY_SCREEN, AiProviders::keySource());
+
+        // the server first
+        config(['exment.ai_agent.anthropic.api_key' => 'server-key-456']);
+        $this->assertSame('server-key-456', AiProviders::anthropicKey());
+        $this->assertSame(AiProviders::KEY_SERVER, AiProviders::keySource());
+
+        // the secrets service of the server sets the same setting
+        $this->assertSame(['exment.ai_agent.anthropic.api_key'], ServerSecrets::map()['EXMENT_AI_ANTHROPIC_API_KEY']);
+
+        config(['exment.ai_agent.anthropic.api_key' => null]);
+        AiProviders::saveScreenKey('');
+        System::clearCache();
+        $this->assertNull(AiProviders::anthropicKey());
+    }
+
+    public function testTheCost(): void
+    {
+        // 30,000 input and 3,000 output tokens with the default model: 0.12 + 0.06
+        $this->assertEqualsWithDelta(0.18, AiProviders::cost('claude-opus-5-5', new AiUsage(30000, 3000)), 0.000001);
+        // the prompt read from its cache
+        $this->assertEqualsWithDelta(0.002, AiProviders::cost('claude-opus-5-5', new AiUsage(0, 0, 10000)), 0.000001);
+        // a price not given: as the service counts it (a tenth of the input)
+        $this->assertEqualsWithDelta(0.0001, AiProviders::cost('claude-haiku-5-5', new AiUsage(0, 0, 10000)), 0.0000001);
+        $this->assertNull(AiProviders::cost('a-model-not-known', new AiUsage(1000, 1000)));
+    }
+
+    public function testTheProviderOfTheSettings(): void
+    {
+        $this->assertInstanceOf(AnthropicProvider::class, AiProviders::make());
+        $fake = new FakeAiProvider();
+        AiProviders::fake($fake);
+        $this->assertSame($fake, AiProviders::make());
+        AiProviders::reset();
+        $this->expectException(AiProviderException::class);
+        AiProviders::make('another');
+    }
+
+    public function testNoKeyNoCall(): void
+    {
+        if (!AnthropicProvider::available()) {
+            try {
+                (new AnthropicProvider())->run(AiProviders::request('s', 'u'));
+                $this->fail('ran without the package');
+            } catch (AiProviderException $e) {
+                $this->assertSame(AiProviderException::NOT_INSTALLED, $e->reason);
+            }
+            return;
+        }
+        try {
+            (new AnthropicProvider())->run(AiProviders::request('s', 'u'));
+            $this->fail('ran without a key');
+        } catch (AiProviderException $e) {
+            $this->assertSame(AiProviderException::NO_KEY, $e->reason);
+        }
+    }
+
+    public function testTheParametersOfACall(): void
+    {
+        $schema = ['type' => 'object', 'properties' => ['reply' => ['type' => 'string']], 'required' => ['reply'], 'additionalProperties' => false];
+        $tools = [['name' => 'get_data', 'description' => 'Read a row', 'input_schema' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer']]]]];
+        $request = AiProviders::request('instructions', 'the request', $tools, $schema);
+        $params = (new AnthropicProvider(new \stdClass()))->params($request, [['role' => 'user', 'content' => 'the request']]);
+
+        $this->assertSame('claude-opus-5-5', $params['model']);
+        $this->assertSame(16000, $params['maxTokens']);
+        // the instructions in the cache of the prompt
+        $this->assertSame([['type' => 'text', 'text' => 'instructions', 'cacheControl' => ['type' => 'ephemeral']]], $params['system']);
+        $this->assertSame(['effort' => 'medium', 'format' => ['type' => 'json_schema', 'schema' => $schema]], $params['outputConfig']);
+        $this->assertSame('get_data', $params['tools'][0]['name']);
+        $this->assertArrayHasKey('inputSchema', $params['tools'][0]);
+        // thinking is not sent: adaptive, the default of the model
+        $this->assertArrayNotHasKey('thinking', $params);
+        $this->assertSame('default', $params['fallbacks']);
+        $this->assertSame([AnthropicProvider::FALLBACK_BETA], $params['betas']);
+
+        config(['exment.ai_agent.fallbacks' => '']);
+        $params = (new AnthropicProvider(new \stdClass()))->params(AiProviders::request('s', 'u'), []);
+        $this->assertArrayNotHasKey('fallbacks', $params);
+        $this->assertArrayNotHasKey('betas', $params);
+    }
+
+    public function testATurnWithATool(): void
+    {
+        $client = $this->client([
+            $this->message('tool_use', [(object)['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'get_data', 'input' => ['id' => 5]]]),
+            $this->message('end_turn', [(object)['type' => 'thinking', 'thinking' => ''], (object)['type' => 'text', 'text' => '{"reply":"Hello"}']]),
+        ]);
+        $schema = ['type' => 'object', 'properties' => ['reply' => ['type' => 'string']]];
+        $request = AiProviders::request('s', 'u', [['name' => 'get_data', 'description' => '', 'input_schema' => ['type' => 'object']]], $schema);
+        $asked = [];
+        $response = (new AnthropicProvider($client))->run($request, function (string $name, array $input) use (&$asked) {
+            $asked[] = [$name, $input];
+            return '{"id":5,"title":"Refunds"}';
+        });
+
+        $this->assertSame(AiResponse::STATUS_OK, $response->status);
+        $this->assertSame(['reply' => 'Hello'], $response->data);
+        $this->assertSame([['get_data', ['id' => 5]]], $asked);
+        $this->assertSame(1, $response->toolCalls);
+        $this->assertSame(2000, $response->usage->inputTokens);
+        $this->assertSame(['msg_1', 'msg_2'], $response->requestIds);
+        $this->assertNotNull($response->cost);
+
+        // the second call: the answer as it came, then the results in one message
+        $second = $client->beta->messages->calls[1];
+        $this->assertCount(3, $second['messages']);
+        $this->assertSame('assistant', $second['messages'][1]['role']);
+        $this->assertSame('tool_result', $second['messages'][2]['content'][0]['type']);
+        $this->assertSame('toolu_1', $second['messages'][2]['content'][0]['toolUseID']);
+    }
+
+    public function testTheEndsThatGiveTheWorkBack(): void
+    {
+        // refused (after the fallbacks of the service)
+        $refused = (object)['type' => 'refusal', 'category' => 'cyber', 'explanation' => null];
+        $response = (new AnthropicProvider($this->client([$this->message('refusal', [], $refused)])))->run(AiProviders::request('s', 'u'));
+        $this->assertSame(AiResponse::STATUS_REFUSED, $response->status);
+        $this->assertSame('cyber', $response->refusalCategory);
+
+        // the input tokens of the whole run
+        $request = AiProviders::request('s', 'u', [], null, ['max_input_tokens' => 1500]);
+        $client = $this->client([
+            $this->message('tool_use', [(object)['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'x', 'input' => []]]),
+            $this->message('end_turn', [(object)['type' => 'text', 'text' => 'done']]),
+        ]);
+        $response = (new AnthropicProvider($client))->run($request, fn () => 'r');
+        $this->assertSame(AiResponse::STATUS_LIMIT, $response->status);
+        $this->assertSame('input_tokens', $response->limit);
+
+        // the tool calls
+        $request = AiProviders::request('s', 'u', [], null, ['max_tool_calls' => 1]);
+        $client = $this->client([
+            $this->message('tool_use', [(object)['type' => 'tool_use', 'id' => 'a', 'name' => 'x', 'input' => []], (object)['type' => 'tool_use', 'id' => 'b', 'name' => 'x', 'input' => []]]),
+        ]);
+        $response = (new AnthropicProvider($client))->run($request, fn () => 'r');
+        $this->assertSame('tool_calls', $response->limit);
+
+        // cut at the most output tokens; not the form asked
+        $response = (new AnthropicProvider($this->client([$this->message('max_tokens', [])])))->run(AiProviders::request('s', 'u'));
+        $this->assertSame(AiResponse::STATUS_MAX_TOKENS, $response->status);
+        $response = (new AnthropicProvider($this->client([$this->message('end_turn', [(object)['type' => 'text', 'text' => 'not json']])])))
+            ->run(AiProviders::request('s', 'u', [], ['type' => 'object']));
+        $this->assertSame(AiResponse::STATUS_INVALID, $response->status);
+    }
+
+    public function testTheErrorsOfThePackageNeverHaveTheKey(): void
+    {
+        $error = new class ('401 invalid x-api-key sk-ant-api03-SECRETSECRET') extends \RuntimeException {
+        };
+        $e = AnthropicProvider::exceptionOf($error);
+        $this->assertSame(AiProviderException::API, $e->reason);
+        $this->assertStringNotContainsString('SECRETSECRET', $e->getMessage());
+
+        $client = $this->client([]);
+        $client->beta->messages->throw = new \RuntimeException('down');
+        try {
+            (new AnthropicProvider($client))->run(AiProviders::request('s', 'u'));
+            $this->fail('no exception');
+        } catch (AiProviderException $e) {
+            $this->assertSame(AiProviderException::API, $e->reason);
+        }
+    }
+
+    public function testTheFake(): void
+    {
+        $fake = new FakeAiProvider([
+            FakeAiProvider::tool('search_data', ['q' => 'refund']),
+            FakeAiProvider::answer(['reply' => 'Draft']),
+            FakeAiProvider::refuse('cyber'),
+            FakeAiProvider::fail(AiProviderException::TIMEOUT),
+        ]);
+        AiProviders::fake($fake);
+        $response = AiProviders::make()->run(AiProviders::request('s', 'u', [], ['type' => 'object']), fn (string $name, array $input) => 'found: ' . $input['q']);
+        $this->assertTrue($response->ok());
+        $this->assertSame(['reply' => 'Draft'], $response->data);
+        $this->assertSame([['name' => 'search_data', 'input' => ['q' => 'refund'], 'result' => 'found: refund']], $fake->toolCalls);
+        $this->assertSame(2000, $response->usage->inputTokens);
+
+        $this->assertSame(AiResponse::STATUS_REFUSED, AiProviders::make()->run(AiProviders::request('s', 'u'))->status);
+        try {
+            AiProviders::make()->run(AiProviders::request('s', 'u'));
+            $this->fail('no failure');
+        } catch (AiProviderException $e) {
+            $this->assertSame(AiProviderException::TIMEOUT, $e->reason);
+        }
+        $this->assertCount(3, $fake->requests);
+        $this->assertSame(0, $fake->remaining());
+    }
+
+    /**
+     * An answer of the Messages API as the package gives it (the properties read).
+     *
+     * @param array<int, object> $content
+     */
+    protected function message(string $stopReason, array $content, ?object $stopDetails = null): object
+    {
+        $this->messageId++;
+        return (object)[
+            'id' => 'msg_' . $this->messageId,
+            'model' => 'claude-opus-5-5',
+            'stopReason' => $stopReason,
+            'stopDetails' => $stopDetails,
+            'content' => $content,
+            'usage' => (object)['inputTokens' => 1000, 'outputTokens' => 100, 'cacheReadInputTokens' => 0, 'cacheCreationInputTokens' => 0],
+        ];
+    }
+
+    /**
+     * A client with messages->create and beta->messages->create that answer the messages in their order.
+     *
+     * @param array<int, object> $answers
+     */
+    protected function client(array $answers): mixed
+    {
+        $messages = new class ($answers) {
+            /** @var array<int, array<int|string, mixed>> */
+            public array $calls = [];
+            public ?\Throwable $throw = null;
+
+            /** @param array<int, object> $answers */
+            public function __construct(public array $answers)
+            {
+            }
+
+            public function create(mixed ...$params): object
+            {
+                if (isset($this->throw)) {
+                    throw $this->throw;
+                }
+                $this->calls[] = $params;
+                return array_shift($this->answers) ?? throw new \RuntimeException('no answer left');
+            }
+        };
+        return (object)['messages' => $messages, 'beta' => (object)['messages' => $messages]];
+    }
+}

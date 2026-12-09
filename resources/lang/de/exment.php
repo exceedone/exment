@@ -966,6 +966,7 @@ return [
                     'db_password' => 'das Passwort der Datenbank',
                     'mail_password' => 'das Passwort der Mail',
                     'redis_password' => 'das Passwort von Redis',
+                    'ai_api_key' => 'der Schlüssel der KI-Agenten',
                 ],
             ],
             'data_key' => [
@@ -5943,6 +5944,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'plugin_column_types_help' => 'Neue Spalten mit den Spaltentypen, die Plugins hinzufügen (Plugins vom Typ „Spaltentyp“). Solange es aus ist, funktionieren bereits angelegte Spalten weiter.',
             'mcp_build' => 'Tabellen anlegen (MCP)',
             'mcp_build_help' => 'Eine KI legt über MCP neue Tabellen an, fügt einer vorhandenen Tabelle Spalten und Listenansichten hinzu, nimmt eine Tabelle ins Menü auf und legt Beziehungen, Workflows, Benachrichtigungen und Beispieldaten an (Beispieldaten: von Benutzern, die der Tabelle Daten hinzufügen dürfen, mit einem Schlüssel mit dem Bereich „Daten hinzufügen, aktualisieren und löschen“): erst den Plan, von einer Person geprüft, dann wie geplant. Vorhandenes wird nie geändert, und nichts wird entfernt. Für Systemadministratoren mit einem Schlüssel mit dem Bereich „Tabellen anlegen“. Das Angelegte wird im Betriebsprotokoll festgehalten.',
+            'ai_agent' => 'KI-Agenten',
+            'ai_agent_help' => 'Eine KI erledigt einen Teil der Arbeit eines Workflow-Schritts (oder eines Plugins): Sie liest die Daten und die gewählten Tabellen und schreibt einen Entwurf (eine Antwort, eine Notiz) in die gewählten Spalten. Personen prüfen ihn, korrigieren ihn und führen die Arbeit weiter. Die Daten der gewählten Tabellen werden an den Dienst der KI gesendet. Für Systemadministratoren.',
             'template_plugins' => 'Plugins in Vorlagen',
             'template_plugins_help' => 'Eine exportierte Vorlage enthält die Plugins, die ihre Tabellen brauchen (etwa ein Ereignis-Plugin), damit sie auf der anderen Seite mit installiert werden. Ein Plugin ist ein Programm, das auf der Seite läuft: Ein enthaltenes Plugin wird nur installiert, wenn es ein offizielles Plugin mit gültiger Signatur ist oder wenn ein Systemadministrator beim Import „Auch die Plugins installieren“ wählt. Die anderen werden ausgelassen, und der Import nennt sie. Was installiert wird, wird im Betriebsprotokoll festgehalten.',
             'safety_check' => 'Sicherheitsabfrage',

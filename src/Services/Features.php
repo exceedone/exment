@@ -53,6 +53,8 @@ class Features
     public const MCP = 'mcp';
     /** Making tables from MCP (ISS02962): plan_table, create_table. */
     public const MCP_BUILD = 'mcp_build';
+    /** The AI agents (ISS03067): an AI does a part of the work of a workflow step or of a plugin. */
+    public const AI_AGENT = 'ai_agent';
     public const SAFETY_CHECK = 'safety_check';
     public const DATA_MAINTENANCE = 'data_maintenance';
     public const TEAMS_NOTIFY = 'teams_notify';
@@ -217,6 +219,18 @@ class Features
             'requires' => static::MCP,
             'manual' => 'mcp',
             'who' => false,
+            'ai' => true,
+        ]);
+        // the AI agents (ISS03067): an AI reads the data of a step of a workflow (or of a plugin) and
+        // writes a draft in the columns chosen; people check it. Off until a system administrator
+        // turns it on (the AI data policy agreed); its pages answer "not found" while it is off
+        $core[static::AI_AGENT] = static::definition([
+            'label' => 'exment::exment.feature.features.ai_agent',
+            'category' => static::CATEGORY_AI,
+            'description' => 'exment::exment.feature.features.ai_agent_help',
+            'endpoints' => ['ai_agents'],
+            'who' => false,
+            // the data of the tables chosen goes to the service of the AI
             'ai' => true,
         ]);
         // the safety check: its page, the answer page (SafetyCheckAnswerController),

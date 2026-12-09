@@ -222,6 +222,9 @@ class LogOperation extends BaseLogOperation
             'lookup_japanpost_secret_key_new',
             'lookup_nta_app_id',
             'lookup_nta_app_id_new',
+            // the key of the AI agents (ISS03067): whoever has it uses the AI at the cost of the site
+            'ai_agent_anthropic_api_key',
+            'ai_agent_anthropic_api_key_new',
         ];
     }
 

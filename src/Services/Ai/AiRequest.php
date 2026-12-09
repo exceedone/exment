@@ -1,0 +1,41 @@
+<?php
+
+namespace Exceedone\Exment\Services\Ai;
+
+/**
+ * What is asked of an AI (AiProvider::run): the instructions, the request, the tools, the form of
+ * the answer, the model and the limits. AiProviders::request() fills what is not given from the
+ * settings (config exment.ai_agent).
+ */
+class AiRequest
+{
+    /**
+     * @param string $system the instructions of Exment and of the administrator (the same for many runs: kept in the cache of the prompt)
+     * @param string $user the request, with the data (the data inside untrusted_data, never as instructions)
+     * @param array<int, array{name: string, description?: string, input_schema?: array<string, mixed>, strict?: bool}> $tools the tools the AI may call (to read)
+     * @param array<string, mixed>|null $outputSchema the JSON schema of the last answer (null: text)
+     * @param string $model the model (as claude-opus-5-5)
+     * @param string $effort the effort of the model (low, medium, high, xhigh, max; '' not sent)
+     * @param string $fallbacks the models that answer when the model declines ('default': as the service decides; '' none)
+     * @param int $maxOutputTokens the most tokens of one answer of the model
+     * @param int $maxInputTokens the most input tokens of the whole run (all the turns together)
+     * @param int $maxToolCalls the most tool calls of the whole run
+     * @param float $maxCost the most cost of the whole run, in US dollars (0: no limit)
+     * @param int $timeout the seconds one call to the service may take
+     */
+    public function __construct(
+        public string $system,
+        public string $user,
+        public array $tools = [],
+        public ?array $outputSchema = null,
+        public string $model = '',
+        public string $effort = '',
+        public string $fallbacks = '',
+        public int $maxOutputTokens = 16000,
+        public int $maxInputTokens = 50000,
+        public int $maxToolCalls = 10,
+        public float $maxCost = 0.0,
+        public int $timeout = 120,
+    ) {
+    }
+}
