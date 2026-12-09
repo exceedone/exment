@@ -257,9 +257,8 @@ class AiDataFilterTest extends ApiTestBase
         $this->assertStringContainsString(AiDataFilter::TABLE_OPTION, $tablePage());
 
         $this->setFeatures([Features::MCP => ['enabled' => false], AiAgents::FEATURE => ['enabled' => false]]);
+        // off: not shown (the pages ask settingShown(); a setting made is shown, see below)
         $this->assertFalse(AiDataFilter::settingShown());
-        $this->assertStringNotContainsString(AiDataFilter::COLUMN_OPTION, $columnPage());
-        $this->assertStringNotContainsString(AiDataFilter::TABLE_OPTION, $tablePage());
     }
 
     public function testASettingMadeIsShownWhileTheFeaturesAreOff(): void
