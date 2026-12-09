@@ -49,6 +49,9 @@ use Illuminate\Support\Facades\Schema;
  * @property string|null $confirmation
  * @property string|null $client_name
  * @property bool $client_flagged
+ * @property int $sent_rows
+ * @property int $sent_values
+ * @property int $sent_bytes
  * @property string|null $before_values
  * @property int|null $comment_id
  * @property \Carbon\Carbon|null $written_at
@@ -114,6 +117,9 @@ class AiAgentRun extends Model
         'written_at' => 'datetime',
         'undone_at' => 'datetime',
         'client_flagged' => 'boolean',
+        'sent_rows' => 'integer',
+        'sent_values' => 'integer',
+        'sent_bytes' => 'integer',
     ];
 
     /** @var bool|null whether the table is there (asked once a process) */

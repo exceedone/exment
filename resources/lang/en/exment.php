@@ -9424,6 +9424,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'undo_skipped' => 'The columns a person changed since were left: :columns',
             'cancel' => 'Stop the AI work',
             'cancel_confirm' => 'Stop this AI work? A person handles it.',
+            'sent' => 'Given to AI: :rows rows, :values values, :kb KB',
             'cancelled' => 'The AI work was stopped.',
         ],
     ],

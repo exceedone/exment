@@ -9395,6 +9395,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'undo_skipped' => 'Các cột mà người đã sửa sau đó được giữ nguyên: :columns',
             'cancel' => 'Dừng công việc AI',
             'cancel_confirm' => 'Dừng công việc AI này? Người sẽ xử lý.',
+            'sent' => 'Đã đưa cho AI: :rows dòng, :values giá trị, :kb KB',
             'cancelled' => 'Đã dừng công việc AI.',
         ],
     ],

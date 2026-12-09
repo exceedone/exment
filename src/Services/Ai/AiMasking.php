@@ -54,6 +54,9 @@ class AiMasking
     /** @var array<string, int> what was masked since the last takeCounts(), by pattern */
     protected static array $counts = [];
 
+    /** @var int what was masked since the last takeTotal() (the counts of the data given to an AI: AiSent) */
+    protected static int $total = 0;
+
     public static function reset(): void
     {
         System::clearRequestSession();
@@ -223,6 +226,16 @@ class AiMasking
     }
 
     /**
+     * How many were masked since the last call (all the patterns); counted again from 0.
+     */
+    public static function takeTotal(): int
+    {
+        $total = static::$total;
+        static::$total = 0;
+        return $total;
+    }
+
+    /**
      * The counts as they are kept: "email:2,phone:1" (null: nothing masked).
      *
      * @param array<string, int> $counts
@@ -383,10 +396,12 @@ class AiMasking
         }, $text);
         if (!is_string($result)) {
             static::$counts[$name] = (static::$counts[$name] ?? 0) + 1;
+            static::$total++;
             return static::MASK;
         }
         if ($count > 0) {
             static::$counts[$name] = (static::$counts[$name] ?? 0) + $count;
+            static::$total += $count;
         }
         return $result;
     }

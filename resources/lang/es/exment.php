@@ -9395,6 +9395,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'undo_skipped' => 'Las columnas que una persona cambió después se dejaron: :columns',
             'cancel' => 'Detener el trabajo de IA',
             'cancel_confirm' => '¿Detener este trabajo de IA? Lo atiende una persona.',
+            'sent' => 'Dado a la IA: :rows filas, :values valores, :kb KB',
             'cancelled' => 'Se detuvo el trabajo de IA.',
         ],
     ],

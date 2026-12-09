@@ -142,8 +142,9 @@ class AiAgentRunner
         }
         $system = static::system(strval($run->instruction), static::rulesText($run, $record));
         $readAt = $record->updated_at?->format('Y-m-d H:i:s');
-        // what the data masks is counted (kept in the run, never the text)
+        // what the data masks is counted (kept in the run, never the text); how much is given too
         AiMasking::takeCounts();
+        \Exceedone\Exment\Services\Ai\AiSent::reset();
         $user = static::data($record);
         $masked = AiMasking::takeCounts();
         $model = strval(config('exment.ai_agent.model', AiProviders::DEFAULT_MODEL));
@@ -151,6 +152,14 @@ class AiAgentRunner
         $request = AiProviders::request($system, $user, [], static::outputSchema(), ['fallbacks' => $fallbacks]);
         $provider = AiProviders::make();
         $response = $provider->run($request);
+        \Exceedone\Exment\Services\Ai\AiSent::forRun($run);
+        \Exceedone\Exment\Services\Ai\AiSent::flush(
+            \Exceedone\Exment\Services\Ai\AiSent::CHANNEL_SERVER,
+            intval($run->requested_user_id),
+            $provider->name() . ' ' . $response->model,
+            strlen($system) + strlen($user),
+            ['input' => $response->usage->totalInputTokens(), 'output' => $response->usage->outputTokens]
+        );
 
         $usage = $response->usage->toArray() + [
             'tool_calls' => $response->toolCalls,

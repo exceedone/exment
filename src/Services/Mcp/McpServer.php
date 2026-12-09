@@ -103,9 +103,21 @@ class McpServer
                 }
                 $this->log($name, $args);
                 // its reads and writes of the data are marked MCP (ISS02905)
-                return \Exceedone\Exment\Services\LogManagement\DataAccessLogs::from(\Exceedone\Exment\Model\DataAccessLog::VIA_MCP, function () use ($name, $args) {
+                // how much data the call gives to the AI (BYO AI: AiSent, never the data)
+                \Exceedone\Exment\Services\Ai\AiSent::reset();
+                $result = \Exceedone\Exment\Services\LogManagement\DataAccessLogs::from(\Exceedone\Exment\Model\DataAccessLog::VIA_MCP, function () use ($name, $args) {
                     return (new McpTools($this->user))->call($name, $args);
                 });
+                $client = McpClients::of($this->user);
+                \Exceedone\Exment\Services\Ai\AiSent::flush(
+                    \Exceedone\Exment\Services\Ai\AiSent::CHANNEL_MCP,
+                    intval($this->user->base_user_id),
+                    $client,
+                    strlen(strval(json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE))),
+                    [],
+                    \Exceedone\Exment\Services\Ai\AiGuard::clientFlagged($client)
+                );
+                return $result;
         }
         throw new McpError(-32601, "Method not found: $method");
     }
