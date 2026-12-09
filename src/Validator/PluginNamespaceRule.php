@@ -33,6 +33,13 @@ class PluginNamespaceRule implements Rule
     protected $unreadable = [];
 
     /**
+     * The PHP files whose content is not PHP (broken or not a PHP file).
+     *
+     * @var string[]
+     */
+    protected $broken = [];
+
+    /**
      *
      * @var DiskServiceItem
      */
@@ -100,13 +107,18 @@ class PluginNamespaceRule implements Rule
             if ($this->isEncodedPhpFile($phpFile)) {
                 continue;
             }
+            if ($this->isBrokenPhpFile($phpFile)) {
+                // the namespace message would hide the real cause
+                $this->broken[] = $basePath;
+                continue;
+            }
             // find namespace. and not match, set errors file name.
             if (!preg_match('/' . $namespace . '/u', $phpFile)) {
                 $this->errors[] = $basePath;
             }
         }
 
-        return count($this->errors) == 0 && count($this->unreadable) == 0;
+        return count($this->errors) == 0 && count($this->unreadable) == 0 && count($this->broken) == 0;
     }
 
     /**
@@ -119,8 +131,35 @@ class PluginNamespaceRule implements Rule
         if (count($this->unreadable) > 0) {
             return exmtrans('plugin.error.file_unreadable', ['files' => implode(exmtrans('common.separate_word'), $this->unreadable)]);
         }
+        if (count($this->broken) > 0) {
+            return exmtrans('plugin.error.file_broken', ['files' => implode(exmtrans('common.separate_word'), $this->broken)]);
+        }
         $classes = implode(exmtrans('common.separate_word'), $this->errors);
         return exmtrans('plugin.error.class_wrongnamespace', ['classes' => $classes]);
+    }
+
+    /**
+     * Whether the content is not PHP: it has NUL bytes, no PHP open tag, or it
+     * does not parse. The code is only tokenized, never run.
+     *
+     * @param string $content
+     * @return bool
+     */
+    protected function isBrokenPhpFile(string $content): bool
+    {
+        if (strpos($content, "\0") !== false) {
+            return true;
+        }
+        if (!preg_match('/<\?(php\b|=)/i', $content)) {
+            return true;
+        }
+        try {
+            token_get_all($content, TOKEN_PARSE);
+        } catch (\CompileError $e) {
+            // ParseError is a CompileError
+            return true;
+        }
+        return false;
     }
 
     /**
