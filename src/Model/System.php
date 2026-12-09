@@ -315,7 +315,7 @@ class System extends ModelBase
             return;
         }
 
-        static::clearRequestSessionPrefix(strstr(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, '%s', true));
+        static::clearRequestSessionPrefix((string)strstr(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, '%s', true));
         static::$requestSession[static::MODEL_CACHE_USER_KEY] = $identity;
     }
 

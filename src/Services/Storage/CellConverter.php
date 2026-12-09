@@ -35,6 +35,7 @@ final class CellConverter
     /** mediumtext: bytes. */
     public const MEDIUMTEXT_MAX_BYTES = 16777215;
 
+    /** @param mixed $value */
     public static function convert(CustomColumn $column, $value): ConvertedCell
     {
         $type = PhysicalColumnType::of($column);
@@ -76,13 +77,14 @@ final class CellConverter
 
     // ---------------------------------------------------------------- strings
 
+    /** @param mixed $value */
     private static function string($value, ?int $maxChars, ?int $maxBytes): ConvertedCell
     {
         if (is_string($value)) {
             $text = $value;
             $lossless = true;
         } elseif (is_int($value) || is_float($value)) {
-            $text = json_encode($value); // the number as JSON writes it
+            $text = (string)json_encode($value); // the number as JSON writes it
             $lossless = false;
         } elseif (is_bool($value)) {
             $text = $value ? '1' : '0';
@@ -113,6 +115,7 @@ final class CellConverter
 
     // ---------------------------------------------------------------- numbers
 
+    /** @param mixed $value */
     private static function integer($value, int $maxDigits, ?int $max): ConvertedCell
     {
         if (is_int($value)) {
@@ -140,6 +143,7 @@ final class CellConverter
         return new ConvertedCell($typed, $lossless, $lossless ? null : ($fromString ? 'text_form' : 'json_type'));
     }
 
+    /** @param mixed $value */
     private static function decimal($value): ConvertedCell
     {
         if (is_string($value)) {
@@ -209,6 +213,7 @@ final class CellConverter
 
     // ---------------------------------------------------------------- dates
 
+    /** @param mixed $value */
     private static function date($value): ConvertedCell
     {
         [$text, $fromCarbon] = static::dateText($value);
@@ -220,6 +225,7 @@ final class CellConverter
         return new ConvertedCell($typed, $lossless, $lossless ? null : ($fromCarbon ? 'carbon' : 'text_form'));
     }
 
+    /** @param mixed $value */
     private static function datetime($value): ConvertedCell
     {
         [$text, $fromCarbon] = static::dateText($value);
@@ -240,6 +246,7 @@ final class CellConverter
         return new ConvertedCell($typed, $lossless, $lossless ? null : ($fromCarbon ? 'carbon' : 'text_form'));
     }
 
+    /** @param mixed $value */
     private static function time($value): ConvertedCell
     {
         if (!is_string($value) || !preg_match('/^(\d{2}):(\d{2})(?::(\d{2}))?$/', $value, $m)) {
@@ -257,6 +264,7 @@ final class CellConverter
     /**
      * A date string, or the 'date' of the array form of a Carbon (V-7).
      *
+     * @param mixed $value
      * @return array{0: string|null, 1: bool} [text, from carbon array]
      */
     private static function dateText($value): array
@@ -291,6 +299,7 @@ final class CellConverter
 
     // ---------------------------------------------------------------- yes/no
 
+    /** @param mixed $value */
     private static function yesno($value): ConvertedCell
     {
         if ($value === '1' || $value === '0') {

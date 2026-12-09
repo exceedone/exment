@@ -2005,6 +2005,7 @@ abstract class CustomValue extends ModelBase
         $query = $this->getChildrenValues($custom_column, true);
         if (\DB::connection()->getDriverName() === 'sqlsrv') {
             // json_value() is text, and SQL Server cannot sum text (a column without the index setting reads the JSON)
+            // @phpstan-ignore argument.type (the SQL text is made of the grammar's quoted names and fixed words; every value is bound)
             return $query->sum(\DB::raw('try_convert(float, ' . \DB::connection()->getQueryGrammar()->wrap($name) . ')'));
         }
         return $query->sum($name);

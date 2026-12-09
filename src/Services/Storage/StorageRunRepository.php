@@ -26,14 +26,14 @@ final class StorageRunRepository
     public const RUNS = 'custom_table_storage_runs';
     public const PENDING = 'custom_table_storage_pending_rows';
 
-    /** @return object|null the latest run of a kind at a generation */
+    /** @return \stdClass|null the latest run of a kind at a generation */
     public static function latest(int $tableId, string $kind, int $generation)
     {
         return DB::table(self::RUNS)->where('custom_table_id', $tableId)->where('kind', $kind)
             ->where('generation', $generation)->orderByDesc('id')->first();
     }
 
-    /** @return object|null the running run of a kind at a generation */
+    /** @return \stdClass|null the running run of a kind at a generation */
     public static function running(int $tableId, string $kind, int $generation)
     {
         return DB::table(self::RUNS)->where('custom_table_id', $tableId)->where('kind', $kind)
@@ -56,7 +56,7 @@ final class StorageRunRepository
         ]);
     }
 
-    /** @return object|null the run row under FOR UPDATE (serializes batches of one run) */
+    /** @return \stdClass|null the run row under FOR UPDATE (serializes batches of one run) */
     public static function lock(int $runId)
     {
         return DB::table(self::RUNS)->where('id', $runId)->lockForUpdate()->first();
@@ -74,7 +74,10 @@ final class StorageRunRepository
         DB::table(self::RUNS)->where('id', $runId)->update($fields);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param \stdClass $run
+     * @return array<string, mixed>
+     */
     public static function counts($run): array
     {
         $counts = Projection::decode($run->counts ?? null);
@@ -124,7 +127,7 @@ final class StorageRunRepository
         ]);
     }
 
-    /** @return \Illuminate\Support\Collection<int, object> */
+    /** @return \Illuminate\Support\Collection<int, \stdClass> */
     public static function pending(int $runId, int $limit)
     {
         return DB::table(self::PENDING)->where('run_id', $runId)->orderBy('row_id')->limit($limit)->get();

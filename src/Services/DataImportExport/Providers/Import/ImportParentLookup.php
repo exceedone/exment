@@ -41,7 +41,7 @@ class ImportParentLookup
     /**
      * "tableId|column" => 's'.value => ['found' => bool, 'id' => mixed] | false (undecided)
      *
-     * @var array<string, array<string, array|false>>
+     * @var array<string, array<string, array{found: false}|array{found: true, id: mixed}|false>>
      */
     protected $results = [];
 
@@ -84,7 +84,7 @@ class ImportParentLookup
      * @param CustomTable $parentTable
      * @param string $column column name of the parent table
      * @param mixed $value
-     * @return array{found: bool, id?: mixed}|null null = not decided here, run the original query
+     * @return array{found: false}|array{found: true, id: mixed}|null null = not decided here, run the original query
      */
     public function resolve(CustomTable $parentTable, string $column, $value): ?array
     {
@@ -173,6 +173,7 @@ class ImportParentLookup
         $expression = $builder->getQuery()->getGrammar()->wrap($jsonKey);
         $builder->select(getDBTableName($parentTable) . '.id');
         foreach ($batch as $i => $batchValue) {
+            // @phpstan-ignore argument.type (the SQL text is made of the grammar's quoted names and fixed words; every value is bound)
             $builder->selectRaw("($expression = ?) as m$i", [$batchValue]);
         }
         $builder->whereIn($jsonKey, $batch);

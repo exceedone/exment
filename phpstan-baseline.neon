@@ -1,40 +1,10 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with 0 and 0 will always evaluate to true\.$#'
-			identifier: method.alreadyNarrowedType
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ChildRowOrderTest.php
-
-		-
-			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with 1 and 1 will always evaluate to true\.$#'
-			identifier: method.alreadyNarrowedType
-			count: 1
-			path: vendor/exceedone/exment/tests/Feature/InsightsTest.php
-
-		-
-			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with 60 and 60 will always evaluate to true\.$#'
-			identifier: method.alreadyNarrowedType
-			count: 1
-			path: vendor/exceedone/exment/tests/Feature/DataArchiveTableTest.php
-
-		-
-			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with string and string will always evaluate to true\.$#'
-			identifier: method.alreadyNarrowedType
-			count: 1
-			path: vendor/exceedone/exment/tests/Feature/NameLocalesTest.php
-
-		-
 			message: '#^Offset ''columns'' on array\{name\: string, columns\: list\<string\>, type\: string, unique\: bool, primary\: bool\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
 			path: vendor/exceedone/exment/database/migrations/2026_12_13_000002_add_created_at_index_to_admin_operation_log.php
-
-		-
-			message: '#^Offset ''columns'' on array\{name\: string, columns\: list\<string\>, type\: string, unique\: bool, primary\: bool\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: vendor/exceedone/exment/tests/Feature/InsightsTest.php
 
 		-
 			message: '#^Offset ''name'' on array\{name\: string, columns\: list\<string\>, type\: string, unique\: bool, primary\: bool\} on left side of \?\? always exists and is not nullable\.$#'
@@ -47,12 +17,6 @@ parameters:
 			identifier: nullCoalesce.offset
 			count: 2
 			path: vendor/exceedone/exment/database/migrations/2026_12_13_000002_add_created_at_index_to_admin_operation_log.php
-
-		-
-			message: '#^Offset ''type'' on array\{name\: string, type\: string, type_name\: string, collation\: string\|null, nullable\: bool, default\: mixed, auto_increment\: bool, comment\: string\|null, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/LogPrivacyTest.php
 
 		-
 			message: '#^Parameter \#1 \$expression of method Illuminate\\Database\\Query\\Builder\:\:selectRaw\(\) expects literal\-string, non\-falsy\-string given\.$#'
@@ -77,12 +41,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: vendor/exceedone/exment/src/Services/UserApiKeys.php
-
-		-
-			message: '#^Offset 0 does not exist on array\{\}\.$#'
-			identifier: offsetAccess.notFound
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/OAuthErrorLogLevelTest.php
 
 		-
 			message: '#^Parameter \#1 \$value of function collect expects Illuminate\\Contracts\\Support\\Arrayable\<int\|string, mixed\>\|iterable\<int\|string, mixed\>\|null, Exceedone\\Exment\\Model\\Plugin\|Illuminate\\Support\\Collection\<int, Exceedone\\Exment\\Model\\Plugin\>\|null given\.$#'
@@ -1685,8 +1643,6 @@ parameters:
 			identifier: argument.templateType
 			count: 1
 			path: vendor/exceedone/exment/src/Middleware/BootstrapPublicForm.php
-
-
 
 		-
 			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
@@ -3369,6 +3325,78 @@ parameters:
 			path: vendor/exceedone/exment/tests/Browser/EBackupDataTest.php
 
 		-
+			message: '#^Call to method generateSecretKey\(\) on an unknown class PragmaRX\\Google2FA\\Google2FA\.$#'
+			identifier: class.notFound
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/Auth2factorGoogleRouteTest.php
+
+		-
+			message: '#^Call to method getCurrentOtp\(\) on an unknown class PragmaRX\\Google2FA\\Google2FA\.$#'
+			identifier: class.notFound
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/Auth2factorGoogleRouteTest.php
+
+		-
+			message: '#^Instantiated class PragmaRX\\Google2FA\\Google2FA not found\.$#'
+			identifier: class.notFound
+			count: 4
+			path: vendor/exceedone/exment/tests/Feature/Auth2factorGoogleRouteTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$contexts\.$#'
+			identifier: property.notFound
+			count: 12
+			path: vendor/exceedone/exment/tests/Feature/BulkLoadPreflightTest.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/BulkLoadPreflightTest.php
+
+		-
+			message: '#^Cannot call method expectsOutputToContain\(\) on Illuminate\\Testing\\PendingCommand\|int\.$#'
+			identifier: method.nonObject
+			count: 4
+			path: vendor/exceedone/exment/tests/Feature/BulkLoadPreflightTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\BulkLoadPreflightTest\:\:bulkDir\(\) has parameter \$files with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/BulkLoadPreflightTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\BulkLoadPreflightTest\:\:bulkRow\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/BulkLoadPreflightTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\BulkLoadPreflightTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/BulkLoadPreflightTest.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fclose expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/BulkLoadPreflightTest.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fputcsv expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/BulkLoadPreflightTest.php
+
+		-
+			message: '#^Parameter \#2 \$contents of method Illuminate\\Filesystem\\FilesystemAdapter\:\:put\(\) expects Illuminate\\Http\\File\|Illuminate\\Http\\UploadedFile\|Psr\\Http\\Message\\StreamInterface\|resource\|string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/BulkLoadPreflightTest.php
+
+		-
 			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with ''1\.0\.0'' and ''1\.0\.0'' will always evaluate to true\.$#'
 			identifier: method.alreadyNarrowedType
 			count: 1
@@ -3381,10 +3409,1018 @@ parameters:
 			path: vendor/exceedone/exment/tests/Feature/CustomOperationPermissionTest.php
 
 		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with 60 and 60 will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/DataArchiveTableTest.php
+
+		-
 			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with ''held'' and ''held'' will always evaluate to true\.$#'
 			identifier: method.alreadyNarrowedType
 			count: 1
 			path: vendor/exceedone/exment/tests/Feature/FileShareTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with 1 and 1 will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/InsightsTest.php
+
+		-
+			message: '#^Offset ''columns'' on array\{name\: string, columns\: list\<string\>, type\: string, unique\: bool, primary\: bool\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/InsightsTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\ListOrderTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/ListOrderTest.php
+
+		-
+			message: '#^Call to method getCurrentOtp\(\) on an unknown class PragmaRX\\Google2FA\\Google2FA\.$#'
+			identifier: class.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/LoginLockoutTest.php
+
+		-
+			message: '#^Instantiated class PragmaRX\\Google2FA\\Google2FA not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/LoginLockoutTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with string and string will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/NameLocalesTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\ParentAccessibleParameterBudgetTest\:\:bindingCounts\(\) has parameter \$result with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/ParentAccessibleParameterBudgetTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\ParentAccessibleParameterBudgetTest\:\:expectedIds\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/ParentAccessibleParameterBudgetTest.php
+
+		-
+			message: '#^Parameter \#1 \.\.\.\$arg1 of function max expects non\-empty\-array, array\<int, int\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/ParentAccessibleParameterBudgetTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertNotNull\(\) with string will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageAutoIndexViewsTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageAutoIndexViewsTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageAutoIndexViewsTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageAutoIndexViewsTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageAutoIndexViewsTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageCacheVisibilityTest\:\:addColumn\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageCacheVisibilityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageCacheVisibilityTest\:\:columnNames\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageCacheVisibilityTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageCacheVisibilityTest.php
+
+		-
+			message: '#^Call to an undefined method Exceedone\\Exment\\Model\\CustomValue\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomValue\>\:\:getValue\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageConversionHttpTest.php
+
+		-
+			message: '#^Instanceof between Exceedone\\Exment\\Services\\Storage\\UnavailableConversion and Exceedone\\Exment\\Services\\Storage\\UnavailableConversion will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageConversionHttpTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageCutoverQueuesIndexesTest\:\:awaitingConfirmation\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageCutoverQueuesIndexesTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageCutoverQueuesIndexesTest\:\:indexJobs\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageCutoverQueuesIndexesTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageCutoverQueuesIndexesTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageCutoverQueuesIndexesTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageCutoverQueuesIndexesTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 4
+			path: vendor/exceedone/exment/tests/Feature/StorageCutoverQueuesIndexesTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageDdlLockTimeoutTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageDdlLockTimeoutTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageDdlLockTimeoutTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageDdlLockTimeoutTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageEncryptedColumnConversionTest\:\:stored\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageEncryptedColumnConversionTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageEncryptedColumnConversionTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageEncryptedColumnConversionTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageGroupByColumnTest\:\:groupBySql\(\) has parameter \$groupOptions with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageGroupByColumnTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageGroupByColumnTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageGroupByColumnTest.php
+
+		-
+			message: '#^Parameter \#1 \$array of function array_values expects array, array\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageGroupByColumnTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageGroupByColumnTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageGroupByColumnTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageImportParentTypeTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageImportParentTypeTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageImportParentTypeTest\:\:save\(\) has parameter \$parent with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageImportParentTypeTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageImportParentTypeTest\:\:save\(\) has parameter \$value with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageImportParentTypeTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageImportParentTypeTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageImportParentTypeTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$checkpoint_id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: vendor/exceedone/exment/tests/Feature/StorageInterruptedConversionTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 6
+			path: vendor/exceedone/exment/tests/Feature/StorageInterruptedConversionTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageInterruptedConversionTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageInterruptedConversionTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageInterruptedConversionTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageInterruptedConversionTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 8
+			path: vendor/exceedone/exment/tests/Feature/StorageInterruptedConversionTest.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageInterruptedConversionTest.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageInterruptedConversionTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageLargeScaleTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageLargeScaleTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageLargeScaleTest\:\:timed\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageLargeScaleTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageLargeScaleTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 4
+			path: vendor/exceedone/exment/tests/Feature/StorageLargeScaleTest.php
+
+		-
+			message: '#^Access to an undefined property Exceedone\\Exment\\Model\\CustomValue\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomValue\>\:\:\$value\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 4
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Anonymous function has an unused use \$c\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Call to an undefined method Exceedone\\Exment\\Model\\CustomValue\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomValue\>\:\:getValue\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Call to an undefined method Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\:\:filterSortModel\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:getValue\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageMixedModeTest\:\:gridSort\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageMixedModeTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageMixedModeTest\:\:observe\(\) has parameter \$cids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageMixedModeTest\:\:observe\(\) has parameter \$pids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageMixedModeTest\:\:safe\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageMixedModeTest\:\:viewSort\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Offset ''p1'' might not exist on non\-empty\-array\{p1\?\: int, p2\?\: int, p3\?\: int\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 3
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Offset ''p2'' might not exist on non\-empty\-array\{p1\?\: int, p2\?\: int, p3\?\: int\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 5
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Offset ''p3'' might not exist on non\-empty\-array\{p1\?\: int, p2\?\: int, p3\?\: int\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Offset ''parent\=json child\=json'' might not exist on non\-empty\-array\{''parent\=physical child\=physical''\?\: array\<string, mixed\>, ''parent\=physical child\=json''\?\: array\<string, mixed\>, ''parent\=json child\=physical''\?\: array\<string, mixed\>, ''parent\=json child\=json''\?\: array\<string, mixed\>\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Parameter \#1 \$expression of method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:selectRaw\(\) expects literal\-string, non\-falsy\-string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 6
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Unable to resolve the template type TMapValue in call to method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\)$#'
+			identifier: argument.templateType
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageMixedModeTest.php
+
+		-
+			message: '#^Call to an undefined method Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\:\:sortModel\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageOrderAndPluginWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageOrderAndPluginWriteTest\:\:grouped\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageOrderAndPluginWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageOrderAndPluginWriteTest\:\:grouped\(\) has parameter \$sizes with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageOrderAndPluginWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageOrderAndPluginWriteTest\:\:grouped\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageOrderAndPluginWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageOrderAndPluginWriteTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageOrderAndPluginWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageOrderAndPluginWriteTest\:\:rawRow\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageOrderAndPluginWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageOrderAndPluginWriteTest\:\:sortedIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageOrderAndPluginWriteTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageOrderAndPluginWriteTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageOrderAndPluginWriteTest.php
+
+		-
+			message: '#^Call to an undefined method Exceedone\\Exment\\Model\\CustomValue\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomValue\>\:\:getValue\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StoragePhysicalCreationTest.php
+
+		-
+			message: '#^Called ''count'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StoragePhysicalCreationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StoragePhysicalCreationTest\:\:addColumn\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StoragePhysicalCreationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StoragePhysicalCreationTest\:\:auditOperations\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StoragePhysicalCreationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StoragePhysicalCreationTest\:\:newTable\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StoragePhysicalCreationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StoragePhysicalCreationTest\:\:physicalTable\(\) has parameter \$tableOptions with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StoragePhysicalCreationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StoragePhysicalCreationTest\:\:templateJson\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StoragePhysicalCreationTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StoragePhysicalCreationTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StoragePhysicalCreationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageRawJsonWriteTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageRawJsonWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageRawJsonWriteTest\:\:rawJson\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageRawJsonWriteTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageRawJsonWriteTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageRawJsonWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageReferenceIntegrityTest\:\:assertNoDetail\(\) has parameter \$hiddenNames with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageReferenceIntegrityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageReferenceIntegrityTest\:\:assertNoDetail\(\) has parameter \$response with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageReferenceIntegrityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageReferenceIntegrityTest\:\:importChild\(\) has parameter \$labels with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageReferenceIntegrityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageReferenceIntegrityTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageReferenceIntegrityTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageReferenceIntegrityTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageReferenceIntegrityTest.php
+
+		-
+			message: '#^Unsafe access to private constant Exceedone\\Exment\\Tests\\Feature\\StorageReferenceIntegrityTest\:\:AJAX through static\:\:\.$#'
+			identifier: staticClassAccess.privateConstant
+			count: 8
+			path: vendor/exceedone/exment/tests/Feature/StorageReferenceIntegrityTest.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageRestoreRoundTripTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageRestoreRoundTripTest\:\:labels\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageRestoreRoundTripTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageRestoreRoundTripTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageRestoreRoundTripTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageRestoreRoundTripTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageRestoreRoundTripTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageSqlServerIndexWarningPageTest\:\:page\(\) should return string but returns string\|false\.$#'
+			identifier: return.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageSqlServerIndexWarningPageTest.php
+
+		-
+			message: '#^Access to an undefined property Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\:\:\$suuid\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Call to an undefined method Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\:\:filterSortModel\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertTrue\(\) with true will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Cannot access property \$checkpoint_id on array\<mixed\>\|object\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Cannot access property \$counts on array\<mixed\>\|object\.$#'
+			identifier: property.nonObject
+			count: 4
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Cannot access property \$result on array\<mixed\>\|object\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Cannot access property \$status on array\<mixed\>\|object\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:dbForm\(\) has parameter \$db with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:dbForm\(\) has parameter \$typed with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:dbText\(\) has parameter \$db with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:indexNames\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:keySorted\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:keySorted\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:nullless\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:nullless\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Parameter \#1 \$json of function json_decode expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 3
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Parameter \#1 \$query of static method Exceedone\\Exment\\Model\\ValueBulkWriter\:\:removeKey\(\) expects Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\|Illuminate\\Database\\Query\\Builder, Exceedone\\Exment\\Database\\Eloquent\\ExtendedBuilder\<Exceedone\\Exment\\Model\\CustomValue\> given\.$#'
+			identifier: argument.type
+			count: 5
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Parameter \#2 \$custom_view of class Exceedone\\Exment\\DataItems\\Grid\\KanbanGrid constructor expects Exceedone\\Exment\\Model\\CustomView, Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Parameter \#2 \$message of method PHPUnit\\Framework\\Assert\:\:assertTrue\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Parameter \#3 \$length of function substr expects int\|null, int\<0, max\>\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 8
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Property Exceedone\\Exment\\Services\\Storage\\StorageBackfill@anonymous/vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest\.php\:325\:\:\$raceId has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Property Exceedone\\Exment\\Services\\Storage\\StorageBackfill@anonymous/vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest\.php\:325\:\:\$raceTable has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Property Exceedone\\Exment\\Services\\Storage\\StorageBackfill@anonymous/vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest\.php\:325\:\:\$raced has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Unsafe call to private method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:dbForm\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Unsafe call to private method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:dbText\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Unsafe call to private method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:keySorted\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 4
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Unsafe call to private method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:nullless\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 6
+			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\StorageStepBackWhenUnavailableTest\:\:newTable\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStepBackWhenUnavailableTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStepBackWhenUnavailableTest.php
+
+		-
+			message: '#^Parameter \#2 \$haystack of method PHPUnit\\Framework\\Assert\:\:assertStringContainsString\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStepBackWhenUnavailableTest.php
+
+		-
+			message: '#^Parameter \#2 \$string of method PHPUnit\\Framework\\Assert\:\:assertDoesNotMatchRegularExpression\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStepBackWhenUnavailableTest.php
+
+		-
+			message: '#^Parameter \#2 \$string of method PHPUnit\\Framework\\Assert\:\:assertMatchesRegularExpression\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/StorageStepBackWhenUnavailableTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertSame\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Feature/StorageStepBackWhenUnavailableTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$seen\.$#'
+			identifier: property.notFound
+			count: 8
+			path: vendor/exceedone/exment/tests/Feature/ValueWriteObservationTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$timeline\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/ValueWriteObservationTest.php
+
+		-
+			message: '#^Call to an undefined method Exceedone\\Exment\\Model\\CustomColumn\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomColumn\>\:\:delete\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/ValueWriteObservationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\ValueWriteObservationTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/ValueWriteObservationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Feature\\ValueWriteObservationTest\:\:stored\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Feature/ValueWriteObservationTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Support/HybridP1Fixture.php
+
+		-
+			message: '#^Argument of an invalid type PDOStatement\|false supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 1
+			path: vendor/exceedone/exment/tests/Support/s36-expected-summary.php
+
+		-
+			message: '#^Cannot call method fetchAll\(\) on PDOStatement\|false\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: vendor/exceedone/exment/tests/Support/s36-expected-summary.php
+
+		-
+			message: '#^Cannot call method fetchColumn\(\) on PDOStatement\|false\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: vendor/exceedone/exment/tests/Support/s36-expected-summary.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$system_value\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/CacheGenerationTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with 0 and 0 will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ChildRowOrderTest.php
+
+		-
+			message: '#^Parameter \#1 \$column of static method Exceedone\\Exment\\Model\\ColumnQueryKey\:\:index\(\) expects Exceedone\\Exment\\Model\\CustomColumn, null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ColumnQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\CustomColumnLookupQueryTest\:\:importLookup\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/CustomColumnLookupQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\CustomColumnLookupQueryTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/CustomColumnLookupQueryTest.php
+
+		-
+			message: '#^Parameter \#1 \$prefix of method PHPUnit\\Framework\\Assert\:\:assertStringStartsWith\(\) expects non\-empty\-string, string given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/CustomColumnLookupQueryTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertCount\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/CustomColumnLookupQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\CustomColumnQueryKeyTest\:\:makeColumn\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/CustomColumnQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\CustomColumnQueryKeyTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/CustomColumnQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\CustomColumnQueryKeyTest\:\:referencingSql\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/CustomColumnQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\CustomColumnQueryKeyTest\:\:referencingSql\(\) has parameter \$valueId with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/CustomColumnQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\CustomColumnQueryKeyTest\:\:referencingSql\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/CustomColumnQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\CustomItemQueryPurposeTest\:\:filterSql\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/CustomItemQueryPurposeTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\CustomItemQueryPurposeTest\:\:filterSql\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/CustomItemQueryPurposeTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\CustomItemQueryPurposeTest\:\:makeColumn\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/CustomItemQueryPurposeTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\CustomItemQueryPurposeTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/CustomItemQueryPurposeTest.php
 
 		-
 			message: '#^Parameter \#1 \$value of static method Illuminate\\Database\\Connection\:\:raw\(\) expects float\|int\|literal\-string, non\-falsy\-string given\.$#'
@@ -3393,10 +4429,712 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/CustomViewGridFilterTest.php
 
 		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Query\\Builder\:\:whereDateMarkExment\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/DateMarkBoundaryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\DateMarkBoundaryTest\:\:where\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/DateMarkBoundaryTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertTrue\(\) with true will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/DrainAttestationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\DrainAttestationTest\:\:make\(\) has parameter \$codes with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/DrainAttestationTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$columns\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$parent_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$parent_type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$preload\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$select_target_table\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Call to an undefined method ExmentAdminCore\\Admin\\Grid\\Model\|Illuminate\\Database\\Eloquent\\Builder\:\:usePaginate\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Call to an undefined method object\:\:setOption\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ExportReferencePreloadTest\:\:assertSameCells\(\) has parameter \$actual with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ExportReferencePreloadTest\:\:assertSameCells\(\) has parameter \$expected with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ExportReferencePreloadTest\:\:exportColumn\(\) should return Exceedone\\Exment\\Model\\CustomColumn but returns object\.$#'
+			identifier: return.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ExportReferencePreloadTest\:\:patchedRecords\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ExportReferencePreloadTest\:\:provider\(\) should return Exceedone\\Exment\\Tests\\Unit\\ExportProbeProvider but returns object\.$#'
+			identifier: return.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ExportReferencePreloadTest\:\:testBatchAndWindowBoundariesDoNotChangeTheOutput\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ExportReferencePreloadTest\:\:testBodiesAreTheOnesOfThePerIdPathForEveryUserWithFewerQueries\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ExportReferencePreloadTest\:\:testExportActionDatalistIsIdenticalToThePreStep6OneForEveryUser\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ExportReferencePreloadTest\:\:testNothingIsRequestedWithoutAnExportColumnOrParentExportColumn\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ExportReferencePreloadTest\:\:testOnlyVisibleCanonicalIdsAreCachedAndTheClassKeepsNoState\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ExportReferencePreloadTest\:\:testParentIdsAreResolvedLikeThePerIdPathForEveryUser\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Parameter \#1 \$json of function json_decode expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Parameter \#1 \$string of function md5 expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
+			message: '#^Parameter \#1 \$user of method Illuminate\\Foundation\\Testing\\TestCase\:\:be\(\) expects Illuminate\\Contracts\\Auth\\Authenticatable, Exceedone\\Exment\\Model\\LoginUser\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\LoginUser\>\|null given\.$#'
+			identifier: argument.type
+			count: 3
+			path: vendor/exceedone/exment/tests/Unit/ExportReferencePreloadTest.php
+
+		-
 			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertIsString\(\) with string will always evaluate to true\.$#'
 			identifier: method.alreadyNarrowedType
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/HasTableHelperTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertTrue\(\) with true will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Cannot use \+\+ on array\<int, int\>\.$#'
+			identifier: postInc.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:createParent\(\) has parameter \$values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:original\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:original\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:rowsFor\(\) has parameter \$inputs with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:rowsFor\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:testBatchBoundariesWithASmallBatchSize\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:testBatchesAreBoundedAndQueriesDropFromPerRowToPerBatch\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:testDuplicateParentsAcrossBatchesAreNeverDecidedAndRepeatsAreNotRequeried\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:testExceedingTheCacheLimitRequeriesInsteadOfTreatingValuesAsMissingOrUnique\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:testMissingParentTableStillFailsLikeTheOriginal\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:testNumericInputsOnMixedTextColumnThroughTheImportCaller\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:testParentTypesAreResolvedSeparately\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:testProcessCustomValueGivesTheSameDataAndErrorsInTheSameOrder\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:testResultsAreDecidedHereOnlyWhenUnambiguous\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:testStringInputsAnswerLikeTheOriginalQuery\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:testUnsupportedDriverAlwaysFallsBackToTheOriginalQuery\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:viaLookup\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:viaLookup\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^PHPDoc tag @return with type array\<int, array\> is incompatible with native type Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\ImportParentLookup\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Property Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:\$queries \(array\<int, int\>\) does not accept default value of type int\.$#'
+			identifier: property.defaultValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Property Exceedone\\Exment\\Tests\\Unit\\ImportParentLookupTest\:\:\$queries \(array\<int, int\>\) does not accept int\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportParentLookupTest.php
+
+		-
+			message: '#^Call to an undefined method object\:\:validateImportData\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:answers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:limitRows\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:runValidation\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:runValidation\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:testBatchSizeAndCapBoundTheLookupAndTheRestTakesThePerIdPath\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:testCapIsPerTargetTableAndBelowAtAboveTheLimitBehavesAsDocumented\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:testChunkAndUserSequencesInOneProcessAnswerLikeTheOriginalPath\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:testErrorsAreIdenticalWhenTheCapIsExceededForSeveralTargetTables\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:testNothingIsKeptByTheClassAndInvisibleOrMissingIdsAreNotCached\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:testPreloadedAnswersAreTheOnesOfThePerIdPathForEveryUser\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:testQueryCountDropsAndAlreadyCachedModelsAreKept\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:testSelectTargetViewFilterStillAppliesToEveryRow\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:testValidationErrorsAreIdenticalWithAndWithoutThePreload\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportSelectTablePreloadTest\:\:testValuesThatAreNotPlainPositiveIntegersAreNotPreloaded\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Parameter \#1 \$user of method Illuminate\\Foundation\\Testing\\TestCase\:\:be\(\) expects Illuminate\\Contracts\\Auth\\Authenticatable, Exceedone\\Exment\\Model\\LoginUser\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\LoginUser\>\|null given\.$#'
+			identifier: argument.type
+			count: 7
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertGreaterThan\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:96\:\:validateDataRow\(\) has parameter \$dataAndModel with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:96\:\:validateDataRow\(\) has parameter \$dataObjects with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:96\:\:validateDataRow\(\) has parameter \$validate_columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:96\:\:validateDataRow\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportStep2CompatibilityTest\:\:firstDifference\(\) has parameter \$actual with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportStep2CompatibilityTest\:\:firstDifference\(\) has parameter \$expected with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportStep2CompatibilityTest\:\:normalize\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportStep2CompatibilityTest\:\:normalize\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportStep2CompatibilityTest\:\:phases\(\) should return array\<int, array\{table\: string, pk\: string, headers\: array\<int, string\>, rows\: array\<int, array\<int, mixed\>\>\}\> but returns array\{''A create''\: array\{table\: ''all_columns_table…'', pk\: ''value\.text'', headers\: array\{''value\.text'', ''value\.integer'', ''value\.decimal'', ''value\.currency'', ''value\.date'', ''value\.time'', ''value\.select'', ''value\.select_valtext'', \.\.\.\}, rows\: array\}, ''B create''\: array\{table\: ''custom_value_edit…'', pk\: ''value\.index_text'', headers\: array\{''value\.text'', ''value\.index_text'', ''value\.integer'', ''value\.decimal'', ''value\.currency'', ''value\.date'', ''value\.email'', ''value\.multiples_of_3'', \.\.\.\}, rows\: array\}, ''A update \+ new''\: array\{table\: ''all_columns_table…'', pk\: ''value\.text'', headers\: array\{''value\.text'', ''value\.integer'', ''value\.decimal'', ''value\.currency'', ''value\.date'', ''value\.time'', ''value\.select'', ''value\.select_valtext'', \.\.\.\}, rows\: array\}, ''B update \+ new''\: array\{table\: ''custom_value_edit…'', pk\: ''value\.index_text'', headers\: array\{''value\.text'', ''value\.index_text'', ''value\.integer'', ''value\.decimal'', ''value\.currency'', ''value\.date'', ''value\.email'', ''value\.multiples_of_3'', \.\.\.\}, rows\: array\}, ''A invalid''\: array\{table\: ''all_columns_table…'', pk\: ''value\.text'', headers\: array\{''value\.text'', ''value\.integer'', ''value\.decimal'', ''value\.currency'', ''value\.date'', ''value\.time'', ''value\.select'', ''value\.select_valtext'', \.\.\.\}, rows\: array\}, ''B invalid''\: array\{table\: ''custom_value_edit…'', pk\: ''value\.index_text'', headers\: array\{''value\.text'', ''value\.index_text'', ''value\.integer'', ''value\.decimal'', ''value\.currency'', ''value\.date'', ''value\.email'', ''value\.multiples_of_3'', \.\.\.\}, rows\: array\}, ''B plugin saved \+ validator''\: array\{table\: ''custom_value_edit…'', pk\: ''value\.index_text'', headers\: array\{''value\.text'', ''value\.index_text'', ''value\.integer'', ''value\.decimal'', ''value\.currency'', ''value\.date'', ''value\.email'', ''value\.multiples_of_3'', \.\.\.\}, rows\: array\}, ''A create again''\: array\{table\: ''all_columns_table…'', pk\: ''value\.text'', headers\: array\{''value\.text'', ''value\.integer'', ''value\.decimal'', ''value\.currency'', ''value\.date'', ''value\.time'', ''value\.select'', ''value\.select_valtext'', \.\.\.\}, rows\: array\}\}\.$#'
+			identifier: return.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportStep2CompatibilityTest\:\:testPipelineGivesIdenticalResultsWithAndWithoutDescriptors\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Parameter \#1 \$query of static method Illuminate\\Database\\Connection\:\:unprepared\(\) expects literal\-string, non\-falsy\-string given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Parameter \#1 \$string of function substr expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertGreaterThan\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Property Exceedone\\Exment\\Tests\\Unit\\ImportStep2CompatibilityTest\:\:\$queryLog type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportUniqueCheckIndexTest\:\:compare\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportUniqueCheckIndexTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportUniqueCheckIndexTest\:\:legacy\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportUniqueCheckIndexTest.php
+
+		-
+			message: '#^Call to an undefined method object\:\:message\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportValidationDescriptorsTest.php
+
+		-
+			message: '#^Call to an undefined method object\:\:passes\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportValidationDescriptorsTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportValidationDescriptorsTest\:\:testDescriptorsGiveTheSameRulesAndMessagesAsPerRowBuild\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportValidationDescriptorsTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportValidationDescriptorsTest\:\:testFreshRulesNeverShareObjects\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportValidationDescriptorsTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportValidationDescriptorsTest\:\:testImmutableRulesKeepTheirStateWhenEvaluated\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportValidationDescriptorsTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportValidationDescriptorsTest\:\:testInitOnlyColumnIsNotDescribed\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportValidationDescriptorsTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportValidationDescriptorsTest\:\:testKeyIsolatesTableUserMethodAndLocale\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportValidationDescriptorsTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportValidationDescriptorsTest\:\:testOnlyListedRulesAreImmutable\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportValidationDescriptorsTest.php
+
+		-
+			message: '#^Parameter \#1 \$parameters of class Exceedone\\Exment\\Validator\\BooleanRule constructor expects array\<string, mixed\>, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImportValidationDescriptorsTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImpossibleIdTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ImpossibleIdTest.php
+
+		-
+			message: '#^Access to an undefined property Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\:\:\$custom_table\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Model\\CustomColumn@anonymous/vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest\.php\:358\:\:getSelectTargetTableAttribute\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanMineKeysTest\:\:invoke\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanMineKeysTest\:\:invoke\(\) has parameter \$args with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanMineKeysTest\:\:invoke\(\) has parameter \$object with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanMineKeysTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanMineKeysTest\:\:setUserValue\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
+
+		-
+			message: '#^Parameter \#1 \$prefix of method PHPUnit\\Framework\\Assert\:\:assertStringStartsWith\(\) expects non\-empty\-string, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
+
+		-
+			message: '#^Parameter \#2 \$custom_view of class Exceedone\\Exment\\DataItems\\Grid\\KanbanGrid constructor expects Exceedone\\Exment\\Model\\CustomView, Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
+
+		-
+			message: '#^Property Exceedone\\Exment\\Model\\CustomColumn@anonymous/vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest\.php\:358\:\:\$p7target has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
+
+		-
+			message: '#^Access to an undefined property Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\:\:\$custom_table\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanQueryKeyTest\:\:assertFigures\(\) has parameter \$actual with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanQueryKeyTest\:\:assertFigures\(\) has parameter \$expected with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanQueryKeyTest\:\:boardKey\(\) has parameter \$raw with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanQueryKeyTest\:\:boardKey\(\) has parameter \$real_keys with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanQueryKeyTest\:\:figures\(\) has parameter \$flat with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanQueryKeyTest\:\:queries\(\) has parameter \$result with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanQueryKeyTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\KanbanQueryKeyTest\:\:statsOptions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Parameter \#1 \$json of function json_decode expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 3
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Parameter \#1 \$view of class Exceedone\\Exment\\DataItems\\Grid\\KanbanGrid@anonymous/vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest\.php\:577 constructor expects Exceedone\\Exment\\Model\\CustomView, Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Parameter \#2 \$custom_view of class Exceedone\\Exment\\DataItems\\Grid\\KanbanGrid constructor expects Exceedone\\Exment\\Model\\CustomView, Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Property Exceedone\\Exment\\DataItems\\Grid\\KanbanGrid@anonymous/vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest\.php\:577\:\:\$counting has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 4
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 4
+			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
 
 		-
 			message: '#^Call to method expect\(\) on an unknown class LdapRecord\\Testing\\LdapFake\.$#'
@@ -3453,7 +5191,673 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/LdapServiceTest.php
 
 		-
+			message: '#^Offset ''type'' on array\{name\: string, type\: string, type_name\: string, collation\: string\|null, nullable\: bool, default\: mixed, auto_increment\: bool, comment\: string\|null, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/LogPrivacyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ModelCacheUserIsolationTest\:\:modelIds\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ModelCacheUserIsolationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ModelCacheUserIsolationTest\:\:testAdministratorCacheIsNotServedToARestrictedUser\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ModelCacheUserIsolationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ModelCacheUserIsolationTest\:\:testBackAndForthBetweenUsers\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ModelCacheUserIsolationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ModelCacheUserIsolationTest\:\:testBulkPreloadOfAnotherUserIsNotServedToARestrictedUser\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ModelCacheUserIsolationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ModelCacheUserIsolationTest\:\:testDeniedLookupOfARestrictedUserIsNotServedToTheAdministrator\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ModelCacheUserIsolationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ModelCacheUserIsolationTest\:\:testLogoutIsAUserChangeToo\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ModelCacheUserIsolationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ModelCacheUserIsolationTest\:\:testSyncJobActingAsAnotherUserDoesNotReadTheRequestUsersCache\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ModelCacheUserIsolationTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ModelCacheUserIsolationTest\:\:testTheSameUserKeepsItsCache\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ModelCacheUserIsolationTest.php
+
+		-
 			message: '#^Parameter \#1 \$value of static method Illuminate\\Database\\Connection\:\:raw\(\) expects float\|int\|literal\-string, non\-falsy\-string given\.$#'
 			identifier: argument.type
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/NotifyAlertPerUserTest.php
+
+		-
+			message: '#^Offset 0 does not exist on array\{\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/OAuthErrorLogLevelTest.php
+
+		-
+			message: '#^Call to an undefined method Exceedone\\Exment\\Database\\Eloquent\\ExtendedBuilder\|Exceedone\\Exment\\Database\\Query\\ExtendedBuilder\|Exceedone\\Exment\\Database\\Query\\JoinClause\:\:toBase\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/ParameterBudgetTest.php
+
+		-
+			message: '#^Parameter \#1 \$query of static method Exceedone\\Exment\\Database\\ParameterBudget\:\:bindingCount\(\) expects array\<mixed\>\|Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\|Illuminate\\Database\\Query\\Builder, Exceedone\\Exment\\Database\\Eloquent\\ExtendedBuilder\<Exceedone\\Exment\\Model\\CustomTable\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ParameterBudgetTest.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ParameterBudgetTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R1ReadPathQueryTest\:\:assertSum\(\) has parameter \$actual with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R1ReadPathQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R1ReadPathQueryTest\:\:parentWithChildren\(\) has parameter \$values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R1ReadPathQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R1ReadPathQueryTest\:\:pureValue\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R1ReadPathQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R1ReadPathQueryTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R1ReadPathQueryTest.php
+
+		-
+			message: '#^Call to an undefined method object\:\:pluck\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R3MultiValueReadKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R3MultiValueReadKeyTest\:\:filtered\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R3MultiValueReadKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R3MultiValueReadKeyTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R3MultiValueReadKeyTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R3MultiValueWorkflowAuthorityTest\:\:loginWithOrganization\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R3MultiValueWorkflowAuthorityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R3MultiValueWorkflowAuthorityTest\:\:otherOrganization\(\) has parameter \$orgs with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R3MultiValueWorkflowAuthorityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R3MultiValueWorkflowAuthorityTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R3MultiValueWorkflowAuthorityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R3MultiValueWorkflowAuthorityTest\:\:row\(\) has parameter \$value with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R3MultiValueWorkflowAuthorityTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:insertRow\(\) has parameter \$value with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:matching\(\) has parameter \$log with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:matching\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:one\(\) has parameter \$log with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:one\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:referencing\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:referencing\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:restrictedLogin\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:setValueKey\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:uniqueTexts\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:uniqueTexts\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R4ExplicitJsonLookupTest\:\:value\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:countSql\(\) has parameter \$conditions with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:countSql\(\) has parameter \$extra with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:isUniqueError\(\) has parameter \$errors with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:isUniqueError\(\) has parameter \$names with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:message\(\) has parameter \$names with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:multiUniques\(\) has parameter \$sets with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:raw\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:saving\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:saving\(\) has parameter \$values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:triple\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
+
+		-
+			message: '#^Parameter \#2 \$message of method PHPUnit\\Framework\\Assert\:\:assertTrue\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:loginUser\(\) has parameter \$settings with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:loginUser\(\) has parameter \$values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:matching\(\) has parameter \$log with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:matching\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:uniqueCounts\(\) has parameter \$log with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:uniqueCounts\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadIndexNameQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadIndexNameQueryTest\:\:ids\(\) has parameter \$rows with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadIndexNameQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadIndexNameQueryTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadIndexNameQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadIndexNameQueryTest\:\:request\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadIndexNameQueryTest.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadIndexNameQueryTest.php
+
+		-
+			message: '#^Parameter \#3 \$message of method PHPUnit\\Framework\\Assert\:\:assertCount\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ReadIndexNameQueryTest.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/ReadIndexNameQueryTest.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/ReadIndexNameQueryTest.php
+
+		-
+			message: '#^Called ''count'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/RelationTableJoinQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\RelationTableJoinQueryTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/RelationTableJoinQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\RelationTableJoinQueryTest\:\:sortedIds\(\) has parameter \$query with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/RelationTableJoinQueryTest.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/RelationTableJoinQueryTest.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/RelationTableJoinQueryTest.php
+
+		-
+			message: '#^Call to method getAccessKeyId\(\) on an unknown class Aws\\Credentials\\CredentialsInterface\.$#'
+			identifier: class.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/S3AdapterCredentialsTest.php
+
+		-
+			message: '#^Call to method getCredentials\(\) on an unknown class Aws\\S3\\S3Client\.$#'
+			identifier: class.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/S3AdapterCredentialsTest.php
+
+		-
+			message: '#^Call to method getSecretKey\(\) on an unknown class Aws\\Credentials\\CredentialsInterface\.$#'
+			identifier: class.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/S3AdapterCredentialsTest.php
+
+		-
+			message: '#^Instantiated class Aws\\S3\\S3Client not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/S3AdapterCredentialsTest.php
+
+		-
+			message: '#^PHPDoc tag @var for variable \$credentials contains unknown class Aws\\Credentials\\CredentialsInterface\.$#'
+			identifier: class.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/S3AdapterCredentialsTest.php
+
+		-
+			message: '#^Call to method method\(\) on an unknown class OneLogin\\Saml2\\Auth\.$#'
+			identifier: class.notFound
+			count: 5
+			path: vendor/exceedone/exment/tests/Unit/SamlResponseOnceTest.php
+
+		-
+			message: '#^Class OneLogin\\Saml2\\Auth not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/SamlResponseOnceTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\SamlResponseOnceTest\:\:auth\(\) has invalid return type OneLogin\\Saml2\\Auth\.$#'
+			identifier: class.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/SamlResponseOnceTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\SearchServiceOrderByQueryTest\:\:orderBy\(\) has parameter \$column with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/SearchServiceOrderByQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\SearchServiceOrderByQueryTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/SearchServiceOrderByQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\StorageRefusalResponseTest\:\:request\(\) has parameter \$headers with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/StorageRefusalResponseTest.php
+
+		-
+			message: '#^Parameter \#1 \$json of function json_decode expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/StorageRefusalResponseTest.php
+
+		-
+			message: '#^Parameter \#3 \$callback of static method Exceedone\\Exment\\Exment\:\:error\(\) expects Illuminate\\Http\\Response, Closure given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/StorageRefusalResponseTest.php
+
+		-
+			message: '#^Parameter \#1 \$expression of method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:selectRaw\(\) expects literal\-string, non\-falsy\-string given\.$#'
+			identifier: argument.type
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/SummarySelectTableJoinTest.php
+
+		-
+			message: '#^Call to an undefined method Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\:\:filterSortModel\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/V5JoinIssuesTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkRefreshTableTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueBulkRefreshTableTest.php
+
+		-
+			message: '#^Parameter \#1 \$map of static method Illuminate\\Database\\Eloquent\\Relations\\Relation\<Illuminate\\Database\\Eloquent\\Model,Illuminate\\Database\\Eloquent\\Model,mixed\>\:\:morphMap\(\) expects array\<class\-string\<Illuminate\\Database\\Eloquent\\Model\>\>\|null, array\<string, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueBulkRefreshTableTest.php
+
+		-
+			message: '#^Call to an undefined method Exceedone\\Exment\\Model\\CustomColumn\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomColumn\>\:\:delete\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
+
+		-
+			message: '#^Cannot call method run\(\) on Illuminate\\Testing\\PendingCommand\|int\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:assertOnly\(\) has parameter \$after with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:assertOnly\(\) has parameter \$before with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:assertOnly\(\) has parameter \$changes with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:seedKey\(\) has parameter \$set with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:seedKey\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:updatesOf\(\) has parameter \$log with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueWriteLifecycleTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueWriteLifecycleTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueWriteLifecycleTest\:\:stored\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueWriteLifecycleTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueWriteLifecycleTest\:\:writes\(\) has parameter \$log with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/ValueWriteLifecycleTest.php
+
+		-
+			message: '#^Variable \$log might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: vendor/exceedone/exment/tests/Unit/WorkflowDesignFixTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:allBindings\(\) has parameter \$log with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:allBindings\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:bossOracle\(\) has parameter \$executors with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:bossOracle\(\) should return array\<int, int\> but returns array\<int, list\<\(int\|string\)\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:freshIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:joinedSql\(\) has parameter \$log with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:setValueKey\(\) has parameter \$value with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
+
+		-
+			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:visibleIds\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
+
+		-
+			message: '#^Parameter \#2 \$ids of method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:visibleIds\(\) expects array, int given\.$#'
+			identifier: argument.type
+			count: 4
+			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php

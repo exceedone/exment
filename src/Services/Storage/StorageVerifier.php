@@ -47,7 +47,11 @@ class StorageVerifier extends StorageRunner
         return [StorageState::VERIFYING, StorageState::PHYSICAL_READ];
     }
 
-    /** A failed verification may be run again after repairs; only a passed one is settled. */
+    /**
+     * A failed verification may be run again after repairs; only a passed one is settled.
+     *
+     * @param \stdClass $run
+     */
     protected function isSettled($run): bool
     {
         return $run->status === StorageRunRepository::STATUS_COMPLETED && $run->result === StorageRunRepository::RESULT_PASSED;
@@ -102,7 +106,7 @@ class StorageVerifier extends StorageRunner
                 } else {
                     $public = null;
                 }
-                if (!static::same($expected, $public)) {
+                if (!self::same($expected, $public)) {
                     $mismatch[$name] = 'public_value';
                     continue;
                 }
@@ -163,7 +167,12 @@ class StorageVerifier extends StorageRunner
         return $out;
     }
 
-    /** Same JSON value (type and representation). */
+    /**
+     * Same JSON value (type and representation).
+     *
+     * @param mixed $a
+     * @param mixed $b
+     */
     private static function same($a, $b): bool
     {
         return json_encode($a) === json_encode($b);

@@ -68,7 +68,7 @@ abstract class StorageRunner
      * Process range rows (id, value and whatever columns()) - return per row:
      * 'settled' | 'deleted' | ['pending', reason, columns].
      *
-     * @param \Illuminate\Support\Collection<int, object> $rows
+     * @param \Illuminate\Support\Collection<int, \stdClass> $rows
      * @param array<string, mixed> $counts
      * @return array<int, mixed> row id => outcome
      */
@@ -86,6 +86,8 @@ abstract class StorageRunner
     /**
      * Whether a run needs no repetition at its generation: completed with nothing pending.
      * (Verification overrides: only a passed run is settled, a failed one may be run again.)
+     *
+     * @param \stdClass $run
      */
     protected function isSettled($run): bool
     {
@@ -230,6 +232,7 @@ abstract class StorageRunner
     /**
      * Record one row's outcome. Returns whether the row is (still) pending.
      *
+     * @param \stdClass $run
      * @param mixed $outcome
      * @param array<string, mixed> $counts
      */
@@ -257,7 +260,10 @@ abstract class StorageRunner
         return false;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param \stdClass $run
+     * @return array<string, mixed>
+     */
     protected function status($run): array
     {
         return [

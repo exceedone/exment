@@ -74,6 +74,10 @@ class StorageConversionController extends AdminControllerBase
 
     // ------------------------------------------------------------------ actions
 
+    /**
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function provision(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) {
@@ -82,6 +86,10 @@ class StorageConversionController extends AdminControllerBase
         });
     }
 
+    /**
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function dualwrite(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) {
@@ -90,7 +98,12 @@ class StorageConversionController extends AdminControllerBase
         });
     }
 
-    /** dualwrite -> backfilling with the submitted drain attestation, or resume a running backfill. */
+    /**
+     * dualwrite -> backfilling with the submitted drain attestation, or resume a running backfill.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function backfill(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) use ($request) {
@@ -103,7 +116,12 @@ class StorageConversionController extends AdminControllerBase
         });
     }
 
-    /** backfilling -> verifying (backfill complete), or (re)run verification in verifying / physical_read. */
+    /**
+     * backfilling -> verifying (backfill complete), or (re)run verification in verifying / physical_read.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function verify(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) {
@@ -116,6 +134,10 @@ class StorageConversionController extends AdminControllerBase
         });
     }
 
+    /**
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function awaitConfirmation(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) {
@@ -124,7 +146,12 @@ class StorageConversionController extends AdminControllerBase
         });
     }
 
-    /** L5 confirmation + raw-writer exclusion attestation -> cutover. */
+    /**
+     * L5 confirmation + raw-writer exclusion attestation -> cutover.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function cutover(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) use ($request) {
@@ -144,6 +171,10 @@ class StorageConversionController extends AdminControllerBase
         });
     }
 
+    /**
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function cancel(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) {
@@ -152,6 +183,10 @@ class StorageConversionController extends AdminControllerBase
         }, true);
     }
 
+    /**
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function rollback(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) use ($request) {
@@ -160,7 +195,12 @@ class StorageConversionController extends AdminControllerBase
         }, true);
     }
 
-    /** Staging cleanup after cancellation: typed table name as explicit intent. */
+    /**
+     * Staging cleanup after cancellation: typed table name as explicit intent.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function cleanup(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) use ($request) {
@@ -170,7 +210,12 @@ class StorageConversionController extends AdminControllerBase
         }, true);
     }
 
-    /** Queue the bounded automatic index job (physical_read; one index per job; budget required). */
+    /**
+     * Queue the bounded automatic index job (physical_read; one index per job; budget required).
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function autoIndex(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) {
@@ -201,7 +246,12 @@ class StorageConversionController extends AdminControllerBase
         }
     }
 
-    /** Drop the (empty) staging columns and return to json - DDL, run synchronously, resumable. */
+    /**
+     * Drop the (empty) staging columns and return to json - DDL, run synchronously, resumable.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function deprovision(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) use ($request) {
@@ -213,7 +263,12 @@ class StorageConversionController extends AdminControllerBase
         }, true);
     }
 
-    /** Resume the initialization of a table created as physical (retry after a failed DDL step). */
+    /**
+     * Resume the initialization of a table created as physical (retry after a failed DDL step).
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function initialize(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) {
@@ -222,7 +277,12 @@ class StorageConversionController extends AdminControllerBase
         });
     }
 
-    /** Cancel an initialization (only while the table is empty): drop the empty typed columns, back to JSON. */
+    /**
+     * Cancel an initialization (only while the table is empty): drop the empty typed columns, back to JSON.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function cancelInitialize(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) {
@@ -231,7 +291,12 @@ class StorageConversionController extends AdminControllerBase
         });
     }
 
-    /** Recovery of an interrupted column step on a table that reads physical: schema = definition (idempotent). */
+    /**
+     * Recovery of an interrupted column step on a table that reads physical: schema = definition (idempotent).
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function reconcile(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) {

@@ -36,10 +36,16 @@ final class DriverSupport
     /** CREATE INDEX on typed columns, reconciled from the schema. */
     public const AUTO_INDEX = 'auto_index';
 
-    /** Capabilities NOT available per driver family. */
-    private const UNSUPPORTED = [
-        // every capability of this class is available on all three families today
-    ];
+    /**
+     * Capabilities NOT available per driver family. Every capability of this class is available on all three
+     * families today; a method (not a constant) so that an entry added later is read as data.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private static function unsupported(): array
+    {
+        return [];
+    }
 
     /** Binary collation for exact nvarchar comparison on SQL Server. */
     public const SQLSRV_BINARY_COLLATION = 'Latin1_General_100_BIN2';
@@ -50,7 +56,7 @@ final class DriverSupport
         if (!in_array($family, ['mariadb', 'mysql', 'sqlsrv'], true)) {
             return false;
         }
-        return !in_array($capability, self::UNSUPPORTED[$family] ?? [], true);
+        return !in_array($capability, self::unsupported()[$family] ?? [], true);
     }
 
     /**
@@ -79,12 +85,15 @@ final class DriverSupport
         $column = $query->getGrammar()->wrap('value');
         switch (PhysicalSchemaManager::driverFamily()) {
             case 'mysql':
+                // @phpstan-ignore argument.type (the SQL text is made of the grammar's quoted names and fixed words; every value is bound)
                 $query->whereRaw("$column = CAST(? AS JSON)", [$raw]);
                 return;
             case 'sqlsrv':
+                // @phpstan-ignore argument.type (the SQL text is made of the grammar's quoted names and fixed words; every value is bound)
                 $query->whereRaw("$column COLLATE " . self::SQLSRV_BINARY_COLLATION . ' = ?', [$raw]);
                 return;
         }
+        // @phpstan-ignore argument.type (the SQL text is made of the grammar's quoted names and fixed words; every value is bound)
         $query->whereRaw("$column = ?", [$raw]);
     }
 }

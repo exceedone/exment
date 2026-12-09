@@ -31,7 +31,11 @@ final class StorageL5Report
         $this->counts = $counts;
     }
 
-    /** The report of a verification run row (custom_table_storage_runs). */
+    /**
+     * The report of a verification run row (custom_table_storage_runs).
+     *
+     * @param \stdClass $run
+     */
     public static function fromRun($run): self
     {
         $counts = StorageRunRepository::counts($run);
@@ -57,7 +61,7 @@ final class StorageL5Report
     /** Content hash (run, generation, counts). */
     public function version(): string
     {
-        return hash('sha256', json_encode(['run' => $this->runId, 'generation' => $this->generation, 'l5' => $this->counts]));
+        return hash('sha256', (string)json_encode(['run' => $this->runId, 'generation' => $this->generation, 'l5' => $this->counts]));
     }
 
     /** @return array<string, mixed> */

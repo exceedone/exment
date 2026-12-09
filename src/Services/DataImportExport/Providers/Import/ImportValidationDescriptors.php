@@ -85,6 +85,9 @@ class ImportValidationDescriptors
     /**
      * Labels of CustomTable::getValidateCustomAttributes().
      *
+     * @param mixed $systemColumn
+     * @param mixed $column_name_prefix
+     * @param mixed $appendKeyName
      * @return array<string, string>
      */
     public function customAttributes(CustomTable $table, $systemColumn, $column_name_prefix, $appendKeyName): array
@@ -100,7 +103,8 @@ class ImportValidationDescriptors
     /**
      * Descriptors of all custom columns, in CustomTable::$custom_columns_cache order.
      *
-     * @return array<int, array{column: CustomColumn, key: ?string, rules: ?array}>
+     * @param mixed $column_name_prefix
+     * @return array<int, array{column: CustomColumn, key: ?string, rules: ?array<mixed>}>
      */
     public function columns(CustomTable $table, $column_name_prefix): array
     {
@@ -119,7 +123,8 @@ class ImportValidationDescriptors
     /**
      * Describe one column. 'rules' = null means "not cacheable: build per row".
      *
-     * @return array{column: CustomColumn, key: ?string, rules: ?array}
+     * @param mixed $column_name_prefix
+     * @return array{column: CustomColumn, key: ?string, rules: ?array<mixed>}
      */
     public static function describeColumn(CustomTable $table, CustomColumn $custom_column, $column_name_prefix): array
     {

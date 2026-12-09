@@ -13,7 +13,7 @@ namespace Exceedone\Exment\Services\Storage;
 final class PublicValueRenderer
 {
     /**
-     * @param int|string|float|null $value
+     * @param int|string|float|\DateTimeInterface|null $value
      */
     public static function render(string $type, $value): ?string
     {

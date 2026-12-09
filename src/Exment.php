@@ -1348,6 +1348,9 @@ class Exment
         return redirect()->back()->withInput();
     }
 
+    /**
+     * @return bool
+     */
     public function isApiEndpoint()
     {
         $basePath = ltrim(admin_base_path(), '/');

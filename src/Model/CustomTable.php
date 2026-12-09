@@ -1280,7 +1280,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
      * Get value names (e.g. "value.code", "parent_id") of the unique definition, in the same order and
      * with the same skipping rules as scanUniqueSiblings.
      *
-     * @param array $unique_column
+     * @param array<string, mixed> $unique_column
      * @param string $prefix
      * @return array<int, string>
      */
@@ -1309,8 +1309,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
      * $column_keys intentionally accumulates across siblings (legacy behavior, reflected in the error text).
      *
      * @param iterable<mixed> $siblings
-     * @param array $input
-     * @param array $unique_column
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $unique_column
      * @param string $prefix
      * @return array{0: bool, 1: array<int, mixed>} [is duplicate, matched columns]
      */
