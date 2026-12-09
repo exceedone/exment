@@ -69,7 +69,7 @@ class AiGuard
     ];
 
     /** The tools of MCP that give the values of rows: the daily limits stop them (the others go on, and are counted). */
-    public const DATA_TOOLS = ['get_data', 'search_data', 'get_ai_task'];
+    public const DATA_TOOLS = ['get_data', 'search_data', 'get_ai_task', 'read_ai_task_attachments'];
 
     /** The reasons of a work of the server given back. */
     public const PROVIDER_NOT_ALLOWED = 'provider_not_allowed';

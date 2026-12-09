@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiMasking;
+use Exceedone\Exment\Services\AiAgent\AiAgentAttachments;
 use Exceedone\Exment\Services\AiAgent\AiAgentChildren;
 use Exceedone\Exment\Services\AiAgent\AiAgentPlans;
 use Exceedone\Exment\Services\AiAgent\AiAgentRunner;
@@ -32,13 +33,15 @@ use Exceedone\Exment\Services\Features;
  *   nothing written. A plan may add rows to the child tables of the row of the work the AI worker
  *   may write (stage 3): the parent is the row of the work, saved as drafts
  * - submit_ai_task: after the person said yes, the plan kept is written as the AI worker
+ * - read_ai_task_attachments: the text of the attachments of the row of the work, when the AI
+ *   worker reads attachments (off by default; stage 3): AiAgentAttachments
  *
  * What the AI reads is masked (AiDataFilter); what was masked is counted on the work. The AI never
  * runs an action of a workflow, and never sends a mail.
  */
 class AiTaskTools
 {
-    public const NAMES = ['list_ai_tasks', 'get_ai_task', 'plan_ai_task', 'submit_ai_task'];
+    public const NAMES = ['list_ai_tasks', 'get_ai_task', 'plan_ai_task', 'submit_ai_task', 'read_ai_task_attachments'];
 
     /** The most works listed. */
     public const MAX_LIST = 50;
@@ -98,6 +101,12 @@ class AiTaskTools
                 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
             ],
             [
+                'name' => 'read_ai_task_attachments',
+                'description' => 'The text of the attachments and files of the row of a work you took (at most ' . AiAgentAttachments::MAX_FILES . ' files, ' . intval(AiAgentAttachments::MAX_TEXT_BYTES / 1024) . ' KB of text a file), when the AI worker reads attachments (get_ai_task lists them). Some values are masked (' . AiMasking::MASK . ').' . $untrusted . $who,
+                'inputSchema' => ['type' => 'object', 'properties' => ['task' => $task], 'required' => ['task']],
+                'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
                 'name' => 'submit_ai_task',
                 'description' => 'Write the plan kept by plan_ai_task, after the person said yes to it: the number of the work and the confirmation of the plan only. Written as the AI worker; the people check it, correct it and move the work on.' . $who,
                 'inputSchema' => ['type' => 'object', 'properties' => ['task' => $task, 'confirmation' => ['type' => 'string']], 'required' => ['task', 'confirmation']],
@@ -124,6 +133,8 @@ class AiTaskTools
                 return ['data' => $this->plan($this->task($args), $args)];
             case 'submit_ai_task':
                 return ['data' => $this->submit($this->task($args), $args)];
+            case 'read_ai_task_attachments':
+                return ['data' => $this->attachments($this->task($args))];
         }
         throw new ToolError("Unknown tool: $name");
     }
@@ -239,6 +250,10 @@ class AiTaskTools
             $data['child_tables_you_may_add_to'] = $children;
             $run->addRead($read);
         }
+        // the files of the row, when the AI worker reads attachments (their text: read_ai_task_attachments)
+        if (AiAgentAttachments::enabledFor($agent)) {
+            $data['attachments'] = AiAgentAttachments::listed($record);
+        }
         $this->count($run);
         return ['instruction' => strval($run->instruction), 'data' => $data];
     }
@@ -311,6 +326,27 @@ class AiTaskTools
             'url' => admin_urls('data', strval($run->table_name), intval($run->record_id)),
             'next' => 'The people check it, correct it and move the work on (the AI never runs the actions of a workflow).',
         ];
+    }
+
+    /**
+     * The text of the attachments of the row of a work (the AI worker reads attachments).
+     *
+     * @return array<string, mixed>
+     */
+    protected function attachments(AiAgentRun $run): array
+    {
+        $this->needClaim($run);
+        $agent = $this->agentOf($run);
+        if (!AiAgentAttachments::enabledFor($agent)) {
+            throw new ToolError('This AI worker does not read the attachments (an administrator turns it on in the settings of the AI worker).');
+        }
+        $record = $this->readable($run, $agent);
+        if (!isset($record)) {
+            throw new ToolError('No such work, or no permission for it.');
+        }
+        $read = AiAgentAttachments::read($record);
+        $this->count($run);
+        return ['task' => intval($run->id), 'table' => strval($run->table_name), 'id' => intval($run->record_id)] + $read;
     }
 
     /**
