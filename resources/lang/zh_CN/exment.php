@@ -1639,6 +1639,7 @@ return [
             'class_requirement' => '未安装必需的库。请使用 composer 安装以下库。:composer',
             'class_wrongnamespace' => '以下类的 namespace 可能有误。请检查 namespace 的写法。:classes',
             'file_unreadable' => '无法读取插件中的以下文件。请重新制作 zip（例如使用 7-Zip 或资源管理器的“发送到 > 压缩(zipped)文件夹”）后再次上传。:files',
+            'file_broken' => '插件中的以下 PHP 文件已损坏或不是 PHP 文件。请检查文件内容，重新制作 zip 后再次上传。:files',
             'crud_autherror_setting' => '设置错误',
             'crud_autherror_auth' => '认证错误',
             'crud_autherror_setting_auth' => '认证设置错误',
