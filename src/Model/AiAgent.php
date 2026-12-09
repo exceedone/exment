@@ -124,7 +124,7 @@ class AiAgent extends Model
         }
         $out = [];
         foreach (static::query()->where('active', true)->orderBy('id')->get() as $agent) {
-            if ($agent instanceof self && $agent->mayAct($user)) {
+            if ($agent->mayAct($user)) {
                 $out[] = $agent;
             }
         }
