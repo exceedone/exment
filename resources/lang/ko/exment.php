@@ -1640,6 +1640,7 @@ return [
             'file_unreadable' => '플러그인의 다음 파일을 읽을 수 없습니다. zip을 다시 만들어(예: 7-Zip 또는 탐색기의 "보내기 > 압축(ZIP) 폴더") 다시 업로드하십시오. :files',
             'file_broken' => '플러그인의 다음 PHP 파일이 손상되었거나 PHP 파일이 아닙니다. 파일 내용을 확인하고 zip을 다시 만들어 다시 업로드하십시오. :files',
             'zip_broken' => 'zip 파일이 손상되었거나 zip 파일이 아닙니다.',
+            'no_config' => 'zip 안에 config.json이 없습니다. 플러그인 zip인지 확인하십시오.',
             'crud_autherror_setting' => '설정 오류',
             'crud_autherror_auth' => '인증 오류',
             'crud_autherror_setting_auth' => '인증 설정 오류',
