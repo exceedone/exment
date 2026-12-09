@@ -47,7 +47,7 @@ class AiAgents
      * @param CustomValue $record the row
      * @param int $agentUserId the user of the AI agent (AiAgentUsers; its base user id)
      * @param LoginUser|int|null $requestedBy who asks (a login or a base user id); null: nobody (a mail made the row)
-     * @param array<string, mixed> $options source (plugin by default), source_name, instruction, ai_agent_id, workflow_action_id, workflow_value_id,
+     * @param array<string, mixed> $options source (plugin by default), source_name, instruction, ai_agent_id, workflow_action_id, workflow_value_id, mode (mcp or server; by default that of the AI worker, else server),
      *   columns (the names of the columns the AI may write; none by default), comment (whether the AI may write one comment; no by default)
      * @throws AiAgentException
      */
@@ -75,10 +75,28 @@ class AiAgents
         }
 
         $requestedUserId = $requestedBy instanceof LoginUser ? intval($requestedBy->base_user_id) : (is_numeric($requestedBy) ? intval($requestedBy) : null);
+
+        // the settings of the AI worker of the user (BYO AI): how it works, its instruction first,
+        // what it writes on this table; what the caller gives is taken over them
+        $setting = \Exceedone\Exment\Model\AiAgent::ofUser($agentUserId);
+        $mode = strval($options['mode'] ?? ($setting->mode ?? AiAgentRun::MODE_SERVER));
+        if (!in_array($mode, AiAgentRun::MODES, true)) {
+            $mode = AiAgentRun::MODE_SERVER;
+        }
+        $rules = isset($setting) ? $setting->rulesFor($tableName) : ['columns' => [], 'comment' => false];
+        if (array_key_exists('columns', $options)) {
+            $rules['columns'] = (array)$options['columns'];
+        }
+        if (array_key_exists('comment', $options)) {
+            $rules['comment'] = boolval($options['comment']);
+        }
+        $base = isset($setting) ? trim(strval($setting->instruction)) : '';
+        $instruction = trim($base . ($base !== '' && $instruction !== '' ? "\n\n" : '') . $instruction);
+
         $run = AiAgentRun::start([
             'source' => strval($options['source'] ?? AiAgentRun::SOURCE_PLUGIN),
             'source_name' => isset($options['source_name']) ? mb_substr(strval($options['source_name']), 0, 100) : null,
-            'ai_agent_id' => isset($options['ai_agent_id']) ? intval($options['ai_agent_id']) : null,
+            'ai_agent_id' => isset($options['ai_agent_id']) ? intval($options['ai_agent_id']) : ($setting->id ?? null),
             'workflow_action_id' => isset($options['workflow_action_id']) ? intval($options['workflow_action_id']) : null,
             'workflow_value_id' => isset($options['workflow_value_id']) ? intval($options['workflow_value_id']) : null,
             'table_name' => $tableName,
@@ -86,9 +104,14 @@ class AiAgents
             'requested_user_id' => $requestedUserId,
             'agent_user_id' => $agentUserId,
             'instruction' => $instruction === '' ? null : $instruction,
-            'mode' => AiAgentRun::MODE_SERVER,
-            'write_rules' => ['columns' => (array)($options['columns'] ?? []), 'comment' => boolval($options['comment'] ?? false)],
+            'mode' => $mode,
+            'write_rules' => $rules,
         ]);
+
+        // the AI of a person takes it through MCP: it waits, nothing is queued and nothing is paid here
+        if ($mode === AiAgentRun::MODE_MCP) {
+            return $run;
+        }
 
         if (static::monthlyLimitReached()) {
             $run->markFailed(static::MONTHLY_LIMIT, 'The monthly cost limit of the AI agents is reached.');

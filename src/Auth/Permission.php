@@ -342,6 +342,8 @@ class Permission
             case "country_filter":
             // the masking of the texts given to an AI (BYO AI)
             case "ai_masking":
+            // the AI workers (BYO AI)
+            case "ai_agents":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_key_exists('system', $this->permission_details);
                 }
