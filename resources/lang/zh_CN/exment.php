@@ -9247,4 +9247,9 @@ ${document_summary}
             ],
         ],
     ],
+    // the AI agents (ISS03067)
+    'ai_agent' => [
+        'default_user_name' => 'AI 代理',
+        'cannot_sign_in' => '这是 AI 代理使用的用户，无法登录。',
+    ],
 ];

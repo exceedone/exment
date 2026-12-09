@@ -9247,4 +9247,9 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             ],
         ],
     ],
+    // the AI agents (ISS03067)
+    'ai_agent' => [
+        'default_user_name' => 'KI-Agent',
+        'cannot_sign_in' => 'Dies ist der Benutzer eines KI-Agenten. Er kann sich nicht anmelden.',
+    ],
 ];

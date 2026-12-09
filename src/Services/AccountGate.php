@@ -12,6 +12,7 @@ use Exceedone\Exment\Services\Guest\GuestPolicy;
  *
  * - a stopped account (ISS00151): not until it is brought back
  * - a guest (ISS02980): while the guests are used, before its end date, with a password of Exment
+ * - the user of an AI agent (ISS03067): never (its jobs run inside the process)
  */
 class AccountGate
 {
@@ -25,6 +26,9 @@ class AccountGate
      */
     public static function refusal(LoginUser $login): ?string
     {
+        if (\Exceedone\Exment\Services\AiAgent\AiAgentUsers::is($login)) {
+            return strval(exmtrans('ai_agent.cannot_sign_in'));
+        }
         if (AccountSuspensions::isSuspended($login)) {
             return strval(exmtrans('account_inactivity.suspended_message'));
         }
