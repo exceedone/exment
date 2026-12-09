@@ -386,7 +386,7 @@ return [
     |
     */
     'show_default_login_provider' => env('EXMENT_SHOW_DEFAULT_LOGIN_PROVIDER', true),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Disabled custom login
@@ -396,7 +396,7 @@ return [
     |
     */
     'custom_login_disabled' => env('EXMENT_CUSTOM_LOGIN_DISABLED', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | exment use 2 factor
@@ -428,7 +428,7 @@ return [
     |
     */
     'login_providers' => env('EXMENT_LOGIN_PROVIDERS', []),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Disable login header logo
@@ -436,7 +436,7 @@ return [
     |
     */
     'disable_login_header_logo' => env('EXMENT_DISABLE_LOGIN_HEADER_LOGO', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Revision Count Default
@@ -446,7 +446,7 @@ return [
     |
     */
     'revision_count_default' => env('EXMENT_REVISION_COUNT', 100),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Backup info
@@ -601,7 +601,7 @@ return [
     |
     */
     'search_list_link_filter' => env('EXMENT_SEARCH_LIST_LINK_FILTER', true),
-  
+
     /*
     |--------------------------------------------------------------------------
     | Filter Search Full
@@ -612,7 +612,7 @@ return [
     |
     */
     'filter_search_full' => env('EXMENT_FILTER_SEARCH_FULL', false),
-  
+
     /*
     |--------------------------------------------------------------------------
     | Keyword Search Count
@@ -673,7 +673,7 @@ return [
     |
     */
     'custom_value_filter_ajax' => env('EXMENT_CUSTOM_VALUE_FILTER_AJAX', true),
-  
+
     /*
     |--------------------------------------------------------------------------
     | search document
@@ -683,7 +683,7 @@ return [
     |
     */
     'search_document' => env('EXMENT_SEARCH_DOCUMENT', false),
-  
+
     /*
     |--------------------------------------------------------------------------
     | Mail Setting From env file
@@ -757,6 +757,19 @@ return [
     */
     'schedule_spread_minutes' => env('EXMENT_SCHEDULE_SPREAD_MINUTES', 0),
     'schedule_spread_seed' => env('EXMENT_SCHEDULE_SPREAD_SEED'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | The scheduled jobs with nothing to do
+    |--------------------------------------------------------------------------
+    |
+    | schedule:run does not start a job that has nothing to do now (the planned start and end of a
+    | maintenance when none is planned, the seal of the logs while it is not used, the data sync
+    | before a mapping's time, a batch plugin that says so): each job is a PHP process that boots
+    | Exment. false: every job is started at its time, as before.
+    |
+    */
+    'schedule_skip_idle' => env('EXMENT_SCHEDULE_SKIP_IDLE', true),
 
     /*
     |--------------------------------------------------------------------------
@@ -945,7 +958,7 @@ return [
     |
     */
     'file_drag_drop_disabled' => env('EXMENT_FILE_DRAG_DROP_DISABLED', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Custom Value Show Hide hidefield
@@ -1057,7 +1070,7 @@ return [
     |
     */
     'ip_filter_disabled' => env('EXMENT_DISABLE_IP_FILTER', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Impoer row max count
@@ -1067,7 +1080,7 @@ return [
     |
     */
     'import_max_row_count' => env('EXMENT_IMPORT_MAX_ROW_COUNT', 5000),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Disabled import & export csv
@@ -1169,7 +1182,7 @@ return [
     */
     'system_update_display_disabled' => env('EXMENT_SYSTEM_UPDATE_DISPLAY_DISABLED', false),
 
-    
+
     /*
     |--------------------------------------------------------------------------
     | Textarea html space to tag
@@ -1179,7 +1192,7 @@ return [
     |
     */
     'textarea_space_tag' => env('EXMENT_TEXTAREA_SPACE_TAG', true),
-    
+
     /*
     |--------------------------------------------------------------------------
     | API default get data count
@@ -1190,7 +1203,7 @@ return [
     |
     */
     'api_default_data_count' => env('EXMENT_API_DEFAULT_DATA_COUNT', env('API_DEFAULT_DATA_COUNT', 20)),
-    
+
     /*
     |--------------------------------------------------------------------------
     | API max get data count
@@ -1200,7 +1213,7 @@ return [
     |
     */
     'api_max_data_count' => env('EXMENT_API_MAX_DATA_COUNT', 100),
-    
+
     /*
     |--------------------------------------------------------------------------
     | API max create count
@@ -1210,7 +1223,7 @@ return [
     |
     */
     'api_max_create_count' => env('EXMENT_API_MAX_CREATE_COUNT', 100),
-    
+
     /*
     |--------------------------------------------------------------------------
     | API max delete count
@@ -1220,7 +1233,7 @@ return [
     |
     */
     'api_max_delete_count' => env('EXMENT_API_MAX_DELETE_COUNT', 100),
-    
+
     /*
     |--------------------------------------------------------------------------
     | API append label
@@ -1230,7 +1243,7 @@ return [
     |
     */
     'api_append_label' => env('EXMENT_API_APPEND_LABEL', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | Custom Column Index Enabled count
@@ -1240,7 +1253,7 @@ return [
     |
     */
     'column_index_enabled_count' => env('EXMENT_COLUMN_INDEX_ENABLED_COUNT', 20),
-    
+
     /*
     |--------------------------------------------------------------------------
     | 7-zip path(for Windows)
@@ -1340,7 +1353,7 @@ return [
     |
     */
     'datalist_view_button_disabled_user' => env('EXMENT_VIEW_BUTTON_DISABLED_USER', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | html allowed tags(for HTML Purifier)
@@ -1370,7 +1383,7 @@ return [
     |
     */
     'css_allowed_properties' => env('EXMENT_CSS_ALLOWED_PROPERTIES', null),
-    
+
     /*
     |--------------------------------------------------------------------------
     | html allowed tags(for TinyMCE)
@@ -1475,7 +1488,7 @@ return [
     'disable_show_field_viewonly' => env('EXMENT_DISABLE_SHOW_FIELD_VIEWONLY', false),
 
 
-  
+
     /*
     |--------------------------------------------------------------------------
     | Reverse Proxy IPs
@@ -1485,7 +1498,7 @@ return [
     | *This config doesn't want to copy backup restore, so set key is ADMIN_, not EXMENT_.*
     */
     'trust_proxy_ips' => env('ADMIN_TRUST_PROXY_IPS', null),
-  
+
     /*
     |--------------------------------------------------------------------------
     | Reverse Proxy headers
@@ -1596,7 +1609,7 @@ return [
     */
     'form_column_option_group' => env('EXMENT_FORM_COLUMN_OPTION_GROUP', false),
 
-    
+
     /*
     |--------------------------------------------------------------------------
     | Workflow show id
@@ -1629,7 +1642,7 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | class type of default show page 
+    | class type of default show page
     |--------------------------------------------------------------------------
     |
     | set class for container of default show page.
@@ -1798,7 +1811,7 @@ return [
     |
     */
     'allow_delete_attachment' => env('EXMENT_ALLOW_DELETE_ATTACHMENT', false),
-    
+
     /*
     |--------------------------------------------------------------------------
     | API rate limit per minute

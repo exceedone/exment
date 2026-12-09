@@ -126,10 +126,12 @@ trait AuthTrait
         $saml2Auth = LoginSetting::getSamlAuth($provider_name);
 
         $returnTo = route('exment.saml_sls');
-        $sessionIndex = array_get($options, Define::SYSTEM_KEY_SESSION_SAML_SESSION . '.sessionIndex');
-        $nameId = array_get($options, Define::SYSTEM_KEY_SESSION_SAML_SESSION . '.nameId');
-        $saml2Auth->logout($returnTo, $nameId, $sessionIndex, $login_setting->name_id_format_string); //will actually end up in the sls endpoint
-        //does not return
+        // the NameID and the SessionIndex the IdP gave at the login (AuthSamlController::acs)
+        $url = $saml2Auth->logoutSession($returnTo, array_get($options, Define::SYSTEM_KEY_SESSION_SAML_SESSION), $login_setting->name_id_format_string, true); //will actually end up in the sls endpoint
+        // the answer of the IdP has to name this request (AuthSamlController::sls)
+        \Exceedone\Exment\Services\Login\Saml\SamlLogout::sent($saml2Auth->oneLogin()->getLastRequestID(), $provider_name);
+
+        return redirect()->away(is_string($url) ? $url : \URL::route('exment.login'));
     }
 
     /**

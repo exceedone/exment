@@ -55,18 +55,41 @@ class InsightSecurity
      */
     public function cards(): array
     {
-        $key = 'exment_insights_security_' . md5($this->from->format('Ymd') . $this->to->format('Ymd') . ($this->perPerson ? 'p' : 't') . app()->getLocale());
-        return \Cache::remember($key, 600, function () {
-            return [
-                'checks' => $this->checks(),
-                'logins' => $this->logins(),
-                'admins' => $this->admins(),
-                'accounts' => $this->accounts(),
-                'api' => $this->api(),
-                'backup' => $this->backup(),
-                'plugins' => $this->plugins(),
-                'encryption' => $this->encryption(),
-            ];
+        $out = [];
+        foreach (static::CARDS as $card) {
+            $out += $this->card($card)['data'];
+        }
+        return $out;
+    }
+
+    /** The cards of the page, in its order (the page asks for them one after another). */
+    public const CARDS = ['checks', 'logins', 'admins', 'accounts', 'api', 'backup', 'plugins'];
+
+    /** How long a card is kept. */
+    public const KEEP_SECONDS = 600;
+
+    /**
+     * One card, kept KEEP_SECONDS for this site (sites may share a cache), the period, the
+     * people shown or not, and the language: its data and when it was made.
+     *
+     * @return array{data: array<string, mixed>, checked_at: int}
+     */
+    public function card(string $card, bool $refresh = false): array
+    {
+        if (!in_array($card, static::CARDS, true)) {
+            throw new \InvalidArgumentException("No such card: $card");
+        }
+        $key = 'exment_insights_security:' . substr(hash('sha256', strval(config('app.key'))), 0, 16) . ':'
+            . md5($this->from->format('Ymd') . $this->to->format('Ymd') . ($this->perPerson ? 'p' : 't') . app()->getLocale()) . ':' . $card;
+        if ($refresh) {
+            \Cache::forget($key);
+        }
+        return \Cache::remember($key, static::KEEP_SECONDS, function () use ($card) {
+            // the card of the plugins shows the keys of the data too
+            $data = $card === 'plugins'
+                ? ['plugins' => $this->plugins(), 'encryption' => $this->encryption()]
+                : [$card => $this->$card()];
+            return ['data' => $data, 'checked_at' => time()];
         });
     }
 

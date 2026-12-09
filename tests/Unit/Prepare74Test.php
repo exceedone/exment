@@ -1,0 +1,168 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Unit;
+
+use Exceedone\Exment\Services\Prepare74;
+use Illuminate\Testing\PendingCommand;
+
+/**
+ * exment:prepare-74: the composer.json of a site of 7.3 (Laravel 12 fixed in it) changed for
+ * 7.4 (Laravel 13), only with --write, a copy of it kept; nothing changed on an old PHP.
+ */
+class Prepare74Test extends UnitTestBase
+{
+    /** @var string */
+    protected $dir;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->dir = sys_get_temp_dir() . '/exment-prepare74-' . uniqid();
+        mkdir($this->dir);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (glob($this->dir . '/*') ?: [] as $file) {
+            @unlink($file);
+        }
+        @rmdir($this->dir);
+        parent::tearDown();
+    }
+
+    /** @return array<string, mixed> the composer.json of exment-boilerplate 7.3 (its packages that change) */
+    protected function boilerplate73(): array
+    {
+        return [
+            'name' => 'exceedone/exment-boilerplate',
+            'require' => [
+                'php' => '^8.2',
+                'dms/phpunit-arraysubset-asserts' => '^0.5.0',
+                'elibyy/tcpdf-laravel' => '^11.4',
+                'exceedone/exment' => '^7.3',
+                'exceedone/exment-admin-core' => '^2.1.1',
+                'illuminate/support' => '^12.0',
+                'laravel/framework' => '^12.0',
+                'laravel/passport' => '^12.4',
+                'laravel/sanctum' => '^4.0',
+                'laravel/tinker' => '^2.10',
+                'phpoffice/phpspreadsheet' => '^1.29',
+                'symfony/css-selector' => '^7.0',
+                'symfony/dom-crawler' => '^7.0',
+                'directorytree/ldaprecord-laravel' => '^3.0',
+                'ext-ldap' => '*',
+            ],
+            'require-dev' => [
+                'phpunit/phpunit' => '^10.5',
+                'mockery/mockery' => '^1.6',
+            ],
+        ];
+    }
+
+    public function testThePlanIsTheRequiresOfExment74(): void
+    {
+        $plan = Prepare74::plan($this->boilerplate73());
+        $to = [];
+        foreach ($plan['changes'] as $change) {
+            $to[$change['section'] . ' ' . $change['package']] = $change['to'];
+        }
+        $this->assertSame([
+            'require php' => '^8.3',
+            'require elibyy/tcpdf-laravel' => '^13.0',
+            'require exceedone/exment' => '^7.4',
+            'require exceedone/exment-admin-core' => '^3.0',
+            'require illuminate/support' => '^13.0',
+            'require laravel/framework' => '^13.0',
+            'require laravel/passport' => '^13.0',
+            'require laravel/sanctum' => '^4.3.1',
+            'require laravel/tinker' => '^3.0',
+            'require phpoffice/phpspreadsheet' => '^2.4.2',
+            'require symfony/css-selector' => '^7.0|^8.0',
+            'require symfony/dom-crawler' => '^7.0|^8.0',
+            'require-dev phpunit/phpunit' => '^12.5',
+        ], $to);
+        $this->assertSame([['section' => 'require', 'package' => 'dms/phpunit-arraysubset-asserts']], $plan['removes']);
+        // a package the site added is told (it may not support Laravel 13); ext-* and the ones of the boilerplate not
+        $this->assertSame(['directorytree/ldaprecord-laravel'], $plan['added']);
+
+        $json = Prepare74::apply($this->boilerplate73(), $plan);
+        $this->assertSame('^13.0', $json['require']['laravel/framework']);
+        $this->assertArrayNotHasKey('dms/phpunit-arraysubset-asserts', $json['require']);
+        $this->assertSame('^1.6', $json['require-dev']['mockery/mockery'], 'what is not about 7.4 stays');
+        $this->assertSame('^3.0', $json['require']['directorytree/ldaprecord-laravel']);
+        $this->assertSame([], Prepare74::plan($json)['changes'], 'run again: nothing more to change');
+    }
+
+    public function testTheLinesOfComposer(): void
+    {
+        $lines = Prepare74::commands(Prepare74::plan($this->boilerplate73()));
+        $this->assertSame('composer remove --no-update dms/phpunit-arraysubset-asserts', $lines[0]);
+        $this->assertStringStartsWith('composer require --no-update "elibyy/tcpdf-laravel:^13.0" "exceedone/exment:^7.4" "exceedone/exment-admin-core:^3.0"', $lines[1]);
+        $this->assertStringContainsString('"symfony/dom-crawler:^7.0|^8.0"', $lines[1]);
+        $this->assertSame('composer require --dev --no-update "phpunit/phpunit:^12.5"', $lines[2]);
+        $this->assertSame(['composer update -W', 'php artisan exment:update'], array_slice($lines, -2));
+    }
+
+    public function testThePhp(): void
+    {
+        $this->assertFalse(Prepare74::phpOk('8.2.30'));
+        $this->assertTrue(Prepare74::phpOk('8.3.0'));
+        $this->assertTrue(Prepare74::phpOk('8.5.1'));
+    }
+
+    public function testTheCommandChangesNothingWithoutWrite(): void
+    {
+        if (!Prepare74::phpOk()) {
+            $this->markTestSkipped('this PHP is older than 8.3');
+        }
+        $path = $this->dir . '/composer.json';
+        $before = Prepare74::encode($this->boilerplate73());
+        file_put_contents($path, $before);
+
+        $this->pending('exment:prepare-74', ['--path' => $path])
+            ->expectsOutputToContain('php artisan exment:prepare-74 --write')
+            ->expectsOutputToContain('directorytree/ldaprecord-laravel')
+            ->assertExitCode(0)
+            ->run();
+        $this->assertSame($before, file_get_contents($path));
+        $this->assertSame([$path], glob($this->dir . '/*'), 'no copy made');
+    }
+
+    public function testTheCommandWritesWithACopy(): void
+    {
+        if (!Prepare74::phpOk()) {
+            $this->markTestSkipped('this PHP is older than 8.3');
+        }
+        $path = $this->dir . '/composer.json';
+        $before = Prepare74::encode($this->boilerplate73());
+        file_put_contents($path, $before);
+
+        $this->pending('exment:prepare-74', ['--path' => $path, '--write' => true])
+            ->expectsOutputToContain('composer update -W')
+            ->assertExitCode(0)
+            ->run();
+        $json = json_decode(strval(file_get_contents($path)), true);
+        $this->assertSame('^13.0', $json['require']['laravel/framework']);
+        $this->assertSame('^7.4', $json['require']['exceedone/exment']);
+        $copies = glob($path . '.before-7.4-*') ?: [];
+        $this->assertCount(1, $copies);
+        $this->assertSame($before, file_get_contents($copies[0]), 'the copy is the composer.json before');
+
+        // again: nothing to change, nothing written
+        $this->pending('exment:prepare-74', ['--path' => $path, '--write' => true])
+            ->expectsOutputToContain('nothing to change')
+            ->assertExitCode(0)
+            ->run();
+        $this->assertCount(1, glob($path . '.before-7.4-*') ?: []);
+    }
+
+    /**
+     * @param array<string, mixed> $parameters
+     */
+    private function pending(string $command, array $parameters = []): PendingCommand
+    {
+        $pending = $this->artisan($command, $parameters);
+        $this->assertInstanceOf(PendingCommand::class, $pending);
+        return $pending;
+    }
+}

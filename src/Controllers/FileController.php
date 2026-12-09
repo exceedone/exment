@@ -15,6 +15,7 @@ use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\File;
 use Exceedone\Exment\Model\PublicForm;
+use Exceedone\Exment\Services\FileTiming;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use League\Flysystem\Local\LocalFilesystemAdapter;
@@ -188,7 +189,11 @@ class FileController extends AdminControllerBase
 
         $uuid = [$uuid, pathinfo($uuid, PATHINFO_FILENAME)];
 
+        // the time of each step, in the Server-Timing header of the answer (the browser's
+        // developer tools): which step makes a download slow on a site (a cloud storage)
+        $timing = new FileTiming();
         $data = File::getData($uuid);
+        $timing->mark('fdb');
         if (!$data) {
             if ($options['asApi']) {
                 return abortJson(404, ErrorCode::DATA_NOT_FOUND());
@@ -197,27 +202,44 @@ class FileController extends AdminControllerBase
         }
 
         $accessResponse = static::authorizeFileView($data, $options);
+        $timing->mark('fauth');
         if ($accessResponse !== true) {
             return $accessResponse;
         }
 
+        // The browser keeps the file a while, and after that asks whether it changed: the answer
+        // "not changed" (304) needs no read of the storage. With S3 each sending read it three
+        // or four times (2.7 s on a SaaS tenant, for every avatar on every page).
+        $browserCache = !$options['asApi'] && !$options['asBase64'];
+        if ($browserCache) {
+            $cacheHeaders = static::browserCacheHeaders($data);
+            if (in_array($cacheHeaders['ETag'], request()->getETags(), true)) {
+                return $timing->send(response('', 304, $cacheHeaders));
+            }
+        }
+
         $path = $data->path;
+        $disk = null;
         try {
-            $exists = Storage::disk(config('admin.upload.disk'))->exists($path);
+            $disk = Storage::disk(config('admin.upload.disk'));
+            $timing->mark('fdisk');
+            $exists = $disk->exists($path);
+            $timing->mark('fexists');
         } catch (\Exception $e) {
             \Log::warning('FileController::downloadFile - storage check failed: ' . $e->getMessage(), ['path' => $path]);
             $exists = false;
         }
 
-        if (!$exists) {
+        // the disk is null only when making it failed (then $exists is false too)
+        if (!$exists || is_null($disk)) {
             if ($options['asApi']) {
                 return abortJson(404, ErrorCode::DATA_NOT_FOUND());
             }
             return response('', 404);
         }
 
-        $disk = Storage::disk(config('admin.upload.disk'));
         $type = $disk->mimeType($path);
+        $timing->mark('ftype');
         // get page name
         $name = rawurlencode($data->filename);
 
@@ -232,7 +254,62 @@ class FileController extends AdminControllerBase
         // Disposition is attachment because inline is SVG XSS.
         $disposition = static::isDispositionInline($name) ? 'inline' : 'attachment';
 
-        return static::responseStream($disk, $path, $type, $name, $disposition);
+        $response = static::responseStream($disk, $path, $type, $name, $disposition);
+        $timing->mark('fsend');
+        if ($browserCache && $response->getStatusCode() === 200) {
+            $response->headers->add($cacheHeaders);
+        } elseif ($browserCache && $response->isRedirection()) {
+            // a redirect to a signed url of the storage (S3): kept by the browser for less time
+            // than the url lives, and without an ETag (a 304 would keep a url that ran out).
+            // Before, every page asked again, and each asking read the storage twice.
+            $response->headers->set('Cache-Control', 'private, max-age=' . static::redirectCacheSeconds());
+        }
+
+        return $timing->send($response);
+    }
+
+    /**
+     * How long the browser keeps a redirect to a signed url: a minute less than the url lives,
+     * and no longer than a file.
+     */
+    public static function redirectCacheSeconds(): int
+    {
+        $lives = intval(config('exment.file_download_temporary_url_minutes', 15)) * 60;
+        return max(0, min(static::BROWSER_CACHE_SECONDS, $lives - 60));
+    }
+
+    /**
+     * How long the browser keeps a file before it asks again whether it changed. Private: only
+     * that user's browser, never a shared proxy (the file is behind the user's rights).
+     */
+    public const BROWSER_CACHE_SECONDS = 600;
+
+    /**
+     * How long the browser keeps a user's avatar: a day. The avatars are on many pages (the
+     * menu, the comments, the members of a project) and each asking again is a request of its
+     * own. A new picture saved in the personal settings is a new file (a new address), so it
+     * shows at once; a picture taken again from the login's provider keeps its address and
+     * shows within the day. Private too, and an asking after that still checks the login.
+     */
+    public const AVATAR_CACHE_SECONDS = 86400;
+
+    /**
+     * Cache-Control and ETag of a file. The ETag changes with the file's row (a file put again
+     * under the same uuid moves updated_at and the path).
+     *
+     * @param File $data
+     * @return array<string, string>
+     */
+    public static function browserCacheHeaders($data): array
+    {
+        $seconds = (string) $data->file_type === FileType::AVATAR && is_nullorempty($data->parent_id)
+            ? static::AVATAR_CACHE_SECONDS
+            : static::BROWSER_CACHE_SECONDS;
+
+        return [
+            'Cache-Control' => 'private, max-age=' . $seconds,
+            'ETag' => '"' . md5(strval($data->uuid) . '|' . strval($data->path) . '|' . strval($data->updated_at)) . '"',
+        ];
     }
 
     /**
@@ -330,6 +407,9 @@ class FileController extends AdminControllerBase
         }
 
         $stream = $disk->readStream($path);
+        if (!is_resource($stream)) {
+            return response('', 404);
+        }
 
         return response()->stream(function () use ($stream) {
             // any output buffer would keep the whole file in memory again
@@ -392,11 +472,15 @@ class FileController extends AdminControllerBase
         }
 
         $path = $data->path;
-        $exists = Storage::disk(config('admin.upload.disk'))->exists($path);
 
-        // if exists, delete file
-        if ($exists) {
-            Storage::disk(config('admin.upload.disk'))->delete($path);
+        // try to delete file from storage; ignore errors if file not found on disk (e.g. S3 missing)
+        try {
+            $exists = Storage::disk(config('admin.upload.disk'))->exists($path);
+            if ($exists) {
+                Storage::disk(config('admin.upload.disk'))->delete($path);
+            }
+        } catch (\Exception $e) {
+            \Log::warning("FileController::deleteFile - could not delete from storage (continuing): " . $e->getMessage(), ['path' => $path]);
         }
 
         // if has document, remove document info

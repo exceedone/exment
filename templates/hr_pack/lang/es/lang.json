@@ -156,13 +156,19 @@
         {
             "role_group_name": "hr_member_group",
             "role_group_view_name": "Personal",
-            "description": "Personas que ven la lista de personal."
+            "description": "Personal. Ve la lista del personal a través de la app de RR. HH. (Exment Plugin HR): solo nombre, departamento, puesto, extensión y lugar de trabajo. No ve la tabla de la lista del personal."
         }
     ],
     "notifies": [
         {
             "suuid": "06e4a6e35f688ae4fecc",
             "notify_view_name": "Fecha del trámite próxima (7 días antes)"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "55941960e0a8fd9bb660",
+            "view_view_name": "Lista"
         }
     ]
 }

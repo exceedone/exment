@@ -234,16 +234,23 @@ class Preview
         if (!$lock->get()) {
             return static::STATUS_CONVERTING;
         }
+        // the time limit of the process before the conversion: put back after it, so a queue worker
+        // or a long command (no limit) is not left with the limit of one conversion
+        $limitBefore = intval(ini_get('max_execution_time'));
+        $limitSet = false;
         try {
             $version->refresh();
             if ($version->rendition_status === null) {
                 // the viewer may leave the page: the conversion still ends and is kept
                 ignore_user_abort(true);
-                @set_time_limit($timeout + 30);
+                $limitSet = @set_time_limit($timeout + 30);
                 static::makeRenditions($version);
                 $version->refresh();
             }
         } finally {
+            if ($limitSet) {
+                @set_time_limit($limitBefore);
+            }
             $lock->release();
         }
         return strval($version->rendition_status ?? static::STATUS_CONVERTING);

@@ -37,9 +37,10 @@ trait ThrottlesLogins
      */
     protected function incrementLoginAttempts(Request $request)
     {
+        // RateLimiter::hit() takes seconds; decayMinutes() is in minutes
         $this->limiter()->hit(
             $this->throttleKey($request),
-            $this->decayMinutes()
+            $this->decayMinutes() * 60
         );
     }
 

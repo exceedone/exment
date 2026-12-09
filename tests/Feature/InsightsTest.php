@@ -218,6 +218,47 @@ class InsightsTest extends FeatureTestBase
         }));
     }
 
+    /**
+     * The last day of the users not active: one grouped query for each log (not three for each
+     * user), the latest of the logs for each user, nothing for a user never in them.
+     */
+    public function testTheLastDayOfManyUsersInFewQueries(): void
+    {
+        $day = Carbon::parse(static::DAY);
+        $this->logsOf($day);
+        $admin = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $user1 = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $user2 = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        // a later sign-in of user1
+        (new LoginLog())->forceFill(['login_user_id' => $user1->id, 'base_user_id' => $user1->base_user_id, 'login_name' => $user1->login_name,
+            'provider' => 'pure', 'result' => LoginLog::RESULT_SUCCESS, 'ip' => '192.0.2.1', 'created_at' => $day->copy()->addDays(2)->setTime(9, 0)])->save();
+        $ids = [intval($admin->base_user_id), intval($user1->base_user_id), intval($user2->base_user_id)];
+        $many = array_merge($ids, range(900001, 900200));
+
+        $count = 0;
+        \DB::listen(function () use (&$count) {
+            $count++;
+        });
+        $method = new \ReflectionMethod(InsightReport::class, 'lastActiveOf');
+        $method->setAccessible(true);
+        $last = $method->invoke(null, $many);
+        $this->assertLessThanOrEqual(5, $count, 'a few queries for 203 users');
+        // the same as reading the logs for each user
+        foreach ($ids as $id) {
+            $dates = array_filter([
+                \Exceedone\Exment\Model\DataAccessDaily::query()->where('base_user_id', $id)->max('date'),
+                \Exceedone\Exment\Model\DataAccessLog::query()->where('base_user_id', $id)->max('created_at'),
+                LoginLog::query()->where('base_user_id', $id)->where('result', LoginLog::RESULT_SUCCESS)->max('created_at'),
+            ]);
+            $expected = count($dates) > 0 ? max(array_map(function ($d) {
+                return substr(strval($d), 0, 10);
+            }, $dates)) : null;
+            $this->assertSame($expected, $last[$id] ?? null, "user $id");
+        }
+        $this->assertGreaterThanOrEqual($day->copy()->addDays(2)->format('Y-m-d'), $last[intval($user1->base_user_id)] ?? '', 'the latest of the logs');
+        $this->assertArrayNotHasKey(900001, $last, 'never in the logs');
+    }
+
     public function testThePageTheCsvAndWhoSeesIt(): void
     {
         $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
@@ -263,6 +304,35 @@ class InsightsTest extends FeatureTestBase
         $this->get(admin_url('insights') . $query, $ajax)->assertOk()
             ->assertSee(exmtrans('insights.cards.people'))
             ->assertSee('nobody');
+    }
+
+    /**
+     * The cards of the security come one after another: the page has their places, each card is
+     * made when the page asks for it and kept (?refresh=1 makes it again); not for others.
+     */
+    public function testTheCardsOfTheSecurityComeOneByOne(): void
+    {
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->useFeature();
+        $query = '?from=2021-06-09&to=' . static::DAY;
+        $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $page = $this->get(admin_url('insights') . $query, $ajax)->assertOk();
+        foreach (\Exceedone\Exment\Services\Insights\InsightSecurity::CARDS as $card) {
+            $page->assertSee('data-sec-card="' . $card . '"', false);
+        }
+        $first = [];
+        foreach (\Exceedone\Exment\Services\Insights\InsightSecurity::CARDS as $card) {
+            $json = $this->get(admin_urls('insights', 'security', $card) . $query . '&refresh=1', $ajax)->assertOk()->json();
+            $this->assertStringContainsString('exm-in-card', $json['html'], $card);
+            $this->assertIsInt($json['checked_at']);
+            $first[$card] = $json;
+        }
+        // kept
+        $this->assertSame($first['logins'], $this->get(admin_urls('insights', 'security', 'logins') . $query, $ajax)->json());
+        $this->get(admin_urls('insights', 'security', 'nothing') . $query, $ajax)->assertNotFound();
+
+        $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->get(admin_urls('insights', 'security', 'checks') . $query, $ajax)->assertStatus(403);
     }
 
     /**

@@ -15,12 +15,19 @@
 #   --exment-dir=DIR   the folder of Exment (default: the current folder)
 #   --user=USER        the user the web server runs PHP as (default: the owner of storage/)
 #   --php=PATH         the php command (default: php in PATH)
-#   --version=VER      the Meilisearch version (default below)
+#   --version=VER      the Meilisearch version (default below; another version needs --sha256)
+#   --sha256=HEX       the sha256 of the binary of --version for this machine (from a source you trust)
 #   --index=NAME       the index name (default: exment_global)
 #   --no-cron          do not add the scheduler to the crontab
 set -eu
 
 MEILI_VERSION="v1.10.3"
+# the sha256 of the binaries of the default version (from the release of Meilisearch on GitHub):
+# the download is checked against them, and refused when it differs
+MEILI_DEFAULT_VERSION="v1.10.3"
+MEILI_SHA256_AMD64="8946358502de404c89ba2f0c9d8e0b1aa639d1a285e94311da4d16e8d43ec62f"
+MEILI_SHA256_AARCH64="b9c1e5aa1ec0e08a4d57ad81dc1839aa6b086c64b3be9766b892581fa8396200"
+MEILI_SHA256=""
 EXMENT_DIR="$(pwd)"
 WEB_USER=""
 PHP_BIN=""
@@ -33,9 +40,10 @@ for arg in "$@"; do
         --user=*) WEB_USER="${arg#*=}" ;;
         --php=*) PHP_BIN="${arg#*=}" ;;
         --version=*) MEILI_VERSION="${arg#*=}" ;;
+        --sha256=*) MEILI_SHA256="${arg#*=}" ;;
         --index=*) INDEX="${arg#*=}" ;;
         --no-cron) ADD_CRON=0 ;;
-        -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
         *) echo "Unknown option: $arg (see --help)" >&2; exit 1 ;;
     esac
 done
@@ -65,6 +73,13 @@ case "$(uname -m)" in
     *) fail "Meilisearch has no build for $(uname -m)." ;;
 esac
 
+# the sha256 the download must have
+if [ -z "$MEILI_SHA256" ]; then
+    [ "$MEILI_VERSION" = "$MEILI_DEFAULT_VERSION" ] || fail "Meilisearch $MEILI_VERSION is not the default ($MEILI_DEFAULT_VERSION): give its sha256 with --sha256=."
+    if [ "$ARCH" = amd64 ]; then MEILI_SHA256="$MEILI_SHA256_AMD64"; else MEILI_SHA256="$MEILI_SHA256_AARCH64"; fi
+fi
+printf '%s' "$MEILI_SHA256" | grep -Eq '^[0-9a-fA-F]{64}$' || fail "--sha256 is not a sha256 (64 hexadecimal characters)."
+
 echo "Exment: $EXMENT_DIR (user $WEB_USER, $PHP_BIN)"
 
 # ---------------------------------------------------------------- 1. Meilisearch
@@ -75,12 +90,28 @@ else
     url="https://github.com/meilisearch/meilisearch/releases/download/${MEILI_VERSION}/meilisearch-linux-${ARCH}"
     tmp="$(mktemp)"
     if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$tmp" "$url"; else wget -q -O "$tmp" "$url"; fi
+    if command -v sha256sum >/dev/null 2>&1; then
+        got="$(sha256sum "$tmp" | cut -d' ' -f1)"
+    else
+        got="$(shasum -a 256 "$tmp" | cut -d' ' -f1)"
+    fi
+    if [ "$(printf '%s' "$got" | tr 'A-F' 'a-f')" != "$(printf '%s' "$MEILI_SHA256" | tr 'A-F' 'a-f')" ]; then
+        rm -f "$tmp"
+        fail "the download of Meilisearch does not have the expected sha256 (got $got): not installed."
+    fi
+    echo "sha256 checked: $got"
     chmod 755 "$tmp"
     "$tmp" --version >/dev/null || fail "the downloaded file does not run."
     # stop the old one before replacing the binary
     systemctl stop meilisearch 2>/dev/null || true
     mv "$tmp" /usr/local/bin/meilisearch
     /usr/local/bin/meilisearch --version
+fi
+# SELinux (RHEL, Rocky, Alma): mv keeps the label of the temporary file (user_tmp_t), which
+# systemd may not execute (203/EXEC); the label of /usr/local/bin again. Also for a binary put
+# there by an earlier run of this script.
+if command -v restorecon >/dev/null 2>&1; then
+    restorecon /usr/local/bin/meilisearch 2>/dev/null || true
 fi
 
 id meilisearch >/dev/null 2>&1 || useradd -r -s /usr/sbin/nologin -d /var/lib/meilisearch meilisearch

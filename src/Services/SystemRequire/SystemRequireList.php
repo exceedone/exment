@@ -67,6 +67,8 @@ class SystemRequireList
         Tuning\CacheDriverTuning::class,
         Tuning\QueueTuning::class,
         Tuning\DebugLogTuning::class,
+        // the level of the application log (LOG_LEVEL)
+        Tuning\LogLevelTuning::class,
         // the size of the logs (ISS02839)
         Tuning\LogSizeTuning::class,
         Tuning\SearchIndexTuning::class,

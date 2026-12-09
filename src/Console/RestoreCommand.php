@@ -252,10 +252,21 @@ class RestoreCommand extends Command
             return;
         }
         $this->line('---- ' . BackupRuns::logRelativePath($run));
-        foreach (preg_split('/\R/', strval(file_get_contents($path))) ?: [] as $line) {
+        foreach (static::lines(strval(file_get_contents($path))) as $line) {
             if ($line !== '') {
                 $this->line($line);
             }
         }
+    }
+
+    /**
+     * The lines of a text. Not '/\R/': without the flag u, \R also takes the byte 0x85, which is
+     * inside characters of UTF-8 (内 is E5 86 85), and a Japanese line was cut in two.
+     *
+     * @return array<int, string>
+     */
+    protected static function lines(string $text): array
+    {
+        return preg_split('/\r\n|\r|\n/', $text) ?: [];
     }
 }

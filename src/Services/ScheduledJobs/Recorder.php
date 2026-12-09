@@ -162,7 +162,8 @@ class Recorder
 
     public static function skipped(Event $task): void
     {
-        if (!static::recording()) {
+        // nothing to do (IdleChecks): not a run, and the runs kept are not pushed out by it
+        if (IdleChecks::wasIdle($task) || !static::recording()) {
             return;
         }
         $key = ScheduledJobs::key($task);
@@ -262,10 +263,27 @@ class Recorder
      */
     public static function failureStreak(string $key): int
     {
-        $streak = 0;
         $runs = ScheduledJobRun::query()->where('job_key', $key)->whereIn('result', [ScheduledJobRun::RESULT_SUCCESS, ScheduledJobRun::RESULT_FAILED])
             ->orderByDesc('id')->pluck('result');
-        foreach ($runs as $result) {
+        return static::streakOf($runs);
+    }
+
+    /**
+     * The failures in a row of runs already read (the newest first; the skipped and running
+     * runs not counted): the page of the jobs has them, the runs are kept (prune) few.
+     *
+     * @param iterable<mixed> $results the results, or the runs
+     */
+    public static function streakOf(iterable $results): int
+    {
+        $streak = 0;
+        foreach ($results as $result) {
+            if ($result instanceof ScheduledJobRun) {
+                $result = $result->result;
+            }
+            if (!in_array($result, [ScheduledJobRun::RESULT_SUCCESS, ScheduledJobRun::RESULT_FAILED], true)) {
+                continue;
+            }
             if ($result !== ScheduledJobRun::RESULT_FAILED) {
                 break;
             }

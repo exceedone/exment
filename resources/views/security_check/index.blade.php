@@ -2,45 +2,26 @@
 <div class="box box-default">
     <div class="box-body">
         <p>{{ exmtrans('security_check.explain') }}</p>
+        <div class="security_progress" style="margin-bottom:10px">
+            <span class="bold" id="exment-sc-progress">{{ exmtrans('security_check.progress', ['done' => 0, 'total' => count($check->items())]) }}</span>
+            <span class="text-muted" id="exment-sc-current"></span>
+            <span class="text-muted" id="exment-sc-checked-at" hidden></span>
+            <button type="button" class="btn btn-sm btn-default" id="exment-sc-again" style="margin-left:8px" disabled><i class="fa fa-refresh"></i> {{ exmtrans('security_check.again') }}</button>
+        </div>
         @if(!$serverItems)
         <p class="text-muted">{{ exmtrans('security_check.server_items_hidden') }}</p>
         @endif
         <div class="container-fluid">
             <div class="row row-eq-height">
                 @foreach($check->items() as $item)
-                @php
-                    $set = $item->getResultClassSet();
-                    $ok = $item->checkResult() == 'ok';
-                @endphp
-                <div class="col-xs-12 col-sm-6 require_item security_item" data-security="{{ $item->getKey() }}">
+                {{-- checked afterwards, one item at a time (the page is shown at once) --}}
+                <div class="col-xs-12 col-sm-6 require_item security_item" data-security="{{ $item->getKey() }}" data-security-pending>
                     <h4 class="require_item_header">
-                        <i class="fa {{ $set['fontawesome'] }}" aria-hidden="true" style="color: {{ $set['color'] }}"></i>
+                        <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
                         {{ $item->getLabel() }}
                     </h4>
                     <p>{{ $item->getExplain() }}</p>
-                    <p>{{ exmtrans('security_check.now') }} : <span class="bold">{{ $item->getResultText() }}</span></p>
-
-                    @if(!$ok)
-                        <p class="text-warning">{{ $item->getMessage() }}</p>
-                        @if(!is_null($fixText = $item->getFixText()))
-                        <pre class="security_fix" style="white-space: pre-wrap;">{{ $fixText }}</pre>
-                        @endif
-                    @endif
-
-                    <div class="security_buttons">
-                        @if(!$ok && $item->canFix())
-                        <form method="post" action="{{ $fixUrl }}" style="display:inline" onsubmit="return window.confirm('{{ exmtrans('security_check.fix_confirm') }}');">
-                            <input type="hidden" name="_token" value="{{ csrf_token() }}">
-                            <input type="hidden" name="item" value="{{ $item->getKey() }}">
-                            <button type="submit" class="btn btn-sm btn-warning">{{ exmtrans('security_check.fix') }}</button>
-                        </form>
-                        @endif
-                        @if(!is_null($url = $item->getSettingUrl()))
-                        <a href="{{ $url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-default">
-                            {{ exmtrans('system_require.check_setting') }}
-                        </a>
-                        @endif
-                    </div>
+                    <p class="text-muted security_checking">{{ exmtrans('security_check.checking') }}</p>
                 </div>
                 @endforeach
                 {{-- ISS02935: what is in front of the site, tried from this browser --}}
@@ -62,6 +43,70 @@
         </div>
     </div>
 </div>
+<script>
+(function () {
+    // the items, checked one after another: the progress, the item being checked, then its result
+    var url = @json($itemUrl);
+    var text = {
+        progress: @json(exmtrans('security_check.progress', ['done' => ':done', 'total' => ':total'])),
+        current: @json(exmtrans('security_check.current', ['name' => ':name'])),
+        checkedAt: @json(exmtrans('security_check.checked_at', ['minutes' => ':minutes'])),
+        justNow: @json(exmtrans('security_check.checked_now')),
+        failed: @json(exmtrans('security_check.item_failed'))
+    };
+    var progress = document.getElementById('exment-sc-progress');
+    var current = document.getElementById('exment-sc-current');
+    var checkedAt = document.getElementById('exment-sc-checked-at');
+    var again = document.getElementById('exment-sc-again');
+    var run = function (refresh) {
+        var items = Array.prototype.slice.call(document.querySelectorAll('[data-security-pending]'));
+        var total = document.querySelectorAll('[data-security]').length - 1; // the firewall is tried by a button
+        var done = total - items.length;
+        var oldest = null;
+        again.disabled = true;
+        var next = function () {
+            progress.textContent = text.progress.replace(':done', done).replace(':total', total);
+            if (!items.length) {
+                current.textContent = '';
+                again.disabled = false;
+                if (oldest !== null) {
+                    var minutes = Math.floor((Date.now() / 1000 - oldest) / 60);
+                    checkedAt.textContent = minutes < 1 ? text.justNow : text.checkedAt.replace(':minutes', minutes);
+                    checkedAt.hidden = false;
+                }
+                return;
+            }
+            var box = items.shift();
+            var name = (box.querySelector('.require_item_header') || {}).textContent || '';
+            current.textContent = text.current.replace(':name', name.trim());
+            fetch(url.replace('__KEY__', box.getAttribute('data-security')) + (refresh ? '?refresh=1' : ''), {credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}})
+                .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); })
+                .then(function (json) {
+                    box.innerHTML = json.html;
+                    box.removeAttribute('data-security-pending');
+                    if (oldest === null || json.checked_at < oldest) { oldest = json.checked_at; }
+                }, function () {
+                    var p = box.querySelector('.security_checking');
+                    if (p) { p.textContent = text.failed; p.className = 'text-danger security_checking'; }
+                    box.removeAttribute('data-security-pending');
+                })
+                .then(function () { done++; next(); });
+        };
+        next();
+    };
+    again.addEventListener('click', function () {
+        document.querySelectorAll('[data-security]').forEach(function (box) {
+            if (box.getAttribute('data-security') === 'firewall') { return; }
+            box.setAttribute('data-security-pending', '1');
+            var icon = box.querySelector('.require_item_header i');
+            if (icon) { icon.className = 'fa fa-spinner fa-spin'; icon.style.color = ''; }
+        });
+        checkedAt.hidden = true;
+        run(true);
+    });
+    run(false);
+})();
+</script>
 <script>
 (function () {
     var btn = document.getElementById('exment-fw-run');

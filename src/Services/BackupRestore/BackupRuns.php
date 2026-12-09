@@ -706,6 +706,7 @@ class BackupRuns
         }
         $limit = $now->copy()->subMinutes(static::staleMinutes());
         $count = 0;
+        $stalled = [];
         $runs = BackupRun::query()->whereIn('status', BackupRun::ACTIVE)->get();
         foreach ($runs as $run) {
             /** @var BackupRun $run */
@@ -720,9 +721,34 @@ class BackupRuns
             static::writeStatusFile($run);
             static::appendLog($run, 'ERROR', 'stalled: no heartbeat since ' . (isset($last) ? $last->format('Y-m-d H:i:s') : '-'));
             $count++;
+            $stalled[] = $run;
             static::afterFinish($run);
         }
+        static::removeWorkFolders($now, $stalled);
         return $count;
+    }
+
+    /**
+     * Remove the working folders that runs which stopped left behind (WorkFolders::cleanup), and
+     * write what was removed to the log of the runs just marked stalled.
+     *
+     * @param array<int, BackupRun> $stalled
+     * @return array<string, int> the names of the folders removed, and their bytes
+     */
+    public static function removeWorkFolders(?Carbon $now = null, array $stalled = []): array
+    {
+        try {
+            $removed = WorkFolders::cleanup($now);
+        } catch (\Throwable $e) {
+            \Log::warning('[Exment] backup: the working folders were not checked: ' . SecretMasker::mask($e->getMessage()));
+            return [];
+        }
+        foreach ($removed as $name => $bytes) {
+            foreach ($stalled as $run) {
+                static::appendLog($run, 'INFO', 'removed the working folder left behind: ' . $name . ' (' . $bytes . ' bytes)');
+            }
+        }
+        return $removed;
     }
 
     /**
@@ -914,6 +940,46 @@ class BackupRuns
         if (!is_dir($dir)) {
             @mkdir($dir, 0700, true);
         }
+    }
+
+    /**
+     * The last backup that ended, and whether its database dumps were written to the end (ISS03003):
+     * the log of each dump says "dump_completed" (since 7.3.2). A backup before that has no such line:
+     * it is told as not checked. Each call reads the runs and their logs again (impure).
+     *
+     * @return array{run: BackupRun, checked: bool, completed: int, incomplete: int}|null
+     * @phpstan-impure
+     */
+    public static function lastBackupCheck(): ?array
+    {
+        // the table of the runs not there (a restore of an old backup, before exment:update): nothing to tell
+        if (!static::tableReady()) {
+            return null;
+        }
+        /** @var BackupRun|null $run */
+        $run = BackupRun::query()
+            ->where('kind', BackupRun::KIND_BACKUP)
+            ->whereIn('status', [BackupRun::STATUS_SUCCEEDED, BackupRun::STATUS_WARNING, BackupRun::STATUS_FAILED, BackupRun::STATUS_STALLED])
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->first();
+        if (is_null($run)) {
+            return null;
+        }
+        $completed = 0;
+        $incomplete = 0;
+        $path = static::logFullPath($run);
+        $handle = is_file($path) ? @fopen($path, 'rb') : false;
+        if ($handle !== false) {
+            while (($line = fgets($handle)) !== false) {
+                if (str_contains($line, '"dump_completed":true')) {
+                    $completed++;
+                } elseif (str_contains($line, '"dump_completed":false')) {
+                    $incomplete++;
+                }
+            }
+            fclose($handle);
+        }
+        return ['run' => $run, 'checked' => ($completed + $incomplete) > 0, 'completed' => $completed, 'incomplete' => $incomplete];
     }
 
     public static function logRelativePath(BackupRun $run): string
