@@ -179,6 +179,17 @@ class PluginDiskService extends DiskServiceBase
     }
 
     /**
+     * Delete the files of this operation, then its own folder in admin_tmp
+     *
+     * @return void
+     */
+    public function deleteTmpDirectory()
+    {
+        parent::deleteTmpDirectory();
+        $this->deleteOwnTmpFolder($this->now);
+    }
+
+    /**
      * copy file from disk to tmp disk
      *
      * @return bool

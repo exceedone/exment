@@ -2,8 +2,10 @@
 
 namespace Exceedone\Exment\Tests\Unit;
 
+use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Storage\Disk\PluginDiskService;
 use Exceedone\Exment\Storage\Disk\TemplateDiskService;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Two operations of the same second (a plugin installed while a template is imported, two
@@ -34,29 +36,36 @@ class TmpFolderUniqueTest extends UnitTestBase
             new TemplateDiskService('a'),
             new PluginDiskService(),
         ];
+        // the disk itself: tmpDiskItem()->disk() makes the folder again when it is missing
+        $disk = Storage::disk(Define::DISKNAME_ADMIN_TMP);
         try {
             foreach ($services as $service) {
                 $item = $service->tmpDiskItem();
                 $item->disk()->put($item->dirName() . '/work.txt', 'x');
-                $this->assertTrue($item->disk()->exists($item->dirName() . '/work.txt'));
+                $this->assertTrue($disk->exists($item->dirName() . '/work.txt'));
             }
 
-            // the first two finish: their files are deleted, the files of the two others are left as they are
+            // the first two finish: their files and their folders are deleted, the folders and
+            // the files of the two others are left as they are
             $services[0]->deleteTmpDirectory();
             $services[1]->deleteTmpDirectory();
 
             foreach ([0, 1] as $i) {
-                $item = $services[$i]->tmpDiskItem();
-                $this->assertFalse($item->disk()->exists($item->dirName() . '/work.txt'), "the file of operation {$i}");
+                $dir = $services[$i]->tmpDiskItem()->dirName();
+                $this->assertFalse($disk->exists($dir . '/work.txt'), "the file of operation {$i}");
+                $this->assertFalse($disk->exists($dir), "the folder of operation {$i}");
             }
             foreach ([2, 3] as $i) {
-                $item = $services[$i]->tmpDiskItem();
-                $this->assertTrue($item->disk()->exists($item->dirName() . '/work.txt'));
+                $dir = $services[$i]->tmpDiskItem()->dirName();
+                $this->assertTrue($disk->exists($dir), "the folder of operation {$i}");
+                $this->assertTrue($disk->exists($dir . '/work.txt'), "the file of operation {$i}");
             }
+
+            // admin_tmp itself is kept
+            $this->assertTrue(is_dir($disk->path('')));
         } finally {
             foreach ($services as $service) {
-                $item = $service->tmpDiskItem();
-                $item->disk()->deleteDirectory($item->dirName());
+                $disk->deleteDirectory($service->tmpDiskItem()->dirName());
             }
         }
     }
