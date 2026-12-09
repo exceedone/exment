@@ -218,8 +218,12 @@ class AiDataFilter
     public static function searchColumns(CustomTable $table): \Illuminate\Support\Collection
     {
         $excluded = static::excludedNames($table, true);
-        return collect($table->getFreewordSearchColumns())
-            ->filter(fn ($column) => $column instanceof CustomColumn && !in_array(strval($column->column_name), $excluded, true))
-            ->values();
+        $columns = [];
+        foreach ($table->getFreewordSearchColumns() as $column) {
+            if ($column instanceof CustomColumn && !in_array(strval($column->column_name), $excluded, true)) {
+                $columns[] = $column;
+            }
+        }
+        return collect($columns);
     }
 }
