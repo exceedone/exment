@@ -271,8 +271,8 @@ class AiDataFilterTest extends ApiTestBase
         $column = CustomColumn::getEloquent(static::COLUMN, static::TABLE);
         $table = CustomTable::getEloquent(static::TABLE);
         $this->assertFalse(AiDataFilter::settingShown());
-        $this->assertTrue(AiDataFilter::columnExcluded(CustomColumn::query()->find($column->id)), 'the option is saved');
-        $this->assertTrue(AiDataFilter::tableHidden(CustomTable::query()->find($table->id)), 'the option is saved');
+        $this->assertTrue(AiDataFilter::columnExcluded(CustomColumn::query()->where('id', $column->id)->first()), 'the option is saved');
+        $this->assertTrue(AiDataFilter::tableHidden(CustomTable::query()->where('id', $table->id)->first()), 'the option is saved');
 
         // set already: shown, so it can be turned off
         $this->assertStringContainsString(AiDataFilter::TABLE_OPTION, (string)$this->get(admin_urls('table', $table->id, 'edit'))->assertOk()->getContent());
