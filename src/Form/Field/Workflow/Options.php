@@ -65,11 +65,8 @@ class Options extends Select
             $value['ignore_work'] = 1;
         }
         $description = trim(strval($value['work_description'] ?? ''));
-        if ($description === '') {
-            unset($value['work_description']);
-        } else {
-            $value['work_description'] = mb_substr($description, 0, \Exceedone\Exment\Model\WorkflowAction::WORK_DESCRIPTION_LENGTH);
-        }
+        // empty: none (the action keeps no key for it)
+        $value['work_description'] = $description === '' ? null : mb_substr($description, 0, \Exceedone\Exment\Model\WorkflowAction::WORK_DESCRIPTION_LENGTH);
 
         return $value;
     }
