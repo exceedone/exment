@@ -727,7 +727,9 @@ class LoginSettingController extends AdminControllerBase
             ->attribute($filter);
 
         // the minutes of the codes by mail: empty = .env (EXMENT_LOGIN_2FACTOR_VALID_PERIOD)
+        // defaultEmpty: nothing stored is shown empty (not 0, which the rule min:1 refuses)
         $form->number('login_2factor_valid_period', exmtrans("2factor.login_2factor_valid_period"))
+            ->defaultEmpty()
             ->min(1)
             ->max(static::MAX_2FACTOR_VALID_PERIOD)
             ->rules('nullable|integer|min:1|max:' . static::MAX_2FACTOR_VALID_PERIOD)
@@ -735,7 +737,9 @@ class LoginSettingController extends AdminControllerBase
             ->attribute(array_merge($filter, ['placeholder' => strval(intval(config('exment.login_2factor_valid_period', 10)))]));
 
         // the days to put off the registration: empty = .env (EXMENT_LOGIN_2FACTOR_GRACE_DAYS), 0 = none
+        // defaultEmpty: nothing stored is shown empty (.env), 0 only when it is saved as 0
         $form->number('login_2factor_grace_days', exmtrans("2factor.login_2factor_grace_days"))
+            ->defaultEmpty()
             ->min(0)
             ->max(static::MAX_2FACTOR_DAYS)
             ->rules('nullable|integer|min:0|max:' . static::MAX_2FACTOR_DAYS)
