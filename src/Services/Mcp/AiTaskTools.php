@@ -155,7 +155,7 @@ class AiTaskTools
             ->orderBy('id')->limit(static::MAX_LIST * 2)->get();
         $out = [];
         foreach ($runs as $run) {
-            if (!$run instanceof AiAgentRun || !$run->claimableBy($me)) {
+            if (!$run->claimableBy($me)) {
                 continue;
             }
             $record = $this->readable($run, $agents[intval($run->agent_user_id)] ?? null);
