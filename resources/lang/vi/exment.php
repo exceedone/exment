@@ -1640,6 +1640,7 @@ return [
             'file_unreadable' => 'Không thể đọc các tệp sau của plugin. Vui lòng tạo lại tệp zip (ví dụ bằng 7-Zip hoặc "Send to > Compressed (zipped) folder" của Explorer) rồi tải lên lại. :files',
             'file_broken' => 'Các tệp PHP sau của plugin bị hỏng hoặc không phải là tệp PHP. Vui lòng kiểm tra nội dung, tạo lại tệp zip rồi tải lên lại. :files',
             'zip_broken' => 'Tệp zip bị hỏng hoặc không phải là tệp zip.',
+            'no_config' => 'Tệp zip không có config.json. Vui lòng kiểm tra xem đó có phải là tệp zip của plugin không.',
             'crud_autherror_setting' => 'Lỗi cài đặt',
             'crud_autherror_auth' => 'Lỗi xác thực',
             'crud_autherror_setting_auth' => 'Lỗi cài đặt xác thực',
