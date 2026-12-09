@@ -187,7 +187,8 @@ class AiAgentController extends AdminControllerBase
         });
         $grid->tools(function ($tools) {
             $tools->append('<a href="' . e(admin_url('ai_agent_runs')) . '" class="btn btn-sm btn-default"><i class="fa fa-list"></i> ' . e(exmtrans('ai_agent.run.header')) . '</a> ');
-            $tools->append('<a href="' . e(admin_url('ai_masking')) . '" class="btn btn-sm btn-default"><i class="fa fa-eye-slash"></i> ' . e(exmtrans('ai_masking.header')) . '</a>');
+            $tools->append('<a href="' . e(admin_url('ai_masking')) . '" class="btn btn-sm btn-default"><i class="fa fa-eye-slash"></i> ' . e(exmtrans('ai_masking.header')) . '</a> ');
+            $tools->append('<a href="' . e(admin_url('ai_guard')) . '" class="btn btn-sm btn-default"><i class="fa fa-shield"></i> ' . e(exmtrans('ai_guard.header')) . '</a>');
         });
         return $grid;
     }
@@ -212,7 +213,7 @@ class AiAgentController extends AdminControllerBase
 
         // the server only when a key of the AI service is there
         $modes = [AiAgentRun::MODE_MCP => exmtrans('ai_agent.mode_options.mcp')];
-        if (AiProviders::anthropicKey() !== null) {
+        if (AiProviders::anthropicKey() !== null && AiGuard::serverRefusal() === null) {
             $modes[AiAgentRun::MODE_SERVER] = exmtrans('ai_agent.mode_options.server');
         }
         $form->select('mode', exmtrans('ai_agent.mode'))->options($modes)->default(AiAgentRun::MODE_MCP)

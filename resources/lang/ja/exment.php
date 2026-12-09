@@ -9420,6 +9420,32 @@ ${document_summary}
         ],
     ],
     'ai_guard' => [
+        'header' => 'BYO AI：守り',
+        'description' => 'BYO AI で使ってよい AI を決めます。人が MCP でつなぐ AI のアプリと、サーバーが呼ぶプロバイダー・モデルです。',
+        'allow' => [
+            'flagged' => '一覧にないアプリ',
+            'clients_header' => 'AI のアプリ（MCP）',
+            'clients_enabled' => 'つなぐ AI のアプリを絞る',
+            'client_names' => '使ってよいアプリ',
+            'clients_unknown' => '一覧にないアプリ',
+            'unknown_options' => [
+                'refuse' => '断る（何も渡さない）',
+                'flag' => '使えるが印を付ける',
+            ],
+            'server_header' => 'サーバー（API キーが要る）',
+            'server_enabled' => 'プロバイダーとモデルを絞る',
+            'server_providers' => '使ってよいプロバイダー',
+            'server_models' => '使ってよいモデル',
+            'help' => [
+                'clients_enabled' => 'YES にすると、BYO AI がオンのあいだ、下の一覧のアプリだけが MCP サーバーを使えます。',
+                'client_names' => '1 行に 1 つ（:max 個まで）。アプリが名乗る名前が行の文字で始まれば合います（大文字と小文字は区別しません）。例：Claude、ChatGPT、Microsoft Copilot、Visual Studio Code。',
+                'clients_unknown' => '「断る」：MCP が「このアプリは使えません」と答え、何も渡しません。「印を付ける」：動きますが、AI の作業に「一覧にないアプリ」の印が付きます。',
+                'self_declared' => 'アプリの名前は、アプリが自分で名乗るものです。うその名前を名乗るアプリは、これでは止められません。強く絞るには、API キーを作れる人を絞ってください（機能の管理の API キーと MCP）。',
+                'server_enabled' => 'YES にすると、サーバーは下で選んだプロバイダーとモデルだけを呼びます。ほかのモデルの AI の作業は人に戻します。',
+                'server_providers' => 'プロバイダーを選ばないと、AI 作業者は「サーバーで自動」で動けません。',
+                'server_models' => '設定のモデル（と代わりのモデル）をここで選んでください。',
+            ],
+        ],
         'stop' => [
             'column' => '止める',
             'stop_all' => 'BYO AI をすべて止める',

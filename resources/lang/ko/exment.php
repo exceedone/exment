@@ -9392,6 +9392,32 @@ ${document_summary}
         ],
     ],
     'ai_guard' => [
+        'header' => 'BYO AI: 보호',
+        'description' => 'BYO AI로 사이트가 사용할 수 있는 AI를 정합니다. 사람이 MCP로 연결하는 AI 앱과, 서버가 호출하는 제공자·모델입니다.',
+        'allow' => [
+            'flagged' => '목록에 없는 앱',
+            'clients_header' => 'AI 앱 (MCP)',
+            'clients_enabled' => 'AI 앱 제한',
+            'client_names' => '허용된 AI 앱',
+            'clients_unknown' => '목록에 없는 앱',
+            'unknown_options' => [
+                'refuse' => '거부 (아무것도 주지 않음)',
+                'flag' => '동작하되 표시',
+            ],
+            'server_header' => '서버 (API 키 필요)',
+            'server_enabled' => '제공자와 모델 제한',
+            'server_providers' => '허용된 제공자',
+            'server_models' => '허용된 모델',
+            'help' => [
+                'clients_enabled' => 'YES이면 BYO AI가 켜져 있는 동안 아래 목록의 AI 앱만 MCP 서버를 사용할 수 있습니다.',
+                'client_names' => '한 줄에 하나 (최대 :max 개). 앱이 밝힌 이름이 줄의 글자로 시작하면 일치합니다 (대소문자 구분 없음). 예: Claude, ChatGPT, Microsoft Copilot, Visual Studio Code.',
+                'clients_unknown' => '"거부": MCP가 앱이 허용되지 않았다고 답하고 아무것도 주지 않습니다. "표시": 동작하지만 AI 작업에 "목록에 없는 앱" 표시가 붙습니다.',
+                'self_declared' => '앱 이름은 앱이 스스로 밝히는 것입니다. 거짓 이름을 쓰는 앱은 이 방법으로 막을 수 없습니다. 강하게 제한하려면 API 키를 만들 수 있는 사람을 제한하십시오 (기능 관리: API 키와 MCP).',
+                'server_enabled' => 'YES이면 서버는 아래에서 선택한 제공자와 모델만 호출합니다. 다른 모델의 AI 작업은 사람에게 돌아갑니다.',
+                'server_providers' => '제공자가 없으면 AI 작업자는 "서버에서 자동"으로 동작할 수 없습니다.',
+                'server_models' => '설정의 모델(과 대체 모델)을 여기에서 선택하십시오.',
+            ],
+        ],
         'stop' => [
             'column' => '중지',
             'stop_all' => 'BYO AI 모두 중지',

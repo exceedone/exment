@@ -230,7 +230,7 @@ class Features
             'label' => 'exment::exment.feature.features.ai_agent',
             'category' => static::CATEGORY_AI,
             'description' => 'exment::exment.feature.features.ai_agent_help',
-            'endpoints' => ['ai_agents', 'ai_agent_runs'],
+            'endpoints' => ['ai_agents', 'ai_agent_runs', 'ai_guard'],
             'who' => false,
             // the data of the tables chosen goes to the service of the AI
             'ai' => true,

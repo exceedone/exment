@@ -9421,6 +9421,32 @@ This link can be used until ${document_expires}. If you do not know why you rece
         ],
     ],
     'ai_guard' => [
+        'header' => 'BYO AI: guard',
+        'description' => 'Decide which AI the site may use with BYO AI: the AI apps people connect through MCP, and the providers and models the server calls.',
+        'allow' => [
+            'flagged' => 'App not in the list',
+            'clients_header' => 'AI apps (MCP)',
+            'clients_enabled' => 'Limit the AI apps',
+            'client_names' => 'AI apps allowed',
+            'clients_unknown' => 'An app not in the list',
+            'unknown_options' => [
+                'refuse' => 'Refuse it (nothing is given to it)',
+                'flag' => 'Let it work and flag it',
+            ],
+            'server_header' => 'The server (needs an API key)',
+            'server_enabled' => 'Limit the providers and models',
+            'server_providers' => 'Providers allowed',
+            'server_models' => 'Models allowed',
+            'help' => [
+                'clients_enabled' => 'When YES, only the AI apps in the list below may use the MCP server while BYO AI is on.',
+                'client_names' => 'One name a line (at most :max). An app matches when the name it gives starts with a line, letters of any case. For example: Claude, ChatGPT, Microsoft Copilot, Visual Studio Code.',
+                'clients_unknown' => '"Refuse": MCP answers that the app is not allowed and gives nothing. "Flag": it works, and its AI work is marked "App not in the list".',
+                'self_declared' => 'The name of an app is what the app says of itself: an app that gives a false name is not stopped this way. To limit strongly, limit who may make API keys (Feature management: API keys and MCP).',
+                'server_enabled' => 'When YES, the server calls only the providers and models chosen below. AI work with another model goes back to a person.',
+                'server_providers' => 'Without a provider, the AI workers cannot work "By the server".',
+                'server_models' => 'Choose the model of the settings (and its fallbacks) here.',
+            ],
+        ],
         'stop' => [
             'column' => 'Stop',
             'stop_all' => 'Stop all of BYO AI',
