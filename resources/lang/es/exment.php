@@ -1642,6 +1642,7 @@ return [
             'file_unreadable' => 'No se pudieron leer los siguientes archivos del plugin. Vuelva a crear el zip (por ejemplo con 7-Zip o con "Enviar a > Carpeta comprimida" del Explorador) y súbalo de nuevo. :files',
             'file_broken' => 'Los siguientes archivos PHP del plugin están dañados o no son archivos PHP. Revise su contenido, vuelva a crear el zip y súbalo de nuevo. :files',
             'zip_broken' => 'El archivo zip está dañado o no es un archivo zip.',
+            'no_config' => 'El archivo zip no contiene config.json. Compruebe que sea el zip de un plugin.',
             'crud_autherror_setting' => 'Error de configuración',
             'crud_autherror_auth' => 'Error de autenticación',
             'crud_autherror_setting_auth' => 'Error de configuración de autenticación',
