@@ -25,6 +25,8 @@ class ApiScope extends EnumBase
     // the role groups and their users and organizations (ISS00335)
     public const ROLE_GROUP_READ = 'role_group_read';
     public const ROLE_GROUP_WRITE = 'role_group_write';
+    // the work of the AI workers through MCP (BYO AI, ISS03067): take it, plan it, write the plan
+    public const AI_WORK = 'ai_work';
 
     /**
      * get scope string for middleware

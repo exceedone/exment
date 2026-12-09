@@ -5472,6 +5472,7 @@ IPアドレス: :ip
             'user_org_write' => '組織のユーザーを取得・追加・削除',
             'role_group_read' => '役割グループを取得',
             'role_group_write' => '役割グループのユーザー・組織を取得・追加・削除',
+            'ai_work' => 'AI 作業者の作業をする（BYO AI）',
         ],
 
         'errors' => [
@@ -5781,6 +5782,7 @@ IPアドレス: :ip
             'user_org_write' => '組織にユーザーを追加・除外する',
             'role_group_read' => '役割グループを閲覧する',
             'role_group_write' => '役割グループにユーザー・組織を追加・除外する',
+            'ai_work' => 'AI 作業者の作業をする（BYO AI）',
             'plugin' => 'プラグインの API を呼ぶ',
             'log' => 'ログインの記録を閲覧する',
         ],

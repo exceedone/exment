@@ -5427,6 +5427,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'user_org_write' => 'Lấy, thêm, xóa người dùng của tổ chức',
             'role_group_read' => 'Lấy nhóm vai trò',
             'role_group_write' => 'Lấy, thêm, xóa người dùng và tổ chức của nhóm vai trò',
+            'ai_work' => 'Làm công việc của nhân viên AI (BYO AI)',
         ],
         'errors' => [
             'members_ids' => 'Hãy chỉ định :name là mảng ID.',
@@ -5757,6 +5758,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'user_org_write' => 'Thêm hoặc bỏ người dùng khỏi tổ chức',
             'role_group_read' => 'Xem nhóm vai trò',
             'role_group_write' => 'Thêm hoặc bỏ người dùng và tổ chức khỏi nhóm vai trò',
+            'ai_work' => 'Làm công việc của nhân viên AI (BYO AI)',
             'plugin' => 'Gọi API của plugin',
             'log' => 'Xem lịch sử đăng nhập',
         ],
