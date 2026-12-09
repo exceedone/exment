@@ -4479,6 +4479,10 @@ IP 地址: :ip
             'role_group' => '角色组',
         ],
         'role_type_option_system' => [
+            'ai_agent_manage' => [
+                'label' => 'BYO AI：管理 AI 工作者',
+                'help' => '可以创建、修改、停止和恢复 BYO AI 的 AI 工作者，查看 AI 工作和提供给 AI 的数据量，并在工作流中选择 AI 工作者作为处理人（还需要工作流设置权限）。',
+            ],
             'audit' => ['label' => '审计', 'help' => '可以查看日志和 IT 审计报告（不能更改）。'],
             'system' => [
                 'label' => '系统管理',
@@ -9344,12 +9348,15 @@ ${document_summary}
             'act' => '在 API 密钥带有“执行 AI 的工作”范围的人中，只有这里选择的人可以领取此 AI 作业者的工作。',
             'read_tables' => '除工作所在行之外 AI 可以查阅的表（不能选择对 AI 隐藏的表）。',
             'write_columns' => 'AI 可以写入值的列（文本、选择、数字、日期；不能选择加密列和不提供给 AI 的列）。',
+            'review' => '选择后，只有这些人（以及管理 AI 工作者的人）可以撤销此 AI 工作者写入的内容或停止其在某行上的工作；他们还必须能够编辑该行。为空时：可以编辑该行的人。',
             'write_comment' => '设为 YES 时，AI 可以在工作所在行写一条评论。',
             'active' => '设为 NO 时，不再为此 AI 作业者创建新工作，也不能通过 MCP 领取。',
         ],
         'default_user_name' => 'AI 代理',
         'cannot_sign_in' => '这是 AI 代理使用的用户，无法登录。',
         'refused' => 'AI 无法处理此事（AI 已拒绝）。请由人来处理。',
+        'review_header' => '可以撤销或停止其工作的人',
+        'message_manage_needed' => '要选择 AI 工作者作为处理人，需要“BYO AI：管理 AI 工作者”权限。',
         'warning_wider' => 'AI 的用户可以读取可代为操作的人无法读取的表：:tables。AI 只读取 AI 的用户和执行工作的人都能读取的数据。如无必要，请缩小 AI 用户的权限。',
         'run' => [
             'header' => 'BYO AI：AI 的工作',

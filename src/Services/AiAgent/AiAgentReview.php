@@ -100,6 +100,12 @@ class AiAgentReview
         if (isset($record)) {
             $view['url'] = admin_urls('data', $record->custom_table_name, $record->id);
             $editable = $record->enableEdit() === true || AiAgentWorkflow::actorOfStep($record);
+            // when the AI worker names who may undo or stop its work, only they (BYO AI)
+            $agent = isset($run->ai_agent_id) ? \Exceedone\Exment\Model\AiAgent::query()->find($run->ai_agent_id) : null;
+            $user = \Exment::user();
+            if ($agent instanceof \Exceedone\Exment\Model\AiAgent && (!$user instanceof LoginUser || !$agent->mayReview($user))) {
+                $editable = false;
+            }
             $view['can_undo'] = $editable && $run->status === AiAgentRun::DONE && isset($run->written_at)
                 && !isset($run->undone_at) && count($values) > 0 && $record->enableEdit() === true;
             $view['can_cancel'] = $editable && in_array($run->status, [AiAgentRun::PENDING, AiAgentRun::RUNNING], true);

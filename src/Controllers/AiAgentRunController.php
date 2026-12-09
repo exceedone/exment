@@ -2,7 +2,6 @@
 
 namespace Exceedone\Exment\Controllers;
 
-use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Model\AiAgent;
 use Exceedone\Exment\Model\AiAgentRun;
 use Exceedone\Exment\Model\CustomTable;
@@ -184,7 +183,7 @@ class AiAgentRunController extends AdminControllerBase
         if (!AiAgentReview::enabled()) {
             abort(404);
         }
-        if (!Permission::canAudit()) {
+        if (!\Exceedone\Exment\Services\AiAgent\AiAgentRoles::canSeeRuns()) {
             abort(403);
         }
     }

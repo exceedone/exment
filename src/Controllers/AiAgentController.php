@@ -42,7 +42,8 @@ class AiAgentController extends AdminControllerBase
     public function callAction($method, $parameters)
     {
         $user = \Exment::user();
-        if (!isset($user) || !$user->hasPermission(Permission::SYSTEM)) {
+        // the system administrators and "BYO AI: manage the AI workers"
+        if (!isset($user) || !\Exceedone\Exment\Services\AiAgent\AiAgentRoles::canManage($user)) {
             Checker::error();
             return response('');
         }
@@ -187,8 +188,12 @@ class AiAgentController extends AdminControllerBase
         });
         $grid->tools(function ($tools) {
             $tools->append('<a href="' . e(admin_url('ai_agent_runs')) . '" class="btn btn-sm btn-default"><i class="fa fa-list"></i> ' . e(exmtrans('ai_agent.run.header')) . '</a> ');
-            $tools->append('<a href="' . e(admin_url('ai_masking')) . '" class="btn btn-sm btn-default"><i class="fa fa-eye-slash"></i> ' . e(exmtrans('ai_masking.header')) . '</a> ');
-            $tools->append('<a href="' . e(admin_url('ai_guard')) . '" class="btn btn-sm btn-default"><i class="fa fa-shield"></i> ' . e(exmtrans('ai_guard.header')) . '</a>');
+            // the settings of the whole site: the system administrators
+            $user = \Exment::user();
+            if (isset($user) && $user->hasPermission(Permission::SYSTEM)) {
+                $tools->append('<a href="' . e(admin_url('ai_masking')) . '" class="btn btn-sm btn-default"><i class="fa fa-eye-slash"></i> ' . e(exmtrans('ai_masking.header')) . '</a> ');
+                $tools->append('<a href="' . e(admin_url('ai_guard')) . '" class="btn btn-sm btn-default"><i class="fa fa-shield"></i> ' . e(exmtrans('ai_guard.header')) . '</a>');
+            }
         });
         return $grid;
     }
@@ -235,6 +240,20 @@ class AiAgentController extends AdminControllerBase
                 ->ajax($table->getOptionAjaxUrl());
         }
         $form->multipleSelect('act_role_groups', exmtrans('ai_agent.act_role_groups'))
+            ->options(RoleGroup::all()->pluck('role_group_view_name', 'id'));
+
+        // who may undo or stop its work on a row (none: who may edit the row)
+        $form->exmheader(exmtrans('ai_agent.review_header'))->hr();
+        $form->descriptionHtml(esc_html(exmtrans('ai_agent.help.review')));
+        foreach (['review_users' => SystemTableName::USER, 'review_organizations' => SystemTableName::ORGANIZATION] as $key => $tableName) {
+            $table = CustomTable::getEloquent($tableName);
+            $form->multipleSelect($key, exmtrans('ai_agent.' . str_replace('review_', 'act_', $key)))
+                ->options(function ($selected) use ($table) {
+                    return $table->getSelectOptions(['selected_value' => $selected]);
+                })
+                ->ajax($table->getOptionAjaxUrl());
+        }
+        $form->multipleSelect('review_role_groups', exmtrans('ai_agent.act_role_groups'))
             ->options(RoleGroup::all()->pluck('role_group_view_name', 'id'));
 
         $form->exmheader(exmtrans('ai_agent.data_header'))->hr();

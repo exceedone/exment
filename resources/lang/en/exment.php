@@ -4612,6 +4612,10 @@ If it was not you, change your password and tell the administrators.",
         ],
 
         'role_type_option_system' => [
+            'ai_agent_manage' => [
+                'label' => 'BYO AI: manage the AI workers',
+                'help' => 'Can make, change, stop and resume the AI workers of BYO AI, see their work and how much data was given to AI, and choose AI workers as the workers of a workflow (with the workflow settings).',
+            ],
             'audit' => ['label' => 'Audit', 'help' => 'Users can read the logs and the IT audit report (nothing can be changed).'],
             'system' => ['label' => 'System Setting', 'help' => 'Users can edit system setting.'],
             'login_user' => ['label' => 'Manage login user', 'help' => 'You can manage the users who log in to Exment.'],
@@ -9373,12 +9377,15 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'act' => 'Of the people whose API key has the scope "Do the work of AI workers", only those chosen here take the work of this AI worker.',
             'read_tables' => 'The tables the AI may look in besides the row of the work (not the tables hidden from AI).',
             'write_columns' => 'The columns the AI may write (text, choices, numbers, dates; not the encrypted columns or those not given to AI).',
+            'review' => 'When chosen, only these people (and those who manage the AI workers) may undo what this AI worker wrote or stop its work on a row; they must also be able to edit the row. When empty, whoever may edit the row.',
             'write_comment' => 'When YES, the AI may write one comment on the row of the work.',
             'active' => 'When NO, no new work is made for this AI worker and it cannot be taken through MCP.',
         ],
         'default_user_name' => 'AI agent',
         'cannot_sign_in' => 'This is the user of an AI agent. It cannot sign in.',
         'refused' => 'The AI could not handle this (it declined). A person handles it.',
+        'review_header' => 'Who may undo or stop its work',
+        'message_manage_needed' => 'To choose an AI worker as a worker, the permission "BYO AI: manage the AI workers" is needed.',
         'warning_wider' => 'The user of the AI reads tables that a person chosen to act for it does not: :tables. The AI reads only the data both the user of the AI and the person doing the work may read. If it is not needed, narrow the permissions of the user of the AI.',
         'run' => [
             'header' => 'BYO AI: AI work',

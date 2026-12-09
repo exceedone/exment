@@ -4479,6 +4479,10 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'role_group' => 'Nhóm vai trò',
         ],
         'role_type_option_system' => [
+            'ai_agent_manage' => [
+                'label' => 'BYO AI: quản lý nhân viên AI',
+                'help' => 'Có thể tạo, sửa, dừng và tiếp tục nhân viên AI của BYO AI, xem công việc AI và lượng dữ liệu đã đưa cho AI, và chọn nhân viên AI làm người xử lý của quy trình (cần thêm quyền cài đặt quy trình).',
+            ],
             'audit' => ['label' => 'Kiểm toán', 'help' => 'Người dùng có thể xem log và báo cáo kiểm toán IT (không thể thay đổi).'],
             'system' => [
                 'label' => 'Quản trị hệ thống',
@@ -9344,12 +9348,15 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'act' => 'Trong số những người có khóa API với phạm vi "Làm công việc của nhân viên AI", chỉ những người chọn ở đây mới nhận được công việc của nhân viên AI này.',
             'read_tables' => 'Các bảng AI được tra cứu ngoài dòng của công việc (không chọn được bảng ẩn với AI).',
             'write_columns' => 'Các cột AI được ghi giá trị (văn bản, lựa chọn, số, ngày; không chọn được cột mã hóa và cột không đưa cho AI).',
+            'review' => 'Khi chọn, chỉ những người này (và người quản lý nhân viên AI) mới được hoàn tác những gì nhân viên AI này đã ghi hoặc dừng công việc của nó trên một dòng; họ cũng phải được sửa dòng đó. Để trống: người được sửa dòng.',
             'write_comment' => 'Khi chọn YES, AI được viết một bình luận vào dòng của công việc.',
             'active' => 'Khi chọn NO, không tạo công việc mới cho nhân viên AI này và không nhận được qua MCP.',
         ],
         'default_user_name' => 'Tác tử AI',
         'cannot_sign_in' => 'Đây là người dùng của một tác tử AI. Không thể đăng nhập.',
         'refused' => 'AI không thể xử lý việc này (AI đã từ chối). Vui lòng để người xử lý.',
+        'review_header' => 'Người có thể hoàn tác hoặc dừng công việc',
+        'message_manage_needed' => 'Để chọn nhân viên AI làm người xử lý, cần quyền "BYO AI: quản lý nhân viên AI".',
         'warning_wider' => 'Người dùng của AI đọc được cả các bảng mà người được chọn để làm thay không đọc được: :tables. AI chỉ đọc dữ liệu mà cả người dùng của AI và người làm việc đều đọc được. Nếu không cần, hãy thu hẹp quyền của người dùng AI.',
         'run' => [
             'header' => 'BYO AI: công việc AI',

@@ -4479,6 +4479,10 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'role_group' => 'Rollengruppe',
         ],
         'role_type_option_system' => [
+            'ai_agent_manage' => [
+                'label' => 'BYO AI: KI-Mitarbeiter verwalten',
+                'help' => 'Kann die KI-Mitarbeiter von BYO AI anlegen, ändern, stoppen und fortsetzen, ihre Arbeit und die an KI gegebene Datenmenge sehen und KI-Mitarbeiter als Bearbeiter eines Workflows wählen (mit der Workflow-Einstellung).',
+            ],
             'audit' => ['label' => 'Prüfung', 'help' => 'Benutzer können die Protokolle und den IT-Prüfbericht lesen (nichts ändern).'],
             'system' => [
                 'label' => 'Systemverwaltung',
@@ -9344,12 +9348,15 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'act' => 'Von den Personen, deren API-Schlüssel den Bereich "Arbeit von KI-Mitarbeitern erledigen" hat, übernehmen nur die hier gewählten die Arbeit.',
             'read_tables' => 'Tabellen, in denen die KI außer der Zeile der Arbeit suchen darf (nicht die für KI verborgenen).',
             'write_columns' => 'Spalten, die die KI schreiben darf (Text, Auswahl, Zahlen, Daten; nicht verschlüsselte oder nicht an KI übergebene Spalten).',
+            'review' => 'Wenn gewählt, dürfen nur diese Personen (und wer die KI-Mitarbeiter verwaltet) rückgängig machen, was dieser KI-Mitarbeiter geschrieben hat, oder seine Arbeit an einer Zeile stoppen; sie müssen die Zeile auch bearbeiten dürfen. Leer: wer die Zeile bearbeiten darf.',
             'write_comment' => 'Bei JA darf die KI einen Kommentar zur Zeile der Arbeit schreiben.',
             'active' => 'Bei NEIN entsteht keine neue Arbeit für diesen KI-Mitarbeiter, und über MCP kann keine übernommen werden.',
         ],
         'default_user_name' => 'KI-Agent',
         'cannot_sign_in' => 'Dies ist der Benutzer eines KI-Agenten. Er kann sich nicht anmelden.',
         'refused' => 'Die KI konnte dies nicht bearbeiten (sie hat abgelehnt). Eine Person übernimmt.',
+        'review_header' => 'Wer seine Arbeit rückgängig machen oder stoppen darf',
+        'message_manage_needed' => 'Um einen KI-Mitarbeiter als Bearbeiter zu wählen, ist die Berechtigung "BYO AI: KI-Mitarbeiter verwalten" nötig.',
         'warning_wider' => 'Der Benutzer der KI liest Tabellen, die eine Person, die für sie handeln darf, nicht liest: :tables. Die KI liest nur Daten, die sowohl der Benutzer der KI als auch die bearbeitende Person lesen dürfen. Wenn nicht nötig, schränken Sie die Rechte des KI-Benutzers ein.',
         'run' => [
             'header' => 'BYO AI: KI-Arbeiten',

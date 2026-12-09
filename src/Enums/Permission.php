@@ -27,6 +27,8 @@ class Permission extends EnumBase
     public const LOGIN_USER = 'login_user';
     // the logs and the IT audit report, to read (ISS02839, ISS02840)
     public const AUDIT = 'audit';
+    // BYO AI: make, change and stop the AI workers, see their works, choose them in the workflows
+    public const AI_AGENT_MANAGE = 'ai_agent_manage';
     public const FILTER_MULTIUSER_ALL = 'filter_multiuser_all';
     public const ROLE_GROUP_ALL = 'role_group_all';
     public const ROLE_GROUP_PERMISSION = 'role_group_permission';
@@ -61,6 +63,7 @@ class Permission extends EnumBase
         self::CUSTOM_VALUE_EDIT_ALL,
         self::LOGIN_USER,
         self::AUDIT,
+        self::AI_AGENT_MANAGE,
         self::WORKFLOW,
         self::API_ALL,
         self::API,

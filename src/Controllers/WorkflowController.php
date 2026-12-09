@@ -1112,6 +1112,13 @@ class WorkflowController extends AdminControllerBase
                 }
             }
 
+            // an AI worker (BYO AI) is chosen as a worker only by who manages the AI workers; those
+            // chosen before stay
+            if (count(\Exceedone\Exment\Services\AiAgent\AiAgentRoles::newAgentUsers((array)$workflow_action)) > 0
+                && !\Exceedone\Exment\Services\AiAgent\AiAgentRoles::canManage()) {
+                $errors->add("$errorKey.work_targets", exmtrans('ai_agent.message_manage_needed'));
+            }
+
             // validate workflow targets
             $work_targets = jsonToArray(array_get($workflow_action, 'work_targets'));
             $work_target_type = array_get($work_targets, 'work_target_type');
