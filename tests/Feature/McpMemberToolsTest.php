@@ -6,6 +6,7 @@ use Exceedone\Exment\Controllers\McpController;
 use Exceedone\Exment\Enums\ApiScope;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Ai\AiMasking;
 use Exceedone\Exment\Services\MemberDirectory;
 use Exceedone\Exment\Services\Mcp\McpTools;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -119,19 +120,20 @@ class McpMemberToolsTest extends ApiTestBase
         $group = intval(TestDefine::TESTDATA_ROLEGROUP_GENERAL);
 
         $users = $this->data($this->tool($token, 'list_organization_users', ['organization_id' => $org, 'limit' => 50]));
-        $expected = MemberDirectory::organizationUsers($org);
+        // as the AI is given them: the email addresses and the like masked (BYO AI)
+        $expected = AiMasking::maskValue(MemberDirectory::organizationUsers($org));
         $this->assertSame($expected['organization'], $users['organization']);
         $this->assertSame($expected['users'], $users['users']);
         $this->assertSame(count($expected['users']), $users['total']);
 
         $orgs = $this->data($this->tool($token, 'list_user_organizations', ['user_id' => $user2]));
-        $this->assertSame(MemberDirectory::userOrganizations($user2)['organizations'], $orgs['organizations']);
+        $this->assertSame(AiMasking::maskValue(MemberDirectory::userOrganizations($user2))['organizations'], $orgs['organizations']);
 
         $groups = $this->data($this->tool($token, 'list_role_groups', ['limit' => 50]));
-        $this->assertSame(MemberDirectory::roleGroups(), $groups['role_groups']);
+        $this->assertSame(AiMasking::maskValue(MemberDirectory::roleGroups()), $groups['role_groups']);
 
         $one = $this->data($this->tool($token, 'get_role_group', ['role_group_id' => $group, 'limit' => 50]));
-        $expected = MemberDirectory::roleGroup($group);
+        $expected = AiMasking::maskValue(MemberDirectory::roleGroup($group));
         $this->assertSame($expected['permissions'], $one['permissions']);
         $this->assertSame($expected['user'], $one['user']['user']);
         $this->assertSame($expected['organization'], $one['organization']['organization']);

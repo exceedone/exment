@@ -9254,6 +9254,31 @@ ${document_summary}
             ],
         ],
     ],
+    // the masking of the texts given to an AI (BYO AI, ISS03067)
+    'ai_masking' => [
+        'header' => 'BYO AI: 마스킹',
+        'description' => 'AI에 전달하는 텍스트(MCP의 응답, AI 에이전트에 전달하는 데이터)에서 아래 형식에 맞는 부분을 "＊＊＊"로 바꾼 뒤 전달합니다. 형식별로 마스킹한 개수만 기록합니다(내용은 남기지 않습니다).',
+        'open' => '마스킹 설정',
+        'enabled' => '마스킹 사용',
+        'defaults' => '기본 형식',
+        'patterns' => '추가 형식',
+        'patterns_placeholder' => '사원번호: EMP-[0-9]{6}',
+        'error_line' => ':line 행: "이름: 정규 표현식" 형식으로 쓰세요(이름은 40자까지).',
+        'error_regex' => ':line 행: 정규 표현식이 올바르지 않습니다.',
+        'error_count' => '추가 형식은 :max개까지입니다.',
+        'help' => [
+            'enabled' => '기본값은 "사용"입니다. 사용하지 않으면 전화번호, 이메일 주소 등이 그대로 AI에 전달됩니다.',
+            'defaults' => '체크를 해제한 형식은 마스킹하지 않습니다. 숫자 형식은 검사 숫자와 자릿수로 확인하여 날짜나 ID 등을 잘못 마스킹하지 않도록 합니다.',
+            'patterns' => '한 행에 하나, "이름: 정규 표현식" 형식으로 씁니다(/ 같은 구분 기호는 붙이지 않습니다). 일치한 부분 전체를 마스킹합니다. :max개까지.',
+        ],
+        'patterns_default' => [
+            'my_number' => '일본의 개인 번호(12자리, 검사 숫자 확인)',
+            'credit_card' => '카드 번호(13~19자리, Luhn 확인)',
+            'phone' => '전화번호(일본 번호, +81 포함)',
+            'email' => '이메일 주소',
+            'bank_account' => '계좌 번호("口座", "普通", "当座" 근처의 7자리)',
+        ],
+    ],
     // the AI agents (ISS03067)
     'ai_agent' => [
         'default_user_name' => 'AI 에이전트',

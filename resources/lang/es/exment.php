@@ -9254,6 +9254,31 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             ],
         ],
     ],
+    // the masking of the texts given to an AI (BYO AI, ISS03067)
+    'ai_masking' => [
+        'header' => 'BYO AI: enmascaramiento',
+        'description' => 'En el texto que se entrega a una IA (las respuestas de MCP, los datos de los agentes de IA), lo que tiene una de las formas de abajo se reemplaza por "＊＊＊" antes de entregarlo. Solo se guarda cuántos de cada forma se enmascararon (nunca el texto).',
+        'open' => 'Enmascaramiento',
+        'enabled' => 'Enmascarar los textos',
+        'defaults' => 'Formas predeterminadas',
+        'patterns' => 'Más formas',
+        'patterns_placeholder' => 'número de empleado: EMP-[0-9]{6}',
+        'error_line' => 'Línea :line: escriba "nombre: expresión regular" (un nombre de 40 caracteres como máximo).',
+        'error_regex' => 'Línea :line: la expresión regular no es válida.',
+        'error_count' => 'Como máximo :max formas más.',
+        'help' => [
+            'enabled' => 'Activado de forma predeterminada. Si se desactiva, los números de teléfono, las direcciones de correo y lo demás se entregan a la IA tal como están.',
+            'defaults' => 'Una forma sin marcar no se enmascara. Las formas de números se comprueban con su dígito de control y su longitud, para no enmascarar fechas, IDs y similares por error.',
+            'patterns' => 'Una por línea: "nombre: expresión regular" (sin delimitadores como /). Se enmascara toda la coincidencia. Como máximo :max.',
+        ],
+        'patterns_default' => [
+            'my_number' => 'Número personal de Japón (12 dígitos, con dígito de control)',
+            'credit_card' => 'Número de tarjeta (13 a 19 dígitos, control de Luhn)',
+            'phone' => 'Número de teléfono (de Japón, también +81)',
+            'email' => 'Dirección de correo',
+            'bank_account' => 'Cuenta bancaria (7 dígitos cerca de "口座", "普通", "当座")',
+        ],
+    ],
     // the AI agents (ISS03067)
     'ai_agent' => [
         'default_user_name' => 'Agente de IA',

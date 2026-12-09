@@ -26,7 +26,7 @@ class McpLogs
     public const MAX_ARGS = 1000;
 
     /** The columns in the archive (LogCatalog). */
-    public const COLUMNS = ['id', 'created_at', 'base_user_id', 'method', 'tool', 'status', 'reason', 'rpc_code', 'duration_ms', 'result_bytes', 'args', 'ip'];
+    public const COLUMNS = ['id', 'created_at', 'base_user_id', 'method', 'tool', 'status', 'reason', 'rpc_code', 'duration_ms', 'result_bytes', 'args', 'ip', 'masked'];
 
     /** A refusal for too many calls is kept once a minute a user (not one row each refused call). */
     public const REFUSED_ONCE_SECONDS = 60;
@@ -88,6 +88,8 @@ class McpLogs
                 'result_bytes' => $answerBytes,
                 'args' => $args,
                 'ip' => LogPrivacy::ip($ip),
+                // what the answer masked, by pattern (BYO AI; never the text)
+                'masked' => \Exceedone\Exment\Services\Ai\AiMasking::countsText(\Exceedone\Exment\Services\Ai\AiMasking::takeCounts()),
                 'created_at' => now(),
             ]);
         } catch (\Throwable $e) {

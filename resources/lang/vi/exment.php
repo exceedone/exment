@@ -9254,6 +9254,31 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             ],
         ],
     ],
+    // the masking of the texts given to an AI (BYO AI, ISS03067)
+    'ai_masking' => [
+        'header' => 'BYO AI: che giấu',
+        'description' => 'Trong văn bản đưa cho AI (câu trả lời của MCP, dữ liệu đưa cho tác tử AI), phần khớp với một trong các dạng dưới đây được thay bằng "＊＊＊" trước khi đưa. Chỉ ghi lại số lượng đã che theo từng dạng (không bao giờ ghi nội dung).',
+        'open' => 'Che giấu',
+        'enabled' => 'Che giấu văn bản',
+        'defaults' => 'Dạng mặc định',
+        'patterns' => 'Thêm dạng',
+        'patterns_placeholder' => 'mã nhân viên: EMP-[0-9]{6}',
+        'error_line' => 'Dòng :line: hãy viết "tên: biểu thức chính quy" (tên tối đa 40 ký tự).',
+        'error_regex' => 'Dòng :line: biểu thức chính quy không hợp lệ.',
+        'error_count' => 'Tối đa :max dạng thêm.',
+        'help' => [
+            'enabled' => 'Mặc định là bật. Khi tắt, số điện thoại, địa chỉ email, v.v. được đưa cho AI nguyên dạng.',
+            'defaults' => 'Dạng không được chọn sẽ không bị che. Các dạng số được kiểm tra bằng chữ số kiểm tra và độ dài để không che nhầm ngày tháng, ID, v.v.',
+            'patterns' => 'Mỗi dòng một dạng: "tên: biểu thức chính quy" (không có ký tự phân cách như /). Toàn bộ phần khớp sẽ bị che. Tối đa :max.',
+        ],
+        'patterns_default' => [
+            'my_number' => 'Mã số cá nhân của Nhật (12 chữ số, kiểm tra chữ số kiểm tra)',
+            'credit_card' => 'Số thẻ (13 đến 19 chữ số, kiểm tra Luhn)',
+            'phone' => 'Số điện thoại (của Nhật, cả +81)',
+            'email' => 'Địa chỉ email',
+            'bank_account' => 'Số tài khoản (7 chữ số gần "口座", "普通", "当座")',
+        ],
+    ],
     // the AI agents (ISS03067)
     'ai_agent' => [
         'default_user_name' => 'Tác tử AI',

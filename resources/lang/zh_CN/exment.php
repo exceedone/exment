@@ -9254,6 +9254,31 @@ ${document_summary}
             ],
         ],
     ],
+    // the masking of the texts given to an AI (BYO AI, ISS03067)
+    'ai_masking' => [
+        'header' => 'BYO AI：遮盖',
+        'description' => '在提供给 AI 的文本（MCP 的回答、提供给 AI 代理的数据）中，符合以下格式的部分先替换为“＊＊＊”再提供。只记录每种格式遮盖的数量（不记录内容）。',
+        'open' => '遮盖设置',
+        'enabled' => '使用遮盖',
+        'defaults' => '默认格式',
+        'patterns' => '追加格式',
+        'patterns_placeholder' => '员工编号: EMP-[0-9]{6}',
+        'error_line' => '第 :line 行：请按“名称: 正则表达式”的格式填写（名称最多 40 个字符）。',
+        'error_regex' => '第 :line 行：正则表达式无效。',
+        'error_count' => '追加格式最多 :max 个。',
+        'help' => [
+            'enabled' => '默认为“使用”。不使用时，电话号码、邮箱地址等会原样提供给 AI。',
+            'defaults' => '未勾选的格式不遮盖。数字格式会用校验位和位数确认，避免误遮盖日期、ID 等。',
+            'patterns' => '每行一个，格式为“名称: 正则表达式”（不加 / 等分隔符）。遮盖整个匹配部分。最多 :max 个。',
+        ],
+        'patterns_default' => [
+            'my_number' => '日本个人编号（12 位，确认校验位）',
+            'credit_card' => '卡号（13〜19 位，Luhn 校验）',
+            'phone' => '电话号码（日本号码，含 +81）',
+            'email' => '邮箱地址',
+            'bank_account' => '账户号码（“口座”“普通”“当座”附近的 7 位数字）',
+        ],
+    ],
     // the AI agents (ISS03067)
     'ai_agent' => [
         'default_user_name' => 'AI 代理',

@@ -9283,6 +9283,31 @@ This link can be used until ${document_expires}. If you do not know why you rece
             ],
         ],
     ],
+    // the masking of the texts given to an AI (BYO AI, ISS03067)
+    'ai_masking' => [
+        'header' => 'BYO AI: masking',
+        'description' => 'In the text given to an AI (the answers of MCP, the data given to the AI agents), what has one of the forms below is replaced with "＊＊＊" before it is given. Only how many of each form were masked is kept (never the text).',
+        'open' => 'Masking',
+        'enabled' => 'Mask the texts',
+        'defaults' => 'Default forms',
+        'patterns' => 'More forms',
+        'patterns_placeholder' => 'employee number: EMP-[0-9]{6}',
+        'error_line' => 'Line :line: write "name: regular expression" (a name of at most 40 characters).',
+        'error_regex' => 'Line :line: the regular expression is not valid.',
+        'error_count' => 'At most :max more forms.',
+        'help' => [
+            'enabled' => 'On by default. When off, phone numbers, email addresses and the rest are given to an AI as they are.',
+            'defaults' => 'A form not checked is not masked. The forms of numbers are checked with their check digits and lengths, so that dates, ids and the like are not masked by mistake.',
+            'patterns' => 'One a line: "name: regular expression" (without delimiters such as /). The whole match is masked. At most :max.',
+        ],
+        'patterns_default' => [
+            'my_number' => 'Personal number of Japan (12 digits, with its check digit)',
+            'credit_card' => 'Card number (13 to 19 digits, Luhn check)',
+            'phone' => 'Phone number (of Japan, also +81)',
+            'email' => 'Email address',
+            'bank_account' => 'Bank account (7 digits near "口座", "普通", "当座")',
+        ],
+    ],
     // the AI agents (ISS03067)
     'ai_agent' => [
         'default_user_name' => 'AI agent',

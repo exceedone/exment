@@ -19,6 +19,8 @@ use Exceedone\Exment\Services\Features;
  * - a table with the option "Hidden from AI" (ai_hidden) is as a table that is not there
  * - the encrypted columns (ISS00148) are treated as before: masked in the answers of MCP, left
  *   out of what an AI agent is given
+ * - the texts are masked (AiMasking: personal numbers, card numbers, phone numbers, email
+ *   addresses, bank accounts and the patterns of the administrators), on by default
  */
 class AiDataFilter
 {
@@ -27,6 +29,13 @@ class AiDataFilter
 
     /** The option of a table: an AI does not see it. */
     public const TABLE_OPTION = 'ai_hidden';
+
+    /** The column types whose values are not texts people write (numbers, dates, ids): not masked. */
+    public const NOT_MASKED_TYPES = [
+        ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY, ColumnType::DATE, ColumnType::TIME,
+        ColumnType::DATETIME, ColumnType::SELECT_TABLE, ColumnType::USER, ColumnType::ORGANIZATION,
+        ColumnType::YESNO, ColumnType::BOOLEAN, ColumnType::AUTO_NUMBER, ColumnType::FILE, ColumnType::IMAGE,
+    ];
 
     /**
      * Whether the settings are shown on the pages of the columns and tables: when a feature that
@@ -96,7 +105,8 @@ class AiDataFilter
 
     /**
      * The values of a row as an AI is given them: the columns "Not given to AI" left out; the
-     * encrypted columns masked (MCP, as before) or left out ($dropEncrypted: the AI agents).
+     * encrypted columns masked (MCP, as before) or left out ($dropEncrypted: the AI agents); the
+     * texts masked (AiMasking; not the numbers, dates and ids).
      *
      * @param mixed $values the json of the row
      * @return array<string, mixed>
@@ -105,12 +115,36 @@ class AiDataFilter
     {
         $values = is_array($values) ? $values : [];
         if (!isset($table)) {
-            return $values;
+            return (array)AiMasking::maskValue($values);
         }
         foreach (static::excludedNames($table, $dropEncrypted) as $name) {
             unset($values[$name]);
         }
-        return (array)EncryptedColumns::maskValues($values, $table);
+        $values = (array)EncryptedColumns::maskValues($values, $table);
+        $types = [];
+        foreach ($table->custom_columns_cache as $column) {
+            $types[strval($column->column_name)] = $column;
+        }
+        foreach ($values as $name => $value) {
+            $column = $types[strval($name)] ?? null;
+            // the masked values of the encrypted columns stay as they are
+            if (isset($column) && (in_array($column->column_type, static::NOT_MASKED_TYPES, true) || EncryptedColumns::isEncrypted($column))) {
+                continue;
+            }
+            $values[$name] = AiMasking::maskValue($value);
+        }
+        return $values;
+    }
+
+    /**
+     * A value given to an AI with its texts masked (AiMasking).
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public static function text($value)
+    {
+        return AiMasking::maskValue($value);
     }
 
     /**
@@ -119,6 +153,14 @@ class AiDataFilter
      * label has such a column). The label of the site when none of them is left out.
      */
     public static function label(CustomValue $value): string
+    {
+        return AiMasking::mask(static::plainLabel($value));
+    }
+
+    /**
+     * The label before the masking.
+     */
+    protected static function plainLabel(CustomValue $value): string
     {
         $table = $value->custom_table;
         if (!isset($table)) {
