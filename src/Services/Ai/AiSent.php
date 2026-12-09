@@ -37,6 +37,10 @@ class AiSent
     /** The counts. */
     public const COUNTS = ['calls', 'rows_sent', 'values_sent', 'bytes_sent', 'input_tokens', 'output_tokens', 'masked', 'flagged'];
 
+    /** The sums of COUNTS, as SQL. */
+    public const SUMS_SQL = 'SUM(calls) as calls, SUM(rows_sent) as rows_sent, SUM(values_sent) as values_sent, SUM(bytes_sent) as bytes_sent, '
+        . 'SUM(input_tokens) as input_tokens, SUM(output_tokens) as output_tokens, SUM(masked) as masked, SUM(flagged) as flagged';
+
     /** @var array<string, array{rows: int, values: int}> the rows given in this call, by table */
     protected static array $rows = [];
 
@@ -223,14 +227,6 @@ class AiSent
     }
 
     /**
-     * The sums of the counts, as SQL (the names are the constants of COUNTS).
-     */
-    public static function sumsSql(): string
-    {
-        return implode(', ', array_map(fn (string $name) => 'SUM(' . $name . ') as ' . $name, static::COUNTS));
-    }
-
-    /**
      * The counts of a day: of the site, of an AI worker, or of a person.
      *
      * @return array<string, int>
@@ -248,7 +244,7 @@ class AiSent
         if (isset($userId)) {
             $query->where('user_id', $userId);
         }
-        $row = $query->selectRaw(static::sumsSql())->first();
+        $row = $query->selectRaw(static::SUMS_SQL)->first();
         foreach (static::COUNTS as $name) {
             $out[$name] = intval($row->{$name} ?? 0);
         }
