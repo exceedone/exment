@@ -1,0 +1,277 @@
+<?php
+
+namespace Exceedone\Exment\Services\Ai;
+
+use Carbon\Carbon;
+use Exceedone\Exment\Model\AiAgent;
+use Exceedone\Exment\Model\AiAgentRun;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\NotifyNavbar;
+use Exceedone\Exment\Model\System;
+
+/**
+ * The guard of BYO AI (ISS03067, stage 2): what the administrators decide for the whole site about
+ * the data given to an AI. Kept in one system setting (ai_guard, json).
+ *
+ * The stop: a system administrator stops all of BYO AI at once (stopAll()), or one AI worker
+ * (stop()). While stopped, no new work is made, the works waiting or running are given back to a
+ * person (reason "stopped"), and the tools of MCP answer that the AI is stopped: all of them for
+ * the site, the tools of the work of the AI worker for one. What people do (undo, stop a work) is
+ * not stopped. Stopping is not turning the feature off: the pages stay, with who stopped, when and
+ * why, until someone resumes. Each stop and resume is in the operation log (the request to the page).
+ */
+class AiGuard
+{
+    /** The system setting. */
+    public const SETTING = 'ai_guard';
+
+    /** The reason of the works given back by a stop. */
+    public const STOPPED = 'stopped';
+
+    /** The longest reason of a stop. */
+    public const REASON_LENGTH = 200;
+
+    /** The answer of MCP while the site is stopped (English, as the other answers of MCP). */
+    public const SITE_STOPPED_MESSAGE = 'An administrator stopped the use of AI on this site. Nothing is given to an AI until it is resumed.';
+
+    /** The answer of MCP for the work of an AI worker that is stopped. */
+    public const AGENT_STOPPED_MESSAGE = 'An administrator stopped this AI worker. Its work cannot be done until it is resumed.';
+
+    /**
+     * The settings (read once a request; a job of the queue reads them again).
+     *
+     * @return array{stopped: array{at: string, by: int, reason: string}|null}
+     */
+    public static function settings(): array
+    {
+        return System::requestSession('ai_guard_settings', fn () => static::read());
+    }
+
+    public static function reset(): void
+    {
+        System::clearRequestSession('ai_guard_settings');
+    }
+
+    /**
+     * @return array{stopped: array{at: string, by: int, reason: string}|null}
+     */
+    protected static function read(): array
+    {
+        $saved = static::saved();
+        $stopped = $saved['stopped'] ?? null;
+        return [
+            'stopped' => is_array($stopped) && isset($stopped['at'])
+                ? ['at' => strval($stopped['at']), 'by' => intval($stopped['by'] ?? 0), 'reason' => strval($stopped['reason'] ?? '')]
+                : null,
+        ];
+    }
+
+    /**
+     * The saved setting as an array (a json setting is read as objects).
+     *
+     * @return array<string, mixed>
+     */
+    protected static function saved(): array
+    {
+        try {
+            $saved = System::ai_guard();
+        } catch (\Throwable $e) {
+            return [];
+        }
+        $saved = is_object($saved) ? json_decode(strval(json_encode($saved)), true) : $saved;
+        return is_array($saved) ? $saved : [];
+    }
+
+    /**
+     * Save a part of the setting (the others are kept).
+     *
+     * @param mixed $value
+     */
+    protected static function put(string $key, $value): void
+    {
+        $saved = static::saved();
+        $saved[$key] = $value;
+        System::ai_guard($saved);
+        System::clearCache();
+        static::reset();
+    }
+
+    // ---------------------------------------------------------------- the stop
+
+    /**
+     * Who stopped the site, when and why (null: not stopped).
+     *
+     * @return array{at: string, by: int, reason: string}|null
+     */
+    public static function siteStopped(): ?array
+    {
+        return static::settings()['stopped'];
+    }
+
+    /**
+     * Whether the work of an AI worker is stopped: the site, or the AI worker (by its id).
+     */
+    public static function stoppedFor(?int $agentId): bool
+    {
+        if (static::siteStopped() !== null) {
+            return true;
+        }
+        if (!isset($agentId) || $agentId <= 0 || !AiAgent::tableExists()) {
+            return false;
+        }
+        /** @var AiAgent|null $agent */
+        $agent = AiAgent::query()->find($agentId);
+        return isset($agent) && $agent->isStopped();
+    }
+
+    /**
+     * Stop all of BYO AI: no new work, the works waiting or running given back to a person.
+     *
+     * @return int the works given back
+     */
+    public static function stopAll(LoginUser $by, ?string $reason = null): int
+    {
+        static::put('stopped', [
+            'at' => Carbon::now()->format('Y-m-d H:i:s'),
+            'by' => intval($by->base_user_id),
+            'reason' => static::reasonOf($reason),
+        ]);
+        $count = static::giveBack(null);
+        static::tell($by, strval(exmtrans('ai_guard.stop.notify_site_subject')), strval(exmtrans('ai_guard.stop.notify_site_body', [
+            'user' => static::userName(intval($by->base_user_id)),
+            'reason' => static::reasonOf($reason),
+            'count' => $count,
+        ])));
+        return $count;
+    }
+
+    /**
+     * Resume BYO AI on the site (the works given back stay with the people).
+     */
+    public static function resumeAll(LoginUser $by): void
+    {
+        static::put('stopped', null);
+    }
+
+    /**
+     * Stop one AI worker.
+     *
+     * @return int the works given back
+     */
+    public static function stop(AiAgent $agent, LoginUser $by, ?string $reason = null): int
+    {
+        $agent->stopped_at = Carbon::now();
+        $agent->stopped_by = intval($by->base_user_id);
+        $agent->stop_reason = static::reasonOf($reason);
+        $agent->save();
+        $count = static::giveBack(intval($agent->id));
+        static::tell($by, strval(exmtrans('ai_guard.stop.notify_agent_subject', ['name' => $agent->name])), strval(exmtrans('ai_guard.stop.notify_agent_body', [
+            'name' => $agent->name,
+            'user' => static::userName(intval($by->base_user_id)),
+            'reason' => static::reasonOf($reason),
+            'count' => $count,
+        ])));
+        return $count;
+    }
+
+    /**
+     * Resume one AI worker.
+     */
+    public static function resume(AiAgent $agent, LoginUser $by): void
+    {
+        $agent->stopped_at = null;
+        $agent->stopped_by = null;
+        $agent->stop_reason = null;
+        $agent->save();
+    }
+
+    /**
+     * Give the works waiting or running back to a person: of an AI worker, or all (null).
+     *
+     * @return int how many
+     */
+    public static function giveBack(?int $agentId): int
+    {
+        if (!AiAgentRun::tableExists()) {
+            return 0;
+        }
+        $query = AiAgentRun::query()->whereIn('status', [AiAgentRun::PENDING, AiAgentRun::RUNNING]);
+        if (isset($agentId)) {
+            $query->where('ai_agent_id', $agentId);
+        }
+        $now = Carbon::now();
+        return $query->update([
+            'status' => AiAgentRun::FAILED,
+            'reason' => static::STOPPED,
+            'error' => 'Stopped by an administrator.',
+            'finished_at' => $now,
+            'updated_at' => $now,
+        ]);
+    }
+
+    /**
+     * The words of a stop for the pages: who, when, why.
+     *
+     * @param array{at: string, by: int, reason: string}|null $stopped
+     */
+    public static function describe(?array $stopped): ?string
+    {
+        if (!isset($stopped)) {
+            return null;
+        }
+        $text = strval(exmtrans('ai_guard.stop.stopped_by', ['user' => static::userName($stopped['by']), 'at' => $stopped['at']]));
+        if ($stopped['reason'] !== '') {
+            $text .= ' ' . strval(exmtrans('ai_guard.stop.reason_is', ['reason' => $stopped['reason']]));
+        }
+        return $text;
+    }
+
+    public static function reasonOf(?string $reason): string
+    {
+        $reason = trim(strval(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', strval($reason))));
+        return mb_substr($reason, 0, static::REASON_LENGTH);
+    }
+
+    public static function userName(?int $userId): string
+    {
+        if (!isset($userId) || $userId <= 0) {
+            return '-';
+        }
+        try {
+            $name = getUserName(strval($userId));
+        } catch (\Throwable $e) {
+            $name = null;
+        }
+        return is_string($name) && $name !== '' ? strip_tags($name) : ('#' . $userId);
+    }
+
+    /**
+     * Tell the other system administrators with the bell (not who stopped it).
+     */
+    protected static function tell(LoginUser $by, string $subject, string $body): void
+    {
+        try {
+            $admins = array_unique(array_map('intval', (array)System::system_admin_users()));
+        } catch (\Throwable $e) {
+            return;
+        }
+        foreach ($admins as $userId) {
+            if ($userId <= 0 || $userId === intval($by->base_user_id)) {
+                continue;
+            }
+            try {
+                $navbar = new NotifyNavbar();
+                $navbar->fill([
+                    'notify_id' => 0,
+                    'target_user_id' => $userId,
+                    'notify_subject' => mb_substr($subject, 0, 200),
+                    'notify_body' => mb_substr($body, 0, 2000),
+                    'trigger_user_id' => intval($by->base_user_id),
+                ]);
+                $navbar->save();
+            } catch (\Throwable $e) {
+                \Log::warning('[AiGuard] the bell to user ' . $userId . ': ' . get_class($e));
+            }
+        }
+    }
+}

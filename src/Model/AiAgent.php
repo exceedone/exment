@@ -30,6 +30,9 @@ use Illuminate\Support\Facades\Schema;
  * @property array<int, mixed>|null $write_columns
  * @property bool $write_comment
  * @property bool $active
+ * @property \Carbon\Carbon|null $stopped_at
+ * @property int|null $stopped_by
+ * @property string|null $stop_reason
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
  */
@@ -48,6 +51,8 @@ class AiAgent extends Model
         'write_columns' => 'json',
         'write_comment' => 'boolean',
         'active' => 'boolean',
+        'stopped_at' => 'datetime',
+        'stopped_by' => 'integer',
     ];
 
     /** The longest instruction. */
@@ -116,6 +121,28 @@ class AiAgent extends Model
         /** @var self|null $agent */
         $agent = $query->orderBy('id')->first();
         return $agent;
+    }
+
+    /**
+     * Whether an administrator stopped it (Services\Ai\AiGuard): no new work, its work through MCP
+     * answers that it is stopped.
+     */
+    public function isStopped(): bool
+    {
+        return isset($this->stopped_at);
+    }
+
+    /**
+     * Who stopped it, when and why, as AiGuard::describe() takes it (null: not stopped).
+     *
+     * @return array{at: string, by: int, reason: string}|null
+     */
+    public function stopInfo(): ?array
+    {
+        if (!isset($this->stopped_at)) {
+            return null;
+        }
+        return ['at' => $this->stopped_at->format('Y-m-d H:i:s'), 'by' => intval($this->stopped_by), 'reason' => strval($this->stop_reason)];
     }
 
     /**

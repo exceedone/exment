@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
+use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiMasking;
 use Exceedone\Exment\Services\AiAgent\AiAgentPlans;
 use Exceedone\Exment\Services\AiAgent\AiAgentRunner;
@@ -135,6 +136,10 @@ class AiTaskTools
         if (!$this->user->tokenCan(ApiScope::AI_WORK)) {
             throw new ToolError('The token or key does not have the scope "' . ApiScope::AI_WORK . '".');
         }
+        // stopped by an administrator (BYO AI)
+        if (AiGuard::siteStopped() !== null) {
+            throw new ToolError(AiGuard::SITE_STOPPED_MESSAGE);
+        }
     }
 
     /**
@@ -144,6 +149,10 @@ class AiTaskTools
     {
         $agents = [];
         foreach (AiAgent::actedBy($this->user) as $agent) {
+            // the work of an AI worker an administrator stopped is not listed
+            if ($agent->isStopped()) {
+                continue;
+            }
             $agents[intval($agent->agent_user_id)] = $agent;
         }
         if (count($agents) === 0) {
@@ -312,6 +321,9 @@ class AiTaskTools
         if (!isset($run) || $run->mode !== AiAgentRun::MODE_MCP || !$agent instanceof AiAgent || intval($agent->agent_user_id) !== intval($run->agent_user_id) || !$agent->mayAct($this->user)) {
             throw new ToolError('No such work, or no permission for it.');
         }
+        if ($agent->isStopped()) {
+            throw new ToolError(AiGuard::AGENT_STOPPED_MESSAGE);
+        }
         if ($run->status !== AiAgentRun::PENDING) {
             throw new ToolError('The work is finished.');
         }
@@ -386,6 +398,9 @@ class AiTaskTools
         $agent = AiAgent::query()->find($run->ai_agent_id);
         if (!$agent instanceof AiAgent || !$agent->mayAct($this->user)) {
             throw new ToolError('No such work, or no permission for it.');
+        }
+        if ($agent->isStopped()) {
+            throw new ToolError(AiGuard::AGENT_STOPPED_MESSAGE);
         }
         return $agent;
     }
