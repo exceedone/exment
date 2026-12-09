@@ -13,7 +13,7 @@
         @if (isset($run['acted_by'])) · {{ exmtrans('ai_agent.run.acted_by') }}: {{ $run['acted_by'] }} @endif
         @if (isset($run['client']) && $run['client'] !== '') · {{ exmtrans('ai_agent.run.client') }}: {{ $run['client'] }} @endif
         @if (!empty($run['client_flagged'])) <span class="label label-warning">{{ exmtrans('ai_guard.allow.flagged') }}</span> @endif
-        @if (isset($run['reason'])) · {{ exmtrans('ai_agent.run.reason') }}: {{ $run['reason'] }} @endif
+        @if (isset($run['reason'])) · {{ exmtrans('ai_agent.run.reason') }}: {!! $run['reason_html'] ?? e($run['reason']) !!} @endif
         @if (!empty($run['sent']['rows']) || !empty($run['sent']['kb'])) · {{ exmtrans('ai_agent.run.sent', $run['sent']) }} @endif
     </div>
 

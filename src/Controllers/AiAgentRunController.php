@@ -144,7 +144,9 @@ class AiAgentRunController extends AdminControllerBase
         $grid->column('status', exmtrans('ai_agent.run.status'))->display(function ($status) {
             return e(strval(exmtrans('ai_agent.run.statuses.' . (in_array($status, AiAgentRun::STATUSES, true) ? $status : AiAgentRun::PENDING))));
         });
-        $grid->column('reason', exmtrans('ai_agent.run.reason'));
+        $grid->column('reason', exmtrans('ai_agent.run.reason'))->display(function ($reason) {
+            return AiAgentRun::reasonHtml(is_string($reason) ? $reason : null);
+        })->escape(false);
         $grid->column('requested_user_id', exmtrans('ai_agent.run.requested_by'))->display(function ($userId) {
             return is_numeric($userId) ? e(strval(getUserName(strval($userId)))) : '';
         });
