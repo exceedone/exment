@@ -54,6 +54,8 @@ img{
                 <input type="text" class="form-control" placeholder="{{ exmtrans('2factor.message.input_number') }}" name="verify_code" value="{{ old('verify_code') }}" required />
             </div>
 
+            @include('exment::auth.2factor.2factor-remember')
+
             <div class="row">
                 <div class="col-xs-12 col-sm-8 col-sm-offset-2">
                     <input type="hidden" name="code" value="{{ $code }}">
