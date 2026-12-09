@@ -428,6 +428,11 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
                 throw new \InvalidArgumentException('Invalid column name: ' . json_encode((string)$model->column_name));
             }
             $model->filterGridStyleOptions();
+            // freeword search uses the index: without the index it is off (#2755). The screen hides
+            // the switch when the index is off but still sends its value.
+            if (!boolval($model->getOption('index_enabled')) && boolval($model->getOption('freeword_search'))) {
+                $model->setOption('freeword_search', '0');
+            }
             $model->prepareJson('options');
         });
 
