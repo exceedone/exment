@@ -25,4 +25,39 @@ class TmpFolderUniqueTest extends UnitTestBase
             $this->assertMatchesRegularExpression('/^\d{14}_[0-9a-zA-Z]+$/', $dir);
         }
     }
+
+    public function testDeletingTheFolderOfOneOperationKeepsTheOther(): void
+    {
+        $services = [
+            new TemplateDiskService('a'),
+            new PluginDiskService(),
+            new TemplateDiskService('a'),
+            new PluginDiskService(),
+        ];
+        try {
+            foreach ($services as $service) {
+                $item = $service->tmpDiskItem();
+                $item->disk()->put($item->dirName() . '/work.txt', 'x');
+                $this->assertTrue($item->disk()->exists($item->dirName() . '/work.txt'));
+            }
+
+            // the first two finish: the folders of the two others are left as they are
+            $services[0]->deleteTmpDirectory();
+            $services[1]->deleteTmpDirectory();
+
+            foreach ([0, 1] as $i) {
+                $item = $services[$i]->tmpDiskItem();
+                $this->assertFalse($item->disk()->exists($item->dirName()));
+            }
+            foreach ([2, 3] as $i) {
+                $item = $services[$i]->tmpDiskItem();
+                $this->assertTrue($item->disk()->exists($item->dirName() . '/work.txt'));
+            }
+        } finally {
+            foreach ($services as $service) {
+                $item = $service->tmpDiskItem();
+                $item->disk()->deleteDirectory($item->dirName());
+            }
+        }
+    }
 }
