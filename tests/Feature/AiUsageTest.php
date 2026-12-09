@@ -136,10 +136,17 @@ class AiUsageTest extends ApiTestBase
         $this->assertSame('user_rows', AiGuard::limitReached(null, $user1));
         $result = $this->tool($key, 'get_data', ['table' => static::TABLE, 'id' => $row->id], true);
         $this->assertTrue($result['isError']);
-        $this->assertSame(AiGuard::DAILY_LIMIT_MESSAGE, $result['content'][0]['text']);
-        // the tools that do not read data go on
+        // the message of the limit of the person, not of the site
+        $this->assertSame(AiGuard::DAILY_LIMIT_MESSAGES['user_rows'], $result['content'][0]['text']);
+        $this->assertStringNotContainsString('on this site', $result['content'][0]['text']);
+        $this->assertTrue($this->tool($key, 'search_data', ['table' => static::TABLE], true)['isError'], 'search_data gives rows');
+        // the tools that give no values of rows go on, and are counted
+        $calls = AiSent::totalOf(null, null, $user1)['calls'];
+        $this->assertFalse($this->tool($key, 'list_ai_tasks')['isError']);
+        $this->assertFalse($this->tool($key, 'list_tables')['isError']);
+        $this->assertSame($calls + 2, AiSent::totalOf(null, null, $user1)['calls']);
         $plan = $this->tool($key, 'plan_ai_task', ['task' => 99999999, 'values' => []], true);
-        $this->assertNotSame(AiGuard::DAILY_LIMIT_MESSAGE, $plan['content'][0]['text'] ?? '');
+        $this->assertNotContains($plan['content'][0]['text'] ?? '', AiGuard::DAILY_LIMIT_MESSAGES);
         $this->assertNull(AiGuard::limitReached(null, (int)$this->login(TestDefine::TESTDATA_USER_LOGINID_USER2)->base_user_id), 'another person');
         // counted again the next day
         $this->assertSame(0, AiSent::totalOf(Carbon::tomorrow(), null, $user1)['rows_sent']);
@@ -147,6 +154,7 @@ class AiUsageTest extends ApiTestBase
         // the site, in bytes
         AiGuard::saveLimits(1, 0, 0);
         $this->assertSame('site_bytes', AiGuard::limitReached(null, null));
+        $this->assertSame(AiGuard::DAILY_LIMIT_MESSAGES['site_bytes'], $this->tool($key, 'get_data', ['table' => static::TABLE, 'id' => $row->id], true)['content'][0]['text']);
 
         // a work of the server is given back
         Queue::fake();
@@ -157,7 +165,14 @@ class AiUsageTest extends ApiTestBase
         AiAgentRunner::run($run->id);
         $run->refresh();
         $this->assertSame(AiAgentRun::FAILED, $run->status);
-        $this->assertSame(AiGuard::DAILY_LIMIT, $run->reason);
+        $this->assertSame(AiGuard::DAILY_LIMIT_SITE, $run->reason);
+        $this->assertSame(strval(exmtrans('ai_agent.run.reasons.daily_limit_site')), AiAgentRun::reasonText($run->reason));
+
+        // the limit of a person: its own reason
+        AiGuard::saveLimits(0, 0, 1);
+        $this->assertSame(AiGuard::DAILY_LIMIT_USER, AiGuard::limitReason('user_rows'));
+        $this->assertSame(AiGuard::DAILY_LIMIT_AGENT, AiGuard::limitReason('agent_rows'));
+        $this->assertNotSame(AiAgentRun::reasonText(AiGuard::DAILY_LIMIT_SITE), AiAgentRun::reasonText(AiGuard::DAILY_LIMIT_USER));
     }
 
     public function testThePage(): void

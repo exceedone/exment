@@ -9379,6 +9379,9 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'reasons' => [
                 'stopped' => 'Von einem Administrator gestoppt',
                 'daily_limit' => 'Das Tageslimit der an KI gegebenen Daten ist erreicht',
+                'daily_limit_site' => 'Das Tageslimit der an KI gegebenen Daten der Site ist erreicht',
+                'daily_limit_agent' => 'Das Tageslimit der an KI gegebenen Zeilen für diesen KI-Mitarbeiter ist erreicht',
+                'daily_limit_user' => 'Das Tageslimit der an KI gegebenen Zeilen für die Person ist erreicht',
                 'provider_not_allowed' => 'Der KI-Anbieter ist nicht erlaubt',
                 'model_not_allowed' => 'Kein KI-Modell erlaubt',
                 'step_moved' => 'Der Workflow ging weiter, bevor die KI fertig war',
