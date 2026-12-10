@@ -225,8 +225,12 @@ class SamlService implements LoginServiceInterface
 
             $errors = $saml2Auth->acs();
             if (!empty($errors)) {
+                // the user sees a general message; the reason is the admin message, logged by
+                // AuthSamlController::acs and shown by the login test of the settings
+                $reason = array_get($errors, 'last_error_reason') ?: array_get($errors, 'error');
+                $reason = is_array($reason) ? implode(', ', array_map('strval', $reason)) : strval($reason);
                 // @phpstan-ignore-next-line
-                return LoginService::getLoginResult(SsoLoginErrorType::PROVIDER_ERROR, array_get($errors, 'last_error_reason', array_get($errors, 'error')));
+                return LoginService::getLoginResult(SsoLoginErrorType::PROVIDER_ERROR, exmtrans('login.saml_login_failed'), $reason);
             }
 
             // for the logout: the NameID and the SessionIndex of this response (AuthSamlController::acs)

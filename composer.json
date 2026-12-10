@@ -51,6 +51,9 @@
     "replace": {
         "simplesoftwareio/simple-qrcode": "*"
     },
+    "conflict": {
+        "robrichards/xmlseclibs": "<4.0.1"
+    },
     "require-dev": {
         "laravel/browser-kit-testing": "^7.2.7",
         "spatie/phpunit-watcher": "^1.22.0",
