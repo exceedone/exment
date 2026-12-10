@@ -8,6 +8,9 @@ use Exceedone\Exment\Auth\ThrottlesLogins;
 use Exceedone\Exment\Enums\MailKeyName;
 use Exceedone\Exment\Controllers\AuthTrait;
 use Carbon\Carbon;
+use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Model\LoginUser;
+use Illuminate\Cache\RateLimiter;
 
 /**
  * For login controller 2 factor
@@ -15,6 +18,13 @@ use Carbon\Carbon;
 class Email
 {
     use AuthTrait;
+
+    /** A code by mail is sent at most once in this many seconds for a user (from the page). */
+    public const SEND_INTERVAL_SECONDS = 60;
+
+    /** The flash of the page: the code was sent again / wait before sending again. */
+    public const SESSION_RESENT = 'auth_2factor_resent';
+    public const SESSION_RESEND_WAIT = 'auth_2factor_resend_wait';
 
     public function __construct()
     {
@@ -31,8 +41,17 @@ class Email
      */
     public function index()
     {
+        // no good code for the user (logged in before the 2-step verification was turned on, or
+        // the code is over): one is sent now, so the user does not have to log in again
+        $user = \Exment::user();
+        if ($user instanceof LoginUser && !static::hasValidCode($user)) {
+            $this->sendFromPage($user);
+        }
+
         return view('exment::auth.2factor.2factor-email', $this->getLoginPageData([
-            'email_send_verify' => exmtrans('2factor.message.email_send_verify', Auth2factorSettings::validPeriod())
+            'email_send_verify' => exmtrans('2factor.message.email_send_verify', Auth2factorSettings::validPeriod()),
+            'resent' => session(static::SESSION_RESENT),
+            'resend_wait' => session(static::SESSION_RESEND_WAIT),
         ]));
     }
 
@@ -77,10 +96,54 @@ class Email
         return redirect(admin_url(''));
     }
 
+    /**
+     * Whether the user has a code by mail that is still good.
+     */
+    public static function hasValidCode(LoginUser $user): bool
+    {
+        return \DB::table(SystemTableName::EMAIL_CODE_VERIFY)
+            ->where('login_user_id', $user->id)
+            ->where('verify_type', '2factor_email')
+            ->where('valid_period_datetime', '>', Carbon::now())
+            ->exists();
+    }
+
+    /**
+     * A code sent from the page (shown, or "send the code again"), at most once in
+     * SEND_INTERVAL_SECONDS for a user.
+     *
+     * @return int 0: sent; else the seconds to wait
+     */
+    public function sendFromPage(LoginUser $user): int
+    {
+        $limiter = app(RateLimiter::class);
+        $key = static::sendKey($user->id);
+        if ($limiter->tooManyAttempts($key, 1)) {
+            return max(1, intval($limiter->availableIn($key)));
+        }
+        $this->insertVerify();
+        return 0;
+    }
+
+    /**
+     * The key of the limit of the codes sent for a user.
+     *
+     * @param int|string $id
+     */
+    public static function sendKey($id): string
+    {
+        return 'exment_2factor_send|' . $id;
+    }
+
     // @phpstan-ignore-next-line
     public function insertVerify()
     {
         $loginuser = \Admin::user();
+        // counted for the limit of "send the code again" (the code at the login too)
+        $user = \Exment::user();
+        if ($user instanceof LoginUser) {
+            app(RateLimiter::class)->hit(static::sendKey($user->id), static::SEND_INTERVAL_SECONDS);
+        }
 
         // set 2factor params
         $verify_code = random_int(100000, 999999);

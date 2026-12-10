@@ -845,6 +845,9 @@ class LoginSettingController extends AdminControllerBase
             $isOn = Auth2factorSettings::enabled();
             if (!$wasOn && $isOn) {
                 System::login_2factor_started_at(Carbon::now());
+                // the administrator passed the code of the system just now: not asked again;
+                // the other sessions are asked (their time is before the start)
+                Auth2factorService::markSession();
             } elseif ($wasOn && !$isOn) {
                 System::login_2factor_started_at(null);
             }
@@ -918,7 +921,7 @@ class LoginSettingController extends AdminControllerBase
         }
 
         // set session for 2factor
-        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        Auth2factorService::markSession();
 
         return getAjaxResponse([
             'result'  => true,

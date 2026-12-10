@@ -48,7 +48,7 @@ class AuthenticateWebApi extends \ExmentAdminCore\Admin\Middleware\Authenticate
         if (!\Exceedone\Exment\Services\Auth2factor\Auth2factorSettings::enabled()) {
             return false;
         }
-        return !boolval(session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR));
+        return !\Exceedone\Exment\Services\Auth2factor\Auth2factorService::sessionPasses();
     }
 
     /**

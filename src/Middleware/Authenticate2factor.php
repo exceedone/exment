@@ -32,6 +32,7 @@ class Authenticate2factor extends \ExmentAdminCore\Admin\Middleware\Authenticate
         $excepts = [
             admin_base_path('auth-2factor'),
             admin_base_path('auth-2factor/verify'),
+            admin_base_path('auth-2factor/resend'),
             admin_base_path('auth-2factor/logout'),
             admin_base_path('auth-2factor/google/sendmail'),
             admin_base_path('auth-2factor/google/register'),
@@ -49,9 +50,12 @@ class Authenticate2factor extends \ExmentAdminCore\Admin\Middleware\Authenticate
             }
         }
 
-        // get session
-        $auth2factor = session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR);
-        if (!boolval($auth2factor)) {
+        // the session: passed, and still good (not before the 2-step verification was turned on,
+        // not after the end of "later" in the grace period)
+        if (!Auth2factorService::sessionPasses()) {
+            if (boolval(session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR))) {
+                Auth2factorService::forgetSession();
+            }
             // a browser the user asked to remember: the code is not asked until it is over
             if ($user instanceof LoginUser && RememberedDevices::passes($user, $request)) {
                 Auth2factorService::passByRememberedDevice($user);
