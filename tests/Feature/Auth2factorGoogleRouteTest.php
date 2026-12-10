@@ -106,7 +106,8 @@ class Auth2factorGoogleRouteTest extends FeatureTestBase
 
             $this->get(admin_url('auth-2factor/google/sendmail'))->assertStatus(200);
             // the page opened again: no other mail, the user is told
-            $this->get(admin_url('auth-2factor/google/sendmail'))->assertStatus(200)->assertSessionHas('status');
+            $this->get(admin_url('auth-2factor/google/sendmail'))->assertStatus(200)
+                ->assertSee(\Exceedone\Exment\Services\Auth2factor\Auth2factorService::enrollMailWaitMessage($this->admin, 'google'));
 
             Notification::assertCount(1);
             $this->assertSame(1, \DB::table(SystemTableName::EMAIL_CODE_VERIFY)

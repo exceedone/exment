@@ -53,8 +53,9 @@ class Google
         $loginuser = \Admin::user();
 
         // one mail in a while (the page opened again sends no other): the link of the mail sent before is still valid
-        if ($loginuser instanceof \Exceedone\Exment\Model\LoginUser && !Auth2factorService::enrollMailAllowed($loginuser, 'google')) {
-            session()->now('status', Auth2factorService::enrollMailWaitMessage($loginuser, 'google'));
+        $exmentUser = \Exment::user();
+        if ($exmentUser instanceof \Exceedone\Exment\Model\LoginUser && !Auth2factorService::enrollMailAllowed($exmentUser, 'google')) {
+            session()->now('status', Auth2factorService::enrollMailWaitMessage($exmentUser, 'google'));
             return view('exment::auth.2factor.2factor-google-email-sended', $this->getLoginPageData());
         }
 
