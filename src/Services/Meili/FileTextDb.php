@@ -61,20 +61,54 @@ class FileTextDb
     /** @var string|null for the tests: "like" (InnoDB's FULLTEXT sees no row before the commit) */
     public static $forceMode = null;
 
-    /** "fulltext" on MySQL (the ngram index), "like" on MariaDB and the others. */
+    /** The name of the FULLTEXT index (the migration create_file_texts_table makes it on MySQL). */
+    public const FULLTEXT_INDEX = 'file_texts_text_fulltext';
+
+    /** @var string|null the mode found (read once a process) */
+    protected static ?string $mode = null;
+
+    /**
+     * "fulltext" on MySQL with the ngram index; "like" on MariaDB and the others, and on MySQL
+     * without the index (the migration stopped before it was made): MATCH needs the index.
+     */
     public static function mode(): string
     {
         if (is_string(static::$forceMode)) {
             return static::$forceMode;
         }
+        if (static::$mode === null) {
+            static::$mode = static::findMode();
+        }
+        return static::$mode;
+    }
+
+    protected static function findMode(): string
+    {
         try {
             if (DB::connection()->getDriverName() !== 'mysql') {
                 return 'like';
             }
             $version = strval(DB::selectOne('select version() as v')->v ?? '');
-            return stripos($version, 'mariadb') === false ? 'fulltext' : 'like';
+            if (stripos($version, 'mariadb') !== false) {
+                return 'like';
+            }
+            return static::hasFulltextIndex() ? 'fulltext' : 'like';
         } catch (\Throwable $e) {
             return 'like';
+        }
+    }
+
+    /** Whether the table has the FULLTEXT index (MySQL). */
+    public static function hasFulltextIndex(): bool
+    {
+        try {
+            if (DB::connection()->getDriverName() !== 'mysql' || !static::tableReady()) {
+                return false;
+            }
+            $rows = DB::select('SHOW INDEX FROM ' . DB::getTablePrefix() . static::TABLE . " WHERE Key_name = '" . static::FULLTEXT_INDEX . "'");
+            return count($rows) > 0;
+        } catch (\Throwable $e) {
+            return false;
         }
     }
 
@@ -176,5 +210,6 @@ class FileTextDb
     {
         static::$ready = null;
         static::$forceMode = null;
+        static::$mode = null;
     }
 }

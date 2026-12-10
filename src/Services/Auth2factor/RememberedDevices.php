@@ -114,7 +114,9 @@ class RememberedDevices
             $days * 1440,
             static::cookiePath(),
             null,
-            $request->isSecure(),
+            // HTTPS, or the session cookie set to Secure (SESSION_SECURE_COOKIE: behind a proxy that
+            // does not tell the request was HTTPS)
+            $request->isSecure() || boolval(config('session.secure')),
             true,
             false,
             'lax'
