@@ -545,9 +545,15 @@ EOT;
     /**
      * The read-only columns with a calc formula: the page works them out and shows the result,
      * so they are worked out here again from the values sent (the record's values for the
-     * columns not sent), not taken as sent. A formula that cannot be worked out (a value it
-     * reads is empty) keeps the record's value. A formula with the rows of a child table
-     * (sum, count) is left as sent: the rows of the form are not saved yet.
+     * columns not sent), not taken as sent; an empty value counts as 0 when the column has
+     * "force_caculate", as on the page. Otherwise:
+     * - a formula the page leaves empty (a value it reads is empty, a division by zero) is empty
+     *   when the page sent it empty (it worked it out), and keeps the record's value when the
+     *   page sent something else (it did not work it out);
+     * - a formula with something the server does not read (%, a function such as round(),
+     *   which math.js on the page reads) takes the number the page sent;
+     * - a formula with the rows of a child table (sum, count) is left as sent: the rows of the
+     *   form are not saved yet.
      *
      * @param \Illuminate\Database\Eloquent\Model $model the record of the form
      * @param array<mixed> $input
@@ -572,27 +578,41 @@ EOT;
         }
 
         $columns = [];
+        $kept = [];
+        $sent_values = [];
         foreach ($calc_columns as $column) {
             if (CalcEvaluator::readsChildren($column, $this->custom_table)) {
                 continue;
             }
+            $name = $column->column_name;
             $columns[] = $column;
+            // a column not sent (or not a value) counts as one the page did not work out
+            $sent_value = array_has($input, 'value.' . $name) ? array_get($input, 'value.' . $name) : $this;
+            $sent_values[$name] = is_array($sent_value) ? $this : $sent_value;
             // the record's value until it is worked out
-            $kept = $model->exists ? array_get($model->value, $column->column_name) : null;
-            $record->setValue($column->column_name, $kept);
-            array_set($input, 'value.' . $column->column_name, $kept);
+            $kept[$name] = $model->exists ? array_get($model->value, $name) : null;
+            $record->setValue($name, $kept[$name]);
+            array_set($input, 'value.' . $name, $kept[$name]);
         }
         // a formula may read the result of another one: again until nothing changes
         for ($pass = 0; $pass <= count($columns); $pass++) {
             $changed = false;
             foreach ($columns as $column) {
-                $result = CalcEvaluator::result($column, $record);
-                $now = array_get($input, 'value.' . $column->column_name);
-                if (is_null($result) || (is_numeric($now) && (string)(0 + $now) === (string)(0 + $result))) {
+                $name = $column->column_name;
+                [$state, $result] = CalcEvaluator::outcome($column, $record);
+                if ($state === CalcEvaluator::EMPTY) {
+                    // the page leaves it empty when it works it out
+                    $result = !is_object($sent_values[$name]) && is_nullorempty($sent_values[$name]) ? null : $kept[$name];
+                } elseif ($state === CalcEvaluator::UNSUPPORTED) {
+                    // worked out by the page only: the number it sent
+                    $result = $this->sentCalcNumber($sent_values[$name], $kept[$name]);
+                }
+                $now = array_get($input, 'value.' . $name);
+                if ($this->isSameCalcValue($now, $result)) {
                     continue;
                 }
-                $record->setValue($column->column_name, $result);
-                array_set($input, 'value.' . $column->column_name, $result);
+                $record->setValue($name, $result);
+                array_set($input, 'value.' . $name, $result);
                 $changed = true;
             }
             if (!$changed) {
@@ -600,6 +620,47 @@ EOT;
             }
         }
         return $input;
+    }
+
+    /**
+     * The value the page sent for a calc column the server does not work out: empty, or a
+     * number (commas allowed); anything else keeps the record's value.
+     *
+     * @param mixed $sent
+     * @param mixed $kept
+     * @return mixed
+     */
+    protected function sentCalcNumber($sent, $kept)
+    {
+        if (is_object($sent)) {
+            return $kept;
+        }
+        if (is_nullorempty($sent)) {
+            return null;
+        }
+        if (!is_scalar($sent) || !is_numeric(str_replace(',', '', trim(strval($sent))))) {
+            return $kept;
+        }
+        return $sent;
+    }
+
+    /**
+     * Whether two values of a calc column are the same (both empty, or the same number).
+     *
+     * @param mixed $a
+     * @param mixed $b
+     */
+    protected function isSameCalcValue($a, $b): bool
+    {
+        if (is_nullorempty($a) || is_nullorempty($b)) {
+            return is_nullorempty($a) && is_nullorempty($b);
+        }
+        if (!is_scalar($a) || !is_scalar($b)) {
+            return false;
+        }
+        $a = str_replace(',', '', strval($a));
+        $b = str_replace(',', '', strval($b));
+        return is_numeric($a) && is_numeric($b) && (string)(0 + $a) === (string)(0 + $b);
     }
 
     // @phpstan-ignore-next-line

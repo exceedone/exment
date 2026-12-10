@@ -46,11 +46,12 @@ class FormReadOnlyCalcColumnsTest extends FeatureTestBase
         return $table;
     }
 
-    protected function formula(string $name, string $formula): void
+    protected function formula(string $name, string $formula, bool $emptyAsZero = false): void
     {
         $column = CustomColumn::getEloquent($name, $this->table());
         $this->assertInstanceOf(CustomColumn::class, $column);
         $column->setOption('calc_formula', $formula);
+        $column->setOption('force_caculate', $emptyAsZero ? '1' : '0');
         $column->save();
         System::clearCache();
     }
@@ -106,6 +107,22 @@ class FormReadOnlyCalcColumnsTest extends FeatureTestBase
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $values
+     */
+    protected function create(array $values): int
+    {
+        $model = $this->table()->getValueModel();
+        $max = intval($model->query()->withoutGlobalScopes()->max('id'));
+        $this->post(admin_url('data/' . $this->table()->table_name), [
+            'value' => array_merge(['text' => 'calc read-only'], $values),
+        ]);
+        System::clearRequestSession();
+        $made = $model->query()->withoutGlobalScopes()->where('id', '>', $max)->orderByDesc('id')->first();
+        $this->assertNotNull($made, 'the record was made');
+        return intval($made->id);
+    }
+
     public function testAnEditSavesTheResultOfTheValuesSent(): void
     {
         $record = $this->record(['integer' => 1, 'decimal' => 1, 'currency' => 1]);
@@ -142,5 +159,100 @@ class FormReadOnlyCalcColumnsTest extends FeatureTestBase
         $this->edit($record->id, ['integer' => '100', 'decimal' => '20', 'currency' => '2000']);
 
         $this->assertEquals(2000, $this->currencyOf($record->id));
+    }
+
+    public function testAnEmptyValueCountsAsZeroWithForceCalculate(): void
+    {
+        $this->formula('currency', '${value:integer} + ${value:decimal}', true);
+        $record = $this->record(['integer' => 1, 'decimal' => 1, 'currency' => 7]);
+
+        $this->edit($record->id, ['integer' => '', 'decimal' => '5', 'currency' => '5']);
+
+        $this->assertEquals(5, $this->currencyOf($record->id));
+    }
+
+    public function testANewRecordCountsAnEmptyValueAsZeroWithForceCalculate(): void
+    {
+        $this->formula('currency', '${value:integer} + ${value:decimal}', true);
+
+        $id = $this->create(['integer' => '', 'decimal' => '5', 'currency' => '999']);
+
+        $this->assertEquals(5, $this->currencyOf($id));
+    }
+
+    public function testANewRecordWithAnEmptyValueIsEmptyWithoutForceCalculate(): void
+    {
+        $id = $this->create(['integer' => '', 'decimal' => '5', 'currency' => '']);
+
+        $this->assertNull($this->currencyOf($id));
+    }
+
+    public function testAnEditLeftEmptyByThePageIsEmptyWithoutForceCalculate(): void
+    {
+        $record = $this->record(['integer' => 1, 'decimal' => 1, 'currency' => 7]);
+
+        // the page worked the formula out with an empty value: it shows (and sends) nothing
+        $this->edit($record->id, ['integer' => '', 'decimal' => '5', 'currency' => '']);
+
+        $this->assertNull($this->currencyOf($record->id));
+    }
+
+    public function testAPowerIsWorkedOutOnTheServer(): void
+    {
+        $this->formula('currency', '${value:integer} ^ 2 + ${value:decimal}');
+        $record = $this->record(['integer' => 1, 'decimal' => 1, 'currency' => 1]);
+
+        $this->edit($record->id, ['integer' => '3', 'decimal' => '1', 'currency' => '999999']);
+
+        $this->assertEquals(10, $this->currencyOf($record->id));
+    }
+
+    public function testANewRecordWorksOutAPower(): void
+    {
+        $this->formula('currency', '${value:integer} ^ 2 + ${value:decimal}');
+
+        $id = $this->create(['integer' => '3', 'decimal' => '1', 'currency' => '999999']);
+
+        $this->assertEquals(10, $this->currencyOf($id));
+    }
+
+    public function testAFunctionTakesTheResultOfThePage(): void
+    {
+        // round() is read by math.js on the page, not by the server: the page's result is kept
+        $this->formula('currency', 'round(${value:integer} / ${value:decimal})');
+        $record = $this->record(['integer' => 1, 'decimal' => 1, 'currency' => 1]);
+
+        $this->edit($record->id, ['integer' => '10', 'decimal' => '4', 'currency' => '3']);
+
+        $this->assertEquals(3, $this->currencyOf($record->id));
+    }
+
+    public function testANewRecordWithAFunctionTakesTheResultOfThePage(): void
+    {
+        $this->formula('currency', 'round(${value:integer} / ${value:decimal})');
+
+        $id = $this->create(['integer' => '10', 'decimal' => '4', 'currency' => '3']);
+
+        $this->assertEquals(3, $this->currencyOf($id));
+    }
+
+    public function testAModuloTakesTheResultOfThePage(): void
+    {
+        $this->formula('currency', '${value:integer} % ${value:decimal}');
+        $record = $this->record(['integer' => 1, 'decimal' => 1, 'currency' => 9]);
+
+        $this->edit($record->id, ['integer' => '7', 'decimal' => '3', 'currency' => '1']);
+
+        $this->assertEquals(1, $this->currencyOf($record->id));
+    }
+
+    public function testAFormulaTheServerDoesNotReadKeepsTheRecordForAValueNotANumber(): void
+    {
+        $this->formula('currency', 'round(${value:integer} / ${value:decimal})');
+        $record = $this->record(['integer' => 1, 'decimal' => 1, 'currency' => 9]);
+
+        $this->edit($record->id, ['integer' => '10', 'decimal' => '4', 'currency' => 'abc']);
+
+        $this->assertEquals(9, $this->currencyOf($record->id));
     }
 }
