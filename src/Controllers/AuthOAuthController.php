@@ -4,7 +4,6 @@ namespace Exceedone\Exment\Controllers;
 
 use Exceedone\Exment\Services\Login\LoginService;
 use Exceedone\Exment\Model\LoginSetting;
-use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Enums\LoginType;
 use Exceedone\Exment\Exceptions\SsoLoginErrorException;
 use Illuminate\Http\Request;
@@ -90,7 +89,8 @@ class AuthOAuthController extends \ExmentAdminCore\Admin\Controllers\AuthControl
                 if (($refused = $this->refuseLogin($request, 'sso_error')) !== null) {
                     return $refused;
                 }
-                session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+                // the provider checked the user: no code asked (as before); the time kept with it
+                \Exceedone\Exment\Services\Auth2factor\Auth2factorService::markSession(null, true);
 
                 // set session access key
                 LoginService::setToken();

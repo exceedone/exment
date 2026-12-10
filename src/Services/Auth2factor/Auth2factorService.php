@@ -193,7 +193,7 @@ class Auth2factorService
      */
     public static function completeVerification($loginuser, string $provider, bool $rememberDevice = false): void
     {
-        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        static::markSession();
         session()->forget(static::SESSION_ENROLLING);
         // a new id for the session: it is worth more now (the second factor is passed)
         session()->regenerate();
@@ -215,8 +215,77 @@ class Auth2factorService
      */
     public static function passByRememberedDevice(LoginUser $loginuser): void
     {
-        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        static::markSession();
         session()->regenerate();
+    }
+
+    /**
+     * The session marked as passed, with the time.
+     *
+     * @param \Carbon\Carbon|null $laterUntil "later" in the grace period: asked again after this time
+     * @param bool $byProvider logged in by SAML or OAuth: no code asked (as before)
+     */
+    public static function markSession(?\Carbon\Carbon $laterUntil = null, bool $byProvider = false): void
+    {
+        session([
+            Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true,
+            Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_AT => \Carbon\Carbon::now()->getTimestamp(),
+        ]);
+        if (isset($laterUntil)) {
+            session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_LATER_UNTIL => $laterUntil->getTimestamp()]);
+        } else {
+            session()->forget(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_LATER_UNTIL);
+        }
+        if ($byProvider) {
+            session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_BY_PROVIDER => true]);
+        } else {
+            session()->forget(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_BY_PROVIDER);
+        }
+    }
+
+    /**
+     * Whether the session has passed the 2-step verification and it is still good:
+     * - passed (the flag), at a time kept with it;
+     * - not before the 2-step verification was turned on (on, off and on again: asked again);
+     * - "later" in the grace period: only until the end of the grace period.
+     * A login by SAML or OAuth passes as before.
+     */
+    public static function sessionPasses(): bool
+    {
+        if (!boolval(session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR))) {
+            return false;
+        }
+        if (boolval(session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_BY_PROVIDER))) {
+            return true;
+        }
+
+        $at = session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_AT);
+        if (!is_numeric($at)) {
+            return false;
+        }
+        $started = Auth2factorSettings::startedAt();
+        if (isset($started) && intval($at) < $started->getTimestamp()) {
+            return false;
+        }
+
+        $until = session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_LATER_UNTIL);
+        if (is_numeric($until) && \Carbon\Carbon::now()->getTimestamp() >= intval($until)) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * The session no longer passes: the flag and its time taken away.
+     */
+    public static function forgetSession(): void
+    {
+        session()->forget([
+            Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR,
+            Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_AT,
+            Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_LATER_UNTIL,
+            Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_BY_PROVIDER,
+        ]);
     }
 
     /**

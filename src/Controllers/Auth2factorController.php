@@ -2,10 +2,10 @@
 
 namespace Exceedone\Exment\Controllers;
 
-use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Services\Auth2factor\Auth2factorService;
 use Exceedone\Exment\Services\Auth2factor\Auth2factorSettings;
+use Exceedone\Exment\Services\Auth2factor\Providers\Email;
 use Illuminate\Http\Request;
 
 /**
@@ -59,7 +59,8 @@ class Auth2factorController extends \ExmentAdminCore\Admin\Controllers\AuthContr
             return redirect(admin_url('auth-2factor'));
         }
         $deadline = Auth2factorSettings::graceDeadline($user);
-        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        // good until the end of the grace period: after it, the code is asked again
+        Auth2factorService::markSession($deadline);
         $request->session()->regenerate();
         Auth2factorService::writeLog($user, 'later', ['deadline' => $deadline ? $deadline->format('Y-m-d H:i:s') : null]);
 
@@ -85,6 +86,29 @@ class Auth2factorController extends \ExmentAdminCore\Admin\Controllers\AuthContr
             $provider->insertVerify();
         }
         return redirect(admin_url('auth-2factor'));
+    }
+
+    /**
+     * "Send the code again": a new code by mail, at most once in a while for a user.
+     *
+     * @return mixed
+     */
+    public function resend(Request $request)
+    {
+        $user = \Exment::user();
+        $provider = Auth2factorService::getProvider();
+        $grace = $user instanceof LoginUser && !boolval(session(Auth2factorService::SESSION_ENROLLING)) && Auth2factorSettings::inGrace($user);
+        if (!$user instanceof LoginUser || !$provider instanceof Email || $grace) {
+            return redirect(admin_url('auth-2factor'));
+        }
+
+        $wait = $provider->sendFromPage($user);
+        if ($wait > 0) {
+            return redirect(admin_url('auth-2factor'))
+                ->with(Email::SESSION_RESEND_WAIT, exmtrans('2factor.message.code_resend_wait', ['seconds' => $wait]));
+        }
+        return redirect(admin_url('auth-2factor'))
+            ->with(Email::SESSION_RESENT, exmtrans('2factor.message.code_resent'));
     }
 
     /**
