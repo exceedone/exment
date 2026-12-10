@@ -468,6 +468,7 @@ return [
         'logging_max_per_hour' => 'パフォーマンスログ: 1時間に記録する上限',
         'system_admin_users' => 'システム管理者',
         'system_mail' => 'システムメール設定',
+        'system_mail_env_force' => 'メールの送信は .env で設定中です（EXMENT_MAIL_SETTING_ENV_FORCE=true）。下は今使われている値です。変えるときは、この画面ではなく .env を直してください。',
         'system_mail_host' => 'ホスト名',
         'system_mail_port' => 'ポート',
         'system_mail_username' => 'ユーザー名',

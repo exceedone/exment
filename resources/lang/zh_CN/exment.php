@@ -453,6 +453,7 @@ return [
         'logging_max_per_hour' => '性能日志：每小时记录上限',
         'system_admin_users' => '系统管理员',
         'system_mail' => '系统邮件设置',
+        'system_mail_env_force' => '邮件服务器由 .env 设置（EXMENT_MAIL_SETTING_ENV_FORCE=true）：下方为当前使用的值，请在 .env 中修改，而不是在此页面。',
         'system_mail_host' => '主机名',
         'system_mail_port' => '端口',
         'system_mail_username' => '用户名',

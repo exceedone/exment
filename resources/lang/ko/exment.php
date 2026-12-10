@@ -453,6 +453,7 @@ return [
         'logging_max_per_hour' => '성능 로그: 1시간당 최대 기록 수',
         'system_admin_users' => '시스템 관리자',
         'system_mail' => '시스템 메일 설정',
+        'system_mail_env_force' => '메일 서버는 .env에서 설정되어 있습니다(EXMENT_MAIL_SETTING_ENV_FORCE=true). 아래는 현재 사용되는 값이며, 변경은 이 화면이 아니라 .env에서 합니다.',
         'system_mail_host' => '호스트 이름',
         'system_mail_port' => '포트',
         'system_mail_username' => '사용자 이름',
