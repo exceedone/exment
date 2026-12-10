@@ -179,9 +179,9 @@ class SpOutTextFormulaTest extends FeatureTestBase
             $spreadsheet = IOFactory::createReader('Xlsx')->load($path);
             $sheet = $spreadsheet->getActiveSheet();
             $this->assertContains($sheet->getCell('A2')->getDataType(), [DataType::TYPE_STRING, DataType::TYPE_INLINE], 'a text, not a formula');
-            $this->assertSame('=abc', $sheet->getCell('A2')->getValue());
+            $this->assertSame('=abc', strval($sheet->getCell('A2')->getValue()));
             $this->assertContains($sheet->getCell('B2')->getDataType(), [DataType::TYPE_STRING, DataType::TYPE_INLINE], 'a text, not a formula');
-            $this->assertSame('=1+1', $sheet->getCell('B2')->getValue());
+            $this->assertSame('=1+1', strval($sheet->getCell('B2')->getValue()));
             $this->assertSame(3, $sheet->getCell('C2')->getValue());
             $spreadsheet->disconnectWorksheets();
 
