@@ -25,7 +25,11 @@ use Illuminate\Support\Facades\DB;
  *   restore() puts it back.
  * - A site made with the menu of 7.4.0 (the settings in the eight groups of
  *   the admin screens, ISS03082) is arranged in those groups (GROUPED_LAYOUT);
- *   a site with the three groups of the settings before, in those (LAYOUT).
+ *   a site with the three groups of the settings before, in those (LAYOUT),
+ *   unless its administrator chooses the groups of 7.4.0 (new self(true)).
+ *   Then the three groups of the settings before take the names of 7.4.0
+ *   while they still have the names Exment gave them; "Undo" puts back the
+ *   names too, and removes the groups it made.
  */
 class MenuArranger
 {
@@ -86,19 +90,39 @@ class MenuArranger
         'admin' => [['管理者設定', 'Admin Setting'], 'menu.system_definitions.admin_system'],
     ];
 
+    /** The groups of the settings before 7.4.0 that GROUPED_LAYOUT keeps, with the lang key of their names then. */
+    public const GROUPS_BEFORE_740 = ['admin_data' => 'admin_data', 'admin_user' => 'admin_user', 'admin' => 'admin_system'];
+
     protected string $table;
 
-    public function __construct()
+    /**
+     * @var bool|null true: the groups of 7.4.0 (GROUPED_LAYOUT), false: the layout before, null: the one the site has
+     */
+    protected ?bool $groupedLayout;
+
+    /**
+     * @param bool|null $grouped true: arrange in the groups of 7.4.0 (an administrator chose it), null: in the layout the site has
+     */
+    public function __construct(?bool $grouped = null)
     {
         $this->table = config('admin.database.menu_table', 'admin_menu');
+        $this->groupedLayout = $grouped;
     }
 
     /**
      * Whether the site has the menu of 7.4.0 (the eight groups of the admin screens).
      */
-    public function grouped(): bool
+    public function siteGrouped(): bool
     {
         return DB::table($this->table)->where('menu_type', MenuType::PARENT_NODE)->whereIn('menu_name', static::GROUPS_SINCE_740)->exists();
+    }
+
+    /**
+     * Whether this arranges in the groups of 7.4.0: when chosen, else when the site has them.
+     */
+    public function grouped(): bool
+    {
+        return $this->groupedLayout ?? $this->siteGrouped();
     }
 
     /**
@@ -118,7 +142,7 @@ class MenuArranger
     public static function groupOf(string $menuName): ?string
     {
         $arranger = new self();
-        if (!$arranger->grouped()) {
+        if (!$arranger->siteGrouped()) {
             return null;
         }
         foreach (static::GROUPED_LAYOUT as [$group, $items]) {
@@ -310,6 +334,41 @@ class MenuArranger
             }
             $known = array_merge($defaults, [strval(trans('exment::exment.menu.system_definitions.' . $name, [], $site))]);
             $new = strval(trans('exment::exment.' . $key, [], $site));
+            if (in_array(strval($row->title), $known, true) && $row->title !== $new) {
+                $changes[intval($row->id)] = $new;
+            }
+        }
+        if ($this->grouped()) {
+            $changes = $this->groupTitleChanges() + $changes;
+        }
+        return $changes;
+    }
+
+    /**
+     * The groups of the settings before 7.4.0 kept by GROUPED_LAYOUT: the names of 7.4.0, while
+     * they still have a name Exment gave them (in any language).
+     *
+     * @return array<int, string> id => new title
+     */
+    protected function groupTitleChanges(): array
+    {
+        $changes = [];
+        foreach (static::GROUPS_BEFORE_740 as $name => $key) {
+            $row = DB::table($this->table)->where('menu_type', MenuType::PARENT_NODE)->where('menu_name', $name)->orderBy('id')->first();
+            if (!isset($row)) {
+                continue;
+            }
+            $keys = $name === 'admin' ? [$key, 'admin'] : [$key];
+            $known = $name === 'admin' ? static::TITLES['admin'][0] : [];
+            foreach (MenuTitle::locales() as $locale) {
+                foreach ($keys as $k) {
+                    $title = trans('exment::exment.menu.system_definitions.' . $k, [], $locale);
+                    if (is_string($title) && $title !== '') {
+                        $known[] = $title;
+                    }
+                }
+            }
+            $new = static::adminGroupTitle($name);
             if (in_array(strval($row->title), $known, true) && $row->title !== $new) {
                 $changes[intval($row->id)] = $new;
             }
