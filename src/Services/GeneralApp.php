@@ -11,7 +11,8 @@ use Exceedone\Exment\Model\CustomValue;
  * today and of the next days, the rooms and equipment in use now, the filings and renewals not
  * done whose due date comes soon or has passed, and the inspections coming soon or past. Read from the tables of the pack, as the
  * person who looks may read them (the staff see the bookings, not the filings). Off until it is
- * turned on in Feature management.
+ * turned on in Feature management. The rows are narrowed by the database to the dates shown, and
+ * counted there (BoardQuery).
  */
 class GeneralApp
 {
@@ -80,10 +81,10 @@ class GeneralApp
             $bookable = null;
             if (isset($resources)) {
                 $bookable = 0;
-                foreach ($resources->getValueModel()->query()->get() as $resource) {
-                    /** @var CustomValue $resource */
-                    if (boolval($resource->getValue('active'))) {
-                        $bookable++;
+                // counted by the database, by the value of "active"
+                foreach (BoardQuery::groups($resources->getValueModel()->query(), $resources, ['active']) as $group) {
+                    if (boolval($group['row']->getValue('active'))) {
+                        $bookable += $group['count'];
                     }
                 }
             }
@@ -99,7 +100,9 @@ class GeneralApp
         $filings = static::table(static::FILING);
         if (isset($filings)) {
             $rows = [];
-            foreach ($filings->getValueModel()->query()->get() as $filing) {
+            // only the filings due within the days (or past)
+            $query = BoardQuery::before($filings->getValueModel()->query(), $filings, 'due_date', $today->copy()->addDays(static::FILING_DAYS + 1));
+            foreach ($query->get() as $filing) {
                 /** @var CustomValue $filing */
                 if (strval($filing->getValue('status')) === 'done') {
                     continue;
@@ -131,7 +134,9 @@ class GeneralApp
         $inspections = static::table(static::INSPECTION);
         if (isset($inspections)) {
             $rows = [];
-            foreach ($inspections->getValueModel()->query()->get() as $inspection) {
+            // only the inspections whose next date comes within the days (or is past)
+            $query = BoardQuery::before($inspections->getValueModel()->query(), $inspections, 'next_date', $today->copy()->addDays(static::FILING_DAYS + 1));
+            foreach ($query->get() as $inspection) {
                 /** @var CustomValue $inspection */
                 $next = static::time($inspection->getValue('next_date'));
                 if (!isset($next) || $next->startOfDay()->greaterThan($today->copy()->addDays(static::FILING_DAYS))) {

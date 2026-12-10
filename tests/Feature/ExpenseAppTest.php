@@ -19,6 +19,7 @@ use Exceedone\Exment\Services\ExpenseApp;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Feature\Support\LegacyBoards\LegacyExpenseApp;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -137,6 +138,7 @@ class ExpenseAppTest extends FeatureTestBase
         $this->claim('X-DRAFT', '2027-06-14', null, ['travel' => 100], null);
 
         $summary = ExpenseApp::summary();
+        $this->assertEquals(LegacyExpenseApp::summary(), $summary, 'the same as when all the rows were read');
         $this->assertSame(4, $summary['month_count'], 'the claims applied this month');
         $this->assertSame(6600.0, (float) $summary['month_amount']);
         $this->assertSame([$old, $applied], array_column($summary['waiting'], 'id'), 'applied, the oldest first; not sent back or approved');
@@ -177,6 +179,7 @@ class ExpenseAppTest extends FeatureTestBase
         $mine = $this->claim('X-MINE', '2027-06-11', 1, ['meeting' => 1200], '申請中');
 
         $summary = ExpenseApp::summary();
+        $this->assertEquals(LegacyExpenseApp::summary(), $summary, 'the same as when all the rows were read');
         $this->assertSame(1, $summary['month_count'], 'their own claim only');
         $this->assertSame(1200.0, (float) $summary['month_amount']);
         $this->assertSame([$mine], array_column($summary['waiting'], 'id'));
