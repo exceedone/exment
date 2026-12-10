@@ -279,11 +279,24 @@ class UserLocale
      * In the tests it is off unless a test asks for it (config exment.locale_from_browser_in_tests):
      * their client sends "Accept-Language: en-us" with every request.
      */
-    public static function useBrowserLanguage(): bool
+    /**
+     * EXMENT_LOCALE_FROM_BROWSER of .env (config exment.locale_from_browser): null when it is not
+     * set. When set, it wins over the system setting, and the system settings show it instead.
+     */
+    public static function browserLanguageFromEnv(): ?bool
     {
         $value = config('exment.locale_from_browser');
-        if (!is_null($value) && $value !== '') {
-            return boolval($value);
+        if (is_null($value) || $value === '') {
+            return null;
+        }
+        return boolval($value);
+    }
+
+    public static function useBrowserLanguage(): bool
+    {
+        $value = static::browserLanguageFromEnv();
+        if (!is_null($value)) {
+            return $value;
         }
         if (app()->runningUnitTests() && !boolval(config('exment.locale_from_browser_in_tests', false))) {
             return false;

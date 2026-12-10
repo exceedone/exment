@@ -65,6 +65,9 @@ class LoginSettingController extends AdminControllerBase
         if (Auth2factorSettings::configurable()) {
             $form = $this->get2factorSettingForm();
             $content->row(new Box(exmtrans("2factor.2factor"), $form->render()));
+        } else {
+            // off on the server (.env EXMENT_LOGIN_USE_2FACTOR): say so, the page alone cannot turn it on
+            $content->row(new Box(exmtrans("2factor.2factor"), '<p class="exment-2factor-env-off">' . esc_html(exmtrans('2factor.env_off')) . '</p>'));
         }
 
         return $content;

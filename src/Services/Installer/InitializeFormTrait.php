@@ -370,6 +370,10 @@ trait InitializeFormTrait
                 array_forget($inputs, $key);
             }
         }
+        // the language of the browser: not saved while .env sets it (the page only shows it)
+        if (!is_null(\Exceedone\Exment\Services\UserLocale::browserLanguageFromEnv())) {
+            array_forget($inputs, 'locale_from_browser');
+        }
         // the API rate limit: only from the page that shows it (not the installer, not when .env
         // or a SaaS decides), between 1 and the ceiling; empty = back to the default (60)
         if (array_key_exists('api_max_rate_limit', $inputs)) {
