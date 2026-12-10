@@ -281,8 +281,10 @@ class Auth2factorService
      * - not before the 2-step verification was turned on (on, off and on again: asked again);
      * - "later" in the grace period: only until the end of the grace period.
      * A login by SAML or OAuth passes as before.
+     *
+     * @param array{use: bool, started_at: \Carbon\Carbon|null}|null $current the values of Auth2factorSettings::current(); null: as System reads them
      */
-    public static function sessionPasses(): bool
+    public static function sessionPasses(?array $current = null): bool
     {
         if (!boolval(session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR))) {
             return false;
@@ -295,7 +297,7 @@ class Auth2factorService
         if (!is_numeric($at)) {
             return false;
         }
-        $started = Auth2factorSettings::startedAt();
+        $started = Auth2factorSettings::startedAt($current);
         if (isset($started) && intval($at) < $started->getTimestamp()) {
             return false;
         }

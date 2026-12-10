@@ -392,8 +392,15 @@ class System extends ModelBase
                 return $val;
             }
 
+            // the key in the store under the generation read now, before the value is worked out:
+            // the value is kept under that key. Kept under the key of a generation read after it
+            // (the cache cleared meanwhile on this server or another), a value read from the
+            // database before the clear would be read as new until the next clear.
+            $useCache = boolval(config('exment.use_cache', false));
+            $storeKey = $useCache ? static::storeKey($key) : null;
+
             // one read of the store: has() reads the value too, and a null is not kept (ISS00413)
-            if (boolval(config('exment.use_cache', false)) && !is_null($val = static::readStore($key))) {
+            if ($useCache && !is_null($val = static::readStore($key, $storeKey))) {
                 static::setRequestSession($key, $val);
                 return $val;
             }
@@ -409,8 +416,8 @@ class System extends ModelBase
             }
 
             // set cache
-            if (boolval(config('exment.use_cache', false))) {
-                static::writeStore($key, $val);
+            if ($useCache) {
+                static::writeStore($key, $val, $storeKey);
             }
             return $val;
         }
@@ -432,11 +439,12 @@ class System extends ModelBase
      * as an object before) is not used.
      *
      * @param string $key
+     * @param string|null $storeKey the key in the store, when it is known already (see cache())
      * @return mixed
      */
-    protected static function readStore($key)
+    protected static function readStore($key, ?string $storeKey = null)
     {
-        $val = static::store()->get(static::storeKey($key));
+        $val = static::store()->get($storeKey ?? static::storeKey($key));
         if (is_null($val)) {
             return null;
         }
@@ -450,14 +458,15 @@ class System extends ModelBase
      *
      * @param string $key
      * @param mixed $value
+     * @param string|null $storeKey the key in the store, when it is known already (see cache())
      */
-    protected static function writeStore($key, $value): void
+    protected static function writeStore($key, $value, ?string $storeKey = null): void
     {
         $plain = static::toCacheValue($value);
         if ($plain === static::NOT_CACHEABLE) {
             return;
         }
-        static::store()->put(static::storeKey($key), $plain, Define::CACHE_CLEAR_MINUTE);
+        static::store()->put($storeKey ?? static::storeKey($key), $plain, Define::CACHE_CLEAR_MINUTE);
     }
 
     /**
