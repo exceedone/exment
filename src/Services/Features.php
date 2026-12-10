@@ -711,6 +711,17 @@ class Features
             'manual' => 'column',
             'who' => false,
         ]);
+        // the typed (physical) columns of the hybrid storage (ISS00064): the conversion of a table and the
+        // creation of a table with typed columns. Listed only when the server allows it
+        // (EXMENT_STORAGE_CONVERSION_ENABLED); off until it is turned on. No endpoints: the conversion page
+        // stays open for the steps back to JSON (Storage\ConversionSwitch)
+        if (Storage\ConversionSwitch::serverEnabled()) {
+            $core[Storage\ConversionSwitch::FEATURE] = static::definition([
+                'label' => 'exment::exment.feature.features.storage_conversion',
+                'description' => 'exment::exment.feature.features.storage_conversion_help',
+                'who' => false,
+            ]);
+        }
         return $core;
     }
 

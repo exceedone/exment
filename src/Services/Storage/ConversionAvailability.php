@@ -5,8 +5,9 @@ namespace Exceedone\Exment\Services\Storage;
 /**
  * Whether table conversion may be started at all in this installation.
  *
- * Production binding: UnavailableConversion (never available) until dual-write, backfill,
- * verification and cutover protections exist. Tests of the schema manager bind their own.
+ * Binding: ConversionSwitch::availability() - EnabledConversion while the server switch
+ * (EXMENT_STORAGE_CONVERSION_ENABLED) and the feature "storage_conversion" are both on, else
+ * UnavailableConversion (the default). Tests of the schema manager bind their own.
  */
 interface ConversionAvailability
 {

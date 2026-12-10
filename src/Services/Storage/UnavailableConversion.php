@@ -3,12 +3,23 @@
 namespace Exceedone\Exment\Services\Storage;
 
 /**
- * Production ConversionAvailability: conversion is not usable. Every internal orchestration
+ * ConversionAvailability while a switch is off (ConversionSwitch, the default): conversion is not usable. Every internal orchestration
  * entry (provision, transitions, backfill, verification) refuses while this is bound.
  * Each code names what must exist first (02 §15.7-§15.10, §15.14).
  */
 class UnavailableConversion implements ConversionAvailability
 {
+    /** @var array<int, string> the switches that are off (ConversionSwitch), listed first */
+    private $switches;
+
+    /**
+     * @param array<int, string> $switches codes of ConversionSwitch::missing()
+     */
+    public function __construct(array $switches = [])
+    {
+        $this->switches = array_values($switches);
+    }
+
     public function isAvailable(): bool
     {
         return false;
@@ -16,12 +27,12 @@ class UnavailableConversion implements ConversionAvailability
 
     public function missing(): array
     {
-        return [
+        return array_merge($this->switches, [
             'integration_verification',   // blocks 1-4 have not been run (migrations, tests, drivers)
             'raw_writer_enforcement',     // raw SQL / plugin value-> / old code: attestation only (§15.8)
             'unresolved_query_semantics', // D-3 empty, D-6 string collation, lookup, unique, contains (§15.15)
             'automatic_indexes',          // L4 / D-8
             'operator_interface',         // the storage_conversion screen exists; what is open is its sign-off (L5 confirmation, attestations)
-        ];
+        ]);
     }
 }

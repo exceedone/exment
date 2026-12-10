@@ -1323,6 +1323,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hybrid storage: the server switch of the typed columns
+    |--------------------------------------------------------------------------
+    |
+    | Off by default. While it is off, no table is converted and no table is created with typed
+    | (physical) columns: every table stays JSON, as before. When it is true, a system administrator
+    | can turn on "Typed columns (storage conversion)" in Feature management; only then are the
+    | conversion and the creation with typed columns offered (Services\Storage\ConversionSwitch).
+    | A SaaS keeps it off for its tenants by leaving this false.
+    |
+    */
+    'storage_conversion_enabled' => env('EXMENT_STORAGE_CONVERSION_ENABLED', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | 7-zip path(for Windows)
     |--------------------------------------------------------------------------
     |

@@ -9,6 +9,7 @@ use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Jobs\StorageConversionJob;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
+use Exceedone\Exment\Services\Storage\ConversionSwitch;
 use Exceedone\Exment\Services\Storage\CutoverConfirmation;
 use Exceedone\Exment\Services\Storage\DrainAttestation;
 use Exceedone\Exment\Services\Storage\PhysicalColumnLifecycle;
@@ -321,7 +322,12 @@ class StorageConversionController extends AdminControllerBase
         // a step back to JSON (cancel, rollback, cleanup, deprovision) is allowed while the conversion is
         // unavailable: a restore is refused until every table is JSON again (ISS00064 H-08)
         if (!$stepBack && !app(ConversionAvailability::class)->isAvailable()) {
-            admin_toastr(exmtrans('storage_conversion.message_unavailable'), 'error');
+            // which switch is off (ConversionSwitch), so the administrator knows what to turn on
+            $switches = array_intersect(app(ConversionAvailability::class)->missing(), [ConversionSwitch::MISSING_SERVER, ConversionSwitch::MISSING_FEATURE]);
+            $why = implode(' ', array_map(function ($code) {
+                return exmtrans('storage_conversion.missing_' . $code);
+            }, $switches));
+            admin_toastr(trim(exmtrans('storage_conversion.message_unavailable') . ' ' . $why), 'error');
             return $back;
         }
         try {
