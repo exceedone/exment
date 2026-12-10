@@ -3,7 +3,7 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Carbon\Carbon;
-use Exceedone\Exment\Auth\LoginThrottle;
+use Exceedone\Exment\Auth\LoginLockout;
 use Exceedone\Exment\Controllers\AuthController;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Middleware\VerifyCsrfToken;
@@ -42,9 +42,9 @@ class LoginUnlockTest extends FeatureTestBase
     {
         // the keys of the other tests stay as they were
         $cache = app('cache')->store(config('cache.limiter'));
-        $cache->forget(LoginThrottle::GENERATION_KEY . '*');
+        $cache->forget(LoginLockout::GENERATION_KEY . '*');
         foreach ($this->names as $name) {
-            $cache->forget(LoginThrottle::GENERATION_KEY . strtolower($name));
+            $cache->forget(LoginLockout::GENERATION_KEY . strtolower($name));
         }
         System::clearCache();
         System::clearRequestSession();
@@ -58,7 +58,7 @@ class LoginUnlockTest extends FeatureTestBase
         System::clearCache();
         $user = $this->user(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $this->be($user);
-        $key = LoginThrottle::twoFactorKey($user->id);
+        $key = LoginLockout::twoFactorKey($user->id);
         $this->limiter()->clear($key);
 
         $this->tryCode('000000');
@@ -156,7 +156,7 @@ class LoginUnlockTest extends FeatureTestBase
     {
         $user = LoginUser::find($id);
         $this->assertInstanceOf(LoginUser::class, $user);
-        foreach (LoginThrottle::names($user) as $name) {
+        foreach (LoginLockout::names($user) as $name) {
             $this->names[] = $name;
         }
         return $user;
@@ -181,7 +181,7 @@ class LoginUnlockTest extends FeatureTestBase
             }
             $this->assertTrue($this->limiter()->tooManyAttempts($key, 3));
         }
-        $key = LoginThrottle::twoFactorKey($user->id);
+        $key = LoginLockout::twoFactorKey($user->id);
         for ($i = 0; $i < 3; $i++) {
             $this->limiter()->hit($key, 3600);
         }
@@ -196,7 +196,7 @@ class LoginUnlockTest extends FeatureTestBase
         foreach ($ips as $ip) {
             $this->assertFalse($this->limiter()->tooManyAttempts($this->formKey($user, $ip), 3), "the login form from $ip");
         }
-        $this->assertFalse($this->limiter()->tooManyAttempts(LoginThrottle::twoFactorKey($user->id), 3), 'the 2-step verification');
+        $this->assertFalse($this->limiter()->tooManyAttempts(LoginLockout::twoFactorKey($user->id), 3), 'the 2-step verification');
     }
 
     /**

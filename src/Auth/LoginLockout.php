@@ -9,14 +9,14 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Enums\SystemTableName;
 
 /**
- * The counts of the failed logins (ThrottlesLogins), cleared for a user.
+ * The lockout of the failed logins (ThrottlesLogins), cleared for a user.
  *
  * The key of the login form has the IP address in it, and the keys of the
  * other addresses can not be found. So the key also has a number for the
  * name the user signs in with (and one for all the users): adding 1 to the
  * number makes new keys, and the old counts are no longer read.
  */
-class LoginThrottle
+class LoginLockout
 {
     public const GENERATION_KEY = 'exment_login_throttle_gen|';
 

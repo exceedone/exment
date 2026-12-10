@@ -98,8 +98,8 @@ trait ThrottlesLogins
     protected function throttleKey(Request $request)
     {
         $username = strval($request->input($this->username()));
-        // + the number of the name once its counts were cleared (LoginThrottle)
-        return Str::lower($username).'|'.$request->ip().\Exceedone\Exment\Auth\LoginThrottle::suffix($username);
+        // + the number of the name once its counts were cleared (LoginLockout)
+        return Str::lower($username).'|'.$request->ip().\Exceedone\Exment\Auth\LoginLockout::suffix($username);
     }
 
     /**
