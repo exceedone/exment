@@ -453,7 +453,9 @@ class SyncEngineTest extends UnitTestBase
         /** @var array<int, array<string, mixed>> $list */
         $list = array_get($template, 'admin_menu', []);
         $menus = collect($list)->keyBy('menu_name');
-        $this->assertSame('admin', array_get($menus->get('sync'), 'parent_name'));
+        // a new site of 7.4.0: in "Admin: Automation", after the scheduled jobs (ISS03082)
+        $this->assertSame('admin_automation', array_get($menus->get('sync'), 'parent_name'));
+        $this->assertSame('admin_automation', array_get($menus->get('scheduled_jobs'), 'parent_name'));
         $this->assertSame(intval(array_get($menus->get('scheduled_jobs'), 'order')) + 1, intval(array_get($menus->get('sync'), 'order')));
         $this->assertFileExists(exment_package_path('database/migrations/2026_12_10_000001_add_sync_menu_under_admin.php'));
         $this->assertSame('sync', array_get(Features::core(), SyncEngine::FEATURE . '.menu'));

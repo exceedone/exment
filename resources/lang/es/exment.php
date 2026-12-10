@@ -4795,6 +4795,17 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'title' => 'Nombre visible del menú',
         'visible_role_groups' => 'Grupos de roles que lo ven',
         'visible_role_groups_help' => 'Muestra este grupo del menú, con los menús que contiene, solo a los miembros de los grupos de roles elegidos. Si se deja vacío, se muestra a todos, como antes (los permisos de los menús que contiene siguen aplicándose). Los administradores del sistema siempre lo ven.',
+        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        'admin_groups' => [
+            'data' => 'Administración: Datos',
+            'users' => 'Administración: Usuarios y permisos',
+            'automation' => 'Administración: Automatización',
+            'appearance' => 'Administración: Apariencia',
+            'plugins' => 'Administración: Plugins',
+            'settings' => 'Administración: Configuración',
+            'logs' => 'Administración: Registros y auditoría',
+            'tools' => 'Administración: Herramientas',
+        ],
         'arrange' => [
             'button' => 'Ordenar en el orden estándar',
             'description' => 'Coloca los menús de Exment y de los plugins oficiales en el orden de un sitio recién instalado (las categorías del mapa de funciones y las tres configuraciones). Los menús que usted creó, los menús de tablas y los demás menús no se mueven, y no se elimina ningún menú. Los títulos "HOME", "Manage Master" y "Admin Setting" solo cambian si siguen siendo los que asignó Exment. Se conserva el menú tal como estaba y "Deshacer" lo restaura.',

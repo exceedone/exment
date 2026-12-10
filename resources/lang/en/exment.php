@@ -4817,6 +4817,17 @@ If it was not you, change your password and tell the administrators.",
         'title' => 'Menu View Name',
         'visible_role_groups' => 'Role groups that see it',
         'visible_role_groups_help' => 'Show this group of the menu, with the menus in it, only to the members of the chosen role groups. Empty shows it to everyone, as before (the permissions of the menus inside still apply). System administrators always see it.',
+        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        'admin_groups' => [
+            'data' => 'Admin: Data',
+            'users' => 'Admin: Users & Permissions',
+            'automation' => 'Admin: Automation',
+            'appearance' => 'Admin: Appearance',
+            'plugins' => 'Admin: Plugins',
+            'settings' => 'Admin: Settings',
+            'logs' => 'Admin: Logs & Audit',
+            'tools' => 'Admin: Tools',
+        ],
         'arrange' => [
             'button' => 'Arrange in the standard order',
             'description' => 'Puts the menus of Exment and of the official plugins in the order of a newly installed site (the groups of the feature map, the three settings). Menus you made, table menus and other menus do not move, and no menu is removed. The titles "HOME", "Manage Master" and "Admin Setting" change only while they are the ones Exment gave. The menu as it was is kept, and "Undo" puts it back.',
