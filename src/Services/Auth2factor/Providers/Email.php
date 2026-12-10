@@ -106,7 +106,7 @@ class Email
     protected function throttleKey(\Illuminate\Http\Request $request): string
     {
         $loginuser = \Admin::user();
-        return \Exceedone\Exment\Auth\LoginThrottle::twoFactorKey($loginuser ? $loginuser->id : \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()));
+        return \Exceedone\Exment\Auth\LoginLockout::twoFactorKey($loginuser ? $loginuser->id : \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()));
     }
 
     /**

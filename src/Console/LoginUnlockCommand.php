@@ -2,7 +2,7 @@
 
 namespace Exceedone\Exment\Console;
 
-use Exceedone\Exment\Auth\LoginThrottle;
+use Exceedone\Exment\Auth\LoginLockout;
 use Illuminate\Console\Command;
 
 /**
@@ -32,7 +32,7 @@ class LoginUnlockCommand extends Command
     public function handle(): int
     {
         if ($this->option('all')) {
-            LoginThrottle::clearAll();
+            LoginLockout::clearAll();
             $this->info('the failed logins of all the users were cleared.');
             return 0;
         }
@@ -44,10 +44,10 @@ class LoginUnlockCommand extends Command
         }
 
         // the name as it was typed (LDAP and the like), and the names of the user found with it
-        LoginThrottle::clearName($username);
-        $users = LoginThrottle::findUsers($username);
+        LoginLockout::clearName($username);
+        $users = LoginLockout::findUsers($username);
         foreach ($users as $login_user) {
-            LoginThrottle::clearUser($login_user);
+            LoginLockout::clearUser($login_user);
         }
 
         $this->info("the failed logins of \"{$username}\" were cleared" . (count($users) > 0 ? " (login users: " . count($users) . ")." : '.'));
