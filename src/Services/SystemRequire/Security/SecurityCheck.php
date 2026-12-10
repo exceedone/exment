@@ -38,6 +38,7 @@ class SecurityCheck
         LogSecurity::class,
         SupportedVersionSecurity::class,
         SessionCookieSecurity::class,
+        SamlLibrarySecurity::class,
     ];
 
     /** @var array<string, SecurityBase> */
