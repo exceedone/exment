@@ -459,6 +459,12 @@ class Define
     public const SYSTEM_KEY_SESSION_HAS_CUSTOM_TABLE_ORDER = "has_custom_table_order";
     public const SYSTEM_KEY_SESSION_HAS_CUSTOM_COLUMN_ORDER = "has_custom_column_order";
     public const SYSTEM_KEY_SESSION_AUTH_2FACTOR = "auth_2factor";
+    // when the 2-step verification was passed (a timestamp): older than the start of the 2-step verification, asked again
+    public const SYSTEM_KEY_SESSION_AUTH_2FACTOR_AT = "auth_2factor_at";
+    // "later" in the grace period: until when (a timestamp); after it, asked again
+    public const SYSTEM_KEY_SESSION_AUTH_2FACTOR_LATER_UNTIL = "auth_2factor_later_until";
+    // logged in by SAML or OAuth: the provider checked the user, no code is asked (as before)
+    public const SYSTEM_KEY_SESSION_AUTH_2FACTOR_BY_PROVIDER = "auth_2factor_by_provider";
     public const SYSTEM_KEY_SESSION_CUSTOM_LOGIN_USER = "custom_login_user";
     public const SYSTEM_KEY_SESSION_PROVIDER_TOKEN = "provider_token";
     public const SYSTEM_KEY_SESSION_SAML_SESSION = "saml_session";
