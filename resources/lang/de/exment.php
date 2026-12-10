@@ -9246,6 +9246,9 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'not_https' => 'Das Ziel ist nicht https.',
             'destination_not_allowed' => 'Das Ziel führt nach innen (private Adresse o. Ä.); nicht gesendet.',
             'body_too_large' => 'Der Inhalt ist zu groß.',
+            'response_too_large' => 'Die Antwort des Ziels war zu groß und wurde abgebrochen.',
+            'timeout' => 'Das Ziel hat nicht rechtzeitig geantwortet.',
+            'send_failed' => 'Senden an das Ziel nicht möglich (keine Verbindung usw.). Details im Serverprotokoll.',
         ],
         'left_out' => 'Verschlüsselte Spalten werden nicht nach außen gesendet und blieben leer: :columns',
         'builder' => [

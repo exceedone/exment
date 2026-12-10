@@ -9246,6 +9246,9 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'not_https' => 'Nơi nhận không phải https.',
             'destination_not_allowed' => 'Nơi nhận là địa chỉ nội bộ v.v.; không gửi.',
             'body_too_large' => 'Nội dung gửi quá lớn.',
+            'response_too_large' => 'Phản hồi từ nơi nhận quá lớn nên đã dừng giữa chừng.',
+            'timeout' => 'Nơi nhận không phản hồi kịp thời.',
+            'send_failed' => 'Không gửi được đến nơi nhận (không kết nối được, v.v.). Xem chi tiết trong log của máy chủ.',
         ],
         'left_out' => 'Cột được mã hóa không gửi ra ngoài và đã để trống: :columns',
         'builder' => [
