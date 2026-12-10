@@ -115,9 +115,9 @@ dc exec -T php grep -E '^(APP_ENV|APP_URL|DB_|QUEUE_CONNECTION|EXMENT_)' .env
 
 ```bash
 mkdir -p exment-boilerplate/storage/iss64
-cp <この md のフォルダー>/iss64_*.php exment-boilerplate/storage/iss64/
+cp <exment の枝>/tests/iss64/{register,setup,loop,check}.php exment-boilerplate/storage/iss64/
 dc exec -T php chown -R www-data:www-data storage/iss64
-for f in register setup loop check; do app php -l storage/iss64/iss64_$f.php; done
+for f in register setup loop check; do app php -l storage/iss64/$f.php; done
 app php storage/iss64/register.php      # registered: ... と出る
 ```
 
@@ -164,6 +164,8 @@ docker compose -f docker-compose.yml -f docker-compose.mysql.yml exec -u www-dat
 ```
 
 - テストの間、ずっと動かしておきます。止まったら同じコマンドでまた動かし、時刻を記録します。
+- ワーカーが動いているかは、コンテナに `ps` がないので `/proc` で数えます：
+  `dc exec -T php sh -c 'grep -l "queue:work" /proc/[0-9]*/cmdline 2>/dev/null | wc -l'`（1 以上なら動いている）
 
 ## 2. データを作る
 
