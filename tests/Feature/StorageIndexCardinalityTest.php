@@ -174,7 +174,9 @@ class StorageIndexCardinalityTest extends FeatureTestBase
         $run = function (int $dir) use ($table, $views): array {
             System::clearCache();
             $q = CustomTable::getEloquent($table->id)->getValueQuery();
-            \Exceedone\Exment\Model\CustomView::find($views[$dir])->filterSortModel($q);
+            /** @var \Exceedone\Exment\Model\CustomView $view */
+            $view = \Exceedone\Exment\Model\CustomView::query()->findOrFail($views[$dir]);
+            $view->filterSortModel($q);
             $q->orderBy(getDBTableName($table) . '.id', $dir === 1 ? 'asc' : 'desc');
             return ['sql' => $q->toSql(), 'ids' => array_map('intval', $q->pluck('id')->all())];
         };

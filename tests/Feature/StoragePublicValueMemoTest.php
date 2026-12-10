@@ -3,9 +3,12 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
+use Illuminate\Support\Facades\DB;
 
 /**
  * ISS00064 (2026-12-10): the lists of a converted table were 80-100 ms slower than in JSON, on the PHP side. "value" is
@@ -38,11 +41,18 @@ class StoragePublicValueMemoTest extends FeatureTestBase
         return CustomTable::getEloquent($table->table_name);
     }
 
+    private function row(CustomTable $table, int $id): CustomValue
+    {
+        $row = $table->getValueModel()->query()->findOrFail($id);
+        $this->assertInstanceOf(CustomValue::class, $row);
+        return $row;
+    }
+
     public function testTheValueOfARowIsKeptAndEveryChangeIsSeen(): void
     {
         $table = $this->convertedTable();
         $id = (int)$table->getValueModel()->query()->orderBy('id')->value('id');
-        $row = $table->getValueModel()->query()->find($id);
+        $row = $this->row($table, $id);
         $this->assertTrue($row->storageReadsPhysical());
 
         $first = $row->value;
@@ -59,16 +69,17 @@ class StoragePublicValueMemoTest extends FeatureTestBase
         $this->assertSame('42', $row->value['num']);
         $row->save();
         $this->assertSame('42', $row->value['num'], 'after the save');
-        $this->assertSame('42', $table->getValueModel()->query()->find($id)->value['num'], 'read from the database');
+        $this->assertSame('42', $this->row($table, $id)->value['num'], 'read from the database');
 
         // the typed column changed under the loaded row: refresh() reads it
-        \DB::table(getDBTableName($table))->where('id', $id)->update([PhysicalNaming::stagingColumn(\Exceedone\Exment\Model\CustomColumn::getEloquent('day', $table)) => '2027-01-31']);
+        $dayColumn = PhysicalNaming::stagingColumn(CustomColumn::getEloquent('day', $table));
+        DB::table(getDBTableName($table))->where('id', $id)->update([$dayColumn => '2027-01-31']);
         $this->assertSame('2026-12-01', $row->value['day'], 'the loaded row: as loaded');
         $row->refresh();
         $this->assertSame('2027-01-31', $row->value['day'], 'refreshed: the typed column');
 
         // a typed attribute set directly
-        $row->setAttribute(PhysicalNaming::stagingColumn(\Exceedone\Exment\Model\CustomColumn::getEloquent('day', $table)), '2027-02-01');
+        $row->setAttribute($dayColumn, '2027-02-01');
         $this->assertSame('2027-02-01', $row->value['day']);
 
         // a new row
