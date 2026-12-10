@@ -178,6 +178,42 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
         $this->assertSame([], NewTableStorage::takeNotes());
     }
 
+    /**
+     * Studio (a blank form) makes its columns one by one: the storage is decided once they are all there, so a
+     * table over the limits is made as JSON (not refused half way by an ALTER), and one within them is physical.
+     */
+    public function testStudioDecidesWithAllItsColumns(): void
+    {
+        if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+            $this->markTestSkipped('the row size limit of this test is the one of MySQL / MariaDB');
+        }
+        config(['exment.storage_new_table_mode' => 'column']);
+        NewTableStorage::takeNotes();
+        $fields = function (int $files) {
+            $out = [['type' => ColumnType::TEXT, 'label' => 'title', 'column_name' => 'title']];
+            for ($i = 1; $i <= $files; $i++) {
+                $out[] = ['type' => ColumnType::FILE, 'label' => "f$i", 'column_name' => "f$i"];
+            }
+            return $out;
+        };
+
+        $big = $this->uniqueName('hyb_nt_sf_');
+        $table = \Exceedone\Exment\Services\Studio\BlankFormBuilder::build(\Exceedone\Exment\Services\Studio\BlankFormBuilder::normalize([
+            'table_view_name' => $big, 'table_name' => $big, 'fields' => $fields(22),
+        ]));
+        $this->assertSame([StorageMode::JSON, StorageState::JSON], $this->modeOf($big), 'over the limits: JSON, not refused');
+        $this->assertCount(23, $this->fresh($big)->custom_columns_cache);
+        $this->assertArrayHasKey($big, NewTableStorage::takeNotes(), 'the administrator is told');
+        $this->assertSame((int)$table->id, (int)$this->fresh($big)->id);
+
+        $small = $this->uniqueName('hyb_nt_ss_');
+        \Exceedone\Exment\Services\Studio\BlankFormBuilder::build(\Exceedone\Exment\Services\Studio\BlankFormBuilder::normalize([
+            'table_view_name' => $small, 'table_name' => $small, 'fields' => $fields(2),
+        ]));
+        $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], $this->modeOf($small));
+        $this->assertSame([], NewTableStorage::takeNotes());
+    }
+
     /** M3 is for new tables only: the initializer itself still refuses a table over the limits, and changes nothing. */
     public function testTheInitializerItselfStillRefusesOverTheLimits(): void
     {

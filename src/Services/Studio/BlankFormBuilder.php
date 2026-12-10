@@ -447,13 +447,17 @@ class BlankFormBuilder
 
             // makes the table of the data (the columns alter it when they are saved)
             $table->createTable();
-            // its storage: EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage); initialized while it has no column yet
-            \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode(), \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
 
             foreach ($screen['fields'] as $index => $field) {
                 // the first item names the data in lists and links, like the title of a kintone record
                 static::makeColumn($table, $field, $index + 1, $index === 0);
             }
+
+            // its storage: EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage), decided with all its columns there (as a
+            // template is): over a limit of the database the table stays JSON (M3) instead of an ALTER refused
+            // half way; otherwise the typed columns are made at once, while the table is still empty
+            System::clearRequestSession();
+            \Exceedone\Exment\Services\Storage\NewTableStorage::apply(CustomTable::getEloquent($table->id), \Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode(), \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
 
             if (isset($screen['menu_parent_id'])) {
                 $order = intval(Menu::where('parent_id', $screen['menu_parent_id'])->max('order')) + 1;
