@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Services\Automation;
 
+use Exceedone\Exment\Enums\NotifySavedType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomValue;
@@ -59,8 +60,9 @@ class NotifyAction
             ], 'gives' => ['sent' => strval(count($people))]];
         }
 
+        $prms = static::prms($context);
         foreach ($people as $user) {
-            $params = ['mail_template' => $template, 'custom_value' => $context->record, 'user' => $user];
+            $params = ['mail_template' => $template, 'custom_value' => $context->record, 'user' => $user, 'prms' => $prms];
             if (in_array('mail', $channels, true) && NotifyService::getAddress($user) !== null) {
                 NotifyService::notifyMail($params);
             }
@@ -69,6 +71,27 @@ class NotifyAction
             }
         }
         return ['status' => 'done', 'gives' => ['sent' => strval(count($people))]];
+    }
+
+    /**
+     * The words of the template that the notifications of Exment fill on a save (Notify):
+     * ${create_or_update} (created for a record created, else updated: an update, a step of a
+     * workflow, a button), ${target_user} (who saved it last) and ${saved_type}. Nothing without a
+     * record (a schedule).
+     *
+     * @return array<string, string|null>
+     */
+    public static function prms(RunContext $context): array
+    {
+        if ($context->record === null) {
+            return [];
+        }
+        $type = NotifySavedType::getEnum($context->event === 'created' ? NotifySavedType::CREATE : NotifySavedType::UPDATE);
+        return [
+            'target_user' => $type->getTargetUserName($context->record),
+            'create_or_update' => $type->getLabel(),
+            'saved_type' => strval($type->getValue()),
+        ];
     }
 
     /**

@@ -9274,6 +9274,9 @@ ${document_summary}
             'not_https' => '送り先が https ではありません。',
             'destination_not_allowed' => '送り先が社内のアドレスなどで、送れません。',
             'body_too_large' => '送る中身が大きすぎます。',
+            'response_too_large' => '送り先からの返事が大きすぎるので、途中で止めました。',
+            'timeout' => '送り先が時間内に答えませんでした。',
+            'send_failed' => '送り先に送れませんでした（つながらないなど）。くわしくはサーバーのログを見てください。',
         ],
         'left_out' => '暗号化した列は外へ送らないので空にしました：:columns',
         'builder' => [
