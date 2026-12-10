@@ -2,10 +2,10 @@
 
 namespace Exceedone\Exment\Services\DataImportExport\Formats\SpOut;
 
+use Exceedone\Exment\Services\DataImportExport\Formats\CsvFileWriter;
 use Exceedone\Exment\Services\DataImportExport\Formats\CsvTrait;
 use OpenSpout\Reader\CSV\Options as ReaderOptions;
 use OpenSpout\Reader\CSV\Reader;
-use OpenSpout\Writer\CSV\Writer;
 
 class Csv extends SpOut
 {
@@ -13,6 +13,24 @@ class Csv extends SpOut
 
     // @phpstan-ignore-next-line
     protected $accept_extension = 'csv,zip';
+
+    /**
+     * Whether the export writes the BOM; null: the setting "export_append_csv_bom".
+     *
+     * @var bool|null
+     */
+    protected $bom;
+
+    /**
+     * Write the BOM (true) or not (false) whatever the setting says (the operation log: true).
+     *
+     * @return $this
+     */
+    public function bom(?bool $bom)
+    {
+        $this->bom = $bom;
+        return $this;
+    }
 
 
     /**
@@ -77,12 +95,16 @@ class Csv extends SpOut
 
 
     /**
-     * @return Writer
+     * Not the writer of openspout (a BOM, and quotes only where needed): the CSV of Exment as
+     * the PhpSpreadsheet export writes it (no BOM unless export_append_csv_bom, every field
+     * quoted), whichever library exports.
+     *
+     * @return CsvFileWriter
      */
     // @phpstan-ignore-next-line
     protected function createWriter($spreadsheet)
     {
-        return new Writer();
+        return new CsvFileWriter($this->bom);
     }
 
 

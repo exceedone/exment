@@ -3,10 +3,13 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ApiScope;
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\EditConflict;
+use Exceedone\Exment\Services\Encryption\DataKeys;
+use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +34,8 @@ class EditConflictTest extends ApiTestBase
 
     protected function tearDown(): void
     {
+        config(['exment.data_encryption_keys' => '']);
+        DataKeys::reset();
         System::clearCache();
         parent::tearDown();
     }
@@ -201,5 +206,63 @@ class EditConflictTest extends ApiTestBase
         $this->flushHeaders();
         $this->withHeaders(['Authorization' => "Bearer $token"])->putJson($url, ['value' => ['text' => 'again']])->assertOk();
         $this->assertSame('again', $this->textOf($table, $id));
+    }
+
+    /**
+     * An encrypted column (ISS00148) on the page of a stopped save: "****" before and now, never
+     * the encrypted text of the revision or the plain value, even for a system administrator
+     * (who may reveal the values elsewhere). The version in the page is a keyed hash.
+     */
+    public function testAnEncryptedColumnIsMaskedOnTheConflictPage(): void
+    {
+        config(['exment.data_encryption_keys' => 'k1:' . base64_encode(str_repeat('a', 32))]);
+        DataKeys::reset();
+        $table = $this->table();
+        /** @var CustomColumn $column */
+        $column = CustomColumn::getEloquent('text', $table);
+        $column->setOption('encrypted', '1');
+        $column->save();
+        System::clearCache();
+
+        $id = intval($table->getValueModel()->query()->orderBy('id')->value('id'));
+        $this->saveByAnother($table, $id, 'secret-before-1111');
+        $this->assertStringStartsWith(EncryptedValue::PREFIX, $this->textOf($table, $id), 'kept encrypted');
+
+        $version = $this->openedVersion($table, $id);
+        // the version is not the plain hash of the values
+        $opened = $table->getValueModel($id);
+        $plain = sha1(implode("\n", [strval($opened->updated_at), strval(json_encode($opened->getAttribute('value'), JSON_UNESCAPED_UNICODE))]));
+        $this->assertNotSame($plain, $version);
+
+        $this->saveByAnother($table, $id, 'secret-after-2222');
+
+        $this->loginAdmin();
+        $url = admin_url('data/' . $table->table_name . '/' . $id);
+        $this->put($url, [EditConflict::FIELD => $version, 'value' => ['text' => 'typed by admin']], $this->ajax());
+        $this->assertStringStartsWith(EncryptedValue::PREFIX, $this->textOf($table, $id), 'not saved over');
+
+        $told = EditConflict::toldFor($table->table_name, $id);
+        $this->assertNotNull($told);
+        /** @var array<int, array{column: string, before: mixed, now: mixed}> $told_columns */
+        $told_columns = (array)$told['conflict']['columns'];
+        $columns = array_column($told_columns, null, 'column');
+        $this->assertArrayHasKey('text', $columns, 'the encrypted column is told as changed');
+        $this->assertSame(EncryptedValue::MASK, $columns['text']['before']);
+        $this->assertSame(EncryptedValue::MASK, $columns['text']['now']);
+
+        $box = EditConflict::boxHtml($told, $url);
+        foreach ([$box, json_encode($told)] as $text) {
+            $this->assertStringNotContainsString(EncryptedValue::PREFIX, strval($text));
+            $this->assertStringNotContainsString('secret-before', strval($text));
+            $this->assertStringNotContainsString('secret-after', strval($text));
+        }
+        $this->assertStringContainsString(EncryptedValue::MASK, $box);
+
+        // the edit page drawn again with the box
+        $html = strval($this->get(admin_url('data/' . $table->table_name . '/' . $id . '/edit'), $this->ajax())->assertOk()->getContent());
+        $this->assertStringContainsString('id="exment-edit-conflict"', $html);
+        $this->assertStringNotContainsString(EncryptedValue::PREFIX, $html);
+        $this->assertStringNotContainsString('secret-before', $html);
+        $this->assertStringNotContainsString('secret-after', $html);
     }
 }
