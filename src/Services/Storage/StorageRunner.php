@@ -148,6 +148,12 @@ abstract class StorageRunner
     {
         $this->preconditions();
         $batchSize = max(1, min($batchSize, static::maxBatch()));
+        // 3 attempts: a deadlock with a user's save (it holds rows of the batch and waits for another, or the other
+        // way round) rolls the batch back and runs it again (Laravel retries only on concurrency errors); the batch
+        // re-reads its run, state and rows, so a retry is the same as a new call
+        // 3 attempts: a deadlock with a user's save (it holds a row of the batch and waits for another, or the
+        // other way round) rolls the batch back and runs it again; Laravel retries only on concurrency errors.
+        // The batch re-reads its run, state and rows, so a retry is the same as a new call.
         return DB::transaction(function () use ($table, $runId, $batchSize) {
             $run = StorageRunRepository::lock($runId);
             if (!$run || (int)$run->custom_table_id !== (int)$table->id || $run->kind !== $this->kind()) {
@@ -226,7 +232,7 @@ abstract class StorageRunner
             $status = $this->status(StorageRunRepository::lock((int)$run->id));
             $status['idle'] = $idle;
             return $status;
-        });
+        }, 3);
     }
 
     /**

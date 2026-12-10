@@ -84,6 +84,28 @@ final class StorageBulkWrite
     }
 
     /**
+     * Dual-write projection of a statement that wrote the whole `value` of one row: every typed
+     * column and value_original from the persisted JSON (as the backfill writes them).
+     *
+     * @param mixed $id
+     */
+    public static function projectRow(CustomTable $table, string $db_table_name, $id): void
+    {
+        $empty = Projection::of($table, null)->typed();
+        DualWriter::assertColumnsExist($db_table_name, array_keys($empty));
+
+        $row = DB::table($db_table_name)->where('id', $id)->lockForUpdate()->first(['value']);
+        if (!$row) {
+            return;
+        }
+        $projection = Projection::of($table, Projection::decode($row->value === null ? null : (string)$row->value));
+        $original = $projection->original();
+        $update = $projection->typed();
+        $update[PhysicalNaming::VALUE_ORIGINAL] = empty($original) ? null : Json::encode($original);
+        DB::table($db_table_name)->where('id', $id)->update($update);
+    }
+
+    /**
      * Dual-write preflight of removeKey: driver and key name.
      */
     public static function assertRemoveKeySupported(CustomTable $table, string $column_name): void

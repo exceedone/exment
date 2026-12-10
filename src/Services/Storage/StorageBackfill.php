@@ -76,14 +76,17 @@ class StorageBackfill extends StorageRunner
                 $outcomes[$id] = 'settled';
                 continue;
             }
-            $still = DB::table($db_table_name)->where('id', $id);
-            if (!$still->exists()) {
+            // locking reads: they see the latest committed row, not the snapshot of the batch, so a
+            // row changed by another connection without the projection (a write outside the storage
+            // write protocol) is a conflict and is written again from its new JSON on the next pass
+            $still = DB::table($db_table_name)->where('id', $id)->lockForUpdate()->first(['id']);
+            if ($still === null) {
                 $outcomes[$id] = 'deleted';
                 continue;
             }
-            $same = DB::table($db_table_name)->where('id', $id);
+            $same = DB::table($db_table_name)->where('id', $id)->lockForUpdate();
             DriverSupport::whereValueIs($same, $raw);
-            if ($same->exists()) {
+            if ($same->first(['id']) !== null) {
                 $counts['unchanged']++;
                 StorageRunRepository::addL5($counts, $projection->reasons());
                 $outcomes[$id] = 'settled';
