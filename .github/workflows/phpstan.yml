@@ -42,7 +42,7 @@ jobs:
         with:
           repository: ${{ env.EXMENT_BOILERPLATE_REPOSITORY}}
           # 7.2 keeps the boilerplate of 7.2 (simple-qrcode); main moved to bacon-qr-code 3
-          ref: 7.2
+          ref: chore/72-lock-composer-guzzle
           path: ./docker-exment/exment-boilerplate
 
       - uses: actions/checkout@v4
