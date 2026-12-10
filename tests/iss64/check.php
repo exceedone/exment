@@ -298,6 +298,8 @@ function readLogs(array $files): array
             throw new RuntimeException("log $f not found");
         }
         $line = 0;
+        $run = 0;
+        $lastSeq = 0;
         while (($s = fgets($h)) !== false) {
             $line++;
             $e = json_decode($s, true);
@@ -306,12 +308,20 @@ function readLogs(array $files): array
                 continue;
             }
             $e['file'] = basename($f);
+            // the order the loop wrote it: seq, which starts again at 1 when a loop is started again on the same
+            // log (it appends); "run" counts those starts
+            $run += (isset($e['seq']) && (int)$e['seq'] <= $lastSeq) ? 1 : 0;
+            $lastSeq = (int)($e['seq'] ?? $line);
+            $e['run'] = $run;
             $all[] = $e;
         }
         fclose($h);
     }
+    // In write order (seq), never by time: the clock of a container can go back (it went back 0.6 s and an older
+    // write was taken as the last one: a false NG). A loop writes its rows only (ids split by --worker), so the
+    // order between two logs does not matter; within one log, seq is the order the requests were made and answered.
     usort($all, function ($a, $b) {
-        return [$a['t0'], $a['file'], $a['seq']] <=> [$b['t0'], $b['file'], $b['seq']];
+        return [$a['file'], $a['run'], (int)($a['seq'] ?? 0)] <=> [$b['file'], $b['run'], (int)($b['seq'] ?? 0)];
     });
     return $all;
 }

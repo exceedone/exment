@@ -131,6 +131,9 @@ app php storage/iss64/register.php      # registered: ... と出る
 
 写す処理と確かめる処理は、キューのジョブで少しずつ進みます。`QUEUE_CONNECTION=sync` のままだと、画面が「キューが同期のため…」と断ります。
 
+- 変換のジョブ（物理列の準備・バックフィル・検証・後始末・インデックス・物理列の削除）は、**専用のキュー `exment-storage`** に入ります（通知のジョブの後ろで待たないため。前の試験では default のキューで 69 秒待ちました）。ワーカーは `--queue=exment-storage,default` で動かします（1-8）。名前は `.env` の `EXMENT_STORAGE_QUEUE` で変えられます。
+- ワーカーが 5 分たってもジョブを取りに来ないと、変換の画面に「ワーカーがジョブを取りに来ません…`php artisan queue:work --queue=exment-storage,default`」と出ます（分は `EXMENT_STORAGE_QUEUE_WAIT_MINUTES`）。
+
 ```bash
 app php artisan queue:table          # jobs テーブルの migration を作る
 # ジョブは 1 回で最大 600 秒動きます。初めの 90 秒だと、終わる前に同じジョブがもう一度出されます。
@@ -160,7 +163,7 @@ app php vendor/exceedone/exment/tests/Support/storage-guard-check.php
 ```bash
 cd ~/work/iss64/docker-exment
 docker compose -f docker-compose.yml -f docker-compose.mysql.yml exec -u www-data php \
-  php artisan queue:work database --queue=default --sleep=1 --tries=3 --timeout=900 -v
+  php artisan queue:work database --queue=exment-storage,default --sleep=1 --tries=3 --timeout=900 -v
 ```
 
 - テストの間、ずっと動かしておきます。止まったら同じコマンドでまた動かし、時刻を記録します。
@@ -250,9 +253,9 @@ docker compose -f docker-compose.yml -f docker-compose.mysql.yml exec -u www-dat
 
 | 順 | ボタン | すること・見ること |
 |---|---|---|
-| 1 | 物理列を準備する | ジョブ。状態が「物理列準備済み」になるまで待つ。列を足す DDL の間のループの待ち時間を見る |
+| 1 | 物理列を準備する | ジョブ。列を足している間は状態が「物理列を準備中」、すべての列ができると「物理列準備済み」になる（前は始めた時に「準備済み」と出ていた）。「準備中」の間に二重書き込みのボタンが出ないこと。列を足す DDL の間のループの待ち時間を見る |
 | 2 | 二重書き込みを開始する | すぐ終わる |
-| 3 | （ワーカーを入れ直す） | 端末 2 の Ctrl+C → 同じコマンド。チェック「キューワーカーを現在のコードで再起動した」のため |
+| 3 | （ワーカーを入れ直す） | **変換のジョブが動いていないときに**ワーカーを入れ直す（画面の状態の下に「…のジョブが動いています」が出ていないこと）。端末 2 の Ctrl+C → 同じコマンド。チェック「キューワーカーを現在のコードで再起動した」のため。ジョブの途中で止めると、そのジョブは `retry_after`（900 秒）まで出し直されません。そのときは画面に「ジョブが進んでいません」と「ジョブをもう一度出す」が出るので、押して続けます（2 回動いても同じ列を 2 回足したり、同じ行を 2 回書いたりしません） |
 | 4 | バックフィルを開始する | チェック 5 つを付け、「実施した内容」に「hybrid storage conversion test、外からの書き込みなし」と書く。終わるまで待つ（進捗が完了、再試行待ち 0） |
 | 5 | 検証を開始・再開する | 終わるまで待つ。結果が「合格」、再試行待ち 0 |
 | 6 | 確認待ちにする | L5 の表を写真に撮る。数を setup の数と比べる |
