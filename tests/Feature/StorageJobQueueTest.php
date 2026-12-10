@@ -76,13 +76,14 @@ class StorageJobQueueTest extends FeatureTestBase
 
         $now = time();
         $status = StorageJobProgress::status($id, $now);
-        $this->assertSame(['provision', 'queued', null], [$status['step'] ?? null, $status['phase'] ?? null, $status['hint'] ?? 'x']);
+        $this->assertSame(['provision', 'queued', null], [$status['step'] ?? null, $status['phase'] ?? null, $status === null ? 'x' : $status['hint']]);
         // no worker took it for the wait (5 minutes by default): the page says to run one for the queue
         $this->assertSame(StorageJobProgress::HINT_WAITING_WORKER, StorageJobProgress::status($id, $now + 5 * 60)['hint'] ?? null);
 
         // a worker took it: running, and no progress for the wait is "stalled"
         StorageJobProgress::started($id, 'provision');
-        $this->assertSame(['running', null], [StorageJobProgress::status($id)['phase'] ?? null, StorageJobProgress::status($id)['hint'] ?? 'x']);
+        $running = StorageJobProgress::status($id);
+        $this->assertSame(['running', null], [$running['phase'] ?? null, $running === null ? 'x' : $running['hint']]);
         $this->assertSame(StorageJobProgress::HINT_STALLED, StorageJobProgress::status($id, time() + 5 * 60)['hint'] ?? null);
 
         // finished: nothing to show

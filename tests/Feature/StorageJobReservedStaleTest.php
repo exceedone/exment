@@ -184,8 +184,9 @@ class StorageJobReservedStaleTest extends FeatureTestBase
         $id = (int)$this->table()->id;
         $this->reservedJob(StorageConversionJob::OP_PROVISION, 30);
         $status = StorageJobProgress::status($id);
-        $this->assertSame(['running', null], [$status['phase'] ?? null, $status['hint'] ?? 'x'], 'taken: running, not "waiting for a worker"');
-        $this->assertSame(['running', null], [StorageJobProgress::status($id, time() + 4 * 60)['phase'] ?? null, StorageJobProgress::status($id, time() + 4 * 60)['hint'] ?? 'x']);
+        $this->assertSame(['running', null], [$status['phase'] ?? null, $status === null ? 'x' : $status['hint']], 'taken: running, not "waiting for a worker"');
+        $later = StorageJobProgress::status($id, time() + 4 * 60);
+        $this->assertSame(['running', null], [$later['phase'] ?? null, $later === null ? 'x' : $later['hint']]);
 
         $this->reservedJob(StorageConversionJob::OP_BACKFILL, 10 * 60);
         $delivery = (string)(StorageJobProgress::get($id)['delivery'] ?? '');
@@ -223,7 +224,7 @@ class StorageJobReservedStaleTest extends FeatureTestBase
         $this->assertNotSame($old, $new, 'a new delivery token');
         $this->assertSame($new, $rows[0]['delivery']);
         $status = StorageJobProgress::status($id);
-        $this->assertSame(['queued', null], [$status['phase'] ?? null, $status['hint'] ?? 'x'], 'the hint is gone');
+        $this->assertSame(['queued', null], [$status['phase'] ?? null, $status === null ? 'x' : $status['hint']], 'the hint is gone');
 
         // the old delivery wakes up. Were it to run, it would refuse (conversion not available here) and keep a failure
         // in the history of the table: it must stop before that, and leave the page's entry alone
