@@ -129,9 +129,6 @@ final class PublicValueResolver
     private static function typedColumns(CustomTable $table): array
     {
         $columns = $table->custom_columns_cache;
-        if (!is_object($columns)) {
-            return static::typedColumnsOf($columns);
-        }
         if (static::$typedColumnsCache === null) {
             static::$typedColumnsCache = new \WeakMap();
         }

@@ -445,12 +445,12 @@ class StorageAutoIndexer
         $selects = [];
         foreach (array_values($columns) as $i => $column) {
             $w = $grammar->wrap($column);
-            $selects[] = "COUNT($w) AS n$i";
-            $selects[] = "COUNT(DISTINCT $w) AS d$i";
+            $selects[] = DB::raw("COUNT($w) AS n$i");
+            $selects[] = DB::raw("COUNT(DISTINCT $w) AS d$i");
         }
         try {
             $inner = DB::table($db_table_name)->select($columns)->orderBy('id')->limit($sample);
-            $row = (array)DB::query()->fromSub($inner, 'sample_rows')->selectRaw(implode(', ', $selects))->first();
+            $row = (array)DB::query()->fromSub($inner, 'sample_rows')->select($selects)->first();
         } catch (\Throwable $ex) {
             return [];
         }
