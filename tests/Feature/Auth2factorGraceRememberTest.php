@@ -248,7 +248,10 @@ class Auth2factorGraceRememberTest extends FeatureTestBase
             Carbon::setTestNow();
         }
 
-        // the screen cannot turn it off
+        // the screen cannot turn it off (the start kept in 2027 above is put back to now: a
+        // verification before the start is asked again)
+        System::login_2factor_started_at(Carbon::now()->subMinute());
+        System::clearCache();
         $this->asAdmin();
         $this->get(admin_url('login_setting'))->assertOk()->assertSee(exmtrans('2factor.required_fixed'), false);
     }
