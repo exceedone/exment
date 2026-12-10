@@ -116,7 +116,7 @@ class SiteThemeSettingsTest extends FeatureTestBase
         $this->makeTheme('corp', $this->corporate());
         ThemeSettings::save('corp', [
             'company_name' => str_repeat('あ', 300),
-            'footer_links' => "会社案内 | https://example.com/about\nお問い合わせ | /contact\n危ない | javascript:alert(1)\nほかのホスト | //evil.example\n名前だけ |\n",
+            'footer_links' => "会社案内 | https://example.com/about\nお問い合わせ | /contact\n危ない | javascript:alert(1)\nほかのホスト | //evil.example\nバックスラッシュ | /\\evil.example\nバックスラッシュ2 | https://example.com\\@evil.example\n名前だけ |\n",
             'accent' => 'red; background:url(x)',
             'show_badge' => '1',
             'support_url' => 'data:text/html,hi',
