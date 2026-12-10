@@ -372,6 +372,7 @@ docker compose -f docker-compose.yml -f docker-compose.mysql.yml exec -u www-dat
 1. 画面：テーブル `iss64_main` の列の設定 → 新規（`http://localhost:8164/column/iss64_main/create`）。列名 `add1`、テキスト、検索インデックスなし。開発者ツールを開いたまま保存します。
 2. 記録：保存の要求の Time、時刻。
 3. 同じ時間をコマンドでも測れます（画面と同じ処理を通ります。`tinker` が入っていないときは、画面だけでかまいません）。
+   - コンテナの www-data は `/var/www/.config/psysh` に書けず、`tinker` が止まることがあります。そのときは前に `XDG_CONFIG_HOME=/tmp` を付けます（例：`dc exec -T -u www-data -e XDG_CONFIG_HOME=/tmp php php artisan tinker --execute='...'`）。
 
 ```bash
 app php artisan tinker --execute='$t=microtime(true); try { \Exceedone\Exment\Model\CustomColumn::create(["custom_table_id"=>\Exceedone\Exment\Model\CustomTable::getEloquent("iss64_main")->id,"column_name"=>"add2","column_view_name"=>"add2","column_type"=>"text","options"=>[]]); echo "added"; } catch (\Throwable $e) { echo get_class($e)." ".$e->getMessage(); } echo " ".round(microtime(true)-$t,2)." s\n";'
