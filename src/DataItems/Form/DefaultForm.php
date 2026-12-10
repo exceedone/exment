@@ -18,6 +18,8 @@ use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomFormBlock;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Services\UserTimezone;
 use Exceedone\Exment\Enums\ValidateCalledType;
 use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Enums\FormBlockType;
@@ -523,8 +525,20 @@ EOT;
                     continue;
                 }
                 $name = $column->column_name;
+                // a file or an image: nothing sent is used, and the file the record has stays as
+                // it is (the input of a file takes an upload, not the path of the stored file)
+                if (ColumnType::isAttachment($column->column_type)) {
+                    array_forget($input, 'value.' . $name);
+                    continue;
+                }
                 if ($model->exists) {
                     $value = array_get($model->value, $name);
+                    // a date and time: the input is in the time zone of the user and is turned
+                    // into the one of the site when it is saved, so the record's value is given
+                    // in the time zone of the user (as the form shows it)
+                    if ($column->column_type === ColumnType::DATETIME && !$this->isDatetimeSetBySaving($column) && !is_array($value)) {
+                        $value = UserTimezone::formatToUser($value);
+                    }
                 } else {
                     $item = $column->column_item;
                     if (!isset($item)) {
@@ -620,6 +634,16 @@ EOT;
             }
         }
         return $input;
+    }
+
+    /**
+     * Whether a date and time column is set when it is saved (datetime_now_saving or
+     * datetime_now_creating): the form shows it as text, not as an input in the time zone of
+     * the user.
+     */
+    protected function isDatetimeSetBySaving(CustomColumn $column): bool
+    {
+        return boolval($column->getOption('datetime_now_saving')) || boolval($column->getOption('datetime_now_creating'));
     }
 
     /**
