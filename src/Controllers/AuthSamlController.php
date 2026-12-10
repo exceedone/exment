@@ -113,7 +113,8 @@ class AuthSamlController extends \ExmentAdminCore\Admin\Controllers\AuthControll
                 if (($refused = $this->refuseLogin($request, 'sso_error')) !== null) {
                     return $refused;
                 }
-                session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+                // the provider checked the user: no code asked (as before); the time kept with it
+                \Exceedone\Exment\Services\Auth2factor\Auth2factorService::markSession(null, true);
 
                 // the NameID and the SessionIndex of the response, for the logout: kept by the
                 // object that processed it (SamlService::loginCallback). Another one made here

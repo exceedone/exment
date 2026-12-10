@@ -67,7 +67,7 @@ class WebApiLoginStepsTest extends FeatureTestBase
     public function testTheWebApiAnswersAfterTheSecondFactor(): void
     {
         $this->use2factor();
-        $this->withSession([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        $this->withSession([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true, Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_AT => time()]);
         $this->webapiData()->assertStatus(200);
     }
 
