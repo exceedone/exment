@@ -181,7 +181,7 @@ class PluginPublicBase
         }
         if ($hash === null) {
             $md5 = @md5_file($file);
-            if (!is_string($md5) || $md5 === '') {
+            if (!is_string($md5)) {
                 return null;
             }
             $hash = substr($md5, 0, 12);
