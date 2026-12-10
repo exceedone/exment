@@ -99,6 +99,13 @@ class LoginSettingController extends AdminControllerBase
         });
 
         $grid->disableExport();
+        // no setting yet: say so, not "0 of 0, - to -"
+        if (!LoginSetting::query()->exists()) {
+            $grid->disablePagination();
+            $grid->header(function () {
+                return '<p class="text-muted mb-0 exm-login-setting-empty">' . esc_html(exmtrans('login.no_setting')) . '</p>';
+            });
+        }
         $grid->actions(function (Grid\Displayers\Actions $actions) {
             $actions->disableView();
             // demo mode: these settings are refused
@@ -393,7 +400,15 @@ class LoginSettingController extends AdminControllerBase
      */
     protected function globalSettingForm(Request $request): WidgetForm
     {
-        $form = new WidgetForm(System::get_system_values(['login']));
+        $values = System::get_system_values(['login']);
+        // the limit of the failed sign-ins not set (0 as an int): empty, so the placeholder says
+        // the value of the server that is used (a 0 in the box read as "no limit")
+        foreach (['login_max_attempts', 'login_decay_minutes'] as $key) {
+            if (intval($values[$key] ?? 0) <= 0) {
+                $values[$key] = null;
+            }
+        }
+        $form = new WidgetForm($values);
         $form->disableReset();
         $form->action(route('exment.postglobal'));
 
@@ -425,13 +440,17 @@ class LoginSettingController extends AdminControllerBase
                 ->min(0)
                 ->max(\Exceedone\Exment\Services\Login\LoginThrottle::MAX_ATTEMPTS)
                 ->rules('nullable|integer|min:0|max:' . \Exceedone\Exment\Services\Login\LoginThrottle::MAX_ATTEMPTS)
-                ->attribute(['placeholder' => strval(intval(config('exment.max_attempts', 5)))])
+                ->attribute(['placeholder' => strval(exmtrans('login.server_value', ['value' => intval(config('exment.max_attempts', 5))]))])
+                ->defaultEmpty()
+                ->setFieldWidth(200)
                 ->help(exmtrans('login.help.login_max_attempts', ['min' => \Exceedone\Exment\Services\Login\LoginThrottle::MIN_ATTEMPTS, 'max' => \Exceedone\Exment\Services\Login\LoginThrottle::MAX_ATTEMPTS, 'now' => \Exceedone\Exment\Services\Login\LoginThrottle::maxAttempts()]));
             $form->number('login_decay_minutes', exmtrans('login.login_decay_minutes'))
                 ->min(0)
                 ->max(\Exceedone\Exment\Services\Login\LoginThrottle::MAX_MINUTES)
                 ->rules('nullable|integer|min:0|max:' . \Exceedone\Exment\Services\Login\LoginThrottle::MAX_MINUTES)
-                ->attribute(['placeholder' => strval(intval(config('exment.decay_minutes', 60)))])
+                ->attribute(['placeholder' => strval(exmtrans('login.server_value', ['value' => intval(config('exment.decay_minutes', 60))]))])
+                ->defaultEmpty()
+                ->setFieldWidth(200)
                 ->help(exmtrans('login.help.login_decay_minutes', ['min' => \Exceedone\Exment\Services\Login\LoginThrottle::MIN_MINUTES, 'max' => \Exceedone\Exment\Services\Login\LoginThrottle::MAX_MINUTES, 'now' => \Exceedone\Exment\Services\Login\LoginThrottle::decayMinutes()]));
         }
 

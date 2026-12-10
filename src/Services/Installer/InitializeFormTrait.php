@@ -644,14 +644,18 @@ EOT;
             'active' => !$isAdvanced,
             'complete' => false,
             'url' => admin_urls('system'),
-            'description' => exmtrans('common.basic_setting'),
+            // two tabs, not steps in order: the name only, no "STEP n"
+            'title' => exmtrans('common.basic_setting'),
+            'description' => '',
         ];
 
         $steps[] = [
             'active' => $isAdvanced,
             'complete' => false,
             'url' => admin_urls_query('system', ['advanced' => 1]),
-            'description' => exmtrans('common.detail_setting'),
+            // two tabs, not steps in order: the name only, no "STEP n"
+            'title' => exmtrans('common.detail_setting'),
+            'description' => '',
         ];
 
         return $steps;

@@ -239,6 +239,10 @@ class LogController extends AdminControllerBase
             $button->setBaseKey('common');
             /** @phpstan-ignore-next-line append() expects ExmentAdminCore\Admin\Grid\Tools\AbstractTool|string, Exceedone\Exment\Form\Tools\ExportImportButton given */
             $tools->append($button);
+            // the other side: the kinds of the logs, their days and the sign-ins
+            if (\Exceedone\Exment\Enums\Permission::canAudit()) {
+                $tools->append('<a class="btn btn-sm btn-default" id="operation-log-to-log-management" href="' . esc_html(admin_url('log_management')) . '"><i class="fa fa-archive" aria-hidden="true"></i> ' . esc_html(exmtrans('log_management.header')) . '</a>');
+            }
         });
 
         return $grid;
