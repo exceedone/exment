@@ -559,7 +559,10 @@ class StorageAutoIndexer
         $selects = [];
         foreach (array_values($columns) as $i => $column) {
             $w = $grammar->wrap($column);
-            $selects[] = new \Illuminate\Database\Query\Expression("COUNT($w) AS n$i"); // $w: a column name wrapped by the grammar
+            // $w is a column name wrapped by the query grammar, $i an index: not user input
+            // @phpstan-ignore argument.type
+            $selects[] = new \Illuminate\Database\Query\Expression("COUNT($w) AS n$i");
+            // @phpstan-ignore argument.type
             $selects[] = new \Illuminate\Database\Query\Expression("COUNT(DISTINCT $w) AS d$i");
         }
         try {
