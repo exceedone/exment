@@ -471,9 +471,9 @@ class SafetyCheckSender
         foreach ($values as $key => $value) {
             $update['value->' . $key] = $value;
         }
-        $dbTable = getDBTableName($eventValue->custom_table);
-        $id = $eventValue->id;
         try {
+            $dbTable = getDBTableName($eventValue->custom_table);
+            $id = $eventValue->id;
             // hybrid storage (ISS00064): on a converted table the typed columns follow the JSON
             \Exceedone\Exment\Services\Storage\StorageBulkWrite::run(
                 $dbTable,
