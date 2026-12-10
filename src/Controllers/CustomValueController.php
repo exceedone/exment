@@ -377,7 +377,11 @@ class CustomValueController extends AdminControllerTableBase
             // record is made only when the user saves
             [$copy, $from_custom_value] = $copy_from;
             $model = $copy->makeNewModel($from_custom_value);
-            $form = $this->form(null)->editing(function ($form) {
+            $form = $this->form(null);
+            // the read-only columns keep the values copied when the record is saved
+            $form->hidden('readonly_copy_from')->default($copy->suuid);
+            $form->hidden('readonly_copy_from_id')->default($from_custom_value->id);
+            $form->editing(function ($form) {
                 $this->filterCopyColumn($form->model());
             })->replicate($model);
             admin_info(
@@ -386,7 +390,12 @@ class CustomValueController extends AdminControllerTableBase
             );
         } elseif (!is_null($copy_id = $request->get('copy_id'))) {
             // ignore file and autonumber from target model
-            $form = $this->form(null)->editing(function($form) {
+            $form = $this->form(null);
+            // the read-only columns keep the values copied when the record is saved
+            if (is_string($copy_id) || is_int($copy_id)) {
+                $form->hidden('readonly_copy_id')->default($copy_id);
+            }
+            $form->editing(function($form) {
                 $model = $form->model();
                 $this->filterCopyColumn($model);
                 foreach ($model->getRelations() as $relations) {
