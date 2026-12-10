@@ -145,6 +145,8 @@ class Auth2factorSettingsAtOnceTest extends FeatureTestBase
         $admin = LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $this->assertInstanceOf(LoginUser::class, $admin);
         $this->be($admin);
+        // the permissions of the user read in this process are not those of the administrator
+        System::clearRequestSession();
         \DB::table(SystemTableName::EMAIL_CODE_VERIFY)->insert([
             'login_user_id' => $admin->id,
             'email' => $admin->email,
@@ -165,6 +167,7 @@ class Auth2factorSettingsAtOnceTest extends FeatureTestBase
         // the user's session (the test shares one session: the mark of the administrator taken away)
         Auth2factorService::forgetSession();
         $this->be($this->user);
+        System::clearRequestSession();
 
         // the very next page of the user asks
         $this->get(admin_url('auth/setting'))->assertRedirect(admin_url('auth-2factor'));
