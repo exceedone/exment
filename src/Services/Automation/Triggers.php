@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Services\Automation;
 
+use Exceedone\Exment\Jobs\AutomationRunJob;
 use Exceedone\Exment\Model\AutomationFlow;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\Define;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\Schema;
  * the flows turned on. Each run goes through Automations::run(), so as in PR 1 the flow runs as the
  * person who made it, checked at each run (FlowRunner::creator), within the limits of RunLimits.
  * An automation never stops what started it: an error is logged, and the save goes on.
+ * With a queue worker, the flows of a record saved or of a step of a workflow run in a job after
+ * the save (AutomationRunJob, ISS03086); a button runs its flow at once (its result is shown).
  */
 class Triggers
 {
@@ -22,6 +25,7 @@ class Triggers
     /**
      * A record was created or updated: the flows of trigger "record_saved" on its table, for this
      * event. A save made by an action of a flow starts the next flows too, deeper (RunLimits).
+     * With a queue worker, they run in a job after the save (start()).
      */
     public static function recordSaved(CustomValue $record, bool $isCreate): void
     {
@@ -30,7 +34,7 @@ class Triggers
         if ($table === '') {
             return;
         }
-        static::runAll(function (array $trigger) use ($table, $event) {
+        static::start($record, $event, function (array $trigger) use ($table, $event) {
             return ($trigger['type'] ?? null) === 'record_saved'
                 && ($trigger['table'] ?? null) === $table
                 && in_array($event, (array) ($trigger['events'] ?? []), true);
@@ -49,7 +53,7 @@ class Triggers
             return;
         }
         $status = (is_null($statusTo) || $statusTo === Define::WORKFLOW_START_KEYNAME) ? 'start' : strval($statusTo);
-        static::runAll(function (array $trigger) use ($table, $status) {
+        static::start($record, 'workflow', function (array $trigger) use ($table, $status) {
             if (($trigger['type'] ?? null) !== 'workflow' || ($trigger['table'] ?? null) !== $table) {
                 return false;
             }
@@ -154,10 +158,68 @@ class Triggers
      */
     public static function runAll(callable $matches, callable $context): array
     {
-        $flows = static::flows()->filter(function (AutomationFlow $flow) use ($matches) {
+        return static::runFlows(static::matching($matches), $context);
+    }
+
+    /**
+     * Start the flows of a trigger on a record: with a queue worker, in a job after the save
+     * (AutomationRunJob), so that a slow webhook or notification does not hold the save; else
+     * (QUEUE_CONNECTION=sync), or for a save made by an action of a flow (the same chain), here.
+     *
+     * @param callable(array<string, mixed>): bool $matches
+     * @param callable(): RunContext $context a context for each run, when run here
+     */
+    protected static function start(CustomValue $record, string $event, callable $matches, callable $context): void
+    {
+        if (!static::queued()) {
+            static::runAll($matches, $context);
+            return;
+        }
+        $ids = static::matching($matches)->pluck('id')->map(fn ($id) => intval($id))->values()->all();
+        if (count($ids) === 0) {
+            return;
+        }
+        try {
+            AutomationRunJob::dispatch(strval($record->custom_table->table_name), $record->id, $event, $ids);
+        } catch (\Throwable $ex) {
+            // as a flow that fails: logged, the save goes on
+            \Log::warning('[Exment] automation job: ' . $ex->getMessage());
+        }
+    }
+
+    /**
+     * Are the flows of a trigger run by the queue worker? Not with QUEUE_CONNECTION=sync, nor
+     * within a chain already running (a save made by an action of a flow: its flows are of the
+     * same chain, run in the same job or request, within the limits of RunLimits).
+     */
+    public static function queued(): bool
+    {
+        return strval(config('queue.default')) !== 'sync' && !RunLimits::running();
+    }
+
+    /**
+     * The flows turned on whose trigger matches, in the order of their ids.
+     *
+     * @param callable(array<string, mixed>): bool $matches
+     * @return \Illuminate\Support\Collection<int, AutomationFlow>
+     */
+    protected static function matching(callable $matches)
+    {
+        return static::flows()->filter(function (AutomationFlow $flow) use ($matches) {
             $trigger = $flow->flow()['trigger'] ?? null;
             return is_array($trigger) && $matches($trigger);
-        });
+        })->values();
+    }
+
+    /**
+     * Run flows in turn, as one chain (an error of one is logged, the next runs).
+     *
+     * @param \Illuminate\Support\Collection<int, AutomationFlow> $flows
+     * @param callable(): RunContext $context a context for each run
+     * @return array<int, array<string, mixed>> the results (Automations::run)
+     */
+    public static function runFlows($flows, callable $context): array
+    {
         if ($flows->isEmpty()) {
             return [];
         }
