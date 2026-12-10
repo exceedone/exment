@@ -450,6 +450,7 @@ return [
         'logging_max_per_hour' => 'Nhật ký hiệu năng: số bản ghi tối đa mỗi giờ',
         'system_admin_users' => 'Quản trị viên hệ thống',
         'system_mail' => 'Cài đặt email hệ thống',
+        'system_mail_env_force' => 'Máy chủ thư được đặt trong .env (EXMENT_MAIL_SETTING_ENV_FORCE=true): bên dưới là các giá trị đang dùng; hãy sửa trong .env, không phải trên màn hình này.',
         'system_mail_host' => 'Tên máy chủ',
         'system_mail_port' => 'Cổng',
         'system_mail_username' => 'Tên người dùng',

@@ -450,6 +450,7 @@ return [
         'logging_max_per_hour' => 'Performance-Protokoll: maximale Einträge pro Stunde',
         'system_admin_users' => 'Systemadministrator',
         'system_mail' => 'System-E-Mail-Einstellungen',
+        'system_mail_env_force' => 'Der Mailserver ist in .env festgelegt (EXMENT_MAIL_SETTING_ENV_FORCE=true): Unten stehen die verwendeten Werte; sie werden in .env geändert, nicht auf dieser Seite.',
         'system_mail_host' => 'Hostname',
         'system_mail_port' => 'Port',
         'system_mail_username' => 'Benutzername',
