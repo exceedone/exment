@@ -297,6 +297,12 @@ class Auth2factorGraceRememberTest extends FeatureTestBase
         [, , $secure] = $this->rememberFor($this->user, 'https://localhost/admin');
         $this->assertTrue($secure->isSecure());
 
+        // SESSION_SECURE_COOKIE (a proxy that does not tell the request was HTTPS): Secure too
+        config(['session.secure' => true]);
+        [, , $configured] = $this->rememberFor($this->user);
+        $this->assertTrue($configured->isSecure());
+        config(['session.secure' => null]);
+
         // the table keeps the hash, not the verifier
         $verifier = explode('.', $value)[1];
         $this->assertSame(0, \DB::table(RememberedDevices::TABLE)->where('token_hash', $verifier)->count());

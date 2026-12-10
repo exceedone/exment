@@ -83,6 +83,10 @@ class Auth2factorController extends \ExmentAdminCore\Admin\Controllers\AuthContr
         $provider = Auth2factorService::getProvider();
         // the code by mail is sent now (it was not sent at the login in the grace period)
         if ($provider instanceof \Exceedone\Exment\Services\Auth2factor\Providers\Email) {
+            // one mail in a while: the code of the mail sent before is still valid
+            if (!Auth2factorService::enrollMailAllowed($user, 'email')) {
+                return redirect(admin_url('auth-2factor'))->with('status', Auth2factorService::enrollMailWaitMessage($user, 'email'));
+            }
             $provider->insertVerify();
         }
         return redirect(admin_url('auth-2factor'));

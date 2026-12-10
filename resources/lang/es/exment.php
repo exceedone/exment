@@ -1023,6 +1023,11 @@ return [
                 'explain' => 'La cookie de inicio de sesión: no legible desde JavaScript, no enviada en solicitudes de otros sitios y, con https, enviada solo por https.',
                 'warning' => 'Conviene cambiar algunos ajustes de la cookie.',
             ],
+            'saml_library' => [
+                'label' => 'Biblioteca para el inicio de sesión SAML',
+                'explain' => 'Una configuración de inicio de sesión SAML necesita la biblioteca onelogin/php-saml en el servidor.',
+                'warning' => 'Hay un inicio de sesión SAML configurado, pero la biblioteca onelogin/php-saml no está instalada: el inicio de sesión SAML no funciona. Ejecute composer require onelogin/php-saml en el servidor.',
+            ],
         ],
     ],
     'tuning' => [
@@ -2114,6 +2119,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         ],
         'message' => [
             'not_install_library' => '*No se ha configurado la biblioteca necesaria para ejecutar :name. Realice la instalación siguiendo <a href=":url" target="_blank">estos pasos<i class="fa fa-external-link"></i></a>.',
+            'saml_library_missing' => 'El inicio de sesión SAML necesita la biblioteca onelogin/php-saml, que no está instalada. En el servidor, en la carpeta de Exment, ejecute: composer require :package',
             'login_provider_caution' => '*Primero se requiere una configuración adicional para el inicio de sesión con OAuth. Realice la instalación siguiendo <a href=":url" target="_blank">estos pasos<i class="fa fa-external-link"></i></a>.',
             'login_test_description' => 'Pruebe el inicio de sesión con la información de inicio de sesión configurada.<br />Se recomienda realizar una prueba de inicio de sesión antes de activar la configuración de inicio de sesión. <br>*Si ha cambiado algún valor de configuración, guárdelo primero y después realice la prueba.',
             'not_match_mapping' => 'El :mappingKey especificado en el campo :key de Exment no está incluido en los campos del proveedor.',
@@ -2166,6 +2172,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'message' => [
             'description' => 'Si utiliza la autenticación de dos factores, configúrela en esta pantalla. Para más detalles, consulte <a href="%s" target="_blank">aquí<i class="fa fa-external-link"></i></a>. *La autenticación de dos factores requiere la función de envío de correo electrónico, por lo que primero debe comprobar la conexión del correo electrónico.',
             'email_send_verify' => 'Se ha enviado un código de autenticación a su dirección de correo electrónico. Revise su correo e introduzca el código de autenticación.<br />*El código de autenticación es válido durante %s minutos.',
+            'mail_sent_recently' => 'Se envió un correo hace poco: utilice el que recibió. Se podrá enviar otro dentro de :minutes minuto(s).',
             'google_email_sended' => 'Se ha enviado un correo electrónico. Cierre esta pantalla y configure la autenticación de dos factores de Google desde el enlace del correo recibido.',
             'input_number' => 'Introduzca el código de autenticación de 6 dígitos',
             'verify_failed' => 'La autenticación ha fallado. El código de autenticación es incorrecto o ha caducado.',
