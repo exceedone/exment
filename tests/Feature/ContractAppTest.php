@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\ContractApp;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Feature\Support\LegacyBoards\LegacyContractApp;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -77,6 +78,7 @@ class ContractAppTest extends FeatureTestBase
         $this->contract($table, ['contract_no' => 'T-4', 'title' => 'ended', 'end_date' => '2027-04-10', 'amount' => 9999, 'status' => 'ended']);
 
         $summary = ContractApp::summary($table);
+        $this->assertEquals(LegacyContractApp::summary($table), $summary, 'the same as when all the rows were read');
         $this->assertSame(3, $summary['in_force']);
         $this->assertSame(1, $summary['end_30']);
         $this->assertSame(2, $summary['end_90']);
@@ -95,6 +97,14 @@ class ContractAppTest extends FeatureTestBase
 
         // the button on the list of the contracts
         $this->get(admin_url('data/' . ContractApp::TABLE))->assertOk()->assertSee('id="contract-app-open"', false);
+
+        // the rows at the edges: ends today, ends on the last day looked ahead and the day after, no
+        // type or amount, no end date
+        $this->contract($table, ['contract_no' => 'T-5', 'title' => 'ends today', 'end_date' => '2027-04-01', 'notice_period' => 1, 'amount' => 0.5, 'status' => 'active']);
+        $this->contract($table, ['contract_no' => 'T-6', 'title' => 'last day', 'end_date' => '2027-06-30', 'status' => 'renewing', 'contract_type' => 'lease']);
+        $this->contract($table, ['contract_no' => 'T-7', 'title' => 'day after', 'end_date' => '2027-07-01', 'notice_period' => 91, 'amount' => 10, 'status' => 'active']);
+        $this->contract($table, ['contract_no' => 'T-8', 'title' => 'no end', 'amount' => 20, 'status' => 'active']);
+        $this->assertEquals(LegacyContractApp::summary($table), ContractApp::summary($table), 'the same with the rows at the edges');
     }
 
     public function testOffAtFirst(): void

@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Jobs\AutomationRunJob;
 use Exceedone\Exment\Model\AutomationFlow;
 use Exceedone\Exment\Model\AutomationRun;
 use Exceedone\Exment\Model\CustomTable;
@@ -9,12 +10,18 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Automation\Automations;
 use Exceedone\Exment\Services\Automation\Destinations;
+use Exceedone\Exment\Services\Automation\FlowRunner;
+use Exceedone\Exment\Services\Automation\RunContext;
 use Exceedone\Exment\Services\Automation\RunLimits;
 use Exceedone\Exment\Services\Automation\Triggers;
+use Exceedone\Exment\Services\Automation\WebhookSender;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Tests\TestTrait;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 
 /**
  * The automations started by themselves (ISS00165, PR 4): a record saved runs the flows turned on
@@ -44,6 +51,7 @@ class AutomationTriggersTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
+        WebhookSender::$transport = null;
         Features::reset();
         RunLimits::reset();
         Triggers::reset();
@@ -386,5 +394,84 @@ class AutomationTriggersTest extends FeatureTestBase
         Destinations::put('nowhere', self::PUBLIC_URL, null);
         $this->post(admin_urls('automations', $flow->id, 'test'), ['record_id' => $record->id])->assertOk()
             ->assertSee(exmtrans('automation.screen.action_status.planned'));
+    }
+
+    public function testThePersonIsBackAfterAnExceptionInAFlow(): void
+    {
+        $record = $this->create('exception ' . uniqid());
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $flow = [
+            'name' => 'exception',
+            'trigger' => ['type' => 'button', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'label' => 'x'],
+            'actions' => [['type' => 'webhook', 'target' => 'hook', 'body' => ['text' => '${id}']]],
+        ];
+        $destinations = ['hook' => ['url' => self::PUBLIC_URL]];
+        $during = null;
+        WebhookSender::$transport = function () use (&$during) {
+            $during = strval(\Exment::user()->id ?? '');
+            throw new \RuntimeException('down');
+        };
+
+        // an exception in an action: the action failed, and the person is back
+        $result = FlowRunner::run($flow, 'exception', TestDefine::TESTDATA_USER_LOGINID_ADMIN, new RunContext($record, 'button'), $destinations);
+        $this->assertSame('failed', $result['status']);
+        $this->assertSame('exception', $result['actions'][0]['error']);
+        $this->assertSame(TestDefine::TESTDATA_USER_LOGINID_ADMIN, $during, 'run as its maker');
+        $this->assertSame(TestDefine::TESTDATA_USER_LOGINID_USER1, strval(\Exment::user()->id));
+        $this->assertSame(0, RunLimits::depth());
+
+        // an exception out of the run itself (here, the log of the failed action): the person is back too
+        $log = app('log');
+        Log::partialMock()->shouldReceive('warning')->andThrow(new \RuntimeException('log down'));
+        try {
+            FlowRunner::run($flow, 'exception', TestDefine::TESTDATA_USER_LOGINID_ADMIN, new RunContext($record, 'button'), $destinations);
+            $this->fail('the exception goes out of the run');
+        } catch (\RuntimeException $ex) {
+            $this->assertSame('log down', $ex->getMessage());
+        } finally {
+            Log::swap($log);
+        }
+        $this->assertSame(TestDefine::TESTDATA_USER_LOGINID_USER1, strval(\Exment::user()->id));
+        $this->assertSame(0, RunLimits::depth());
+    }
+
+    public function testASaveWithAQueueWorkerStartsAJob(): void
+    {
+        config(['queue.default' => 'database']);
+        Queue::fake();
+        Http::fake(['*' => Http::response('', 200)]);
+        $this->assertNull(Destinations::put('hook', self::PUBLIC_URL, null));
+        $flow = $this->flow(['created'], [['type' => 'webhook', 'target' => 'hook', 'body' => ['text' => '${value:text}']]]);
+
+        // the save sends nothing: a job is queued
+        $record = $this->create('queued ' . uniqid());
+        Http::assertNothingSent();
+        $this->assertCount(0, $this->runs($flow));
+        Queue::assertPushed(AutomationRunJob::class, function (AutomationRunJob $job) use ($record, $flow) {
+            return $job->table === TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL
+                && strval($job->recordId) === strval($record->id)
+                && $job->event === 'created'
+                && $job->flowIds === [intval($flow->id)];
+        });
+
+        // the worker runs it: sent, and recorded
+        foreach (Queue::pushed(AutomationRunJob::class) as $job) {
+            $job->handle();
+        }
+        Http::assertSentCount(1);
+        $runs = $this->runs($flow);
+        $this->assertCount(1, $runs);
+        $this->assertSame(['success', $record->id], [$runs[0]->status, $runs[0]->trigger_id]);
+        $this->assertSame(0, RunLimits::depth());
+
+        // a flow turned off since the save: the job does not run it
+        $record = $this->create('queued 2 ' . uniqid());
+        $flow->enabled = false;
+        $flow->save();
+        foreach (Queue::pushed(AutomationRunJob::class)->slice(1) as $job) {
+            $job->handle();
+        }
+        Http::assertSentCount(1);
+        $this->assertCount(1, $this->runs($flow));
     }
 }

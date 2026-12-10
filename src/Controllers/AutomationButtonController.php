@@ -15,6 +15,10 @@ use Illuminate\Http\Request;
  * runs on the record, as its maker (checked at the run). Only while the feature is used, only a
  * flow turned on for this table, only for a person who may change the record (the same check as
  * the button: Triggers::buttonsFor).
+ *
+ * Run here, not by the queue worker (ISS03086): the person pressed it and waits for it, and the
+ * page shows its result (done, or why not) and the record as the flow left it. The saves made by
+ * its actions start the next flows in the same chain, here too (Triggers::queued()).
  */
 class AutomationButtonController extends AdminControllerBase
 {

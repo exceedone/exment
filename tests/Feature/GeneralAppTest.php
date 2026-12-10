@@ -14,6 +14,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\FeaturePacks;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\GeneralApp;
+use Exceedone\Exment\Tests\Feature\Support\LegacyBoards\LegacyGeneralApp;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -124,6 +125,7 @@ class GeneralAppTest extends FeatureTestBase
         $ids = $this->data();
 
         $summary = GeneralApp::summary();
+        $this->assertEquals(LegacyGeneralApp::summary(), $summary, 'the same as when all the rows were read');
         $this->assertSame([2, 1, 1], [$summary['bookings']['today'], $summary['bookings']['now'], $summary['bookings']['bookable']]);
         $this->assertSame([$ids['now'], $ids['later'], $ids['soon']], array_column($summary['bookings']['list'], 'id'), 'today and the next 7 days');
         $this->assertSame([$ids['late'], $ids['due'], $ids['later_filing']], array_column($summary['filings']['list'], 'id'), 'not done, within 60 days or past');
@@ -156,6 +158,7 @@ class GeneralAppTest extends FeatureTestBase
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
 
         $summary = GeneralApp::summary();
+        $this->assertEquals(LegacyGeneralApp::summary(), $summary, 'the same as when all the rows were read');
         $this->assertSame(2, $summary['bookings']['today']);
         $this->assertNull($summary['filings'], 'the staff do not see the filings');
         $this->assertSame(['I-EXTINGUISHER'], array_column($summary['inspections']['list'], 'title'), 'the inspections they own only');
