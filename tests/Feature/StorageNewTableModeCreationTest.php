@@ -55,7 +55,7 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
         return [$storage->mode(), $storage->state()];
     }
 
-    private function name(string $prefix): string
+    private function uniqueName(string $prefix): string
     {
         return $prefix . substr(md5(uniqid('', true)), 0, 6);
     }
@@ -80,17 +80,17 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
     public function testTheTableScreenFollowsTheSetting(): void
     {
         config(['exment.storage_new_table_mode' => 'json']);
-        $json = $this->name('hyb_nt_scr_j');
+        $json = $this->uniqueName('hyb_nt_scr_j');
         $this->post(admin_url('table'), ['table_name' => $json, 'table_view_name' => $json, 'options' => []]);
         $this->assertSame([StorageMode::JSON, StorageState::JSON], $this->modeOf($json), 'fresh default: JSON');
 
         config(['exment.storage_new_table_mode' => 'column']);
-        $physical = $this->name('hyb_nt_scr_c');
+        $physical = $this->uniqueName('hyb_nt_scr_c');
         $this->post(admin_url('table'), ['table_name' => $physical, 'table_view_name' => $physical, 'options' => []]);
         $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], $this->modeOf($physical), 'column: a new table is physical');
 
         // JSON chosen on the screen wins over the setting
-        $chosen = $this->name('hyb_nt_scr_x');
+        $chosen = $this->uniqueName('hyb_nt_scr_x');
         $this->post(admin_url('table'), ['table_name' => $chosen, 'table_view_name' => $chosen, 'options' => [], 'storage_mode_request' => StorageMode::JSON]);
         $this->assertSame([StorageMode::JSON, StorageState::JSON], $this->modeOf($chosen));
 
@@ -101,12 +101,12 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
     public function testTheTemplateImportFollowsTheSetting(): void
     {
         config(['exment.storage_new_table_mode' => 'column']);
-        $name = $this->name('hyb_nt_tpl_');
+        $name = $this->uniqueName('hyb_nt_tpl_');
         (new TemplateImporter())->import($this->templateJson($name, [['a', ColumnType::TEXT], ['n', ColumnType::INTEGER]]));
         $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], $this->modeOf($name));
 
         config(['exment.storage_new_table_mode' => 'json']);
-        $json = $this->name('hyb_nt_tpl_j');
+        $json = $this->uniqueName('hyb_nt_tpl_j');
         (new TemplateImporter())->import($this->templateJson($json, [['a', ColumnType::TEXT]]));
         $this->assertSame([StorageMode::JSON, StorageState::JSON], $this->modeOf($json));
     }
@@ -114,7 +114,7 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
     public function testMcpCreateTableFollowsTheSetting(): void
     {
         config(['exment.storage_new_table_mode' => 'column']);
-        $name = $this->name('hyb_nt_mcp_');
+        $name = $this->uniqueName('hyb_nt_mcp_');
         $plan = TableBuilder::plan(['table' => $name, 'label' => 'mcp', 'columns' => [
             ['name' => 'title', 'label' => 'title', 'type' => 'text'],
             ['name' => 'amount', 'label' => 'amount', 'type' => 'integer'],
@@ -150,7 +150,7 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
         }
         config(['exment.storage_new_table_mode' => 'column']);
         NewTableStorage::takeNotes();
-        $name = $this->name('hyb_nt_big_');
+        $name = $this->uniqueName('hyb_nt_big_');
         (new TemplateImporter())->import($this->templateJson($name, $this->overTheRowSize()));
 
         $table = $this->fresh($name);
@@ -170,7 +170,7 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
         $this->assertContains('row_size_exceeded', $details['reasons'] ?? []);
 
         // a table within the limits is still physical, with no note
-        $small = $this->name('hyb_nt_small_');
+        $small = $this->uniqueName('hyb_nt_small_');
         (new TemplateImporter())->import($this->templateJson($small, [['f1', ColumnType::FILE], ['n', ColumnType::INTEGER]]));
         $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], $this->modeOf($small));
         $this->assertSame([], NewTableStorage::takeNotes());
@@ -183,7 +183,7 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
             $this->markTestSkipped('the row size limit of this test is the one of MySQL / MariaDB');
         }
         config(['exment.storage_new_table_mode' => 'json']);
-        $name = $this->name('hyb_nt_ref_');
+        $name = $this->uniqueName('hyb_nt_ref_');
         (new TemplateImporter())->import($this->templateJson($name, $this->overTheRowSize()));
         try {
             app(PhysicalTableInitializer::class)->initialize($this->fresh($name), 1);
