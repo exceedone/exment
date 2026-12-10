@@ -165,7 +165,7 @@ docker compose -f docker-compose.yml -f docker-compose.mysql.yml exec -u www-dat
 
 - テストの間、ずっと動かしておきます。止まったら同じコマンドでまた動かし、時刻を記録します。
 - ワーカーが動いているかは、コンテナに `ps` がないので `/proc` で数えます：
-  `dc exec -T php sh -c 'grep -l "queue:work" /proc/[0-9]*/cmdline 2>/dev/null | wc -l'`（1 以上なら動いている）
+  `dc exec -T php sh -c 'grep -l "[q]ueue:work" /proc/[0-9]*/cmdline 2>/dev/null | wc -l'`（1 以上なら動いている）
 
 ## 2. データを作る
 
