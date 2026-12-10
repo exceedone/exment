@@ -3781,7 +3781,7 @@ body .navbar-nav > .notifications-menu > .dropdown-menu, .navbar-nav > .messages
 }
 
 .bootstrap-duallistbox-container > div:last-child select {
-  background-color: rgba(255, 249, 0, 0.6392156863);
+  background-color: #f3f6fa;
 }
 
 .bootstrap-duallistbox-container label {

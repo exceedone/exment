@@ -40,7 +40,7 @@
                 <p class="help-block">{{ exmtrans('guest.rules.require_2factor_help') }}</p>
             </div></div>
         </div>
-        <div class="box-footer"><button type="submit" class="btn btn-default pull-right">{{ trans('admin.save') }}</button></div>
+        <div class="box-footer"><button type="submit" class="btn btn-primary pull-right">{{ trans('admin.save') }}</button></div>
     </form>
 </div>
 
