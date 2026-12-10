@@ -95,9 +95,12 @@ class CsvExportFormatTest extends FeatureTestBase
     public function testTheOperationLogKeepsTheBom(): void
     {
         $action = new OperationLogAction();
-        $this->assertSame("\xEF\xBB\xBF" . $this->expected(), $this->export($action->getFormatClass('csv', '')));
+        $withBom = "\xEF\xBB\xBF" . $this->expected();
+        $settingOff = $this->export($action->getFormatClass('csv', ''));
         config(['exment.export_append_csv_bom' => true]);
-        $this->assertSame("\xEF\xBB\xBF" . $this->expected(), $this->export($action->getFormatClass('csv', '')));
+        $settingOn = $this->export($action->getFormatClass('csv', ''));
+        $this->assertSame($withBom, $settingOff, 'the setting off');
+        $this->assertSame($withBom, $settingOn, 'the setting on');
         // the data export, the same setting off: no BOM
         config(['exment.export_append_csv_bom' => false]);
         $this->assertSame($this->expected(), $this->export(new SpOut\Csv()));
