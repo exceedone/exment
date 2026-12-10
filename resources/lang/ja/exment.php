@@ -1044,6 +1044,11 @@ return [
                 'explain' => 'ログインの cookie を、JavaScript から読めない・ほかのサイトからのリクエストで送らない・https のときは https だけで送る、の形にします。',
                 'warning' => 'cookie の設定に修正を推奨する箇所があります。',
             ],
+            'saml_library' => [
+                'label' => 'SAML ログインのライブラリ',
+                'explain' => 'SAML ログインの設定には、サーバーにライブラリ onelogin/php-saml が要ります。',
+                'warning' => 'SAML ログインが設定されていますが、ライブラリ onelogin/php-saml が入っていないため、SAML ログインが動きません。サーバーで composer require onelogin/php-saml を実行してください。',
+            ],
         ],
     ],
 
@@ -2183,6 +2188,7 @@ IPアドレス: :ip
 
         'message' => [
             'not_install_library' => '※:nameを実行するためのライブラリが設定されていません。 <a href=":url" target="_blank">こちら<i class="fa fa-external-link"></i></a> の手順でインストールを行ってください。',
+            'saml_library_missing' => 'SAML ログインには、ライブラリ onelogin/php-saml が要りますが、入っていません。サーバーの Exment のフォルダーで、次を実行してください: composer require :package',
             'login_provider_caution' => '※はじめに、OAuthのログインを行うための追加設定が必要です。 <a href=":url" target="_blank">こちら<i class="fa fa-external-link"></i></a> の手順でインストールを行ってください。',
             'login_test_description' => '設定したログイン情報で、ログインのテストを行います。<br />ログイン設定を有効化する前に、ログインテストを実施することをおすすめします。<br>※設定値を変更していた場合、先に保存を行ってから、テストを行ってください。',
             'not_match_mapping' => 'Exmentのフィールド :key で指定した :mappingKey は、プロバイダからのフィールドに含まれていませんでした。',

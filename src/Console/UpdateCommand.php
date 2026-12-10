@@ -142,6 +142,11 @@ class UpdateCommand extends Command
             // not told
         }
 
+        // a SAML login setting without the library (onelogin/php-saml is only suggested from 7.4)
+        if (\Exceedone\Exment\Services\Login\Saml\SamlAuth::missingForSettings()) {
+            $this->warn(\Exceedone\Exment\Services\Login\Saml\SamlAuth::missingMessage());
+        }
+
         // a newer version that "composer update" cannot reach with this site's composer.json
         foreach (\Exment::getManualUpdateNoticeLines() as $line) {
             $this->warn($line);

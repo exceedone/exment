@@ -21,12 +21,47 @@ class SamlAuth
     {
     }
 
+    /** The package to install for SAML (composer require ...). */
+    public const PACKAGE = 'onelogin/php-saml:^4.3';
+
+    /** @var bool|null for tests: whether the library is taken as installed */
+    public static $availableForTest = null;
+
     /**
      * Whether the library is installed.
      */
     public static function available(): bool
     {
-        return class_exists(Auth::class);
+        return static::$availableForTest ?? class_exists(Auth::class);
+    }
+
+    /**
+     * Whether the site has a SAML login setting while the library is not installed (the SAML
+     * login cannot work then): told by exment:update and the security check.
+     */
+    public static function missingForSettings(): bool
+    {
+        if (static::available()) {
+            return false;
+        }
+        try {
+            if (!hasTable(\Exceedone\Exment\Enums\SystemTableName::LOGIN_SETTINGS)) {
+                return false;
+            }
+            return \DB::table(\Exceedone\Exment\Enums\SystemTableName::LOGIN_SETTINGS)
+                ->where('login_type', \Exceedone\Exment\Enums\LoginType::SAML)
+                ->exists();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * What to do when the library is not installed.
+     */
+    public static function missingMessage(): string
+    {
+        return strval(exmtrans('login.message.saml_library_missing', ['package' => static::PACKAGE]));
     }
 
     /**
