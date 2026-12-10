@@ -58,7 +58,14 @@ class StorageJobReservedStaleTest extends FeatureTestBase
     protected function tearDown(): void
     {
         DB::table('jobs')->where('payload', 'like', '%StorageConversionJob%')->delete();
-        Cache::forget('exment_storage_job_progress_' . $this->table()->id);
+        $id = (int)$this->table()->id;
+        Cache::forget('exment_storage_job_progress_' . $id);
+        // the uniqueness locks of the jobs queued here: not left for the next tests
+        $generation = TableStorage::fresh($this->table())->generation();
+        foreach ([StorageConversionJob::OP_PROVISION, StorageConversionJob::OP_BACKFILL] as $step) {
+            (new \Illuminate\Bus\UniqueLock(app(\Illuminate\Contracts\Cache\Repository::class)))
+                ->release(new StorageConversionJob($id, $step, $generation, true));
+        }
         if ($this->madeJobsTable) {
             Schema::dropIfExists('jobs');
         }
@@ -184,7 +191,9 @@ class StorageJobReservedStaleTest extends FeatureTestBase
         $delivery = (string)(StorageJobProgress::get($id)['delivery'] ?? '');
         StorageJobProgress::started($id, StorageConversionJob::OP_BACKFILL, $delivery);
         StorageJobProgress::beat($id, $delivery);
-        $this->assertNull(StorageJobProgress::status($id)['hint'] ?? 'x', 'a batch a moment ago: it moves');
+        $moving = StorageJobProgress::status($id);
+        $this->assertNotNull($moving);
+        $this->assertNull($moving['hint'], 'a batch a moment ago: it moves');
     }
 
     /**

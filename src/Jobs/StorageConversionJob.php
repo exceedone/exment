@@ -189,7 +189,11 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
         }
     }
 
-    /** Whether a newer delivery of the table replaced this one (StorageJobProgress::isSuperseded()). */
+    /**
+     * Whether a newer delivery of the table replaced this one (StorageJobProgress::isSuperseded()): read each time.
+     *
+     * @phpstan-impure
+     */
     private function superseded(): bool
     {
         if (!StorageJobProgress::isSuperseded($this->tableId, $this->delivery)) {
