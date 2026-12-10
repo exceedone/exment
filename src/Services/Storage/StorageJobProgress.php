@@ -61,14 +61,19 @@ final class StorageJobProgress
     public static function finished(int $tableId, string $step): void
     {
         $now = static::get($tableId);
-        if ($now === null || ($now['step'] ?? null) !== $step || !empty($now['finished_at']) || empty($now['started_at'])) {
+        if ($now === null || $now['step'] !== $step || !empty($now['finished_at']) || empty($now['started_at'])) {
             return; // a newer part was queued meanwhile (it is what the page follows)
         }
         $now['finished_at'] = time();
         static::put($tableId, $now);
     }
 
-    /** @return array{step: string, queued_at: int, started_at: int|null, finished_at: int|null}|null */
+    /**
+     * Read from the cache: each call can give another answer (a job moves the step on).
+     *
+     * @phpstan-impure
+     * @return array{step: string, queued_at: int, started_at: int|null, finished_at: int|null}|null
+     */
     public static function get(int $tableId): ?array
     {
         try {
@@ -76,13 +81,22 @@ final class StorageJobProgress
         } catch (\Throwable $ex) {
             return null;
         }
-        return is_array($v) && isset($v['step'], $v['queued_at']) ? $v : null;
+        if (!is_array($v) || !isset($v['step'], $v['queued_at'])) {
+            return null;
+        }
+        return [
+            'step' => (string)$v['step'],
+            'queued_at' => (int)$v['queued_at'],
+            'started_at' => isset($v['started_at']) ? (int)$v['started_at'] : null,
+            'finished_at' => isset($v['finished_at']) ? (int)$v['finished_at'] : null,
+        ];
     }
 
     /**
      * For the page: the step, whether it waits for a worker or runs, since when, and a hint when it has waited or
      * run without progress for longer than waitMinutes(). Null when nothing is queued or running.
      *
+     * @phpstan-impure
      * @return array{step: string, phase: string, since: int, minutes: int, hint: string|null}|null
      */
     public static function status(int $tableId, ?int $now = null): ?array

@@ -326,8 +326,11 @@ class StorageStageBIntegrationTest extends FeatureTestBase
 
         // a dual-write lands between the read and the compare-and-set of one row
         $racing = new class (app(ConversionAvailability::class)) extends StorageBackfill {
+            /** @var bool */
             public $raced = false;
+            /** @var int|null */
             public $raceId;
+            /** @var CustomTable */
             public $raceTable;
 
             protected function processRows(CustomTable $table, $rows, array &$counts, bool $retry): array

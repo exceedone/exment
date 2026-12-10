@@ -153,6 +153,8 @@ app php vendor/exceedone/exment/tests/Support/storage-guard-check.php
 # → "the guards pass" と出ること。出ないときは 1-4・1-5 を見直す
 ```
 
+**流し直すとき**：前の回のテーブルが変換したまま（普通の列で読む状態）だと、`exment:inittest` は「restore refused: tables in storage conversion (custom_tables.id …)」と出て止まります。変換中のテーブルのデータを消さないための止め方で、まちがいではありません。先にそのテーブルを JSON に戻す（変換の画面で「JSONからの読み取りに戻す」→「変換を中止する」→「ステージングデータを削除する」→「物理列を削除してJSONに戻す」。この 4 つは変換が使えない設定のときも動きます）か、データベースを作り直して（`DROP DATABASE` → `CREATE DATABASE`）から、もう一度 `exment:inittest` を流します。
+
 ブラウザーで `http://localhost:8164/` に admin / adminadmin で入り、`http://localhost:8164/storage_conversion` を開きます。
 
 - 「変換の実行は現在利用できない」の表示が**出ていない**こと

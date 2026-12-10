@@ -345,14 +345,16 @@ class StorageInterruptedConversionTest extends FeatureTestBase
         $table = $this->tableWithRows();
         $db = getDBTableName($table);
         $seen = [];
-        $inside = false;
-        DB::listen(function ($query) use ($table, $db, &$seen, &$inside) {
-            if ($inside || stripos((string)$query->sql, 'alter table') === false || stripos((string)$query->sql, $db) === false) {
+        // an object, not a bool by reference: the listener itself runs a query (TableStorage::fresh)
+        $guard = new \stdClass();
+        $guard->inside = false;
+        DB::listen(function ($query) use ($table, $db, &$seen, $guard) {
+            if ($guard->inside || stripos((string)$query->sql, 'alter table') === false || stripos((string)$query->sql, $db) === false) {
                 return;
             }
-            $inside = true;
+            $guard->inside = true;
             $seen[] = TableStorage::fresh((int)$table->id)->state();
-            $inside = false;
+            $guard->inside = false;
         });
         app(PhysicalSchemaManager::class)->provision($table);
 

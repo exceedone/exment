@@ -3961,24 +3961,6 @@ parameters:
 			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
 
 		-
-			message: '#^Property Exceedone\\Exment\\Services\\Storage\\StorageBackfill@anonymous/vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest\.php\:325\:\:\$raceId has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
-
-		-
-			message: '#^Property Exceedone\\Exment\\Services\\Storage\\StorageBackfill@anonymous/vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest\.php\:325\:\:\$raceTable has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
-
-		-
-			message: '#^Property Exceedone\\Exment\\Services\\Storage\\StorageBackfill@anonymous/vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest\.php\:325\:\:\$raced has no type specified\.$#'
-			identifier: missingType.property
-			count: 1
-			path: vendor/exceedone/exment/tests/Feature/StorageStageBIntegrationTest.php
-
-		-
 			message: '#^Unsafe call to private method Exceedone\\Exment\\Tests\\Feature\\StorageStageBIntegrationTest\:\:dbForm\(\) through static\:\:\.$#'
 			identifier: staticClassAccess.privateMethod
 			count: 1
