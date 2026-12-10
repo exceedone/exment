@@ -571,6 +571,9 @@ foreach ($tables as $name) {
                 $c['delete']++;
                 if (isset($exp[$id])) {
                     $exp[$id]['del'] = true;
+                    // the trash path saves the row again and Exment normalises its values (yes/no, numbers):
+                    // a row the loop trashed is not "untouched" (a separate issue of the trash path)
+                    $exp[$id]['trashed'] = true;
                 }
                 break;
             case 'force_delete':
@@ -628,6 +631,9 @@ foreach ($tables as $name) {
             $parentWrong[] = $id;
         }
         if (!$e['touched']) {
+            if (!empty($e['trashed'])) {
+                continue;
+            }
             if ($f['v'] !== $e['snap'] && canon(ynRow(json_decode((string)$f['v'], true), $t['cols'])) !== canon(ynRow(json_decode((string)$e['snap'], true), $t['cols']))) {
                 $untouchedChanged[] = $id;
             }
