@@ -1024,6 +1024,11 @@ return [
                 'explain' => 'Cookie đăng nhập: JavaScript không đọc được, không gửi kèm yêu cầu từ trang khác, và khi dùng https thì chỉ gửi qua https.',
                 'warning' => 'Có một số cài đặt cookie nên được điều chỉnh.',
             ],
+            'saml_library' => [
+                'label' => 'Thư viện cho đăng nhập SAML',
+                'explain' => 'Thiết lập đăng nhập SAML cần thư viện onelogin/php-saml trên máy chủ.',
+                'warning' => 'Đã thiết lập đăng nhập SAML nhưng chưa cài đặt thư viện onelogin/php-saml nên đăng nhập SAML không hoạt động. Hãy chạy composer require onelogin/php-saml trên máy chủ.',
+            ],
         ],
     ],
     'tuning' => [
@@ -2116,6 +2121,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
         'message' => [
             'not_install_library' => '*Chưa thiết lập thư viện để thực thi :name. Vui lòng cài đặt theo <a href=":url" target="_blank">các bước tại đây<i class="fa fa-external-link"></i></a>.',
+            'saml_library_missing' => 'Đăng nhập SAML cần thư viện onelogin/php-saml nhưng thư viện này chưa được cài đặt. Trên máy chủ, trong thư mục Exment, hãy chạy: composer require :package',
             'login_provider_caution' => '*Trước tiên, cần có thiết lập bổ sung để đăng nhập bằng OAuth. Vui lòng cài đặt theo <a href=":url" target="_blank">các bước tại đây<i class="fa fa-external-link"></i></a>.',
             'login_test_description' => 'Kiểm tra đăng nhập bằng thông tin đăng nhập đã thiết lập.<br />Khuyến nghị thực hiện kiểm tra đăng nhập trước khi kích hoạt cài đặt đăng nhập.<br>*Nếu đã thay đổi giá trị thiết lập, vui lòng lưu trước rồi mới thực hiện kiểm tra.',
             'not_match_mapping' => ':mappingKey được chỉ định trong trường :key của Exment không có trong các trường từ nhà cung cấp.',
@@ -2167,6 +2173,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'message' => [
             'description' => 'Nếu sử dụng xác thực hai yếu tố, vui lòng thiết lập trên màn hình này. Chi tiết xem <a href="%s" target="_blank">tại đây<i class="fa fa-external-link"></i></a>. *Xác thực hai yếu tố cần chức năng gửi email, vì vậy trước tiên cần kiểm tra kết nối gửi email.',
             'email_send_verify' => 'Mã xác thực đã được gửi đến địa chỉ email của bạn. Vui lòng kiểm tra email và nhập mã xác thực.<br />*Mã xác thực có hiệu lực trong %s phút.',
+            'mail_sent_recently' => 'Email đã được gửi cách đây ít phút: hãy dùng email bạn đã nhận. Có thể gửi lại sau :minutes phút.',
             'google_email_sended' => 'Đã gửi email. Vui lòng đóng màn hình này và thiết lập xác thực hai yếu tố Google từ liên kết trong email đã nhận.',
             'input_number' => 'Nhập mã xác thực 6 chữ số',
             'verify_failed' => 'Xác thực thất bại. Mã xác thực không đúng hoặc đã hết hạn.',
