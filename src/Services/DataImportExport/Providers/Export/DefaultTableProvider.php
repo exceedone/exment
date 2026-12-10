@@ -169,7 +169,6 @@ class DefaultTableProvider extends ProviderBase
         $bodies = [];
 
         list($firstColumns, $custom_columns, $lastColumns) = $columnDefines;
-        /** @var \Illuminate\Support\Collection<int, mixed>|array<int, mixed> $records */
         foreach (collect($records)->chunk(static::PRELOAD_WINDOW) as $window) {
             $this->preloadReferenceValues($window, $columnDefines);
 
