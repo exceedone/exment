@@ -260,7 +260,7 @@ class StorageConversionController extends AdminControllerBase
         $hints = [StorageJobProgress::HINT_STALLED, StorageJobProgress::HINT_NOT_QUEUED, StorageJobProgress::HINT_RESERVED_STALE];
         $step = ($job !== null && in_array($job['hint'], $hints, true)) ? $job['step'] : null;
         return $this->act($id, function (CustomTable $table) use ($step, $job) {
-            if ($step === null || $job === null || !in_array($step, StorageJobFailure::STEPS, true)) {
+            if ($step === null || !in_array($step, StorageJobFailure::STEPS, true)) {
                 throw new StorageConversionException(exmtrans('storage_conversion.message_requeue_nothing'), []);
             }
             $generation = TableStorage::fresh($table)->generation();

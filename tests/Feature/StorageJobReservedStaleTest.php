@@ -58,7 +58,14 @@ class StorageJobReservedStaleTest extends FeatureTestBase
     protected function tearDown(): void
     {
         DB::table('jobs')->where('payload', 'like', '%StorageConversionJob%')->delete();
-        Cache::forget('exment_storage_job_progress_' . $this->table()->id);
+        $id = (int)$this->table()->id;
+        Cache::forget('exment_storage_job_progress_' . $id);
+        // the uniqueness locks of the jobs queued here: not left for the next tests
+        $generation = TableStorage::fresh($this->table())->generation();
+        foreach ([StorageConversionJob::OP_PROVISION, StorageConversionJob::OP_BACKFILL] as $step) {
+            (new \Illuminate\Bus\UniqueLock(app(\Illuminate\Contracts\Cache\Repository::class)))
+                ->release(new StorageConversionJob($id, $step, $generation, true));
+        }
         if ($this->madeJobsTable) {
             Schema::dropIfExists('jobs');
         }
@@ -177,14 +184,17 @@ class StorageJobReservedStaleTest extends FeatureTestBase
         $id = (int)$this->table()->id;
         $this->reservedJob(StorageConversionJob::OP_PROVISION, 30);
         $status = StorageJobProgress::status($id);
-        $this->assertSame(['running', null], [$status['phase'] ?? null, $status['hint'] ?? 'x'], 'taken: running, not "waiting for a worker"');
-        $this->assertSame(['running', null], [StorageJobProgress::status($id, time() + 4 * 60)['phase'] ?? null, StorageJobProgress::status($id, time() + 4 * 60)['hint'] ?? 'x']);
+        $this->assertSame(['running', null], [$status['phase'] ?? null, $status === null ? 'x' : $status['hint']], 'taken: running, not "waiting for a worker"');
+        $later = StorageJobProgress::status($id, time() + 4 * 60);
+        $this->assertSame(['running', null], [$later['phase'] ?? null, $later === null ? 'x' : $later['hint']]);
 
         $this->reservedJob(StorageConversionJob::OP_BACKFILL, 10 * 60);
         $delivery = (string)(StorageJobProgress::get($id)['delivery'] ?? '');
         StorageJobProgress::started($id, StorageConversionJob::OP_BACKFILL, $delivery);
         StorageJobProgress::beat($id, $delivery);
-        $this->assertNull(StorageJobProgress::status($id)['hint'] ?? 'x', 'a batch a moment ago: it moves');
+        $moving = StorageJobProgress::status($id);
+        $this->assertNotNull($moving);
+        $this->assertNull($moving['hint'], 'a batch a moment ago: it moves');
     }
 
     /**
@@ -214,7 +224,7 @@ class StorageJobReservedStaleTest extends FeatureTestBase
         $this->assertNotSame($old, $new, 'a new delivery token');
         $this->assertSame($new, $rows[0]['delivery']);
         $status = StorageJobProgress::status($id);
-        $this->assertSame(['queued', null], [$status['phase'] ?? null, $status['hint'] ?? 'x'], 'the hint is gone');
+        $this->assertSame(['queued', null], [$status['phase'] ?? null, $status === null ? 'x' : $status['hint']], 'the hint is gone');
 
         // the old delivery wakes up. Were it to run, it would refuse (conversion not available here) and keep a failure
         // in the history of the table: it must stop before that, and leave the page's entry alone

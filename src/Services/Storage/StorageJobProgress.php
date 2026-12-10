@@ -101,6 +101,7 @@ final class StorageJobProgress
      * it must stop without doing anything. A job without a token (queued before tokens existed, or made and run
      * directly) and a lost cache entry are not stopped here; the steps are still safe to run twice (StorageConversionJob).
      *
+     * @phpstan-impure
      * @param array{delivery: string|null}|null $entry the entry already read (else it is read)
      */
     public static function isSuperseded(int $tableId, ?string $delivery, ?array $entry = null): bool
