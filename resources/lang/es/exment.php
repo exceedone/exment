@@ -451,6 +451,7 @@ return [
         'logging_max_per_hour' => 'Registro de rendimiento: máximo de registros por hora',
         'system_admin_users' => 'Administrador del sistema',
         'system_mail' => 'Configuración del correo del sistema',
+        'system_mail_env_force' => 'El servidor de correo se define en .env (EXMENT_MAIL_SETTING_ENV_FORCE=true): abajo están los valores que se usan; se cambian en .env, no en esta página.',
         'system_mail_host' => 'Nombre de host',
         'system_mail_port' => 'Puerto',
         'system_mail_username' => 'Nombre de usuario',

@@ -466,6 +466,7 @@ return [
         'logging_max_per_hour' => 'Performance log: maximum logs in an hour',
         'system_admin_users' => 'System Administrator',
         'system_mail' => 'System Mail Settings',
+        'system_mail_env_force' => 'The mail server is set in .env (EXMENT_MAIL_SETTING_ENV_FORCE=true): the values below are the ones used, and they are changed in .env, not on this page.',
         'system_mail_host' => 'Host Name',
         'system_mail_port' => 'Port',
         'system_mail_username' => 'User Name',
