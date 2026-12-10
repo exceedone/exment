@@ -72,9 +72,9 @@ class AssetVersionTest extends FeatureTestBase
             };
 
             $js = strval($public->getCssJsUrl('js/app.js'));
-            $hash = substr(md5_file($dir . '/js/app.js'), 0, 12);
+            $hash = substr(strval(md5_file($dir . '/js/app.js')), 0, 12);
             $this->assertStringEndsWith('public/js/app.js?ver=' . $hash, $js);
-            $this->assertStringEndsWith('public/css/app.css?ver=' . substr(md5_file($dir . '/css/app.css'), 0, 12), strval($public->getCssJsUrl('css/app.css')));
+            $this->assertStringEndsWith('public/css/app.css?ver=' . substr(strval(md5_file($dir . '/css/app.css')), 0, 12), strval($public->getCssJsUrl('css/app.css')));
             // the content counts, not the time or the place of the file
             $this->assertSame($hash, $public->getAssetVersion('js/same.js'));
             $this->assertSame($hash, $public->getAssetVersion('js/app.js'), 'asked again: the same');
@@ -84,7 +84,7 @@ class AssetVersionTest extends FeatureTestBase
             clearstatcache(true, $dir . '/js/app.js');
             $changed = $public->getAssetVersion('js/app.js');
             $this->assertNotSame($hash, $changed);
-            $this->assertSame(substr(md5_file($dir . '/js/app.js'), 0, 12), $changed);
+            $this->assertSame(substr(strval(md5_file($dir . '/js/app.js')), 0, 12), $changed);
 
             // a file that cannot be read, or a path out of the public folder: the version
             $this->assertSame('1.2.3', $public->getAssetVersion('js/none.js'));
