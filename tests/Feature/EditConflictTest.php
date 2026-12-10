@@ -202,4 +202,73 @@ class EditConflictTest extends ApiTestBase
         $this->withHeaders(['Authorization' => "Bearer $token"])->putJson($url, ['value' => ['text' => 'again']])->assertOk();
         $this->assertSame('again', $this->textOf($table, $id));
     }
+
+    /**
+     * The edit page of the parent: its version and the child tables of its form.
+     *
+     * @return array{0: string, 1: string}
+     */
+    protected function openedVersionWithChildren(CustomTable $table, int $id): array
+    {
+        $this->loginAdmin();
+        $html = strval($this->get(admin_url('data/' . $table->table_name . '/' . $id . '/edit'), $this->ajax())->assertOk()->getContent());
+        $this->assertSame(1, preg_match('#name="' . EditConflict::FIELD . '" value="([0-9a-f]{40})"#', $html, $version), 'the edit page has the version');
+        $this->assertSame(1, preg_match('#name="' . EditConflict::CHILDREN_FIELD . '" value="(tables:[0-9,]*)"#', $html, $children), 'the edit page has the child tables');
+        return [strval($version[1]), strval($children[1])];
+    }
+
+    /**
+     * Another person adds a child row to the parent (written in the database).
+     */
+    protected function addChildRow(CustomTable $parent, CustomTable $child, int $parentId): void
+    {
+        $row = DB::table(getDBTableName($child))->where('parent_type', $parent->table_name)->where('parent_id', $parentId)->first();
+        DB::table(getDBTableName($child))->insert([
+            'suuid' => short_uuid(),
+            'parent_id' => $parentId,
+            'parent_type' => $parent->table_name,
+            'value' => isset($row) ? $row->value : json_encode([]),
+            'created_at' => now()->addMinute(),
+            'updated_at' => now()->addMinute(),
+        ]);
+        System::clearRequestSession();
+    }
+
+    /**
+     * A child row added to a child table the form shows stops the save; one added to a child table
+     * the form does not show does not (the parent is checked as before).
+     */
+    public function testOnlyTheChildTablesOfTheFormAreCompared(): void
+    {
+        $parent = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $child = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
+        $parentId = intval(DB::table(getDBTableName($child))->where('parent_type', $parent->table_name)->value('parent_id'));
+        $this->assertGreaterThan(0, $parentId);
+
+        // the form shows the child table: a new child row stops the save
+        [$version, $children] = $this->openedVersionWithChildren($parent, $parentId);
+        $this->assertContains(intval($child->id), EditConflict::childTableIdsFrom($children) ?? []);
+        $this->addChildRow($parent, $child, $parentId);
+        $errors = $parent->validatorLock([EditConflict::FIELD => $version, EditConflict::CHILDREN_FIELD => $children], $parent->getValueModel($parentId));
+        $this->assertArrayHasKey('updated_at', $errors);
+        // a page opened before (no CHILDREN_FIELD): all the child tables, as then
+        $errors = $parent->validatorLock([EditConflict::FIELD => $version], $parent->getValueModel($parentId));
+        $this->assertArrayHasKey('updated_at', $errors);
+
+        // the form does not show the child table: a new child row does not stop the save
+        $formIds = DB::table('custom_forms')->where('custom_table_id', $parent->id)->pluck('id');
+        DB::table('custom_form_blocks')->whereIn('custom_form_id', $formIds)->where('form_block_target_table_id', $child->id)->update(['available' => 0]);
+        System::clearCache();
+        System::clearRequestSession();
+        [$version, $children] = $this->openedVersionWithChildren($parent, $parentId);
+        $this->assertNotContains(intval($child->id), EditConflict::childTableIdsFrom($children) ?? []);
+        $this->addChildRow($parent, $child, $parentId);
+        $errors = $parent->validatorLock([EditConflict::FIELD => $version, EditConflict::CHILDREN_FIELD => $children], $parent->getValueModel($parentId));
+        $this->assertSame([], $errors);
+
+        // the parent itself is still checked
+        $this->saveInTheDatabase($parent, $parentId, 'saved by user1');
+        $errors = $parent->validatorLock([EditConflict::FIELD => $version, EditConflict::CHILDREN_FIELD => $children], $parent->getValueModel($parentId));
+        $this->assertArrayHasKey('updated_at', $errors);
+    }
 }
