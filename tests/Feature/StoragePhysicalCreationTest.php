@@ -772,4 +772,135 @@ class StoragePhysicalCreationTest extends FeatureTestBase
             return $permission->shouldPassEndpoint('storage_conversion');
         }));
     }
+
+    // ------------------------------------------------------------------ a table that is held (metadata lock)
+
+    /** @var \PDO|null another connection with an open transaction that has read a value table */
+    private $holder = null;
+
+    /**
+     * Open a transaction on another connection that reads the table: it holds the table's metadata lock until it
+     * ends, as a long export or an import of another user does. MySQL / MariaDB only.
+     */
+    private function holdTable(string $db_table_name): void
+    {
+        if (!in_array(config('database.default'), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('the metadata lock is held through a second MySQL / MariaDB connection');
+        }
+        $c = config('database.connections.' . config('database.default'));
+        $dsn = 'mysql:host=' . $c['host'] . ';port=' . $c['port'] . ';dbname=' . $c['database'];
+        $this->holder = new \PDO($dsn, $c['username'], $c['password'], [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+        $this->holder->beginTransaction();
+        $statement = $this->holder->query('SELECT * FROM `' . $db_table_name . '`');
+        $this->assertNotFalse($statement);
+        $statement->fetchAll();
+        // one short try: the test does not wait for the defaults (5 s x 3)
+        config(['exment.storage_ddl_lock_wait_seconds' => 1, 'exment.storage_ddl_lock_attempts' => 1]);
+    }
+
+    private function releaseTable(): void
+    {
+        if ($this->holder !== null) {
+            try {
+                $this->holder->rollBack();
+            } catch (\Throwable $e) {
+            }
+            $this->holder = null;
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        $this->releaseTable();
+        parent::tearDown();
+    }
+
+    public function testAColumnAddedWhileTheTableIsHeldIsRefusedWithThePlainMessageAndNothingIsSaved(): void
+    {
+        $table = $this->physicalTable('hyb_pc_busyadd');
+        $this->addColumn($table, 'num', ColumnType::INTEGER);
+        $table = $this->fresh('hyb_pc_busyadd');
+        $db = getDBTableName($table);
+        $schemaBefore = Schema::getColumnListing($db);
+
+        $this->holdTable($db);
+        try {
+            $this->addColumn($table, 'late', ColumnType::INTEGER, ['index_enabled' => '1']);
+            $this->fail('the table is held: the column must be refused');
+        } catch (StorageConversionException $ex) {
+            $this->assertSame(exmtrans('storage_conversion.message_table_busy'), $ex->reason(), 'the screen shows the plain message');
+            $this->assertStringNotContainsString('message_table_busy', $ex->reason(), 'the message exists in the language files');
+            $this->assertContains($ex->details()['db_error'] ?? null, ['mysql:1205'], 'the code stays in the details');
+        }
+        $this->releaseTable();
+
+        $this->assertFalse(CustomColumn::where('custom_table_id', $table->id)->where('column_name', 'late')->exists(), 'no column row');
+        System::clearCache();
+        $this->assertSame($schemaBefore, Schema::getColumnListing($db), 'no typed column and no index column');
+
+        // later, when nobody holds the table, the same column is added
+        $this->addColumn($this->fresh('hyb_pc_busyadd'), 'late', ColumnType::INTEGER, ['index_enabled' => '1']);
+        $table = $this->fresh('hyb_pc_busyadd');
+        $late = CustomColumn::getEloquent('late', $table);
+        $this->assertTrue(Schema::hasColumn($db, $this->pcol($table, 'late')));
+        $this->assertTrue(Schema::hasColumn($db, PhysicalNaming::virtualColumn($late)), 'the search index column');
+    }
+
+    public function testTheSearchIndexTurnedOnWhileTheTableIsHeldIsRefusedAndTheColumnStaysAsItWas(): void
+    {
+        $table = $this->physicalTable('hyb_pc_busyidx');
+        $this->addColumn($table, 'num', ColumnType::INTEGER);
+        $table = $this->fresh('hyb_pc_busyidx');
+        $db = getDBTableName($table);
+        $num = CustomColumn::getEloquent('num', $table);
+        $indexColumn = PhysicalNaming::virtualColumn($num);
+        $this->assertFalse(Schema::hasColumn($db, $indexColumn));
+
+        $this->holdTable($db);
+        $num->setOption('index_enabled', '1');
+        $this->refused(function () use ($num) {
+            $num->save();
+        });
+        $this->releaseTable();
+
+        System::clearCache();
+        $this->assertFalse(Schema::hasColumn($db, $indexColumn));
+        $saved = CustomColumn::find($num->id);
+        $this->assertFalse(boolval($saved->index_enabled), 'the setting is not saved');
+
+        // turned on when nobody holds the table, then off again
+        $saved->setOption('index_enabled', '1');
+        $saved->save();
+        System::clearCache();
+        $this->assertTrue(Schema::hasColumn($db, $indexColumn));
+        $saved = CustomColumn::find($num->id);
+        $saved->setOption('index_enabled', '0');
+        $saved->save();
+        System::clearCache();
+        $this->assertFalse(Schema::hasColumn($db, $indexColumn));
+    }
+
+    public function testAColumnDeletedWhileTheTableIsHeldIsDeletedAndItsTypedColumnWaitsForReconcile(): void
+    {
+        $table = $this->physicalTable('hyb_pc_busydel');
+        $this->addColumn($table, 'num', ColumnType::INTEGER);
+        $this->addColumn($table, 'label', ColumnType::TEXT);
+        $table = $this->fresh('hyb_pc_busydel');
+        $db = getDBTableName($table);
+        $pcol = $this->pcol($table, 'num');
+
+        // QUEUE_CONNECTION=sync (setUp): the DROP runs inside the call and gives up after the short wait
+        $this->holdTable($db);
+        CustomColumn::getEloquent('num', $table)->delete();
+        $this->releaseTable();
+
+        $this->assertFalse(CustomColumn::where('custom_table_id', $table->id)->where('column_name', 'num')->exists(), 'the deletion is done, not reported as refused');
+        System::clearCache();
+        $this->assertTrue(Schema::hasColumn($db, $pcol), 'the typed column is left over, never read');
+        $this->assertSame([$pcol], app(PhysicalSchemaManager::class)->orphanStagingColumns($this->fresh('hyb_pc_busydel')));
+
+        app(PhysicalColumnLifecycle::class)->reconcile($this->fresh('hyb_pc_busydel'));
+        System::clearCache();
+        $this->assertFalse(Schema::hasColumn($db, $pcol), 'reconcile removes it');
+    }
 }

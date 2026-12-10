@@ -24,7 +24,11 @@ use Illuminate\Support\Facades\DB;
  *     an orphan, never a metadata row without its column.
  *   - the ADD of a typed column stays in the request: the column must exist before its metadata row does (a writer
  *     that knows the column projects it); the ALTER waits at most DdlLockTimeout seconds per try and a refusal says
- *     the table is in use.
+ *     the table is in use (storage_conversion.message_table_busy, in the user's language; nothing is saved).
+ *   - the generated index column of the "search index" (column_<suuid>, CustomColumn::alterColumn) is added or dropped
+ *     here too, before the metadata row changes and with the same short wait (PhysicalSchemaManager::addIndexColumnDdl,
+ *     dropIndexColumnDdl); alterColumn after the save then finds nothing to do. A multi-valued column created indexed
+ *     and a switch between single and multi-valued keep alterColumn's own DDL (it rebuilds the index column).
  * A writer that loaded the old column list in another process may fail once with a database error after
  * the column was dropped; it cannot write a wrong value (DualWriter::assertColumnsExist).
  *
@@ -75,6 +79,8 @@ final class PhysicalColumnLifecycle
 
         if ($operation === 'delete') {
             if (!empty($column->suuid)) {
+                // the search index column first, with the short lock wait: a refusal leaves the column as it was
+                $this->schema->dropIndexColumnDdl($table, $column);
                 self::$pending[$key] = ['drop' => (string)$column->suuid, 'table' => (int)$table->id, 'generation' => $generation];
             }
             return;
@@ -85,6 +91,11 @@ final class PhysicalColumnLifecycle
                 $column->suuid = short_uuid(); // the typed column is named from it, before the row exists
             }
             $this->addTyped($table, $column, $generation);
+            // the search index column before the row says it exists (a multi-valued column keeps CustomColumn::alterColumn,
+            // which rebuilds the index column itself)
+            if (boolval($column->index_enabled) && !$column->isMultipleEnabled()) {
+                $this->schema->addIndexColumnDdl($table, $column);
+            }
             return;
         }
 
@@ -98,6 +109,15 @@ final class PhysicalColumnLifecycle
         $wasMulti = $old->isMultipleEnabled();
         $isMulti = $column->isMultipleEnabled();
         if ($wasMulti === $isMulti) {
+            // the search index turned on or off: its column first, with the short lock wait (CustomColumn::alterColumn
+            // after the save then finds nothing to do); a refusal leaves the column as it was
+            $wasIndexed = boolval($old->index_enabled);
+            $isIndexed = boolval($column->index_enabled);
+            if ($isIndexed && !$wasIndexed) {
+                $this->schema->addIndexColumnDdl($table, $column);
+            } elseif (!$isIndexed && $wasIndexed) {
+                $this->schema->dropIndexColumnDdl($table, $column);
+            }
             return;
         }
         if ($this->holdsValues($table, (string)$column->column_name)) {
@@ -188,7 +208,14 @@ final class PhysicalColumnLifecycle
         // again later (StorageColumnDropJob). The metadata is already saved: until the job ran, the typed column is an
         // unreferenced orphan (never read), and a job that never ran (no queue worker) is made up by reconcile().
         // With QUEUE_CONNECTION=sync the job runs here, as the DROP did before (a failure is recorded in the audit by the job).
-        \Exceedone\Exment\Jobs\StorageColumnDropJob::dispatch((int)$table->id, (string)$work['drop'], (int)$work['generation']);
+        // Its failure is not the user's: the metadata change is saved (MySQL / MariaDB committed it with the DDL before),
+        // the typed column stays an orphan that is never read, and "reconcile" removes it. Telling "refused" would say
+        // the change was not made when it was.
+        try {
+            \Exceedone\Exment\Jobs\StorageColumnDropJob::dispatch((int)$table->id, (string)$work['drop'], (int)$work['generation']);
+        } catch (StorageConversionException $ex) {
+            \Illuminate\Support\Facades\Log::warning('hybrid storage: the typed column of a deleted column was not dropped; it stays an orphan until reconcile: ' . $ex->getMessage());
+        }
     }
 
     /**

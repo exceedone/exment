@@ -7833,6 +7833,7 @@ IP 주소: :ip
         'message_done' => '작업이 실행되었습니다.',
         'message_unavailable' => '현재 변환을 실행할 수 없어 아무 작업도 수행되지 않았습니다.',
         'message_refused' => '작업이 거부되었습니다.',
+        'message_table_busy' => '지금 이 테이블을 사용하는 사람이나 처리가 있어 열을 변경할 수 없었습니다. 아무것도 저장되지 않았습니다. 잠시 후 다시 시도해 주세요.',
         'state_json' => 'JSON',
         'state_provisioned' => '물리 열 준비됨',
         'state_dualwrite' => '이중 쓰기',
