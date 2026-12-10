@@ -28,10 +28,15 @@ class BoardQuery
 {
     /**
      * SQL made here from the names of the columns (wrapped by the grammar) and fixed text, with
-     * the values bound: an expression for the query builder.
+     * the values bound: an expression for the query builder. Not a value of a person: those are
+     * bound (?), never put in the text.
+     *
+     * @return \Illuminate\Database\Query\Expression<literal-string>
      */
     public static function raw(string $sql): \Illuminate\Database\Query\Expression
     {
+        // the text is made of wrapped names and fixed SQL
+        /** @var literal-string $sql */
         return new \Illuminate\Database\Query\Expression($sql);
     }
 
