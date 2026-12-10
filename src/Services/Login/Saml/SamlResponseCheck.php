@@ -52,7 +52,7 @@ class SamlResponseCheck
             return static::REASON_TOO_LARGE;
         }
         $xml = base64_decode($posted);
-        if ($xml === false || $xml === '') {
+        if ($xml === '') {
             return static::REASON_INVALID_XML;
         }
 
