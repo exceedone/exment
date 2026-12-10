@@ -19,7 +19,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
  *
  * Why a job: the DROP needs the metadata lock of the value table. While a long query or an open transaction holds the
  * table, the DROP waits and every query behind it waits too (measured on the staging RDS: 13 s). In a request that
- * stops a page; in a job nobody waits for it, and a wait that ends (DdlLockTimeout, 5 s by default) is tried again
+ * stops a page; in a job nobody waits for it, and a wait that ends (DdlLockTimeout: 1 s x 8 tries by default) is tried again
  * later ($backoff) instead of failing the user's action.
  *
  * Safe to run late or twice (PhysicalColumnLifecycle: the metadata row is deleted FIRST, so no writer projects the
