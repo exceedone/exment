@@ -24,7 +24,10 @@ class Authenticate2factor extends \ExmentAdminCore\Admin\Middleware\Authenticate
         // not use 2 factor, go next; a guest passes two factors when the rules of the guests say so (ISS02980)
         $user = \Exment::user();
         $guest = $user instanceof \Exceedone\Exment\Model\LoginUser && \Exceedone\Exment\Services\Guest\GuestRules::requires2factor($user);
-        if (!$guest && !Auth2factorSettings::enabled()) {
+        // the switch and the start as they are now (one query): not the settings read at the start
+        // of this request or kept in the cache, so that a change takes effect at once
+        $current = Auth2factorSettings::current();
+        if (!$guest && !Auth2factorSettings::enabled($current)) {
             return $next($request);
         }
 
@@ -52,7 +55,7 @@ class Authenticate2factor extends \ExmentAdminCore\Admin\Middleware\Authenticate
 
         // the session: passed, and still good (not before the 2-step verification was turned on,
         // not after the end of "later" in the grace period)
-        if (!Auth2factorService::sessionPasses()) {
+        if (!Auth2factorService::sessionPasses($current)) {
             if (boolval(session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR))) {
                 Auth2factorService::forgetSession();
             }
