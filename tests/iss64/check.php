@@ -171,6 +171,30 @@ function canon($v): string
 }
 
 /** A loose form for "last write wins": "", [], null are empty; numbers in a canonical text; lists sorted. */
+/**
+ * Yes/no is never empty and its JSON may be "0" or 0: Exment rewrites it on its own paths (the trash path
+ * writes the number; a null sent by the loop stays 0). Both sides of a comparison go through this.
+ */
+function ynLoose($v): string
+{
+    if ($v === null || $v === '' || $v === false || $v === []) {
+        return '0';
+    }
+    return strval(intval(is_bool($v) ? ($v ? 1 : 0) : $v));
+}
+
+/** The JSON value of a row with its yes/no columns made comparable (a missing yes/no is 0). */
+function ynRow($v, array $cols): array
+{
+    $v = is_array($v) ? $v : [];
+    foreach ($cols as $n => $c) {
+        if (($c['type'] ?? null) === 'yesno' && empty($c['multi'])) {
+            $v[$n] = ynLoose($v[$n] ?? null);
+        }
+    }
+    return $v;
+}
+
 function norm($v)
 {
     if ($v === null || $v === '' || $v === []) {
@@ -604,7 +628,7 @@ foreach ($tables as $name) {
             $parentWrong[] = $id;
         }
         if (!$e['touched']) {
-            if ($f['v'] !== $e['snap'] && canon(json_decode((string)$f['v'], true)) !== canon(json_decode((string)$e['snap'], true))) {
+            if ($f['v'] !== $e['snap'] && canon(ynRow(json_decode((string)$f['v'], true), $t['cols'])) !== canon(ynRow(json_decode((string)$e['snap'], true), $t['cols']))) {
                 $untouchedChanged[] = $id;
             }
             continue;
@@ -612,14 +636,15 @@ foreach ($tables as $name) {
         $now = json_decode((string)$f['v'], true) ?: [];
         $before = isset($e['inserted']) ? [] : (json_decode((string)$e['snap'], true) ?: []);
         foreach ($t['cols'] as $n => $col) {
-            $got = norm($now[$n] ?? null);
+            $yn = $col['type'] === 'yesno' && !$col['multi'];
+            $got = $yn ? ynLoose($now[$n] ?? null) : norm($now[$n] ?? null);
             if (array_key_exists($n, $e['sent'])) {
-                $want = $e['sent'][$n];
+                $want = $yn && $e['sent'][$n] !== '*file*' ? ynLoose($e['sent'][$n]) : $e['sent'][$n];
                 $good = $want === '*file*' ? is_string($got) && $got !== '' : $got === $want;
                 if (!$good) {
                     $sentWrong[$id][] = $n;
                 }
-            } elseif (!isset($e['inserted']) && $got !== norm($before[$n] ?? null)) {
+            } elseif (!isset($e['inserted']) && $got !== ($yn ? ynLoose($before[$n] ?? null) : norm($before[$n] ?? null))) {
                 $otherChanged[$id][] = $n;
             }
         }

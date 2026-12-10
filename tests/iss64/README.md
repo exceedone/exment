@@ -293,7 +293,7 @@ app php storage/iss64/check.php check --log=storage/iss64/loop-a.jsonl | tee exm
 
 ```bash
 app php storage/iss64/check.php sql --table=iss64_main > exment-boilerplate/storage/iss64/compare.sql
-dc exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" exment_test' < exment-boilerplate/storage/iss64/compare.sql
+dc exec -T mysql sh -c 'mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" exment_test' < exment-boilerplate/storage/iss64/compare.sql
 ```
 
 出る SQL の形（列 1 つぶん。実際は型のある全部の列が並びます）：
@@ -324,7 +324,7 @@ FROM `exm__xxxx`) x;
 
 **MariaDB のとき**
 
-- 1-2 で `EXMENT_DOCKER_MYSQL_DATABASE=exment_test`、1-3 で `docker-compose.mariadb.yml`・`make mariadb-up`・`make app-init ENV_FILE=.env.mariadb`。1-4 の `EXMENT_TEST_CONVERSION_HOSTS=mariadb`。SQL は `mariadb` のコマンドで流します。
+- 1-2 で `EXMENT_DOCKER_MYSQL_DATABASE=exment_test`、1-3 で `docker-compose.mariadb.yml`・`make mariadb-up`・`make app-init ENV_FILE=.env.mariadb`。1-4 の `EXMENT_TEST_CONVERSION_HOSTS=mariadb`。SQL は `mariadb --default-character-set=utf8mb4` のコマンドで流します（日本語の値のハッシュが合うように、文字コードを utf8mb4 にします）。
 - `value` は JSON 型ではなく文字（LONGTEXT）です。写す処理の「読んだ値と同じなら書く」は文字の比べです。`value` の照合順序が `utf8mb4_bin` か、先に見てください（`SHOW FULL COLUMNS FROM exm__xxxx LIKE 'value'`）。
 - 出る SQL はそのまま動く形です（`JSON_TYPE`・`JSON_CONTAINS_PATH`・`BIT_XOR`・`CONV` は MariaDB にもあります）。数は DECIMAL に直して比べるので、`1.50` と `1.5` の書き方の差は同じに見ます。配列とオブジェクトは文字のまま比べるので、空白の差が出ることがあります。そのときは 6-1 の結果を正とします。
 
@@ -384,7 +384,7 @@ app php artisan tinker --execute='$t=microtime(true); try { \Exceedone\Exment\Mo
 別の端末で MySQL に入り、テーブルを読んだまま、トランザクションを 30 秒開けておきます（長い集計や、終わっていない処理のまねです）。
 
 ```bash
-dc exec mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" exment_test'
+dc exec mysql sh -c 'mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" exment_test'
 ```
 ```sql
 SELECT CONCAT('exm__', suuid) FROM custom_tables WHERE table_name = 'iss64_main';
