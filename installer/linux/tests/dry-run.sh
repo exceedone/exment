@@ -120,6 +120,14 @@ has 'steps with HTTPS' '==> [14/14]'
 expect 0 'dry run, MySQL' --dry-run --non-interactive --db mysql
 has 'MySQL server' 'mysql-server'
 
+# 7.4 needs MariaDB 10.11 / MySQL 8.0: Ubuntu 22.04's MariaDB (10.6) stops before anything is done
+if [ "$ID" = 'ubuntu' ] && [ "$VERSION_ID" = '22.04' ]; then
+    expect 1 'MariaDB of Ubuntu 22.04 is too old' --dry-run --non-interactive --db mariadb
+    has 'says what is needed' 'MariaDB 10.11 or later'
+    has 'says what to use' '--db mysql'
+    hasnt 'stops before the plan' 'The plan:'
+fi
+
 expect 0 'dry run, external database' --dry-run --non-interactive --db external --db-host db.example.com --db-name exm --db-user exm_user
 has 'external database in the plan' 'exm_user@db.example.com:3306/exm'
 hasnt 'no database server installed' 'mariadb-server'
@@ -214,6 +222,47 @@ else
     fail "apt lock: $OUT, not []"
 fi
 rm -rf "$LOCKDIR"
+
+# the version of a database server there before, from its --version
+dbv() {
+    EXMENT_INSTALL_SOURCE_ONLY=1 bash -c 'source "$1" && db_version_from "$2"' _ "$SCRIPT" "$1" </dev/null 2>&1
+}
+for pair in \
+    'mariadbd  Ver 10.6.16-MariaDB-0ubuntu0.22.04.1 for debian-linux-gnu on x86_64 (Ubuntu 22.04)=10.6.16' \
+    'mariadbd  Ver 10.11.6-MariaDB-0+deb12u1 for debian-linux-gnu on x86_64 (Debian 12)=10.11.6' \
+    '/usr/libexec/mysqld  Ver 8.0.36 for Linux on x86_64 (Source distribution)=8.0.36' \
+    'mysql  Ver 15.1 Distrib 10.5.22-MariaDB, for Linux (x86_64) using  EditLine wrapper=10.5.22' \
+    'something else='; do
+    want=${pair##*=}
+    got=$(dbv "${pair%=*}")
+    if [ "$got" = "$want" ]; then
+        pass "database version: \"$want\" from ${pair%%  *}"
+    else
+        fail "database version: \"$got\", not \"$want\" (${pair%=*})"
+    fi
+done
+if OUT=$(EXMENT_INSTALL_SOURCE_ONLY=1 bash -c 'source "$1" && check_db_version mariadb 10.6.16' _ "$SCRIPT" </dev/null 2>&1); then
+    fail "database version: MariaDB 10.6 did not stop: $OUT"
+elif grep -qF 'MariaDB 10.11 or later' <<<"$OUT"; then
+    pass 'database version: MariaDB 10.6 stops'
+else
+    fail "database version: MariaDB 10.6 stopped without saying why: $OUT"
+fi
+for ok in 'mariadb 10.11.6' 'mysql 8.0.36' 'mysql 8.4.3' 'mariadb 11.4.2' 'mariadb '; do
+    OUT=$(EXMENT_INSTALL_SOURCE_ONLY=1 bash -c 'source "$1" && check_db_version $2 "$3" && echo passed' _ "$SCRIPT" "${ok% *}" "${ok#* }" </dev/null 2>&1)
+    if [ "$OUT" = 'passed' ]; then
+        pass "database version: $ok goes on"
+    else
+        fail "database version: $ok stopped: $OUT"
+    fi
+done
+if OUT=$(EXMENT_INSTALL_SOURCE_ONLY=1 bash -c 'source "$1" && check_db_version mysql 5.7.44' _ "$SCRIPT" </dev/null 2>&1); then
+    fail "database version: MySQL 5.7 did not stop: $OUT"
+elif grep -qF 'MySQL 8.0 or later' <<<"$OUT"; then
+    pass 'database version: MySQL 5.7 stops'
+else
+    fail "database version: MySQL 5.7 stopped without saying why: $OUT"
+fi
 
 # the key of the PPA from a file fetched by hand (a network that reaches no key server)
 KEYDIR=$(mktemp -d)
