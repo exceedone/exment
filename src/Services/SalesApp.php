@@ -11,7 +11,7 @@ use Exceedone\Exment\Model\CustomValue;
  * stages, the orders of the month and of the last months, the invoices not paid and those past
  * their due date, and the deals whose next action comes soon. Read from the tables of the sales
  * pack, as the person who looks may read them (the permissions of each table). Off until it is
- * turned on in Feature management.
+ * turned on in Feature management. The counts and the sums are made by the database (BoardQuery).
  */
 class SalesApp
 {
@@ -63,26 +63,38 @@ class SalesApp
         $deals = static::table(static::DEAL);
         if (isset($deals)) {
             $stages = array_fill_keys(static::OPEN_STAGES, ['count' => 0, 'amount' => 0.0, 'label' => '']);
-            $next = [];
-            $wonMonth = ['count' => 0, 'amount' => 0.0];
-            foreach ($deals->getValueModel()->query()->whereIn('value->stage', array_merge(static::OPEN_STAGES, ['won']))->get() as $deal) {
-                /** @var CustomValue $deal */
-                $stage = strval($deal->getValue('stage'));
-                $amount = floatval($deal->getValue('expected_amount'));
+            // the deals going on, counted and added up by the database, by stage
+            $open = $deals->getValueModel()->query()->whereIn('value->stage', static::OPEN_STAGES);
+            foreach (BoardQuery::groups($open, $deals, ['stage'], 'expected_amount') as $group) {
+                $stage = strval($group['row']->getValue('stage'));
                 if (isset($stages[$stage])) {
-                    $stages[$stage]['count']++;
-                    $stages[$stage]['amount'] += $amount;
-                    $stages[$stage]['label'] = strval($deal->getValue('stage', true));
-                    $action = static::date($deal->getValue('next_action_date'));
-                    if (isset($action) && $action->lessThanOrEqualTo($today->copy()->addDays(static::NEXT_DAYS))) {
-                        $next[] = static::row($deal, ['date' => $action, 'name' => strval($deal->getValue('deal_name')), 'stage' => strval($deal->getValue('stage', true)), 'owner' => strval($deal->getValue('owner', true)), 'amount' => $amount, 'late' => $action->lessThan($today)]);
-                    }
-                } elseif ($stage === 'won') {
-                    $won = static::date($deal->getValue('won_date'));
-                    if (isset($won) && $won->isSameMonth($today)) {
-                        $wonMonth['count']++;
-                        $wonMonth['amount'] += $amount;
-                    }
+                    $stages[$stage]['count'] += $group['count'];
+                    $stages[$stage]['amount'] += $group['sum'];
+                    $stages[$stage]['label'] = strval($group['row']->getValue('stage', true));
+                }
+            }
+            // the next actions: only the deals whose date comes within the days (or is past)
+            $next = [];
+            $soon = BoardQuery::before($deals->getValueModel()->query()->whereIn('value->stage', static::OPEN_STAGES), $deals, 'next_action_date', $today->copy()->addDays(static::NEXT_DAYS + 1));
+            foreach ($soon->get() as $deal) {
+                /** @var CustomValue $deal */
+                if (!isset($stages[strval($deal->getValue('stage'))])) {
+                    continue;
+                }
+                $action = static::date($deal->getValue('next_action_date'));
+                if (isset($action) && $action->lessThanOrEqualTo($today->copy()->addDays(static::NEXT_DAYS))) {
+                    $next[] = static::row($deal, ['date' => $action, 'name' => strval($deal->getValue('deal_name')), 'stage' => strval($deal->getValue('stage', true)), 'owner' => strval($deal->getValue('owner', true)), 'amount' => floatval($deal->getValue('expected_amount')), 'late' => $action->lessThan($today)]);
+                }
+            }
+            // won this month: only the deals won since the start of the month
+            $wonMonth = ['count' => 0, 'amount' => 0.0];
+            $won = BoardQuery::after($deals->getValueModel()->query()->where('value->stage', 'won'), $deals, 'won_date', $today->copy()->startOfMonth());
+            foreach ($won->get() as $deal) {
+                /** @var CustomValue $deal */
+                $date = static::date($deal->getValue('won_date'));
+                if (strval($deal->getValue('stage')) === 'won' && isset($date) && $date->isSameMonth($today)) {
+                    $wonMonth['count']++;
+                    $wonMonth['amount'] += floatval($deal->getValue('expected_amount'));
                 }
             }
             usort($next, fn ($a, $b) => $a['date'] <=> $b['date']);
@@ -103,14 +115,15 @@ class SalesApp
             for ($m = 0; $m < static::MONTHS; $m++) {
                 $months[$from->copy()->addMonths($m)->format('Y-m')] = 0.0;
             }
-            foreach ($orders->getValueModel()->query()->where('value->order_date', '>=', $from->format('Y-m-d'))->get() as $order) {
-                /** @var CustomValue $order */
-                if (strval($order->getValue('status')) === 'canceled') {
+            // added up by the database, by day and status (not the canceled ones)
+            $query = $orders->getValueModel()->query()->where('value->order_date', '>=', $from->format('Y-m-d'));
+            foreach (BoardQuery::groups($query, $orders, ['order_date', 'status'], 'total') as $group) {
+                if (strval($group['row']->getValue('status')) === 'canceled') {
                     continue;
                 }
-                $date = static::date($order->getValue('order_date'));
+                $date = static::date($group['row']->getValue('order_date'));
                 if (isset($date) && array_key_exists($date->format('Y-m'), $months)) {
-                    $months[$date->format('Y-m')] += floatval($order->getValue('total'));
+                    $months[$date->format('Y-m')] += $group['sum'];
                 }
             }
             $out['orders'] = ['months' => $months, 'month' => $months[$today->format('Y-m')] ?? 0.0, 'url' => admin_url('data/' . static::ORDER)];
@@ -119,11 +132,14 @@ class SalesApp
         $invoices = static::table(static::INVOICE);
         if (isset($invoices)) {
             $unpaid = 0.0;
+            foreach (BoardQuery::groups($invoices->getValueModel()->query()->whereIn('value->status', static::UNPAID), $invoices, [], 'total') as $group) {
+                $unpaid += $group['sum'];
+            }
+            // past their due date: only the ones due before today
             $overdue = [];
-            foreach ($invoices->getValueModel()->query()->whereIn('value->status', static::UNPAID)->get() as $invoice) {
+            foreach (BoardQuery::before($invoices->getValueModel()->query()->whereIn('value->status', static::UNPAID), $invoices, 'due_date', $today)->get() as $invoice) {
                 /** @var CustomValue $invoice */
                 $total = floatval($invoice->getValue('total'));
-                $unpaid += $total;
                 $due = static::date($invoice->getValue('due_date'));
                 if (isset($due) && $due->lessThan($today)) {
                     $overdue[] = static::row($invoice, ['date' => $due, 'name' => trim(strval($invoice->getValue('invoice_no')) . ' ' . strval($invoice->getValue('subject'))), 'customer' => strval($invoice->getValue('customer', true)), 'amount' => $total, 'days' => intval($due->diffInDays($today))]);
