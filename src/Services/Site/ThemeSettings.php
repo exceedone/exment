@@ -204,6 +204,10 @@ class ThemeSettings
         if ($value === '' || mb_strlen($value) > static::MAX_URL || preg_match('/[\x00-\x1f\s]/u', $value) !== 0) {
             return '';
         }
+        // a backslash: browsers read "/\host" as "//host" (another site)
+        if (str_contains($value, '\\')) {
+            return '';
+        }
         if (preg_match('#\A/(?!/)#', $value) === 1) {
             return $value;
         }
