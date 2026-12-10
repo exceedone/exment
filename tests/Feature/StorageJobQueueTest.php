@@ -94,7 +94,9 @@ class StorageJobQueueTest extends FeatureTestBase
         StorageConversionJob::enqueue($id, StorageConversionJob::OP_BACKFILL, 987654, true, 60);
         StorageJobProgress::finished($id, 'backfill');
         $this->assertSame('queued', StorageJobProgress::status($id)['phase'] ?? null);
-        $this->assertNull(StorageJobProgress::status($id)['hint'] ?? 'x', 'a delayed part is not late before its time');
+        $delayed = StorageJobProgress::status($id);
+        $this->assertNotNull($delayed);
+        $this->assertNull($delayed['hint'], 'a delayed part is not late before its time');
     }
 
     /** "Queue the job again" only for a step without progress; it puts the same step on the storage queue. */

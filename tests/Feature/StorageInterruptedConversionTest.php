@@ -346,8 +346,10 @@ class StorageInterruptedConversionTest extends FeatureTestBase
         $db = getDBTableName($table);
         $seen = [];
         // an object, not a bool by reference: the listener itself runs a query (TableStorage::fresh)
-        $guard = new \stdClass();
-        $guard->inside = false;
+        $guard = new class () {
+            /** @var bool */
+            public $inside = false;
+        };
         DB::listen(function ($query) use ($table, $db, &$seen, $guard) {
             if ($guard->inside || stripos((string)$query->sql, 'alter table') === false || stripos((string)$query->sql, $db) === false) {
                 return;
