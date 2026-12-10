@@ -8,6 +8,13 @@
                     {!! $email_send_verify !!}
                 </p>
 
+                @if(!empty($resent))
+                <p class="text-success" role="status"><i class="fa fa-check"></i> {{ $resent }}</p>
+                @endif
+                @if(!empty($resend_wait))
+                <p class="text-warning" role="status"><i class="fa fa-clock-o"></i> {{ $resend_wait }}</p>
+                @endif
+
                 @if($errors->has('verify_code')) @foreach($errors->get('verify_code') as $message)
                 <label class="control-label" for="inputError"><i class="fa fa-times-circle-o"></i>{{$message}}</label></br>
                 @endforeach @endif
@@ -23,6 +30,11 @@
                     <button type="submit" class="btn btn-primary btn-block btn-flat submit_disabled">{{ exmtrans('2factor.login') }}</button>
                 </div>
             </div>
+        </form>
+
+        <form action="{{ admin_url('auth-2factor/resend') }}" method="post" style="margin-top:10px; text-align:center;">
+            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-link btn-sm" id="auth-2factor-resend">{{ exmtrans('2factor.resend_code') }}</button>
         </form>
 
         <div style="margin:10px 0; text-align:center;">
