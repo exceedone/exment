@@ -18,8 +18,10 @@ use Illuminate\Support\Facades\DB;
  * list is sorted by), whose physical type is one the current query routing reads from the
  * typed column (PhysicalQueryRouting::isRoutedType - numbers, dates, ids, yes/no; not strings,
  * which stay on the JSON shadow until D-6), and whose key fits the engine. Multi-valued columns
- * have no typed column. Nothing is derived from statistics (later stages); the views are read as they
- * are defined, and the budget below still bounds how many indexes are made.
+ * have no typed column. The views are read as they are defined, and the budget below still bounds how
+ * many indexes are made. One estimate is taken from the data: a column with few values (8 statuses, a few
+ * assignees) gets no index or an index on (column, id) - see applyCardinality(). After the last index the
+ * statistics of the table are refreshed (StorageStatistics).
  *
  * Budget (config exment.storage_auto_index_budget): required for the columns a view merely uses.
  * No approved limit exists (D-8 is open; column_index_enabled_count limits index-enabled columns,
@@ -153,7 +155,8 @@ class StorageAutoIndexer
         foreach ($table->custom_columns_cache as $column) {
             $type = PhysicalColumnType::of($column);
             $entry = ['column' => (string)$column->column_name, 'staging_column' => null, 'index_name' => null, 'status' => null,
-                'source' => $column->index_enabled ? 'setting' : 'view', 'used_by' => $usedByViews[(int)$column->id] ?? []];
+                'source' => $column->index_enabled ? 'setting' : 'view', 'used_by' => $usedByViews[(int)$column->id] ?? [],
+                'shape' => 'single', 'cardinality' => null];
             if (!$column->index_enabled && !isset($usedByViews[(int)$column->id])) {
                 continue; // the index setting is on, or a view of the table uses the column
             }
@@ -179,6 +182,7 @@ class StorageAutoIndexer
             }
             $candidates[] = $entry;
         }
+        $candidates = $this->applyCardinality($db_table_name, $candidates);
 
         // Without a budget only the columns whose index setting is on are indexed (ISS00064 H-21): the user chose
         // those indexes, they had them before the conversion, so the typed column must not lose them; the engine
@@ -251,10 +255,14 @@ class StorageAutoIndexer
                 return ['outcome' => 'skipped', 'reason' => 'budget_exhausted', 'index_name' => $next['index_name']];
             }
             $runId = StorageRunRepository::create((int)$table->id, self::KIND, $locked->generation(), null);
-            StorageRunRepository::update($runId, ['counts' => ['index_name' => $next['index_name'], 'column' => $next['column'], 'staging_column' => $next['staging_column']]]);
+            StorageRunRepository::update($runId, ['counts' => ['index_name' => $next['index_name'], 'column' => $next['column'], 'staging_column' => $next['staging_column'], 'shape' => $next['shape']]]);
             return ['outcome' => 'claimed', 'run_id' => $runId, 'next' => $next, 'generation' => $locked->generation()];
         });
         if ($claim['outcome'] !== 'claimed') {
+            if (in_array($claim['reason'], ['nothing_to_create', 'budget_exhausted'], true)) {
+                // the end of the chain of index jobs (the last one may have counted a candidate it may not create)
+                StorageStatistics::refresh($table, 'indexes');
+            }
             return ['outcome' => $claim['outcome'], 'reason' => $claim['reason'], 'index_name' => $claim['index_name'] ?? null, 'remaining' => $this->remaining($table)];
         }
         $next = $claim['next'];
@@ -276,12 +284,12 @@ class StorageAutoIndexer
                 $grammar = DB::connection()->getQueryGrammar();
                 DdlLockTimeout::run(function () use ($grammar, $next, $db_table_name) {
                     DB::statement('CREATE INDEX ' . $grammar->wrap($next['index_name']) . ' ON ' . $grammar->wrapTable($db_table_name)
-                        . ' (' . $grammar->wrap($next['staging_column']) . ') WITH (ONLINE = ON)');
+                        . ' (' . implode(', ', array_map([$grammar, 'wrap'], static::indexColumns($next))) . ') WITH (ONLINE = ON)');
                 });
             } else {
                 DdlLockTimeout::run(function () use ($db_table_name, $next) {
                     DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($next) {
-                        $blueprint->index([$next['staging_column']], $next['index_name']);
+                        $blueprint->index(static::indexColumns($next), $next['index_name']);
                     });
                 });
             }
@@ -290,10 +298,134 @@ class StorageAutoIndexer
         }
         if ($this->indexExists($db_table_name, $next['index_name'])) {
             $this->finish($runId, $next, 'created', $error === null ? null : 'existed_after_error');
-            return ['outcome' => 'created', 'reason' => null, 'index_name' => $next['index_name'], 'remaining' => $this->remaining($table)];
+            $remaining = $this->remaining($table);
+            if ($remaining === 0) {
+                // the last index of the table: the optimizer sees them all with fresh statistics
+                StorageStatistics::refresh($table, 'indexes');
+            }
+            return ['outcome' => 'created', 'reason' => null, 'index_name' => $next['index_name'], 'remaining' => $remaining];
         }
         $this->finish($runId, $next, 'failed', $error ?? 'not_created');
         return ['outcome' => 'failed', 'reason' => $error ?? 'not_created', 'index_name' => $next['index_name'], 'remaining' => $this->remaining($table)];
+    }
+
+    /**
+     * The columns of the index of a candidate: the typed column, and the id after it for a column with few values
+     * (shape 'composite', see applyCardinality()).
+     *
+     * @param array<string, mixed> $entry
+     * @return array<int, string>
+     */
+    public static function indexColumns(array $entry): array
+    {
+        $columns = [(string)$entry['staging_column']];
+        if (($entry['shape'] ?? 'single') === 'composite') {
+            $columns[] = 'id';
+        }
+        return $columns;
+    }
+
+    /**
+     * How a column with few values is indexed (config exment.storage_auto_index_low_cardinality):
+     *  'composite' (default) - the index is made on (column, id) when the user turned the search index on for it
+     *                          or a view sorts by it; a column a view only filters, summarizes or groups by gets none
+     *  'skip'                - none for those either, except a column a view sorts by: (column, id)
+     *  'off'                 - no estimate: every candidate gets its index on the column alone (as before)
+     */
+    public static function lowCardinalityMode(): string
+    {
+        $mode = strval(config('exment.storage_auto_index_low_cardinality', 'composite'));
+        return in_array($mode, ['composite', 'skip', 'off'], true) ? $mode : 'composite';
+    }
+
+    /**
+     * Columns with few values (ISS00064, 1,000,000 rows, 2026-12-10). An index on a column of 8 statuses or a few
+     * assignees matches 1/8 or more of the table. With such an index MariaDB 10.11 filtered a list
+     * (`status = x ... ORDER BY id DESC LIMIT 20`) in 1.0-1.2 s (status) and 4.4 s (assignee) where MySQL 8 took
+     * 0.3 s: it reads the matching rows through the index instead of the primary key backwards, stopping after the
+     * page (to be confirmed with EXPLAIN on the measurement machine). So:
+     *  - such a column gets no index when only a view filters, summarizes or groups by it: the filter of a list is
+     *    then answered from the primary key (newest first, stops at the page), as on a table in JSON without the
+     *    search index; only the first count of the pages scans (it is kept afterwards, ExtendedBuilder);
+     *  - when the user turned the search index on (H-21: the converted table keeps it) or a view sorts by it, the
+     *    index is (column, id): the id is an explicit part of the key, so `column = x ORDER BY id` and
+     *    `ORDER BY column, id` (every list is sorted by id last, ExtendedBuilder) are read in the order of the index
+     *    and stop at the page, on every engine, without relying on the engine adding the primary key to the
+     *    index (InnoDB does: MySQL plans the same as with (column), nothing lost there).
+     * The estimate: the first N rows of the primary key (exment.storage_auto_index_low_cardinality_sample, 10,000),
+     * their non-empty values counted and the distinct ones among them - one query for every candidate of the table.
+     * Few values: at least ..._min_rows (1,000) non-empty values and distinct / non-empty < ..._ratio (0.01).
+     * A sparse column (mostly empty) is not "few values": its index finds the few rows that have one.
+     *
+     * @param array<int, array<string, mixed>> $candidates
+     * @return array<int, array<string, mixed>>
+     */
+    private function applyCardinality(string $db_table_name, array $candidates): array
+    {
+        $mode = static::lowCardinalityMode();
+        if ($mode === 'off') {
+            return $candidates;
+        }
+        $columns = [];
+        foreach ($candidates as $c) {
+            if ($c['status'] === 'candidate') {
+                $columns[] = (string)$c['staging_column'];
+            }
+        }
+        $stats = static::sampleCardinality($db_table_name, $columns);
+        $ratio = (float)config('exment.storage_auto_index_low_cardinality_ratio', 0.01);
+        $minRows = max(1, (int)config('exment.storage_auto_index_low_cardinality_min_rows', 1000));
+        foreach ($candidates as $k => $c) {
+            $s = $stats[(string)$c['staging_column']] ?? null;
+            if ($c['status'] !== 'candidate' || $s === null) {
+                continue;
+            }
+            $candidates[$k]['cardinality'] = $s;
+            $low = $s['non_empty'] >= $minRows && $s['distinct'] < $s['non_empty'] * $ratio;
+            if (!$low) {
+                continue;
+            }
+            $sorted = in_array('sort', (array)$c['used_by'], true) || $c['source'] === 'sort';
+            if ($sorted || ($mode === 'composite' && $c['source'] === 'setting')) {
+                $candidates[$k]['shape'] = 'composite';
+            } else {
+                $candidates[$k]['status'] = 'excluded_low_cardinality';
+            }
+        }
+        return $candidates;
+    }
+
+    /**
+     * The non-empty and the distinct values of $columns among the first N rows of the table, in one query.
+     * Empty when the sample cannot be read (the decision then keeps the plain index, as before).
+     *
+     * @param array<int, string> $columns
+     * @return array<string, array{non_empty: int, distinct: int}>
+     */
+    public static function sampleCardinality(string $db_table_name, array $columns): array
+    {
+        if (empty($columns)) {
+            return [];
+        }
+        $sample = max(1, (int)config('exment.storage_auto_index_low_cardinality_sample', 10000));
+        $grammar = DB::connection()->getQueryGrammar();
+        $selects = [];
+        foreach (array_values($columns) as $i => $column) {
+            $w = $grammar->wrap($column);
+            $selects[] = "COUNT($w) AS n$i";
+            $selects[] = "COUNT(DISTINCT $w) AS d$i";
+        }
+        try {
+            $inner = DB::table($db_table_name)->select($columns)->orderBy('id')->limit($sample);
+            $row = (array)DB::query()->fromSub($inner, 'sample_rows')->selectRaw(implode(', ', $selects))->first();
+        } catch (\Throwable $ex) {
+            return [];
+        }
+        $out = [];
+        foreach (array_values($columns) as $i => $column) {
+            $out[$column] = ['non_empty' => (int)($row["n$i"] ?? 0), 'distinct' => (int)($row["d$i"] ?? 0)];
+        }
+        return $out;
     }
 
     /**
@@ -358,8 +490,8 @@ class StorageAutoIndexer
         if (!$plan['enabled'] || $plan['headroom'] < 1) {
             return 0;
         }
-        return count(array_filter($plan['candidates'], function ($c) {
-            return $c['status'] === 'candidate';
+        return count(array_filter($plan['candidates'], function ($c) use ($plan) {
+            return $c['status'] === 'candidate' && ($plan['budget'] !== null || $c['source'] === 'setting');
         }));
     }
 
@@ -384,6 +516,7 @@ class StorageAutoIndexer
                 'index_name' => $entry['index_name'] ?? null,
                 'column' => $entry['column'] ?? null,
                 'staging_column' => $entry['staging_column'] ?? null,
+                'shape' => $entry['shape'] ?? null,
                 'outcome' => $outcome,
                 'reason' => $reason,
             ],

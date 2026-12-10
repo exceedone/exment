@@ -1305,6 +1305,18 @@ return [
     // SQL Server editions without ONLINE index builds (Standard/Express...): automatic indexes are
     // refused unless this is true - an offline build blocks the table (maintenance window only).
     'storage_auto_index_sqlsrv_allow_offline' => env('EXMENT_STORAGE_AUTO_INDEX_SQLSRV_ALLOW_OFFLINE', false),
+    // Columns with few values (ISS00064; StorageAutoIndexer::applyCardinality). Estimated from the first `sample`
+    // rows when the indexes are planned: few values = at least `min_rows` non-empty values and
+    // distinct / non-empty < `ratio`. Mode 'composite' (default): such a column gets an index on (column, id) when
+    // the search index is on or a view sorts by it, none when a view only filters / summarizes / groups by it;
+    // 'skip': none unless a view sorts by it; 'off': no estimate, an index on the column alone (as before).
+    'storage_auto_index_low_cardinality' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY', 'composite'),
+    'storage_auto_index_low_cardinality_ratio' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY_RATIO', 0.01),
+    'storage_auto_index_low_cardinality_sample' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY_SAMPLE', 10000),
+    'storage_auto_index_low_cardinality_min_rows' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY_MIN_ROWS', 1000),
+    // Fresh optimizer statistics of a converted table (StorageStatistics): ANALYZE TABLE (MariaDB: with the
+    // histograms of the indexed typed columns) / UPDATE STATISTICS after the cutover and after its last index.
+    'storage_analyze_after_conversion' => env('EXMENT_STORAGE_ANALYZE_AFTER_CONVERSION', true),
 
     /*
     |--------------------------------------------------------------------------

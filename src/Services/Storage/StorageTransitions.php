@@ -145,7 +145,7 @@ class StorageTransitions
         $this->assertAvailable();
         DriverSupport::require(DriverSupport::VERIFY);
         $rawWriterExclusion->assertComplete();
-        return $this->transition($table, [StorageState::AWAITING_CONFIRMATION], StorageMode::JSON, StorageState::PHYSICAL_READ, StorageMode::PHYSICAL, true, $actorUserId,
+        $next = $this->transition($table, [StorageState::AWAITING_CONFIRMATION], StorageMode::JSON, StorageState::PHYSICAL_READ, StorageMode::PHYSICAL, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'confirmation' => $confirmation->toArray()],
             function (TableStorage $locked) use ($table, $confirmation, $rawWriterExclusion) {
                 $generation = $locked->generation();
@@ -171,6 +171,10 @@ class StorageTransitions
                     throw new StorageConversionException('cutover refused: physical schema incomplete or blocked', ['blockers' => $plan->blockers()]);
                 }
             });
+        // the queries now read the typed columns the backfill filled: fresh statistics for the optimizer, after the
+        // switch committed (ANALYZE commits implicitly). Only a help: a failure is logged, the cutover stands.
+        StorageStatistics::refresh($table, 'cutover');
+        return $next;
     }
 
     /**

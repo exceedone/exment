@@ -7903,6 +7903,7 @@ Para mantenerlo, amplíe la fecha de fin en la página "Invitados".',
         'index_excluded_not_routed' => 'Excluido (consultado mediante JSON)',
         'index_excluded_key_type' => 'Excluido (el tipo no se puede indexar)',
         'index_excluded_column_missing' => 'Excluido (sin columna física)',
+        'index_excluded_low_cardinality' => 'Excluido (pocos valores distintos; solo en filtros)',
     ],
 
     // the names of tables, columns, views and menus in the other languages (7.3, ISS02859)

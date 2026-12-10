@@ -7903,6 +7903,7 @@ IP 주소: :ip
         'index_excluded_not_routed' => '제외(JSON으로 조회됨)',
         'index_excluded_key_type' => '제외(인덱스를 만들 수 없는 유형)',
         'index_excluded_column_missing' => '제외(물리 열 없음)',
+        'index_excluded_low_cardinality' => '제외(값의 종류가 적음, 필터에서만 사용)',
     ],
 
     // the names of tables, columns, views and menus in the other languages (7.3, ISS02859)
