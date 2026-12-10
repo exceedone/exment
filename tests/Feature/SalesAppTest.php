@@ -15,6 +15,7 @@ use Exceedone\Exment\Services\FeaturePacks;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\SalesApp;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Feature\Support\LegacyBoards\LegacySalesApp;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -124,6 +125,7 @@ class SalesAppTest extends FeatureTestBase
         $this->row(SalesApp::INVOICE, ['invoice_no' => 'I-3', 'due_date' => '2027-05-30', 'status' => 'paid', 'total' => 400]);
 
         $summary = SalesApp::summary();
+        $this->assertEquals(LegacySalesApp::summary(), $summary, 'the same as when all the rows were read');
         $this->assertSame(3, $summary['deals']['open_count']);
         $this->assertSame(450.0, (float) $summary['deals']['open_amount']);
         $this->assertSame(1, $summary['deals']['stages']['proposal']['count']);
@@ -142,6 +144,18 @@ class SalesAppTest extends FeatureTestBase
             ->assertSee('data-sales-month="2027-06"', false);
         // the button on the lists of the pack (the deals open as a board at first: the list of the orders)
         $this->get(admin_url('data/' . SalesApp::ORDER))->assertOk()->assertSee('id="sales-app-open"', false);
+
+        // the rows at the edges: no amount, a next action on the last day and the day after, won
+        // next month, an order without status and later this month, an invoice without due date
+        $this->row(SalesApp::DEAL, ['deal_name' => 'E-no-amount', 'stage' => 'proposal', 'next_action_date' => '2027-06-22', 'owner' => 1]);
+        $this->row(SalesApp::DEAL, ['deal_name' => 'E-day-after', 'stage' => 'lead', 'expected_amount' => 12.5, 'next_action_date' => '2027-06-23', 'owner' => 1]);
+        $this->row(SalesApp::DEAL, ['deal_name' => 'E-late', 'stage' => 'quote', 'expected_amount' => 0.5, 'next_action_date' => '2027-01-02', 'owner' => 1]);
+        $this->row(SalesApp::DEAL, ['deal_name' => 'E-won-next', 'stage' => 'won', 'expected_amount' => 80, 'won_date' => '2027-07-01', 'owner' => 1]);
+        $this->row(SalesApp::DEAL, ['deal_name' => 'E-won-last', 'stage' => 'won', 'expected_amount' => 90, 'won_date' => '2027-06-30', 'owner' => 1]);
+        $this->row(SalesApp::ORDER, ['order_no' => 'O-4', 'order_date' => '2027-06-30', 'total' => 250]);
+        $this->row(SalesApp::ORDER, ['order_no' => 'O-5', 'order_date' => '2027-01-01', 'status' => 'received', 'total' => 125]);
+        $this->row(SalesApp::INVOICE, ['invoice_no' => 'I-4', 'status' => 'overdue', 'total' => 75]);
+        $this->assertEquals(LegacySalesApp::summary(), SalesApp::summary(), 'the same with the rows at the edges');
     }
 
     public function testOffAtFirst(): void
