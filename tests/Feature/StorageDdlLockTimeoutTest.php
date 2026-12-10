@@ -113,6 +113,66 @@ class StorageDdlLockTimeoutTest extends FeatureTestBase
         $this->assertSame($before, $this->sessionLockWait());
     }
 
+    /** The defaults: short tries (1 s), more of them (8), a fixed pause (1 s) - about 15 s in all. */
+    public function testTheDefaultsAreShortTriesWithAFixedPause(): void
+    {
+        $this->assertSame(1, intval(config('exment.storage_ddl_lock_wait_seconds')));
+        $this->assertSame(8, intval(config('exment.storage_ddl_lock_attempts')));
+        $this->assertSame(1000, intval(config('exment.storage_ddl_lock_pause_ms')));
+
+        config(['exment.storage_ddl_lock_wait_seconds' => 1, 'exment.storage_ddl_lock_attempts' => 4, 'exment.storage_ddl_lock_pause_ms' => 500]);
+        $this->holdTheTable();
+        $at = [];
+        $waits = [];
+        try {
+            DdlLockTimeout::run(function () use (&$at, &$waits) {
+                $at[] = microtime(true);
+                $waits[] = $this->sessionLockWait();
+                $this->addColumn('never');
+            });
+            $this->fail('the table is held: the change must be refused');
+        } catch (QueryException $ex) {
+            $this->assertTrue(DdlLockTimeout::isLockWait($ex));
+        }
+        $this->assertCount(4, $at, 'every try ran');
+        $this->assertSame([1, 1, 1, 1], $waits, 'each try waits 1 s for the lock');
+        for ($i = 1; $i < count($at); $i++) {
+            // 1 s wait + 0.5 s pause: the pause does not grow
+            $this->assertLessThan(2.5, $at[$i] - $at[$i - 1], "gap before try " . ($i + 1));
+        }
+    }
+
+    /**
+     * What the other users feel: a read of the table queued behind a waiting ALTER waits only as long as the ALTER's
+     * lock wait (1 s), not the holder's transaction. The ALTER runs on a second connection (mysqli, asynchronous).
+     */
+    public function testAReadBehindAWaitingAlterWaitsOnlyAsLongAsItsTry(): void
+    {
+        if (!function_exists('mysqli_connect') || !defined('MYSQLI_ASYNC')) {
+            $this->markTestSkipped('mysqli is needed to run the ALTER asynchronously');
+        }
+        $this->holdTheTable();
+        $c = config('database.connections.' . config('database.default'));
+        $alter = mysqli_connect($c['host'], $c['username'], $c['password'], $c['database'], intval($c['port']));
+        if (!($alter instanceof \mysqli)) {
+            $this->fail('no second connection');
+        }
+        mysqli_query($alter, 'SET SESSION lock_wait_timeout = 1');
+        mysqli_query($alter, 'ALTER TABLE `' . self::PROBE . '` ADD COLUMN `behind` VARCHAR(20) NULL', MYSQLI_ASYNC);
+        usleep(200000); // the ALTER is waiting for the lock now
+
+        $start = microtime(true);
+        DB::table(self::PROBE)->count();
+        $waited = microtime(true) - $start;
+
+        $links = $errors = $rejects = [$alter];
+        mysqli_poll($links, $errors, $rejects, 5);
+        @mysqli_reap_async_query($alter);
+        mysqli_close($alter);
+        $this->assertLessThan(2.0, $waited, 'the read waited behind the ALTER for at most its 1 s try');
+        $this->assertFalse(Schema::hasColumn(self::PROBE, 'behind'));
+    }
+
     public function testAnotherTryRunsWhenTheHolderEndsBetweenTheTries(): void
     {
         config(['exment.storage_ddl_lock_wait_seconds' => 1, 'exment.storage_ddl_lock_attempts' => 3]);

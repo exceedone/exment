@@ -87,14 +87,15 @@ EXMENT_TEST_ENABLE_CONVERSION=1
 EXMENT_TEST_CONVERSION_DATABASE=exment_test
 EXMENT_TEST_CONVERSION_HOSTS=mysql
 EXMENT_API_MAX_RATE_LIMIT=100000
-EXMENT_STORAGE_DDL_LOCK_WAIT_SECONDS=5
-EXMENT_STORAGE_DDL_LOCK_ATTEMPTS=3
+EXMENT_STORAGE_DDL_LOCK_WAIT_SECONDS=1
+EXMENT_STORAGE_DDL_LOCK_ATTEMPTS=8
+EXMENT_STORAGE_DDL_LOCK_PAUSE_MS=1000
 EOF
 dc exec -T php grep -E '^(APP_ENV|APP_URL|DB_|QUEUE_CONNECTION|EXMENT_)' .env
 ```
 
 - `EXMENT_API_MAX_RATE_LIMIT`：ループは 1 秒に 12 回ほど API を呼びます。初めの 60 回／分では止まるので上げます。
-- 下の 2 行（DDL の待ち 5 秒・3 回）は初めの値と同じです。記録に残すために書いています。
+- 下の 3 行（DDL の待ち 1 秒・8 回・間 1 秒）は初めの値と同じです（m1m3 の枝から。前は 5 秒・3 回）。記録に残すために書いています。
 - **`php artisan config:cache` はしないでください。** 試す仕組みは `getenv()` で `.env` を読みます。設定をキャッシュすると `.env` が読まれず、変換がまた断られます。もししてしまったら `app php artisan config:clear`。
 
 ### 1-5. 試す仕組みを入れる（どちらか 1 つ）
@@ -401,7 +402,7 @@ COMMIT;                                          -- 30 秒たったら。時刻�
 
 (a) と (b) を、列名 `add4`・`add5`、「検索インデックス」をオンにして同じように行います。
 
-- 見立て：型のある列を足す DDL は待ちを短くしています（`DdlLockTimeout`：5 秒 × 3 回）。検索インデックスの仮想列と INDEX は、今も `CustomColumn::alterColumn` が待ちを短くせずに足します。(b) で長く待つなら、それは見つけたことなので、そのまま記録してください。
+- 見立て：型のある列を足す DDL は待ちを短くしています（`DdlLockTimeout`：1 秒 × 8 回、間 1 秒）。検索インデックスの仮想列と INDEX は、今も `CustomColumn::alterColumn` が待ちを短くせずに足します。(b) で長く待つなら、それは見つけたことなので、そのまま記録してください。
 
 ## 8. 見つけられるかの確かめ（最後に、1 回だけ）
 
@@ -439,11 +440,11 @@ UPDATE exm__xxxx SET value = JSON_SET(value, '$.t_text', 'raw-write') WHERE id =
 
 | 場面 | 目安 | 長すぎる（記録して報告） |
 |---|---|---|
-| 準備（列を 12 足す：型のある 11 列と value_original） | ほかの人の要求は 1 秒以下。最大でも 5 秒（DDL の待ちの上限） | 6 秒をこえる |
+| 準備（列を 12 足す：型のある 11 列と value_original） | ほかの人の要求は 1 秒以下。最大でも約 1 秒（DDL の 1 回の待ち） | 2 秒をこえる |
 | 写している間・確かめている間 | p95 が 1 秒以下（写す処理は 1,000 行ずつロックを持つ） | 3 秒をこえる要求が続く |
 | 切り替え | ボタンは数秒で戻る。ほかの人は 1〜2 秒 | 5 秒をこえる |
 | 7-2 (a) 列を足す | 管理者は 3 秒以下。ほかの人はほぼ変わらない | 5 秒をこえる |
-| 7-2 (b) 長いトランザクション | 管理者は約 18 秒（5 秒 ×3 回 ＋ 間 1・2 秒）で「あとでもう一度」のエラー。ほかの人は 1 回 5 秒まで。COMMIT のあとは通る | 管理者が COMMIT まで（30 秒）待つ、ほかの人が 6 秒をこえて待つ、エラーが出ない／ほかの人にエラーが出る |
+| 7-2 (b) 長いトランザクション | 管理者は約 15 秒（1 秒 ×8 回 ＋ 間 1 秒 ×7）で「あとでもう一度」のエラー。ほかの人は 1 回 約 1 秒まで。COMMIT のあとは通る | 管理者が COMMIT まで（30 秒）待つ、ほかの人が 2 秒をこえて待つ、エラーが出ない／ほかの人にエラーが出る |
 | 7-2 (c) インデックスあり | (a) は数秒（10 万行のインデックス作り） | (b) で 30 秒待つなら、見つけたこととして報告 |
 
 ## 10. 記録のひな形

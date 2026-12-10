@@ -17,12 +17,21 @@ use Illuminate\Support\Facades\DB;
  * 5 s with error 1205 and the table was held at most 5 s. An ALGORITHM clause (INSTANT, INPLACE) does not shorten that
  * wait. Only the session's timeout does, and it is put back when the change ends.
  *
+ * Short tries, more of them: while one try waits, every other request of the table waits behind it (MySQL / MariaDB
+ * queue later lock requests behind the pending exclusive one; SQL Server too). So the wait of one try is what the
+ * other users feel; between the tries they run. The defaults (1 s x 8 tries, 1 s apart) keep the whole wait of the
+ * administrator about as before (about 15 s) while the others wait at most about 1 s at a time (5 s with the old
+ * 5 s x 3). The trade-off: a holder that keeps the table a little longer than one try (a 2-3 s report) is waited for
+ * through several tries instead of one; a table that is never free for 1 s is refused, as before.
+ * MySQL and MariaDB take whole seconds (lock_wait_timeout, 1 at least); SQL Server milliseconds (LOCK_TIMEOUT).
+ *
  * A change that is still refused after the last try throws the QueryException of the last try; the callers turn it
  * into the message of the database error code (1205 mysql / 1222 sqlsrv: "try again later").
  *
  * Settings (config/exment.php):
- *  - storage_ddl_lock_wait_seconds  how long one try waits for the lock (default 5; 0 leaves the server's value)
- *  - storage_ddl_lock_attempts      how many tries (default 3), with a pause that grows between them
+ *  - storage_ddl_lock_wait_seconds  how long one try waits for the lock (default 1; 0 leaves the server's value)
+ *  - storage_ddl_lock_attempts      how many tries (default 8)
+ *  - storage_ddl_lock_pause_ms      the pause between two tries (default 1000), when the others run
  */
 final class DdlLockTimeout
 {
@@ -39,8 +48,9 @@ final class DdlLockTimeout
      */
     public static function run(callable $change)
     {
-        $seconds = max(0, intval(config('exment.storage_ddl_lock_wait_seconds', 5)));
-        $attempts = max(1, intval(config('exment.storage_ddl_lock_attempts', 3)));
+        $seconds = max(0, intval(config('exment.storage_ddl_lock_wait_seconds', 1)));
+        $attempts = max(1, intval(config('exment.storage_ddl_lock_attempts', 8)));
+        $pauseMs = max(0, intval(config('exment.storage_ddl_lock_pause_ms', 1000)));
 
         $restore = $seconds > 0 ? static::apply($seconds) : null;
         try {
@@ -51,8 +61,8 @@ final class DdlLockTimeout
                     if ($try >= $attempts || !static::isLockWait($ex)) {
                         throw $ex;
                     }
-                    // let the holder of the lock finish: 1 s, then 2 s, ...
-                    usleep($try * 1000000);
+                    // the others run (and the holder of the lock may finish) before the next try
+                    usleep($pauseMs * 1000);
                 }
             }
         } finally {

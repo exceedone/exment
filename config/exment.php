@@ -1315,11 +1315,14 @@ return [
     | that comes after it waits behind it. While a long query or an open transaction holds the table, the table
     | stops - for as long as the server's wait (1 day to 1 year on MySQL / MariaDB, no limit on SQL Server).
     | A schema change of a converted table waits at most this many seconds for the lock (0: the server's value),
-    | and is tried again (with a pause that grows) up to the number of attempts, then refused with "try again later".
+    | and is tried again after a pause up to the number of attempts, then refused with "try again later".
+    | While one try waits, the other users of the table wait behind it: short tries (1 s) keep their wait short,
+    | more tries keep the administrator's whole wait about the same (1 s x 8, 1 s apart: about 15 s).
     |
     */
-    'storage_ddl_lock_wait_seconds' => env('EXMENT_STORAGE_DDL_LOCK_WAIT_SECONDS', 5),
-    'storage_ddl_lock_attempts' => env('EXMENT_STORAGE_DDL_LOCK_ATTEMPTS', 3),
+    'storage_ddl_lock_wait_seconds' => env('EXMENT_STORAGE_DDL_LOCK_WAIT_SECONDS', 1),
+    'storage_ddl_lock_attempts' => env('EXMENT_STORAGE_DDL_LOCK_ATTEMPTS', 8),
+    'storage_ddl_lock_pause_ms' => env('EXMENT_STORAGE_DDL_LOCK_PAUSE_MS', 1000),
 
     /*
     |--------------------------------------------------------------------------
