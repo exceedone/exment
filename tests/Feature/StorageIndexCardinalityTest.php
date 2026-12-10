@@ -29,6 +29,8 @@ class StorageIndexCardinalityTest extends FeatureTestBase
     {
         parent::setUp();
         $this->isolatedStorageSetUp();
+        // the default depends on the database ('skip' on MariaDB): these tests state the mode they check
+        config(['exment.storage_auto_index_low_cardinality' => 'composite']);
     }
 
     /**

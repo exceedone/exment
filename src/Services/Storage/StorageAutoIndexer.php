@@ -382,15 +382,31 @@ class StorageAutoIndexer
 
     /**
      * How a column with few values is indexed (config exment.storage_auto_index_low_cardinality):
-     *  'composite' (default) - the index is made on (column, id) when the user turned the search index on for it
-     *                          or a view sorts by it; a column a view only filters, summarizes or groups by gets none
-     *  'skip'                - none for those either, except a column a view sorts by: (column, id)
-     *  'off'                 - no estimate: every candidate gets its index on the column alone (as before)
+     *  'composite' - the index is made on (column, id) when the user turned the search index on for it
+     *                or a view sorts by it; a column a view only filters, summarizes or groups by gets none
+     *  'skip'      - none for those either, except a column a view sorts by: (column, id)
+     *  'off'       - no estimate: every candidate gets its index on the column alone (as before)
+     * Not set (or not one of these): by the database, defaultLowCardinalityMode().
      */
     public static function lowCardinalityMode(): string
     {
-        $mode = strval(config('exment.storage_auto_index_low_cardinality', 'composite'));
-        return in_array($mode, ['composite', 'skip', 'off'], true) ? $mode : 'composite';
+        $mode = config('exment.storage_auto_index_low_cardinality');
+        $mode = is_string($mode) ? strtolower(trim($mode)) : '';
+        if (in_array($mode, ['composite', 'skip', 'off'], true)) {
+            return $mode;
+        }
+        return static::defaultLowCardinalityMode(PhysicalSchemaManager::driverFamily());
+    }
+
+    /**
+     * The mode when none is set (ISS00064, 1,000,000 rows, 2026-12-10, "=" on a user column with few values):
+     * MariaDB 10.11 took 835 ms with the index (column, id), 882 ms with the index on the column alone and 354 ms
+     * without an index (the primary key read backwards, stopping at the page): 'skip'. MySQL 8 took 0.4-0.5 s with
+     * any of them and uses (column, id) for the sort: 'composite' (SQL Server too).
+     */
+    public static function defaultLowCardinalityMode(string $family): string
+    {
+        return $family === 'mariadb' ? 'skip' : 'composite';
     }
 
     /**

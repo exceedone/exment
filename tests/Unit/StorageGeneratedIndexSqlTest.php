@@ -20,6 +20,25 @@ class StorageGeneratedIndexSqlTest extends UnitTestBase
         };
     }
 
+    /** The mode of a column with few values when none is set: by the database; a set value is used everywhere. */
+    public function testTheLowCardinalityModeDependsOnTheDatabase(): void
+    {
+        $this->assertSame('skip', StorageAutoIndexer::defaultLowCardinalityMode('mariadb'));
+        $this->assertSame('composite', StorageAutoIndexer::defaultLowCardinalityMode('mysql'));
+        $this->assertSame('composite', StorageAutoIndexer::defaultLowCardinalityMode('sqlsrv'));
+
+        $family = \Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily();
+        foreach ([null, '', 'unknown'] as $unset) {
+            config(['exment.storage_auto_index_low_cardinality' => $unset]);
+            $this->assertSame(StorageAutoIndexer::defaultLowCardinalityMode($family), StorageAutoIndexer::lowCardinalityMode());
+        }
+        foreach (['composite', 'skip', 'off', ' Skip '] as $set) {
+            config(['exment.storage_auto_index_low_cardinality' => $set]);
+            $this->assertSame(strtolower(trim($set)), StorageAutoIndexer::lowCardinalityMode(), 'the env value wins on every database');
+        }
+        config(['exment.storage_auto_index_low_cardinality' => null]);
+    }
+
     public function testTheEnginesThatGetTheCompositeIndex(): void
     {
         $this->assertTrue(StorageAutoIndexer::supportsCompositeGeneratedIndex('mysql', '8.0.36'));
