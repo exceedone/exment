@@ -9229,6 +9229,9 @@ ${document_summary}
             'not_https' => '发送目标不是 https。',
             'destination_not_allowed' => '发送目标是内部地址等，无法发送。',
             'body_too_large' => '发送内容过大。',
+            'response_too_large' => '目标的响应过大，已中途停止。',
+            'timeout' => '目标未在规定时间内响应。',
+            'send_failed' => '无法发送到目标（无法连接等）。详情请查看服务器日志。',
         ],
         'left_out' => '加密的列不会发送到外部，已留空：:columns',
         'builder' => [

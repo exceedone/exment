@@ -13,6 +13,7 @@ use Exceedone\Exment\Services\Automation\FlowText;
 use Exceedone\Exment\Services\Automation\RunContext;
 use Exceedone\Exment\Services\Automation\RunLimits;
 use Exceedone\Exment\Services\Automation\Template;
+use Exceedone\Exment\Services\Automation\WebhookResponseTooLarge;
 use Exceedone\Exment\Services\Automation\WebhookSender;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
@@ -289,12 +290,20 @@ class AutomationEngineTest extends UnitTestBase
         $this->assertStringNotContainsString('s3cr3t-key', $sent['json'], 'the secret of the destination signs, it is not sent');
         $this->assertSame('sha256=' . hash_hmac('sha256', $sent['headers']['X-Exment-Timestamp'] . '.' . $sent['json'], 's3cr3t-key'), $sent['headers']['X-Exment-Signature']);
         $this->assertFalse($sent['options']['allow_redirects']);
-        // an answer longer than the limit stops the transfer
-        $progress = $sent['options']['curl'][CURLOPT_PROGRESSFUNCTION] ?? null;
+        // an answer longer than the limit stops the transfer: through the "progress" option of
+        // Guzzle, not CURLOPT_NOPROGRESS / CURLOPT_PROGRESSFUNCTION (refused by Guzzle)
+        $this->assertNoProgressInCurl($sent['options']);
+        $progress = $sent['options']['progress'] ?? null;
         $this->assertIsCallable($progress);
-        $this->assertSame(0, $progress(null, 1000, 1000, 0, 0));
-        $this->assertSame(1, $progress(null, WebhookSender::MAX_RESPONSE + 1, 10, 0, 0));
-        $this->assertSame(1, $progress(null, 0, WebhookSender::MAX_RESPONSE + 1, 0, 0));
+        $progress(1000, 1000, 0, 0);
+        foreach ([[WebhookSender::MAX_RESPONSE + 1, 10], [0, WebhookSender::MAX_RESPONSE + 1]] as [$total, $done]) {
+            try {
+                $progress($total, $done, 0, 0);
+                $this->fail('an answer too large is stopped');
+            } catch (WebhookResponseTooLarge $ex) {
+                $this->assertSame('response_too_large', WebhookSender::errorCode($ex));
+            }
+        }
         $this->assertSame(10, WebhookSender::TIMEOUT);
         // a body too large is not sent
         $this->assertSame('body_too_large', WebhookSender::send('accounting', ['big' => str_repeat('x', WebhookSender::MAX_BODY)], $this->destinations())['error']);
@@ -304,8 +313,95 @@ class AutomationEngineTest extends UnitTestBase
     {
         $options = WebhookSender::options('https://hooks.example.com/x', ['93.184.216.34']);
         $this->assertSame(['hooks.example.com:443:93.184.216.34'], $options['curl'][CURLOPT_RESOLVE]);
+        // only CURLOPT_RESOLVE in "curl" (allowed by Guzzle 7 and 8)
+        $this->assertSame([CURLOPT_RESOLVE], array_keys($options['curl']));
+        $this->assertNoProgressInCurl($options);
+        $this->assertArrayNotHasKey('curl', WebhookSender::options(self::PUBLIC_URL, ['93.184.216.34']), 'an address: nothing to pin');
         $options = WebhookSender::options('https://hooks.example.com:8443/x', ['2606:2800:220:1:248:1893:25c8:1946']);
         $this->assertSame(['hooks.example.com:8443:[2606:2800:220:1:248:1893:25c8:1946]'], $options['curl'][CURLOPT_RESOLVE]);
+    }
+
+    public function testAnAnswerTooLargeIsCutOffByGuzzle(): void
+    {
+        $max = WebhookSender::MAX_RESPONSE;
+        // the length announced: stopped at the headers ("on_headers", called by the handlers of Guzzle)
+        $limit = new \stdClass();
+        $limit->cutOff = false;
+        $options = WebhookSender::options(self::PUBLIC_URL, ['93.184.216.34'], $limit);
+        $mock = new \GuzzleHttp\Handler\MockHandler([
+            new \GuzzleHttp\Psr7\Response(200, ['Content-Length' => strval($max + 1)], str_repeat('x', $max + 1)),
+            new \GuzzleHttp\Psr7\Response(200, ['Content-Length' => '2'], 'ok'),
+        ]);
+        $client = new \GuzzleHttp\Client(['handler' => \GuzzleHttp\HandlerStack::create($mock)]);
+        try {
+            $client->post(self::PUBLIC_URL, $options + ['body' => '{}']);
+            $this->fail('an answer too large is stopped');
+        } catch (\GuzzleHttp\Exception\GuzzleException $ex) {
+            $this->assertTrue($limit->cutOff);
+            $this->assertSame('response_too_large', WebhookSender::errorCode($ex));
+        }
+        // a short answer goes through
+        $limit->cutOff = false;
+        $this->assertSame(200, $client->post(self::PUBLIC_URL, $options + ['body' => '{}'])->getStatusCode());
+        $this->assertFalse($limit->cutOff);
+
+        // no length announced (chunked): stopped while it comes ("progress"), as the cURL handler
+        // of Guzzle does (an exception of the callback aborts the transfer)
+        $limit->cutOff = false;
+        $received = 0;
+        $handler = function (\Psr\Http\Message\RequestInterface $request, array $options) use (&$received) {
+            $response = new \GuzzleHttp\Psr7\Response(200, ['Transfer-Encoding' => 'chunked']);
+            try {
+                $options['on_headers']($response);
+                for ($i = 0; $i < 100; $i++) {
+                    $received += 8192;
+                    $options['progress'](0, $received, 0, 0);
+                }
+            } catch (\Throwable $ex) {
+                return \GuzzleHttp\Promise\Create::rejectionFor(new \GuzzleHttp\Exception\TransferException('aborted by the progress callback', 0, $ex));
+            }
+            return \GuzzleHttp\Promise\Create::promiseFor($response);
+        };
+        $client = new \GuzzleHttp\Client(['handler' => \GuzzleHttp\HandlerStack::create($handler)]);
+        try {
+            $client->post(self::PUBLIC_URL, $options + ['body' => '{}']);
+            $this->fail('an answer too large is stopped');
+        } catch (\GuzzleHttp\Exception\GuzzleException $ex) {
+            $this->assertTrue($limit->cutOff);
+            $this->assertSame('response_too_large', WebhookSender::errorCode($ex));
+            $this->assertLessThanOrEqual($max + 8192, $received, 'stopped soon after the limit');
+        }
+    }
+
+    public function testAnErrorOfTheConnectionIsAShortCodeWithItsWords(): void
+    {
+        $this->assertSame('timeout', WebhookSender::errorCode(new \RuntimeException('cURL error 28: Operation timed out after 10001 milliseconds')));
+        $this->assertSame('send_failed', WebhookSender::errorCode(new \RuntimeException('cURL error 6: Could not resolve host: hooks.example.com')));
+        $this->assertSame('response_too_large', WebhookSender::errorCode(new \RuntimeException('cURL error 42: aborted'), true));
+        $before = app()->getLocale();
+        try {
+            foreach (['ja', 'en'] as $locale) {
+                app()->setLocale($locale);
+                foreach (['timeout', 'send_failed', 'response_too_large'] as $code) {
+                    $text = FlowText::actionError($code);
+                    $this->assertNotSame($code, $text, $locale . ': ' . $code . ' has its words');
+                    $this->assertStringNotContainsString('cURL', $text);
+                }
+            }
+        } finally {
+            app()->setLocale($before);
+        }
+    }
+
+    /** @param array<string, mixed> $options */
+    protected function assertNoProgressInCurl(array $options): void
+    {
+        $curl = (array) ($options['curl'] ?? []);
+        foreach (['CURLOPT_NOPROGRESS', 'CURLOPT_PROGRESSFUNCTION', 'CURLOPT_XFERINFOFUNCTION', 'CURLOPT_WRITEFUNCTION', 'CURLOPT_HEADERFUNCTION'] as $name) {
+            if (defined($name)) {
+                $this->assertArrayNotHasKey(constant($name), $curl, $name . ' is refused by Guzzle in "curl"');
+            }
+        }
     }
 
     // ---- the words for the screens
@@ -374,7 +470,7 @@ class AutomationEngineTest extends UnitTestBase
         foreach (['definition', 'disabled', 'creator_missing', 'creator_disabled', 'creator_not_admin', 'depth', 'runs', 'again', 'action', 'some_actions'] as $reason) {
             $this->assertContains('reason.' . $reason, $ja);
         }
-        foreach (['no_record', 'not_found', 'permission', 'workflow', 'column', 'table', 'type', 'exception', 'destination_unknown', 'not_https', 'destination_not_allowed', 'body_too_large'] as $error) {
+        foreach (['no_record', 'not_found', 'permission', 'workflow', 'column', 'table', 'type', 'exception', 'destination_unknown', 'not_https', 'destination_not_allowed', 'body_too_large', 'response_too_large', 'timeout', 'send_failed'] as $error) {
             $this->assertContains('action_error.' . $error, $ja);
         }
         foreach (glob($root . '/resources/lang/*/exment.php') ?: [] as $file) {
