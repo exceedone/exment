@@ -48,9 +48,10 @@ class Auth2factorSettings
                 ->pluck('system_value', 'system_name');
         } catch (\Throwable $e) {
             // no database yet (the install): the values as System reads them
+            $started = System::login_2factor_started_at();
             return [
                 'use' => boolval(System::login_use_2factor()),
-                'started_at' => System::login_2factor_started_at(),
+                'started_at' => $started instanceof Carbon ? $started : null,
             ];
         }
         $started = $rows->get('login_2factor_started_at');
