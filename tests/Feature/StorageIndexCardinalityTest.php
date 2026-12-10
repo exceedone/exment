@@ -186,7 +186,8 @@ class StorageIndexCardinalityTest extends FeatureTestBase
     public function testTheSortOfADecimalViewUsesTheTypedColumnAndItsIndex(): void
     {
         $table = $this->newTable('hyb_dsort_' . substr(md5((string)microtime(true)), 0, 8), [
-            ['amount', ColumnType::DECIMAL, ['decimal_digit' => '2']],
+            // a view sorts only by a column with the index setting on (CustomItem::sortable()): otherwise the sort is skipped
+            ['amount', ColumnType::DECIMAL, ['decimal_digit' => '2', 'index_enabled' => '1']],
         ]);
         $amount = CustomColumn::getEloquent('amount', CustomTable::getEloquent($table->table_name));
         $views = [];
@@ -209,7 +210,6 @@ class StorageIndexCardinalityTest extends FeatureTestBase
             $table->getValueModel()->setValue(['amount' => $v])->save();
         }
         $run = function (int $dir) use ($table, $views): array {
-            // the sorts saved above: not the (empty) list kept in this request's records cache
             System::clearCache();
             System::clearRequestSession();
             $q = CustomTable::getEloquent($table->id)->getValueQuery();
@@ -232,7 +232,8 @@ class StorageIndexCardinalityTest extends FeatureTestBase
         }
 
         $plan = $this->candidates($table);
-        $this->assertSame(['sort', 'candidate'], [$plan['amount']['source'], $plan['amount']['status']]);
+        // the index setting is on: source 'setting' (a sorted column without it: source 'sort', StorageAutoIndexViewsTest)
+        $this->assertSame(['setting', 'candidate', ['sort']], [$plan['amount']['source'], $plan['amount']['status'], $plan['amount']['used_by']]);
         $result = app(StorageAutoIndexer::class)->runOnce($table);
         $this->assertSame(['created', PhysicalNaming::stagingIndex($amount)], [$result['outcome'], $result['index_name']], 'no budget needed for a sorted column');
     }
