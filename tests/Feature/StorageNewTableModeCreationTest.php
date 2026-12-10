@@ -9,11 +9,16 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Mcp\TableBuilder;
+use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
 use Exceedone\Exment\Services\Storage\EnabledConversion;
+use Exceedone\Exment\Services\Storage\NewTableStorage;
+use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
+use Exceedone\Exment\Services\Storage\PhysicalTableInitializer;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Support\Facades\DB;
 
 /**
  * New tables follow EXMENT_STORAGE_NEW_TABLE_MODE on every way they are created (ISS00064 M1): the table
@@ -122,5 +127,70 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
         $saved = $table->getValueModel()->setValue(['title' => 't', 'amount' => '7']);
         $saved->save();
         $this->assertSame(7, intval($this->fresh($name)->getValueModel()->find($saved->id)->getValue('amount')));
+    }
+
+    /** @return array<int, array<int, mixed>> 22 file columns: varchar(768) typed columns, 22 x 3074 bytes > 65535 */
+    private function overTheRowSize(): array
+    {
+        $columns = [];
+        for ($i = 1; $i <= 22; $i++) {
+            $columns[] = ["f$i", ColumnType::FILE];
+        }
+        return $columns;
+    }
+
+    /**
+     * M3: a new table over a limit of the database is created as JSON instead of being refused, the
+     * administrator is told, and the storage history of the table keeps why.
+     */
+    public function testATableOverTheLimitsIsCreatedAsJsonAndTheAdministratorIsTold(): void
+    {
+        if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+            $this->markTestSkipped('the row size limit of this test is the one of MySQL / MariaDB');
+        }
+        config(['exment.storage_new_table_mode' => 'column']);
+        NewTableStorage::takeNotes();
+        $name = $this->name('hyb_nt_big_');
+        (new TemplateImporter())->import($this->templateJson($name, $this->overTheRowSize()));
+
+        $table = $this->fresh($name);
+        $this->assertInstanceOf(CustomTable::class, $table, 'the table was created, not refused');
+        $this->assertSame([StorageMode::JSON, StorageState::JSON], $this->modeOf($name));
+        $this->assertCount(22, $table->custom_columns_cache);
+
+        $notes = NewTableStorage::takeNotes();
+        $this->assertArrayHasKey($name, $notes, 'a note for the administrator');
+        $this->assertStringContainsString(exmtrans('custom_table.storage_mode_fallback_reasons.row_size_exceeded'), $notes[$name]);
+
+        $audit = DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->orderByDesc('id')->first();
+        $this->assertNotNull($audit, 'the storage history keeps it');
+        $details = json_decode(strval($audit->attestation), true);
+        $this->assertIsArray($details);
+        $this->assertSame('created_as_json', $details['operation'] ?? null);
+        $this->assertContains('row_size_exceeded', $details['reasons'] ?? []);
+
+        // a table within the limits is still physical, with no note
+        $small = $this->name('hyb_nt_small_');
+        (new TemplateImporter())->import($this->templateJson($small, [['f1', ColumnType::FILE], ['n', ColumnType::INTEGER]]));
+        $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], $this->modeOf($small));
+        $this->assertSame([], NewTableStorage::takeNotes());
+    }
+
+    /** M3 is for new tables only: the initializer itself still refuses a table over the limits, and changes nothing. */
+    public function testTheInitializerItselfStillRefusesOverTheLimits(): void
+    {
+        if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+            $this->markTestSkipped('the row size limit of this test is the one of MySQL / MariaDB');
+        }
+        config(['exment.storage_new_table_mode' => 'json']);
+        $name = $this->name('hyb_nt_ref_');
+        (new TemplateImporter())->import($this->templateJson($name, $this->overTheRowSize()));
+        try {
+            app(PhysicalTableInitializer::class)->initialize($this->fresh($name), 1);
+            $this->fail('the initializer must refuse a table over the limits');
+        } catch (StorageConversionException $ex) {
+            $this->assertStringContainsString('cannot be created as physical', $ex->getMessage());
+        }
+        $this->assertSame([StorageMode::JSON, StorageState::JSON], $this->modeOf($name));
     }
 }

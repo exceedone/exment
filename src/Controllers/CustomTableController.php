@@ -463,6 +463,7 @@ class CustomTableController extends AdminControllerBase
                     if (isset($note)) {
                         admin_warning(exmtrans('custom_table.storage_mode'), $note);
                     }
+                    \Exceedone\Exment\Services\Storage\NewTableStorage::takeNotes();
                 } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
                     admin_toastr(exmtrans('custom_table.storage_mode_failed') . ' ' . $ex->getMessage(), 'error');
                     return redirect(admin_url('storage_conversion/' . $model->id));
@@ -1143,6 +1144,7 @@ HTML;
             if (isset($note)) {
                 $response['toastr'] = $note;
             }
+            \Exceedone\Exment\Services\Storage\NewTableStorage::takeNotes();
         } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
             $response['toastr'] = exmtrans('custom_table.storage_mode_failed') . ' ' . $ex->getMessage();
             $response['redirect'] = admin_url('storage_conversion/' . $new->id);

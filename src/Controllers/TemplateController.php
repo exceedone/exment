@@ -382,7 +382,12 @@ class TemplateController extends AdminControllerBase
      */
     protected function tellPlugins(array $results): void
     {
+        // the tables created as JSON because they cannot have typed columns (NewTableStorage, M3)
+        $storageNotes = array_values(\Exceedone\Exment\Services\Storage\NewTableStorage::takeNotes());
         if (count($results) === 0) {
+            if (count($storageNotes) > 0) {
+                $this->tellWarnings([[exmtrans('custom_table.storage_mode'), $storageNotes]]);
+            }
             return;
         }
         [$installed, $leftOut] = TemplateImportExport\TemplatePlugins::messages($results);
@@ -398,6 +403,9 @@ class TemplateController extends AdminControllerBase
         $missing = TemplateImportExport\TemplatePlugins::missingTablesMessages($this->pluginMissingTables);
         if (count($missing) > 0) {
             $warnings[] = [exmtrans('template.plugins_missing_tables'), $missing];
+        }
+        if (count($storageNotes) > 0) {
+            $warnings[] = [exmtrans('custom_table.storage_mode'), $storageNotes];
         }
         $this->tellWarnings($warnings);
     }

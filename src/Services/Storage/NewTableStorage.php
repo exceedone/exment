@@ -16,12 +16,24 @@ use Exceedone\Exment\Model\CustomTable;
  * are offered (ConversionSwitch: the server switch and the feature); otherwise every new table is JSON.
  * An existing table never changes here: only the tables a caller has just created are passed in.
  * System tables always stay JSON (R6).
+ *
+ * M3: a new table that cannot have typed columns - over a limit of the database (columns, row size,
+ * in-record size, row format) or with a single-valued column type that has no typed column - is
+ * created as JSON instead of being refused. The administrator is told (the note returned and kept
+ * in notes(), shown by the screen that created the table), and the storage history of the table
+ * keeps it (custom_table_storage_transitions, operation created_as_json).
  */
 final class NewTableStorage
 {
     /** Values of EXMENT_STORAGE_NEW_TABLE_MODE. */
     public const MODE_JSON = 'json';
     public const MODE_COLUMN = 'column';
+
+    /** Blockers of PhysicalTableInitializer::blockers() for which a NEW table is created as JSON (M3). */
+    public const FALLBACK_CODES = ['too_many_columns', 'row_size_exceeded', 'inrow_size_exceeded', 'row_format_unsupported', 'unsupported_column_type'];
+
+    /** @var array<string, string> the notes of this request, by table name (takeNotes()) */
+    private static $notes = [];
 
     /** The configured mode of new tables: 'json' (the default) or 'column' ('physical' is read as 'column'). */
     public static function configuredMode(): string
@@ -74,8 +86,70 @@ final class NewTableStorage
             throw new StorageConversionException(exmtrans('custom_table.storage_mode_unavailable'), []);
         }
         $table->createTable();
+
+        // M3: over a limit of the database (or a column type without a typed column): JSON, and say so
+        $blockers = $initializer->blockers($table);
+        $codes = array_values(array_unique(array_map(function ($b) {
+            return strval($b['code'] ?? '');
+        }, $blockers)));
+        if (!empty($codes) && empty(array_diff($codes, self::FALLBACK_CODES))) {
+            return static::createdAsJson($table, $blockers, $actorUserId);
+        }
+
         $initializer->initialize($table, $actorUserId);
         return null;
+    }
+
+    /**
+     * The table stays JSON: kept in its storage history and the log, and a note for the administrator.
+     *
+     * @param array<int, array<string, mixed>> $blockers
+     */
+    private static function createdAsJson(CustomTable $table, array $blockers, ?int $actorUserId): string
+    {
+        $codes = array_values(array_unique(array_map(function ($b) {
+            return strval($b['code'] ?? '');
+        }, $blockers)));
+        $storage = TableStorage::fresh($table);
+        StorageAudit::record((int)$table->id, $storage->state(), $storage->state(), $storage->generation(), $storage->generation(), [
+            'operation' => 'created_as_json',
+            'reasons' => $codes,
+            'blockers' => array_map(function ($b) {
+                return array_intersect_key($b, array_flip(['code', 'column', 'message']));
+            }, $blockers),
+        ], $actorUserId);
+        \Log::warning('[Exment] the table ' . $table->table_name . ' was created as JSON: it cannot have typed columns (' . implode(', ', $codes) . ')');
+
+        $reasons = array_map(function ($code) {
+            return exmtrans('custom_table.storage_mode_fallback_reasons.' . $code);
+        }, $codes);
+        $note = exmtrans('custom_table.storage_mode_fallback', [
+            'table' => strval($table->table_view_name ?: $table->table_name),
+            'reasons' => implode(' / ', $reasons),
+        ]);
+        static::$notes[strval($table->table_name)] = $note;
+        return $note;
+    }
+
+    /**
+     * The notes of the tables created in this request (M3), cleared: for the screen that created them.
+     *
+     * @return array<string, string> by table name
+     */
+    public static function takeNotes(): array
+    {
+        $notes = static::$notes;
+        static::$notes = [];
+        return $notes;
+    }
+
+    /** Show the notes of this request to the administrator (a warning on the next page), when there are any. */
+    public static function flashNotes(): void
+    {
+        $notes = static::takeNotes();
+        if (count($notes) > 0) {
+            admin_warning(exmtrans('custom_table.storage_mode'), admin_html_message(implode('<br />', array_map('esc_html', array_values($notes)))));
+        }
     }
 
     /** The id of the login user, or null (the console). */

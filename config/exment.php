@@ -1344,6 +1344,8 @@ return [
     | copy, a template, a pack, Studio, MCP) stores its single-valued columns in ordinary (typed) columns.
     | It takes effect only while the typed columns are on (storage_conversion_enabled above and the
     | feature in Feature management); otherwise new tables are JSON. Existing tables never change.
+    | A new table that would exceed a limit of the database (columns, row size) is created as JSON,
+    | and the administrator is told.
     |
     */
     'storage_new_table_mode' => env('EXMENT_STORAGE_NEW_TABLE_MODE', 'json'),
