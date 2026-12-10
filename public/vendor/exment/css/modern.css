@@ -1954,3 +1954,17 @@ body[class*="skin-"] .content-wrapper textarea:focus-visible {
   outline: 2px solid var(--exm-ui-accent-strong) !important;
   outline-offset: 2px;
 }
+
+/* The state labels in the pages (有効, 成功, オン, 使用中): room around the
+   words and round corners, not a tight box. The labels of the header (the
+   counts) keep their own rules. */
+body[class*="skin-"] .content-wrapper .label {
+  display: inline-block;
+  padding: .2em .6em;
+  border-radius: .375rem;
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  vertical-align: baseline;
+}

@@ -90,10 +90,11 @@
                 @endif
             </div>
             <div class="form-inline col-12 pt-3">
-                <div class="d-flex align-items-center gap-3">
+                {{-- wraps: the names in the other languages go on the next line, not out of the box --}}
+                <div class="d-flex flex-wrap align-items-center gap-3">
                     <div class="form-group d-flex align-items-center">
                         <label class="control-label" style="padding-right:15px;">{{ exmtrans('custom_form.form_block_name') }}</label>
-                        <input type="text" name="{{ $custom_form_block['header_name'] }}[form_block_view_name]" value="{{ $custom_form_block['form_block_view_name'] }}" class="form-control" style="width:400px;" />
+                        <input type="text" name="{{ $custom_form_block['header_name'] }}[form_block_view_name]" value="{{ $custom_form_block['form_block_view_name'] }}" class="form-control" style="width:400px;max-width:100%;" />
                     </div>
                     {{-- the name in the other languages (ISS02859) --}}
                     @foreach (\Exceedone\Exment\Services\NameLocales::locales() as $nameLocale)
@@ -205,7 +206,7 @@
     
     <div style="background-color: #FFF; width: 100%; overflow: hidden; padding: 10px; margin-bottom:2em;">
         <div class="btn-group float-end flex-row-reverse">
-            <button type="submit" id="admin-submit" class="btn btn-info pull-right" data-loading-text="<i class='fa fa-spinner fa-spin '></i> {{__('admin.save')}}">@lang('admin.save')</button>
+            <button type="submit" id="admin-submit" class="btn btn-primary pull-right" data-loading-text="<i class='fa fa-spinner fa-spin '></i> {{__('admin.save')}}">@lang('admin.save')</button>
         
             <label class="pull-right" style="margin: 5px 10px 0 0;">
                 <input type="checkbox" class="after-submit" name="after-save" value="1" {{ $after_save == 1 ? 'checked' : '' }}> @lang('admin.continue_editing')

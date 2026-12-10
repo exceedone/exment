@@ -197,7 +197,8 @@ class ExmentServiceProvider extends ServiceProvider
         'admin.log'        => \Exceedone\Exment\Middleware\LogOperation::class,
 
         'admin.pjax'       => AdminMiddleware\Pjax::class,
-        'admin.permission' => AdminMiddleware\Permission::class,
+        // a page refused: the page of Exment (Auth\Permission::error()), not a red bar alone
+        'admin.permission' => \Exceedone\Exment\Middleware\AdminPermission::class,
         'admin.bootstrap'  => AdminMiddleware\Bootstrap::class,
         'admin.session'    => AdminMiddleware\Session::class,
 

@@ -43,9 +43,9 @@ class MenuController extends AdminControllerBase
         $this->AdminContent($content);
         return
             $content->row(function (Row $row) {
-                $row->column(5, '<p class="exm-menu-arrange-link"><a class="btn btn-default btn-sm" href="' . esc_html(admin_url('auth/menu_arrange')) . '"><i class="fa fa-sort-amount-asc"></i> ' . esc_html(exmtrans('menu.arrange.button')) . '</a></p>' . $this->treeView()->render());
+                $row->column(7, '<p class="exm-menu-arrange-link"><a class="btn btn-default btn-sm" href="' . esc_html(admin_url('auth/menu_arrange')) . '"><i class="fa fa-sort-amount-asc"></i> ' . esc_html(exmtrans('menu.arrange.button')) . '</a></p>' . $this->treeView()->render());
 
-                $row->column(7, function (Column $column) {
+                $row->column(5, function (Column $column) {
                     $form = new \ExmentAdminCore\Admin\Widgets\Form();
                     $form->action(admin_url('auth/menu'));
 
@@ -199,7 +199,9 @@ class MenuController extends AdminControllerBase
                 $branch['title'] = esc_html($branch['title']);
                 $payload = "<i class='fa {$icon}'></i>&nbsp;<strong>{$branch['title']}</strong>";
                 if (boolval($branch['feature_hidden'] ?? false)) {
-                    $payload .= '&nbsp;<span class="label label-default">' . esc_html(exmtrans('menu.feature_hidden')) . '</span>';
+                    // a small icon (its words in the tooltip): a badge took the width of the name
+                    $hidden = esc_html(exmtrans('menu.feature_hidden'));
+                    $payload .= "&nbsp;<i class=\"fa fa-eye-slash text-muted exm-menu-feature-hidden\" title=\"{$hidden}\" aria-label=\"{$hidden}\" role=\"img\" data-bs-toggle=\"tooltip\"></i>";
                 }
 
                 if (!isset($branch['children'])) {

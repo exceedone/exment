@@ -25,6 +25,9 @@ class LogManagementController extends AdminControllerBase
     /** The login records shown on the page; the CSV has all that the filter finds. */
     public const PAGE_ROWS = 100;
 
+    /** The sign-ins shown first; "more" shows PAGE_ROWS. */
+    public const FIRST_ROWS = 20;
+
     /** The most rows of a CSV of the login records. */
     public const CSV_ROWS = 100000;
 
@@ -59,7 +62,8 @@ class LogManagementController extends AdminControllerBase
         $isSystem = isset($user) && $user->hasPermission(Permission::SYSTEM);
 
         $filter = $this->loginFilter($request);
-        $logins = LoginLog::tableExists() ? $this->loginQuery($filter)->orderByDesc('id')->limit(static::PAGE_ROWS)->get() : collect();
+        $pageRows = $request->query('login_rows') === 'more' ? static::PAGE_ROWS : static::FIRST_ROWS;
+        $logins = LoginLog::tableExists() ? $this->loginQuery($filter)->orderByDesc('id')->limit($pageRows)->get() : collect();
 
         $files = [];
         foreach (glob(storage_path('logs') . '/*.log') ?: [] as $file) {
@@ -105,7 +109,9 @@ class LogManagementController extends AdminControllerBase
             'operationLogUrl' => admin_url('auth/logs'),
             'filter' => $filter,
             'logins' => $logins,
-            'pageRows' => static::PAGE_ROWS,
+            'pageRows' => $pageRows,
+            // "more": while the first rows are full
+            'moreLoginsUrl' => $pageRows < static::PAGE_ROWS && $logins->count() >= $pageRows ? $request->fullUrlWithQuery(['login_rows' => 'more']) . '#log-management-logins' : null,
             'csvUrl' => admin_urls_query('log_management', 'logins.csv', array_filter($filter, function ($v) {
                 return $v !== null && $v !== '';
             })),

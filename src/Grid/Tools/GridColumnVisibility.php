@@ -85,7 +85,7 @@ HTML;
         return <<<HTML
 <div class="btn-group exm-grid-tool" data-grid="{$gridId}">
     <button type="button" class="btn btn-sm btn-default" data-bs-toggle="modal"
-        data-bs-target="#{$modalId}" title="{$t['title']}">
+        data-bs-target="#{$modalId}" title="{$t['title']}" aria-label="{$t['title']}">
         <i class="fa fa-columns"></i>
     </button>
 </div>
