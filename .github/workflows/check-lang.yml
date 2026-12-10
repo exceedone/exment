@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ${{ env.EXMENT_BOILERPLATE_REPOSITORY}}
+          ref: chore/main-php-saml-3.11
           path: ./docker-exment/exment-boilerplate
 
       - uses: actions/checkout@v4
