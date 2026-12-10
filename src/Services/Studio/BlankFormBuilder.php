@@ -447,6 +447,8 @@ class BlankFormBuilder
 
             // makes the table of the data (the columns alter it when they are saved)
             $table->createTable();
+            // its storage: EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage); initialized while it has no column yet
+            \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode(), \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
 
             foreach ($screen['fields'] as $index => $field) {
                 // the first item names the data in lists and links, like the title of a kintone record

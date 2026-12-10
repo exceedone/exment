@@ -63,6 +63,19 @@ class TemplateImporter
     /** @var string|null storage mode of the tables this import creates ('physical' or null/'json'); see storageModeOfImport() */
     protected $storageMode = null;
 
+    /** @var array<string, string> notes for the administrator about the storage of the tables created, by table name */
+    protected $storageNotes = [];
+
+    /**
+     * Notes for the administrator about the storage of the tables the last import created (NewTableStorage).
+     *
+     * @return array<string, string>
+     */
+    public function storageNotes(): array
+    {
+        return $this->storageNotes;
+    }
+
     /**
      * The storage mode for the tables this import creates (02 §16). Existing tables keep their mode.
      */
@@ -72,11 +85,14 @@ class TemplateImporter
         return $this;
     }
 
-    /** The mode requested for this import: the explicit setter, else the submitted form field. */
+    /**
+     * The mode of the tables this import creates: the explicit setter, else the submitted form field,
+     * else EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage: every way into import() - the screen, the console,
+     * the packs, MCP, the templates of plugins - follows the same setting).
+     */
     protected function storageModeOfImport(): string
     {
-        $mode = $this->storageMode ?? (string)request()->input('storage_mode_request', '');
-        return $mode === \Exceedone\Exment\Enums\StorageMode::PHYSICAL ? $mode : \Exceedone\Exment\Enums\StorageMode::JSON;
+        return \Exceedone\Exment\Services\Storage\NewTableStorage::resolve($this->storageMode ?? request()->input('storage_mode_request'));
     }
 
     /**
@@ -91,17 +107,19 @@ class TemplateImporter
         if (empty($table_names) || $this->storageModeOfImport() !== \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
             return;
         }
-        $initializer = app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class);
-        if (!$initializer->isOffered()) {
+        if (!app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
             throw new \Exceedone\Exment\Exceptions\StorageConversionException(exmtrans('custom_table.storage_mode_unavailable'), []);
         }
         foreach ($table_names as $table_name) {
             $table = CustomTable::getEloquent($table_name);
-            if (!($table instanceof CustomTable) || \Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable($table)) {
-                continue; // R6: system tables stay JSON
+            if (!($table instanceof CustomTable)) {
+                continue;
             }
-            $table->createTable();
-            $initializer->initialize($table, (int)\Exment::getUserId());
+            // R6: system tables stay JSON (NewTableStorage::apply)
+            $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
+            if (isset($note)) {
+                $this->storageNotes[$table_name] = $note;
+            }
         }
     }
     /**

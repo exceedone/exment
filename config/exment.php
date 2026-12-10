@@ -1337,6 +1337,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hybrid storage: the storage of new tables
+    |--------------------------------------------------------------------------
+    |
+    | json (the default) or column. With column, a table created from now on (the table screen and its
+    | copy, a template, a pack, Studio, MCP) stores its single-valued columns in ordinary (typed) columns.
+    | It takes effect only while the typed columns are on (storage_conversion_enabled above and the
+    | feature in Feature management); otherwise new tables are JSON. Existing tables never change.
+    |
+    */
+    'storage_new_table_mode' => env('EXMENT_STORAGE_NEW_TABLE_MODE', 'json'),
+
+    /*
+    |--------------------------------------------------------------------------
     | 7-zip path(for Windows)
     |--------------------------------------------------------------------------
     |

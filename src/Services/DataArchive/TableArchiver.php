@@ -426,7 +426,9 @@ class TableArchiver
                 // the names in the language it was written in, also for the language of now
                 file_put_contents($dir . '/lang/' . \App::getLocale() . '/lang.json', strval($zip->getFromName('definition/lang/' . $locale . '/lang.json')));
             });
-            $importer = new TemplateImporter();
+            // JSON whatever EXMENT_STORAGE_NEW_TABLE_MODE says: the rows below are written straight into the
+            // value table (no typed columns are filled)
+            $importer = (new TemplateImporter())->setStorageMode(\Exceedone\Exment\Enums\StorageMode::JSON);
             $json = $importer->getMergeJson(strval(file_get_contents($work . '/definition/config.json')), ['basePath' => $work . '/definition']);
             $importer->import($json);
             \Exceedone\Exment\Model\System::clearRequestSession();

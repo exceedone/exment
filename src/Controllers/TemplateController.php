@@ -263,14 +263,15 @@ class TemplateController extends AdminControllerBase
 
         $form->descriptionHtml(exmtrans('template.description_import'));
         $this->addTemplateTile($form);
-        // hybrid storage (02 §16): the storage mode of the tables this import creates; offered only where available
+        // hybrid storage (02 §16): the storage mode of the tables this import creates; offered only where available,
+        // the initial choice is EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage)
         if (app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
             $form->select('storage_mode_request', exmtrans('custom_table.storage_mode'))
                 ->options([
                     \Exceedone\Exment\Enums\StorageMode::JSON => exmtrans('custom_table.storage_mode_json'),
                     \Exceedone\Exment\Enums\StorageMode::PHYSICAL => exmtrans('custom_table.storage_mode_physical'),
                 ])
-                ->default(\Exceedone\Exment\Enums\StorageMode::JSON)
+                ->default(\Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode())
                 ->help(exmtrans('custom_table.storage_mode_help'));
         }
         $this->addTemplatePlugins($form);
