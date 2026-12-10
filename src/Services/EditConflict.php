@@ -6,6 +6,8 @@ use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Enums\RelationType;
+use Exceedone\Exment\Services\Encryption\EncryptedColumns;
+use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,6 +22,9 @@ use Illuminate\Support\Facades\DB;
  * - the kanban and an inline edit of the list send the updated_at of the row (as before)
  * - the system setting "data_optimistic_lock" (on at first) turns it off
  * - a plugin or a script that saves from its code is not checked
+ * - the encrypted columns (ISS00148): the page shows "****" for their values, before and now (the
+ *   values are not revealed here); the version is a keyed hash (HMAC with APP_KEY), so the
+ *   hidden field does not let anyone check a guess of a value
  */
 class EditConflict
 {
@@ -55,7 +60,17 @@ class EditConflict
                 }
             }
         }
-        return sha1(implode("\n", $parts));
+        // keyed: the version is in the page and the ETag, and the values hashed may be secret
+        return hash_hmac('sha1', implode("\n", $parts), static::hashKey());
+    }
+
+    /**
+     * The key of the version: APP_KEY (a fixed text when there is none, as in a test).
+     */
+    protected static function hashKey(): string
+    {
+        $key = config('app.key');
+        return is_string($key) && $key !== '' ? $key : 'exment-edit-conflict';
     }
 
     /**
@@ -121,11 +136,46 @@ class EditConflict
             $name = $column->column_name;
             $old = $before[$name] ?? null;
             $new = $now[$name] ?? null;
+            if (EncryptedColumns::isEncrypted($column)) {
+                // compared as plain values (the revision keeps the encrypted one, a new one each
+                // save), shown masked: neither the plain value nor the encrypted text on the page
+                $old = static::plainOf($old);
+                $new = static::plainOf($new);
+                if (json_encode($old) !== json_encode($new)) {
+                    $changed[] = ['column' => $name, 'label' => strval($column->column_view_name), 'before' => static::maskOf($old), 'now' => static::maskOf($new)];
+                }
+                continue;
+            }
             if (json_encode($old) !== json_encode($new)) {
                 $changed[] = ['column' => $name, 'label' => strval($column->column_view_name), 'before' => $old, 'now' => $new];
             }
         }
         return $changed;
+    }
+
+    /**
+     * The plain value of an encrypted column (the text kept when it cannot be decrypted).
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    protected static function plainOf($value)
+    {
+        if (EncryptedValue::isEncrypted($value)) {
+            $plain = EncryptedValue::decrypt(strval($value));
+            return $plain ?? $value;
+        }
+        return $value;
+    }
+
+    /**
+     * "****" for a value of an encrypted column, null when it has none.
+     *
+     * @param mixed $value
+     */
+    protected static function maskOf($value): ?string
+    {
+        return is_nullorempty($value) ? null : EncryptedValue::MASK;
     }
 
     /** The session key of a conflict told to the edit page (for its next drawing). */
