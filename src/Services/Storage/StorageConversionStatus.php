@@ -36,12 +36,14 @@ final class StorageConversionStatus
         return strval(config('queue.default')) === 'sync';
     }
 
-    /** @return array{available: bool, missing: array<int, string>, driver: string, installed: bool, queue_inline: bool} */
+    /** @return array{available: bool, missing: array<int, string>, driver: string, installed: bool, queue_inline: bool, worker_queues: string} */
     public function execution(): array
     {
         return [
             'available' => $this->availability->isAvailable(),
             'queue_inline' => static::queueRunsInline(),
+            // the --queue of a worker that runs the conversion jobs (they have their own queue)
+            'worker_queues' => StorageJobProgress::workerQueues(),
             'missing' => $this->availability->missing(),
             'driver' => PhysicalSchemaManager::driverFamily(),
             'installed' => TableStorage::installed() && DB::connection()->getSchemaBuilder()->hasTable(StorageRunRepository::RUNS),
@@ -127,9 +129,14 @@ final class StorageConversionStatus
                 })->all();
         }
 
+        $state = $storage ? $storage->state() : null;
         return [
             // the queued step that failed last, while nothing came after it (StorageJobFailure)
             'failure' => StorageJobFailure::latest((int)$table->id),
+            // the queued step: waiting for a worker or running, with a hint after a while (StorageJobProgress)
+            'job' => StorageJobProgress::status((int)$table->id),
+            // the state as the page says it: a step whose work is done says so, not "...ing" (ISS00064)
+            'display_state' => static::displayState($state, $runs),
             'provision_complete' => $provisionComplete,
             'auto_index' => $autoIndex,
             'index_outcomes' => $indexOutcomes,
@@ -146,6 +153,29 @@ final class StorageConversionStatus
             'l5_report' => $l5,
             'transitions' => $this->transitions((int)$table->id),
         ];
+    }
+
+    /**
+     * The state for the page: the stored state, except that a state whose queued work is finished says so (the
+     * backfill run completed with nothing pending: backfilled; the verification passed: verified). The state itself
+     * changes only on the next action of the administrator.
+     *
+     * @param array<string, array<string, mixed>> $runs
+     */
+    public static function displayState(?string $state, array $runs): ?string
+    {
+        $done = function (string $kind) use ($runs) {
+            $run = $runs[$kind] ?? null;
+            return $run !== null && $run['status'] === StorageRunRepository::STATUS_COMPLETED && intval($run['pending']) === 0;
+        };
+        if ($state === \Exceedone\Exment\Enums\StorageState::BACKFILLING && $done(StorageRunRepository::KIND_BACKFILL)) {
+            return 'backfilled';
+        }
+        if ($state === \Exceedone\Exment\Enums\StorageState::VERIFYING && $done(StorageRunRepository::KIND_VERIFY)
+            && ($runs[StorageRunRepository::KIND_VERIFY]['result'] ?? null) === StorageRunRepository::RESULT_PASSED) {
+            return 'verified';
+        }
+        return $state;
     }
 
     private function storage(CustomTable $table): ?TableStorage

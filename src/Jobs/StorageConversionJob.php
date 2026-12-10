@@ -12,6 +12,7 @@ use Exceedone\Exment\Services\Storage\StagingCleanup;
 use Exceedone\Exment\Services\Storage\StorageAutoIndexer;
 use Exceedone\Exment\Services\Storage\StorageBackfill;
 use Exceedone\Exment\Services\Storage\StorageJobFailure;
+use Exceedone\Exment\Services\Storage\StorageJobProgress;
 use Exceedone\Exment\Services\Storage\StorageRunRepository;
 use Exceedone\Exment\Services\Storage\StorageRunner;
 use Exceedone\Exment\Services\Storage\StorageVerifier;
@@ -43,6 +44,14 @@ use Illuminate\Contracts\Queue\ShouldQueue;
  * - A worker keeps the configuration it was started with: the server switch
  *   (EXMENT_STORAGE_CONVERSION_ENABLED) the page saw is carried in the job, and a worker that still
  *   has it off fails with "restart the queue workers" instead of a bare "not available".
+ * - Its own queue (config exment.storage_queue, default "exment-storage"; StorageJobProgress::queueName()), so a
+ *   step does not wait behind the notification jobs of the default queue. A worker must listen to it
+ *   (php artisan queue:work --queue=exment-storage,default); the page says so when no worker takes a step.
+ *   Where a step is (queued, started, finished) is kept for the page (StorageJobProgress).
+ * - A worker stopped in the middle of a step (killed, restarted) leaves the job reserved until retry_after of the
+ *   connection; the page then offers to queue the step again. That is safe: every step continues from the
+ *   database (provision from the live schema, each ADD COLUMN re-checked; a batch from its checkpoint under the
+ *   run row lock), so a step that runs twice, or at the same time as the old delivery, does nothing twice.
  * Requires a cache store with atomic locks for the uniqueness (operational prerequisite).
  */
 class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
@@ -80,6 +89,20 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
         // made in the process that dispatches it (the page): its server switch, read from its .env
         $this->serverSwitch = $serverSwitch ?? ConversionSwitch::serverEnabled();
         $this->timeout = 600;
+        $this->onQueue(StorageJobProgress::queueName());
+    }
+
+    /**
+     * Queue a step (or its next part): the page follows it (StorageJobProgress) - recorded before the dispatch,
+     * because on the sync driver the job runs (and finishes) inside dispatch().
+     */
+    public static function queue(int $tableId, string $operation, int $generation, ?bool $serverSwitch = null, int $delaySeconds = 0): void
+    {
+        StorageJobProgress::queued($tableId, $operation, $delaySeconds);
+        $pending = static::dispatch($tableId, $operation, $generation, $serverSwitch);
+        if ($delaySeconds > 0) {
+            $pending->delay(now()->addSeconds($delaySeconds));
+        }
     }
 
     public function uniqueId(): string
@@ -90,6 +113,7 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
     public function handle(): void
     {
         $this->resetRequestSessionOnWorker();
+        StorageJobProgress::started($this->tableId, $this->operation);
         try {
             // the cleanup goes back to JSON: it runs while the conversion is unavailable too (ISS00064 H-08)
             if ($this->operation !== self::OP_CLEANUP && !app(ConversionAvailability::class)->isAvailable()) {
@@ -118,7 +142,7 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
                 // at most one index per job; the next one in a new job
                 $result = app(StorageAutoIndexer::class)->runOnce($table);
                 if ($result['outcome'] === 'created' && $result['remaining'] > 0) {
-                    static::dispatch($this->tableId, $this->operation, $this->generation, $this->serverSwitch);
+                    static::queue($this->tableId, $this->operation, $this->generation, $this->serverSwitch);
                 }
                 return;
             }
@@ -129,10 +153,7 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
             }
             $status = $runner->run($table, self::BATCH_SIZE, self::BATCHES_PER_JOB);
             if (($status['status'] ?? null) === StorageRunRepository::STATUS_RUNNING) {
-                $next = static::dispatch($this->tableId, $this->operation, $this->generation, $this->serverSwitch);
-                if ($status['idle'] ?? false) {
-                    $next->delay(now()->addSeconds(self::IDLE_DELAY_SECONDS));
-                }
+                static::queue($this->tableId, $this->operation, $this->generation, $this->serverSwitch, ($status['idle'] ?? false) ? self::IDLE_DELAY_SECONDS : 0);
             }
         } catch (StorageConversionException $ex) {
             $this->recordError($ex);
@@ -142,6 +163,9 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
         } catch (\Throwable $ex) {
             $this->recordError($ex);
             throw $ex;
+        } finally {
+            // a next part queued above is what the page follows from now (finished() leaves it alone)
+            StorageJobProgress::finished($this->tableId, $this->operation);
         }
     }
 

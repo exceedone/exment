@@ -17,6 +17,7 @@ use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
 use Exceedone\Exment\Services\Storage\PhysicalTableInitializer;
 use Exceedone\Exment\Services\Storage\StagingCleanup;
 use Exceedone\Exment\Services\Storage\StorageJobFailure;
+use Exceedone\Exment\Services\Storage\StorageJobProgress;
 use Exceedone\Exment\Services\Storage\StorageConversionStatus;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\TableStorage;
@@ -239,6 +240,28 @@ class StorageConversionController extends AdminControllerBase
     }
 
     /**
+     * Queue again the step that has made no progress for a while (StorageJobProgress::HINT_STALLED): a worker that
+     * was stopped or restarted while it ran the step leaves the job reserved until retry_after of the queue
+     * connection. Safe while the old delivery is still alive or comes back later: every step continues from the
+     * database and does nothing twice (StorageConversionJob). The cleanup is a step back to JSON.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function requeue(Request $request, $id)
+    {
+        $job = StorageJobProgress::status(intval($id));
+        $step = ($job !== null && $job['hint'] === StorageJobProgress::HINT_STALLED) ? $job['step'] : null;
+        return $this->act($id, function (CustomTable $table) use ($step) {
+            if ($step === null || !in_array($step, StorageJobFailure::STEPS, true)) {
+                throw new StorageConversionException(exmtrans('storage_conversion.message_requeue_nothing'), []);
+            }
+            $this->dispatchFor($table, $step);
+            return 'message_queued';
+        }, $step === StorageConversionJob::OP_CLEANUP);
+    }
+
+    /**
      * Queue the bounded automatic index job (physical_read; one index per job; budget required).
      *
      * @param mixed $id
@@ -399,7 +422,7 @@ class StorageConversionController extends AdminControllerBase
 
     protected function dispatchFor(CustomTable $table, string $operation): void
     {
-        StorageConversionJob::dispatch((int)$table->id, $operation, TableStorage::fresh($table)->generation());
+        StorageConversionJob::queue((int)$table->id, $operation, TableStorage::fresh($table)->generation());
     }
 
     /**

@@ -59,7 +59,7 @@ final class ConversionEligibility
         }
 
         $storage = TableStorage::fresh($table);
-        if (!in_array($storage->state(), [StorageState::JSON, StorageState::PROVISIONED], true)) {
+        if (!in_array($storage->state(), [StorageState::JSON, StorageState::PROVISIONING, StorageState::PROVISIONED], true)) {
             $blockers[] = ['code' => 'state_not_json', 'message' => 'storage state is ' . $storage->state()];
         }
 

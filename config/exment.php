@@ -1342,6 +1342,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hybrid storage: the queue of the conversion jobs
+    |--------------------------------------------------------------------------
+    |
+    | The steps of the conversion (prepare the typed columns, backfill, verify, cleanup, indexes) and the
+    | drop of a typed column run on this queue, not on the default queue, so that they do not wait behind
+    | the notification jobs. Run a worker for it, e.g.:
+    |   php artisan queue:work --queue=exment-storage,default
+    | Empty: the default queue of the connection. With QUEUE_CONNECTION=sync the queue is not used.
+    | storage_queue_wait_minutes: after this many minutes without a worker taking a step (or without
+    | progress of a running step) the conversion page shows a hint.
+    |
+    */
+    'storage_queue' => env('EXMENT_STORAGE_QUEUE', 'exment-storage'),
+    'storage_queue_wait_minutes' => env('EXMENT_STORAGE_QUEUE_WAIT_MINUTES', 5),
+
+    /*
+    |--------------------------------------------------------------------------
     | Hybrid storage: the storage of new tables
     |--------------------------------------------------------------------------
     |

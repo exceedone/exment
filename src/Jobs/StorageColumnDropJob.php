@@ -55,6 +55,8 @@ class StorageColumnDropJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
         // One DDL try already waits DdlLockTimeout seconds; the tries are spread over minutes (backoff()).
         $this->tries = 5;
         $this->timeout = 300;
+        // the queue of the storage jobs (config exment.storage_queue), not behind the notification jobs
+        $this->onQueue(\Exceedone\Exment\Services\Storage\StorageJobProgress::queueName());
     }
 
     /** @return array<int, int> seconds before the second, third... try of a table that stayed busy */

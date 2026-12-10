@@ -6,7 +6,7 @@ namespace Exceedone\Exment\Enums;
  * Conversion phase of a custom table (hybrid storage, 02 §15.7 table; FAILED from §11.4).
  *
  * Reachable through internal code only (no route/command/UI; ConversionAvailability unavailable
- * in production): JSON <-> PROVISIONED (PhysicalSchemaManager), PROVISIONED -> DUALWRITE ->
+ * in production): JSON -> PROVISIONING -> PROVISIONED and back to JSON (PhysicalSchemaManager), PROVISIONED -> DUALWRITE ->
  * BACKFILLING -> VERIFYING -> AWAITING_CONFIRMATION and back to PROVISIONED
  * (StorageTransitions). INITIALIZING: PhysicalTableInitializer (a table created as physical). PHYSICAL_READ via cutover
  * or initialization. CLEANING, CLEANED and FAILED are not entered by any code.
@@ -14,6 +14,13 @@ namespace Exceedone\Exment\Enums;
 class StorageState extends EnumBase
 {
     public const JSON = 'json';
+    /**
+     * The typed columns are being added (the provision job runs, or it stopped before it finished): the table
+     * is claimed (the column guard refuses column changes), JSON is still the only read and write target.
+     * PROVISIONED is entered only after every column is there (ISS00064: the page said "prepared" while the
+     * columns were still being added). A stopped provision stays here; running it again continues it.
+     */
+    public const PROVISIONING = 'provisioning';
     public const PROVISIONED = 'provisioned';
     public const DUALWRITE = 'dualwrite';
     public const BACKFILLING = 'backfilling';
@@ -42,14 +49,14 @@ class StorageState extends EnumBase
     }
 
     /**
-     * Writes go to the JSON value only (as before). PROVISIONED: the schema exists but nothing
-     * writes it - provisioning alone never activates dual-write.
+     * Writes go to the JSON value only (as before). PROVISIONING / PROVISIONED: the schema is being
+     * added or exists but nothing writes it - provisioning alone never activates dual-write.
      *
      * @return array<int, string>
      */
     public static function jsonOnlyWriteStates(): array
     {
-        return [self::JSON, self::PROVISIONED];
+        return [self::JSON, self::PROVISIONING, self::PROVISIONED];
     }
 
     /**

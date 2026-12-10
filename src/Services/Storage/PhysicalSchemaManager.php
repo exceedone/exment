@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  *  - Never called from a read/query path. No command or screen calls it yet: provisioning
  *    requires ConversionAvailability, which is unavailable in production.
  *  - DDL auto-commits on MySQL/MariaDB: every step is idempotent and re-checks the live schema;
- *    a failed run leaves the table 'provisioned' and is resumed by calling provision() again.
+ *    a failed run leaves the table 'provisioning' and is resumed by calling provision() again.
  */
 class PhysicalSchemaManager
 {
@@ -547,7 +547,8 @@ class PhysicalSchemaManager
 
     /**
      * Add the missing staging columns and record the table as 'provisioned' (JSON stays the
-     * only read source and write target: no generation change). Resumes a partial run.
+     * only read source and write target: no generation change). While the columns are added the table
+     * is 'provisioning'; it becomes 'provisioned' only after the last one. Resumes a partial run.
      *
      * @return array{state: array<string, mixed>, added: array<int, string>, existing: array<int, string>, json: array<int, string>, warnings: array<int, array<string, mixed>>}
      * @throws StorageConversionException
@@ -564,17 +565,27 @@ class PhysicalSchemaManager
             throw new StorageConversionException('table is not eligible for conversion', ['blockers' => $eligibility->blockers()]);
         }
 
-        // claim the table first, so the column guard blocks column changes while DDL runs
+        // claim the table first, so the column guard blocks column changes while DDL runs. The claim is
+        // 'provisioning' (in progress); 'provisioned' only once every column is there (ISS00064: the page
+        // said "prepared" and refused dual-write while the columns were still being added).
         $storage = TableStorage::fresh($table);
-        if ($storage->state() === StorageState::JSON) {
-            $storage = $storage->transitionTo(StorageState::PROVISIONED, StorageMode::JSON, false);
-            if ($storage === null) {
-                throw new StorageConversionException('storage state changed concurrently', []);
+        if (in_array($storage->state(), [StorageState::JSON, StorageState::PROVISIONED], true)) {
+            $from = $storage->state();
+            if ($from === StorageState::PROVISIONED && $this->isComplete($this->plan($table))) {
+                // nothing to add (a duplicate or a late job): stays provisioned, no transition
+                $storage = null;
+            } else {
+                $storage = $storage->transitionTo(StorageState::PROVISIONING, StorageMode::JSON, false);
+                if ($storage === null) {
+                    throw new StorageConversionException('storage state changed concurrently', []);
+                }
+                StorageAudit::record($storage->tableId(), $from, StorageState::PROVISIONING, $storage->generation(), $storage->generation(), ['operation' => 'provision_started']);
             }
-            StorageAudit::record($storage->tableId(), StorageState::JSON, StorageState::PROVISIONED, $storage->generation(), $storage->generation(), ['operation' => 'provision']);
-        } elseif ($storage->state() !== StorageState::PROVISIONED) {
+        } elseif ($storage->state() !== StorageState::PROVISIONING) {
             throw new StorageConversionException('storage state is ' . $storage->state(), []);
         }
+        // (PROVISIONING: a run that stopped, or a second delivery of the same job: it continues from the live
+        // schema - every ADD COLUMN re-checks it, and a column added by another run at the same time is accepted)
 
         // the columns may have changed between plan() and the claim: plan again under the claim
         $plan = $this->plan($table);
@@ -582,7 +593,11 @@ class PhysicalSchemaManager
             throw new StorageConversionException('physical schema plan has blockers', ['blockers' => $plan->blockers()]);
         }
 
-        $added = $this->applyPlanDdl($table, $plan, $storage->generation());
+        $added = [];
+        if ($storage !== null) {
+            $added = $this->applyPlanDdl($table, $plan, $storage->generation(), StorageState::PROVISIONING);
+            $this->finishProvision($table);
+        }
 
         return [
             'state' => TableStorage::fresh($table)->toArray(),
@@ -597,6 +612,45 @@ class PhysicalSchemaManager
             }))),
             'warnings' => $eligibility->warnings(),
         ];
+    }
+
+    /** Every planned column and value_original are in the live schema, and nothing blocks. */
+    private function isComplete(PhysicalSchemaPlan $plan): bool
+    {
+        return $plan->isProvisionable() && empty($plan->toAdd()) && ($plan->valueOriginal()['action'] ?? null) === 'exists';
+    }
+
+    /**
+     * provisioning -> provisioned, only when the live schema has every column. Another run of the same
+     * provision that finished first already made it provisioned: that is the same result.
+     *
+     * @throws StorageConversionException
+     */
+    private function finishProvision(CustomTable $table): void
+    {
+        $this->forgetColumnListing(getDBTableName($table));
+        $plan = $this->plan($table);
+        if (!$this->isComplete($plan)) {
+            throw new StorageConversionException('provisioning stopped: some columns are still missing; the table stays provisioning', [
+                'missing' => array_map(function ($e) {
+                    return (string)$e['staging_column'];
+                }, $plan->toAdd())]);
+        }
+        $storage = TableStorage::fresh($table);
+        if ($storage->state() !== StorageState::PROVISIONING) {
+            if ($storage->state() === StorageState::PROVISIONED) {
+                return;
+            }
+            throw new StorageConversionException('storage state changed while provisioning: ' . $storage->state(), []);
+        }
+        $next = $storage->transitionTo(StorageState::PROVISIONED, StorageMode::JSON, false);
+        if ($next === null) {
+            if (TableStorage::fresh($table)->state() === StorageState::PROVISIONED) {
+                return;
+            }
+            throw new StorageConversionException('storage state changed concurrently', []);
+        }
+        StorageAudit::record($next->tableId(), StorageState::PROVISIONING, StorageState::PROVISIONED, $next->generation(), $next->generation(), ['operation' => 'provision']);
     }
 
     /**
@@ -631,7 +685,8 @@ class PhysicalSchemaManager
             // The database refused a DDL the plan accepted (e.g. a row-size estimate below a limit
             // the engine still hits). The columns added so far stay (DDL committed); the table stays
             // 'provisioned' and incomplete - plan() reconciles from the live schema, startDualWrite
-            // refuses an incomplete schema, deprovision() can remove the (empty) columns. Only the
+            // refuses an incomplete schema, deprovision() can remove the (empty) columns. (provision() passes
+            // 'provisioning': the table stays there until a later run adds the rest.) Only the
             // SQLSTATE / driver code is reported: a DB message can carry identifiers and values.
             $code = static::dbErrorCode($ex);
             StorageAudit::record((int)$table->id, $auditState, $auditState, $generation, $generation,
@@ -639,7 +694,7 @@ class PhysicalSchemaManager
             throw new StorageConversionException('provisioning stopped: the database refused a schema change (' . $code . ')'
                 . ($code === 'mysql:1118' ? ' - row size limit; this table cannot be converted in this release' : '')
                 . (DdlLockTimeout::isLockWait($ex) ? ' - the table is in use (a long query or an open transaction holds it); try again later' : '')
-                . '; the table stays provisioned and incomplete', ['added' => $added, 'db_error' => $code]);
+                . '; the table stays ' . $auditState . ' and incomplete', ['added' => $added, 'db_error' => $code]);
         } finally {
             // also after a failure: the columns added so far exist (DDL auto-commits); the table
             // stays 'provisioned' and provision() resumes from the live schema
@@ -777,7 +832,8 @@ class PhysicalSchemaManager
 
     /**
      * Undo provisioning: drop the staging columns of the table's current columns and return the
-     * table to 'json'. Only in state 'provisioned' (nothing reads or writes the columns yet).
+     * table to 'json'. Only in state 'provisioned' or 'provisioning' (a provision that stopped; nothing reads or
+     * writes the columns yet).
      * A staging column is dropped only when it is ours (not generated, expected type) and holds
      * no value; otherwise the call stops before dropping anything.
      *
@@ -789,7 +845,7 @@ class PhysicalSchemaManager
         // allowed while the conversion is unavailable too: it only drops empty columns and returns the
         // table to json (ISS00064 H-08)
         $storage = TableStorage::fresh($table);
-        if ($storage->state() !== StorageState::PROVISIONED || $storage->mode() !== StorageMode::JSON) {
+        if (!in_array($storage->state(), [StorageState::PROVISIONED, StorageState::PROVISIONING], true) || $storage->mode() !== StorageMode::JSON) {
             throw new StorageConversionException('deprovision needs state provisioned', ['storage' => $storage->toArray()]);
         }
 
@@ -799,7 +855,7 @@ class PhysicalSchemaManager
         if ($next === null) {
             throw new StorageConversionException('storage state changed concurrently; staging columns were dropped', ['dropped' => $drop]);
         }
-        StorageAudit::record($next->tableId(), StorageState::PROVISIONED, StorageState::JSON, $storage->generation(), $next->generation(), ['operation' => 'deprovision', 'dropped' => $drop]);
+        StorageAudit::record($next->tableId(), $storage->state(), StorageState::JSON, $storage->generation(), $next->generation(), ['operation' => 'deprovision', 'dropped' => $drop]);
 
         $kept = array_map(function ($w) {
             return (string)$w['message'];

@@ -3,12 +3,16 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\StorageState;
+use Exceedone\Exment\Exceptions\StorageConversionException;
+use Exceedone\Exment\Jobs\StorageConversionJob;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
 use Exceedone\Exment\Services\Storage\StagingCleanup;
+use Exceedone\Exment\Services\Storage\StorageJobProgress;
 use Exceedone\Exment\Services\Storage\StorageAutoIndexer;
 use Exceedone\Exment\Services\Storage\StorageBackfill;
 use Exceedone\Exment\Services\Storage\StorageRunRepository;
@@ -330,5 +334,88 @@ class StorageInterruptedConversionTest extends FeatureTestBase
 
         // and a provision of a complete table adds nothing
         $this->assertSame([], $manager->provision(CustomTable::getEloquent($table->table_name))['added']);
+    }
+
+    /**
+     * ISS00064 (tester): the page said "physical columns prepared" while the columns were still being added. The table
+     * is 'provisioning' during every ADD COLUMN and 'provisioned' only after the last one.
+     */
+    public function testTheTableIsProvisioningWhileTheColumnsAreAdded(): void
+    {
+        $table = $this->tableWithRows();
+        $db = getDBTableName($table);
+        $seen = [];
+        $inside = false;
+        DB::listen(function ($query) use ($table, $db, &$seen, &$inside) {
+            if ($inside || stripos((string)$query->sql, 'alter table') === false || stripos((string)$query->sql, $db) === false) {
+                return;
+            }
+            $inside = true;
+            $seen[] = TableStorage::fresh((int)$table->id)->state();
+            $inside = false;
+        });
+        app(PhysicalSchemaManager::class)->provision($table);
+
+        $this->assertNotEmpty($seen, 'the provision ran ALTER statements');
+        $this->assertSame([StorageState::PROVISIONING], array_values(array_unique($seen)), 'provisioning during every ALTER');
+        $this->assertSame(StorageState::PROVISIONED, TableStorage::fresh($table)->state(), 'provisioned after the last column');
+        $states = DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->orderBy('id')->pluck('to_state')->all();
+        $this->assertSame([StorageState::PROVISIONING, StorageState::PROVISIONED], $states);
+    }
+
+    /**
+     * A provision stopped after some columns (the worker was killed) stays 'provisioning': dual-write is not offered
+     * (refused), the same job delivered again - twice, as after a restart and a "queue the job again" - finishes it
+     * once, and a stopped provision can be undone.
+     */
+    public function testAStoppedProvisionStaysProvisioningAndTheJobDeliveredAgainFinishesItOnce(): void
+    {
+        $table = $this->tableWithRows();
+        app(PhysicalSchemaManager::class)->provision($table);
+        $db = getDBTableName($table);
+        $pcol = $this->pcol($table);
+        Schema::table($db, function ($t) use ($pcol) {
+            $t->dropColumn($pcol);
+        });
+        DB::table('custom_tables')->where('id', $table->id)->update(['storage_state' => StorageState::PROVISIONING]);
+        System::clearCache();
+        $table = CustomTable::getEloquent($table->table_name);
+
+        try {
+            app(StorageTransitions::class)->startDualWrite($table);
+            $this->fail('dual-write needs every column');
+        } catch (StorageConversionException $e) {
+            $this->assertSame(StorageState::PROVISIONING, TableStorage::fresh($table)->state());
+        }
+
+        $before = DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->count();
+        $generation = TableStorage::fresh($table)->generation();
+        (new StorageConversionJob((int)$table->id, StorageConversionJob::OP_PROVISION, $generation, true))->handle();
+        $this->assertTrue(Schema::hasColumn($db, $pcol), 'the column the stop left out is added');
+        $this->assertSame(StorageState::PROVISIONED, TableStorage::fresh($table)->state());
+        $after = DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->count();
+        $this->assertSame($before + 1, $after, 'provisioning -> provisioned once');
+
+        // the old delivery comes back after retry_after: nothing more
+        (new StorageConversionJob((int)$table->id, StorageConversionJob::OP_PROVISION, $generation, true))->handle();
+        $this->assertSame(StorageState::PROVISIONED, TableStorage::fresh($table)->state());
+        $this->assertSame($after, DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->count(), 'no second transition, no DDL');
+        $this->assertNull(StorageJobProgress::status((int)$table->id), 'the page shows no job in progress');
+
+        // a provision stopped again can be undone from 'provisioning'
+        DB::table('custom_tables')->where('id', $table->id)->update(['storage_state' => StorageState::PROVISIONING]);
+        app(PhysicalSchemaManager::class)->deprovision(CustomTable::getEloquent($table->table_name));
+        $this->assertSame(StorageState::JSON, TableStorage::fresh($table)->state());
+        $this->assertFalse(Schema::hasColumn($db, $pcol));
+    }
+
+    /** QUEUE_CONNECTION=sync still works: the step runs inside the call, on whatever queue name, and nothing is left "waiting". */
+    public function testTheSyncDriverRunsTheStepInside(): void
+    {
+        config(['queue.default' => 'sync']);
+        $table = $this->tableWithRows();
+        StorageConversionJob::queue((int)$table->id, StorageConversionJob::OP_PROVISION, TableStorage::fresh($table)->generation(), true);
+        $this->assertSame(StorageState::PROVISIONED, TableStorage::fresh($table)->state());
+        $this->assertNull(StorageJobProgress::status((int)$table->id));
     }
 }

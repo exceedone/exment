@@ -270,7 +270,10 @@ class StorageStageBIntegrationTest extends FeatureTestBase
         $this->assertCount(1, $manager->plan($table)->toAdd());
         $manager->provision($table);
         $this->assertCount(0, $manager->plan($table)->toAdd());
-        $this->assertSame(1, DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->where('to_state', StorageState::PROVISIONED)->count(), 'one provision transition');
+        // each provision goes through 'provisioning' and becomes 'provisioned' only when every column is there
+        // (the first one, then the one that added the column the interruption left out)
+        $this->assertSame(2, DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->where('to_state', StorageState::PROVISIONED)->count(), 'two provision transitions');
+        $this->assertSame(2, DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->where('to_state', StorageState::PROVISIONING)->count(), 'each one started as provisioning');
 
         // provisioned: JSON only
         $m = $this->model($table, $ids['normal']);
@@ -479,7 +482,7 @@ class StorageStageBIntegrationTest extends FeatureTestBase
 
         // the lifecycle log
         $log = DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->orderBy('id')->pluck('to_state')->all();
-        $this->assertSame([StorageState::PROVISIONED, StorageState::DUALWRITE, StorageState::BACKFILLING, StorageState::VERIFYING,
+        $this->assertSame([StorageState::PROVISIONING, StorageState::PROVISIONED, StorageState::PROVISIONING, StorageState::PROVISIONED, StorageState::DUALWRITE, StorageState::BACKFILLING, StorageState::VERIFYING,
             StorageState::AWAITING_CONFIRMATION, StorageState::PHYSICAL_READ, StorageState::DUALWRITE], $log);
     }
 

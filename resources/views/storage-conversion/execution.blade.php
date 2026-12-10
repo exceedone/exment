@@ -17,6 +17,8 @@
 <p class="text-muted">{{ exmtrans('storage_conversion.driver') }}: {{ $execution['driver'] }}</p>
 {{-- a queue worker keeps the .env it was started with --}}
 @if(empty($execution['queue_inline']))
+{{-- the conversion jobs have their own queue: a worker must listen to it --}}
+<p class="text-muted sc-worker-queue"><small>{{ exmtrans('storage_conversion.worker_queue_note', ['queues' => $execution['worker_queues'] ?? 'exment-storage,default']) }}</small></p>
 <p class="text-muted"><small>{{ exmtrans('storage_conversion.worker_restart_note') }}</small></p>
 @endif
 @if(!empty($execution['queue_inline']))

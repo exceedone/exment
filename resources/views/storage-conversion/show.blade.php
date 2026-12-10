@@ -28,9 +28,26 @@
         @if($storage)
             <dl class="row mb-0">
                 <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_mode') }}</dt><dd class="col-sm-9">{{ $modeText($storage['mode']) }}</dd>
-                <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_state') }}</dt><dd class="col-sm-9">{{ exmtrans('storage_conversion.state_' . $state) }}</dd>
+                {{-- a state whose queued work is done says so (backfilled, verified); the state itself moves on the next action --}}
+                <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_state') }}</dt><dd class="col-sm-9 sc-state">{{ exmtrans('storage_conversion.state_' . ($status['display_state'] ?? $state)) }}</dd>
                 <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_generation') }}</dt><dd class="col-sm-9">{{ $storage['generation'] }}</dd>
             </dl>
+            {{-- the queued step: waiting for a worker or running (StorageJobProgress), with a hint after a while --}}
+            @if(!empty($status['job']) && empty($status['failure']))
+                @php $job = $status['job']; @endphp
+                <p class="mt-2 mb-0 sc-job sc-job-{{ $job['phase'] }}"><i class="fa fa-spinner"></i>
+                    {{ exmtrans('storage_conversion.job_' . $job['phase'], ['step' => $sc('job_step', $job['step']), 'since' => date('Y-m-d H:i:s', $job['since'])]) }}</p>
+                @if($job['hint'] === 'waiting_worker')
+                    <div class="alert alert-warning mt-2 mb-0 sc-job-hint-waiting">{{ exmtrans('storage_conversion.job_hint_waiting_worker', ['minutes' => $job['minutes'], 'queues' => $execution['worker_queues'] ?? 'exment-storage,default']) }}</div>
+                @elseif($job['hint'] === 'stalled')
+                    <div class="alert alert-warning mt-2 mb-0 sc-job-hint-stalled">
+                        <div>{{ exmtrans('storage_conversion.job_hint_stalled', ['minutes' => $job['minutes']]) }}</div>
+                        <form method="POST" action="{{ $actionBase }}/requeue" class="mt-2 mb-0">{{ csrf_field() }}
+                            <button type="submit" class="btn btn-default btn-sm" {{ $job['step'] === 'cleanup' ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_requeue') }}</button>
+                        </form>
+                    </div>
+                @endif
+            @endif
         @else
             <p class="text-muted mb-0">{{ exmtrans('storage_conversion.not_installed') }}</p>
         @endif
@@ -167,6 +184,18 @@
             <form method="POST" action="{{ $actionBase }}/provision" class="mb-3 sc-action--neutral">{{ csrf_field() }}
                 <button type="submit" class="btn btn-default" {{ $disabled }}><i class="fa fa-database"></i> {{ exmtrans('storage_conversion.action_provision') }}</button>
             </form>
+        @endif
+        {{-- the typed columns are being added: the next step comes when every one is there (ISS00064) --}}
+        @if($state === 'provisioning')
+            <div class="alert alert-info sc-provisioning">{{ exmtrans('storage_conversion.provisioning_help') }}</div>
+            {{-- a provision that stopped (failed, or no progress): its columns can be dropped and the table returned to JSON --}}
+            @if(!empty($status['failure']) || (($status['job']['hint'] ?? null) === 'stalled'))
+            <form method="POST" action="{{ $actionBase }}/deprovision" class="mb-3 sc-action--danger">{{ csrf_field() }}
+                <p class="text-muted">{{ exmtrans('storage_conversion.deprovision_help') }}</p>
+                <input type="text" name="confirm_table_name" class="form-control mb-2" placeholder="{{ $table->table_name }}" autocomplete="off" required>
+                <button type="submit" class="btn btn-danger" {{ $backDisabled }}><i class="fa fa-trash"></i> {{ exmtrans('storage_conversion.action_deprovision') }}</button>
+            </form>
+            @endif
         @endif
         @if($state === 'provisioned')
             <form method="POST" action="{{ $actionBase }}/dualwrite" class="mb-3">{{ csrf_field() }}
