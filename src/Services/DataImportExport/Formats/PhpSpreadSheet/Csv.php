@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Services\DataImportExport\Formats\PhpSpreadSheet;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Exceedone\Exment\Exceptions\InvalidZipEntryException;
 use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Services\DataImportExport\Formats\CsvFileWriter;
 use Exceedone\Exment\Services\DataImportExport\Formats\CsvTrait;
 use Exceedone\Exment\Services\ZipService;
 use File;
@@ -84,10 +85,16 @@ class Csv extends PhpSpreadSheet
     {
         /** @var \PhpOffice\PhpSpreadsheet\Writer\Csv $writer */
         $writer = IOFactory::createWriter($spreadsheet, 'Csv');
-        // append bom if config
-        if (boolval(config('exment.export_append_csv_bom', false))) {
-            $writer->setUseBOM(true);
-        }
+        // the format of the CSV of Exment (CsvFileWriter): set here, not left to the defaults of
+        // the library, so another version of PhpSpreadsheet writes the same bytes.
+        // a BOM only when the setting says so (export_append_csv_bom)
+        $writer->setUseBOM(CsvFileWriter::useBom());
+        $writer->setDelimiter(CsvFileWriter::DELIMITER);
+        $writer->setEnclosure(CsvFileWriter::ENCLOSURE);
+        $writer->setEnclosureRequired(true);
+        $writer->setLineEnding(CsvFileWriter::LINE_ENDING);
+        $writer->setExcelCompatibility(false);
+        $writer->setIncludeSeparatorLine(false);
         return $writer;
     }
 

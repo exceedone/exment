@@ -2,10 +2,10 @@
 
 namespace Exceedone\Exment\Services\DataImportExport\Formats\SpOut;
 
+use Exceedone\Exment\Services\DataImportExport\Formats\CsvFileWriter;
 use Exceedone\Exment\Services\DataImportExport\Formats\CsvTrait;
 use OpenSpout\Reader\CSV\Options as ReaderOptions;
 use OpenSpout\Reader\CSV\Reader;
-use OpenSpout\Writer\CSV\Writer;
 
 class Csv extends SpOut
 {
@@ -77,12 +77,16 @@ class Csv extends SpOut
 
 
     /**
-     * @return Writer
+     * Not the writer of openspout (a BOM, and quotes only where needed): the CSV of Exment as
+     * the PhpSpreadsheet export writes it (no BOM unless export_append_csv_bom, every field
+     * quoted), whichever library exports.
+     *
+     * @return CsvFileWriter
      */
     // @phpstan-ignore-next-line
     protected function createWriter($spreadsheet)
     {
-        return new Writer();
+        return new CsvFileWriter();
     }
 
 
