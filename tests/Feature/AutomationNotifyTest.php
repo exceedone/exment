@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Enums\MailKeyName;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\AutomationFlow;
 use Exceedone\Exment\Model\CustomTable;
@@ -11,6 +12,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Automation\Automations;
 use Exceedone\Exment\Services\Automation\FlowDefinition;
 use Exceedone\Exment\Services\Automation\FlowReferences;
+use Exceedone\Exment\Services\Automation\NotifyAction;
 use Exceedone\Exment\Services\Automation\RunContext;
 use Exceedone\Exment\Services\Automation\RunLimits;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -115,6 +117,38 @@ class AutomationNotifyTest extends FeatureTestBase
         $this->assertSame('success', $done['status'], strval(json_encode($done)));
         $this->assertSame(['sent' => '1'], $done['actions'][0]['gives']);
         $this->assertSame($before + 1, $navbar());
+    }
+
+    public function testTheTemplateOfASaveSaysCreatedOrUpdated(): void
+    {
+        // the words a notify setting fills on a save: ${create_or_update}, ${target_user}
+        $record = $this->record();
+        $prms = NotifyAction::prms(new RunContext($record, 'created'));
+        $this->assertSame(exmtrans('common.created'), $prms['create_or_update']);
+        $this->assertSame('created', $prms['saved_type']);
+        $this->assertSame($record->updated_user, $prms['target_user']);
+        foreach (['updated', 'workflow', 'button'] as $event) {
+            $this->assertSame(exmtrans('common.updated'), NotifyAction::prms(new RunContext($record, $event))['create_or_update'], $event);
+        }
+        $this->assertSame([], NotifyAction::prms(new RunContext(null, 'schedule')));
+
+        // the template "data_saved_notify" sent by a flow: "[site] The data was created"
+        $template = getModelName(SystemTableName::MAIL_TEMPLATE)::query()->where('value->mail_key_name', MailKeyName::DATA_SAVED_NOTIFY)->first();
+        $this->assertNotNull($template);
+        $user1 = getModelName(SystemTableName::USER)::find(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $flow = new AutomationFlow(['enabled' => true, 'created_user_id' => intval(TestDefine::TESTDATA_USER_LOGINID_ADMIN)]);
+        $this->assertSame([], $flow->setFlow($this->flow(['template' => MailKeyName::DATA_SAVED_NOTIFY, 'channels' => ['navbar'], 'to' => ['user:' . $user1->id]])));
+        $flow->save();
+        $subject = function () use ($user1) {
+            return strval(NotifyNavbar::query()->withoutGlobalScopes()->where('target_user_id', $user1->id)->orderByDesc('id')->value('notify_subject'));
+        };
+        foreach (['created' => 'common.created', 'updated' => 'common.updated'] as $event => $word) {
+            RunLimits::reset();
+            $done = Automations::run($flow, new RunContext($record, $event), []);
+            $this->assertSame('success', $done['status'], strval(json_encode($done)));
+            $this->assertStringContainsString(strval(exmtrans($word)), $subject(), $event);
+            $this->assertStringNotContainsString('${', $subject());
+        }
     }
 
     public function testNobodyToSendToIsAFailure(): void

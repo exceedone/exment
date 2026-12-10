@@ -9229,6 +9229,9 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'not_https' => 'El destino no es https.',
             'destination_not_allowed' => 'El destino lleva al interior (dirección privada u otra); no se envió.',
             'body_too_large' => 'El contenido es demasiado grande.',
+            'response_too_large' => 'La respuesta del destino era demasiado grande y se cortó.',
+            'timeout' => 'El destino no respondió a tiempo.',
+            'send_failed' => 'No se pudo enviar al destino (sin conexión, etc.). Consulte el registro del servidor para más detalles.',
         ],
         'left_out' => 'Las columnas cifradas no se envían fuera y quedaron vacías: :columns',
         'builder' => [

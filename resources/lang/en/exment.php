@@ -9258,6 +9258,9 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'not_https' => 'The destination is not https.',
             'destination_not_allowed' => 'The destination leads inside (a private address or the like); not sent.',
             'body_too_large' => 'What is sent is too large.',
+            'response_too_large' => 'The answer of the destination was too large and was cut off.',
+            'timeout' => 'The destination did not answer in time.',
+            'send_failed' => 'Could not send to the destination (no connection, etc.). See the log of the server for the details.',
         ],
         'left_out' => 'Encrypted columns are not sent outside and were left empty: :columns',
         'builder' => [

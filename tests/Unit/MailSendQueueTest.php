@@ -95,6 +95,29 @@ class MailSendQueueTest extends UnitTestBase
         $this->assertSame([60, 300], $job->backoff());
     }
 
+    public function testAnIdleSmtpConnectionIsCheckedBeforeTheNextMail(): void
+    {
+        // a queue worker keeps the connection: one idle for SMTP_PING_SECONDS is checked (NOOP)
+        // and opened again, not used as it is (a server that closed it answered "421 timeout")
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 2525]);
+        app('mail.manager')->forgetMailers();
+        try {
+            MailChannel::checkIdleConnection();
+            $mailer = Mail::mailer();
+            $this->assertInstanceOf(\Illuminate\Mail\Mailer::class, $mailer);
+            $transport = $mailer->getSymfonyTransport();
+            $this->assertInstanceOf(\Symfony\Component\Mailer\Transport\Smtp\SmtpTransport::class, $transport);
+            $threshold = new \ReflectionProperty(\Symfony\Component\Mailer\Transport\Smtp\SmtpTransport::class, 'pingThreshold');
+            $this->assertSame(MailChannel::SMTP_PING_SECONDS, $threshold->getValue($transport));
+        } finally {
+            app('mail.manager')->forgetMailers();
+        }
+        // another transport (log): nothing to do, no error
+        config(['mail.default' => 'log']);
+        MailChannel::checkIdleConnection();
+        app('mail.manager')->forgetMailers();
+    }
+
     public function testTheReasonIsShort(): void
     {
         $reason = MailSendJob::errorReason(new \RuntimeException("Connection could not be established\nwith host smtp.example.com " . str_repeat('x', 500)));

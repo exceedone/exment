@@ -9229,6 +9229,9 @@ ${document_summary}
             'not_https' => '보낼 곳이 https가 아닙니다.',
             'destination_not_allowed' => '보낼 곳이 사내 주소 등이라 보낼 수 없습니다.',
             'body_too_large' => '보낼 내용이 너무 큽니다.',
+            'response_too_large' => '보낸 곳의 응답이 너무 커서 도중에 멈췄습니다.',
+            'timeout' => '보낸 곳이 시간 안에 응답하지 않았습니다.',
+            'send_failed' => '보낸 곳에 보내지 못했습니다(연결되지 않음 등). 자세한 내용은 서버 로그를 확인하세요.',
         ],
         'left_out' => '암호화한 열은 밖으로 보내지 않으므로 비웠습니다: :columns',
         'builder' => [
