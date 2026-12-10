@@ -41,6 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ${{ env.EXMENT_BOILERPLATE_REPOSITORY }}
+          ref: chore/main-lock-composer-guzzle
           path: ./docker-exment/exment-boilerplate
 
       - uses: actions/checkout@v4
