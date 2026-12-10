@@ -337,6 +337,14 @@ trait InitializeFormTrait
 
         $inputs = $request->all(System::get_system_keys($group));
         array_forget($inputs, 'initialized');
+        // the mail server while .env decides it (EXMENT_MAIL_SETTING_ENV_FORCE): the page has no fields, keep what is saved
+        if (boolval(config('exment.mail_setting_env_force', false))) {
+            foreach (['system_mail_host', 'system_mail_port', 'system_mail_encryption', 'system_mail_username', 'system_mail_password', 'system_mail_from', 'system_mail_from_view_name'] as $key) {
+                if (!$request->has($key)) {
+                    array_forget($inputs, $key);
+                }
+            }
+        }
         // the look of the site is on Appearance while the site design is used (ISS03011): the
         // system settings do not have the fields, and must not empty them
         if (!$initialize && \Exceedone\Exment\Services\Site\SiteMenu::enabled()) {
