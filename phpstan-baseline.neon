@@ -241,12 +241,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Controllers/ApiDataController.php
 
 		-
-			message: '#^Cannot call method getIndexColumnName\(\) on Exceedone\\Exment\\Model\\CustomColumn\|void\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: vendor/exceedone/exment/src/Controllers/ApiDataController.php
-
-		-
 			message: '#^Parameter \#1 \$comment of method Exceedone\\Exment\\Controllers\\ApiDataController\:\:getCommentArray\(\) expects Exceedone\\Exment\\Model\\CustomValue, mixed given\.$#'
 			identifier: argument.type
 			count: 1
@@ -953,12 +947,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: vendor/exceedone/exment/src/Database/Query/Grammars/SqlServerGrammar.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Database\\Query\\JoinClause\:\:_getTableExment\(\) should return string but returns Illuminate\\Contracts\\Database\\Query\\Expression\|string\.$#'
-			identifier: return.type
-			count: 1
-			path: vendor/exceedone/exment/src/Database/Query/JoinClause.php
 
 		-
 			message: '#^Unable to resolve the template type TGroupKey in call to method Illuminate\\Support\\Collection\<\(int\|string\),mixed\>\:\:groupBy\(\)$#'
@@ -1966,18 +1954,6 @@ parameters:
 			message: '#^Parameter &\$json by\-ref type of method Exceedone\\Exment\\Model\\CustomTable\:\:importReplaceJson\(\) expects array\<string, mixed\>, array given\.$#'
 			identifier: parameterByRef.type
 			count: 2
-			path: vendor/exceedone/exment/src/Model/CustomTable.php
-
-		-
-			message: '#^Unable to resolve the template type TKey in call to function collect$#'
-			identifier: argument.templateType
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomTable.php
-
-		-
-			message: '#^Unable to resolve the template type TValue in call to function collect$#'
-			identifier: argument.templateType
-			count: 1
 			path: vendor/exceedone/exment/src/Model/CustomTable.php
 
 		-
@@ -3325,24 +3301,6 @@ parameters:
 			path: vendor/exceedone/exment/tests/Browser/EBackupDataTest.php
 
 		-
-			message: '#^Call to method generateSecretKey\(\) on an unknown class PragmaRX\\Google2FA\\Google2FA\.$#'
-			identifier: class.notFound
-			count: 2
-			path: vendor/exceedone/exment/tests/Feature/Auth2factorGoogleRouteTest.php
-
-		-
-			message: '#^Call to method getCurrentOtp\(\) on an unknown class PragmaRX\\Google2FA\\Google2FA\.$#'
-			identifier: class.notFound
-			count: 2
-			path: vendor/exceedone/exment/tests/Feature/Auth2factorGoogleRouteTest.php
-
-		-
-			message: '#^Instantiated class PragmaRX\\Google2FA\\Google2FA not found\.$#'
-			identifier: class.notFound
-			count: 4
-			path: vendor/exceedone/exment/tests/Feature/Auth2factorGoogleRouteTest.php
-
-		-
 			message: '#^Access to an undefined property object\:\:\$contexts\.$#'
 			identifier: property.notFound
 			count: 12
@@ -3437,18 +3395,6 @@ parameters:
 			identifier: missingType.parameter
 			count: 1
 			path: vendor/exceedone/exment/tests/Feature/ListOrderTest.php
-
-		-
-			message: '#^Call to method getCurrentOtp\(\) on an unknown class PragmaRX\\Google2FA\\Google2FA\.$#'
-			identifier: class.notFound
-			count: 1
-			path: vendor/exceedone/exment/tests/Feature/LoginLockoutTest.php
-
-		-
-			message: '#^Instantiated class PragmaRX\\Google2FA\\Google2FA not found\.$#'
-			identifier: class.notFound
-			count: 1
-			path: vendor/exceedone/exment/tests/Feature/LoginLockoutTest.php
 
 		-
 			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with string and string will always evaluate to true\.$#'
@@ -5621,54 +5567,6 @@ parameters:
 			identifier: argument.templateType
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/RelationTableJoinQueryTest.php
-
-		-
-			message: '#^Call to method getAccessKeyId\(\) on an unknown class Aws\\Credentials\\CredentialsInterface\.$#'
-			identifier: class.notFound
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/S3AdapterCredentialsTest.php
-
-		-
-			message: '#^Call to method getCredentials\(\) on an unknown class Aws\\S3\\S3Client\.$#'
-			identifier: class.notFound
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/S3AdapterCredentialsTest.php
-
-		-
-			message: '#^Call to method getSecretKey\(\) on an unknown class Aws\\Credentials\\CredentialsInterface\.$#'
-			identifier: class.notFound
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/S3AdapterCredentialsTest.php
-
-		-
-			message: '#^Instantiated class Aws\\S3\\S3Client not found\.$#'
-			identifier: class.notFound
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/S3AdapterCredentialsTest.php
-
-		-
-			message: '#^PHPDoc tag @var for variable \$credentials contains unknown class Aws\\Credentials\\CredentialsInterface\.$#'
-			identifier: class.notFound
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/S3AdapterCredentialsTest.php
-
-		-
-			message: '#^Call to method method\(\) on an unknown class OneLogin\\Saml2\\Auth\.$#'
-			identifier: class.notFound
-			count: 5
-			path: vendor/exceedone/exment/tests/Unit/SamlResponseOnceTest.php
-
-		-
-			message: '#^Class OneLogin\\Saml2\\Auth not found\.$#'
-			identifier: class.notFound
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/SamlResponseOnceTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\SamlResponseOnceTest\:\:auth\(\) has invalid return type OneLogin\\Saml2\\Auth\.$#'
-			identifier: class.notFound
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/SamlResponseOnceTest.php
 
 		-
 			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\SearchServiceOrderByQueryTest\:\:orderBy\(\) has parameter \$column with no type specified\.$#'

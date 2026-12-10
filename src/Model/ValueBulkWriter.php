@@ -30,7 +30,7 @@ final class ValueBulkWriter
      */
     public static function removeKey($query, string $column_name): bool
     {
-        $db_table_name = $query instanceof \Illuminate\Database\Eloquent\Builder ? $query->getModel()->getTable() : (string)$query->from;
+        $db_table_name = $query instanceof \Illuminate\Database\Eloquent\Builder ? $query->getModel()->getTable() : (is_string($query->from) ? $query->from : (string)$query->getGrammar()->getValue($query->from));
 
         // hybrid storage: participates in the storage write protocol; in dual-write the same rows'
         // typed column and value_original entry follow (StorageBulkWrite)

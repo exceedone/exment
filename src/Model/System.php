@@ -284,7 +284,7 @@ class System extends ModelBase
      */
     public static function clearRequestIndexes(): void
     {
-        static::clearRequestSessionPrefix(strstr(Define::SYSTEM_KEY_SESSION_ALL_RECORDS_INDEX, '%s', true));
+        static::clearRequestSessionPrefix((string)strstr(Define::SYSTEM_KEY_SESSION_ALL_RECORDS, '%s', true));
     }
 
     /**

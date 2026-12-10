@@ -58,7 +58,7 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
     {
         $table = $this->fixture();
         $db = getDBTableName($table);
-        $expected = $this->seed($table);
+        $expected = $this->seedRows($table);
         $before = $this->jsonHashes($db);
 
         $transitions = app(StorageTransitions::class);
@@ -94,9 +94,9 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
                 $expected[$batchIds[0]] = $this->write($table, $batchIds[0], "in-batch-$n", 1000 + $n);
                 $touched[] = $batchIds[0];
                 // 2. a row of this batch goes to the trash (its value is not changed)
-                $table->getValueModel()->find($batchIds[1])->delete();
+                $this->row($table, $batchIds[1])->delete();
                 // 3. a row of this batch is deleted for good: the copy must not bring it back
-                $table->getValueModel()->find($batchIds[2])->forceDelete();
+                $this->row($table, $batchIds[2])->forceDelete();
                 unset($expected[$batchIds[2]]);
                 $removed[] = $batchIds[2];
                 // 4. a row the copy passed already
@@ -120,14 +120,14 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
         };
 
         $status = $racing->run($table, self::BATCH, 1000);
-        $this->assertSame(StorageRunRepository::STATUS_COMPLETED, $status['status'], json_encode($status));
-        $this->assertSame(0, $status['pending'], json_encode($status));
+        $this->assertSame(StorageRunRepository::STATUS_COMPLETED, $status['status'], (string)json_encode($status));
+        $this->assertSame(0, $status['pending'], (string)json_encode($status));
         $this->assertGreaterThanOrEqual(intdiv(self::ROWS, self::BATCH), $racing->batch, 'the other session wrote in every batch');
 
         // the complete check of the product: every row, every typed cell
         $transitions->startVerification($table);
         $verify = app(StorageVerifier::class)->run($table, self::BATCH, 1000);
-        $this->assertSame(StorageRunRepository::RESULT_PASSED, $verify['result'], json_encode($verify));
+        $this->assertSame(StorageRunRepository::RESULT_PASSED, $verify['result'], (string)json_encode($verify));
         $this->assertSame(count($expected), DB::table($db)->count(), 'count: seeded + inserted - deleted for good (trash included)');
         $this->assertSame(count($expected), (int)$verify['counts']['matched'], 'every row was verified, the trash included');
 
@@ -157,7 +157,7 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
         foreach ($json as $id => $hash) {
             $model = $table->getValueModel()->withTrashed()->find($id);
             $this->assertNotNull($model, "row $id");
-            $this->assertSame($hash, static::hash($model->value), "row $id: the value read from the typed columns differs from its JSON");
+            $this->assertSame($hash, self::hash($model->value), "row $id: the value read from the typed columns differs from its JSON");
             if (!in_array($id, $touched, true)) {
                 $this->assertSame($before[$id], $hash, "row $id was not written by anyone: its JSON must be the one from before the copy");
             }
@@ -180,7 +180,7 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
         }
         $table = $this->fixture();
         $db = getDBTableName($table);
-        $this->seed($table);
+        $this->seedRows($table);
 
         $transitions = app(StorageTransitions::class);
         app(PhysicalSchemaManager::class)->provision($table);
@@ -207,13 +207,13 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
         };
 
         $status = $racing->run($table, self::BATCH, 1000);
-        $this->assertSame(StorageRunRepository::STATUS_COMPLETED, $status['status'], json_encode($status));
-        $this->assertSame(0, $status['pending'], json_encode($status));
+        $this->assertSame(StorageRunRepository::STATUS_COMPLETED, $status['status'], (string)json_encode($status));
+        $this->assertSame(0, $status['pending'], (string)json_encode($status));
         $this->assertNotEmpty($raw);
 
         $transitions->startVerification($table);
         $verify = app(StorageVerifier::class)->run($table, self::BATCH, 1000);
-        $this->assertSame(StorageRunRepository::RESULT_PASSED, $verify['result'], json_encode($verify));
+        $this->assertSame(StorageRunRepository::RESULT_PASSED, $verify['result'], (string)json_encode($verify));
 
         $pcol = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn(\Exceedone\Exment\Model\CustomColumn::getEloquent('label', $table));
         foreach ($raw as $id) {
@@ -230,7 +230,7 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
             $this->markTestSkipped('innodb_lock_wait_timeout: MySQL / MariaDB');
         }
         $table = $this->fixture();
-        $expected = $this->seed($table);
+        $expected = $this->seedRows($table);
         $id = array_keys($expected)[0];
 
         $transitions = app(StorageTransitions::class);
@@ -269,7 +269,7 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
         $this->assertSame('unfinished-save', $model->getValue('label'));
         $this->assertSame('7000', (string)$model->getValue('num'));
         $raw = DB::table(getDBTableName($table))->where('id', $id)->value('value');
-        $this->assertSame(static::hash(Projection::decode($raw)), static::hash($model->value));
+        $this->assertSame(self::hash(Projection::decode($raw)), self::hash($model->value));
     }
 
     // ------------------------------------------------------------------ helpers
@@ -286,12 +286,20 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
         }
     }
 
+    /** One row, the trash included. */
+    private function row(CustomTable $table, int $id): \Exceedone\Exment\Model\CustomValue
+    {
+        $m = $table->getValueModel()->withTrashed()->find($id);
+        $this->assertInstanceOf(\Exceedone\Exment\Model\CustomValue::class, $m, "row $id");
+        return $m;
+    }
+
     /**
      * @return array{label: string, num: int}
      */
     private function write(CustomTable $table, int $id, string $label, int $num): array
     {
-        $m = $table->getValueModel()->withTrashed()->find($id);
+        $m = $this->row($table, $id);
         $m->setValue(['label' => $label, 'num' => $num])->save();
         return ['label' => $label, 'num' => $num];
     }
@@ -309,7 +317,7 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
     /**
      * @return array<int, array<string, mixed>> id => the values last written
      */
-    private function seed(CustomTable $table): array
+    private function seedRows(CustomTable $table): array
     {
         $expected = [];
         for ($i = 1; $i <= self::ROWS; $i++) {
@@ -328,7 +336,7 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
     {
         $out = [];
         foreach (DB::table($db)->orderBy('id')->get(['id', 'value']) as $row) {
-            $out[(int)$row->id] = static::hash(Projection::decode($row->value));
+            $out[(int)$row->id] = self::hash(Projection::decode($row->value));
         }
         return $out;
     }

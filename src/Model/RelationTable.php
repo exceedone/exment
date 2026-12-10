@@ -885,6 +885,7 @@ class RelationTable
         $query->{$joinName}(function ($subQuery) use ($child_table_name, $query_key, $selectKey, $sub_key, $custom_item) {
             // SQL Server: json_value (the generic JSON selector) is NULL for a JSON array, so a multiple pivot read
             // from JSON is selected and grouped through the list expression of the grammar (json_query first)
+            /** @var \Illuminate\Database\Query\Grammars\Grammar $grammar */
             $grammar = $subQuery->getGrammar();
             if ($custom_item->isMultipleEnabled() && str_contains($query_key, '->') && method_exists($grammar, 'listColumnExpression')) {
                 $list = $grammar->listColumnExpression("{$this->tableUniqueName}.$query_key");

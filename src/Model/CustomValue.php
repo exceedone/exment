@@ -131,7 +131,7 @@ abstract class CustomValue extends ModelBase
     {
         $hidden = parent::getHidden();
         foreach (array_keys($this->attributes) as $name) {
-            if (is_string($name) && \Exceedone\Exment\Services\Storage\PhysicalNaming::isInternalAttribute($name)) {
+            if (\Exceedone\Exment\Services\Storage\PhysicalNaming::isInternalAttribute((string)$name)) {
                 $hidden[] = $name;
             }
         }

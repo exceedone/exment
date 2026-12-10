@@ -53,6 +53,9 @@ trait IsolatedStorageFixture
         return new DrainAttestation('integration-test', new \DateTimeImmutable(), array_fill_keys(DrainAttestation::REQUIRED, true), 'isolated test database');
     }
 
+    /**
+     * @param array<int, array{0: string, 1: string, 2: array<string, mixed>}> $columns name, column type, options
+     */
     private function newTable(string $name, array $columns): CustomTable
     {
         $table = CustomTable::create([
@@ -61,7 +64,9 @@ trait IsolatedStorageFixture
             'options' => ['search_enabled' => 1],
         ]);
         System::clearRequestSession();
-        \Illuminate\Database\Eloquent\Relations\Relation::morphMap([$name => ltrim(getModelName($table, true), '\\')]);
+        /** @var class-string<\Illuminate\Database\Eloquent\Model> $modelClass */
+        $modelClass = ltrim(getModelName($table, true), '\\');
+        \Illuminate\Database\Eloquent\Relations\Relation::morphMap([$name => $modelClass]);
         foreach ($columns as [$column_name, $type, $options]) {
             CustomColumn::create([
                 'custom_table_id' => $table->id,
@@ -83,10 +88,10 @@ trait IsolatedStorageFixture
         sleep(1);
         $transitions->startBackfill($table, $this->attestation());
         $status = app(StorageBackfill::class)->run($table, 500, 100);
-        $this->assertSame(StorageRunRepository::STATUS_COMPLETED, $status['status'], json_encode($status));
+        $this->assertSame(StorageRunRepository::STATUS_COMPLETED, $status['status'], (string)json_encode($status));
         $transitions->startVerification($table);
         $verify = app(StorageVerifier::class)->run($table, 500, 100);
-        $this->assertSame(StorageRunRepository::RESULT_PASSED, $verify['result'], json_encode($verify));
+        $this->assertSame(StorageRunRepository::RESULT_PASSED, $verify['result'], (string)json_encode($verify));
         $transitions->awaitConfirmation($table);
         sleep(1);
         $run = StorageRunRepository::latest((int)$table->id, StorageRunRepository::KIND_VERIFY, TableStorage::fresh($table)->generation());

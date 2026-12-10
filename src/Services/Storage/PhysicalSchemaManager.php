@@ -938,7 +938,6 @@ class PhysicalSchemaManager
         try {
             foreach ($sqls as $i => $sql) {
                 // the first statement adds the column, the next ones its index (MySQL / MariaDB)
-                /** @phpstan-ignore-next-line hasCustomIndex is Exment's schema builder (BuilderTrait) */
                 $done = $i === 0 ? $this->liveColumn($db_table_name, $name) !== null : \Schema::hasCustomIndex($prefixed, $name, $index);
                 if (!$done) {
                     DdlLockTimeout::run(function () use ($connection, $sql) {
@@ -971,7 +970,6 @@ class PhysicalSchemaManager
         $index = "index_$name";
         $schema = DB::connection()->getSchemaBuilder();
         try {
-            /** @phpstan-ignore-next-line hasCustomIndex is Exment's schema builder (BuilderTrait) */
             if (\Schema::hasCustomIndex(DB::connection()->getTablePrefix() . $db_table_name, $name, $index)) {
                 DdlLockTimeout::run(function () use ($schema, $db_table_name, $index) {
                     $schema->table($db_table_name, function (Blueprint $blueprint) use ($index) {

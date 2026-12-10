@@ -1370,8 +1370,12 @@ class ApiDataController extends AdminControllerTableBase
         /** @var CustomViewColumn $custom_view_column */
         foreach ($custom_view->custom_view_columns as $custom_view_column) {
             if ($custom_view_column->view_column_type == ConditionType::COLUMN) {
+                $start_custom_column = $custom_view_column->custom_column;
+                if (!($start_custom_column instanceof \Exceedone\Exment\Model\CustomColumn)) {
+                    continue; // the column was deleted
+                }
                 // query column and the row attribute read back (setCalendarDate)
-                $target_start_column = ColumnQueryKey::index($custom_view_column->custom_column)->expression();
+                $target_start_column = ColumnQueryKey::index($start_custom_column)->expression();
             } else {
                 $target_start_column = SystemColumn::getOption(['id' => $custom_view_column->view_column_target_id])['name'];
             }
