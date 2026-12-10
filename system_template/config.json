@@ -1431,10 +1431,10 @@
             "order": "91",
             "menu_type": "parent_node",
             "menu_name": "admin_data",
-            "title": "Settings: Data & Screens",
+            "title": "Admin: Data",
             "parent_name": null,
             "menu_target_name": null,
-            "icon": "fa-th-large",
+            "icon": "fa-table",
             "uri": null
         },
         {
@@ -1456,18 +1456,18 @@
         {
             "order": "3",
             "menu_type": "system",
-            "menu_name": "menu",
-            "title": "Menu",
+            "menu_name": "template",
+            "title": "Template",
             "parent_name": "admin_data",
-            "menu_target_name": "menu"
+            "menu_target_name": "template"
         },
         {
             "order": "4",
             "menu_type": "system",
-            "menu_name": "workflow",
-            "title": "Workflow",
+            "menu_name": "cell_style_preset",
+            "title": "Cell Style Preset",
             "parent_name": "admin_data",
-            "menu_target_name": "workflow"
+            "menu_target_name": "cell_style_preset"
         },
         {
             "order": "5",
@@ -1478,34 +1478,34 @@
             "menu_target_name": "mail_template"
         },
         {
+            "order": "6",
+            "menu_type": "system",
+            "menu_name": "document_layout",
+            "title": "Document layouts",
+            "parent_name": "admin_data",
+            "menu_target_name": "document_layout"
+        },
+        {
             "order": "7",
             "menu_type": "system",
-            "menu_name": "cell_style_preset",
-            "title": "Cell Style Preset",
+            "menu_name": "document_issuer",
+            "title": "Document issuer",
             "parent_name": "admin_data",
-            "menu_target_name": "cell_style_preset"
+            "menu_target_name": "document_issuer"
         },
         {
             "order": "8",
             "menu_type": "system",
-            "menu_name": "template",
-            "title": "Template",
+            "menu_name": "meili_setting",
+            "title": "Full-text Search Settings",
             "parent_name": "admin_data",
-            "menu_target_name": "template"
-        },
-        {
-            "order": "9",
-            "menu_type": "system",
-            "menu_name": "trash",
-            "title": "Trash",
-            "parent_name": "admin_data",
-            "menu_target_name": "trash"
+            "menu_target_name": "meili_setting"
         },
         {
             "order": "92",
             "menu_type": "parent_node",
             "menu_name": "admin_user",
-            "title": "Settings: Users & Permissions",
+            "title": "Admin: Users & Permissions",
             "parent_name": null,
             "menu_target_name": null,
             "icon": "fa-users",
@@ -1538,24 +1538,134 @@
         {
             "order": "4",
             "menu_type": "system",
+            "menu_name": "guests",
+            "title": "Guests",
+            "parent_name": "admin_user",
+            "menu_target_name": "guests"
+        },
+        {
+            "order": "5",
+            "menu_type": "system",
+            "menu_name": "account_inactivity",
+            "title": "Accounts not used",
+            "parent_name": "admin_user",
+            "menu_target_name": "account_inactivity"
+        },
+        {
+            "order": "6",
+            "menu_type": "system",
+            "menu_name": "access_reviews",
+            "title": "Review of permissions",
+            "parent_name": "admin_user",
+            "menu_target_name": "access_reviews"
+        },
+        {
+            "order": "7",
+            "menu_type": "system",
             "menu_name": "api_setting",
             "title": "API Setting",
             "parent_name": "admin_user",
             "menu_target_name": "api_setting"
         },
         {
-            "order": "5",
+            "order": "8",
             "menu_type": "system",
-            "menu_name": "operation_log",
-            "title": "Operation Log",
+            "menu_name": "country_filter",
+            "title": "Access by country",
             "parent_name": "admin_user",
-            "menu_target_name": "operation_log"
+            "menu_target_name": "country_filter"
         },
         {
             "order": "93",
             "menu_type": "parent_node",
+            "menu_name": "admin_automation",
+            "title": "Admin: Automation",
+            "parent_name": null,
+            "menu_target_name": null,
+            "icon": "fa-random",
+            "uri": null
+        },
+        {
+            "order": "1",
+            "menu_type": "system",
+            "menu_name": "workflow",
+            "title": "Workflow",
+            "parent_name": "admin_automation",
+            "menu_target_name": "workflow"
+        },
+        {
+            "order": "2",
+            "menu_type": "system",
+            "menu_name": "automations",
+            "title": "Automations",
+            "parent_name": "admin_automation",
+            "menu_target_name": "automations"
+        },
+        {
+            "order": "3",
+            "menu_type": "system",
+            "menu_name": "scheduled_jobs",
+            "title": "Scheduled Jobs",
+            "parent_name": "admin_automation",
+            "menu_target_name": "scheduled_jobs"
+        },
+        {
+            "order": "4",
+            "menu_type": "system",
+            "menu_name": "sync",
+            "title": "Data Sync",
+            "parent_name": "admin_automation",
+            "menu_target_name": "sync"
+        },
+        {
+            "order": "94",
+            "menu_type": "parent_node",
+            "menu_name": "admin_appearance",
+            "title": "Admin: Appearance",
+            "parent_name": null,
+            "menu_target_name": null,
+            "icon": "fa-paint-brush",
+            "uri": null
+        },
+        {
+            "order": "1",
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "Appearance",
+            "parent_name": "admin_appearance",
+            "menu_target_name": "appearance"
+        },
+        {
+            "order": "2",
+            "menu_type": "system",
+            "menu_name": "menu",
+            "title": "Menu",
+            "parent_name": "admin_appearance",
+            "menu_target_name": "menu"
+        },
+        {
+            "order": "95",
+            "menu_type": "parent_node",
+            "menu_name": "admin_plugins",
+            "title": "Admin: Plugins",
+            "parent_name": null,
+            "menu_target_name": null,
+            "icon": "fa-plug",
+            "uri": null
+        },
+        {
+            "order": "1",
+            "menu_type": "system",
+            "menu_name": "plugin",
+            "title": "Plugin",
+            "parent_name": "admin_plugins",
+            "menu_target_name": "plugin"
+        },
+        {
+            "order": "96",
+            "menu_type": "parent_node",
             "menu_name": "admin",
-            "title": "Settings: System",
+            "title": "Admin: Settings",
             "parent_name": null,
             "menu_target_name": null,
             "icon": "fa-cogs",
@@ -1572,53 +1682,21 @@
         {
             "order": "2",
             "menu_type": "system",
-            "menu_name": "safety_check_setting",
-            "title": "Safety Check Settings",
-            "parent_name": "admin",
-            "menu_target_name": "safety_check_setting"
-        },
-        {
-            "order": "3",
-            "menu_type": "system",
-            "menu_name": "meili_setting",
-            "title": "Full-text Search Settings",
-            "parent_name": "admin",
-            "menu_target_name": "meili_setting"
-        },
-        {
-            "order": "4",
-            "menu_type": "system",
             "menu_name": "feature",
             "title": "Feature Management",
             "parent_name": "admin",
             "menu_target_name": "feature"
         },
         {
-            "order": "5",
+            "order": "3",
             "menu_type": "system",
-            "menu_name": "plugin",
-            "title": "Plugin",
+            "menu_name": "safety_check_setting",
+            "title": "Safety Check Settings",
             "parent_name": "admin",
-            "menu_target_name": "plugin"
+            "menu_target_name": "safety_check_setting"
         },
         {
-            "order": "6",
-            "menu_type": "system",
-            "menu_name": "backup",
-            "title": "Backup",
-            "parent_name": "admin",
-            "menu_target_name": "backup"
-        },
-        {
-            "order": "6",
-            "menu_type": "system",
-            "menu_name": "version_thinning",
-            "title": "Thinning of versions",
-            "parent_name": "admin",
-            "menu_target_name": "version_thinning"
-        },
-        {
-            "order": "7",
+            "order": "4",
             "menu_type": "system",
             "menu_name": "tuning",
             "title": "Tuning",
@@ -1626,95 +1704,7 @@
             "menu_target_name": "tuning"
         },
         {
-            "order": "8",
-            "menu_type": "system",
-            "menu_name": "security_check",
-            "title": "Security Check",
-            "parent_name": "admin",
-            "menu_target_name": "security_check"
-        },
-        {
-            "order": "9",
-            "menu_type": "system",
-            "menu_name": "scheduled_jobs",
-            "title": "Scheduled Jobs",
-            "parent_name": "admin",
-            "menu_target_name": "scheduled_jobs"
-        },
-        {
-            "order": "10",
-            "menu_type": "system",
-            "menu_name": "sync",
-            "title": "Data Sync",
-            "parent_name": "admin",
-            "menu_target_name": "sync"
-        },
-        {
-            "order": "10",
-            "menu_type": "system",
-            "menu_name": "guests",
-            "title": "Guests",
-            "parent_name": "admin",
-            "menu_target_name": "guests"
-        },
-        {
-            "order": "10",
-            "menu_type": "system",
-            "menu_name": "account_inactivity",
-            "title": "Accounts not used",
-            "parent_name": "admin",
-            "menu_target_name": "account_inactivity"
-        },
-        {
-            "order": "10",
-            "menu_type": "system",
-            "menu_name": "access_reviews",
-            "title": "Review of permissions",
-            "parent_name": "admin",
-            "menu_target_name": "access_reviews"
-        },
-        {
-            "order": "11",
-            "menu_type": "system",
-            "menu_name": "log_management",
-            "title": "Log Management",
-            "parent_name": "admin",
-            "menu_target_name": "log_management"
-        },
-        {
-            "order": "11",
-            "menu_type": "system",
-            "menu_name": "storage_usage",
-            "title": "Storage usage",
-            "parent_name": "admin",
-            "menu_target_name": "storage_usage"
-        },
-        {
-            "order": "12",
-            "menu_type": "system",
-            "menu_name": "mail_queue",
-            "title": "Failed Mails and Queue",
-            "parent_name": "admin",
-            "menu_target_name": "mail_queue"
-        },
-        {
-            "order": "13",
-            "menu_type": "system",
-            "menu_name": "automations",
-            "title": "Automations",
-            "parent_name": "admin",
-            "menu_target_name": "automations"
-        },
-        {
-            "order": "14",
-            "menu_type": "system",
-            "menu_name": "insights",
-            "title": "Insights",
-            "parent_name": "admin",
-            "menu_target_name": "insights"
-        },
-        {
-            "order": "15",
+            "order": "5",
             "menu_type": "system",
             "menu_name": "maintenance",
             "title": "Maintenance Mode",
@@ -1722,12 +1712,112 @@
             "menu_target_name": "maintenance"
         },
         {
-            "order": "16",
+            "order": "97",
+            "menu_type": "parent_node",
+            "menu_name": "admin_logs",
+            "title": "Admin: Logs & Audit",
+            "parent_name": null,
+            "menu_target_name": null,
+            "icon": "fa-history",
+            "uri": null
+        },
+        {
+            "order": "1",
             "menu_type": "system",
-            "menu_name": "appearance",
-            "title": "Appearance",
-            "parent_name": "admin",
-            "menu_target_name": "appearance"
+            "menu_name": "log_management",
+            "title": "Log Management",
+            "parent_name": "admin_logs",
+            "menu_target_name": "log_management"
+        },
+        {
+            "order": "2",
+            "menu_type": "system",
+            "menu_name": "operation_log",
+            "title": "Operation Log",
+            "parent_name": "admin_logs",
+            "menu_target_name": "operation_log"
+        },
+        {
+            "order": "3",
+            "menu_type": "system",
+            "menu_name": "log_alerts",
+            "title": "Alerts of the logs",
+            "parent_name": "admin_logs",
+            "menu_target_name": "log_alerts"
+        },
+        {
+            "order": "4",
+            "menu_type": "system",
+            "menu_name": "log_integrity",
+            "title": "Tamper detection of the logs",
+            "parent_name": "admin_logs",
+            "menu_target_name": "log_integrity"
+        },
+        {
+            "order": "5",
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "Insights",
+            "parent_name": "admin_logs",
+            "menu_target_name": "insights"
+        },
+        {
+            "order": "6",
+            "menu_type": "system",
+            "menu_name": "security_check",
+            "title": "Security Check",
+            "parent_name": "admin_logs",
+            "menu_target_name": "security_check"
+        },
+        {
+            "order": "98",
+            "menu_type": "parent_node",
+            "menu_name": "admin_tools",
+            "title": "Admin: Tools",
+            "parent_name": null,
+            "menu_target_name": null,
+            "icon": "fa-wrench",
+            "uri": null
+        },
+        {
+            "order": "1",
+            "menu_type": "system",
+            "menu_name": "backup",
+            "title": "Backup",
+            "parent_name": "admin_tools",
+            "menu_target_name": "backup"
+        },
+        {
+            "order": "2",
+            "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "Thinning of versions",
+            "parent_name": "admin_tools",
+            "menu_target_name": "version_thinning"
+        },
+        {
+            "order": "3",
+            "menu_type": "system",
+            "menu_name": "storage_usage",
+            "title": "Storage usage",
+            "parent_name": "admin_tools",
+            "menu_target_name": "storage_usage"
+        },
+        {
+            "order": "4",
+            "menu_type": "system",
+            "menu_name": "mail_queue",
+            "title": "Failed Mails and Queue",
+            "parent_name": "admin_tools",
+            "menu_target_name": "mail_queue"
+        },
+        {
+            "order": "5",
+            "menu_type": "system",
+            "menu_name": "trash",
+            "title": "Trash",
+            "parent_name": "admin_tools",
+            "menu_target_name": "trash"
         }
     ],
     "thumbnail": "thumbnail.png"

@@ -483,7 +483,7 @@
         {
             "menu_type": "parent_node",
             "menu_name": "admin_data",
-            "title": "設定：データと画面"
+            "title": "管理：データ"
         },
         {
             "menu_type": "system",
@@ -497,13 +497,13 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "menu",
-            "title": "メニュー"
+            "menu_name": "template",
+            "title": "テンプレート"
         },
         {
             "menu_type": "system",
-            "menu_name": "workflow",
-            "title": "ワークフロー"
+            "menu_name": "cell_style_preset",
+            "title": "表示プリセット"
         },
         {
             "menu_type": "table",
@@ -512,23 +512,23 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "cell_style_preset",
-            "title": "表示プリセット"
+            "menu_name": "document_layout",
+            "title": "帳票のレイアウト"
         },
         {
             "menu_type": "system",
-            "menu_name": "template",
-            "title": "テンプレート"
+            "menu_name": "document_issuer",
+            "title": "発行元の設定"
         },
         {
             "menu_type": "system",
-            "menu_name": "trash",
-            "title": "ゴミ箱"
+            "menu_name": "meili_setting",
+            "title": "全文検索設定"
         },
         {
             "menu_type": "parent_node",
             "menu_name": "admin_user",
-            "title": "設定：ユーザーと権限"
+            "title": "管理：ユーザーと権限"
         },
         {
             "menu_type": "system",
@@ -547,76 +547,6 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "api_setting",
-            "title": "APIアプリ設定"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "operation_log",
-            "title": "操作ログ"
-        },
-        {
-            "menu_type": "parent_node",
-            "menu_name": "admin",
-            "title": "設定：システム"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "system",
-            "title": "システム設定"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "safety_check_setting",
-            "title": "安否確認設定"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "meili_setting",
-            "title": "全文検索設定"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "feature",
-            "title": "機能の管理"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "plugin",
-            "title": "プラグイン"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "backup",
-            "title": "バックアップ"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "version_thinning",
-            "title": "バージョンの間引き"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "tuning",
-            "title": "チューニング"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "security_check",
-            "title": "セキュリティチェック"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "scheduled_jobs",
-            "title": "スケジュール処理"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "sync",
-            "title": "データ同期"
-        },
-        {
-            "menu_type": "system",
             "menu_name": "guests",
             "title": "ゲスト"
         },
@@ -632,8 +562,143 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "api_setting",
+            "title": "APIアプリ設定"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "country_filter",
+            "title": "国別のアクセス制限"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_automation",
+            "title": "管理：自動化"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "workflow",
+            "title": "ワークフロー"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "automations",
+            "title": "業務の自動化"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "scheduled_jobs",
+            "title": "スケジュール処理"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "sync",
+            "title": "データ同期"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_appearance",
+            "title": "管理：外観"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "外観"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "menu",
+            "title": "メニュー"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_plugins",
+            "title": "管理：プラグイン"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "plugin",
+            "title": "プラグイン"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin",
+            "title": "管理：設定"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "system",
+            "title": "システム設定"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "feature",
+            "title": "機能の管理"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "safety_check_setting",
+            "title": "安否確認設定"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "tuning",
+            "title": "チューニング"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "maintenance",
+            "title": "メンテナンスモード"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_logs",
+            "title": "管理：ログと監査"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "ログの管理"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "operation_log",
+            "title": "操作ログ"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "log_alerts",
+            "title": "ログの警告"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "log_integrity",
+            "title": "ログの改ざんの検知"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "インサイト"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "security_check",
+            "title": "セキュリティチェック"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_tools",
+            "title": "管理：ツール"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "backup",
+            "title": "バックアップ"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "バージョンの間引き"
         },
         {
             "menu_type": "system",
@@ -647,23 +712,8 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "automations",
-            "title": "業務の自動化"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "insights",
-            "title": "インサイト"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "maintenance",
-            "title": "メンテナンスモード"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "appearance",
-            "title": "外観"
+            "menu_name": "trash",
+            "title": "ゴミ箱"
         }
     ]
 }

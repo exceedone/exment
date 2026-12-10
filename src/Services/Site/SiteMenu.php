@@ -14,7 +14,7 @@ use Exceedone\Exment\Services\Features;
 class SiteMenu
 {
     /** The folders of the menu Exment makes (system_template): never a place a person gave. */
-    public const EXMENT_FOLDERS = ['groupware', 'master', 'admin_data', 'admin_user', 'admin'];
+    public const EXMENT_FOLDERS = ['groupware', 'master', 'admin_data', 'admin_user', 'admin', 'admin_automation', 'admin_appearance', 'admin_plugins', 'admin_logs', 'admin_tools'];
 
     /** Whether the menu is split (the feature is on). */
     public static function enabled(): bool

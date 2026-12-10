@@ -260,6 +260,19 @@ trait InitializeFormTrait
 
             $form->text('system_mail_from_view_name', exmtrans("system.system_mail_from_view_name"))
                 ->help(exmtrans("system.help.system_mail_from_view_name"));
+        } else {
+            // EXMENT_MAIL_SETTING_ENV_FORCE=true: the server (.env) decides how the mails are sent; say so, with what it uses
+            $form->descriptionHtml(esc_html(exmtrans('system.system_mail_env_force')));
+            $smtp = function (string $key) {
+                $value = config('mail.mailers.smtp.' . $key);
+                return is_nullorempty($value) ? config('mail.' . $key) : $value;
+            };
+            $form->display('system_mail_host_env', exmtrans("system.system_mail_host"))
+                ->default(strval($smtp('host')));
+            $form->display('system_mail_port_env', exmtrans("system.system_mail_port"))
+                ->default(strval($smtp('port')));
+            $form->display('system_mail_from_env', exmtrans("system.system_mail_from"))
+                ->default(strval(config('mail.from.address')));
         }
         $form->select('system_mail_body_type', exmtrans("system.system_mail_body_type"))
             ->help(exmtrans("system.help.system_mail_body_type"))
@@ -368,6 +381,18 @@ trait InitializeFormTrait
         if (!$initialize && \Exceedone\Exment\Services\Site\SiteMenu::enabled()) {
             foreach (\Exceedone\Exment\Controllers\AppearanceController::DESIGN_KEYS as $key) {
                 array_forget($inputs, $key);
+            }
+        }
+        // the language of the browser: not saved while .env sets it (the page only shows it)
+        if (!is_null(\Exceedone\Exment\Services\UserLocale::browserLanguageFromEnv())) {
+            array_forget($inputs, 'locale_from_browser');
+        }
+        // the mail server while .env decides it (EXMENT_MAIL_SETTING_ENV_FORCE): the page has no fields, keep what is saved
+        if (boolval(config('exment.mail_setting_env_force', false))) {
+            foreach (['system_mail_host', 'system_mail_port', 'system_mail_encryption', 'system_mail_username', 'system_mail_password', 'system_mail_from', 'system_mail_from_view_name'] as $key) {
+                if (!$request->has($key)) {
+                    array_forget($inputs, $key);
+                }
             }
         }
         // the API rate limit: only from the page that shows it (not the installer, not when .env

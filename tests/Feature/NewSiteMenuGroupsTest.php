@@ -8,10 +8,11 @@ use Exceedone\Exment\Tests\TestTrait;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The first menu of a new site (system_template, ISS02819): the settings in
- * three groups, the master data under "Master", the file server under
- * "Groupware". "admin" keeps its name, so what is added under it later (the
- * 7.2 migrations, the feature management, the safety check) still finds it.
+ * The first menu of a new site (system_template, ISS02819; since 7.4.0 ISS03082):
+ * the settings in the eight groups of the admin screens, the master data under
+ * "Master", the file server under "Groupware". "admin" (Admin: Settings) keeps
+ * its name, so what is added under it later (the migrations, the feature
+ * management, the safety check) still finds it.
  */
 class NewSiteMenuGroupsTest extends FeatureTestBase
 {
@@ -36,14 +37,20 @@ class NewSiteMenuGroupsTest extends FeatureTestBase
         })->all();
     }
 
-    public function testTheSettingsAreInThreeGroups(): void
+    public function testTheSettingsAreInTheGroupsOfTheAdminScreens(): void
     {
         // no "notify": its page only says that the notifications moved (GitHub #2289)
-        $this->assertSame(['custom_table', 'studio', 'menu', 'workflow', 'mail_template', 'cell_style_preset', 'template', 'trash'], $this->children('admin_data'));
-        $this->assertSame(['loginuser', 'role_group', 'login_setting', 'api_setting', 'operation_log'], $this->children('admin_user'));
+        $this->assertSame(['custom_table', 'studio', 'template', 'cell_style_preset', 'mail_template', 'document_layout', 'document_issuer', 'meili_setting'], $this->children('admin_data'));
+        $this->assertSame(['loginuser', 'role_group', 'login_setting', 'guests', 'account_inactivity', 'access_reviews', 'api_setting', 'country_filter'], $this->children('admin_user'));
+        $this->assertSame(['workflow', 'automations', 'scheduled_jobs', 'sync'], $this->children('admin_automation'));
+        $this->assertSame(['appearance', 'menu'], $this->children('admin_appearance'));
+        $this->assertSame(['plugin'], $this->children('admin_plugins'));
         // the safety check is added under "admin" by its installer, and the table of the system logs
         // (a site that has it, 7.0) by the migration 2026_11_18 (a test before may have made that table)
-        $this->assertSame(['system', 'safety_check_setting', 'meili_setting', 'feature', 'plugin', 'backup', 'version_thinning', 'tuning', 'security_check', 'scheduled_jobs', 'sync', 'guests', 'account_inactivity', 'access_reviews', 'log_management', 'storage_usage', 'mail_queue', 'automations', 'insights', 'maintenance', 'appearance'], array_values(array_diff($this->children('admin'), ['safety_check', 'system_logs'])));
+        $this->assertSame(['system', 'feature', 'safety_check_setting', 'tuning', 'maintenance'], array_values(array_diff($this->children('admin'), ['safety_check', 'system_logs'])));
+        // the operation log with the log management
+        $this->assertSame(['log_management', 'operation_log', 'log_alerts', 'log_integrity', 'insights', 'security_check'], $this->children('admin_logs'));
+        $this->assertSame(['backup', 'version_thinning', 'storage_usage', 'mail_queue', 'trash'], $this->children('admin_tools'));
     }
 
     // GitHub #2289: a site made with the menu of 7.2.1 to 7.2.x loses the item, and only that one
@@ -63,7 +70,7 @@ class NewSiteMenuGroupsTest extends FeatureTestBase
         $this->assertFalse(DB::table('admin_menu')->where('id', $old)->exists());
         $this->assertTrue(DB::table('admin_menu')->where('id', $elsewhere)->exists());
         $this->assertTrue(DB::table('admin_menu')->where('id', $withChild)->exists());
-        $this->assertSame(['custom_table', 'studio', 'menu', 'workflow', 'mail_template', 'cell_style_preset', 'template', 'trash'], array_values(array_diff($this->children('admin_data'), ['notify'])));
+        $this->assertSame(['custom_table', 'studio', 'template', 'cell_style_preset', 'mail_template', 'document_layout', 'document_issuer', 'meili_setting'], array_values(array_diff($this->children('admin_data'), ['notify'])));
     }
 
     public function testTheGroupsAreInOrder(): void
@@ -71,8 +78,8 @@ class NewSiteMenuGroupsTest extends FeatureTestBase
         $roots = DB::table('admin_menu')->where('parent_id', 0)->orderBy('order')->orderBy('id')->pluck('menu_name')->map(function ($name) {
             return strval($name);
         })->all();
-        $known = array_values(array_intersect($roots, ['home', 'groupware', 'master', 'admin_data', 'admin_user', 'admin']));
-        $this->assertSame(['home', 'groupware', 'master', 'admin_data', 'admin_user', 'admin'], $known);
+        $groups = ['home', 'groupware', 'master', 'admin_data', 'admin_user', 'admin_automation', 'admin_appearance', 'admin_plugins', 'admin', 'admin_logs', 'admin_tools'];
+        $this->assertSame($groups, array_values(array_intersect($roots, $groups)));
         $this->assertSame(['file_server'], $this->children('groupware'));
         $this->assertSame(['base_info', 'organization', 'user', 'information'], $this->children('master'));
     }
@@ -102,6 +109,9 @@ class NewSiteMenuGroupsTest extends FeatureTestBase
         $this->assertFalse($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'groupware']));
         $this->assertFalse($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'groupware', 'children' => []]));
         $this->assertTrue($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'groupware', 'children' => [['menu_type' => 'custom', 'uri' => 'https://example.com/']]]));
+        // a group of the admin screens of 7.4.0 with nothing in it to show
+        $this->assertFalse($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'admin_logs', 'children' => []]));
+        $this->assertFalse($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'admin_tools']));
         // a parent an administrator made, empty: shown as before (MenuNullUriTest)
         $this->assertTrue($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'my_folder', 'uri' => null]));
     }
