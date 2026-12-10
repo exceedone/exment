@@ -21,6 +21,9 @@ trait OldAdminMenuTrait
         if (!isset($admin)) {
             return;
         }
+        // the name a site before 7.4.0 has (a new site of 7.4.0 calls it "Admin: Settings")
+        $site = \Exceedone\Exment\Model\Menu::siteLocale();
+        DB::table($table)->where('id', $admin->id)->update(['title' => trans('exment::exment.menu.system_definitions.admin_system', [], $site)]);
         foreach (['admin_data', 'admin_user', 'admin_automation', 'admin_appearance', 'admin_plugins', 'admin_logs', 'admin_tools'] as $group) {
             $parent = DB::table($table)->where('menu_type', 'parent_node')->where('menu_name', $group)->first();
             if (!isset($parent)) {
