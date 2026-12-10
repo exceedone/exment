@@ -97,7 +97,9 @@ trait ThrottlesLogins
      */
     protected function throttleKey(Request $request)
     {
-        return Str::lower($request->input($this->username())).'|'.$request->ip();
+        $username = strval($request->input($this->username()));
+        // + the number of the name once its counts were cleared (LoginLockout)
+        return Str::lower($username).'|'.$request->ip().\Exceedone\Exment\Auth\LoginLockout::suffix($username);
     }
 
     /**

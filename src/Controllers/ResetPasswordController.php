@@ -152,6 +152,9 @@ class ResetPasswordController extends Controller
 
         $user->saveOrFail();
 
+        // a new password: the failed logins before it are not counted any more
+        \Exceedone\Exment\Auth\LoginLockout::clearUser($user);
+
         event(new PasswordReset($user));
     }
 
