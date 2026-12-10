@@ -52,10 +52,18 @@ class Prepare74
         'symfony/css-selector' => '^7.0|^8.0',
         'symfony/dom-crawler' => '^7.0|^8.0',
         'phpunit/phpunit' => '^12.5',
+        'onelogin/php-saml' => '^4.3',
     ];
 
     /** the packages taken out (7.4 does not use them; they do not install with Laravel 13) */
-    public const REMOVED = ['dms/phpunit-arraysubset-asserts'];
+    public const REMOVED = ['dms/phpunit-arraysubset-asserts', 'aacotroneo/laravel-saml2'];
+
+    /**
+     * SAML: 7.4 uses onelogin/php-saml 4 directly (exment-boilerplate 7.4), not through
+     * aacotroneo/laravel-saml2 (which keeps php-saml 3). A site with it gets this one instead.
+     */
+    public const SAML_OLD = 'aacotroneo/laravel-saml2';
+    public const SAML = 'onelogin/php-saml';
 
     /**
      * The packages of exment-boilerplate 7.3: any other one in "require" was added by the site,
@@ -70,7 +78,7 @@ class Prepare74
         'league/flysystem-aws-s3-v3', 'league/flysystem-azure-blob-storage', 'league/flysystem-ftp',
         'league/flysystem-sftp-v3', 'meilisearch/meilisearch-php', 'mews/purifier', 'myclabs/php-enum',
         'phpoffice/phpspreadsheet', 'phpseclib/phpseclib', 'pragmarx/google2fa', 'spatie/flysystem-dropbox',
-        'symfony/css-selector', 'symfony/dom-crawler', 'webpatser/laravel-uuid',
+        'symfony/css-selector', 'symfony/dom-crawler', 'webpatser/laravel-uuid', 'onelogin/php-saml',
     ];
 
     /**
@@ -141,6 +149,13 @@ class Prepare74
                 }
             }
         }
+        // SAML: aacotroneo/laravel-saml2 is taken out (above), onelogin/php-saml ^4.3 added
+        $hasSamlOld = isset($json['require'][static::SAML_OLD]) || isset($json['require-dev'][static::SAML_OLD]);
+        $hasSaml = isset($json['require'][static::SAML]) || isset($json['require-dev'][static::SAML]);
+        if ($hasSamlOld && !$hasSaml) {
+            $changes[] = ['section' => 'require', 'package' => static::SAML, 'from' => '', 'to' => static::PACKAGES[static::SAML]];
+        }
+
         // a composer.json without exceedone/exment (it comes through another package): set it
         $hasExment = isset($json['require']['exceedone/exment']) || isset($json['require-dev']['exceedone/exment']);
         if (!$hasExment) {
