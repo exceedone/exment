@@ -89,12 +89,13 @@ class WebhookSender
                 ->withBody($json, 'application/json')
                 ->post($url);
         } catch (\Throwable $ex) {
-            $error = static::errorCode($ex, $limit->cutOff);
+            $error = static::errorCode($ex, static::wasCutOff($limit));
             // the details for the administrator of the server, not on the screen
             \Log::warning('[Exment] automation webhook "' . $target . '": ' . $error . ': ' . static::short($ex->getMessage()));
             return ['ok' => false, 'status' => 0, 'error' => $error];
         }
-        if ($limit->cutOff) {
+        // set by the limits of options() while the answer came
+        if (static::wasCutOff($limit)) {
             return ['ok' => false, 'status' => $response->status(), 'error' => 'response_too_large'];
         }
         if ($response->successful()) {
@@ -187,6 +188,11 @@ class WebhookSender
             return null;
         }
         return array_values($ips);
+    }
+
+    protected static function wasCutOff(\stdClass $limit): bool
+    {
+        return boolval($limit->cutOff ?? false);
     }
 
     protected static function short(string $message): string
