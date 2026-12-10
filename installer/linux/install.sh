@@ -46,6 +46,9 @@ PPA_LIST='/etc/apt/sources.list.d/exment-ondrej-php.list'
 PPA_KEY_FILE=${EXMENT_INSTALL_PPA_KEY_FILE:-}
 # the PHP Exment needs: at least this (and the php_min of the release), below PHP_MAX
 PHP_MIN_DEFAULT='8.3'
+# the database Exment 7.4 needs (Define::DATABASE_VERSION "min"): exment:install stops below it
+MARIADB_MIN='10.11'
+MYSQL_MIN='8.0'
 PHP_MAX='8.5'
 CRON_FILE='/etc/cron.d/exment'
 # how long to wait for apt / dpkg used by another program (the first boot of a cloud server)
@@ -652,6 +655,47 @@ existing_db_server() {
     fi
 }
 
+# the version in the output of "mariadbd --version" / "mysqld --version" / "mysql --version"
+# ("mariadbd  Ver 10.6.16-MariaDB-0ubuntu0.22.04.1 for ...", "mysqld  Ver 8.0.36-0ubuntu0.22.04.1
+# for ..."; the client: "mysql  Ver 15.1 Distrib 10.5.22-MariaDB, ..."): "" when none is found
+db_version_from() {
+    local text=$1
+    if [[ "$text" =~ Distrib[[:space:]]+([0-9]+\.[0-9]+(\.[0-9]+)?) ]]; then
+        printf '%s' "${BASH_REMATCH[1]}"
+    elif [[ "$text" =~ Ver[[:space:]]+([0-9]+\.[0-9]+(\.[0-9]+)?) ]]; then
+        printf '%s' "${BASH_REMATCH[1]}"
+    fi
+}
+
+# the version of the database server there before this run: "" when it cannot be read
+existing_db_version() {
+    local bin out
+    for bin in mariadbd /usr/sbin/mariadbd mysqld /usr/sbin/mysqld /usr/libexec/mysqld; do
+        if have "$bin" || [ -x "$bin" ]; then
+            out=$("$bin" --version 2>/dev/null) || out=''
+            if [ -n "$out" ]; then
+                db_version_from "$out"
+                return 0
+            fi
+        fi
+    done
+}
+
+# stops when the version of the database is older than Exment needs (before anything is changed)
+check_db_version() {
+    local kind=$1 version=$2 min name
+    if [ "$kind" = 'mariadb' ]; then
+        min=$MARIADB_MIN
+        name='MariaDB'
+    else
+        min=$MYSQL_MIN
+        name='MySQL'
+    fi
+    if [ -n "$version" ] && ! ver_ge "$version" "$min"; then
+        die "$(m "This server has $name $version: Exment 7.4 needs $name $min or later. Nothing was changed. Update the database server, or use --db external with a database of a supported version." "このサーバーの $name は $version です。Exment 7.4 には $name $min 以上が要ります。何も変えていません。データベースのサーバーを新しくするか、対応する版のデータベースを --db external で使ってください。")"
+    fi
+}
+
 # the public IPv4 of this server from the metadata of the cloud (only the link-local address of
 # the metadata service is asked, with a short timeout): EC2 (IMDSv2), then Azure; "" when none
 cloud_public_ip() {
@@ -765,7 +809,8 @@ validate_options() {
 }
 
 # the database: the one asked, or on its own the one of the server (MariaDB 10.11 or later where
-# the distribution has it; Ubuntu 22.04 has 10.6, so MySQL 8.0 there)
+# the distribution has it; Ubuntu 22.04 has 10.6, so MySQL 8.0 there). Exment 7.4 needs MariaDB
+# 10.11 / MySQL 8.0: an older one stops the run here, before anything is changed.
 choose_db() {
     local existing
     existing=$(existing_db_server) || existing=''
@@ -788,8 +833,10 @@ choose_db() {
     if [ "$DB_KIND" != 'external' ] && [ -n "$existing" ]; then
         DB_SERVER_WAS_THERE=1
     fi
-    if [ "$DB_KIND" = 'mariadb' ] && [ "$OS_FAMILY" = 'debian' ] && [ "$OS_VERSION" = '22.04' ]; then
-        warn "$(m 'Ubuntu 22.04 has MariaDB 10.6, older than recommended (10.11 or later). --db mysql (MySQL 8.0) is the default here.' 'Ubuntu 22.04 の MariaDB は 10.6 で、おすすめ（10.11 以上）より古い版です。ここでは --db mysql（MySQL 8.0）が標準です。')"
+    if [ "$DB_SERVER_WAS_THERE" = 1 ]; then
+        check_db_version "$DB_KIND" "$(existing_db_version)"
+    elif [ "$DB_KIND" = 'mariadb' ] && [ "$OS_FAMILY" = 'debian' ] && [ "$OS_VERSION" = '22.04' ]; then
+        die "$(m "Ubuntu 22.04 has MariaDB 10.6: Exment 7.4 needs MariaDB $MARIADB_MIN or later. Nothing was changed. Use --db mysql (MySQL 8.0, the default here), or --db external." "Ubuntu 22.04 の MariaDB は 10.6 です。Exment 7.4 には MariaDB $MARIADB_MIN 以上が要ります。何も変えていません。--db mysql（MySQL 8.0。ここでの標準）か --db external を使ってください。")"
     fi
     if [ "$DB_KIND" = 'mariadb' ]; then
         DB_SERVICE='mariadb'
@@ -848,6 +895,13 @@ ask_missing() {
 
 # ------------------------------------------------------------------ checks before any change
 
+# RHEL: whether the module stream mariadb:10.11 is offered (reads the list; changes nothing)
+mariadb_stream_offered() {
+    local mstreams
+    mstreams=$(dnf -q module list mariadb 2>/dev/null | awk '$1 == "mariadb" { print $2 }' | tr '\n' ' ') || mstreams=''
+    [[ " $mstreams " == *" $MARIADB_MIN "* ]]
+}
+
 preflight() {
     begin_step 'Check this server (nothing is changed)' 'このサーバーを確かめる（何も変えません）'
     info "$(m 'Server:' 'サーバー:') $OS_NAME"
@@ -882,6 +936,10 @@ preflight() {
     fi
     if [ "$DB_KIND" != 'external' ] && [ -e "$DB_SECRET_FILE" ]; then
         problems+=("$(m "$DB_SECRET_FILE is already there (from an Exment installed before?)." "$DB_SECRET_FILE がもうあります（前に入れた Exment のもの？）。")")
+    fi
+    # RHEL 9: MariaDB 10.11 is a module stream (9.4 or later); the default stream (10.5) is too old
+    if [ "$DRY_RUN" = 0 ] && [ "$OS_FAMILY" = 'rhel' ] && [ "$DB_KIND" = 'mariadb' ] && [ "$DB_SERVER_WAS_THERE" = 0 ] && ! mariadb_stream_offered; then
+        problems+=("$(m "MariaDB $MARIADB_MIN is not offered here (dnf module list mariadb), and Exment 7.4 needs it. Use --db mysql (MySQL 8.0), or --db external." "ここには MariaDB $MARIADB_MIN がありません（dnf module list mariadb）。Exment 7.4 には必要です。--db mysql（MySQL 8.0）か --db external を使ってください。")")
     fi
     # port 80: another web server (as Apache) would stop nginx from starting
     if have ss; then
@@ -1147,17 +1205,13 @@ EOF
     run dnf -y -q module enable "php:$PHP_VER"
     changed "$(m "enabled the module stream php:$PHP_VER" "モジュール php:$PHP_VER を有効にした")"
     if [ "$DB_KIND" = 'mariadb' ] && [ "$DB_SERVER_WAS_THERE" = 0 ]; then
-        local mstreams=''
-        if [ "$DRY_RUN" = 0 ]; then
-            mstreams=$(dnf -q module list mariadb 2>/dev/null | awk '$1 == "mariadb" { print $2 }' | tr '\n' ' ') || mstreams=''
+        # checked before anything was changed (preflight); checked again here
+        if [ "$DRY_RUN" = 0 ] && ! mariadb_stream_offered; then
+            die "$(m "MariaDB $MARIADB_MIN is not offered here (dnf module list mariadb), and Exment 7.4 needs it. Use --db mysql (MySQL 8.0), or --db external." "ここには MariaDB $MARIADB_MIN がありません（dnf module list mariadb）。Exment 7.4 には必要です。--db mysql（MySQL 8.0）か --db external を使ってください。")"
         fi
-        if [ "$DRY_RUN" = 1 ] || [[ " $mstreams " == *' 10.11 '* ]]; then
-            run dnf -y -q module reset mariadb
-            run dnf -y -q module enable mariadb:10.11
-            changed "$(m 'enabled the module stream mariadb:10.11' 'モジュール mariadb:10.11 を有効にした')"
-        else
-            warn "$(m 'MariaDB 10.11 is not offered here: the MariaDB of the distribution is used (older; 10.11 or later is recommended).' 'ここには MariaDB 10.11 がありません。ディストリビューションの MariaDB を使います（古い版です。10.11 以上がおすすめです）。')"
-        fi
+        run dnf -y -q module reset mariadb
+        run dnf -y -q module enable "mariadb:$MARIADB_MIN"
+        changed "$(m "enabled the module stream mariadb:$MARIADB_MIN" "モジュール mariadb:$MARIADB_MIN を有効にした")"
     fi
     if [ -n "$DOMAIN" ]; then
         # certbot is in EPEL: on Rocky Linux and AlmaLinux its release package is in the
