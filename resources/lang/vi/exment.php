@@ -1395,6 +1395,7 @@ return [
         'password_reset_throttled' => 'Email đặt lại mật khẩu vừa được gửi. Vui lòng chờ một lát rồi thử lại.',
         'back_login_page' => 'Quay lại trang đăng nhập',
         'sso_provider_error' => 'Không thể lấy thông tin đăng nhập từ nhà cung cấp. Nếu thất bại nhiều lần, vui lòng liên hệ quản trị viên.',
+        'saml_login_failed' => 'Đăng nhập SAML thất bại. Vui lòng liên hệ quản trị viên.',
         'sso_email_unverified' => 'Địa chỉ email chưa được xác nhận trên dịch vụ bạn đã dùng để đăng nhập. Vui lòng xác nhận rồi đăng nhập lại.',
         'noexists_user' => 'Người dùng không tồn tại trong Exment. Vui lòng liên hệ quản trị viên để thêm người dùng trước.',
         'throttle' => 'Số lần thử đăng nhập quá nhiều. Vui lòng thử lại sau %s phút.',
@@ -1507,6 +1508,7 @@ return [
         ],
         'message' => [
             'not_install_library' => '*Chưa thiết lập thư viện để thực thi :name. Vui lòng cài đặt theo <a href=":url" target="_blank">các bước tại đây<i class="fa fa-external-link"></i></a>.',
+            'saml_library_outdated' => '*Thư viện SAML (onelogin/php-saml :version) đã cũ. Để cập nhật lên :min_version trở lên, hãy chạy composer update onelogin/php-saml robrichards/xmlseclibs trên máy chủ.',
             'login_provider_caution' => '*Trước tiên, cần có thiết lập bổ sung để đăng nhập bằng OAuth. Vui lòng cài đặt theo <a href=":url" target="_blank">các bước tại đây<i class="fa fa-external-link"></i></a>.',
             'login_test_description' => 'Kiểm tra đăng nhập bằng thông tin đăng nhập đã thiết lập.<br />Khuyến nghị thực hiện kiểm tra đăng nhập trước khi kích hoạt cài đặt đăng nhập.<br>*Nếu đã thay đổi giá trị thiết lập, vui lòng lưu trước rồi mới thực hiện kiểm tra.',
             'not_match_mapping' => ':mappingKey được chỉ định trong trường :key của Exment không có trong các trường từ nhà cung cấp.',

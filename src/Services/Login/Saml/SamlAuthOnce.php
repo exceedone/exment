@@ -15,6 +15,13 @@ class SamlAuthOnce extends \Aacotroneo\Saml2\Saml2Auth
      */
     public function acs()
     {
+        // a short check of the response before onelogin processes it (SamlResponseCheck)
+        $reason = SamlResponseCheck::check($_POST['SAMLResponse'] ?? request()->input('SAMLResponse'));
+        if (!is_null($reason)) {
+            \Log::warning('SAML: the response was refused before it was processed (' . $reason . ').');
+            return ['error' => 'invalid_response', 'last_error_reason' => 'The SAML response was refused before it was processed (' . $reason . ').'];
+        }
+
         $errors = parent::acs();
         if (!empty($errors)) {
             return $errors;

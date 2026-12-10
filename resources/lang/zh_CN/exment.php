@@ -1395,6 +1395,7 @@ return [
         'password_reset_throttled' => '密码重置邮件已发送。请稍后再试。',
         'back_login_page' => '返回登录页面',
         'sso_provider_error' => '无法从提供商获取登录信息。如果多次失败，请联系管理员。',
+        'saml_login_failed' => 'SAML 登录失败。请联系管理员。',
         'sso_email_unverified' => '您登录所用的服务中，电子邮件地址尚未验证。请验证后重新登录。',
         'noexists_user' => 'Exment 中不存在该用户。请联系管理员先添加用户。',
         'throttle' => '登录尝试次数过多。请在 %s 分钟后重试。',
@@ -1507,6 +1508,7 @@ return [
         ],
         'message' => [
             'not_install_library' => '※尚未设置执行 :name 所需的库。请按照<a href=":url" target="_blank">此处<i class="fa fa-external-link"></i></a>的步骤进行安装。',
+            'saml_library_outdated' => '※SAML 库（onelogin/php-saml :version）版本过旧。要更新到 :min_version 或更高版本，请在服务器上运行 composer update onelogin/php-saml robrichards/xmlseclibs。',
             'login_provider_caution' => '※首先，需要进行 OAuth 登录的附加设置。请按照<a href=":url" target="_blank">此处<i class="fa fa-external-link"></i></a>的步骤进行安装。',
             'login_test_description' => '使用已设置的登录信息进行登录测试。<br />建议在启用登录设置之前先进行登录测试。<br>※如果更改了设置值，请先保存再进行测试。',
             'not_match_mapping' => 'Exment 字段 :key 中指定的 :mappingKey 未包含在提供方返回的字段中。',

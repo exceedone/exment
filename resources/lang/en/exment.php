@@ -1446,6 +1446,7 @@ return [
         'password_reset_throttled' => 'A password reset link was sent recently. Please wait before retrying.',
         'back_login_page' => 'Back to Login Page',
         'sso_provider_error' => 'Failed to acquire login information from provider. If you fail many times, please contact your administrator.',
+        'saml_login_failed' => 'SAML login failed. Please contact your administrator.',
         'sso_email_unverified' => 'The e-mail address is not confirmed at the service you logged in with. Please confirm it and log in again.',
         'noexists_user' => 'User did not exist in Exment. Please contact your administrator to add users first.',
         'throttle' => 'There are too many login attempts. Please try again after %s minutes.',
@@ -1575,6 +1576,7 @@ return [
 
         'message' => [
             'not_install_library' => '*The library to execute :name is not set. <a href=":url" target="_blank">Follow the steps below<i class="fa fa-external-link"></i></a> to install.',
+            'saml_library_outdated' => '*The SAML library (onelogin/php-saml :version) is old. To update it to :min_version or later, run composer update onelogin/php-saml robrichards/xmlseclibs on the server.',
             'login_provider_caution' => '*First, additional settings for OAuth login are required. <a href=":url" target="_blank">Follow the steps below<i class="fa fa-external-link"></i></a> to install.',
             'login_test_description' => 'Test the login with the set login information.<br />We recommend performing a login test before activating the login settings. <br>*If the setting value has been changed, save it first and then perform the test.',
             'not_match_mapping' => 'The :mappingKey specified in the Exment field :key was not included in the field from the provider.',
