@@ -767,7 +767,7 @@ abstract class CustomValue extends ModelBase
      */
     protected function runSoftDelete()
     {
-        $query = $this->setKeysForSaveQuery($this->newModelQuery());
+        $query = $this->newModelQuery()->where($this->getKeyName(), $this->getKeyForSaveQuery());
 
         $columns = $this->trashColumns(true);
         $query->update($columns);
@@ -790,7 +790,7 @@ abstract class CustomValue extends ModelBase
             return false;
         }
 
-        $query = $this->setKeysForSaveQuery($this->newModelQuery());
+        $query = $this->newModelQuery()->where($this->getKeyName(), $this->getKeyForSaveQuery());
 
         $columns = $this->trashColumns(false);
         $query->update($columns);
