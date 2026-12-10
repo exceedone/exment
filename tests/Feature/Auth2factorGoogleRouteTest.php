@@ -95,6 +95,27 @@ class Auth2factorGoogleRouteTest extends FeatureTestBase
         Notification::assertCount(1);
     }
 
+    public function testGoogleSendmailSendsOneMailInAWhile(): void
+    {
+        config(['exment.throttle' => true]);
+        $key = \Exceedone\Exment\Services\Auth2factor\Auth2factorService::enrollMailKey($this->admin, 'google');
+        \Illuminate\Support\Facades\RateLimiter::clear($key);
+        try {
+            $this->useGoogleProvider();
+            Notification::fake();
+
+            $this->get(admin_url('auth-2factor/google/sendmail'))->assertStatus(200);
+            // the page opened again: no other mail, the user is told
+            $this->get(admin_url('auth-2factor/google/sendmail'))->assertStatus(200)->assertSessionHas('status');
+
+            Notification::assertCount(1);
+            $this->assertSame(1, \DB::table(SystemTableName::EMAIL_CODE_VERIFY)
+                ->where('login_user_id', $this->admin->id)->where('verify_type', '2factor_google')->count());
+        } finally {
+            \Illuminate\Support\Facades\RateLimiter::clear($key);
+        }
+    }
+
     public function testGoogleRegisterWithAWrongCodeRedirectsBackWithAnError(): void
     {
         $this->useGoogleProvider();
