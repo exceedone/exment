@@ -117,11 +117,41 @@ final class PublicValueResolver
         return $divergent;
     }
 
-    /** @return array<string, array{pcol: string, type: string}> keyed by column_name */
+    /**
+     * The typed columns, worked out once per list of columns of the table (the cached collection of the request,
+     * custom_columns_cache): every row of a list asks for the same ones, and each asking read the options of every
+     * column (multiple or not) and checked every suuid again (ISS00064: part of the 80-100 ms the lists of a
+     * converted table took more). A new list of columns (a column added, the cache cleared) is worked out again;
+     * the entry goes with the collection (WeakMap).
+     *
+     * @return array<string, array{pcol: string, type: string}> keyed by column_name
+     */
     private static function typedColumns(CustomTable $table): array
     {
+        $columns = $table->custom_columns_cache;
+        if (!is_object($columns)) {
+            return static::typedColumnsOf($columns);
+        }
+        if (static::$typedColumnsCache === null) {
+            static::$typedColumnsCache = new \WeakMap();
+        }
+        if (!isset(static::$typedColumnsCache[$columns])) {
+            static::$typedColumnsCache[$columns] = static::typedColumnsOf($columns);
+        }
+        return static::$typedColumnsCache[$columns];
+    }
+
+    /** @var \WeakMap<object, array<string, array{pcol: string, type: string}>>|null */
+    private static $typedColumnsCache;
+
+    /**
+     * @param iterable<\Exceedone\Exment\Model\CustomColumn> $columns
+     * @return array<string, array{pcol: string, type: string}> keyed by column_name
+     */
+    private static function typedColumnsOf($columns): array
+    {
         $out = [];
-        foreach ($table->custom_columns_cache as $column) {
+        foreach ($columns as $column) {
             $type = PhysicalColumnType::of($column);
             if ($type !== null) {
                 $out[(string)$column->column_name] = ['pcol' => PhysicalNaming::stagingColumn($column), 'type' => $type];

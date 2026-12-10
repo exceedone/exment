@@ -237,6 +237,53 @@ abstract class CustomValue extends ModelBase
      */
     public function getValueAttribute($raw)
     {
+        // "value" is read for every column of every row (getValue, the label, the grid, the board) and each read
+        // used to decode the json again and, on a table reading the typed columns, rebuild it from them (ISS00064:
+        // the lists of a converted table were 80-100 ms slower). What the row gives does not change while the
+        // stored json, the json it was loaded with, and the other attributes do not: kept for this instance.
+        $signature = [$raw, $this->original['value'] ?? null, $this->exists, count($this->attributes)];
+        if ($this->publicValueMemo !== null && $this->publicValueMemo[0] === $signature) {
+            return $this->publicValueMemo[1];
+        }
+        $public = $this->resolvePublicValue($raw);
+        $this->publicValueMemo = [$signature, $public];
+        return $public;
+    }
+
+    /**
+     * @var array{0: array<int, mixed>, 1: mixed}|null the last public value of getValueAttribute() and what it was
+     *      made from; forgotten when an attribute is set (setAttribute, setRawAttributes, setStorageAttribute)
+     */
+    protected $publicValueMemo;
+
+    /**
+     * @param string $key
+     * @param mixed $value
+     * @return mixed
+     */
+    public function setAttribute($key, $value)
+    {
+        $this->publicValueMemo = null;
+        return parent::setAttribute($key, $value);
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     * @param bool $sync
+     * @return $this
+     */
+    public function setRawAttributes(array $attributes, $sync = false)
+    {
+        $this->publicValueMemo = null;
+        return parent::setRawAttributes($attributes, $sync);
+    }
+
+    /**
+     * @param mixed $raw
+     * @return mixed
+     */
+    private function resolvePublicValue($raw)
+    {
         $json = $raw === null ? null : (is_array($raw) ? $raw : $this->fromJson($raw));
         if (!is_array($json) && $json !== null) {
             return $json;
@@ -287,6 +334,7 @@ abstract class CustomValue extends ModelBase
      */
     public function setStorageAttribute(string $name, $value): void
     {
+        $this->publicValueMemo = null;
         $this->attributes[$name] = $value;
         unset($this->original[$name]);
     }
