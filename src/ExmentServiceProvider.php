@@ -105,6 +105,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\ExportCommand::class,
         \Exceedone\Exment\Console\ExportChunkCommand::class,
         \Exceedone\Exment\Console\ResetPasswordCommand::class,
+        \Exceedone\Exment\Console\LoginUnlockCommand::class,
         \Exceedone\Exment\Console\CheckConnectionCommand::class,
         \Exceedone\Exment\Console\TotalUpdateCommand::class,
         \Exceedone\Exment\Console\FileServerPurgeCommand::class,

@@ -196,6 +196,9 @@ class Google
             Auth2factorService::verifyCode('google', $request->get('code'), true);
         }
 
+        // the right code: the wrong tries before it are not counted any more
+        $this->clearLoginAttempts($request);
+
         // set session for 2factor
         session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
         admin_toastr(trans('admin.login_successful'));
@@ -252,7 +255,7 @@ class Google
     protected function throttleKey(\Illuminate\Http\Request $request): string
     {
         $loginuser = \Admin::user();
-        return '2factor|' . ($loginuser ? $loginuser->id : \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()));
+        return \Exceedone\Exment\Auth\LoginLockout::twoFactorKey($loginuser ? $loginuser->id : \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()));
     }
 
     /**
