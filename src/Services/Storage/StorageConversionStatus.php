@@ -128,6 +128,8 @@ final class StorageConversionStatus
         }
 
         return [
+            // the queued step that failed last, while nothing came after it (StorageJobFailure)
+            'failure' => StorageJobFailure::latest((int)$table->id),
             'provision_complete' => $provisionComplete,
             'auto_index' => $autoIndex,
             'index_outcomes' => $indexOutcomes,

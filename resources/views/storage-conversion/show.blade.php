@@ -73,6 +73,18 @@
         <h3 class="box-title fs-5 m-0">{{ exmtrans('storage_conversion.progress') }}</h3>
     </div>
     <div class="box-body table-responsive">
+        @if(!empty($status['failure']))
+            @php $failure = $status['failure']; @endphp
+            <div class="alert alert-danger sc-job-failed">
+                <strong>{{ exmtrans('storage_conversion.job_failed', ['step' => $sc('job_step', $failure['step']), 'reason' => $sc('job_reason', $failure['reason'])]) }}</strong>
+                @if(!empty($failure['error']))<small class="text-muted">({{ $failure['error'] }})</small>@endif
+                @if(!empty($failure['at']))<div><small>{{ $failure['at'] }}</small></div>@endif
+                <form method="POST" action="{{ admin_url('storage_conversion/' . $table->id) }}/retry" class="mt-2 mb-0">{{ csrf_field() }}
+                    <button type="submit" class="btn btn-default btn-sm" {{ $failure['step'] === 'cleanup' ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_retry') }}</button>
+                    <small class="text-muted">{{ exmtrans('storage_conversion.job_failed_help') }}</small>
+                </form>
+            </div>
+        @endif
         @if(empty($status['runs']))
             <p class="text-muted mb-0">{{ exmtrans('storage_conversion.no_runs') }}</p>
         @else
@@ -86,7 +98,8 @@
             @foreach($status['runs'] as $kind => $run)
                 <tr>
                     <td>{{ exmtrans('storage_conversion.run_' . $kind) }} #{{ $run['id'] }}</td>
-                    <td>{{ $sc('status_text', $run['status']) }}@if($run['result']) / {{ $sc('status_text', $run['result']) }}@endif</td>
+                    {{-- a run whose job failed is not "in progress": it waits for "again" --}}
+                    <td>@if(!empty($status['failure']) && $run['status'] === 'running')<span class="text-danger">{{ exmtrans('storage_conversion.job_failed_short') }}</span>@else{{ $sc('status_text', $run['status']) }}@endif @if($run['result']) / {{ $sc('status_text', $run['result']) }}@endif</td>
                     <td>{{ $run['checkpoint_id'] }} / {{ $run['boundary_id'] }}</td>
                     <td>{{ $run['pending'] }}</td>
                     <td><small>

@@ -16,6 +16,7 @@ use Exceedone\Exment\Services\Storage\PhysicalColumnLifecycle;
 use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
 use Exceedone\Exment\Services\Storage\PhysicalTableInitializer;
 use Exceedone\Exment\Services\Storage\StagingCleanup;
+use Exceedone\Exment\Services\Storage\StorageJobFailure;
 use Exceedone\Exment\Services\Storage\StorageConversionStatus;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\TableStorage;
@@ -209,6 +210,32 @@ class StorageConversionController extends AdminControllerBase
             $this->dispatchFor($table, StorageConversionJob::OP_CLEANUP);
             return 'message_queued';
         }, true);
+    }
+
+    /**
+     * Run again the queued step that failed last (StorageJobFailure): the page shows the failure with this
+     * button. The failure is closed in the history (job_retried) and the same step is queued again; the
+     * cleanup (a step back to JSON) is offered while the conversion is unavailable too.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function retry(Request $request, $id)
+    {
+        // read by the id alone: act() checks the administrator and the table first
+        $failure = StorageJobFailure::latest(intval($id));
+        $step = $failure['step'] ?? null;
+        return $this->act($id, function (CustomTable $table) use ($step) {
+            if ($step === null) {
+                throw new StorageConversionException(exmtrans('storage_conversion.message_retry_nothing'), []);
+            }
+            if (in_array($step, [StorageConversionJob::OP_BACKFILL, StorageConversionJob::OP_VERIFY], true)) {
+                $this->assertQueueWorker();
+            }
+            StorageJobFailure::retried((int)$table->id, $step, (int)\Exment::getUserId());
+            $this->dispatchFor($table, $step);
+            return 'message_queued';
+        }, $step === StorageConversionJob::OP_CLEANUP);
     }
 
     /**

@@ -6,10 +6,12 @@ use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
+use Exceedone\Exment\Services\Storage\ConversionSwitch;
 use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
 use Exceedone\Exment\Services\Storage\StagingCleanup;
 use Exceedone\Exment\Services\Storage\StorageAutoIndexer;
 use Exceedone\Exment\Services\Storage\StorageBackfill;
+use Exceedone\Exment\Services\Storage\StorageJobFailure;
 use Exceedone\Exment\Services\Storage\StorageRunRepository;
 use Exceedone\Exment\Services\Storage\StorageRunner;
 use Exceedone\Exment\Services\Storage\StorageVerifier;
@@ -36,7 +38,11 @@ use Illuminate\Contracts\Queue\ShouldQueue;
  *   is an explicit administrative action.
  * - Failures: recorded on the run as an error class/code only (a database message can carry
  *   values, so it is never stored); an unavailable conversion or a refused precondition fails
- *   the job without retry.
+ *   the job without retry. Every failed step is also kept in the storage history of the table
+ *   (StorageJobFailure), so the conversion page says it failed, why, and offers to run it again.
+ * - A worker keeps the configuration it was started with: the server switch
+ *   (EXMENT_STORAGE_CONVERSION_ENABLED) the page saw is carried in the job, and a worker that still
+ *   has it off fails with "restart the queue workers" instead of a bare "not available".
  * Requires a cache store with atomic locks for the uniqueness (operational prerequisite).
  */
 class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
@@ -60,14 +66,19 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
     /** @var int */
     public $generation;
 
+    /** @var bool|null the server switch of the process that dispatched the step (null: an older job) */
+    public $serverSwitch;
+
     /** @var int seconds the uniqueness lock is kept if the job is never processed */
     public $uniqueFor = 3600;
 
-    public function __construct(int $tableId, string $operation, int $generation)
+    public function __construct(int $tableId, string $operation, int $generation, ?bool $serverSwitch = null)
     {
         $this->tableId = $tableId;
         $this->operation = $operation;
         $this->generation = $generation;
+        // made in the process that dispatches it (the page): its server switch, read from its .env
+        $this->serverSwitch = $serverSwitch ?? ConversionSwitch::serverEnabled();
         $this->timeout = 600;
     }
 
@@ -82,7 +93,10 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
         try {
             // the cleanup goes back to JSON: it runs while the conversion is unavailable too (ISS00064 H-08)
             if ($this->operation !== self::OP_CLEANUP && !app(ConversionAvailability::class)->isAvailable()) {
-                throw new StorageConversionException('conversion is not available', []);
+                // the page saw the server switch on, this worker has it off: it was started before .env changed
+                $reason = ($this->serverSwitch === true && !ConversionSwitch::serverEnabled())
+                    ? StorageJobFailure::REASON_WORKER_RESTART : StorageJobFailure::REASON_UNAVAILABLE;
+                throw new StorageConversionException('conversion is not available', ['reason' => $reason]);
             }
             $table = CustomTable::getEloquent($this->tableId);
             if (!$table) {
@@ -104,7 +118,7 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
                 // at most one index per job; the next one in a new job
                 $result = app(StorageAutoIndexer::class)->runOnce($table);
                 if ($result['outcome'] === 'created' && $result['remaining'] > 0) {
-                    static::dispatch($this->tableId, $this->operation, $this->generation);
+                    static::dispatch($this->tableId, $this->operation, $this->generation, $this->serverSwitch);
                 }
                 return;
             }
@@ -115,18 +129,32 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
             }
             $status = $runner->run($table, self::BATCH_SIZE, self::BATCHES_PER_JOB);
             if (($status['status'] ?? null) === StorageRunRepository::STATUS_RUNNING) {
-                $next = static::dispatch($this->tableId, $this->operation, $this->generation);
+                $next = static::dispatch($this->tableId, $this->operation, $this->generation, $this->serverSwitch);
                 if ($status['idle'] ?? false) {
                     $next->delay(now()->addSeconds(self::IDLE_DELAY_SECONDS));
                 }
             }
         } catch (StorageConversionException $ex) {
             $this->recordError($ex);
+            $reason = strval($ex->details()['reason'] ?? StorageJobFailure::REASON_REFUSED);
+            StorageJobFailure::record($this->tableId, $this->operation, $reason, get_class($ex));
             $this->fail($ex);
         } catch (\Throwable $ex) {
             $this->recordError($ex);
             throw $ex;
         }
+    }
+
+    /**
+     * The job failed for good (its tries used up, a timeout, an error): kept in the storage history of the
+     * table so the page shows it. A refusal (StorageConversionException) was kept by handle() already.
+     */
+    public function failed(?\Throwable $ex = null): void
+    {
+        if ($ex instanceof StorageConversionException) {
+            return;
+        }
+        StorageJobFailure::record($this->tableId, $this->operation, StorageJobFailure::REASON_ERROR, $ex ? get_class($ex) : null);
     }
 
     private function runner(): StorageRunner

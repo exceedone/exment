@@ -1331,6 +1331,8 @@ return [
     | can turn on "Typed columns (storage conversion)" in Feature management; only then are the
     | conversion and the creation with typed columns offered (Services\Storage\ConversionSwitch).
     | A SaaS keeps it off for its tenants by leaving this false.
+    | A queue worker keeps the .env it was started with: after changing this, restart the queue workers
+    | (php artisan queue:restart). A step run by a worker started before says so on the conversion page.
     |
     */
     'storage_conversion_enabled' => env('EXMENT_STORAGE_CONVERSION_ENABLED', false),
