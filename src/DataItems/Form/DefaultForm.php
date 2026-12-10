@@ -34,6 +34,12 @@ use Exceedone\Exment\ColumnItems\ItemInterface;
 
 class DefaultForm extends FormBase
 {
+    /**
+     * The hidden inputs of a new-record form that starts from another record: a copy
+     * (create?copy_id=) or "copy from" (#1828). Its read-only columns keep those values.
+     */
+    public const READ_ONLY_START_KEYS = ['readonly_copy_id', 'readonly_copy_from', 'readonly_copy_from_id'];
+
     // @phpstan-ignore-next-line
     public function __construct($custom_table, $custom_form)
     {
@@ -206,6 +212,8 @@ EOT;
 
         // ignore select_parent
         $form->ignore('select_parent');
+        // what a new record starts from (a copy): read by keepReadOnlyValues, not saved
+        $form->ignore(static::READ_ONLY_START_KEYS);
 
         // add form saving and saved event
         $this->manageFormSaving($form);
@@ -499,6 +507,8 @@ EOT;
         }
         $model = $form->model();
         $calc_columns = [];
+        /** @var array<string, mixed>|bool|null $start the values a new record starts from (readOnlyStartValues) */
+        $start = null;
         foreach ($this->custom_form->custom_form_blocks as $custom_form_block) {
             if (intval($custom_form_block->form_block_type) !== FormBlockType::DEFAULT) {
                 continue;
@@ -546,6 +556,24 @@ EOT;
                     }
                     $item->setFormColumnOptions($form_column);
                     $value = $item->getDefaultValue();
+
+                    // a new record that starts from other values: the form showed those
+                    if (!isset($start)) {
+                        $start = $this->readOnlyStartValues();
+                    }
+                    if ($start === true) {
+                        // a public form with the values of its URL: the page has them
+                        if (array_has($input, 'value.' . $name)) {
+                            $value = array_get($input, 'value.' . $name);
+                        }
+                    } elseif (is_array($start) && $column->column_type !== ColumnType::AUTO_NUMBER) {
+                        // a copy: the value of the record it was made from (the default when
+                        // that is empty, as the form shows it)
+                        $from = array_get($start, $name);
+                        if (!is_null($from)) {
+                            $value = $column->column_type === ColumnType::DATETIME && !is_array($from) ? UserTimezone::formatToUser($from) : $from;
+                        }
+                    }
                 }
                 array_set($input, 'value.' . $name, $value);
             }
@@ -634,6 +662,53 @@ EOT;
             }
         }
         return $input;
+    }
+
+    /**
+     * The values a new record starts from, for its read-only columns:
+     * - true: a public form with the values of its URL (anyone may write the URL, so the page
+     *   has the values sent);
+     * - the values of the record copied (create?copy_id=) or of the record a "copy from" setting
+     *   copies (#1828), when the form that was sent says so (READ_ONLY_START_KEYS) and the user
+     *   may see that record;
+     * - false: none (the defaults).
+     *
+     * @return array<string, mixed>|bool
+     */
+    protected function readOnlyStartValues()
+    {
+        if ($this->isPublicForm()) {
+            return $this->enableDefaultQuery;
+        }
+        $request = request();
+
+        $copy_id = $request->input('readonly_copy_id');
+        if (is_string($copy_id) || is_int($copy_id)) {
+            $source = getModelName($this->custom_table)::find($copy_id);
+            if (!isset($source) || $source->enableAccess() !== true) {
+                return false;
+            }
+            return is_array($source->value) ? $source->value : [];
+        }
+
+        $uuid = $request->input('readonly_copy_from');
+        $from_id = $request->input('readonly_copy_from_id');
+        if (is_string($uuid) && (is_string($from_id) || is_int($from_id))) {
+            /** @var \Exceedone\Exment\Model\CustomCopy|null $copy */
+            $copy = \Exceedone\Exment\Model\CustomCopy::getCreateSources($this->custom_table)->first(function ($copy) use ($uuid) {
+                return $copy->suuid === $uuid;
+            });
+            if (!isset($copy) || !isset($copy->from_custom_table)) {
+                return false;
+            }
+            $from = getModelName($copy->from_custom_table)::find($from_id);
+            if (!isset($from) || $from->enableAccess() !== true) {
+                return false;
+            }
+            $made = $copy->makeNewModel($from);
+            return is_array($made->value) ? $made->value : [];
+        }
+        return false;
     }
 
     /**
