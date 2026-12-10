@@ -91,6 +91,12 @@ class Prepare74Command extends Command
             $this->line('SAML: ' . Prepare74::SAML_OLD . ' is taken out and ' . Prepare74::SAML . ' ' . Prepare74::PACKAGES[Prepare74::SAML] . ' is used (Exment 7.4 uses php-saml 4). / SAML は ' . Prepare74::SAML_OLD . ' を外し、' . Prepare74::SAML . ' ' . Prepare74::PACKAGES[Prepare74::SAML] . ' を使います（Exment 7.4 は php-saml 4 を使います）。');
         }
 
+        foreach ($plan['changes'] as $change) {
+            if ($change['section'] === 'config.platform') {
+                $this->warn("composer.json has \"config\": {\"platform\": {\"php\": \"{$change['from']}\"}}: composer takes the PHP as {$change['from']} and stops on the packages of 7.4, so it is set to {$change['to']}. / composer.json の config.platform.php が {$change['from']} のため、composer が PHP を {$change['from']} とみなして止まります。{$change['to']} にします。");
+            }
+        }
+
         if (count($plan['added']) > 0) {
             $this->warn('Packages this site added: check that each supports Laravel 13 (else composer stops on it) / このサイトが足したパッケージです。Laravel 13 に対応した版か確かめてください:');
             foreach ($plan['added'] as $package) {
