@@ -802,7 +802,8 @@ class LoginSettingController extends AdminControllerBase
     public function post2factor(Request $request)
     {
         $required = Auth2factorSettings::required();
-        $wasOn = Auth2factorSettings::enabled();
+        // as it is in the database now (not a value kept in the cache): the start is kept when it is turned on
+        $wasOn = Auth2factorSettings::enabled(Auth2factorSettings::current());
         $oldProvider = strval(System::login_2factor_provider());
         $oldRememberDays = Auth2factorSettings::rememberDays();
 
@@ -842,7 +843,7 @@ class LoginSettingController extends AdminControllerBase
             System::clearCache();
 
             // the start of the grace period: when it is turned on; none when it is off
-            $isOn = Auth2factorSettings::enabled();
+            $isOn = Auth2factorSettings::enabled(Auth2factorSettings::current());
             if (!$wasOn && $isOn) {
                 System::login_2factor_started_at(Carbon::now());
                 // the administrator passed the code of the system just now: not asked again;

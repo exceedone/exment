@@ -45,10 +45,12 @@ class AuthenticateWebApi extends \ExmentAdminCore\Admin\Middleware\Authenticate
      */
     protected static function isWaiting2factor(): bool
     {
-        if (!\Exceedone\Exment\Services\Auth2factor\Auth2factorSettings::enabled()) {
+        // the settings as they are now (see Authenticate2factor)
+        $current = \Exceedone\Exment\Services\Auth2factor\Auth2factorSettings::current();
+        if (!\Exceedone\Exment\Services\Auth2factor\Auth2factorSettings::enabled($current)) {
             return false;
         }
-        return !\Exceedone\Exment\Services\Auth2factor\Auth2factorService::sessionPasses();
+        return !\Exceedone\Exment\Services\Auth2factor\Auth2factorService::sessionPasses($current);
     }
 
     /**
