@@ -160,6 +160,28 @@ class MeiliFileTextTest extends UnitTestBase
         \Exceedone\Exment\Services\Meili\FileTextDb::reset();
     }
 
+    /**
+     * MATCH ... AGAINST only with the FULLTEXT index (MySQL): without it (a migration stopped after
+     * the table was made) the search uses LIKE instead of failing.
+     */
+    public function testTheSearchUsesMatchOnlyWithTheIndex(): void
+    {
+        \Exceedone\Exment\Services\Meili\FileTextDb::reset();
+        try {
+            $mysql = \DB::connection()->getDriverName() === 'mysql'
+                && stripos(strval(\DB::selectOne('select version() as v')->v ?? ''), 'mariadb') === false;
+            $index = \Exceedone\Exment\Services\Meili\FileTextDb::hasFulltextIndex();
+            if ($mysql) {
+                $this->assertTrue($index, 'the migration made the index');
+            } else {
+                $this->assertFalse($index);
+            }
+            $this->assertSame($index ? 'fulltext' : 'like', \Exceedone\Exment\Services\Meili\FileTextDb::mode());
+        } finally {
+            \Exceedone\Exment\Services\Meili\FileTextDb::reset();
+        }
+    }
+
     public function testTheFilesOfBeforeAreReadAFewAtATime(): void
     {
         if (!\Exceedone\Exment\Services\Meili\FileTextDb::tableReady()) {
