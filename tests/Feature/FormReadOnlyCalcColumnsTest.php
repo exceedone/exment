@@ -114,7 +114,10 @@ class FormReadOnlyCalcColumnsTest extends FeatureTestBase
     {
         $model = $this->table()->getValueModel();
         $max = intval($model->query()->withoutGlobalScopes()->max('id'));
+        // the form first: a request that starts with "value" is read as a has-one relation and
+        // saves no value (a browser sends other inputs first)
         $this->post(admin_url('data/' . $this->table()->table_name), [
+            'formid' => CustomForm::getDefault($this->table())->suuid,
             'value' => array_merge(['text' => 'calc read-only'], $values),
         ]);
         System::clearRequestSession();
