@@ -19,7 +19,7 @@
             <div class="form-group row"><label class="col-sm-4 control-label">{{ exmtrans('log_alerts.fields.quiet_hours') }}</label>
                 <div class="col-sm-2"><input type="number" class="form-control" name="quiet_hours" min="1" max="168" required value="{{ $settings['quiet_hours'] }}"></div></div>
         </div>
-        <div class="box-footer"><button type="submit" class="btn btn-default pull-right">{{ trans('admin.save') }}</button></div>
+        <div class="box-footer"><button type="submit" class="btn btn-primary pull-right">{{ trans('admin.save') }}</button></div>
     </form>
 </div>
 

@@ -563,8 +563,6 @@ class CustomFormController extends AdminControllerTableBase
 
         $form->text('form_view_name', exmtrans('custom_form.form_view_name'))
             ->required();
-        // the name in the other languages (ISS02859)
-        \Exceedone\Exment\Services\NameLocales::addArrayFields($form, exmtrans('custom_form.form_view_name'));
 
         $form->switchbool('default_flg', exmtrans('custom_form.default_flg'))
             ->default(false);
@@ -584,6 +582,9 @@ class CustomFormController extends AdminControllerTableBase
             ->help(exmtrans('custom_form.help.form_label_type'))
             ->default(FormLabelType::HORIZONTAL)
             ->options(FormLabelType::transArrayFilter('custom_form.form_label_type_options', FormLabelType::getFormLabelTypes()));
+        // the name in the other languages (ISS02859): after the settings, so that they do not
+        // push the settings down
+        \Exceedone\Exment\Services\NameLocales::addArrayFields($form, exmtrans('custom_form.form_view_name'));
         $box = new Box(exmtrans('custom_form.header_basic_setting'), $form);
         $box->tools(view('exment::tools.button', [
             'href' => 'javascript:void(0);',

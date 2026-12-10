@@ -66,7 +66,7 @@ HTML;
         return <<<HTML
 <div class="btn-group exm-grid-tool exm-grid-refresh" data-grid="{$gridId}" data-key="{$key}">
     <button type="button" class="btn btn-sm btn-default dropdown-toggle exm-refresh-btn"
-        data-bs-toggle="dropdown" aria-expanded="false" title="{$title}">
+        data-bs-toggle="dropdown" aria-expanded="false" title="{$title}" aria-label="{$title}">
         <i class="fa fa-refresh"></i><span class="exm-refresh-timer"></span>
     </button>
     <ul class="dropdown-menu dropdown-menu-end shadow">

@@ -292,7 +292,8 @@ class BackupRunScreenTest extends FeatureTestBase
                 continue;
             }
             $middleware = app('router')->gatherRouteMiddleware($route);
-            $this->assertContains(\ExmentAdminCore\Admin\Middleware\Permission::class, $middleware, $route->uri() . ' keeps the permission check');
+            // admin.permission is Exment's (a refused page is the page of Exment), on admin-core's check
+            $this->assertContains(\Exceedone\Exment\Middleware\AdminPermission::class, $middleware, $route->uri() . ' keeps the permission check');
             // and the action checks it again
             $action = $route->getActionName();
             $this->assertStringContainsString('BackupController@', $action, $route->uri());

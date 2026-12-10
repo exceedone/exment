@@ -49,7 +49,7 @@
                 <div class="col-sm-2"><input type="number" class="form-control" name="remind_days" min="0" max="60" required value="{{ $settings['remind_days'] }}"></div>
                 <div class="col-sm-6"><p class="help-block">{{ exmtrans('access_review.remind_days_help') }}</p></div></div>
         </div>
-        <div class="box-footer"><button type="submit" class="btn btn-default pull-right">{{ trans('admin.save') }}</button></div>
+        <div class="box-footer"><button type="submit" class="btn btn-primary pull-right">{{ trans('admin.save') }}</button></div>
     </form>
 </div>
 @endif
