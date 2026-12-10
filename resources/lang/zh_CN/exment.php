@@ -2175,6 +2175,7 @@ IP 地址: :ip
         'message' => [
             'description' => '使用双重验证时，请在此页面进行设置。详情请参阅<a href="%s" target="_blank">此处<i class="fa fa-external-link"></i></a>。※双重验证需要使用邮件发送功能，因此请先确认邮件能否正常发送。',
             'email_send_verify' => '验证码已发送至您的电子邮箱。请查收邮件并输入验证码。<br />※验证码有效期为 %s 分钟。',
+            'mail_sent_recently' => '刚刚已发送过邮件，请使用已收到的邮件。:minutes 分钟后可再次发送。',
             'google_email_sended' => '邮件已发送。请关闭此页面，并通过收到的邮件中的链接设置 Google 双重验证。',
             'input_number' => '请输入 6 位验证码',
             'verify_failed' => '验证失败。验证码错误或已过期。',

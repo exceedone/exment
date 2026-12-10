@@ -2175,6 +2175,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'message' => [
             'description' => 'Nếu sử dụng xác thực hai yếu tố, vui lòng thiết lập trên màn hình này. Chi tiết xem <a href="%s" target="_blank">tại đây<i class="fa fa-external-link"></i></a>. *Xác thực hai yếu tố cần chức năng gửi email, vì vậy trước tiên cần kiểm tra kết nối gửi email.',
             'email_send_verify' => 'Mã xác thực đã được gửi đến địa chỉ email của bạn. Vui lòng kiểm tra email và nhập mã xác thực.<br />*Mã xác thực có hiệu lực trong %s phút.',
+            'mail_sent_recently' => 'Email đã được gửi cách đây ít phút: hãy dùng email bạn đã nhận. Có thể gửi lại sau :minutes phút.',
             'google_email_sended' => 'Đã gửi email. Vui lòng đóng màn hình này và thiết lập xác thực hai yếu tố Google từ liên kết trong email đã nhận.',
             'input_number' => 'Nhập mã xác thực 6 chữ số',
             'verify_failed' => 'Xác thực thất bại. Mã xác thực không đúng hoặc đã hết hạn.',
