@@ -10,7 +10,8 @@ use Exceedone\Exment\Model\CustomValue;
  * The page of the contracts (the contract pack of 7.4, made an application): the contracts in
  * force, the ones that end soon, the ones whose notice of cancellation is due soon, and their
  * amounts. Read from the table of the pack ("legal_contract"), as the person who looks may read it
- * (the permissions of the table). Off until it is turned on in Feature management.
+ * (the permissions of the table). Off until it is turned on in Feature management. The counts and
+ * the sums are made by the database (BoardQuery).
  */
 class ContractApp
 {
@@ -50,9 +51,29 @@ class ContractApp
     public static function summary(CustomTable $table, ?Carbon $today = null): array
     {
         $today = ($today ?? Carbon::today())->copy()->startOfDay();
-        $rows = [];
         // the permissions of the table are those of the person who looks (the query of the model)
-        foreach ($table->getValueModel()->query()->whereIn('value->status', static::IN_FORCE)->get() as $value) {
+        $inForce = fn () => $table->getValueModel()->query()->whereIn('value->status', static::IN_FORCE);
+
+        // counted and added up by the database, by type
+        $count = 0;
+        $amount = 0.0;
+        $byType = [];
+        foreach (BoardQuery::groups($inForce(), $table, ['contract_type'], 'amount') as $group) {
+            $count += $group['count'];
+            $amount += $group['sum'];
+            $key = strval($group['row']->getValue('contract_type', true));
+            $key = $key !== '' ? $key : '-';
+            $byType[$key] = ['count' => ($byType[$key]['count'] ?? 0) + $group['count'], 'amount' => ($byType[$key]['amount'] ?? 0) + $group['sum']];
+        }
+        ksort($byType);
+
+        // the lists: only the contracts that end from today, within the days looked ahead or
+        // within the longest notice of them
+        $longest = $inForce()->toBase()->select(BoardQuery::raw('max(' . BoardQuery::number($table, 'notice_period') . ') as board_notice'))->first();
+        $window = max(static::SOON_DAYS, static::NOTICE_DAYS + max(0, intval(ceil(floatval($longest->board_notice ?? 0)))));
+        $query = BoardQuery::before(BoardQuery::after($inForce(), $table, 'end_date', $today), $table, 'end_date', $today->copy()->addDays($window + 1));
+        $rows = [];
+        foreach ($query->get() as $value) {
             /** @var CustomValue $value */
             $end = static::date($value->getValue('end_date'));
             $notice = intval($value->getValue('notice_period'));
@@ -75,12 +96,6 @@ class ContractApp
         }
 
         $within = fn (?Carbon $date, int $days) => isset($date) && $date->greaterThanOrEqualTo($today) && $date->lessThanOrEqualTo($today->copy()->addDays($days));
-        $byType = [];
-        foreach ($rows as $row) {
-            $key = $row['type_text'] !== '' ? $row['type_text'] : '-';
-            $byType[$key] = ['count' => ($byType[$key]['count'] ?? 0) + 1, 'amount' => ($byType[$key]['amount'] ?? 0) + $row['amount']];
-        }
-        ksort($byType);
 
         $ending = array_values(array_filter($rows, fn ($row) => $within($row['end_date'], static::SOON_DAYS)));
         usort($ending, fn ($a, $b) => $a['end_date'] <=> $b['end_date']);
@@ -96,11 +111,11 @@ class ContractApp
         usort($notices, fn ($a, $b) => $a['notice_by'] <=> $b['notice_by']);
 
         return [
-            'in_force' => count($rows),
+            'in_force' => $count,
             'end_30' => count(array_filter($rows, fn ($row) => $within($row['end_date'], 30))),
             'end_90' => count($ending),
             'notice_soon' => count($notices),
-            'amount' => array_sum(array_column($rows, 'amount')),
+            'amount' => $amount,
             'by_type' => $byType,
             'ending' => array_slice($ending, 0, static::LIST_MAX),
             'notices' => array_slice($notices, 0, static::LIST_MAX),
