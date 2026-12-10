@@ -336,8 +336,10 @@ class EditConflictTest extends ApiTestBase
 
         $told = EditConflict::toldFor($table->table_name, $id);
         $this->assertNotNull($told);
-        $columns = collect($told['conflict']['columns'])->keyBy('column');
-        $this->assertTrue($columns->has('text'), 'the encrypted column is told as changed');
+        /** @var array<int, array{column: string, before: mixed, now: mixed}> $told_columns */
+        $told_columns = (array)$told['conflict']['columns'];
+        $columns = array_column($told_columns, null, 'column');
+        $this->assertArrayHasKey('text', $columns, 'the encrypted column is told as changed');
         $this->assertSame(EncryptedValue::MASK, $columns['text']['before']);
         $this->assertSame(EncryptedValue::MASK, $columns['text']['now']);
 
