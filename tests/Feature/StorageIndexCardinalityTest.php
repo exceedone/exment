@@ -117,6 +117,41 @@ class StorageIndexCardinalityTest extends FeatureTestBase
         $this->assertArrayNotHasKey(PhysicalNaming::stagingIndex($col('filtered')), $indexes);
     }
 
+    /**
+     * A table converted with another mode (here 'composite', as the tester's MariaDB table) is brought to the mode of
+     * now ('skip') by exment:storage-reindex, without converting it again; a second run changes nothing.
+     */
+    public function testReindexBringsAConvertedTableToTheCurrentMode(): void
+    {
+        config([
+            'exment.storage_auto_index_budget' => 40,
+            'exment.storage_auto_index_low_cardinality_min_rows' => 60,
+            'exment.storage_auto_index_low_cardinality_ratio' => 0.05,
+        ]);
+        $table = $this->convertedTable('hyb_cardr_');
+        $few = PhysicalNaming::stagingIndex(CustomColumn::getEloquent('few', $table));
+        $many = PhysicalNaming::stagingIndex(CustomColumn::getEloquent('many', $table));
+
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-reindex', ['table' => $table->table_name]));
+        $indexes = $this->indexes($table);
+        $this->assertSame([PhysicalNaming::stagingColumn(CustomColumn::getEloquent('few', $table)), 'id'], $indexes[$few] ?? null, 'composite: (column, id)');
+        $this->assertArrayHasKey($many, $indexes);
+        $this->assertSame([], app(StorageAutoIndexer::class)->lowCardinalityMismatches($table));
+
+        config(['exment.storage_auto_index_low_cardinality' => 'skip']);
+        $this->assertSame([$few], array_column(app(StorageAutoIndexer::class)->lowCardinalityMismatches($table), 'index_name'));
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-reindex', ['table' => $table->table_name, '--dry-run' => true]));
+        $this->assertArrayHasKey($few, $this->indexes($table), 'a dry run changes nothing');
+
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-reindex', ['table' => (string)$table->id]));
+        $indexes = $this->indexes($table);
+        $this->assertArrayNotHasKey($few, $indexes, 'skip: the column with few values has no index');
+        $this->assertArrayHasKey($many, $indexes, 'the other indexes stay');
+
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-reindex', ['table' => $table->table_name]));
+        $this->assertSame($indexes, $this->indexes($table), 'run again: nothing changes');
+    }
+
     public function testTheEstimateCanBeTurnedOffOrMadeStricter(): void
     {
         config([

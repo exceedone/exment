@@ -381,6 +381,82 @@ class StorageAutoIndexer
     }
 
     /**
+     * The automatic indexes already made (named PhysicalNaming::stagingIndex) whose shape is not what the mode of a
+     * column with few values asks for now (lowCardinalityMode(): changed, or a table converted before the estimate
+     * or with another default): an index the mode does not want, or a plain index where it wants (column, id).
+     * Estimated as plan() does for a new index. A column that does not have few values is never listed.
+     *
+     * @return array<int, array{index_name: string, column: string, has: array<int, string>, wants: string}> wants: 'none' | 'composite'
+     */
+    public function lowCardinalityMismatches(CustomTable $table): array
+    {
+        if (static::lowCardinalityMode() === 'off') {
+            return [];
+        }
+        $db_table_name = getDBTableName($table);
+        $has = [];
+        foreach (DB::connection()->getSchemaBuilder()->getIndexes($db_table_name) as $i) {
+            $has[(string)$i['name']] = array_map('strval', (array)$i['columns']);
+        }
+        $present = [];
+        foreach ($this->plan($table)['candidates'] as $c) {
+            if ($c['status'] === 'present' && isset($has[(string)$c['index_name']])) {
+                // judged as if it were to be made now
+                $present[] = ['status' => 'candidate'] + $c;
+            }
+        }
+        $out = [];
+        foreach ($this->applyCardinality($db_table_name, $present) as $c) {
+            $columns = $has[(string)$c['index_name']];
+            if ($c['status'] === 'excluded_low_cardinality') {
+                $out[] = ['index_name' => (string)$c['index_name'], 'column' => (string)$c['column'], 'has' => $columns, 'wants' => 'none'];
+            } elseif ($c['shape'] === 'composite' && $columns !== static::indexColumns($c)) {
+                $out[] = ['index_name' => (string)$c['index_name'], 'column' => (string)$c['column'], 'has' => $columns, 'wants' => 'composite'];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Drop the automatic indexes of lowCardinalityMismatches() (a table reading physical; outside any transaction,
+     * with the short lock wait). The index chain (runOnce) then makes (column, id) where the mode wants it. Each
+     * drop is kept in the history of the indexes of the table and logged.
+     *
+     * @return array<string, string> index name => 'dropped' | 'failed'
+     */
+    public function dropLowCardinalityMismatches(CustomTable $table): array
+    {
+        if (!$this->availability->isAvailable()) {
+            throw new StorageConversionException('conversion is not available', ['missing' => $this->availability->missing()]);
+        }
+        $storage = TableStorage::fresh($table);
+        if (DB::transactionLevel() > 0 || $storage->state() !== StorageState::PHYSICAL_READ) {
+            return [];
+        }
+        $db_table_name = getDBTableName($table);
+        $out = [];
+        foreach ($this->lowCardinalityMismatches($table) as $m) {
+            $code = null;
+            try {
+                DdlLockTimeout::run(function () use ($db_table_name, $m) {
+                    DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($m) {
+                        $blueprint->dropIndex($m['index_name']);
+                    });
+                });
+            } catch (\Illuminate\Database\QueryException $ex) {
+                $code = PhysicalSchemaManager::dbErrorCode($ex);
+            }
+            $dropped = !$this->indexExists($db_table_name, $m['index_name']);
+            $out[$m['index_name']] = $dropped ? 'dropped' : 'failed';
+            $this->record($table, $storage->generation(), ['index_name' => $m['index_name'], 'column' => $m['column'], 'shape' => $m['wants']],
+                $dropped ? 'dropped' : 'failed', $dropped ? 'low_cardinality_' . $m['wants'] : ($code ?? 'not_dropped'));
+            Log::info('storage: an automatic index of a column with few values was dropped (' . static::lowCardinalityMode() . ')',
+                ['table_id' => $table->id, 'index' => $m['index_name'], 'wants' => $m['wants'], 'dropped' => $dropped, 'code' => $code]);
+        }
+        return $out;
+    }
+
+    /**
      * How a column with few values is indexed (config exment.storage_auto_index_low_cardinality):
      *  'composite' - the index is made on (column, id) when the user turned the search index on for it
      *                or a view sorts by it; a column a view only filters, summarizes or groups by gets none
