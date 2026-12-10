@@ -36,6 +36,9 @@ class SiteSpec
     /** The words in the name of a setting that tell a secret (its value is never read). */
     public const SECRET_WORDS = ['password', 'secret', 'token', 'key', 'private', 'credential'];
 
+    /** The settings that hold webhooks (name => url, ...): only their names and hosts are shown. */
+    public const WEBHOOK_SETTINGS = ['automation_webhooks'];
+
     /**
      * The document: its cover, and the sections asked for (all; tables only; the tables given).
      *
@@ -435,7 +438,9 @@ class SiteSpec
         $out = [];
         foreach (Define::SYSTEM_SETTING_NAME_VALUE as $name => $setting) {
             $secret = static::isSecretSetting(strval($name), (array) $setting);
-            if ($secret) {
+            if (in_array(strval($name), static::WEBHOOK_SETTINGS, true)) {
+                $value = static::webhookHosts(\Exceedone\Exment\Model\System::{$name}());
+            } elseif ($secret) {
                 $raw = \DB::table(\Exceedone\Exment\Enums\SystemTableName::SYSTEM)->where('system_name', $name)->value('system_value');
                 $value = is_null($raw) || $raw === '' ? '' : strval(exmtrans('site_spec.set'));
             } else {
@@ -448,6 +453,29 @@ class SiteSpec
             $out[] = ['name' => strval($name), 'group' => strval($setting['group'] ?? ''), 'value' => mb_strimwidth($value, 0, 200, '…'), 'secret' => $secret];
         }
         return $out;
+    }
+
+    /**
+     * The webhooks of a setting (name => ['url' => ..., ...]) as "name (host)": not their paths, queries or secrets.
+     *
+     * @param mixed $value
+     */
+    public static function webhookHosts($value): string
+    {
+        if (is_string($value)) {
+            $value = json_decode($value, true);
+        } elseif (is_object($value)) {
+            $value = json_decode(strval(json_encode($value)), true);
+        }
+        if (!is_array($value)) {
+            return '';
+        }
+        $out = [];
+        foreach ($value as $name => $destination) {
+            $url = is_array($destination) && is_string($destination['url'] ?? null) ? $destination['url'] : '';
+            $out[] = strval($name) . ($url !== '' ? ' (' . static::hostOf($url) . ')' : '');
+        }
+        return implode(', ', $out);
     }
 
     /** @param array<string, mixed> $setting */
