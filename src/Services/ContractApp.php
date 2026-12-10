@@ -69,7 +69,7 @@ class ContractApp
 
         // the lists: only the contracts that end from today, within the days looked ahead or
         // within the longest notice of them
-        $longest = $inForce()->toBase()->select(\DB::raw('max(' . BoardQuery::number($table, 'notice_period') . ') as board_notice'))->first();
+        $longest = $inForce()->toBase()->select(\BBoardQuery::raw('max(' . BoardQuery::number($table, 'notice_period') . ') as board_notice'))->first();
         $window = max(static::SOON_DAYS, static::NOTICE_DAYS + max(0, intval(ceil(floatval($longest->board_notice ?? 0)))));
         $query = BoardQuery::before(BoardQuery::after($inForce(), $table, 'end_date', $today), $table, 'end_date', $today->copy()->addDays($window + 1));
         $rows = [];

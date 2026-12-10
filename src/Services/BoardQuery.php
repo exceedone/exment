@@ -27,6 +27,15 @@ use Exceedone\Exment\Model\CustomValue;
 class BoardQuery
 {
     /**
+     * SQL made here from the names of the columns (wrapped by the grammar) and fixed text, with
+     * the values bound: an expression for the query builder.
+     */
+    public static function raw(string $sql): \Illuminate\Database\Query\Expression
+    {
+        return new \Illuminate\Database\Query\Expression($sql);
+    }
+
+    /**
      * The column in SQL, with its table: its index when it has one, else its JSON value.
      */
     public static function column(CustomTable $table, string $name): string
@@ -73,9 +82,9 @@ class BoardQuery
             $select .= ', sum(' . static::number($table, $sum) . ') as board_sum';
         }
         $base = (clone $query)->toBase();
-        $base->select(\DB::raw($select));
+        $base->select(\static::raw($select));
         foreach ($columns as $column) {
-            $base->groupBy(\DB::raw(static::column($table, $column)));
+            $base->groupBy(\static::raw(static::column($table, $column)));
         }
         $groups = [];
         foreach ($base->get() as $group) {
@@ -109,7 +118,7 @@ class BoardQuery
      */
     public static function before($query, CustomTable $table, string $column, \Carbon\Carbon $day)
     {
-        return $query->whereRaw(\DB::raw(static::column($table, $column) . ' < ?'), [$day->format('Y-m-d')]);
+        return $query->whereRaw(\static::raw(static::column($table, $column) . ' < ?'), [$day->format('Y-m-d')]);
     }
 
     /**
@@ -120,6 +129,6 @@ class BoardQuery
      */
     public static function after($query, CustomTable $table, string $column, \Carbon\Carbon $day)
     {
-        return $query->whereRaw(\DB::raw(static::column($table, $column) . ' >= ?'), [$day->format('Y-m-d')]);
+        return $query->whereRaw(\static::raw(static::column($table, $column) . ' >= ?'), [$day->format('Y-m-d')]);
     }
 }
