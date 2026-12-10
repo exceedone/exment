@@ -1044,6 +1044,11 @@ return [
                 'explain' => 'The sign-in cookie: not readable by JavaScript, not sent with requests from other sites, and on https sent only over https.',
                 'warning' => 'Some settings of the cookie should be changed.',
             ],
+            'saml_library' => [
+                'label' => 'The library for SAML login',
+                'explain' => 'A SAML login setting needs the library onelogin/php-saml on the server.',
+                'warning' => 'A SAML login is set, but the library onelogin/php-saml is not installed: the SAML login does not work. Run composer require onelogin/php-saml on the server.',
+            ],
         ],
     ],
 
@@ -2183,6 +2188,7 @@ If it was not you, change your password and tell the administrators.",
 
         'message' => [
             'not_install_library' => '*The library to execute :name is not set. <a href=":url" target="_blank">Follow the steps below<i class="fa fa-external-link"></i></a> to install.',
+            'saml_library_missing' => 'The SAML login needs the library onelogin/php-saml, which is not installed. On the server, in the folder of Exment, run: composer require :package',
             'login_provider_caution' => '*First, additional settings for OAuth login are required. <a href=":url" target="_blank">Follow the steps below<i class="fa fa-external-link"></i></a> to install.',
             'login_test_description' => 'Test the login with the set login information.<br />We recommend performing a login test before activating the login settings. <br>*If the setting value has been changed, save it first and then perform the test.',
             'not_match_mapping' => 'The :mappingKey specified in the Exment field :key was not included in the field from the provider.',
@@ -2239,6 +2245,7 @@ If it was not you, change your password and tell the administrators.",
         'message' => [
             'description' => 'If you use 2-step verification, configure on this page. Please refer to <a href="%s" target="_blank">here<i class="fa fa-external-link"></i></a>for details. *In 2-step authentication, since the e-mail sending function is required, it is necessary to check e-mail connectivity first.',
             'email_send_verify' => 'The authorization code has been sent to your email address. Please check your email and enter your verification code.<br />* The certification code is valid for %s minutes.',
+            'mail_sent_recently' => 'A mail was sent a short while ago: use the one you received. Another can be sent in :minutes minute(s).',
             'google_email_sended' => 'I sent an e-mail. Close this page and set up Google 2-step verification from the link of the received email.',
             'input_number' => 'Enter 6 digit authentication code',
             'verify_failed' => 'Certification failed. The authentication code is incorrect or has expired.',
