@@ -115,9 +115,9 @@ dc exec -T php grep -E '^(APP_ENV|APP_URL|DB_|QUEUE_CONNECTION|EXMENT_)' .env
 
 ```bash
 mkdir -p exment-boilerplate/storage/iss64
-cp <この md のフォルダー>/iss64_*.php exment-boilerplate/storage/iss64/
+cp <exment の枝>/tests/iss64/{register,setup,loop,check}.php exment-boilerplate/storage/iss64/
 dc exec -T php chown -R www-data:www-data storage/iss64
-for f in register setup loop check; do app php -l storage/iss64/iss64_$f.php; done
+for f in register setup loop check; do app php -l storage/iss64/$f.php; done
 app php storage/iss64/register.php      # registered: ... と出る
 ```
 
@@ -165,6 +165,8 @@ docker compose -f docker-compose.yml -f docker-compose.mysql.yml exec -u www-dat
 
 - テストの間、ずっと動かしておきます。止まったら同じコマンドでまた動かし、時刻を記録します。
 - **`.env` の `EXMENT_STORAGE_CONVERSION_ENABLED` を変えたときは、ワーカーを止めて動かし直します**（Ctrl+C → 同じコマンド。supervisor などで動かしているときは `php artisan queue:restart`）。ワーカーは起動したときの `.env` のまま動くので、変える前から動いているワーカーでは「物理列を準備する」などのジョブが失敗します。そのときは変換の画面の「進み具合」に「失敗しました（…ワーカーを再起動…）」と出るので、ワーカーを動かし直してから「もう一度」を押します。機能の管理のオン・オフはデータベースから読むので、動かし直しは要りません。
+- ワーカーが動いているかは、コンテナに `ps` がないので `/proc` で数えます：
+  `dc exec -T php sh -c 'grep -l "[q]ueue:work" /proc/[0-9]*/cmdline 2>/dev/null | wc -l'`（1 以上なら動いている）
 
 ## 2. データを作る
 
@@ -371,6 +373,7 @@ docker compose -f docker-compose.yml -f docker-compose.mysql.yml exec -u www-dat
 1. 画面：テーブル `iss64_main` の列の設定 → 新規（`http://localhost:8164/column/iss64_main/create`）。列名 `add1`、テキスト、検索インデックスなし。開発者ツールを開いたまま保存します。
 2. 記録：保存の要求の Time、時刻。
 3. 同じ時間をコマンドでも測れます（画面と同じ処理を通ります。`tinker` が入っていないときは、画面だけでかまいません）。
+   - コンテナの www-data は `/var/www/.config/psysh` に書けず、`tinker` が止まることがあります。そのときは前に `XDG_CONFIG_HOME=/tmp` を付けます（例：`dc exec -T -u www-data -e XDG_CONFIG_HOME=/tmp php php artisan tinker --execute='...'`）。
 
 ```bash
 app php artisan tinker --execute='$t=microtime(true); try { \Exceedone\Exment\Model\CustomColumn::create(["custom_table_id"=>\Exceedone\Exment\Model\CustomTable::getEloquent("iss64_main")->id,"column_name"=>"add2","column_view_name"=>"add2","column_type"=>"text","options"=>[]]); echo "added"; } catch (\Throwable $e) { echo get_class($e)." ".$e->getMessage(); } echo " ".round(microtime(true)-$t,2)." s\n";'
