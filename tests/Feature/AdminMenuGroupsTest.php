@@ -107,6 +107,68 @@ class AdminMenuGroupsTest extends FeatureTestBase
         $this->assertContains('workflow', $this->children('admin_data'));
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function snapshot(): array
+    {
+        return DB::table('admin_menu')->orderBy('id')->get(['id', 'parent_id', 'order', 'title'])->map(function ($row) {
+            return (array) $row;
+        })->all();
+    }
+
+    public function testASiteWithTheMenuBeforeMayChooseTheGroups(): void
+    {
+        $this->makeOldAdminMenu();
+        $admin = DB::table('admin_menu')->where('menu_type', 'parent_node')->where('menu_name', 'admin')->value('id');
+        $site = \Exceedone\Exment\Model\Menu::siteLocale();
+        DB::table('admin_menu')->where('id', $admin)->update(['title' => trans('exment::exment.menu.system_definitions.admin_system', [], $site)]);
+        DB::table('admin_menu')->insert([
+            'parent_id' => $admin, 'order' => 4, 'title' => 'Tenant settings', 'icon' => 'fa-building', 'uri' => 'tenant-settings',
+            'menu_type' => 'custom', 'menu_name' => 'tenant-settings', 'menu_target' => null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $before = $this->snapshot();
+
+        // the page offers it, with what changes
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $this->get(admin_url('auth/menu_arrange'))->assertOk()
+            ->assertSee(exmtrans('menu.arrange.grouped_button'), false)
+            ->assertSee('name="layout" value="grouped"', false);
+
+        $this->post(admin_url('auth/menu_arrange'), ['layout' => 'grouped'])->assertRedirect(admin_url('auth/menu'));
+
+        $arranger = new MenuArranger();
+        $this->assertTrue($arranger->siteGrouped());
+        $this->assertSame(['backup', 'version_thinning', 'storage_usage', 'mail_queue'], array_values(array_intersect($this->children('admin_tools'), ['backup', 'version_thinning', 'storage_usage', 'mail_queue', 'trash'])));
+        $this->assertContains('log_management', $this->children('admin_logs'));
+        $this->assertSame(['workflow', 'automations', 'scheduled_jobs', 'sync'], array_values(array_intersect($this->children('admin_automation'), ['workflow', 'automations', 'scheduled_jobs', 'sync'])));
+        // a menu of the site stays in its group; the group of Exment takes the name of 7.4.0
+        $this->assertContains('tenant-settings', $this->children('admin'));
+        $this->assertSame(MenuArranger::adminGroupTitle('admin'), DB::table('admin_menu')->where('id', $admin)->value('title'));
+        // from now on the site is arranged in the groups
+        $this->assertSame([], $arranger->plan());
+
+        // Undo: the menu, the names and no group of 7.4.0
+        $this->assertTrue($arranger->restore());
+        $this->assertEquals($before, $this->snapshot());
+        $this->assertFalse((new MenuArranger())->siteGrouped());
+    }
+
+    public function testANewSiteIsNotOfferedTheGroupsAgain(): void
+    {
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $this->get(admin_url('auth/menu_arrange'))->assertOk()
+            ->assertDontSee('name="layout" value="grouped"', false);
+    }
+
+    public function testATitleAnAdministratorGaveStaysWhenChoosingTheGroups(): void
+    {
+        $this->makeOldAdminMenu();
+        DB::table('admin_menu')->where('menu_type', 'parent_node')->where('menu_name', 'admin')->update(['title' => 'Our settings']);
+        (new MenuArranger(true))->arrange();
+        $this->assertSame('Our settings', DB::table('admin_menu')->where('menu_type', 'parent_node')->where('menu_name', 'admin')->value('title'));
+    }
+
     public function testAMenuMadeLaterGoesIntoItsGroup(): void
     {
         $this->assertSame('admin_logs', MenuArranger::groupOf('log_alerts'));
