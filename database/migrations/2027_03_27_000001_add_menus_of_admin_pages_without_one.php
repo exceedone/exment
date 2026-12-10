@@ -47,13 +47,13 @@ return new class extends Migration
             if (!isset($parent)) {
                 continue;
             }
-            $define = \Exceedone\Exment\Model\Define::MENU_SYSTEM_DEFINITION[$name] ?? [];
+            $define = array_get(\Exceedone\Exment\Model\Define::MENU_SYSTEM_DEFINITION, $name, []);
             DB::table($menuTable)->insert([
                 'parent_id' => $parent->id,
                 'order' => intval(DB::table($menuTable)->where('parent_id', $parent->id)->max('order')) + 1,
                 'title' => \Exceedone\Exment\Model\Menu::systemTitle($name),
-                'icon' => $define['icon'] ?? null,
-                'uri' => $define['uri'] ?? $name,
+                'icon' => array_get($define, 'icon'),
+                'uri' => array_get($define, 'uri', $name),
                 'menu_type' => 'system',
                 'menu_name' => $name,
                 'menu_target' => $name,
