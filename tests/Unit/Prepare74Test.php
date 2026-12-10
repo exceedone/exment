@@ -76,7 +76,7 @@ class Prepare74Test extends UnitTestBase
             'require laravel/passport' => '^13.0',
             'require laravel/sanctum' => '^4.3.1',
             'require laravel/tinker' => '^3.0',
-            'require phpoffice/phpspreadsheet' => '^2.4.2',
+            'require phpoffice/phpspreadsheet' => '^2.4.10',
             'require symfony/css-selector' => '^7.0|^8.0',
             'require symfony/dom-crawler' => '^7.0|^8.0',
             'require-dev phpunit/phpunit' => '^12.5',
@@ -108,6 +108,25 @@ class Prepare74Test extends UnitTestBase
         $this->assertFalse(Prepare74::phpOk('8.2.30'));
         $this->assertTrue(Prepare74::phpOk('8.3.0'));
         $this->assertTrue(Prepare74::phpOk('8.5.1'));
+    }
+
+    public function testTheDatabase(): void
+    {
+        $this->assertNull(Prepare74::databaseTooOld(null), 'not known: not stopped here');
+        $this->assertNull(Prepare74::databaseTooOld(['type' => 'mysql', 'version' => '8.0.36']));
+        $this->assertNull(Prepare74::databaseTooOld(['type' => 'mysql', 'version' => '8.4.3']));
+        $this->assertNull(Prepare74::databaseTooOld(['type' => 'mariadb', 'version' => '10.11.6-MariaDB-ubu2204']));
+        $this->assertNull(Prepare74::databaseTooOld(['type' => 'mariadb', 'version' => '11.4.2-MariaDB']));
+        $this->assertNull(Prepare74::databaseTooOld(['type' => 'sqlsrv', 'version' => '15.00.2000']));
+
+        $message = Prepare74::databaseTooOld(['type' => 'mysql', 'version' => '5.7.44-log']);
+        $this->assertNotNull($message);
+        $this->assertStringContainsString('MySQL 5.7.44-log', $message);
+        $this->assertStringContainsString('MySQL 8.0 or later', $message);
+        $this->assertStringContainsString('Nothing was changed', $message);
+        $this->assertNotNull(Prepare74::databaseTooOld(['type' => 'mariadb', 'version' => '10.6.21-MariaDB-ubu2204']));
+        $this->assertNotNull(Prepare74::databaseTooOld(['type' => 'mariadb', 'version' => '10.5.9-MariaDB']));
+        $this->assertNotNull(Prepare74::databaseTooOld(['type' => 'sqlsrv', 'version' => '12.00.6024']));
     }
 
     public function testTheCommandChangesNothingWithoutWrite(): void

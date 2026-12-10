@@ -6,7 +6,7 @@ use Exceedone\Exment\Services\Prepare74;
 use Illuminate\Console\Command;
 
 /**
- * Get a site of Exment 7.3 ready for 7.4: checks the PHP, shows what changes in composer.json
+ * Get a site of Exment 7.3 ready for 7.4: checks the PHP and the database, shows what changes in composer.json
  * for Laravel 13 and the lines of composer to run; with --write, keeps a copy of composer.json
  * and writes the changes. It changes nothing else (composer and the update are run after).
  */
@@ -24,7 +24,7 @@ class Prepare74Command extends Command
     /**
      * @var string
      */
-    protected $description = 'Get this site ready for Exment 7.4: check the PHP, change composer.json for Laravel 13';
+    protected $description = 'Get this site ready for Exment 7.4: check the PHP and the database, change composer.json for Laravel 13';
 
     public function __construct()
     {
@@ -47,6 +47,22 @@ class Prepare74Command extends Command
             return 1;
         }
         $this->info("PHP $php: OK");
+
+        // 7.4 needs MySQL 8.0 / MariaDB 10.11 / SQL Server 2016 (13.0): checked before composer.json
+        // is changed, else the site gets the code of 7.4 that its database cannot run
+        $database = Prepare74::database();
+        if (($tooOld = Prepare74::databaseTooOld($database)) !== null) {
+            foreach (explode("\n", $tooOld) as $line) {
+                $this->error($line);
+            }
+            $this->line('https://exment.net/docs/#/ja/update/v7_4_0');
+            return 1;
+        }
+        if (isset($database)) {
+            $this->info("Database {$database['version']}: OK");
+        } else {
+            $this->warn('The version of the database could not be read: check that it is MySQL 8.0, MariaDB 10.11, SQL Server 2016 or later. / データベースの版を読めませんでした。MySQL 8.0・MariaDB 10.11・SQL Server 2016 以上か確かめてください。');
+        }
 
         $path = strval($this->option('path') ?: base_path('composer.json'));
         $contents = is_file($path) && is_readable($path) ? @file_get_contents($path) : false;
