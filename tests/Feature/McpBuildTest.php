@@ -236,6 +236,51 @@ class McpBuildTest extends FeatureTestBase
         $this->assertStringContainsString('already', (string) $again['content'][0]['text']);
     }
 
+    /**
+     * The columns of a table made here are in its view of all the data (each of them, not the
+     * ones with a search index only), a column added later comes before the dates the view ends
+     * with, and a record is found by the words of its text columns.
+     */
+    public function testTheColumnsAreInTheViewAndFoundByWords(): void
+    {
+        $key = $this->key(TestDefine::TESTDATA_USER_LOGINID_ADMIN, [ApiScope::TABLE_READ, ApiScope::TABLE_WRITE, ApiScope::VALUE_READ, ApiScope::VALUE_WRITE]);
+        $request = $this->request();
+        $request['columns'][] = ['name' => 'amount', 'label' => 'Amount', 'type' => 'integer'];
+        $planned = $this->data($this->tool($key, 'plan_table', $request));
+        $this->assertSame([true, true, true, false], array_column($planned['plan']['columns'], 'indexed'));
+        $this->data($this->tool($key, 'create_table', $request + ['confirmation' => $planned['confirmation']]));
+        System::clearCache();
+        $table = CustomTable::getEloquent(static::TABLE);
+        $item = CustomColumn::getEloquent('item', $table);
+        $this->assertTrue(boolval($item->getOption('index_enabled')));
+        $this->assertTrue(boolval($item->getOption('freeword_search')));
+        $this->assertFalse(boolval(CustomColumn::getEloquent('amount', $table)->getOption('index_enabled')), 'a number: as the column page makes it');
+
+        // the view of all the data: the id, each column in its order, the dates
+        $names = fn () => \Exceedone\Exment\Model\CustomView::getAllData($table)->custom_view_columns()->orderBy('order')->orderBy('id')->get()->map(fn ($c) => strval($c->view_column_type) === strval(\Exceedone\Exment\Enums\ConditionType::COLUMN) ? strval(CustomColumn::getEloquent($c->view_column_target_id)->column_name) : strval(array_get(\Exceedone\Exment\Enums\SystemColumn::getOption(['id' => $c->view_column_target_id]), 'name')))->all();
+        $this->assertSame(['id', 'item', 'due', 'state', 'amount', 'created_at', 'updated_at'], $names());
+        $this->assertSame(intval(\Exceedone\Exment\Model\CustomView::getAllData($table)->id), intval(\Exceedone\Exment\Model\CustomView::getDefault($table, false)->id));
+
+        $more = ['table' => static::TABLE, 'columns' => [['name' => 'memo', 'type' => 'text'], ['name' => 'count', 'type' => 'decimal']]];
+        $plannedMore = $this->data($this->tool($key, 'plan_columns', $more));
+        $this->data($this->tool($key, 'add_columns', $more + ['confirmation' => $plannedMore['confirmation']]));
+        System::clearCache();
+        $table = CustomTable::getEloquent(static::TABLE);
+        $this->assertSame(['id', 'item', 'due', 'state', 'amount', 'memo', 'count', 'created_at', 'updated_at'], $names());
+        $this->assertTrue(boolval(CustomColumn::getEloquent('memo', $table)->getOption('freeword_search')));
+
+        // found by the words of a text column, as the search box of the list finds it
+        $value = $table->getValueModel();
+        $value->setValue(['item' => 'projector lamp', 'memo' => 'shelf seven', 'amount' => 3]);
+        $value->save();
+        foreach (['projector', 'shelf'] as $q) {
+            $found = $this->data($this->tool($key, 'search_data', ['table' => static::TABLE, 'q' => $q]));
+            $this->assertSame(1, $found['count'], $q);
+            $this->assertSame(intval($value->id), intval($found['rows'][0]['id']));
+        }
+        $this->assertSame(0, $this->data($this->tool($key, 'search_data', ['table' => static::TABLE, 'q' => 'nothing-like-it']))['count']);
+    }
+
     public function testColumnsAreNotAddedToTheTablesOfTheSystem(): void
     {
         $key = $this->key(TestDefine::TESTDATA_USER_LOGINID_ADMIN, [ApiScope::TABLE_READ, ApiScope::TABLE_WRITE]);
@@ -304,6 +349,50 @@ class McpBuildTest extends FeatureTestBase
         $this->assertStringContainsString('already', (string) $again['content'][0]['text']);
         // not for the tables of the system
         $this->assertTrue($this->tool($key, 'plan_view', ['table' => 'user', 'name' => 'x', 'columns' => ['user_name']])['isError']);
+    }
+
+    /**
+     * A view sorts by a column with a search index only (as the view page offers): a sort by
+     * another column was kept and not applied, the rows came in the order they were made.
+     */
+    public function testAViewSortsByAnIndexedColumnOnly(): void
+    {
+        $key = $this->madeTable();
+        // a number: made without a search index
+        $columns = ['table' => static::TABLE, 'columns' => [['name' => 'amount', 'label' => 'Amount', 'type' => 'integer']]];
+        $planned = $this->data($this->tool($key, 'plan_columns', $columns));
+        $this->data($this->tool($key, 'add_columns', $columns + ['confirmation' => $planned['confirmation']]));
+        System::clearCache();
+        $table = CustomTable::getEloquent(static::TABLE);
+        $this->assertFalse(boolval(CustomColumn::getEloquent('amount', $table)->index_enabled));
+
+        $described = [];
+        foreach ((array) $this->data($this->tool($key, 'get_table', ['table' => static::TABLE]))['columns'] as $column) {
+            $described[$column['column']] = $column;
+        }
+        $this->assertFalse($described['amount']['sortable']);
+        $this->assertTrue($described['due']['sortable']);
+
+        $byAmount = ['table' => static::TABLE, 'name' => 'By amount', 'columns' => ['item', 'amount'], 'sorts' => [['column' => 'amount', 'direction' => 'desc']]];
+        $refused = $this->tool($key, 'plan_view', $byAmount);
+        $this->assertTrue($refused['isError']);
+        $this->assertStringContainsString('search index', (string) $refused['content'][0]['text']);
+
+        // by a column with one: the rows in that order
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        foreach ([['A', '2026-12-10'], ['B', '2026-12-12'], ['C', '2026-12-11']] as [$item, $due]) {
+            $row = $table->getValueModel();
+            $row->setValue(['item' => $item, 'due' => $due, 'state' => 'lent']);
+            $row->save();
+        }
+        $byDue = ['table' => static::TABLE, 'name' => 'By due', 'columns' => ['item', 'due'], 'sorts' => [['column' => 'due', 'direction' => 'desc']]];
+        $planned = $this->data($this->tool($key, 'plan_view', $byDue));
+        $this->data($this->tool($key, 'create_view', $byDue + ['confirmation' => $planned['confirmation']]));
+        System::clearCache();
+        $view = \Exceedone\Exment\Model\CustomView::query()->where('custom_table_id', $table->id)->where('view_view_name', 'By due')->firstOrFail();
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $rows = $view->filterSortModel(CustomTable::getEloquent(static::TABLE)->getValueModel()->query())->get();
+        $this->assertSame(['B', 'C', 'A'], $rows->map(fn ($r) => $r->getValue('item'))->all());
     }
 
     public function testTheTableIsPutInTheMenu(): void

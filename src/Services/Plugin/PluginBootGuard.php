@@ -16,6 +16,15 @@ class PluginBootGuard
     /** the same error of a plugin is not logged again for this time (seconds) */
     public const LOG_SECONDS = 600;
 
+    /**
+     * The commands that run without the classes of the plugins made at the boot (their views, their
+     * routes): the commands that bring a site back. A plugin whose file stops PHP when it is read
+     * (an error that cannot be caught, e.g. an encoded plugin without its license on this server)
+     * would stop them too. The commands they run in the same process (e.g. config:clear,
+     * route:clear and migrate in exment:update) run without them as well.
+     */
+    public const SKIP_BOOT_COMMANDS = ['exment:update', 'cache:clear'];
+
     /** @var array<string, int> the errors logged in this process (by cacheKey()), and when */
     protected static $logged = [];
 
@@ -38,6 +47,31 @@ class PluginBootGuard
         } catch (\Throwable $e) {
             static::report($plugin, $step, $e);
             return $default;
+        }
+    }
+
+    /**
+     * Whether the classes of the plugins are not made at the boot of this process: only a command
+     * of SKIP_BOOT_COMMANDS run by artisan ("php artisan exment:update"). Never in a web request,
+     * a queue worker, another command or the tests.
+     *
+     * @param array<mixed>|null $argv the arguments of the console (default: $_SERVER['argv'])
+     * @return bool
+     */
+    public static function skipsBoot(?array $argv = null): bool
+    {
+        try {
+            if (!app()->runningInConsole()) {
+                return false;
+            }
+            $argv = $argv ?? ($_SERVER['argv'] ?? null);
+            if (!is_array($argv) || count($argv) < 2 || basename(str_replace('\\', '/', strval(reset($argv)))) !== 'artisan') {
+                return false;
+            }
+            $command = (new \Symfony\Component\Console\Input\ArgvInput(array_values(array_map('strval', $argv))))->getFirstArgument();
+            return is_string($command) && in_array($command, static::SKIP_BOOT_COMMANDS, true);
+        } catch (\Throwable $e) {
+            return false;
         }
     }
 

@@ -30,11 +30,17 @@ class CoreExtensions
     /** @var array<string, string> command => name (scheduled_jobs.jobs.<name>) */
     protected static $scheduledJobNames = [];
 
+    /** @var array<string, \Closure> the key of a job => whether it has nothing to do now */
+    protected static $scheduleIdleChecks = [];
+
     /** @var array<int, string> the files of the operator an application adds (OperatorConfig) */
     protected static $operatorConfigPaths = [];
 
     /** @var array<string, array<int, \Closure>> kind (env, file, before, after) => rules */
     protected static $restoreRules = [];
+
+    /** @var array<int, \Closure> the sections an application adds on the top of the page "Storage usage" */
+    protected static $storageUsageSections = [];
 
     /** The kinds of the rules of a restore (addRestoreRule()). */
     public const RESTORE_RULE_KINDS = ['env', 'file', 'before', 'after'];
@@ -154,6 +160,24 @@ class CoreExtensions
     }
 
     /**
+     * Whether a job added with addSchedule() has nothing to do now (ScheduledJobs\IdleChecks): then
+     * "php artisan schedule:run" does not start it, and it is not kept as a run, as Exment's own idle
+     * jobs. $key is the job's key (ScheduledJobs::key: the command without "php artisan", e.g.
+     * "exment:my-job"). $idle returns true when there is nothing to do; when it throws, the job runs.
+     *
+     * @param \Closure $idle function (): bool
+     */
+    public static function addScheduleIdleCheck(string $key, \Closure $idle): void
+    {
+        static::$scheduleIdleChecks[$key] = $idle;
+    }
+
+    public static function scheduleIdleCheck(string $key): ?\Closure
+    {
+        return static::$scheduleIdleChecks[$key] ?? null;
+    }
+
+    /**
      * @return array<int, \Closure>
      */
     public static function schedules(): array
@@ -220,6 +244,26 @@ class CoreExtensions
     }
 
     /**
+     * Add a section on the top of the page "Storage usage" (StorageUsageController), as the quota
+     * of a SaaS. The closure gets the breakdown (StorageUsage::breakdown()) and gives back the
+     * HTML of the section (escaped by it), or null for nothing.
+     *
+     * @param \Closure(array<string, mixed>): ?string $section
+     */
+    public static function addStorageUsageSection(\Closure $section): void
+    {
+        static::$storageUsageSections[] = $section;
+    }
+
+    /**
+     * @return array<int, \Closure>
+     */
+    public static function storageUsageSections(): array
+    {
+        return static::$storageUsageSections;
+    }
+
+    /**
      * Forget the additions (tests).
      */
     public static function reset(): void
@@ -230,7 +274,9 @@ class CoreExtensions
         static::$helpUrls = [];
         static::$schedules = [];
         static::$scheduledJobNames = [];
+        static::$scheduleIdleChecks = [];
         static::$restoreRules = [];
         static::$operatorConfigPaths = [];
+        static::$storageUsageSections = [];
     }
 }

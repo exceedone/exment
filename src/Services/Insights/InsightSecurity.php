@@ -236,7 +236,7 @@ class InsightSecurity
         arsort($mfa);
         return [
             'users' => count($users),
-            'two_factor' => boolval(System::login_use_2factor()),
+            'two_factor' => boolval(System::login_use_2factor()) || \Exceedone\Exment\Services\Auth2factor\Auth2factorSettings::required(),
             'mfa' => $mfa,
             'password_users' => $pure,
             'never_changed' => $neverChanged,

@@ -17,9 +17,11 @@ use Exceedone\Exment\Model\CustomValue;
  * - ${value:column}, ${select_table:column.target}, ${parent:column},
  *   ${sum:child_table.column}, ${count:child_table} are replaced by their numbers;
  * - a value it reads that is empty (or not a number) leaves the column as it is
- *   (calc.ts does not calculate then either);
- * - the rest is + - * / and brackets on numbers, read here (no eval); a division by
- *   zero gives nothing;
+ *   (calc.ts does not calculate then either), unless the column has the option
+ *   "force_caculate" (calc with empty values): then it counts as 0, as in calc.ts;
+ * - the rest is + - * / ^ and brackets on numbers, read here (no eval); a division by
+ *   zero gives nothing. A formula with anything else (% or a function such as round(),
+ *   which math.js in the browser reads) is not worked out here (outcome() says so);
  * - an integer column takes the rounded result, a decimal or currency column the
  *   result rounded to its decimal digits (as CommonEvent.setValue).
  *
@@ -29,6 +31,13 @@ class CalcEvaluator
 {
     /** The column types that may have a calc formula. */
     public const NUMBER_TYPES = [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY];
+
+    /** outcome(): the formula is worked out. */
+    public const RESULT = 'result';
+    /** outcome(): the page shows nothing (a value it reads is empty, a division by zero). */
+    public const EMPTY = 'empty';
+    /** outcome(): the formula has something this class does not read (%, a function). */
+    public const UNSUPPORTED = 'unsupported';
 
     /**
      * Work out the calc columns of a record (not saved).
@@ -51,7 +60,7 @@ class CalcEvaluator
         for ($pass = 0; $pass <= count($columns); $pass++) {
             $any = false;
             foreach ($columns as $custom_column) {
-                $result = static::evaluate(strval($custom_column->getOption('calc_formula')), $custom_value, $custom_table);
+                $result = static::evaluate(strval($custom_column->getOption('calc_formula')), $custom_value, $custom_table, static::emptyAsZero($custom_column));
                 if (is_null($result)) {
                     continue;
                 }
@@ -72,6 +81,69 @@ class CalcEvaluator
     }
 
     /**
+     * Whether a column is a number column with a calc formula.
+     */
+    public static function hasFormula(CustomColumn $custom_column): bool
+    {
+        if (!in_array($custom_column->column_type, static::NUMBER_TYPES, true)) {
+            return false;
+        }
+        $formula = $custom_column->getOption('calc_formula');
+        return is_string($formula) && trim($formula) !== '' && $formula !== 'null';
+    }
+
+    /**
+     * Whether the formula of a column reads the rows of a child table (${sum:...}, ${count:...}).
+     * The server sees the rows saved, not the ones of the form being sent.
+     */
+    public static function readsChildren(CustomColumn $custom_column, CustomTable $custom_table): bool
+    {
+        foreach (CalcService::getCalcParamsFromString(strval($custom_column->getOption('calc_formula')), $custom_table) as $param) {
+            if (in_array(array_get($param, 'type'), ['sum', 'summary', 'count'], true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The value of a calc column for a record, as the column keeps it (rounded), or null when
+     * it is not worked out.
+     *
+     * @return int|float|null
+     */
+    public static function result(CustomColumn $custom_column, CustomValue $custom_value)
+    {
+        return static::outcome($custom_column, $custom_value)[1];
+    }
+
+    /**
+     * What becomes of a calc column for a record: [RESULT, the value as the column keeps it],
+     * [EMPTY, null] when the page shows nothing (a value it reads is empty and the column does
+     * not count empty values as 0, a division by zero), or [UNSUPPORTED, null] when the formula
+     * has something not read here (%, a function such as round()).
+     *
+     * @return array{0: string, 1: int|float|null}
+     */
+    public static function outcome(CustomColumn $custom_column, CustomValue $custom_value): array
+    {
+        [$state, $result] = static::work(strval($custom_column->getOption('calc_formula')), $custom_value, null, static::emptyAsZero($custom_column));
+        if ($state !== static::RESULT || is_null($result)) {
+            return [$state === static::RESULT ? static::UNSUPPORTED : $state, null];
+        }
+        return [static::RESULT, static::round($result, $custom_column)];
+    }
+
+    /**
+     * Whether a column has the option "force_caculate": an empty value its formula reads counts
+     * as 0 (calc.ts), instead of leaving the column empty.
+     */
+    public static function emptyAsZero(CustomColumn $custom_column): bool
+    {
+        return boolval($custom_column->getOption('force_caculate'));
+    }
+
+    /**
      * The number columns of a table that have a calc formula.
      *
      * @return array<int, CustomColumn>
@@ -80,11 +152,7 @@ class CalcEvaluator
     {
         $columns = [];
         foreach ($custom_table->custom_columns_cache as $custom_column) {
-            if (!in_array($custom_column->column_type, static::NUMBER_TYPES, true)) {
-                continue;
-            }
-            $formula = $custom_column->getOption('calc_formula');
-            if (!is_string($formula) || trim($formula) === '' || $formula === 'null') {
+            if (!static::hasFormula($custom_column)) {
                 continue;
             }
             $columns[] = $custom_column;
@@ -94,23 +162,40 @@ class CalcEvaluator
 
     /**
      * The result of a formula for a record, or null when it is not worked out (a value it
-     * reads is empty, the formula is not one of numbers and + - * / ( ), a division by zero).
+     * reads is empty, the formula is not one of numbers and + - * / ^ ( ), a division by zero).
+     *
+     * @param bool $empty_as_zero an empty value the formula reads counts as 0 (force_caculate)
      */
-    public static function evaluate(string $formula, CustomValue $custom_value, ?CustomTable $custom_table = null): ?float
+    public static function evaluate(string $formula, CustomValue $custom_value, ?CustomTable $custom_table = null, bool $empty_as_zero = false): ?float
+    {
+        [$state, $result] = static::work($formula, $custom_value, $custom_table, $empty_as_zero);
+        return $state === static::RESULT ? $result : null;
+    }
+
+    /**
+     * The state (RESULT, EMPTY, UNSUPPORTED) and the result of a formula for a record.
+     *
+     * @return array{0: string, 1: float|null}
+     */
+    protected static function work(string $formula, CustomValue $custom_value, ?CustomTable $custom_table, bool $empty_as_zero): array
     {
         $custom_table = $custom_table ?? $custom_value->custom_table;
         if (!isset($custom_table) || trim($formula) === '') {
-            return null;
+            return [static::UNSUPPORTED, null];
         }
         $expression = $formula;
         foreach (CalcService::getCalcParamsFromString($formula, $custom_table) as $param) {
             $number = static::paramValue($param, $custom_value, $custom_table);
             if (is_null($number)) {
-                return null;
+                // calc.ts: an empty value is 0 with force_caculate, otherwise nothing is worked out
+                if (!$empty_as_zero) {
+                    return [static::EMPTY, null];
+                }
+                $number = 0.0;
             }
             $expression = str_replace(strval($param['key']), '(' . static::numberString($number) . ')', $expression);
         }
-        return static::calculate($expression);
+        return static::compute($expression);
     }
 
     /**
@@ -215,29 +300,48 @@ class CalcEvaluator
     // ---------------------------------------------------------------- the arithmetic
 
     /**
-     * + - * / and brackets on numbers, with the usual precedence; null when it is anything else.
+     * + - * / ^ and brackets on numbers, with the precedence of math.js (^ before a sign:
+     * -2^2 is -4; ^ from the right: 2^3^2 is 512); null when it is anything else or it gives
+     * no number (a division by zero).
      */
     public static function calculate(string $expression): ?float
     {
-        if (preg_match('/^[0-9.+\-*\/()\s]*$/', $expression) !== 1) {
-            return null;
+        [$state, $result] = static::compute($expression);
+        return $state === static::RESULT ? $result : null;
+    }
+
+    /**
+     * The state (RESULT, EMPTY for a division by zero, UNSUPPORTED) and the result of an
+     * expression of numbers.
+     *
+     * @return array{0: string, 1: float|null}
+     */
+    protected static function compute(string $expression): array
+    {
+        if (preg_match('/^[0-9.+\-*\/^()\s]*$/', $expression) !== 1) {
+            return [static::UNSUPPORTED, null];
         }
-        $tokens = [];
-        preg_match_all('/\d+(?:\.\d+)?|\.\d+|[+\-*\/()]/', $expression, $matched);
+        preg_match_all('/\d+(?:\.\d+)?|\.\d+|[+\-*\/^()]/', $expression, $matched);
         $tokens = $matched[0];
         if (count($tokens) === 0) {
-            return null;
+            return [static::UNSUPPORTED, null];
         }
         $position = 0;
         try {
             $result = static::parseExpression($tokens, $position);
+        } catch (\DivisionByZeroError $e) {
+            // math.js gives Infinity, and calc.ts leaves the column empty
+            return [static::EMPTY, null];
         } catch (\RuntimeException $e) {
-            return null;
+            return [static::UNSUPPORTED, null];
         }
-        if ($position !== count($tokens) || is_nan($result) || is_infinite($result)) {
-            return null;
+        if ($position !== count($tokens) || is_nan($result)) {
+            return [static::UNSUPPORTED, null];
         }
-        return $result;
+        if (is_infinite($result)) {
+            return [static::EMPTY, null];
+        }
+        return [static::RESULT, $result];
     }
 
     /**
@@ -265,7 +369,7 @@ class CalcEvaluator
             $right = static::parseFactor($tokens, $position);
             if ($operator === '/') {
                 if ($right == 0.0) {
-                    throw new \RuntimeException('division by zero');
+                    throw new \DivisionByZeroError('division by zero');
                 }
                 $value = $value / $right;
             } else {
@@ -276,6 +380,8 @@ class CalcEvaluator
     }
 
     /**
+     * A sign, or a power.
+     *
      * @param array<int, string> $tokens
      */
     protected static function parseFactor(array $tokens, int &$position): float
@@ -286,6 +392,34 @@ class CalcEvaluator
             $value = static::parseFactor($tokens, $position);
             return $token === '-' ? -$value : $value;
         }
+        return static::parsePower($tokens, $position);
+    }
+
+    /**
+     * A number or brackets, raised to a power (^, from the right; the power may have a sign).
+     *
+     * @param array<int, string> $tokens
+     */
+    protected static function parsePower(array $tokens, int &$position): float
+    {
+        $base = static::parsePrimary($tokens, $position);
+        if (($tokens[$position] ?? null) !== '^') {
+            return $base;
+        }
+        $position++;
+        $exponent = static::parseFactor($tokens, $position);
+        if ($base == 0.0 && $exponent < 0) {
+            throw new \DivisionByZeroError('division by zero');
+        }
+        return floatval(pow($base, $exponent));
+    }
+
+    /**
+     * @param array<int, string> $tokens
+     */
+    protected static function parsePrimary(array $tokens, int &$position): float
+    {
+        $token = $tokens[$position] ?? null;
         if ($token === '(') {
             $position++;
             $value = static::parseExpression($tokens, $position);

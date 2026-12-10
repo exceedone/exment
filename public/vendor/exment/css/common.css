@@ -3399,6 +3399,39 @@
   padding-left: 10px !important;
 }
 
+/* Long names in the left menu wrap to a second line. The right side is kept free for the
+   arrow of a group (".pull-right", 10px from the right, 7px wide) and the star of the
+   favorites (6px from the right), so a name never runs under them. The icon stays on the
+   first line. (".main-sidebar": over AdminLTE's "display: block".) */
+.main-sidebar .sidebar-menu li > a {
+  display: flex;
+  align-items: baseline;
+  column-gap: 4px;
+}
+
+.main-sidebar .sidebar-menu li > a > .fa, .main-sidebar .sidebar-menu li > a > .glyphicon, .main-sidebar .sidebar-menu li > a > .ion, .main-sidebar .sidebar-menu li > a > .exm-menu-emoji {
+  flex: none;
+}
+
+.main-sidebar .sidebar-menu li > a > span:not(.exm-menu-emoji) {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 28px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The folded menu (only the icons): as before. The name pops out on hover in one line. */
+@media (min-width: 768px) {
+  .sidebar-mini.sidebar-collapse .sidebar-menu > li > a {
+    display: block;
+  }
+
+  .sidebar-mini.sidebar-collapse .sidebar-menu > li > a > span:not(.exm-menu-emoji) {
+    white-space: nowrap;
+  }
+}
+
 .sidebar .user-panel > .image > img {
   width: 45px;
   height: 45px;

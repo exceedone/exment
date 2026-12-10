@@ -273,6 +273,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->put('auth/setting/filedelete', 'AuthController@filedelete');
             $router->get('auth/setting', 'AuthController@getSetting');
             $router->put('auth/setting', 'AuthController@putSetting');
+            // the browsers remembered for the 2-step verification: cleared by the user
+            $router->post('auth/setting/2factor-devices/clear', 'AuthController@clear2factorDevices');
             // the language from the user menu (ISS02835)
             $router->post('auth/setting/locale', 'AuthController@postLocale');
             // the API keys of the users (ISS00437): of the login user, and of the site
@@ -432,6 +434,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('account_inactivity/settings', 'AccountInactivityController@settings');
             $router->post('account_inactivity/suspend', 'AccountInactivityController@suspend');
             $router->post('account_inactivity/{id}/restore', 'AccountInactivityController@restore');
+            // the storage usage (ISS03075)
+            $router->get('storage_usage', 'StorageUsageController@index');
+            $router->post('storage_usage/clean', 'StorageUsageController@clean');
             // the thinning of the older versions of the attachments (ISS02982)
             $router->get('version_thinning', 'VersionThinningController@index');
             $router->post('version_thinning/settings', 'VersionThinningController@settings');
@@ -664,6 +669,8 @@ class RouteServiceProvider extends ServiceProvider
 
             $router->get("loginuser/importModal", 'LoginUserController@importModal');
             $router->post("loginuser/import", 'LoginUserController@import');
+            // the browsers remembered for the 2-step verification: cleared by an administrator
+            $router->post("loginuser/{id}/2factor-devices/clear", 'LoginUserController@clear2factorDevices')->where('id', '[0-9]+');
             $router->resource('loginuser', 'LoginUserController', ['except'=> ['create']]);
 
             $router->get("role_group/importModal", 'RoleGroupController@importModal');
@@ -920,7 +927,8 @@ class RouteServiceProvider extends ServiceProvider
                 }
                 // get config about login provider
                 if (LoginSetting::getSamlSettings()->count() > 0) {
-                    $router->get('saml/logout', 'AuthSamlController@sls')->name('exment.saml_sls');
+                    // the IdP comes back with the HTTP-Redirect binding (GET) or the HTTP-POST binding
+                    $router->match(['get', 'post'], 'saml/logout', 'AuthSamlController@sls')->name('exment.saml_sls');
                     $router->get('saml/login/{provider}', 'AuthSamlController@login')->name('exment.saml_login');
                     $router->get('saml/login/{provider}/metadata', 'AuthSamlController@metadata');
                     $router->post('saml/login/{provider}/acs', 'AuthSamlController@acs')->name('exment.saml_acs');

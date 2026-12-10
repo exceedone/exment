@@ -229,6 +229,9 @@ class SamlService implements LoginServiceInterface
                 return LoginService::getLoginResult(SsoLoginErrorType::PROVIDER_ERROR, array_get($errors, 'last_error_reason', array_get($errors, 'error')));
             }
 
+            // for the logout: the NameID and the SessionIndex of this response (AuthSamlController::acs)
+            $saml2Auth->keepSession($request);
+
             $custom_login_user = SamlUser::with($login_setting->provider_name, $saml2Auth->getSaml2User(), true);
 
             if (!is_nullorempty($custom_login_user->mapping_errors)) {

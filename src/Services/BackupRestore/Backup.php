@@ -54,6 +54,12 @@ class Backup
         return !in_array(strtolower($table), array_map('strtolower', array_merge(static::DATA_EXCLUDED_TABLES, $more)), true);
     }
 
+    /** The backup runs (execute() has not ended). */
+    protected bool $running = false;
+
+    /** @var resource|null the lock of the marker of the working folder (WorkFolders) */
+    protected $workLock = null;
+
     /** The name of the backup file (without .zip); null: the time. */
     protected ?string $fileName = null;
 
@@ -96,6 +102,14 @@ class Backup
     public function execute($target = null, bool $schedule = false)
     {
         $progress = $this->progress();
+        // a process that ends without its "finally" (a fatal error: the time limit, the memory)
+        // still removes its working folder; a process killed leaves it to WorkFolders::cleanup
+        $this->running = true;
+        register_shutdown_function(function () {
+            if ($this->running) {
+                $this->removeWorkFolder();
+            }
+        });
         try {
             $progress->stage('prepare');
 
@@ -112,6 +126,8 @@ class Backup
             }
 
             $this->initBackupRestore($this->fileName ?? $progress->run()?->file_name);
+            // the working folder is this run's while it runs (WorkFolders::cleanup keeps it)
+            $this->workLock = WorkFolders::claim($this->diskService->tmpDiskItem()->dirFullPath());
             $this->recordFileName();
             $progress->info('targets', ['targets' => implode(',', array_map('strval', (array) $target)), 'free_bytes' => static::freeBytes($this->diskService->tmpDiskItem()->dirFullPath())]);
 
@@ -153,7 +169,23 @@ class Backup
         } catch (\Exception $e) {
             throw $e;
         } finally {
+            $this->running = false;
+            $this->removeWorkFolder();
+        }
+    }
+
+    /**
+     * Remove the working folder of this backup (its dump, the copies of the files and the zip).
+     */
+    protected function removeWorkFolder(): void
+    {
+        WorkFolders::release($this->workLock);
+        $this->workLock = null;
+        try {
             $this->diskService?->deleteTmpDirectory();
+        } catch (\Throwable $e) {
+            // left to WorkFolders::cleanup
+            \Log::warning('[Exment] backup: the working folder could not be removed: ' . SecretMasker::mask($e->getMessage()));
         }
     }
 
@@ -374,6 +406,10 @@ class Backup
                 $filePath = $file->getRealPath();
                 $relativePath = substr($filePath, strlen($this->diskService->tmpDiskItem()->dirFullPath()) + 1);
                 $relativePath = \Exment::replaceBackToSlash($relativePath);
+                // the marker of the working folder is not a part of the backup
+                if ($relativePath === WorkFolders::MARKER) {
+                    continue;
+                }
                 $zip->addFile($filePath, $relativePath);
                 // a file compressed already (an image, an Office file, a zip) is stored as it is:
                 // compressing it again takes time and saves nothing (ISS02943)

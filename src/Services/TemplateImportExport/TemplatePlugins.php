@@ -533,6 +533,62 @@ class TemplatePlugins
         return [$installed, $leftOut];
     }
 
+    /**
+     * The tables the plugins of a template work on (their target tables) that are neither on the
+     * site nor in the template, once it is imported. The import goes on: the plugin does nothing
+     * for them until they are there; this is told.
+     *
+     * @param array<string, mixed> $json config.json of the template
+     * @param string $basePath the folder the plugins were staged to (stage())
+     * @return array<int, array{name: string, tables: array<int, string>}>
+     */
+    public static function missingTables(array $json, string $basePath): array
+    {
+        $missing = [];
+        foreach (static::carried($json, $basePath) as $row) {
+            if (!$row['valid']) {
+                continue;
+            }
+            $targets = [];
+            // as the template carries it (the target tables set on the site it came from)
+            if (isset($row['folder'])) {
+                $config = json_decode(strval(@file_get_contents(path_join($row['folder'], 'config.json'))), true);
+                $targets = array_merge($targets, (array) array_get(is_array($config) ? $config : [], 'target_tables', []));
+            }
+            // as it is installed here
+            $plugin = $row['uuid'] !== '' ? Plugin::getPluginByUUID($row['uuid']) : null;
+            if (isset($plugin)) {
+                $targets = array_merge($targets, (array) array_get($plugin, 'options.target_tables', []));
+            }
+            $tables = [];
+            foreach ($targets as $target) {
+                if (!is_string($target) || trim($target) === '' || in_array($target, $tables, true)) {
+                    continue;
+                }
+                if (!\Exceedone\Exment\Model\CustomTable::query()->where('table_name', $target)->exists()) {
+                    $tables[] = $target;
+                }
+            }
+            if (count($tables) > 0) {
+                $missing[] = ['name' => $row['name'], 'tables' => $tables];
+            }
+        }
+        return $missing;
+    }
+
+    /**
+     * The messages of missingTables(), for the page or the console.
+     *
+     * @param array<int, array{name: string, tables: array<int, string>}> $missing
+     * @return array<int, string>
+     */
+    public static function missingTablesMessages(array $missing): array
+    {
+        return array_map(function ($row) {
+            return strval(exmtrans('template.plugin_missing_tables', ['name' => $row['name'], 'tables' => implode(', ', $row['tables'])]));
+        }, $missing);
+    }
+
     // helpers ------------------------------------------------------------------
 
     /**

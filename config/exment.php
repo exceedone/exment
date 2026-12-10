@@ -415,6 +415,14 @@ return [
     */
     'login_2factor_valid_period' =>  env('EXMENT_LOGIN_2FACTOR_VALID_PERIOD', 10),
 
+    // the 2-step verification required (a hosted service): on whatever the screen says, and the
+    // screen cannot turn it off. The logins by SSO (SAML, OAuth) are not asked, as before.
+    'login_2factor_required' => env('EXMENT_LOGIN_2FACTOR_REQUIRED', false),
+
+    // the days a user may put off the registration of the 2-step verification after it is turned
+    // on, when the screen has no value (0: none, as before)
+    'login_2factor_grace_days' => env('EXMENT_LOGIN_2FACTOR_GRACE_DAYS', 0),
+
     // the mails of the 2-step verification: the country and the region from the headers of the CDN in
     // front of the site (CloudFront, Cloudflare). Only with a CDN that sets them: anyone could send them.
     'login_location_headers' => env('EXMENT_LOGIN_LOCATION_HEADERS', false),
@@ -471,6 +479,19 @@ return [
         // more tables whose rows are not in a backup (their definition is), separated by commas:
         // data made again from elsewhere. The postal codes (postal_codes) are never in it.
         'exclude_data_tables' => env('EXMENT_BACKUP_EXCLUDE_DATA_TABLES'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Storage usage (ISS03075: the page "Storage usage")
+    |--------------------------------------------------------------------------
+    |
+    | tmp_min_age_minutes: the temporary files can be deleted on the page only when not changed
+    |   for this long (at least 60), so an import, an export or a form being filled keeps its files.
+    |
+    */
+    'storage_usage' => [
+        'tmp_min_age_minutes' => env('EXMENT_STORAGE_TMP_MIN_AGE_MINUTES', 1440),
     ],
 
     /*
@@ -757,6 +778,19 @@ return [
     */
     'schedule_spread_minutes' => env('EXMENT_SCHEDULE_SPREAD_MINUTES', 0),
     'schedule_spread_seed' => env('EXMENT_SCHEDULE_SPREAD_SEED'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | The scheduled jobs with nothing to do
+    |--------------------------------------------------------------------------
+    |
+    | schedule:run does not start a job that has nothing to do now (the planned start and end of a
+    | maintenance when none is planned, the seal of the logs while it is not used, the data sync
+    | before a mapping's time, a batch plugin that says so): each job is a PHP process that boots
+    | Exment. false: every job is started at its time, as before.
+    |
+    */
+    'schedule_skip_idle' => env('EXMENT_SCHEDULE_SKIP_IDLE', true),
 
     /*
     |--------------------------------------------------------------------------

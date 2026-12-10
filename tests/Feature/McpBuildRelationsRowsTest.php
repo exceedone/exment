@@ -194,13 +194,18 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
             ['name' => 'owner', 'type' => 'user'],
         ]];
         $planned = $this->data($this->tool($key, 'plan_table', $request));
-        $this->assertSame([true, false, true, false], array_column($planned['plan']['columns'], 'indexed'));
+        // the first column found by words, then the columns the views filter by
+        $this->assertSame([true, true, false, false], array_column($planned['plan']['columns'], 'indexed'));
         $this->assertNull($planned['plan']['columns'][0]['why']);
+        $this->assertNull($planned['plan']['columns'][1]['why']);
         $this->assertStringContainsString('without one', (string) $planned['plan']['columns'][3]['why']);
         $this->data($this->tool($key, 'create_table', $request + ['confirmation' => $planned['confirmation']]));
         System::clearCache();
         $tag = CustomTable::getEloquent(static::TAG);
-        $this->assertTrue(boolval(CustomColumn::getEloquent('since', $tag)->getOption('index_enabled')));
+        $this->assertTrue(boolval(CustomColumn::getEloquent('kind', $tag)->getOption('index_enabled')));
+        $this->assertTrue(boolval(CustomColumn::getEloquent('note', $tag)->getOption('freeword_search')));
+        $this->assertFalse(boolval(CustomColumn::getEloquent('kind', $tag)->getOption('freeword_search')), 'found by words: the text columns only');
+        $this->assertFalse(boolval(CustomColumn::getEloquent('since', $tag)->getOption('index_enabled')));
         $this->assertFalse(boolval(CustomColumn::getEloquent('owner', $tag)->getOption('index_enabled')));
         // the table has 2: a new column is made without one
         $more = $this->data($this->tool($key, 'plan_columns', ['table' => static::TAG, 'columns' => [['name' => 'due', 'type' => 'date']]]));
@@ -216,10 +221,14 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
         $this->assertInstanceOf(CustomColumn::class, $column);
         $this->assertSame('select_table', $column->column_type);
         $this->assertSame(intval($site->id), intval($column->getOption('select_target_table')));
-        // a column of a select type has a search index (its virtual column), a text column not
+        // a column of a select type has a search index (its virtual column), and a text column
+        // too, to be found by words
         $this->assertTrue(boolval($column->getOption('index_enabled')));
         $this->assertTrue(\Schema::hasColumn(getDBTableName($column->custom_table_id), $column->getIndexColumnName()));
-        $this->assertFalse(boolval(CustomColumn::getEloquent('city', $site)->getOption('index_enabled')));
+        $city = CustomColumn::getEloquent('city', $site);
+        $this->assertTrue(boolval($city->getOption('index_enabled')));
+        $this->assertTrue(boolval($city->getOption('freeword_search')));
+        $this->assertTrue(\Schema::hasColumn(getDBTableName($site), $city->getIndexColumnName()));
         // get_table says the table it points to
         $columns = array_column($this->data($this->tool($key, 'get_table', ['table' => static::CHECK]))['columns'], null, 'column');
         $this->assertSame(static::SITE, $columns['checked_site']['target_table']);

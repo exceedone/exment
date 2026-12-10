@@ -214,7 +214,7 @@ class McpTools
                 'condition' => ['type' => 'string', 'enum' => array_keys(ViewBuilder::CONDITIONS)],
                 'value' => ['description' => 'A text, a number, a date or a list of choices, as the condition needs.'],
             ], 'required' => ['column', 'condition']]],
-            'sorts' => ['type' => 'array', 'maxItems' => ViewBuilder::MAX_SORTS, 'items' => ['type' => 'object', 'properties' => [
+            'sorts' => ['type' => 'array', 'maxItems' => ViewBuilder::MAX_SORTS, 'description' => 'The order of the rows: by the columns get_table gives as sortable (with a search index, of one value).', 'items' => ['type' => 'object', 'properties' => [
                 'column' => ['type' => 'string'],
                 'direction' => ['type' => 'string', 'enum' => ['asc', 'desc']],
             ], 'required' => ['column']]],
@@ -229,7 +229,7 @@ class McpTools
             ],
             [
                 'name' => 'create_table',
-                'description' => 'Make the new table of a plan, after the person said yes to it: the same request as plan_table, and its confirmation. A table that is there is never changed.' . $who,
+                'description' => 'Make the new table of a plan, after the person said yes to it: the same request as plan_table, and its confirmation. Each column is in the default form and in the view of all the data; the text, email and url columns are found by words (search_data), as far as the table may have search indexes. A table that is there is never changed.' . $who,
                 'inputSchema' => ['type' => 'object', 'properties' => $request + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_table gave for this request.']], 'required' => array_merge($required, ['confirmation'])],
                 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
             ],
@@ -697,6 +697,8 @@ class McpTools
                 'name_locales' => $column->name_locales,
                 'type' => $column->column_type,
                 'required' => boolval($column->getOption('required')),
+                // a view may sort by it (plan_view): a search index, one value
+                'sortable' => isset($column->column_item) && boolval($column->column_item->sortable()),
             ];
             $select = $column->getOption('select_item_valtext') ?? $column->getOption('select_item');
             if (is_string($select) && $select !== '') {

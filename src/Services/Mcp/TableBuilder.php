@@ -29,6 +29,13 @@ class TableBuilder
      */
     public const INDEXED_TYPES = ['select', 'select_valtext', 'select_table', 'date', 'datetime', 'yesno', 'user', 'organization'];
 
+    /**
+     * The types of column found by words (search_data, the query of the API, the search box):
+     * made with a search index and the switch "freeword search" of the column page, which the
+     * search by words needs both of, as many as a table may have.
+     */
+    public const SEARCHED_TYPES = ['text', 'email', 'url'];
+
     /** The owner of what MCP made in SchemaUpdates: its last one is taken back in Feature management. */
     public const OWNER = 'mcp';
 
@@ -102,16 +109,6 @@ class TableBuilder
             if ($type === 'select_table') {
                 $target = static::target($column['target'] ?? null, "columns[$i].target");
             }
-            // a search index, while the table may have one more (as the column page checks:
-            // exment.column_index_enabled_count)
-            $index = in_array($type, static::INDEXED_TYPES, true);
-            $why = null;
-            if ($index && $indexed >= $limit) {
-                $index = false;
-                $why = "The table has $limit columns with a search index already (the most a table may have): this column is made without one, so the views cannot filter or sort by it quickly.";
-            } elseif ($index) {
-                $indexed++;
-            }
             $columnLabel = trim(strval($column['label'] ?? ''));
             $out[] = [
                 'name' => $columnName,
@@ -120,11 +117,41 @@ class TableBuilder
                 'required' => boolval($column['required'] ?? false),
                 'choices' => $choices,
                 'target' => $target,
-                'indexed' => $index,
-                'why' => $why,
             ];
         }
-        return $out;
+        // a search index, while the table may have one more (as the column page checks:
+        // exment.column_index_enabled_count): first the first column found by words (the name of
+        // a record, mostly), then the columns the views filter by, then the other columns found
+        // by words
+        $types = array_column($out, 'type');
+        $searched = array_keys(array_filter($types, fn ($t) => in_array($t, static::SEARCHED_TYPES, true)));
+        $filtered = array_keys(array_filter($types, fn ($t) => in_array($t, static::INDEXED_TYPES, true)));
+        $with = [];
+        $whys = [];
+        foreach (array_merge(array_slice($searched, 0, 1), $filtered, array_slice($searched, 1)) as $i) {
+            if ($indexed < $limit) {
+                $with[$i] = true;
+                $indexed++;
+            } elseif (in_array($types[$i], static::SEARCHED_TYPES, true)) {
+                $whys[$i] = "The table has $limit columns with a search index already (the most a table may have): this column is made without one, so a search by words does not find the records by it.";
+            } else {
+                $whys[$i] = "The table has $limit columns with a search index already (the most a table may have): this column is made without one, so the views cannot filter or sort by it quickly.";
+            }
+        }
+        $planned = [];
+        foreach ($out as $i => $column) {
+            $planned[] = [
+                'name' => $column['name'],
+                'label' => $column['label'],
+                'type' => $column['type'],
+                'required' => $column['required'],
+                'choices' => $column['choices'],
+                'target' => $column['target'],
+                'indexed' => isset($with[$i]),
+                'why' => $whys[$i] ?? null,
+            ];
+        }
+        return $planned;
     }
 
     /**
@@ -174,6 +201,10 @@ class TableBuilder
     protected static function options(array $column): array
     {
         $options = ['required' => $column['required'] ? '1' : '0', 'index_enabled' => $column['indexed'] ? '1' : '0'];
+        if ($column['indexed'] && in_array($column['type'], static::SEARCHED_TYPES, true)) {
+            // found by words: the search reads the columns with both switches
+            $options['freeword_search'] = '1';
+        }
         if ($column['type'] === 'select') {
             $options['select_item'] = implode("\n", $column['choices']);
         } elseif ($column['type'] === 'select_valtext') {
@@ -226,12 +257,7 @@ class TableBuilder
                     $formColumn->order = $formOrder;
                     $formColumn->save();
                 }
-                $viewColumn = new \Exceedone\Exment\Model\CustomViewColumn();
-                $viewColumn->custom_view_id = $view->id;
-                $viewColumn->view_column_type = \Exceedone\Exment\Enums\ConditionType::COLUMN;
-                $viewColumn->view_column_target = $model->id;
-                $viewColumn->order = intval($view->custom_view_columns()->max('order')) + 1;
-                $viewColumn->save();
+                static::viewColumn($view, $model);
                 $added[] = $column['name'];
             }
         });
@@ -239,6 +265,47 @@ class TableBuilder
         static::log('mcp/add_columns', ['table' => $plan['table'], 'columns' => $added], $user);
         \Exceedone\Exment\Services\SchemaUpdates::record(static::OWNER, ['columns' => array_map(fn ($name) => $plan['table'] . '.' . $name, $added)]);
         return $added;
+    }
+
+    /**
+     * Put a column in a view, after its other columns and before the columns every view ends
+     * with (the dates of a record), as the column page does.
+     */
+    protected static function viewColumn(\Exceedone\Exment\Model\CustomView $view, \Exceedone\Exment\Model\CustomColumn $column): void
+    {
+        $order = 0;
+        foreach ($view->custom_view_columns()->get() as $viewColumn) {
+            if (strval($viewColumn->view_column_type) === strval(\Exceedone\Exment\Enums\ConditionType::SYSTEM)) {
+                $system = \Exceedone\Exment\Enums\SystemColumn::getOption(['id' => $viewColumn->view_column_target_id]);
+                if (!isset($system) || boolval(array_get($system, 'footer'))) {
+                    continue;
+                }
+            }
+            $order = max($order, intval($viewColumn->order));
+        }
+        $viewColumn = new \Exceedone\Exment\Model\CustomViewColumn();
+        $viewColumn->custom_view_id = $view->id;
+        $viewColumn->view_column_type = \Exceedone\Exment\Enums\ConditionType::COLUMN;
+        $viewColumn->view_column_target = $column->id;
+        $viewColumn->order = $order + 1;
+        $viewColumn->save();
+    }
+
+    /**
+     * The view of all the data of a table made here, with each of its columns (left to itself,
+     * Exment makes it at the first visit with the columns that have a search index only).
+     */
+    protected static function allDataView(CustomTable $table): void
+    {
+        if ($table->custom_views()->exists()) {
+            return;
+        }
+        $view = \Exceedone\Exment\Model\CustomView::createDefaultView($table);
+        $view->createDefaultViewColumns(false);
+        foreach ($table->custom_columns()->orderBy('order')->orderBy('id')->get() as $column) {
+            static::viewColumn($view, $column);
+        }
+        \Exceedone\Exment\Model\System::clearRequestSession('cvcols_' . $view->id);
     }
 
     /**
@@ -302,6 +369,8 @@ class TableBuilder
         if (!$table instanceof CustomTable) {
             throw new ToolError('The table could not be made.');
         }
+        static::allDataView($table);
+        \Exceedone\Exment\Model\System::clearCache();
         static::log('mcp/create_table', ['table' => $plan['table'], 'columns' => array_column($plan['columns'], 'name')], $user);
         \Exceedone\Exment\Services\SchemaUpdates::record(static::OWNER, ['tables' => [$plan['table']]]);
         return $table;

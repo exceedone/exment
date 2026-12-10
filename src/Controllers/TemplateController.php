@@ -343,6 +343,14 @@ class TemplateController extends AdminControllerBase
     }
 
     /**
+     * The tables the plugins of the template uploaded work on that are not there
+     * (TemplatePlugins::missingTables()).
+     *
+     * @var array<int, array{name: string, tables: array<int, string>}>
+     */
+    protected array $pluginMissingTables = [];
+
+    /**
      * Upload a template; its plugins (TemplatePlugins) are installed as the rules say, the
      * unsigned ones only when a system administrator chose "install the plugins too".
      *
@@ -361,6 +369,7 @@ class TemplateController extends AdminControllerBase
             && isset($user) && $user->hasPermission(Permission::SYSTEM);
         $importer = (new TemplateImportExport\TemplateImporter())->withPlugins($withPlugins);
         $importer->uploadTemplate($file);
+        $this->pluginMissingTables = $importer->pluginMissingTables();
         return $importer->pluginResults();
     }
 
@@ -379,9 +388,36 @@ class TemplateController extends AdminControllerBase
         if (count($installed) > 0) {
             admin_info(exmtrans('template.plugins_carried'), admin_html_message(implode('<br />', array_map('esc_html', $installed))));
         }
+        // the warnings are flashed once: admin_warning() keeps only the last one of a request
+        $warnings = [];
         if (count($leftOut) > 0) {
-            admin_warning(exmtrans('template.plugins_left_out'), admin_html_message(implode('<br />', array_map('esc_html', $leftOut))));
+            $warnings[] = [exmtrans('template.plugins_left_out'), $leftOut];
         }
+        // the tables they work on that are neither on the site nor in the template
+        $missing = TemplateImportExport\TemplatePlugins::missingTablesMessages($this->pluginMissingTables);
+        if (count($missing) > 0) {
+            $warnings[] = [exmtrans('template.plugins_missing_tables'), $missing];
+        }
+        $this->tellWarnings($warnings);
+    }
+
+    /**
+     * Flash the warnings of the import as one: the first title is the title of the box, the
+     * others head their lines in it.
+     *
+     * @param array<int, array{0: string, 1: array<int, string>}> $warnings [title, lines]
+     */
+    protected function tellWarnings(array $warnings): void
+    {
+        if (count($warnings) === 0) {
+            return;
+        }
+        $parts = [];
+        foreach ($warnings as $index => [$title, $lines]) {
+            $html = implode('<br />', array_map('esc_html', $lines));
+            $parts[] = $index === 0 ? $html : '<strong>' . esc_html($title) . '</strong><br />' . $html;
+        }
+        admin_warning($warnings[0][0], admin_html_message(implode('<br /><br />', $parts)));
     }
 
     /**

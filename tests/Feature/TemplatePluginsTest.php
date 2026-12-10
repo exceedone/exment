@@ -97,9 +97,10 @@ class TemplatePluginsTest extends FeatureTestBase
     /**
      * The files of the test plugin (an event plugin).
      *
+     * @param string|array<int, string> $targets its target tables
      * @return array<string, string>
      */
-    protected function pluginFiles(string $version): array
+    protected function pluginFiles(string $version, $targets = 'custom_value_edit_all'): array
     {
         return [
             'config.json' => strval(json_encode([
@@ -111,7 +112,7 @@ class TemplatePluginsTest extends FeatureTestBase
                 'version' => $version,
                 'plugin_type' => 'event',
                 'event_triggers' => 'saved',
-                'target_tables' => 'custom_value_edit_all',
+                'target_tables' => $targets,
             ])),
             'Plugin.php' => "<?php\nnamespace App\\Plugins\\" . static::NAME . ";\n\nuse Exceedone\\Exment\\Services\\Plugin\\PluginEventBase;\n\nclass Plugin extends PluginEventBase\n{\n    public function execute()\n    {\n        return true;\n    }\n}\n",
         ];
@@ -140,8 +141,9 @@ class TemplatePluginsTest extends FeatureTestBase
      * A template zip carrying the test plugin as files.
      *
      * @param array<string, string> $extra more entries
+     * @param string|array<int, string> $targets the target tables of the plugin
      */
-    protected function template(string $version = '1.0.0', array $extra = [], bool $withFiles = true): string
+    protected function template(string $version = '1.0.0', array $extra = [], bool $withFiles = true, $targets = 'custom_value_edit_all'): string
     {
         $zipPath = $this->dir . '/' . static::TEMPLATE . '-' . uniqid() . '.zip';
         $zip = new \ZipArchive();
@@ -153,7 +155,7 @@ class TemplatePluginsTest extends FeatureTestBase
             TemplatePlugins::CONFIG_KEY => [['name' => static::NAME, 'version' => $version, 'uuid' => static::UUID, 'signed' => false]],
         ])));
         if ($withFiles) {
-            foreach ($this->pluginFiles($version) as $name => $content) {
+            foreach ($this->pluginFiles($version, $targets) as $name => $content) {
                 $zip->addFromString(TemplatePlugins::DIR . '/' . static::NAME . '/' . $name, $content);
             }
         }
@@ -280,6 +282,73 @@ class TemplatePluginsTest extends FeatureTestBase
         $this->assertNotNull($log);
         $this->assertSame(intval(TestDefine::TESTDATA_USER_LOGINID_ADMIN), intval($log->user_id));
         $this->assertStringContainsString(static::NAME, strval($log->input));
+    }
+
+    /**
+     * A plugin of the template works on a table that is neither on the site nor in the template:
+     * told (the import goes on, the plugin is installed).
+     */
+    public function testATableThePluginNeedsIsMissing(): void
+    {
+        $this->turn(true);
+        $importer = (new TemplateImporter())->withPlugins(true);
+        $path = $this->template();
+        $importer->uploadTemplate(new UploadedFile($path, basename($path), 'application/zip', null, true));
+        System::clearRequestSession();
+        $this->assertTrue($importer->pluginResults()[0]['installed']);
+        $this->assertSame([], $importer->pluginMissingTables(), 'its table is on the site');
+
+        $path = $this->template('1.0.1', [], true, ['custom_value_edit_all', 'tp_missing_table']);
+        $importer->uploadTemplate(new UploadedFile($path, basename($path), 'application/zip', null, true));
+        System::clearRequestSession();
+        $this->assertTrue($importer->pluginResults()[0]['installed'], 'not stopped');
+        $this->assertSame([['name' => static::NAME, 'tables' => ['tp_missing_table']]], $importer->pluginMissingTables());
+        $messages = TemplatePlugins::missingTablesMessages($importer->pluginMissingTables());
+        $this->assertStringContainsString('tp_missing_table', $messages[0]);
+        $this->assertStringContainsString(static::NAME, $messages[0]);
+
+        // the page tells it
+        $path = $this->template('1.0.2', [], true, ['tp_missing_table']);
+        $this->post(admin_url('template/import'), ['upload_template' => new UploadedFile($path, basename($path), 'application/zip', null, true), 'with_plugins' => ['', '1']])->assertRedirect();
+        System::clearRequestSession();
+        $this->assertSame('1.0.2', strval(Plugin::getPluginByUUID(static::UUID)->version ?? null));
+        $warning = session('warning');
+        $this->assertNotNull($warning);
+        // the message: [HtmlString] (admin_html_message)
+        $text = '';
+        $messages = (array) $warning->get('message');
+        array_walk_recursive($messages, function ($m) use (&$text) {
+            $text .= ' ' . strval($m);
+        });
+        $this->assertStringContainsString('tp_missing_table', $text);
+    }
+
+    /**
+     * A plugin left out and a table a plugin needs missing at once: the page tells both
+     * (admin_warning() keeps only the last one of a request, so they are flashed as one).
+     */
+    public function testThePageTellsThePluginLeftOutAndTheMissingTables(): void
+    {
+        $this->turn(true);
+        // not signed and "install the plugins too" not chosen: left out
+        $path = $this->template('1.0.0', [], true, ['tp_missing_table']);
+        $this->post(admin_url('template/import'), ['upload_template' => new UploadedFile($path, basename($path), 'application/zip', null, true), 'with_plugins' => ['']])->assertRedirect();
+        System::clearRequestSession();
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID), 'left out');
+
+        $warning = session('warning');
+        $this->assertNotNull($warning);
+        $text = strval($warning->get('title')[0] ?? '');
+        $messages = (array) $warning->get('message');
+        array_walk_recursive($messages, function ($m) use (&$text) {
+            $text .= ' ' . strval($m);
+        });
+        // the plugin left out
+        $this->assertStringContainsString(esc_html(strval(exmtrans('template.plugins_left_out'))), $text);
+        $this->assertStringContainsString(static::NAME, $text);
+        // the table it needs
+        $this->assertStringContainsString(esc_html(strval(exmtrans('template.plugins_missing_tables'))), $text);
+        $this->assertStringContainsString('tp_missing_table', $text);
     }
 
     public function testThePageWithAndWithoutTheChoice(): void

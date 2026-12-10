@@ -14,6 +14,10 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginSetting;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Services\Auth2factor\Auth2factorService;
+use Exceedone\Exment\Services\Auth2factor\Auth2factorSettings;
+use Exceedone\Exment\Services\Auth2factor\RememberedDevices;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Services\DataImportExport;
 use Exceedone\Exment\Services\DemoMode;
@@ -53,7 +57,56 @@ class LoginUserController extends AdminControllerBase
     public function edit(Request $request, Content $content, $id)
     {
         $this->denyUneditableUser($id);
-        return parent::edit($request, $content, $id);
+        $content = parent::edit($request, $content, $id);
+        // the browsers remembered for the 2-step verification of the user, with "clear"
+        try {
+            $box = static::rememberedDevicesBox(intval($id));
+        } catch (\Throwable $e) {
+            \Log::warning('Exment: the remembered browsers were not shown: ' . get_class($e));
+            $box = null;
+        }
+        if (isset($box)) {
+            $content->row($box);
+        }
+        return $content;
+    }
+
+    /**
+     * The box of the browsers remembered for a user (every login of the user).
+     */
+    protected static function rememberedDevicesBox(int $userId): ?\ExmentAdminCore\Admin\Widgets\Box
+    {
+        if (!RememberedDevices::tableExists() || !Auth2factorSettings::enabled()) {
+            return null;
+        }
+        $devices = collect();
+        foreach (LoginUser::query()->where('base_user_id', $userId)->get() as $login) {
+            /** @var LoginUser $login */
+            $devices = $devices->merge(RememberedDevices::of($login));
+        }
+        if ($devices->isEmpty() && !RememberedDevices::available()) {
+            return null;
+        }
+        $view = view('exment::auth.2factor.remembered-devices', [
+            'devices' => $devices,
+            'action' => admin_urls('loginuser', $userId, '2factor-devices', 'clear'),
+        ]);
+        return new \ExmentAdminCore\Admin\Widgets\Box(exmtrans('2factor.remembered_devices'), $view->render());
+    }
+
+    /**
+     * "Clear the remembered browsers" of a user, by an administrator.
+     *
+     * @param mixed $id the id of the user
+     * @return \Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector
+     */
+    public function clear2factorDevices(Request $request, $id)
+    {
+        $this->denyUneditableUser($id);
+        $count = RememberedDevices::forgetPerson(intval($id));
+        Auth2factorService::writeLog(\Exment::user(), 'devices_cleared', ['count' => $count, 'user_id' => intval($id)]);
+        admin_toastr(exmtrans('2factor.message.devices_cleared'));
+        return redirect(admin_urls('loginuser', $id, 'edit'));
     }
 
     /**

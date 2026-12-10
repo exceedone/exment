@@ -848,8 +848,19 @@ class Exment
      */
     public function getExmentCurrentVersion()
     {
-        return $this->getExmentVersion(false)[1];
+        // asked twice on each page (the scripts of the page): once for the application
+        if (!$this->currentVersionRead) {
+            $this->currentVersion = $this->getExmentVersion(false)[1];
+            $this->currentVersionRead = true;
+        }
+        return $this->currentVersion;
     }
+
+    /** @var string|null the version of Exment on this server (getExmentCurrentVersion()) */
+    protected $currentVersion;
+
+    /** @var bool whether $currentVersion was read */
+    protected $currentVersionRead = false;
 
 
     /**

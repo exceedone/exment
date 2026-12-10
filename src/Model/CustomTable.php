@@ -1869,7 +1869,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         $updated = false;
         foreach (static::$templateFormOptionMap as $optionKey) {
             $suuidKey = 'options.' . $optionKey . '_suuid';
-            $formSuuid = array_get($json, $suuidKey);
+            $formSuuid = \Exceedone\Exment\Services\TemplateImportExport\TemplateSuuids::get(CustomForm::class, array_get($json, $suuidKey));
             if (is_nullorempty($formSuuid)) {
                 continue;
             }

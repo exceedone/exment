@@ -97,6 +97,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\InitTestCommand::class,
         \Exceedone\Exment\Console\CheckLangCommand::class,
         \Exceedone\Exment\Console\CheckRequireCommand::class,
+        \Exceedone\Exment\Console\CheckTemplateViewsCommand::class,
         \Exceedone\Exment\Console\TuningCommand::class,
         \Exceedone\Exment\Console\NotifyTestCommand::class,
         \Exceedone\Exment\Console\RefreshDataCommand::class,
@@ -105,6 +106,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\ExportCommand::class,
         \Exceedone\Exment\Console\ExportChunkCommand::class,
         \Exceedone\Exment\Console\ResetPasswordCommand::class,
+        \Exceedone\Exment\Console\LoginUnlockCommand::class,
         \Exceedone\Exment\Console\CheckConnectionCommand::class,
         \Exceedone\Exment\Console\TotalUpdateCommand::class,
         \Exceedone\Exment\Console\FileServerPurgeCommand::class,
@@ -571,6 +573,12 @@ class ExmentServiceProvider extends ServiceProvider
         // the class of a custom table is built when it is first used (ISS00413)
         Services\ClassBuilder::registerAutoloader();
 
+        // the classes of the plugins made while the application boots are for the boot only
+        Plugin::forgetBootClasses();
+        $this->app->booted(function () {
+            Plugin::forgetBootClasses();
+        });
+
         $this->mergeConfigFrom(
             __DIR__ . '/../config/exment.php',
             'exment'
@@ -607,6 +615,15 @@ class ExmentServiceProvider extends ServiceProvider
         // maintenance mode: the queue workers wait (a listener of Looping that answers false)
         $this->app->make('events')->listen(\Illuminate\Queue\Events\Looping::class, function () {
             return \Exceedone\Exment\Services\MaintenanceMode::stopsQueue() ? false : null;
+        });
+        // each job of a queue worker reads the data as it is now: what an earlier job kept in this
+        // process (the records it read, as the parent of a record and its person in charge) is
+        // dropped. Not on the sync queue, which runs inside the caller's request.
+        $this->app->make('events')->listen(\Illuminate\Queue\Events\JobProcessing::class, function ($event) {
+            if ($event->connectionName === 'sync' || $event->job instanceof \Illuminate\Queue\Jobs\SyncJob) {
+                return;
+            }
+            \Exceedone\Exment\Model\System::clearRequestSession();
         });
 
         // register global middleware.
@@ -725,6 +742,11 @@ class ExmentServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__ . '/../resources/views', 'exment');
         $this->loadTranslationsFrom(__DIR__ . '/../resources/lang', 'exment');
 
+        // exment:update and cache:clear: no plugin is read, so that a broken one cannot stop them
+        if (PluginBootGuard::skipsBoot()) {
+            return;
+        }
+
         // load plugins
         if (!canConnection() || !hasTable(SystemTableName::PLUGIN)) {
             return;
@@ -797,6 +819,13 @@ class ExmentServiceProvider extends ServiceProvider
                 }
                 $event->skip(function () use ($command) {
                     return \Exceedone\Exment\Services\MaintenanceMode::skipsScheduled($command);
+                });
+            }
+
+            // a job with nothing to do now is not started: each is a process that boots Exment
+            foreach ($schedule->events() as $event) {
+                $event->skip(function () use ($event) {
+                    return \Exceedone\Exment\Services\ScheduledJobs\IdleChecks::idle($event);
                 });
             }
 

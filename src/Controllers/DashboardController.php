@@ -655,6 +655,16 @@ class DashboardController extends AdminControllerBase
         if (count($pending) === 0) {
             return;
         }
+        // a database too old for this version: the update would stop (after a backup for nothing),
+        // so no button, and the reason instead
+        if (($blocked = \Exceedone\Exment\Services\Update\PendingUpdate::blocked()) !== null) {
+            admin_warning(
+                exmtrans('system.pending_update_title'),
+                admin_html_message(e(exmtrans('system.pending_update_message_blocked', ['count' => count($pending)])) . '<br>'
+                    . e($blocked) . ' ' . e(exmtrans('system.pending_update_database_too_old')) . static::adminOnlyNote())
+            );
+            return;
+        }
         $form = '<form method="POST" action="' . e(admin_url('system/run_update')) . '" style="margin-top:8px;"'
             . ' onsubmit="var b=this.querySelector(\'button\');b.disabled=true;b.innerText=' . e(strval(json_encode(strval(exmtrans('system.pending_update_running'))))) . ';">'
             . '<input type="hidden" name="_token" value="' . e(csrf_token()) . '">'

@@ -50,6 +50,11 @@ class TemplateImporter
      */
     protected array $pluginResults = [];
 
+    /**
+     * @var array<int, array{name: string, tables: array<int, string>}>
+     */
+    protected array $pluginMissingTables = [];
+
     public function __construct()
     {
         $this->diskService = new TemplateDiskService();
@@ -118,6 +123,17 @@ class TemplateImporter
     public function pluginResults(): array
     {
         return $this->pluginResults;
+    }
+
+    /**
+     * The tables the plugins of the template work on that are neither on the site nor in the
+     * template (TemplatePlugins::missingTables()).
+     *
+     * @return array<int, array{name: string, tables: array<int, string>}>
+     */
+    public function pluginMissingTables(): array
+    {
+        return $this->pluginMissingTables;
     }
 
     /**
@@ -433,6 +449,7 @@ class TemplateImporter
     public function uploadTemplate($uploadFile)
     {
         $this->pluginResults = [];
+        $this->pluginMissingTables = [];
         try {
             list($json, $tmpfolderpath, $fullpath, $config_path, $thumbnail_path, $tmpDiskItem) = $this->extractZip($uploadFile);
 
@@ -480,6 +497,8 @@ class TemplateImporter
         if (isset($pluginsPath) && is_array($json)) {
             try {
                 $this->pluginResults = TemplatePlugins::install($json, $pluginsPath, $this->withPlugins, $this->console);
+                // the tables they work on that are not there: told, the import goes on
+                $this->pluginMissingTables = TemplatePlugins::missingTables($json, $pluginsPath);
             } finally {
                 File::deleteDirectory($pluginsPath);
             }
@@ -844,6 +863,7 @@ class TemplateImporter
     public function import($json, $system_flg = false, $is_update = false, $fromExcel = false)
     {
         System::clearCache();
+        TemplateSuuids::reset();
 
         $createdTableNames = [];
         \ExmentDB::transaction(function () use ($json, $system_flg, $is_update, $fromExcel, &$createdTableNames) {
@@ -1024,6 +1044,7 @@ class TemplateImporter
         \Artisan::call('exment:patchdata', ['action' => 'use_label_flg']);
         \Artisan::call('exment:patchdata', ['action' => 'form_column_row_no']);
 
+        TemplateSuuids::reset();
         System::clearCache();
 
         // tables created as physical: the schema is complete here, before any data of the template is loaded

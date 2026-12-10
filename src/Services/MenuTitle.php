@@ -359,7 +359,9 @@ class MenuTitle
             glob(static::packagePath('resources/lang') . '/*/exment.php') ?: []
         );
         foreach ($files as $file) {
-            $stamp[] = $file . ':' . (is_file($file) ? filemtime($file) . ':' . filesize($file) : '0');
+            // one look at the file (the time and the size together)
+            $stat = @stat($file);
+            $stamp[] = $file . ':' . (is_array($stat) ? $stat['mtime'] . ':' . $stat['size'] : '0');
         }
         $stamp[] = md5(strval(json_encode(static::definitions())));
         $stamp[] = md5(strval(json_encode(static::keyedTitles())));

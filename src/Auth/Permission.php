@@ -338,6 +338,7 @@ class Permission
             case "guests":
             case "account_inactivity":
             case "version_thinning":
+            case "storage_usage":
             case "log_alerts":
             case "log_integrity":
             case "country_filter":

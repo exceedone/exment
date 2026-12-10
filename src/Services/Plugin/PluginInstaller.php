@@ -45,14 +45,24 @@ class PluginInstaller
             // open zip file
             $zip = new ZipArchive();
             //Define variable like flag to check exitsed file config (config.json) before extract zip file
-            $res = $zip->open($fullpath);
+            // An empty file "opens" as a zip (deprecated in PHP 8), so it is checked first.
+            $res = (@filesize($fullpath) ?: 0) > 0 ? $zip->open($fullpath) : ZipArchive::ER_NOZIP;
             if ($res !== true) {
                 // Every call below - numFiles, extractTo, even close - raises a
                 // ValueError on an unopened archive, so a corrupt upload used to
                 // surface as a stack trace instead of a message.
                 $tmpDiskItem->disk()->delete($filename);
 
-                return back()->with('errorMess', exmtrans('error.failure_import_file'));
+                return back()->with('errorMess', exmtrans('plugin.error.zip_broken'));
+            }
+
+            // A zip without entries, or with data that does not match its CRC (a broken or cut
+            // download): extractTo() would write the broken data without an error.
+            if (ZipService::isBrokenZip($zip)) {
+                $zip->close();
+                $tmpDiskItem->disk()->delete($filename);
+
+                return back()->with('errorMess', exmtrans('plugin.error.zip_broken'));
             }
 
             $zipEntryError = ZipService::validateZipEntries($zip);
@@ -68,7 +78,6 @@ class PluginInstaller
 
             //Get folder into zip file
             //Check existed file config (config.json)
-            $config_path = null;
             // A plugin that ships templates contains more than one config.json
             // (its own, plus one per template folder). The plugin's own file is
             // always the shallowest, so pick that rather than whichever entry
@@ -77,11 +86,16 @@ class PluginInstaller
             $configDepth = null;
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $entryName = $zip->getNameIndex($i);
-                if ($entryName === false || basename($entryName) !== 'config.json') {
+                if ($entryName === false) {
+                    continue;
+                }
+                // "\" between the folders (a zip made by Compress-Archive of PowerShell 5.1)
+                $entryName = ZipService::normalizeEntryName($entryName);
+                if (basename($entryName) !== 'config.json') {
                     continue;
                 }
 
-                $depth = substr_count(str_replace('\\', '/', $entryName), '/');
+                $depth = substr_count($entryName, '/');
                 if (isset($configDepth) && $depth >= $configDepth) {
                     continue;
                 }
@@ -90,22 +104,32 @@ class PluginInstaller
                 $statname = $entryName;
             }
 
-            if (isset($statname)) {
-                $zip->extractTo($tmpfolderfullpath);
+            // a zip without config.json: no plugin to install (the answer used to be empty, a blank page)
+            if (!isset($statname)) {
+                $zip->close();
+                $tmpDiskItem->disk()->delete($filename);
 
-                $config_path = path_join($tmpfolderfullpath, $statname);
+                return back()->with('errorMess', exmtrans('plugin.error.no_config'));
+            }
 
-                // get dirname
-                $dirname = pathinfo($statname, PATHINFO_DIRNAME);
+            if (!ZipService::extractNormalized($zip, $tmpfolderfullpath)) {
+                $zip->close();
+                $tmpDiskItem->disk()->delete($filename);
+                return back()->with('errorMess', exmtrans('error.failure_import_file'));
+            }
 
-                // if dirname is '.', $pluginFileBasePath is $tmpfolderpath
-                if ($dirname == '.') {
-                    $pluginFileBasePath = $tmpdir;
-                }
-                // else, $pluginFileBasePath is join $dirname
-                else {
-                    $pluginFileBasePath = path_join($tmpdir, $dirname);
-                }
+            $config_path = path_join($tmpfolderfullpath, $statname);
+
+            // get dirname
+            $dirname = pathinfo($statname, PATHINFO_DIRNAME);
+
+            // if dirname is '.', $pluginFileBasePath is $tmpfolderpath
+            if ($dirname == '.') {
+                $pluginFileBasePath = $tmpdir;
+            }
+            // else, $pluginFileBasePath is join $dirname
+            else {
+                $pluginFileBasePath = path_join($tmpdir, $dirname);
             }
 
             // remove zip
@@ -115,14 +139,7 @@ class PluginInstaller
             // delete zip
             $tmpDiskItem->disk()->delete($filename);
 
-            //Extract file if $checkExistedConfig = true
-            if (isset($config_path)) {
-                $response = static::copySavePlugin($config_path, $pluginFileBasePath, $diskService);
-            }
-            //return response
-            if (isset($response)) {
-                return $response;
-            }
+            return static::copySavePlugin($config_path, $pluginFileBasePath, $diskService);
         } catch (\Exception $ex) {
             throw $ex;
         } finally {
@@ -295,11 +312,11 @@ class PluginInstaller
         $json = json_decode_ex(File::get($config_path), true);
 
         //If $json nothing, then delete folder extracted, return admin/plugin with error message 'config.json wrong'
-        if ($json == null) {
+        // (a json that is not an object, such as a number or a text, is wrong too: the validator needs an array)
+        if (!is_array($json) || count($json) === 0) {
             return back()->with('errorMess', exmtrans('common.message.wrongconfig'));
         } else {
             //Validate json file with fields require
-            // @phpstan-ignore-next-line
             $checkRuleConfig = static::checkRuleConfigFile($json, $tmpDiskItem, $pluginFileBasePath);
             // a theme (ISS03011): its theme.json, its views and its variables before it is installed
             if ($checkRuleConfig === true && static::isTheme($json)) {
@@ -310,24 +327,20 @@ class PluginInstaller
             }
             if ($checkRuleConfig === true) {
                 //Check if the name of the plugin has existed
-                // @phpstan-ignore-next-line
                 $plugineExistByName = Plugin::getPluginByName(array_get($json, 'plugin_name'));
                 //Check if the uuid of the plugin has existed
-                // @phpstan-ignore-next-line
                 $plugineExistByUUID = Plugin::getPluginByUUID(array_get($json, 'uuid'));
 
                 // Already installed: keep whatever the administrator changed
                 // since the first install instead of resetting it.
                 $isPluginUpdate = !is_null($plugineExistByName) && !is_null($plugineExistByUUID);
 
-                // @phpstan-ignore-next-line
                 $templateInstall = static::templateInstall($pluginFileBasePath, $diskService, $json, $isPluginUpdate);
                 if ($templateInstall === false) {
                     return back()->with('errorMess', exmtrans('common.message.template_error'));
                 }
 
                 //If json pass validation, prepare data to do continue
-                // @phpstan-ignore-next-line
                 $plugin = static::prepareData($json);
                 //Make path of folder where contain plugin with name is plugin's name
                 $pluginFolder = $plugin->getPath();
@@ -337,7 +350,6 @@ class PluginInstaller
                 if ($isPluginUpdate) {
                     // Upload to S3 first — if it fails, do NOT save to DB
                     try {
-                        // @phpstan-ignore-next-line
                         static::copyPluginNameFolder($plugin, $json, $pluginFolder, $pluginFileBasePath, $diskService);
                     } catch (\Throwable $e) {
                         \Log::error('PluginInstaller: upload failed for plugin [' . ($plugin->plugin_name ?? '') . ']: ', [
@@ -359,7 +371,6 @@ class PluginInstaller
                 elseif (is_null($plugineExistByName) && is_null($plugineExistByUUID)) {
                     // Upload to S3 first — if it fails, do NOT save to DB
                     try {
-                        // @phpstan-ignore-next-line
                         static::copyPluginNameFolder($plugin, $json, $pluginFolder, $pluginFileBasePath, $diskService);
                     } catch (\Throwable $e) {
                         \Log::error('PluginInstaller: upload failed for plugin [' . ($plugin->plugin_name ?? '') . ']: ', [

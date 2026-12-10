@@ -103,10 +103,16 @@ class CustomViewGridFilterTest extends UnitTestBase
     {
         $this->init();
 
-        $this->__testGridFilter(['updated_user_id' => [TestDefine::TESTDATA_USER_LOGINID_USER2, TestDefine::TESTDATA_USER_LOGINID_DEV_USERB]], function ($data) {
+        // the records last updated by these users, counted from the data: 20 in the test data, fewer
+        // when a test before (not in a transaction) updated some of them as another user
+        $users = [TestDefine::TESTDATA_USER_LOGINID_USER2, TestDefine::TESTDATA_USER_LOGINID_DEV_USERB];
+        $expected = CustomTable::getEloquent($this->table_name)->getValueModel()->query()->whereIn('updated_user_id', $users)->count();
+        $this->assertGreaterThan(0, $expected);
+
+        $this->__testGridFilter(['updated_user_id' => $users], function ($data) {
             $actual = array_get($data, 'updated_user_id');
             return ($actual == TestDefine::TESTDATA_USER_LOGINID_USER2 || $actual == TestDefine::TESTDATA_USER_LOGINID_DEV_USERB);
-        }, 20);
+        }, $expected);
     }
 
     /**
