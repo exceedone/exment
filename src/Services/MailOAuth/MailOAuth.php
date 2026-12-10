@@ -64,16 +64,17 @@ class MailOAuth
         if (!isset($provider)) {
             return;
         }
+        // the values saved on the page only (not the SMTP config of .env, which the page shows without them)
         [$host, $port] = $provider === static::MICROSOFT ? ['smtp.office365.com', 587] : ['smtp.gmail.com', 587];
-        $host = is_nullorempty(System::system_mail_host()) ? $host : strval(System::system_mail_host());
-        $port = is_nullorempty(System::system_mail_port()) ? $port : intval(System::system_mail_port());
+        $host = is_nullorempty(System::storedValue('system_mail_host')) ? $host : strval(System::storedValue('system_mail_host'));
+        $port = is_nullorempty(System::storedValue('system_mail_port')) ? $port : intval(System::storedValue('system_mail_port'));
 
         Config::set('mail.mailers.' . static::MAILER, [
             'transport' => static::MAILER,
             'host' => $host,
             'port' => $port,
-            'encryption' => System::system_mail_encryption(),
-            'username' => System::system_mail_username(),
+            'encryption' => System::storedValue('system_mail_encryption'),
+            'username' => System::storedValue('system_mail_username'),
             'timeout' => 30,
         ]);
         Config::set('mail.default', static::MAILER);
@@ -109,7 +110,7 @@ class MailOAuth
     {
         $provider = strval(System::system_mail_auth());
         $clientId = strval(System::system_mail_oauth_client_id());
-        $key = static::CACHE_KEY . md5($provider . '|' . System::system_mail_oauth_tenant() . '|' . $clientId . '|' . System::system_mail_username());
+        $key = static::CACHE_KEY . md5($provider . '|' . System::system_mail_oauth_tenant() . '|' . $clientId . '|' . System::storedValue('system_mail_username'));
         $cached = Cache::get($key);
         if (is_string($cached) && $cached !== '') {
             return $cached;
@@ -131,7 +132,7 @@ class MailOAuth
      */
     public static function forgetToken(): void
     {
-        $key = static::CACHE_KEY . md5(strval(System::system_mail_auth()) . '|' . System::system_mail_oauth_tenant() . '|' . System::system_mail_oauth_client_id() . '|' . System::system_mail_username());
+        $key = static::CACHE_KEY . md5(strval(System::system_mail_auth()) . '|' . System::system_mail_oauth_tenant() . '|' . System::system_mail_oauth_client_id() . '|' . System::storedValue('system_mail_username'));
         Cache::forget($key);
     }
 
@@ -195,7 +196,7 @@ class MailOAuth
             'access_type' => 'offline',
             'prompt' => 'consent',
             'state' => $state,
-            'login_hint' => strval(System::system_mail_username()),
+            'login_hint' => strval(System::storedValue('system_mail_username')),
         ]);
     }
 

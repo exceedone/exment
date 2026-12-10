@@ -230,11 +230,14 @@ class Define
 
 
         // notify
-        'system_mail_host' => ['config' => 'mail.host', 'group' => 'notify'],
-        'system_mail_port' => ['config' => 'mail.port', 'group' => 'notify'],
-        'system_mail_username' => ['config' => 'mail.username', 'group' => 'notify'],
+        // the SMTP settings: without a saved value, the page shows the config of the "smtp" mailer
+        // (Laravel 7+: mail.mailers.smtp.*; a config/mail.php of Laravel 6 or before: mail.*),
+        // only while that mailer sends the mail ('config_mailer'). The password is not shown.
+        'system_mail_host' => ['config' => ['mail.mailers.smtp.host', 'mail.host'], 'config_mailer' => 'smtp', 'group' => 'notify'],
+        'system_mail_port' => ['config' => ['mail.mailers.smtp.port', 'mail.port'], 'config_mailer' => 'smtp', 'group' => 'notify'],
+        'system_mail_username' => ['config' => ['mail.mailers.smtp.username', 'mail.username'], 'config_mailer' => 'smtp', 'group' => 'notify'],
         'system_mail_password' => ['type' => 'password', 'config' => 'mail.password', 'group' => 'notify'],
-        'system_mail_encryption' => ['config' => 'mail.encryption', 'group' => 'notify'],
+        'system_mail_encryption' => ['config' => ['mail.mailers.smtp.encryption', 'mail.encryption'], 'config_mailer' => 'smtp', 'group' => 'notify'],
         'system_mail_from' => ['default' => 'no-reply@hogehoge.com', 'group' => 'notify'],
         'system_mail_from_view_name' => ['group' => 'notify'],
         'system_mail_body_type' => ['default' => 'html', 'group' => 'notify'],

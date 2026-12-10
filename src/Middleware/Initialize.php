@@ -604,7 +604,8 @@ class Initialize
                 // mailer (config/mail.php and MAIL_MAILER of .env.example), so a mail was only written
                 // to the log although the SMTP host is set on the system setting page.
                 // Another mailer chosen in .env (sendmail, ses...) is kept.
-                if (!is_nullorempty(System::system_mail_host()) && Config::get('mail.default') === 'log') {
+                // (the host saved on the page: not the one of .env that the page shows without it)
+                if (!is_nullorempty(System::storedValue('system_mail_host')) && Config::get('mail.default') === 'log') {
                     Config::set('mail.default', 'smtp');
                 }
 
