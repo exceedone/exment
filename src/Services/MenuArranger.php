@@ -117,7 +117,7 @@ class MenuArranger
      */
     public static function groupOf(string $menuName): ?string
     {
-        $arranger = new static();
+        $arranger = new self();
         if (!$arranger->grouped()) {
             return null;
         }
