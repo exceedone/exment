@@ -128,7 +128,7 @@ HTML;
 <div class="btn-group exm-grid-tool exm-grid-pin" data-grid="{$gridId}" data-key="{$key}"
     data-flag="{$flag}" data-narrow="{$narrow}">
     <button type="button" class="btn btn-sm btn-default dropdown-toggle exm-pin-btn"
-        data-bs-toggle="dropdown" aria-expanded="false" title="{$title}">
+        data-bs-toggle="dropdown" aria-expanded="false" title="{$title}" aria-label="{$title}">
         <i class="fa fa-thumbtack"></i>
     </button>
     <ul class="dropdown-menu dropdown-menu-end shadow exm-pin-menu">
