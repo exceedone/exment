@@ -4784,6 +4784,17 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'title' => 'Tên hiển thị menu',
         'visible_role_groups' => 'Nhóm vai trò được xem',
         'visible_role_groups_help' => 'Chỉ hiển thị nhóm menu này cùng các menu bên trong cho thành viên của các nhóm vai trò đã chọn. Nếu để trống, menu hiển thị cho tất cả mọi người như trước (quyền của các menu bên trong vẫn được áp dụng như cũ). Quản trị viên hệ thống luôn nhìn thấy menu này.',
+        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        'admin_groups' => [
+            'data' => 'Quản trị: Dữ liệu',
+            'users' => 'Quản trị: Người dùng và quyền',
+            'automation' => 'Quản trị: Tự động hóa',
+            'appearance' => 'Quản trị: Giao diện',
+            'plugins' => 'Quản trị: Plugin',
+            'settings' => 'Quản trị: Cài đặt',
+            'logs' => 'Quản trị: Nhật ký và kiểm tra',
+            'tools' => 'Quản trị: Công cụ',
+        ],
         'arrange' => [
             'button' => 'Sắp xếp theo thứ tự chuẩn',
             'description' => 'Sắp xếp các menu của Exment và các plugin chính thức theo thứ tự giống như một trang mới cài đặt (theo nhóm của bản đồ chức năng và ba mục cài đặt). Các menu bạn tự tạo, menu của bảng và các menu khác sẽ không bị di chuyển, và không có menu nào bị xóa. Các tên "HOME", "Manage Master" và "Admin Setting" chỉ được thay đổi khi vẫn là tên do Exment đặt. Menu trước khi sắp xếp được lưu lại, có thể khôi phục bằng "Hoàn tác".',
