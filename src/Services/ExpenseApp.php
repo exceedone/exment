@@ -14,7 +14,7 @@ use Exceedone\Exment\Model\WorkflowStatus;
  * the month and their amount, the claims waiting for approval, and the amounts of the month by
  * department and by account. Read from the tables of the pack, as the person who looks may read
  * them (an applicant sees their own claims, an approver all of them). Off until it is turned on
- * in Feature management.
+ * in Feature management. The counts and the sums are made by the database (BoardQuery).
  */
 class ExpenseApp
 {
@@ -57,17 +57,19 @@ class ExpenseApp
         $from = $today->copy()->startOfMonth();
         $to = $today->copy()->endOfMonth();
 
-        // the claims of the month the viewer may read (the scope of the model)
-        $month = [];
+        // the claims of the month the viewer may read (the scope of the model), counted and added
+        // up by the database (by department)
+        $ofMonth = fn () => $expenses->getValueModel()->query()->where('value->apply_date', '>=', $from->format('Y-m-d'))->where('value->apply_date', '<=', $to->format('Y-m-d'));
+        $monthCount = 0;
+        $monthAmount = 0.0;
         $byDepartment = [];
-        foreach ($expenses->getValueModel()->query()->where('value->apply_date', '>=', $from->format('Y-m-d'))->where('value->apply_date', '<=', $to->format('Y-m-d'))->get() as $claim) {
-            /** @var CustomValue $claim */
-            $total = floatval($claim->getValue('total'));
-            $month[intval($claim->id)] = $total;
+        foreach (BoardQuery::groups($ofMonth(), $expenses, $hasDepartment ? [static::DEPARTMENT] : [], 'total') as $group) {
+            $monthCount += $group['count'];
+            $monthAmount += $group['sum'];
             if ($hasDepartment) {
-                $department = strval($claim->getValue(static::DEPARTMENT, true));
+                $department = strval($group['row']->getValue(static::DEPARTMENT, true));
                 $department = $department !== '' ? $department : '-';
-                $byDepartment[$department] = ($byDepartment[$department] ?? 0) + $total;
+                $byDepartment[$department] = ($byDepartment[$department] ?? 0) + $group['sum'];
             }
         }
         arsort($byDepartment);
@@ -75,13 +77,14 @@ class ExpenseApp
         // the amounts of the month by account: the lines of the claims of the month, as the viewer may read them
         $byAccount = null;
         $details = static::table(static::DETAIL);
-        if (isset($details) && count($month) > 0) {
+        if (isset($details) && $monthCount > 0) {
             $byAccount = [];
-            foreach ($details->getValueModel()->query()->whereIn('parent_id', array_keys($month))->where('parent_type', static::EXPENSE)->get() as $line) {
-                /** @var CustomValue $line */
-                $account = strval($line->getValue('account', true));
+            $claims = $ofMonth()->toBase()->select(getDBTableName($expenses) . '.id')->pluck('id')->map(fn ($id) => intval($id))->all();
+            $lines = $details->getValueModel()->query()->whereIn('parent_id', $claims)->where('parent_type', static::EXPENSE);
+            foreach (BoardQuery::groups($lines, $details, ['account'], 'amount') as $group) {
+                $account = strval($group['row']->getValue('account', true));
                 $account = $account !== '' ? $account : '-';
-                $byAccount[$account] = ($byAccount[$account] ?? 0) + floatval($line->getValue('amount'));
+                $byAccount[$account] = ($byAccount[$account] ?? 0) + $group['sum'];
             }
             arsort($byAccount);
         } elseif (isset($details)) {
@@ -115,8 +118,8 @@ class ExpenseApp
         usort($waiting, fn ($a, $b) => [$a['date'], $a['id']] <=> [$b['date'], $b['id']]);
 
         return [
-            'month_count' => count($month),
-            'month_amount' => array_sum($month),
+            'month_count' => $monthCount,
+            'month_amount' => $monthAmount,
             'waiting_count' => count($waiting),
             'waiting_amount' => array_sum(array_column($waiting, 'amount')),
             'waiting' => array_slice($waiting, 0, static::LIST_MAX),
