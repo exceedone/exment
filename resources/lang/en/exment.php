@@ -1043,6 +1043,11 @@ return [
                 'explain' => 'The sign-in cookie: not readable by JavaScript, not sent with requests from other sites, and on https sent only over https.',
                 'warning' => 'Some settings of the cookie should be changed.',
             ],
+            'saml_library' => [
+                'label' => 'The library for SAML login',
+                'explain' => 'A SAML login setting needs the library onelogin/php-saml on the server.',
+                'warning' => 'A SAML login is set, but the library onelogin/php-saml is not installed: the SAML login does not work. Run composer require onelogin/php-saml on the server.',
+            ],
         ],
     ],
 
@@ -2182,6 +2187,7 @@ If it was not you, change your password and tell the administrators.",
 
         'message' => [
             'not_install_library' => '*The library to execute :name is not set. <a href=":url" target="_blank">Follow the steps below<i class="fa fa-external-link"></i></a> to install.',
+            'saml_library_missing' => 'The SAML login needs the library onelogin/php-saml, which is not installed. On the server, in the folder of Exment, run: composer require :package',
             'login_provider_caution' => '*First, additional settings for OAuth login are required. <a href=":url" target="_blank">Follow the steps below<i class="fa fa-external-link"></i></a> to install.',
             'login_test_description' => 'Test the login with the set login information.<br />We recommend performing a login test before activating the login settings. <br>*If the setting value has been changed, save it first and then perform the test.',
             'not_match_mapping' => 'The :mappingKey specified in the Exment field :key was not included in the field from the provider.',
