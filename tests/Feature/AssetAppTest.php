@@ -10,6 +10,7 @@ use Exceedone\Exment\Services\AssetApp;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Feature\Support\LegacyBoards\LegacyAssetApp;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -81,6 +82,7 @@ class AssetAppTest extends FeatureTestBase
         $this->row(AssetApp::LENDING, ['asset' => $car, 'borrower' => 1, 'lend_date' => '2027-05-01', 'due_date' => '2027-05-10', 'return_date' => '2027-05-09']);
 
         $summary = AssetApp::summary();
+        $this->assertEquals(LegacyAssetApp::summary(), $summary, 'the same as when all the rows were read');
         $this->assertSame(3, $summary['items']['count'], 'not the disposed one');
         $this->assertSame(1250000.0, (float) $summary['items']['amount']);
         $this->assertSame(['in_use' => 1, 'stock' => 0, 'lending' => 1, 'repair' => 1], $summary['items']['states']);
@@ -96,6 +98,15 @@ class AssetAppTest extends FeatureTestBase
             ->assertSee('data-asset-late="' . $late . '"', false)
             ->assertSee('data-asset-state="repair"', false);
         $this->get(admin_url('data/' . AssetApp::ITEM))->assertOk()->assertSee('id="asset-app-open"', false);
+
+        // the rows at the edges: no state, category or price; the last day looked ahead; a
+        // lending whose return is empty, and one with no due date
+        $this->row(AssetApp::ITEM, ['asset_no' => 'A-5', 'asset_name' => 'No state']);
+        $this->row(AssetApp::ITEM, ['asset_no' => 'A-6', 'asset_name' => 'Edge', 'category' => 'it', 'status' => 'stock', 'purchase_price' => 1.5, 'warranty_end' => '2027-06-15', 'next_maintenance' => '2027-08-14']);
+        $this->row(AssetApp::ITEM, ['asset_no' => 'A-7', 'asset_name' => 'Day after', 'category' => 'furniture', 'status' => 'in_use', 'purchase_price' => 2.25, 'warranty_end' => '2027-08-15']);
+        $this->row(AssetApp::LENDING, ['asset' => $pc, 'borrower' => 1, 'lend_date' => '2027-06-14', 'due_date' => '2027-06-14', 'return_date' => null]);
+        $this->row(AssetApp::LENDING, ['asset' => $car, 'borrower' => 1, 'lend_date' => '2027-06-14']);
+        $this->assertEquals(LegacyAssetApp::summary(), AssetApp::summary(), 'the same with the rows at the edges');
     }
 
     public function testOffAtFirst(): void

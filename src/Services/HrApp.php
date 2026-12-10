@@ -68,29 +68,49 @@ class HrApp
             $states = array_fill_keys(static::STATES, 0);
             $byType = [];
             $byDepartment = [];
-            $due = [];
-            // the rows the viewer may read (the scope of the model); the retired are left out here
-            foreach ($employees->getValueModel()->query()->get() as $person) {
-                /** @var CustomValue $person */
+            // the rows the viewer may read (the scope of the model), counted by the database by
+            // state, type and department; the retired are left out here
+            foreach (BoardQuery::groups($employees->getValueModel()->query(), $employees, ['status', 'employment_type', 'department']) as $group) {
+                $person = $group['row'];
                 $state = strval($person->getValue('status'));
                 if (!isset($states[$state])) {
                     continue;
                 }
-                $states[$state]++;
+                $states[$state] += $group['count'];
                 $type = strval($person->getValue('employment_type', true));
                 $type = $type !== '' ? $type : '-';
-                $byType[$type] = ($byType[$type] ?? 0) + 1;
+                $byType[$type] = ($byType[$type] ?? 0) + $group['count'];
                 $department = strval($person->getValue('department', true));
                 $department = $department !== '' ? $department : '-';
-                $byDepartment[$department] = ($byDepartment[$department] ?? 0) + 1;
-                foreach ($dueColumns as $column) {
-                    $date = static::date($person->getValue($column));
-                    if (isset($date) && $date->lessThanOrEqualTo($today->copy()->addDays(static::SOON_DAYS))) {
-                        $due[] = static::row($person, [
-                            'date' => $date, 'kind' => $column, 'late' => $date->lessThan($today),
-                            'name' => static::name($person), 'department' => $department,
-                            'detail' => $column === 'qualification_expiry' ? strval($person->getValue('qualification')) : $type,
-                        ]);
+                $byDepartment[$department] = ($byDepartment[$department] ?? 0) + $group['count'];
+            }
+            // the contracts and the qualifications: only the people with a date within the days (or past)
+            $due = [];
+            if (count($dueColumns) > 0) {
+                $until = $today->copy()->addDays(static::SOON_DAYS + 1);
+                $query = $employees->getValueModel()->query()->where(function ($query) use ($employees, $dueColumns, $until) {
+                    foreach ($dueColumns as $column) {
+                        $query->orWhere(fn ($query) => BoardQuery::before($query, $employees, $column, $until));
+                    }
+                });
+                foreach ($query->get() as $person) {
+                    /** @var CustomValue $person */
+                    if (!isset($states[strval($person->getValue('status'))])) {
+                        continue;
+                    }
+                    $type = strval($person->getValue('employment_type', true));
+                    $type = $type !== '' ? $type : '-';
+                    $department = strval($person->getValue('department', true));
+                    $department = $department !== '' ? $department : '-';
+                    foreach ($dueColumns as $column) {
+                        $date = static::date($person->getValue($column));
+                        if (isset($date) && $date->lessThanOrEqualTo($today->copy()->addDays(static::SOON_DAYS))) {
+                            $due[] = static::row($person, [
+                                'date' => $date, 'kind' => $column, 'late' => $date->lessThan($today),
+                                'name' => static::name($person), 'department' => $department,
+                                'detail' => $column === 'qualification_expiry' ? strval($person->getValue('qualification')) : $type,
+                            ]);
+                        }
                     }
                 }
             }
@@ -107,7 +127,9 @@ class HrApp
         $procedures = static::table(static::PROCEDURE);
         if (isset($procedures)) {
             $plans = [];
-            foreach ($procedures->getValueModel()->query()->whereIn('value->procedure_type', static::PLAN_TYPES)->get() as $procedure) {
+            // only the plans whose date comes within the days (or is past)
+            $query = BoardQuery::before($procedures->getValueModel()->query()->whereIn('value->procedure_type', static::PLAN_TYPES), $procedures, 'scheduled_date', $today->copy()->addDays(static::PLAN_DAYS + 1));
+            foreach ($query->get() as $procedure) {
                 /** @var CustomValue $procedure */
                 if (strval($procedure->getValue('status')) === 'done') {
                     continue;
