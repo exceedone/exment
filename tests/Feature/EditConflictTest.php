@@ -214,7 +214,7 @@ class EditConflictTest extends ApiTestBase
         $html = strval($this->get(admin_url('data/' . $table->table_name . '/' . $id . '/edit'), $this->ajax())->assertOk()->getContent());
         $this->assertSame(1, preg_match('#name="' . EditConflict::FIELD . '" value="([0-9a-f]{40})"#', $html, $version), 'the edit page has the version');
         $this->assertSame(1, preg_match('#name="' . EditConflict::CHILDREN_FIELD . '" value="(tables:[0-9,]*)"#', $html, $children), 'the edit page has the child tables');
-        return [strval($version[1]), strval($children[1])];
+        return [strval($version[1] ?? ''), strval($children[1] ?? '')];
     }
 
     /**
