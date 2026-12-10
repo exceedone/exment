@@ -86,7 +86,7 @@ HTML;
 <div class="btn-group exm-grid-tool exm-grid-group" data-grid="{$gridId}" data-key="{$key}"
     data-page-label="{$page}">
     <button type="button" class="btn btn-sm btn-default dropdown-toggle exm-group-btn"
-        data-bs-toggle="dropdown" aria-expanded="false" title="{$title}">
+        data-bs-toggle="dropdown" aria-expanded="false" title="{$title}" aria-label="{$title}">
         <i class="fa fa-layer-group"></i>
     </button>
     <ul class="dropdown-menu dropdown-menu-end shadow exm-group-menu">

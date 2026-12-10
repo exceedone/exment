@@ -39,7 +39,7 @@
             <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('account_inactivity.excluded_users') }}</label>
                 <div class="col-sm-6"><textarea class="form-control" name="excluded" rows="3" maxlength="4000" placeholder="{{ exmtrans('account_inactivity.user_placeholder') }}">{{ collect($settings['excluded_users'])->map(fn ($id) => isset($users[$id]) ? $users[$id]->getValue('user_code') : '')->filter()->implode("\n") }}</textarea></div></div>
         </div>
-        <div class="box-footer"><button type="submit" class="btn btn-default pull-right">{{ trans('admin.save') }}</button></div>
+        <div class="box-footer"><button type="submit" class="btn btn-primary pull-right">{{ trans('admin.save') }}</button></div>
     </form>
 </div>
 
