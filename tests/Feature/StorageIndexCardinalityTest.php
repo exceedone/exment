@@ -232,7 +232,8 @@ class StorageIndexCardinalityTest extends FeatureTestBase
         }
 
         $plan = $this->candidates($table);
-        // the index setting is on: source 'setting' (a sorted column without it: source 'sort', StorageAutoIndexViewsTest)
+        // the index setting is on: source 'setting' (a view sort on a column without it is never applied, so it plans
+        // no index: StorageAutoIndexViewsTest)
         $this->assertSame(['setting', 'candidate', ['sort']], [$plan['amount']['source'], $plan['amount']['status'], $plan['amount']['used_by']]);
         $result = app(StorageAutoIndexer::class)->runOnce($table);
         $this->assertSame(['created', PhysicalNaming::stagingIndex($amount)], [$result['outcome'], $result['index_name']], 'no budget needed for a sorted column');
