@@ -2177,6 +2177,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'message' => [
             'description' => 'Wenn Sie die Zwei-Faktor-Authentifizierung verwenden, nehmen Sie die Einstellungen auf dieser Seite vor. Einzelheiten finden Sie <a href="%s" target="_blank">hier<i class="fa fa-external-link"></i></a>. *Da für die Zwei-Faktor-Authentifizierung der E-Mail-Versand erforderlich ist, müssen Sie zuerst den E-Mail-Versand prüfen.',
             'email_send_verify' => 'Der Authentifizierungscode wurde an Ihre E-Mail-Adresse gesendet. Bitte prüfen Sie Ihre E-Mails und geben Sie den Authentifizierungscode ein.<br />*Der Authentifizierungscode ist %s Minuten gültig.',
+            'mail_sent_recently' => 'Vor Kurzem wurde bereits eine E-Mail gesendet: Bitte verwenden Sie diese. Eine weitere kann in :minutes Minute(n) gesendet werden.',
             'google_email_sended' => 'Die E-Mail wurde gesendet. Schließen Sie diese Seite und richten Sie die Google-Zwei-Faktor-Authentifizierung über den Link in der empfangenen E-Mail ein.',
             'input_number' => '6-stelligen Authentifizierungscode eingeben',
             'verify_failed' => 'Die Authentifizierung ist fehlgeschlagen. Der Authentifizierungscode ist falsch oder abgelaufen.',
