@@ -202,6 +202,7 @@ class TemplateController extends AdminControllerBase
         $form = new \ExmentAdminCore\Admin\Widgets\Form();
         $form->disablePjax();
         $form->disableReset();
+        $form->submitLabel(strval(exmtrans('template.submit_export')));
         $form->action(admin_url('template/export'));
 
         $form->descriptionHtml(exmtrans('template.description_export'));
@@ -259,6 +260,7 @@ class TemplateController extends AdminControllerBase
     {
         $form = new \ExmentAdminCore\Admin\Widgets\Form();
         $form->disableReset();
+        $form->submitLabel(strval(exmtrans('template.submit_import')));
         $form->action(admin_url('template/import'));
 
         $form->descriptionHtml(exmtrans('template.description_import'));

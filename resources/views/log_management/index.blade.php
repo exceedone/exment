@@ -3,6 +3,9 @@
 <div class="callout callout-warning" id="log-management-size-warning"><p>{{ $sizeWarning }}</p></div>
 @endif
 <p>
+    @if($isSystem)
+    <a href="{{ admin_url('auth/logs') }}" class="btn btn-default btn-sm" id="log-management-operation-log"><i class="fa fa-file-text" aria-hidden="true"></i> {{ trans('admin.operation_log') }}</a>
+    @endif
     <a href="{{ admin_urls('log_management', 'audit') }}" class="btn btn-default btn-sm" id="log-management-audit-report"><i class="fa fa-clipboard" aria-hidden="true"></i> {{ exmtrans('audit_report.header') }}</a>
     @if(\Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE))
     <a href="{{ admin_url('data_archive') }}" class="btn btn-default btn-sm" id="log-management-data-archive"><i class="fa fa-archive" aria-hidden="true"></i> {{ exmtrans('data_archive.header') }}</a>
@@ -253,7 +256,7 @@
                         @if($login->failure_reason) <span class="small">{{ exmtrans('log_management.reason.' . $login->failure_reason) }}</span> @endif
                     </td>
                     <td>{{ $login->login_name }}</td>
-                    <td>{{ $login->provider }}{{ $login->provider_name ? ' (' . $login->provider_name . ')' : '' }}</td>
+                    <td>{{ $login->provider === 'pure' ? exmtrans('log_management.provider_pure') : $login->provider }}{{ $login->provider_name ? ' (' . $login->provider_name . ')' : '' }}</td>
                     <td>{{ $login->ip }}</td>
                     <td class="small">{{ \Illuminate\Support\Str::limit(strval($login->user_agent), 80) }}</td>
                 </tr>
@@ -263,6 +266,9 @@
             </tbody>
         </table>
         </div>
+        @if(!empty($moreLoginsUrl))
+            <p class="text-center mb-0"><a href="{{ $moreLoginsUrl }}" class="btn btn-default btn-sm" id="log-management-logins-more">{{ exmtrans('log_management.logins_more', ['count' => \Exceedone\Exment\Controllers\LogManagementController::PAGE_ROWS]) }}</a></p>
+        @endif
     </div>
 </div>
 

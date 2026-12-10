@@ -119,7 +119,7 @@ HTML;
 {$marker}
 <div class="btn-group exm-grid-tool exm-grid-density" data-grid="{$gridId}">
     <button type="button" class="btn btn-sm btn-default dropdown-toggle" data-bs-toggle="dropdown"
-        aria-expanded="false" title="{$title}">
+        aria-expanded="false" title="{$title}" aria-label="{$title}">
         <i class="fa fa-bars"></i>
     </button>
     <ul class="dropdown-menu dropdown-menu-end shadow">

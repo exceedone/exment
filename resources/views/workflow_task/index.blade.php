@@ -96,7 +96,7 @@
                            maxlength="{{ \Exceedone\Exment\Services\Workflow\WorkflowTaskService::MAX_KEYWORD_LENGTH }}" />
 
                     <div class="input-group-btn" style="display: inline-block;">
-                        <button type="submit" class="btn btn-default"><i class="fa fa-search"></i></button>
+                        <button type="submit" class="btn btn-default" title="{{ trans('admin.search') }}" aria-label="{{ trans('admin.search') }}"><i class="fa fa-search" aria-hidden="true"></i></button>
                     </div>
                 </div>
                 @foreach($quickSearchKeep as $keepName => $keepValue)
