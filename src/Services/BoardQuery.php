@@ -73,9 +73,9 @@ class BoardQuery
             $select .= ', sum(' . static::number($table, $sum) . ') as board_sum';
         }
         $base = (clone $query)->toBase();
-        $base->selectRaw($select);
+        $base->select(\DB::raw($select));
         foreach ($columns as $column) {
-            $base->groupByRaw(static::column($table, $column));
+            $base->groupBy(\DB::raw(static::column($table, $column)));
         }
         $groups = [];
         foreach ($base->get() as $group) {
@@ -109,7 +109,7 @@ class BoardQuery
      */
     public static function before($query, CustomTable $table, string $column, \Carbon\Carbon $day)
     {
-        return $query->whereRaw(static::column($table, $column) . ' < ?', [$day->format('Y-m-d')]);
+        return $query->whereRaw(\DB::raw(static::column($table, $column) . ' < ?'), [$day->format('Y-m-d')]);
     }
 
     /**
@@ -120,6 +120,6 @@ class BoardQuery
      */
     public static function after($query, CustomTable $table, string $column, \Carbon\Carbon $day)
     {
-        return $query->whereRaw(static::column($table, $column) . ' >= ?', [$day->format('Y-m-d')]);
+        return $query->whereRaw(\DB::raw(static::column($table, $column) . ' >= ?'), [$day->format('Y-m-d')]);
     }
 }

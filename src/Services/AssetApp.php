@@ -124,7 +124,7 @@ class AssetApp
             // empty text), counted by the database; the late ones read
             $notReturned = $lending->getValueModel()->query()->where(function ($query) use ($lending) {
                 $column = BoardQuery::column($lending, 'return_date');
-                $query->whereRaw($column . ' IS NULL')->orWhereRaw($column . ' < ?', ['1000-01-01'])->orWhereRaw($column . ' > ?', ['9999-12-31']);
+                $query->whereRaw(\DB::raw('(' . $column . ' IS NULL OR ' . $column . ' < ? OR ' . $column . ' > ?)'), ['1000-01-01', '9999-12-31']);
             });
             foreach (BoardQuery::groups(clone $notReturned, $lending, ['return_date']) as $group) {
                 if (strval($group['row']->getValue('return_date')) === '') {
