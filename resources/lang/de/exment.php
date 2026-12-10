@@ -440,6 +440,7 @@ return [
         'api_site_rate_limit' => 'API-Ratenlimit der ganzen Site (pro Minute)',
         'api_write_rate_limit' => 'API-Limit der Schreibvorgänge (pro Benutzer, pro Minute)',
         'api_max_rate_limit_env' => 'Der Wert von EXMENT_API_MAX_RATE_LIMIT in .env (%s) wird verwendet. Zum Ändern bearbeiten Sie .env.',
+        'locale_from_browser_env' => '%s (in .env durch EXMENT_LOCALE_FROM_BROWSER festgelegt; der Wert dieser Seite wird nicht verwendet)',
         'api_max_rate_limit_invalid' => 'Geben Sie eine Zahl von 1 bis %s ein.',
         'outside_api' => 'Externe Serverkommunikation durchführen',
         'update_notice_days' => 'Tage, bis eine neue Version gemeldet wird',
@@ -2157,6 +2158,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'login_2factor_grace_days' => 'Übergangsfrist für die Registrierung (Tage)',
         'login_2factor_remember_days' => 'Tage, die ein Gerät gespeichert wird',
         'required_fixed' => 'Ein (durch die Servereinstellungen vorgeschrieben)',
+        'env_off' => 'Die 2-Faktor-Authentifizierung ist auf diesem Server aus. Um sie zu nutzen, setzen Sie EXMENT_LOGIN_USE_2FACTOR=true in .env; auf dieser Seite allein lässt sie sich nicht einschalten.',
         'grace_enroll' => 'Jetzt registrieren',
         'resend_code' => 'Code erneut senden',
         'grace_later' => 'Später',
@@ -4798,6 +4800,17 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'title' => 'Anzeigename des Menüs',
         'visible_role_groups' => 'Sichtbar für Rollengruppen',
         'visible_role_groups_help' => 'Zeigt diese Menügruppe mit den darin enthaltenen Menüs nur den Mitgliedern der gewählten Rollengruppen an. Leer bedeutet wie bisher: für alle sichtbar (die Berechtigungen der enthaltenen Menüs gelten weiterhin). Systemadministratoren sehen sie immer.',
+        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        'admin_groups' => [
+            'data' => 'Verwaltung: Daten',
+            'users' => 'Verwaltung: Benutzer & Berechtigungen',
+            'automation' => 'Verwaltung: Automatisierung',
+            'appearance' => 'Verwaltung: Darstellung',
+            'plugins' => 'Verwaltung: Plugins',
+            'settings' => 'Verwaltung: Einstellungen',
+            'logs' => 'Verwaltung: Protokolle & Prüfung',
+            'tools' => 'Verwaltung: Werkzeuge',
+        ],
         'arrange' => [
             'button' => 'In Standardreihenfolge anordnen',
             'description' => 'Ordnet die Menüs von Exment und der offiziellen Plugins in der Reihenfolge einer neu installierten Website an (die Gruppen der Funktionsübersicht, die drei Einstellungsbereiche). Von Ihnen erstellte Menüs, Tabellenmenüs und sonstige Menüs werden nicht verschoben, und kein Menü wird entfernt. Die Titel „HOME“, „Stammdaten verwalten“ und „Administratoreinstellungen“ werden nur geändert, solange sie noch die von Exment vergebenen Namen tragen. Das bisherige Menü wird aufbewahrt, und mit „Rückgängig“ lässt es sich wiederherstellen.',

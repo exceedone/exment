@@ -440,6 +440,7 @@ return [
         'api_site_rate_limit' => 'Giới hạn API của toàn site (mỗi phút)',
         'api_write_rate_limit' => 'Giới hạn ghi của API (mỗi người, mỗi phút)',
         'api_max_rate_limit_env' => 'Đang dùng giá trị EXMENT_API_MAX_RATE_LIMIT trong .env (%s). Để thay đổi, hãy sửa .env.',
+        'locale_from_browser_env' => '%s (được đặt bằng EXMENT_LOCALE_FROM_BROWSER trong .env; giá trị trên màn hình này không được dùng)',
         'api_max_rate_limit_invalid' => 'Hãy nhập số từ 1 đến %s.',
         'outside_api' => 'Cho phép giao tiếp với máy chủ bên ngoài',
         'update_notice_days' => 'Số ngày trước khi thông báo phiên bản mới',
@@ -2157,6 +2158,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'login_2factor_grace_days' => 'Thời gian gia hạn đăng ký (ngày)',
         'login_2factor_remember_days' => 'Số ngày ghi nhớ thiết bị',
         'required_fixed' => 'Bật (bắt buộc theo cài đặt máy chủ)',
+        'env_off' => 'Máy chủ này đang tắt xác thực 2 bước. Để dùng, hãy đặt EXMENT_LOGIN_USE_2FACTOR=true trong .env; không thể bật chỉ từ màn hình này.',
         'grace_enroll' => 'Đăng ký ngay',
         'resend_code' => 'Gửi lại mã',
         'grace_later' => 'Để sau',
@@ -4798,6 +4800,17 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'title' => 'Tên hiển thị menu',
         'visible_role_groups' => 'Nhóm vai trò được xem',
         'visible_role_groups_help' => 'Chỉ hiển thị nhóm menu này cùng các menu bên trong cho thành viên của các nhóm vai trò đã chọn. Nếu để trống, menu hiển thị cho tất cả mọi người như trước (quyền của các menu bên trong vẫn được áp dụng như cũ). Quản trị viên hệ thống luôn nhìn thấy menu này.',
+        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        'admin_groups' => [
+            'data' => 'Quản trị: Dữ liệu',
+            'users' => 'Quản trị: Người dùng và quyền',
+            'automation' => 'Quản trị: Tự động hóa',
+            'appearance' => 'Quản trị: Giao diện',
+            'plugins' => 'Quản trị: Plugin',
+            'settings' => 'Quản trị: Cài đặt',
+            'logs' => 'Quản trị: Nhật ký và kiểm tra',
+            'tools' => 'Quản trị: Công cụ',
+        ],
         'arrange' => [
             'button' => 'Sắp xếp theo thứ tự chuẩn',
             'description' => 'Sắp xếp các menu của Exment và các plugin chính thức theo thứ tự giống như một trang mới cài đặt (theo nhóm của bản đồ chức năng và ba mục cài đặt). Các menu bạn tự tạo, menu của bảng và các menu khác sẽ không bị di chuyển, và không có menu nào bị xóa. Các tên "HOME", "Manage Master" và "Admin Setting" chỉ được thay đổi khi vẫn là tên do Exment đặt. Menu trước khi sắp xếp được lưu lại, có thể khôi phục bằng "Hoàn tác".',

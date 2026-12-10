@@ -23,6 +23,9 @@ use Illuminate\Support\Facades\DB;
  *   they are still the ones Exment gave them.
  * - The menu as it was before is kept (System::menu_arrange_backup), and
  *   restore() puts it back.
+ * - A site made with the menu of 7.4.0 (the settings in the eight groups of
+ *   the admin screens, ISS03082) is arranged in those groups (GROUPED_LAYOUT);
+ *   a site with the three groups of the settings before, in those (LAYOUT).
  */
 class MenuArranger
 {
@@ -39,6 +42,40 @@ class MenuArranger
     /** The settings, after the groups of the feature map (master is 90). */
     public const SETTINGS = ['admin_data' => ['fa-th-large', 91], 'admin_user' => ['fa-users', 92], 'admin' => ['fa-cogs', 93]];
 
+    /**
+     * The menu of a new site since 7.4.0 (system_template, ISS03082): the settings in the eight
+     * groups of the admin screens (the same groups as the admin area of 7.5). "admin" keeps its
+     * name (Admin: Settings), so what an update or a feature adds under it still finds it.
+     */
+    public const GROUPED_LAYOUT = [
+        [null, [['system', 'home']]],
+        ['groupware', [['system', 'file_server'], ['custom', 'exment_groupware_mail']]],
+        ['master', [['table', 'base_info'], ['table', 'organization'], ['table', 'user'], ['table', 'information']]],
+        ['admin_data', [['system', 'custom_table'], ['system', 'studio'], ['system', 'template'], ['system', 'cell_style_preset'], ['table', 'mail_template'], ['system', 'document_layout'], ['system', 'document_issuer'], ['system', 'meili_setting']]],
+        ['admin_user', [['system', 'loginuser'], ['system', 'role_group'], ['system', 'login_setting'], ['system', 'guests'], ['system', 'account_inactivity'], ['system', 'access_reviews'], ['system', 'api_setting'], ['system', 'country_filter']]],
+        ['admin_automation', [['system', 'workflow'], ['system', 'automations'], ['system', 'scheduled_jobs'], ['system', 'sync']]],
+        ['admin_appearance', [['system', 'appearance'], ['system', 'menu']]],
+        ['admin_plugins', [['system', 'plugin']]],
+        ['admin', [['system', 'system'], ['system', 'feature'], ['system', 'safety_check_setting'], ['system', 'tuning'], ['system', 'maintenance']]],
+        ['admin_logs', [['system', 'log_management'], ['system', 'operation_log'], ['system', 'log_alerts'], ['system', 'log_integrity'], ['system', 'insights'], ['system', 'security_check']]],
+        ['admin_tools', [['system', 'backup'], ['system', 'version_thinning'], ['system', 'storage_usage'], ['system', 'mail_queue'], ['system', 'trash']]],
+    ];
+
+    /** The groups of GROUPED_LAYOUT: [icon, order at the top, lang key of the title]. */
+    public const ADMIN_GROUPS = [
+        'admin_data' => ['fa-table', 91, 'menu.admin_groups.data'],
+        'admin_user' => ['fa-users', 92, 'menu.admin_groups.users'],
+        'admin_automation' => ['fa-random', 93, 'menu.admin_groups.automation'],
+        'admin_appearance' => ['fa-paint-brush', 94, 'menu.admin_groups.appearance'],
+        'admin_plugins' => ['fa-plug', 95, 'menu.admin_groups.plugins'],
+        'admin' => ['fa-cogs', 96, 'menu.admin_groups.settings'],
+        'admin_logs' => ['fa-history', 97, 'menu.admin_groups.logs'],
+        'admin_tools' => ['fa-wrench', 98, 'menu.admin_groups.tools'],
+    ];
+
+    /** The groups only GROUPED_LAYOUT has: a site with one of them has the menu of 7.4.0. */
+    public const GROUPS_SINCE_740 = ['admin_automation', 'admin_appearance', 'admin_plugins', 'admin_logs', 'admin_tools'];
+
     /** The menus of the official plugins: [plugin_name => group]. */
     public const PLUGIN_GROUPS = ['ExmentPM' => 'project', 'ExmentSupportDesk' => 'it_support', 'ExmentCRM' => 'sales', 'ExmentSales' => 'sales'];
 
@@ -54,6 +91,62 @@ class MenuArranger
     public function __construct()
     {
         $this->table = config('admin.database.menu_table', 'admin_menu');
+    }
+
+    /**
+     * Whether the site has the menu of 7.4.0 (the eight groups of the admin screens).
+     */
+    public function grouped(): bool
+    {
+        return DB::table($this->table)->where('menu_type', MenuType::PARENT_NODE)->whereIn('menu_name', static::GROUPS_SINCE_740)->exists();
+    }
+
+    /**
+     * The layout of this site: GROUPED_LAYOUT on a site with the menu of 7.4.0, else LAYOUT.
+     *
+     * @return array<int, array{0: ?string, 1: array<int, array{0: string, 1: string}>}>
+     */
+    public function layout(): array
+    {
+        return $this->grouped() ? static::GROUPED_LAYOUT : static::LAYOUT;
+    }
+
+    /**
+     * The group a system menu has in the menu of 7.4.0, when the site has that menu and that
+     * group (for a menu made later, e.g. when a feature is turned on), else null.
+     */
+    public static function groupOf(string $menuName): ?string
+    {
+        $arranger = new self();
+        if (!$arranger->grouped()) {
+            return null;
+        }
+        foreach (static::GROUPED_LAYOUT as [$group, $items]) {
+            if (!isset($group) || !in_array(['system', $menuName], $items, true)) {
+                continue;
+            }
+            $exists = DB::table($arranger->table)->where('menu_type', MenuType::PARENT_NODE)->where('menu_name', $group)->exists();
+            return $exists ? $group : null;
+        }
+        return null;
+    }
+
+    /**
+     * The title of a group of the admin screens in the language of the site.
+     */
+    public static function adminGroupTitle(string $group): string
+    {
+        $key = static::ADMIN_GROUPS[$group][2] ?? null;
+        if (!isset($key)) {
+            return Menu::systemTitle($group);
+        }
+        foreach (array_unique([Menu::siteLocale(), strval(app()->getLocale()), 'en']) as $locale) {
+            $title = trans('exment::exment.' . $key, [], $locale);
+            if (is_string($title) && $title !== '' && !str_starts_with($title, 'exment::')) {
+                return $title;
+            }
+        }
+        return $group;
     }
 
     /**
@@ -178,7 +271,7 @@ class MenuArranger
     protected function moves(): array
     {
         $moves = [];
-        foreach (static::LAYOUT as [$group, $items]) {
+        foreach ($this->layout() as [$group, $items]) {
             $order = 1;
             foreach ($items as [$type, $name]) {
                 $row = DB::table($this->table)->where('menu_type', $type)->where('menu_name', $name)->orderBy('id')->first();
@@ -236,9 +329,15 @@ class MenuArranger
         if (isset($id)) {
             return intval($id);
         }
-        [$icon, $order] = static::SETTINGS[$group];
+        if ($this->grouped()) {
+            [$icon, $order] = static::ADMIN_GROUPS[$group];
+            $title = static::adminGroupTitle($group);
+        } else {
+            [$icon, $order] = static::SETTINGS[$group];
+            $title = Menu::systemTitle($group);
+        }
         return intval(DB::table($this->table)->insertGetId([
-            'parent_id' => 0, 'order' => $order, 'title' => Menu::systemTitle($group), 'icon' => $icon, 'uri' => null,
+            'parent_id' => 0, 'order' => $order, 'title' => $title, 'icon' => $icon, 'uri' => null,
             'menu_type' => MenuType::PARENT_NODE, 'menu_name' => $group, 'menu_target' => null,
             'created_at' => now(), 'updated_at' => now(),
         ]));
@@ -252,7 +351,13 @@ class MenuArranger
         $row = $rows->first(function ($row) use ($group) {
             return $row->menu_type === MenuType::PARENT_NODE && $row->menu_name === $group;
         });
-        return isset($row) ? strval($row->title) : Menu::systemTitle($group === 'admin' ? 'admin_system' : $group);
+        if (isset($row)) {
+            return strval($row->title);
+        }
+        if ($this->grouped() && array_key_exists($group, static::ADMIN_GROUPS)) {
+            return static::adminGroupTitle($group);
+        }
+        return Menu::systemTitle($group === 'admin' ? 'admin_system' : $group);
     }
 
     /**
@@ -265,8 +370,9 @@ class MenuArranger
         foreach (Define::MENU_GROUP_DEFINITION as $name => $define) {
             $orders[$name] = $define['order'];
         }
-        foreach (static::SETTINGS as $name => [$icon, $order]) {
-            $orders[$name] = $order;
+        $grouped = $this->grouped();
+        foreach ($grouped ? static::ADMIN_GROUPS : static::SETTINGS as $name => $define) {
+            $orders[$name] = $define[1];
         }
         foreach ($orders as $name => $order) {
             DB::table($this->table)->where('parent_id', 0)->where('menu_name', $name)->update(['order' => $order]);
@@ -274,9 +380,16 @@ class MenuArranger
         // what stays in "Admin Setting" after the known ones, in its order
         $admin = DB::table($this->table)->where('menu_type', MenuType::PARENT_NODE)->where('menu_name', 'admin')->value('id');
         if (isset($admin)) {
+            $layout = $grouped ? static::GROUPED_LAYOUT : static::LAYOUT;
+            $items = [];
+            foreach ($layout as [$group, $groupItems]) {
+                if ($group === 'admin') {
+                    $items = $groupItems;
+                }
+            }
             $known = array_map(function ($pair) {
                 return $pair[1];
-            }, static::LAYOUT[5][1]);
+            }, $items);
             $others = DB::table($this->table)->where('parent_id', $admin)->whereNotIn('menu_name', $known)->orderBy('order')->orderBy('id')->get();
             $order = count($known) + 1;
             foreach ($others as $row) {

@@ -455,6 +455,7 @@ return [
         'api_site_rate_limit' => 'API のアクセス回数の上限（サイト全体・1 分あたり）',
         'api_write_rate_limit' => 'API の書き込みの上限（1 人ごと・1 分あたり）',
         'api_max_rate_limit_env' => '.env の EXMENT_API_MAX_RATE_LIMIT の値（%s）を使用しています。変更する場合は .env を修正してください。',
+        'locale_from_browser_env' => '%s（.env の EXMENT_LOCALE_FROM_BROWSER で設定中。画面の値は使われません）',
         'api_max_rate_limit_invalid' => '1 から %s までの数値を入力してください。',
         'outside_api' => 'サーバー外部通信を行う',
         'update_notice_days' => '新しい版を知らせるまでの日数',
@@ -2228,6 +2229,7 @@ IPアドレス: :ip
         'login_2factor_grace_days' => '登録の猶予期間（日）',
         'login_2factor_remember_days' => '端末をおぼえる日数',
         'required_fixed' => '使用する（サーバーの設定で必須）',
+        'env_off' => 'このサーバーでは2段階認証が使えません。使うには、.env に EXMENT_LOGIN_USE_2FACTOR=true を設定してください。この画面だけではオンにできません。',
         'grace_enroll' => 'いま登録する',
         'resend_code' => 'コードを送る',
         'grace_later' => 'あとで',
@@ -4820,6 +4822,17 @@ IPアドレス: :ip
         'title' => 'メニュー表示名',
         'visible_role_groups' => '表示する役割グループ',
         'visible_role_groups_help' => 'このメニュー（親階層）と中のメニューを、選択した役割グループのユーザーにだけ表示します。空の場合は、従来どおり全員に表示します（中のメニューの権限は従来どおりです）。システム管理者には常に表示します。',
+        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        'admin_groups' => [
+            'data' => '管理：データ',
+            'users' => '管理：ユーザーと権限',
+            'automation' => '管理：自動化',
+            'appearance' => '管理：外観',
+            'plugins' => '管理：プラグイン',
+            'settings' => '管理：設定',
+            'logs' => '管理：ログと監査',
+            'tools' => '管理：ツール',
+        ],
         'arrange' => [
             'button' => '標準の並びに整える',
             'description' => 'Exment と公式プラグインのメニューを、新しくインストールしたサイトと同じ並び（機能マップの分類・設定の 3 つ）に整えます。自分で作ったメニュー・テーブルのメニュー・そのほかのメニューは動かさず、削除するメニューもありません。「HOME」「マスター管理」「管理者設定」の名前は、Exment が付けた名前のままのときだけ変えます。整える前のメニューは残すので、「元に戻す」で戻せます。',
