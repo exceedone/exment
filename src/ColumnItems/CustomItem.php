@@ -874,7 +874,8 @@ abstract class CustomItem implements ItemInterface
             && \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::isSortCastRedundant($this->custom_column, $source, (string)$type, (array)$options)) {
             return \Exment::wrapColumn($this->getTableColumn($source));
         }
-        return $this->getCastWrapTableColumn();
+        // the source already resolved: resolving it again would run the index DDL of getQueryKeyFor() twice
+        return $this->getCastWrapTableColumn($source === '' ? null : $source);
     }
 
     /**

@@ -467,8 +467,8 @@ class StorageAutoIndexer
         $selects = [];
         foreach (array_values($columns) as $i => $column) {
             $w = $grammar->wrap($column);
-            $selects[] = DB::raw("COUNT($w) AS n$i");
-            $selects[] = DB::raw("COUNT(DISTINCT $w) AS d$i");
+            $selects[] = new \Illuminate\Database\Query\Expression("COUNT($w) AS n$i"); // $w: a column name wrapped by the grammar
+            $selects[] = new \Illuminate\Database\Query\Expression("COUNT(DISTINCT $w) AS d$i");
         }
         try {
             $inner = DB::table($db_table_name)->select($columns)->orderBy('id')->limit($sample);
@@ -587,7 +587,7 @@ class StorageAutoIndexer
                 $entry['status'] = 'off';
             } else {
                 if ($supported === null) {
-                    $supported = static::supportsCompositeGeneratedIndex($family, $family === 'sqlsrv' ? null : static::serverVersion());
+                    $supported = static::supportsCompositeGeneratedIndex($family, $family === 'sqlsrv' ? null : self::serverVersion());
                 }
                 $entry['status'] = $supported ? 'upgrade' : 'unsupported_engine';
             }
