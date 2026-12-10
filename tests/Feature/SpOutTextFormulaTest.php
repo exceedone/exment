@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Services\DataImportExport\Formats\SpOut;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -49,21 +50,21 @@ class SpOutTextFormulaTest extends FeatureTestBase
         foreach (['=abc', '=1+1', '==見出し=='] as $text) {
             $cell = Cell::fromValue($text);
             $this->assertInstanceOf(Cell\FormulaCell::class, $cell);
-            $this->assertSame($text, $format->getCellValue($cell, null));
+            $this->assertSame($text, $this->cellValue($format, $cell));
         }
 
         // a formula saved in xlsx: the computed value
-        $this->assertSame(2, $format->getCellValue(new Cell\FormulaCell('=1+1', null, 2), null));
-        $this->assertSame('abc', $format->getCellValue(new Cell\FormulaCell('=A1', null, 'abc'), null));
+        $this->assertSame(2, $this->cellValue($format, new Cell\FormulaCell('=1+1', null, 2)));
+        $this->assertSame('abc', $this->cellValue($format, new Cell\FormulaCell('=A1', null, 'abc')));
     }
 
     public function testCellValueOfDuration(): void
     {
         $format = new SpOut\Xlsx();
 
-        $this->assertSame('1899-12-30 10:30:00', $format->getCellValue(Cell::fromValue(new \DateInterval('PT10H30M')), null));
-        $this->assertSame('1899-12-31 01:15:00', $format->getCellValue(Cell::fromValue(new \DateInterval('PT25H15M')), null));
-        $this->assertSame('1899-12-31', $format->getCellValue(Cell::fromValue(new \DateInterval('PT24H')), null));
+        $this->assertSame('1899-12-30 10:30:00', $this->cellValue($format, Cell::fromValue(new \DateInterval('PT10H30M'))));
+        $this->assertSame('1899-12-31 01:15:00', $this->cellValue($format, Cell::fromValue(new \DateInterval('PT25H15M'))));
+        $this->assertSame('1899-12-31', $this->cellValue($format, Cell::fromValue(new \DateInterval('PT24H'))));
     }
 
     public function testImportCsvWithBom(): void
@@ -106,7 +107,7 @@ class SpOutTextFormulaTest extends FeatureTestBase
         ]);
 
         // update: the column is not emptied
-        $updated = $table->getValueModel()->query()->find($existing->id);
+        $updated = $this->recordOf($table, $existing->id);
         $this->assertSame('==x==', $updated->getValue('text'));
         $this->assertSame('=abc', $updated->getValue('index_text'));
     }
@@ -151,7 +152,7 @@ class SpOutTextFormulaTest extends FeatureTestBase
             ['duration', '1899-12-30 10:30:00'],
         ]);
 
-        $updated = $table->getValueModel()->query()->find($existing->id);
+        $updated = $this->recordOf($table, $existing->id);
         $this->assertSame('==x==', $updated->getValue('text'));
         $this->assertSame('=abc', $updated->getValue('index_text'));
     }
@@ -200,6 +201,27 @@ class SpOutTextFormulaTest extends FeatureTestBase
         }
     }
 
+    /**
+     * The value of a cell as the import reads it (the sheet is not used for a cell).
+     *
+     * @return mixed
+     */
+    protected function cellValue(SpOut\SpOut $format, Cell $cell)
+    {
+        // @phpstan-ignore-next-line the sheet is used only for a cell name
+        return $format->getCellValue($cell, null);
+    }
+
+    /**
+     * @param int|string $id
+     */
+    protected function recordOf(CustomTable $table, $id): CustomValue
+    {
+        $record = $table->getValueModel()->query()->where('id', $id)->first();
+        $this->assertInstanceOf(CustomValue::class, $record);
+        return $record;
+    }
+
     protected function importDir(): string
     {
         return storage_path(path_join_os('app', 'import', static::DIR));
@@ -222,6 +244,7 @@ class SpOutTextFormulaTest extends FeatureTestBase
     }
 
     /**
+     * @param mixed $maxid
      * @param array<array<string>> $expects [text, index_text] of the new rows
      */
     protected function assertNewRows(CustomTable $table, $maxid, array $expects): void
