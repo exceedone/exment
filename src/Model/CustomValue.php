@@ -51,6 +51,7 @@ use Exceedone\Exment\Services\Dashboard\SummaryCache;
  * @property mixed $login_user
  * @property mixed $login_users
  * @property mixed $deleted_user_id
+ * @property mixed $updated_user_id
  * @property mixed $created_at
  * @property mixed $deleted_at
  * @property mixed $revisionEnabled
@@ -694,13 +695,8 @@ abstract class CustomValue extends ModelBase
                 // Delete only children.
                 $model->deleteChildrenValues();
 
-                $model->deleted_user_id = \Exment::getUserId();
-
-                // saved_notify(as update) disable
-                $saved_notify = $model->saved_notify;
-                $model->saved_notify = false;
-                $model->save();
-                $model->saved_notify = $saved_notify;
+                // the row itself is moved to the trash by runSoftDelete(), with one UPDATE and
+                // without saving it again: its values stay as they are (ISS03092)
             }
         });
 
@@ -740,21 +736,105 @@ abstract class CustomValue extends ModelBase
 
         static::restored(function ($model) {
             $model->restoreChildrenValues();
-            $model->deleted_user_id = null;
 
-            // saved_notify(as update) disable
-            $saved_notify = $model->saved_notify;
-            $model->saved_notify = false;
-            $model->save();
-            $model->saved_notify = $saved_notify;
-
+            // restore() does not save the row again (ISS03092): what the save did for a restore
+            // is done here. The revision of the restore, the kept aggregations, the totals of a
+            // sales document of a line, the caches of the table.
+            $model->preSave();
             $model->postRestore();
+
+            SummaryCache::touch($model->custom_table);
+            \Exceedone\Exment\Services\Document\DocumentAutoValues::afterLine($model);
+            static::callClearCache();
 
             // for the plugins and the applications (ISS00334): every way a row comes back from the trash
             event(new \Exceedone\Exment\Events\CustomValueRestored($model));
         });
 
         static::addGlobalScope(new CustomValueModelScope());
+    }
+
+    /**
+     * Move the row to the trash with one UPDATE: deleted_at, updated_at, deleted_user_id and
+     * updated_user_id (ISS03092).
+     *
+     * The row is not saved again, so its values are kept as they are: the saving of each column
+     * (a number, a date, yes/no, "the date of the save") does not run, nor the data operations
+     * and the plugins of a save, nor the revision of a save. The deleting and deleted events run
+     * as before (the children, the revision of the delete, the notification, the plugins).
+     *
+     * @return void
+     */
+    protected function runSoftDelete()
+    {
+        $query = $this->newModelQuery()->where($this->getKeyName(), $this->getKeyForSaveQuery());
+
+        $columns = $this->trashColumns(true);
+        $query->update($columns);
+
+        $this->syncOriginalAttributes(array_keys($columns));
+
+        $this->fireModelEvent('trashed', false);
+    }
+
+    /**
+     * Bring the row back from the trash with one UPDATE: deleted_at and deleted_user_id are
+     * emptied, updated_at and updated_user_id set (ISS03092). The row is not saved again, so its
+     * values are kept as they are. The restoring and restored events run as before.
+     *
+     * @return bool
+     */
+    public function restore()
+    {
+        if ($this->fireModelEvent('restoring') === false) {
+            return false;
+        }
+
+        $query = $this->newModelQuery()->where($this->getKeyName(), $this->getKeyForSaveQuery());
+
+        $columns = $this->trashColumns(false);
+        $query->update($columns);
+
+        $this->exists = true;
+        $this->syncOriginalAttributes(array_keys($columns));
+
+        $this->fireModelEvent('restored', false);
+
+        return true;
+    }
+
+    /**
+     * The columns written when the row goes to the trash or comes back from it, set on the model
+     * too: deleted_at and deleted_user_id (the time and the user, or empty), updated_at and
+     * updated_user_id as a save sets them.
+     *
+     * @param bool $trash
+     * @return array<string, mixed>
+     */
+    protected function trashColumns(bool $trash): array
+    {
+        $time = $this->freshTimestamp();
+        $user_id = \Exment::getUserId();
+
+        $this->{$this->getDeletedAtColumn()} = $trash ? $time : null;
+        $this->deleted_user_id = $trash ? $user_id : null;
+        $columns = [
+            $this->getDeletedAtColumn() => $trash ? $this->fromDateTime($time) : null,
+            'deleted_user_id' => $trash ? $user_id : null,
+        ];
+
+        if ($this->usesTimestamps() && !is_null($this->getUpdatedAtColumn())) {
+            $this->{$this->getUpdatedAtColumn()} = $time;
+            $columns[$this->getUpdatedAtColumn()] = $this->fromDateTime($time);
+        }
+
+        // as a save sets it (ModelBase::setUser)
+        if ($this->saving_users && !is_nullorempty($user_id)) {
+            $this->updated_user_id = $user_id;
+            $columns['updated_user_id'] = $user_id;
+        }
+
+        return $columns;
     }
 
     /**
@@ -1206,7 +1286,11 @@ abstract class CustomValue extends ModelBase
             // find keys
             getModelName($child_table)::where('parent_id', $this->id)
                 ->where('parent_type', $custom_table->table_name)
-                ->restore();
+                ->withTrashed()
+                ->update([
+                    $this->getDeletedAtColumn() => null,
+                    'deleted_user_id' => null,
+                ]);
         }
     }
 
