@@ -25,6 +25,38 @@ class Auth2factorService
     /** The session: the user chose to register now in the grace period. */
     public const SESSION_ENROLLING = 'auth_2factor_enrolling';
 
+    /** The seconds between two mails of the registration to a user ("register now", the mail of the authenticator app). */
+    public const ENROLL_MAIL_SECONDS = 120;
+
+    /**
+     * Whether a mail of the registration may be sent to the user now: one in ENROLL_MAIL_SECONDS
+     * (opening the page again does not send another one). Counted when it may.
+     */
+    public static function enrollMailAllowed(\Exceedone\Exment\Model\LoginUser $user, string $type): bool
+    {
+        if (!boolval(config('exment.throttle', true))) {
+            return true;
+        }
+        $key = static::enrollMailKey($user, $type);
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($key, 1)) {
+            return false;
+        }
+        \Illuminate\Support\Facades\RateLimiter::hit($key, static::ENROLL_MAIL_SECONDS);
+        return true;
+    }
+
+    public static function enrollMailKey(\Exceedone\Exment\Model\LoginUser $user, string $type): string
+    {
+        return '2factor-enroll-mail:' . $type . ':' . $user->getKey();
+    }
+
+    /** The message when the mail was sent a short while ago. */
+    public static function enrollMailWaitMessage(\Exceedone\Exment\Model\LoginUser $user, string $type): string
+    {
+        $seconds = \Illuminate\Support\Facades\RateLimiter::availableIn(static::enrollMailKey($user, $type));
+        return strval(exmtrans('2factor.message.mail_sent_recently', ['minutes' => max(1, intval(ceil($seconds / 60)))]));
+    }
+
     // @phpstan-ignore-next-line
     protected static $providers = [
     ];

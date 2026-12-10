@@ -11,13 +11,15 @@ return new class extends Migration
      * The text of the attachments, for their search without Meilisearch (ISS02836): one row a
      * file, with the record it belongs to. On MySQL a FULLTEXT index with the ngram parser (words
      * of languages without spaces); on MariaDB and the others none (the search uses LIKE). Made
-     * only when it is not there; the tables of before are not changed.
+     * only when it is not there; the tables of before are not changed. A table made without its
+     * index (the run stopped after the table was made) gets the index when this runs again.
      *
      * @return void
      */
     public function up()
     {
         if (Schema::hasTable('file_texts')) {
+            static::addFulltextIndex();
             return;
         }
         Schema::create('file_texts', function (Blueprint $table) {
@@ -31,9 +33,20 @@ return new class extends Migration
             $table->timestamps();
             $table->index(['parent_type', 'parent_id']);
         });
-        if (static::mysqlWithNgram()) {
-            DB::statement('ALTER TABLE ' . DB::getTablePrefix() . 'file_texts ADD FULLTEXT INDEX file_texts_text_fulltext (text) WITH PARSER ngram');
+        static::addFulltextIndex();
+    }
+
+    /** The FULLTEXT index on MySQL, when it is not there yet. */
+    protected static function addFulltextIndex(): void
+    {
+        if (!static::mysqlWithNgram()) {
+            return;
         }
+        $prefixed = DB::getTablePrefix() . 'file_texts';
+        if (count(DB::select('SHOW INDEX FROM ' . $prefixed . " WHERE Key_name = 'file_texts_text_fulltext'")) > 0) {
+            return;
+        }
+        DB::statement('ALTER TABLE ' . $prefixed . ' ADD FULLTEXT INDEX file_texts_text_fulltext (text) WITH PARSER ngram');
     }
 
     /**
