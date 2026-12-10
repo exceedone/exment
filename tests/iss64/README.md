@@ -87,12 +87,11 @@ EXMENT_TEST_ENABLE_CONVERSION=1
 EXMENT_TEST_CONVERSION_DATABASE=exment_test
 EXMENT_TEST_CONVERSION_HOSTS=mysql
 EXMENT_API_MAX_RATE_LIMIT=100000
-EXMENT_STORAGE_DDL_LOCK_WAIT_SECONDS=1
-EXMENT_STORAGE_DDL_LOCK_ATTEMPTS=8
-EXMENT_STORAGE_DDL_LOCK_PAUSE_MS=1000
 EOF
 dc exec -T php grep -E '^(APP_ENV|APP_URL|DB_|QUEUE_CONNECTION|EXMENT_)' .env
 ```
+
+- 列の変更の待ち（1 回 1 秒・8 回・あいだ 1 秒）は初めの値のままで試します。`.env` に `EXMENT_STORAGE_DDL_LOCK_WAIT_SECONDS` / `EXMENT_STORAGE_DDL_LOCK_ATTEMPTS` / `EXMENT_STORAGE_DDL_LOCK_PAUSE_MS` が残っていたら消して、`php artisan config:clear` とワーカーの再起動をしてください（前の手順の 5 秒×3 回が残っていると、新しい初めの値が効きません）。
 
 - `EXMENT_API_MAX_RATE_LIMIT`：ループは 1 秒に 12 回ほど API を呼びます。初めの 60 回／分では止まるので上げます。
 - 下の 3 行（DDL の待ち 1 秒・8 回・間 1 秒）は初めの値と同じです（m1m3 の枝から。前は 5 秒・3 回）。記録に残すために書いています。
