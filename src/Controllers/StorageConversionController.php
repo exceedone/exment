@@ -251,7 +251,8 @@ class StorageConversionController extends AdminControllerBase
     public function requeue(Request $request, $id)
     {
         $job = StorageJobProgress::status(intval($id));
-        $step = ($job !== null && $job['hint'] === StorageJobProgress::HINT_STALLED) ? $job['step'] : null;
+        // stalled, or never put on the queue (its job is not in the jobs table): the same step again
+        $step = ($job !== null && in_array($job['hint'], [StorageJobProgress::HINT_STALLED, StorageJobProgress::HINT_NOT_QUEUED], true)) ? $job['step'] : null;
         return $this->act($id, function (CustomTable $table) use ($step) {
             if ($step === null || !in_array($step, StorageJobFailure::STEPS, true)) {
                 throw new StorageConversionException(exmtrans('storage_conversion.message_requeue_nothing'), []);
@@ -422,7 +423,7 @@ class StorageConversionController extends AdminControllerBase
 
     protected function dispatchFor(CustomTable $table, string $operation): void
     {
-        StorageConversionJob::queue((int)$table->id, $operation, TableStorage::fresh($table)->generation());
+        StorageConversionJob::enqueue((int)$table->id, $operation, TableStorage::fresh($table)->generation());
     }
 
     /**

@@ -39,9 +39,9 @@
                     {{ exmtrans('storage_conversion.job_' . $job['phase'], ['step' => $sc('job_step', $job['step']), 'since' => date('Y-m-d H:i:s', $job['since'])]) }}</p>
                 @if($job['hint'] === 'waiting_worker')
                     <div class="alert alert-warning mt-2 mb-0 sc-job-hint-waiting">{{ exmtrans('storage_conversion.job_hint_waiting_worker', ['minutes' => $job['minutes'], 'queues' => $execution['worker_queues'] ?? 'exment-storage,default']) }}</div>
-                @elseif($job['hint'] === 'stalled')
-                    <div class="alert alert-warning mt-2 mb-0 sc-job-hint-stalled">
-                        <div>{{ exmtrans('storage_conversion.job_hint_stalled', ['minutes' => $job['minutes']]) }}</div>
+                @elseif($job['hint'] === 'stalled' || $job['hint'] === 'not_queued')
+                    <div class="alert alert-warning mt-2 mb-0 sc-job-hint-{{ $job['hint'] === 'stalled' ? 'stalled' : 'not-queued' }}">
+                        <div>{{ exmtrans('storage_conversion.job_hint_' . $job['hint'], ['minutes' => $job['minutes']]) }}</div>
                         <form method="POST" action="{{ $actionBase }}/requeue" class="mt-2 mb-0">{{ csrf_field() }}
                             <button type="submit" class="btn btn-default btn-sm" {{ $job['step'] === 'cleanup' ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_requeue') }}</button>
                         </form>

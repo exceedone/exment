@@ -65,10 +65,13 @@ class StorageJobQueueTest extends FeatureTestBase
 
     public function testAQueuedStepGoesOnTheStorageQueueAndThePageFollowsIt(): void
     {
+        // a driver whose jobs cannot be looked at: a late step is "waiting for a worker" (the database driver: see
+        // StorageJobDatabaseQueueTest)
+        config(['queue.default' => 'sync']);
         Queue::fake();
         $id = (int)$this->table()->id;
         $this->forget($id);
-        StorageConversionJob::queue($id, StorageConversionJob::OP_PROVISION, 987654, true);
+        StorageConversionJob::enqueue($id, StorageConversionJob::OP_PROVISION, 987654, true);
         Queue::assertPushedOn('exment-storage', StorageConversionJob::class);
 
         $now = time();
@@ -88,7 +91,7 @@ class StorageJobQueueTest extends FeatureTestBase
 
         // a next part queued from inside the job (with a delay) is what the page follows; the end of the job leaves it
         StorageJobProgress::started($id, 'backfill');
-        StorageConversionJob::queue($id, StorageConversionJob::OP_BACKFILL, 987654, true, 60);
+        StorageConversionJob::enqueue($id, StorageConversionJob::OP_BACKFILL, 987654, true, 60);
         StorageJobProgress::finished($id, 'backfill');
         $this->assertSame('queued', StorageJobProgress::status($id)['phase'] ?? null);
         $this->assertNull(StorageJobProgress::status($id)['hint'] ?? 'x', 'a delayed part is not late before its time');

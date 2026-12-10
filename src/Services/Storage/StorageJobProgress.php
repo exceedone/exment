@@ -16,6 +16,8 @@ final class StorageJobProgress
 {
     public const HINT_WAITING_WORKER = 'waiting_worker';
     public const HINT_STALLED = 'stalled';
+    /** waited for the wait, and the queue (database driver) has no conversion job: it was never put on the queue */
+    public const HINT_NOT_QUEUED = 'not_queued';
 
     /** the queue of the storage jobs when config exment.storage_queue is not set */
     public const DEFAULT_QUEUE = 'exment-storage';
@@ -109,12 +111,37 @@ final class StorageJobProgress
         $limit = static::waitMinutes() * 60;
         if (empty($p['started_at'])) {
             $since = (int)$p['queued_at'];
-            return ['step' => (string)$p['step'], 'phase' => 'queued', 'since' => $since, 'minutes' => static::waitMinutes(),
-                'hint' => $now - $since >= $limit ? self::HINT_WAITING_WORKER : null];
+            $hint = null;
+            if ($now - $since >= $limit) {
+                // a job row waits on the queue: no worker reads it; no row: the job was never queued (a dispatch that
+                // failed). Known only for the database driver; otherwise: waiting for a worker, as before
+                $hint = static::jobOnQueue() === false ? self::HINT_NOT_QUEUED : self::HINT_WAITING_WORKER;
+            }
+            return ['step' => (string)$p['step'], 'phase' => 'queued', 'since' => $since, 'minutes' => static::waitMinutes(), 'hint' => $hint];
         }
         $since = (int)$p['started_at'];
         return ['step' => (string)$p['step'], 'phase' => 'running', 'since' => $since, 'minutes' => static::waitMinutes(),
             'hint' => $now - $since >= $limit ? self::HINT_STALLED : null];
+    }
+
+    /**
+     * Whether a storage conversion job waits in the jobs table of the queue connection, on the storage queue.
+     * Null when it cannot be known (another driver than "database", the table not readable).
+     */
+    public static function jobOnQueue(): ?bool
+    {
+        try {
+            $connection = strval(config('queue.default'));
+            $settings = (array)config('queue.connections.' . $connection, []);
+            if (($settings['driver'] ?? null) !== 'database') {
+                return null;
+            }
+            $queue = static::queueName() ?? strval($settings['queue'] ?? 'default');
+            return \Illuminate\Support\Facades\DB::connection($settings['connection'] ?? null)->table(strval($settings['table'] ?? 'jobs'))
+                ->where('queue', $queue)->where('payload', 'like', '%StorageConversionJob%')->exists();
+        } catch (\Throwable $ex) {
+            return null;
+        }
     }
 
     /** @param array<string, mixed> $value */
