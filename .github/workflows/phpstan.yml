@@ -54,7 +54,7 @@ jobs:
           repository: ${{ env.EXMENT_BOILERPLATE_REPOSITORY}}
           # Laravel 13: the boilerplate branch of Laravel 13 (its composer.dev.lock has Laravel 13; 7.2 has Laravel 12).
           # Change it to the release branch of the boilerplate when it is made.
-          ref: feature/laravel-13-upgrade
+          ref: chore/l13-lock-laravel-13.46
           path: ./docker-exment/exment-boilerplate
 
       - uses: actions/checkout@v4
