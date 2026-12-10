@@ -55,12 +55,15 @@
                 </ul>
             @endif
         @endforeach
+        {{-- the open points of the development: only where conversion is turned on (the system administrators of that site) --}}
+        @if($execution['available'] && !empty($status['preflight']['dependencies']))
         <h4 class="fs-6">{{ exmtrans('storage_conversion.dependencies') }}</h4>
         <ul>
             @foreach($status['preflight']['dependencies'] as $code => $text)
                 <li><code>{{ $code }}</code> {{ $sc('dependency_text', $code, $text) }}</li>
             @endforeach
         </ul>
+        @endif
     </div>
 </div>
 

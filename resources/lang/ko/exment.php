@@ -7734,7 +7734,7 @@ IP 주소: :ip
         'missing_automatic_indexes' => '자동 인덱스가 구현되지 않았습니다',
         'missing_operator_interface' => '작업 화면 공개가 승인되지 않았습니다',
         'missing_server_switch' => '서버 설정에서 꺼져 있습니다(.env 의 EXMENT_STORAGE_CONVERSION_ENABLED=true 로 켤 수 있습니다)',
-        'missing_feature_switch' => '기능 관리에서 "유형 지정 열(저장 방식 변환)"이 꺼져 있습니다',
+        'missing_feature_switch' => '기능 관리에서 "유형 지정 열(저장 방식 변환)"이 꺼져 있습니다(시스템 관리자가 기능 관리에서 켤 수 있습니다)',
         'preflight' => '사전 점검(읽기 전용)',
         'preflight_help' => '현재 상태를 표시합니다. 각 작업은 실행할 때 조건을 다시 확인합니다.',
         'preflight_ok' => '테이블이 변환 전제 조건을 충족합니다.',

@@ -50,7 +50,10 @@ class StorageConversionHttpTest extends FeatureTestBase
         $index = $this->get(admin_url('storage_conversion'));
         $index->assertStatus(200);
         $index->assertSee(exmtrans('storage_conversion.execution_unavailable'));
-        $index->assertSee(exmtrans('storage_conversion.missing_raw_writer_enforcement'));
+        // the page says which switch is off, and nothing of the development
+        $index->assertSee(exmtrans('storage_conversion.missing_server_switch'));
+        $index->assertDontSee(exmtrans('storage_conversion.missing_raw_writer_enforcement'));
+        $index->assertDontSee(exmtrans('storage_conversion.missing_integration_verification'));
 
         $show = $this->get(admin_url('storage_conversion/' . $this->editTable()->id));
         $show->assertStatus(200);

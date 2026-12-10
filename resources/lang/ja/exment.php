@@ -7761,7 +7761,7 @@ IPアドレス: :ip
         'missing_automatic_indexes' => '自動インデックスが未実装',
         'missing_operator_interface' => '操作画面の公開が未承認',
         'missing_server_switch' => 'サーバーの設定で無効です（.env の EXMENT_STORAGE_CONVERSION_ENABLED=true で有効にできます）',
-        'missing_feature_switch' => '機能の管理で「物理列（保存方式の変換）」がオフです',
+        'missing_feature_switch' => '機能の管理で「物理列（保存方式の変換）」がオフです（システム管理者が機能の管理でオンにできます）',
         'preflight' => '事前チェック（参照のみ）',
         'preflight_help' => 'これは現在の状況の表示です。各操作は実行時に条件を改めて確認します。',
         'preflight_ok' => '変換の前提条件を満たしています。',

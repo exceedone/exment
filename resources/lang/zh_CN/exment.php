@@ -7734,7 +7734,7 @@ IP 地址: :ip
         'missing_automatic_indexes' => '尚未实现自动索引',
         'missing_operator_interface' => '操作画面尚未批准发布',
         'missing_server_switch' => '服务器设置中已关闭（在 .env 中设置 EXMENT_STORAGE_CONVERSION_ENABLED=true 即可允许）',
-        'missing_feature_switch' => '功能管理中“类型列（存储方式转换）”已关闭',
+        'missing_feature_switch' => '功能管理中“类型列（存储方式转换）”已关闭（系统管理员可以在功能管理中开启）',
         'preflight' => '预检（只读）',
         'preflight_help' => '此处显示当前状况。各操作在执行时会再次检查其自身的条件。',
         'preflight_ok' => '该表满足转换的前提条件。',

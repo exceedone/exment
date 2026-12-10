@@ -59,7 +59,7 @@ class StorageConversionSwitchTest extends FeatureTestBase
         $availability = app(ConversionAvailability::class);
         $this->assertInstanceOf(UnavailableConversion::class, $availability);
         $this->assertFalse($availability->isAvailable());
-        $this->assertSame(ConversionSwitch::MISSING_SERVER, $availability->missing()[0]);
+        $this->assertSame([ConversionSwitch::MISSING_SERVER], $availability->missing(), 'only the switch: nothing of the development is shown');
         // the feature is not listed while the server does not allow it
         $this->assertArrayNotHasKey(ConversionSwitch::FEATURE, Features::definitions());
         $this->assertFalse(app(PhysicalTableInitializer::class)->isOffered());
@@ -73,7 +73,7 @@ class StorageConversionSwitchTest extends FeatureTestBase
         $this->assertFalse(Features::enabled(ConversionSwitch::FEATURE));
         $availability = app(ConversionAvailability::class);
         $this->assertFalse($availability->isAvailable());
-        $this->assertSame(ConversionSwitch::MISSING_FEATURE, $availability->missing()[0]);
+        $this->assertSame([ConversionSwitch::MISSING_FEATURE], $availability->missing());
     }
 
     public function testFeatureOnWithoutServerStaysOff(): void
