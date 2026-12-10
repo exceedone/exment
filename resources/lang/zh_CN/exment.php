@@ -1023,6 +1023,11 @@ return [
                 'explain' => '登录用的 cookie：JavaScript 无法读取、来自其他站点的请求不发送、使用 https 时仅通过 https 发送。',
                 'warning' => 'cookie 的部分设置需要修改。',
             ],
+            'saml_library' => [
+                'label' => 'SAML 登录所需的库',
+                'explain' => 'SAML 登录设置需要服务器上安装库 onelogin/php-saml。',
+                'warning' => '已设置 SAML 登录，但未安装库 onelogin/php-saml，SAML 登录无法使用。请在服务器上运行 composer require onelogin/php-saml。',
+            ],
         ],
     ],
     'tuning' => [
@@ -2114,6 +2119,7 @@ IP 地址: :ip
         ],
         'message' => [
             'not_install_library' => '※尚未设置执行 :name 所需的库。请按照<a href=":url" target="_blank">此处<i class="fa fa-external-link"></i></a>的步骤进行安装。',
+            'saml_library_missing' => 'SAML 登录需要库 onelogin/php-saml，但尚未安装。请在服务器的 Exment 文件夹中运行：composer require :package',
             'login_provider_caution' => '※首先，需要进行 OAuth 登录的附加设置。请按照<a href=":url" target="_blank">此处<i class="fa fa-external-link"></i></a>的步骤进行安装。',
             'login_test_description' => '使用已设置的登录信息进行登录测试。<br />建议在启用登录设置之前先进行登录测试。<br>※如果更改了设置值，请先保存再进行测试。',
             'not_match_mapping' => 'Exment 字段 :key 中指定的 :mappingKey 未包含在提供方返回的字段中。',
