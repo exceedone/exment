@@ -167,43 +167,63 @@ class FormReadOnlyKeptValuesTest extends FeatureTestBase
     public function testANewRecordWithAReadOnlyFileColumnIsSaved(): void
     {
         $this->readOnly('file');
-        $model = $this->table()->getValueModel();
-        $max = intval($model->query()->withoutGlobalScopes()->max('id'));
 
-        $response = $this->post(admin_url('data/' . $this->table()->table_name), ['value' => ['text' => 'new', 'file' => 'other/path.txt']]);
+        $made = $this->create(['value' => ['text' => 'new', 'file' => 'other/path.txt']]);
 
-        $this->assertLessThan(500, $response->getStatusCode(), 'the save did not fail');
-        $made = $model->query()->withoutGlobalScopes()->where('id', '>', $max)->orderByDesc('id')->first();
-        $this->assertNotNull($made, 'the record was made');
         $this->assertSame('new', $made->getValue('text'));
         $this->assertNull($made->getValue('file', false));
     }
 
+    /**
+     * A record of the table with every column type (it has a date and time column).
+     */
+    protected function datetimeRecord(): CustomValue
+    {
+        $table = $this->table(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS);
+        $this->readOnly('datetime', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS);
+        $record = $table->getValueModel();
+        $record->setValue(['text' => 'before', 'datetime' => '2026-01-15 09:30:00']);
+        $record->save();
+        return $record;
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     */
+    protected function editDatetimeRecord(CustomValue $record, array $values): void
+    {
+        System::clearRequestSession();
+        $this->put(admin_url('data/' . TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS . '/' . $record->id), ['value' => $values]);
+    }
+
+    protected function reloadDatetimeRecord(CustomValue $record): CustomValue
+    {
+        System::clearRequestSession();
+        $reloaded = $this->table(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS)->getValueModel()->query()->withoutGlobalScopes()->find($record->id);
+        $this->assertNotNull($reloaded);
+        return $reloaded;
+    }
+
     public function testAReadOnlyDatetimeDoesNotMoveForAUserInAnotherTimeZone(): void
     {
-        $this->readOnly('datetime');
         $this->userTimezone(static::USER_TZ);
-        $record = $this->record(['datetime' => '2026-01-15 09:30:00']);
+        $record = $this->datetimeRecord();
 
-        System::clearRequestSession();
-        $this->put(admin_url('data/' . $this->table()->table_name . '/' . $record->id), ['value' => ['text' => 'after', 'datetime' => '2020-01-01 00:00:00']]);
-        System::clearRequestSession();
-        $this->put(admin_url('data/' . $this->table()->table_name . '/' . $record->id), ['value' => ['text' => 'again']]);
+        $this->editDatetimeRecord($record, ['text' => 'after', 'datetime' => '2020-01-01 00:00:00']);
+        $this->editDatetimeRecord($record, ['text' => 'again']);
 
-        $reloaded = $this->reload($record->id);
+        $reloaded = $this->reloadDatetimeRecord($record);
         $this->assertSame('again', $reloaded->getValue('text'));
         $this->assertSame('2026-01-15 09:30:00', $reloaded->getValue('datetime', false));
     }
 
     public function testAReadOnlyDatetimeDoesNotMoveInTheTimeZoneOfTheSite(): void
     {
-        $this->readOnly('datetime');
-        $record = $this->record(['datetime' => '2026-01-15 09:30:00']);
+        $record = $this->datetimeRecord();
 
-        System::clearRequestSession();
-        $this->put(admin_url('data/' . $this->table()->table_name . '/' . $record->id), ['value' => ['text' => 'after', 'datetime' => '2020-01-01 00:00:00']]);
+        $this->editDatetimeRecord($record, ['text' => 'after', 'datetime' => '2020-01-01 00:00:00']);
 
-        $reloaded = $this->reload($record->id);
+        $reloaded = $this->reloadDatetimeRecord($record);
         $this->assertSame('after', $reloaded->getValue('text'));
         $this->assertSame('2026-01-15 09:30:00', $reloaded->getValue('datetime', false));
     }
@@ -216,6 +236,9 @@ class FormReadOnlyKeptValuesTest extends FeatureTestBase
         $model = $this->table($table_name)->getValueModel();
         $max = intval($model->query()->withoutGlobalScopes()->max('id'));
         System::clearRequestSession();
+        // the form first: a request that starts with "value" is read as a has-one relation and
+        // saves no value (a browser sends other inputs first)
+        $data = array_merge(['formid' => CustomForm::getDefault($this->table($table_name))->suuid], $data);
         $response = $this->post(admin_url('data/' . $table_name), $data);
         $this->assertLessThan(500, $response->getStatusCode(), 'the save did not fail');
         System::clearRequestSession();
