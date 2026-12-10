@@ -224,4 +224,89 @@ class StorageIndexCardinalityTest extends FeatureTestBase
             $this->assertSame('analyzed', StorageStatistics::refresh($table, 'test'));
         }
     }
+
+    /**
+     * A select column (its filter reads the generated index column, D-6) and a user column, both with the search
+     * index on: after the automatic indexes of the converted table, the index of each generated index column is
+     * (column_<suuid>, id) under the same name where the engine supports it (MySQL 8+, MariaDB 10.5+), and MariaDB
+     * collects the histograms of those columns. 'off' keeps them on the column alone.
+     */
+    public function testTheGeneratedIndexColumnsGetTheIdOnAConvertedTable(): void
+    {
+        $table = $this->newTable('hyb_gen_' . substr(md5((string)microtime(true)), 0, 8), [
+            ['status', ColumnType::SELECT, ['index_enabled' => '1', 'select_item' => "a\nb\nc"]],
+            ['assignee', ColumnType::USER, ['index_enabled' => '1']],
+        ]);
+        $table = CustomTable::getEloquent($table->table_name);
+        for ($i = 0; $i < 30; $i++) {
+            $table->getValueModel()->setValue(['status' => ['a', 'b', 'c'][$i % 3], 'assignee' => (string)(1 + $i % 2)])->save();
+        }
+        $db = getDBTableName($table);
+        $status = PhysicalNaming::virtualColumn(CustomColumn::getEloquent('status', $table));
+        $assignee = PhysicalNaming::virtualColumn(CustomColumn::getEloquent('assignee', $table));
+        $this->assertSame([$status], $this->indexes($table)["index_$status"] ?? null, 'JSON: the column alone, as before');
+
+        $this->toPhysicalRead($table);
+        $table = CustomTable::getEloquent($table->table_name);
+        $this->assertSame([$status], $this->indexes($table)["index_$status"] ?? null, 'nothing changes at the cutover');
+
+        $family = PhysicalSchemaManager::driverFamily();
+        $version = $family === 'sqlsrv' ? null : strval(DB::connection()->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION));
+        $supported = StorageAutoIndexer::supportsCompositeGeneratedIndex($family, $version);
+
+        config(['exment.storage_auto_index_low_cardinality' => 'off']);
+        $generated = [];
+        foreach (app(StorageAutoIndexer::class)->plan($table)['generated'] as $g) {
+            $generated[$g['column']] = $g['status'];
+        }
+        $this->assertSame(['status' => 'off', 'assignee' => 'off'], $generated);
+        $this->assertSame([], app(StorageAutoIndexer::class)->upgradeGeneratedIndexes($table));
+        $this->assertSame([$status], $this->indexes($table)["index_$status"] ?? null);
+
+        config(['exment.storage_auto_index_low_cardinality' => 'composite']);
+        $plan = app(StorageAutoIndexer::class)->plan($table);
+        $generated = [];
+        foreach ($plan['generated'] as $g) {
+            $generated[$g['column']] = $g['status'];
+        }
+        $expected = $supported ? 'upgrade' : 'unsupported_engine';
+        $this->assertSame(['status' => $expected, 'assignee' => $expected], $generated);
+        if ($supported) {
+            $this->assertTrue($plan['enabled'], 'a pending rebuild is enough to run the chain');
+        }
+
+        $before = count($this->indexes($table));
+        $indexer = app(StorageAutoIndexer::class);
+        $result = [];
+        for ($i = 0; $i < 10; $i++) {
+            $result = $indexer->runOnce($table);
+            if ($result['outcome'] !== 'created' || $result['remaining'] === 0) {
+                break;
+            }
+        }
+        $indexes = $this->indexes($table);
+        if ($supported) {
+            $this->assertSame([$status, 'id'], $indexes["index_$status"] ?? null);
+            $this->assertSame([$assignee, 'id'], $indexes["index_$assignee"] ?? null);
+            $done = $result['generated'] ?? [];
+            $this->assertSame('upgraded', $done["index_$status"] ?? null, (string)json_encode($result));
+        } else {
+            $this->assertSame([$status], $indexes["index_$status"] ?? null);
+        }
+        $typedIndexes = count(array_filter(array_keys($indexes), function ($n) {
+            return strpos($n, PhysicalNaming::STAGING_INDEX_PREFIX) === 0;
+        }));
+        $this->assertSame($before + $typedIndexes, count($indexes), 'the rebuild adds no index');
+
+        // again: nothing to do
+        $this->assertSame([], $indexer->upgradeGeneratedIndexes($table));
+
+        if ($family === 'mariadb') {
+            $statements = StorageStatistics::statements($table, $db);
+            $last = (string)end($statements);
+            $this->assertStringContainsString($status, $last);
+            $this->assertStringContainsString($assignee, $last);
+            $this->assertSame('analyzed', StorageStatistics::refresh($table, 'test'));
+        }
+    }
 }

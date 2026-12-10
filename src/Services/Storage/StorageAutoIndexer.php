@@ -8,6 +8,7 @@ use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Bounded automatic indexes on the typed columns of a table reading physical (Stage B; 02 §15.18).
@@ -49,6 +50,13 @@ use Illuminate\Support\Facades\DB;
  *     back); the outcome is decided from the actual schema afterwards, also after an error.
  * Outcomes (run result + counts): created / skipped(reason) / failed(db error code); column
  * names, index names and codes only.
+ *
+ * The generated index columns (column_<suuid>, the index setting; filters of string columns such as select keep
+ * reading them, PhysicalQueryRouting, D-6): at the end of the chain (nothing left to create, or the budget used
+ * up) their index `index_column_<suuid>` is rebuilt as (column_<suuid>, id) under the same name, in one ALTER
+ * (DROP INDEX + ADD INDEX: the old index stays when the statement fails) - see upgradeGeneratedIndexes(). Only on
+ * a table reading physical, on MySQL 8+ and MariaDB 10.5+, not with exment.storage_auto_index_low_cardinality=off.
+ * The number of indexes does not change (no budget). A table in JSON keeps the index on the column alone.
  */
 class StorageAutoIndexer
 {
@@ -211,8 +219,15 @@ class StorageAutoIndexer
                 $hasOwn = true;
             }
         }
+        $generated = $this->generatedIndexes($table, $indexes, $columnsPresent);
+        $hasUpgrade = false;
+        foreach ($generated as $g) {
+            if ($g['status'] === 'upgrade') {
+                $hasUpgrade = true;
+            }
+        }
         return [
-            'enabled' => $budget !== null || $hasOwn,
+            'enabled' => $budget !== null || $hasOwn || $hasUpgrade,
             'disabled_reason' => $budget === null ? 'no_configured_budget' : null,
             'budget' => $budget,
             'engine_max' => $engineMax,
@@ -221,13 +236,14 @@ class StorageAutoIndexer
             'headroom' => max(0, $limit - count($secondary)),
             'sqlsrv_index_mode' => static::sqlServerIndexMode(),
             'candidates' => $candidates,
+            'generated' => $generated,
         ];
     }
 
     /**
      * Create at most one index.
      *
-     * @return array{outcome: string, reason: string|null, index_name: string|null, remaining: int}
+     * @return array{outcome: string, reason: string|null, index_name: string|null, remaining: int, generated?: array<string, string>}
      */
     public function runOnce(CustomTable $table): array
     {
@@ -276,11 +292,14 @@ class StorageAutoIndexer
             return ['outcome' => 'claimed', 'run_id' => $runId, 'next' => $next, 'generation' => $locked->generation()];
         });
         if ($claim['outcome'] !== 'claimed') {
+            $upgraded = [];
             if (in_array($claim['reason'], ['nothing_to_create', 'budget_exhausted'], true)) {
-                // the end of the chain of index jobs (the last one may have counted a candidate it may not create)
+                // the end of the chain of index jobs (the last one may have counted a candidate it may not create):
+                // the generated index columns as (column, id), then fresh statistics of every index
+                $upgraded = $this->upgradeGeneratedIndexes($table);
                 StorageStatistics::refresh($table, 'indexes');
             }
-            return ['outcome' => $claim['outcome'], 'reason' => $claim['reason'], 'index_name' => $claim['index_name'] ?? null, 'remaining' => $this->remaining($table)];
+            return ['outcome' => $claim['outcome'], 'reason' => $claim['reason'], 'index_name' => $claim['index_name'] ?? null, 'remaining' => $this->remaining($table), 'generated' => $upgraded];
         }
         $next = $claim['next'];
         $runId = (int)$claim['run_id'];
@@ -316,11 +335,14 @@ class StorageAutoIndexer
         if ($this->indexExists($db_table_name, $next['index_name'])) {
             $this->finish($runId, $next, 'created', $error === null ? null : 'existed_after_error');
             $remaining = $this->remaining($table);
+            $upgraded = [];
             if ($remaining === 0) {
-                // the last index of the table: the optimizer sees them all with fresh statistics
+                // the last index of the table: the generated index columns as (column, id), then the optimizer
+                // sees them all with fresh statistics
+                $upgraded = $this->upgradeGeneratedIndexes($table);
                 StorageStatistics::refresh($table, 'indexes');
             }
-            return ['outcome' => 'created', 'reason' => null, 'index_name' => $next['index_name'], 'remaining' => $remaining];
+            return ['outcome' => 'created', 'reason' => null, 'index_name' => $next['index_name'], 'remaining' => $remaining, 'generated' => $upgraded];
         }
         $this->finish($runId, $next, 'failed', $error ?? 'not_created');
         return ['outcome' => 'failed', 'reason' => $error ?? 'not_created', 'index_name' => $next['index_name'], 'remaining' => $this->remaining($table)];
@@ -457,6 +479,176 @@ class StorageAutoIndexer
         $out = [];
         foreach (array_values($columns) as $i => $column) {
             $out[$column] = ['non_empty' => (int)($row["n$i"] ?? 0), 'distinct' => (int)($row["d$i"] ?? 0)];
+        }
+        return $out;
+    }
+
+    /**
+     * Whether the engine gets the generated index columns as (column_<suuid>, id): MySQL 8.0+ and MariaDB 10.5+.
+     * Not SQL Server (its index columns are made by its own grammar), not older versions, not an unknown version.
+     */
+    public static function supportsCompositeGeneratedIndex(string $family, ?string $serverVersion): bool
+    {
+        $version = static::parseServerVersion($serverVersion);
+        if ($version === null) {
+            return false;
+        }
+        if ($family === 'mysql') {
+            return version_compare($version, '8.0.0', '>=');
+        }
+        if ($family === 'mariadb') {
+            return version_compare($version, '10.5.0', '>=');
+        }
+        return false;
+    }
+
+    /**
+     * The version number of a server version string ('8.0.36', '10.11.6-MariaDB-1:10.11.6+maria~ubu2204',
+     * '5.5.5-10.11.6-MariaDB': the 5.5.5- some MariaDB servers put first for old clients is not the version).
+     */
+    public static function parseServerVersion(?string $serverVersion): ?string
+    {
+        $v = trim((string)$serverVersion);
+        if (stripos($v, 'mariadb') !== false && strpos($v, '5.5.5-') === 0) {
+            $v = substr($v, 6);
+        }
+        if (!preg_match('/^(\d+)\.(\d+)(?:\.(\d+))?/', $v, $m)) {
+            return null;
+        }
+        return $m[1] . '.' . $m[2] . '.' . ($m[3] ?? '0');
+    }
+
+    /**
+     * The statement that rebuilds the index of a generated index column as (column, id) under the same name, or
+     * null where it is not made. One ALTER: the old index is dropped only together with the new one being added
+     * (a failure leaves the table as it was). The same statement on MySQL and MariaDB; the engine picks the online
+     * way (both build a secondary index of a virtual column in place, with writes allowed).
+     *
+     * @param callable(string): string $wrap the grammar's wrap of a column / index name
+     */
+    public static function compositeGeneratedIndexSql(string $family, string $wrappedTable, string $index, string $column, callable $wrap): ?string
+    {
+        if (!in_array($family, ['mysql', 'mariadb'], true)) {
+            return null;
+        }
+        return 'ALTER TABLE ' . $wrappedTable . ' DROP INDEX ' . $wrap($index) . ', ADD INDEX ' . $wrap($index)
+            . ' (' . $wrap($column) . ', ' . $wrap('id') . ')';
+    }
+
+    /** The version string of the connected server, or null. */
+    private static function serverVersion(): ?string
+    {
+        try {
+            return strval(DB::connection()->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION));
+        } catch (\Throwable $ex) {
+            return null;
+        }
+    }
+
+    /**
+     * The generated index columns of the columns whose index setting is on, and the shape of their index:
+     *  'composite'          - (column_<suuid>, id) already
+     *  'upgrade'            - (column_<suuid>) alone: rebuilt as (column_<suuid>, id) at the end of the chain
+     *  'missing'            - no generated column or no index of that name (nothing is made here)
+     *  'other_shape'        - an index of that name on other columns (left alone)
+     *  'unsupported_engine' - SQL Server, MySQL before 8.0, MariaDB before 10.5
+     *  'off'                - exment.storage_auto_index_low_cardinality = off (indexes as before)
+     *
+     * @param array<int, array<string, mixed>> $indexes Schema::getIndexes of the table
+     * @param array<string, bool> $columnsPresent
+     * @return array<int, array{column: string, generated_column: string, index_name: string, status: string}>
+     */
+    private function generatedIndexes(CustomTable $table, array $indexes, array $columnsPresent): array
+    {
+        $byName = [];
+        foreach ($indexes as $i) {
+            $byName[(string)$i['name']] = array_map('strval', (array)($i['columns'] ?? []));
+        }
+        $family = PhysicalSchemaManager::driverFamily();
+        $supported = null;
+        $out = [];
+        foreach ($table->custom_columns_cache as $column) {
+            if (!$column->index_enabled) {
+                continue;
+            }
+            $name = PhysicalNaming::virtualColumn($column);
+            $index = "index_$name";
+            $entry = ['column' => (string)$column->column_name, 'generated_column' => $name, 'index_name' => $index, 'status' => 'missing'];
+            if (!isset($columnsPresent[$name]) || !isset($byName[$index])) {
+                $out[] = $entry;
+                continue;
+            }
+            $columns = $byName[$index];
+            if ($columns === [$name, 'id']) {
+                $entry['status'] = 'composite';
+            } elseif ($columns !== [$name]) {
+                $entry['status'] = 'other_shape';
+            } elseif (static::lowCardinalityMode() === 'off') {
+                $entry['status'] = 'off';
+            } else {
+                if ($supported === null) {
+                    $supported = static::supportsCompositeGeneratedIndex($family, $family === 'sqlsrv' ? null : static::serverVersion());
+                }
+                $entry['status'] = $supported ? 'upgrade' : 'unsupported_engine';
+            }
+            $out[] = $entry;
+        }
+        return $out;
+    }
+
+    /**
+     * Rebuild the index of each generated index column of a table reading physical as (column, id) - see
+     * generatedIndexes(). Outside any transaction, with the short lock wait. A failure keeps the index on the
+     * column alone (one statement) and is logged (error code only); the next end of the chain tries again.
+     *
+     * @return array<string, string> index name => 'upgraded' | 'failed'
+     */
+    public function upgradeGeneratedIndexes(CustomTable $table): array
+    {
+        if (DB::transactionLevel() > 0 || TableStorage::fresh($table)->state() !== StorageState::PHYSICAL_READ) {
+            return [];
+        }
+        $db_table_name = getDBTableName($table);
+        $schema = DB::connection()->getSchemaBuilder();
+        if (!$schema->hasTable($db_table_name)) {
+            return [];
+        }
+        $present = [];
+        foreach ($schema->getColumns($db_table_name) as $c) {
+            $present[(string)$c['name']] = true;
+        }
+        $grammar = DB::connection()->getQueryGrammar();
+        $family = PhysicalSchemaManager::driverFamily();
+        $out = [];
+        foreach ($this->generatedIndexes($table, $schema->getIndexes($db_table_name), $present) as $g) {
+            if ($g['status'] !== 'upgrade') {
+                continue;
+            }
+            $sql = static::compositeGeneratedIndexSql($family, $grammar->wrapTable($db_table_name), $g['index_name'], $g['generated_column'], [$grammar, 'wrap']);
+            if ($sql === null) {
+                continue;
+            }
+            $code = null;
+            try {
+                DdlLockTimeout::run(function () use ($sql) {
+                    DB::statement($sql);
+                });
+            } catch (\Illuminate\Database\QueryException $ex) {
+                $code = PhysicalSchemaManager::dbErrorCode($ex);
+            }
+            $columns = null;
+            foreach (DB::connection()->getSchemaBuilder()->getIndexes($db_table_name) as $i) {
+                if ((string)$i['name'] === $g['index_name']) {
+                    $columns = array_map('strval', (array)$i['columns']);
+                }
+            }
+            if ($columns === [$g['generated_column'], 'id']) {
+                $out[$g['index_name']] = 'upgraded';
+                Log::info('storage: the index of a generated index column is now (column, id)', ['table_id' => $table->id, 'index' => $g['index_name']]);
+            } else {
+                $out[$g['index_name']] = 'failed';
+                Log::warning('storage: the index of a generated index column was kept on the column alone', ['table_id' => $table->id, 'index' => $g['index_name'], 'code' => $code, 'present' => $columns !== null]);
+            }
         }
         return $out;
     }

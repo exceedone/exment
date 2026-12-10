@@ -1314,12 +1314,16 @@ return [
     // distinct / non-empty < `ratio`. Mode 'composite' (default): such a column gets an index on (column, id) when
     // the search index is on or a view sorts by it, none when a view only filters / summarizes / groups by it;
     // 'skip': none unless a view sorts by it; 'off': no estimate, an index on the column alone (as before).
+    // On a converted table the generated index columns of the search index (column_<suuid>, what the filters of
+    // select and other string columns read) get their index rebuilt as (column_<suuid>, id) after the automatic
+    // indexes (MySQL 8+, MariaDB 10.5+; same name, one ALTER); 'off' leaves them on the column alone too.
     'storage_auto_index_low_cardinality' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY', 'composite'),
     'storage_auto_index_low_cardinality_ratio' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY_RATIO', 0.01),
     'storage_auto_index_low_cardinality_sample' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY_SAMPLE', 10000),
     'storage_auto_index_low_cardinality_min_rows' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY_MIN_ROWS', 1000),
     // Fresh optimizer statistics of a converted table (StorageStatistics): ANALYZE TABLE (MariaDB: with the
-    // histograms of the indexed typed columns) / UPDATE STATISTICS after the cutover and after its last index.
+    // histograms of the indexed typed columns, then of the indexed generated index columns) / UPDATE STATISTICS
+    // after the cutover and after its last index.
     'storage_analyze_after_conversion' => env('EXMENT_STORAGE_ANALYZE_AFTER_CONVERSION', true),
 
     /*
