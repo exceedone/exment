@@ -7879,6 +7879,7 @@ IP 주소: :ip
         'auto_index' => '자동 인덱스',
         'auto_index_help' => '인덱스 설정이 켜져 있고 쿼리가 물리 열에서 읽는 열(숫자, 날짜, ID, 예/아니오)에 대해서만 1회 실행당 1개씩 생성합니다. 기존 인덱스는 삭제하지 않습니다.',
         'auto_index_disabled' => '인덱스 허용 수가 설정되어 있지 않아 자동 인덱스가 비활성화되어 있습니다(설정 exment.storage_auto_index_budget).',
+        'auto_index_own_only' => '인덱스 상한 수(exment.storage_auto_index_budget)가 설정되어 있지 않아, 열 설정에서 "검색 인덱스"가 켜진 열에만 전환 후 인덱스를 만듭니다. 뷰에서만 쓰는 열에는 만들지 않습니다.',
         'auto_index_budget' => '인덱스(기존 / 한도)',
         'auto_index_engine_max' => '데이터베이스 한도',
         'auto_index_outcomes' => '결과',

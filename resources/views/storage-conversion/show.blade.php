@@ -162,7 +162,8 @@
         <h3 class="box-title fs-5 m-0">{{ exmtrans('storage_conversion.actions') }}</h3>
     </div>
     <div class="box-body sc-actions">
-        @if(in_array($state, ['json', 'provisioned'], true))
+        {{-- prepare: in json, or to finish an incomplete preparation; once it is complete the next step is shown instead --}}
+        @if($state === 'json' || ($state === 'provisioned' && empty($status['provision_complete'])))
             <form method="POST" action="{{ $actionBase }}/provision" class="mb-3 sc-action--neutral">{{ csrf_field() }}
                 <button type="submit" class="btn btn-default" {{ $disabled }}><i class="fa fa-database"></i> {{ exmtrans('storage_conversion.action_provision') }}</button>
             </form>
@@ -284,6 +285,10 @@
         @if(!$ai['enabled'])
             <div class="alert alert-info">{{ exmtrans('storage_conversion.auto_index_disabled') }}</div>
         @else
+            @if(($ai['budget'] ?? null) === null)
+                {{-- no budget: the columns with the index setting still get their own index (ISS00064 H-21) --}}
+                <div class="alert alert-info">{{ exmtrans('storage_conversion.auto_index_own_only') }}</div>
+            @endif
             <p>{{ exmtrans('storage_conversion.auto_index_budget') }}: {{ $ai['existing'] }} / {{ $ai['limit'] }} ({{ exmtrans('storage_conversion.auto_index_engine_max') }} {{ $ai['engine_max'] }})</p>
         @endif
         @if(!empty($ai['candidates']))

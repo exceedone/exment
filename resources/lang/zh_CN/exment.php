@@ -7879,6 +7879,7 @@ IP 地址: :ip
         'auto_index' => '自动索引',
         'auto_index_help' => '每次执行仅创建一个，且仅针对索引设置为开启、并且查询从物理列读取的列（数值、日期、ID、是/否）。不会删除现有索引。',
         'auto_index_disabled' => '自动索引已禁用：未配置索引预算（设置 exment.storage_auto_index_budget）。',
+        'auto_index_own_only' => '未设置索引上限数（exment.storage_auto_index_budget），因此切换后只为列设置中开启“搜索索引”的列创建索引。仅在视图中使用的列不创建。',
         'auto_index_budget' => '索引（现有 / 上限）',
         'auto_index_engine_max' => '数据库上限',
         'auto_index_outcomes' => '结果',

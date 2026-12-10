@@ -7906,6 +7906,7 @@ IPアドレス: :ip
         'auto_index' => '自動インデックス',
         'auto_index_help' => 'インデックス設定が有効な列のうち、物理列で検索される列（数値・日付・ID・はい/いいえ）にのみ、1回の処理で1件ずつ作成します。既存のインデックスは削除しません。',
         'auto_index_disabled' => 'インデックスの上限数が設定されていないため、自動インデックスは無効です（設定 exment.storage_auto_index_budget）。',
+        'auto_index_own_only' => 'インデックスの上限数（exment.storage_auto_index_budget）が設定されていないため、列の設定で「検索インデックス」が有効な列だけに、切り替えのあとでインデックスを作ります。ビューで使うだけの列には作りません。',
         'auto_index_budget' => 'インデックス数（既存 / 上限）',
         'auto_index_engine_max' => 'データベースの上限',
         'auto_index_outcomes' => '作成結果',
