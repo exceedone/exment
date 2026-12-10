@@ -7933,6 +7933,7 @@ To keep them, extend the end date on the "Guests" page.',
         'index_excluded_not_routed' => 'Excluded (queried through JSON)',
         'index_excluded_key_type' => 'Excluded (type cannot be indexed)',
         'index_excluded_column_missing' => 'Excluded (no physical column)',
+        'index_excluded_low_cardinality' => 'Excluded (few distinct values; only filtered by views)',
     ],
     // the names of tables, columns, views and menus in the other languages (7.3, ISS02859)
     'name_locales' => [

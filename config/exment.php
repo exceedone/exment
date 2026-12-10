@@ -1295,8 +1295,9 @@ return [
     | index the schema reports (index columns, system, manual and automatic indexes). Automatic
     | indexes are created only while the table is below this budget and the engine limit.
     | No default (null, decided: no number is chosen for every site): while unset, the columns with
-    | index_enabled still get their indexes after the cutover, and the columns that only the views of
-    | the table use get none. Set a number to have those indexed too (each index costs space and write time).
+    | index_enabled (the only columns a view can sort by) still get their indexes after the cutover,
+    | and the columns that the views only filter, summarize or group by get none.
+    | Set a number to have those indexed too (each index costs space and write time).
     | The claim timeout (seconds) after which an unfinished index claim is considered abandoned.
     |
     */
@@ -1305,6 +1306,26 @@ return [
     // SQL Server editions without ONLINE index builds (Standard/Express...): automatic indexes are
     // refused unless this is true - an offline build blocks the table (maintenance window only).
     'storage_auto_index_sqlsrv_allow_offline' => env('EXMENT_STORAGE_AUTO_INDEX_SQLSRV_ALLOW_OFFLINE', false),
+    // Columns with few values (ISS00064; StorageAutoIndexer::applyCardinality). Estimated from the first `sample`
+    // rows when the indexes are planned: few values = at least `min_rows` non-empty values and
+    // distinct / non-empty < `ratio`. Mode 'composite': such a column gets an index on (column, id) when
+    // the search index is on (the only columns a view can sort by), none when a view only filters / summarizes / groups by it;
+    // 'skip': none unless a view sorts by it; 'off': no estimate, an index on the column alone (as before).
+    // Not set (default): by the database - 'skip' on MariaDB, 'composite' on MySQL and SQL Server
+    // (StorageAutoIndexer::defaultLowCardinalityMode(); 1,000,000 rows, "=" on a user column: MariaDB 835 ms with
+    // (column, id), 882 ms with the plain index, 354 ms without; MySQL 0.4-0.5 s with any of them). The value set
+    // here (env) is used on every database.
+    // On a converted table the generated index columns of the search index (column_<suuid>, what the filters of
+    // select and other string columns read) get their index rebuilt as (column_<suuid>, id) after the automatic
+    // indexes (MySQL 8+, MariaDB 10.5+; same name, one ALTER); 'off' leaves them on the column alone too.
+    'storage_auto_index_low_cardinality' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY', null),
+    'storage_auto_index_low_cardinality_ratio' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY_RATIO', 0.01),
+    'storage_auto_index_low_cardinality_sample' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY_SAMPLE', 10000),
+    'storage_auto_index_low_cardinality_min_rows' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY_MIN_ROWS', 1000),
+    // Fresh optimizer statistics of a converted table (StorageStatistics): ANALYZE TABLE (MariaDB: with the
+    // histograms of the indexed typed columns, then of the indexed generated index columns) / UPDATE STATISTICS
+    // after the cutover and after its last index.
+    'storage_analyze_after_conversion' => env('EXMENT_STORAGE_ANALYZE_AFTER_CONVERSION', true),
 
     /*
     |--------------------------------------------------------------------------

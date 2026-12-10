@@ -7905,6 +7905,7 @@ IP 地址: :ip
         'index_excluded_not_routed' => '已排除（通过 JSON 查询）',
         'index_excluded_key_type' => '已排除（该类型无法建立索引）',
         'index_excluded_column_missing' => '已排除（无物理列）',
+        'index_excluded_low_cardinality' => '排除（不同值很少，仅用于筛选）',
     ],
 
     // the names of tables, columns, views and menus in the other languages (7.3, ISS02859)

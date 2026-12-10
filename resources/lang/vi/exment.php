@@ -7905,6 +7905,7 @@ Nếu muốn tiếp tục, hãy gia hạn trên màn hình "Khách".',
         'index_excluded_not_routed' => 'Loại trừ (truy vấn qua JSON)',
         'index_excluded_key_type' => 'Loại trừ (kiểu không thể lập chỉ mục)',
         'index_excluded_column_missing' => 'Loại trừ (không có cột vật lý)',
+        'index_excluded_low_cardinality' => 'Loại trừ (ít giá trị khác nhau; chỉ dùng để lọc)',
     ],
 
     // the names of tables, columns, views and menus in the other languages (7.3, ISS02859)

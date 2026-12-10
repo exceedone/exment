@@ -116,6 +116,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\VersionThinningCommand::class,
         \Exceedone\Exment\Console\AccessReviewCommand::class,
         \Exceedone\Exment\Console\FileServerIndexCommand::class,
+        \Exceedone\Exment\Console\StorageReindexCommand::class,
         \Exceedone\Exment\Console\FileColumnImportCommand::class,
         \Exceedone\Exment\Console\DocumentImportCommand::class,
         \Exceedone\Exment\Console\WorkflowClearCommand::class,

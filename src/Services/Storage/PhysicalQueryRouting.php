@@ -111,6 +111,30 @@ final class PhysicalQueryRouting
         return false;
     }
 
+    /**
+     * Whether the SORT of a view may order by the typed column itself instead of `CAST(<column> AS <cast type>)`.
+     * Everything isCastRedundant() allows, and also a decimal cast with a smaller scale (a decimal column with
+     * "decimal digits" set, e.g. 2: `CAST(pcol AS DECIMAL(50, 2))`). That cast rounds, so it stays in a filter (a
+     * rounded value can pass a bound the stored value does not), but rounding never reverses two values: the
+     * order of the stored values is the order of the rounded ones, only values that round to the same number are
+     * no longer tied (they were ordered by id, now by the stored value, then by id). With the cast the index of the
+     * typed column could not be used and a sort of 1,000,000 rows read every row (ISS00064, 2026-12-10: the sort
+     * of an amount with 2 decimal digits took 1.9-2.3 s, the dates 0.4 s).
+     *
+     * @param array<string, mixed> $castOptions options of CustomItem::getCastOptions()
+     */
+    public static function isSortCastRedundant(CustomColumn $column, string $resolvedKey, string $castType, array $castOptions): bool
+    {
+        if (static::isCastRedundant($column, $resolvedKey, $castType, $castOptions)) {
+            return true;
+        }
+        if ($castType !== \Exceedone\Exment\Enums\DatabaseDataType::TYPE_DECIMAL) {
+            return false;
+        }
+        $typed = static::keyFor($column, CustomColumn::QUERY_PURPOSE_CAST);
+        return $typed !== null && $resolvedKey === $typed && PhysicalColumnType::of($column) === PhysicalColumnType::DECIMAL;
+    }
+
     /** Whether queries on a table reading physical use the typed column of this physical type. */
     public static function isRoutedType(string $type): bool
     {

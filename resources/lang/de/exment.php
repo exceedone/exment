@@ -7905,6 +7905,7 @@ Um ihn zu behalten, verlängern Sie das Enddatum auf der Seite „Gäste“.',
         'index_excluded_not_routed' => 'Ausgeschlossen (Abfrage über JSON)',
         'index_excluded_key_type' => 'Ausgeschlossen (Typ nicht indizierbar)',
         'index_excluded_column_missing' => 'Ausgeschlossen (keine physische Spalte)',
+        'index_excluded_low_cardinality' => 'Ausgeschlossen (wenige verschiedene Werte; nur in Filtern)',
     ],
 
     // the names of tables, columns, views and menus in the other languages (7.3, ISS02859)

@@ -7932,6 +7932,7 @@ IPアドレス: :ip
         'index_excluded_not_routed' => '対象外（JSONで検索される列）',
         'index_excluded_key_type' => '対象外（インデックスにできない型）',
         'index_excluded_column_missing' => '対象外（物理列がない）',
+        'index_excluded_low_cardinality' => '対象外（値の種類が少ない列。ビューの絞り込みだけで使う）',
     ],
     // the names of tables, columns, views and menus in the other languages (7.3, ISS02859)
     'name_locales' => [

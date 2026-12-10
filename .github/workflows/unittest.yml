@@ -303,7 +303,8 @@ jobs:
       # host is the docker service (mysql, mariadb), which the guard accepts when it is named.
       - name: PHPUnit Test (the conversion of the hybrid storage)
         if: matrix.test == 'storage'
-        timeout-minutes: 60
+        # about 45 files at 75-90 s each (a fresh database per file): 53 min on MySQL, over 60 on MariaDB (2026-12-11)
+        timeout-minutes: 90
         working-directory: docker-exment
         run: |
           set -o pipefail
