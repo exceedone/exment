@@ -1024,6 +1024,11 @@ return [
                 'explain' => 'Das Anmelde-Cookie: nicht per JavaScript lesbar, nicht bei Anfragen von anderen Websites gesendet und bei https nur über https übertragen.',
                 'warning' => 'Einige Einstellungen des Cookies sollten geändert werden.',
             ],
+            'saml_library' => [
+                'label' => 'Bibliothek für die SAML-Anmeldung',
+                'explain' => 'Eine SAML-Anmeldeeinstellung benötigt die Bibliothek onelogin/php-saml auf dem Server.',
+                'warning' => 'Eine SAML-Anmeldung ist eingerichtet, aber die Bibliothek onelogin/php-saml ist nicht installiert: Die SAML-Anmeldung funktioniert nicht. Führen Sie auf dem Server composer require onelogin/php-saml aus.',
+            ],
         ],
     ],
     'tuning' => [
@@ -2116,6 +2121,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
         'message' => [
             'not_install_library' => '*Die Bibliothek zum Ausführen von :name ist nicht eingerichtet. Bitte installieren Sie sie gemäß <a href=":url" target="_blank">dieser Anleitung<i class="fa fa-external-link"></i></a>.',
+            'saml_library_missing' => 'Für die SAML-Anmeldung wird die Bibliothek onelogin/php-saml benötigt, die nicht installiert ist. Führen Sie auf dem Server im Exment-Ordner aus: composer require :package',
             'login_provider_caution' => '*Für die OAuth-Anmeldung sind zunächst zusätzliche Einstellungen erforderlich. Bitte installieren Sie diese gemäß <a href=":url" target="_blank">dieser Anleitung<i class="fa fa-external-link"></i></a>.',
             'login_test_description' => 'Testen Sie die Anmeldung mit den eingestellten Anmeldedaten.<br />Wir empfehlen, vor dem Aktivieren der Anmeldeeinstellungen einen Anmeldetest durchzuführen.<br>*Wenn Sie Einstellungswerte geändert haben, speichern Sie diese zuerst und führen Sie dann den Test durch.',
             'not_match_mapping' => 'Der im Exment-Feld :key angegebene :mappingKey war in den Feldern des Anbieters nicht enthalten.',
@@ -2168,6 +2174,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'message' => [
             'description' => 'Wenn Sie die Zwei-Faktor-Authentifizierung verwenden, nehmen Sie die Einstellungen auf dieser Seite vor. Einzelheiten finden Sie <a href="%s" target="_blank">hier<i class="fa fa-external-link"></i></a>. *Da für die Zwei-Faktor-Authentifizierung der E-Mail-Versand erforderlich ist, müssen Sie zuerst den E-Mail-Versand prüfen.',
             'email_send_verify' => 'Der Authentifizierungscode wurde an Ihre E-Mail-Adresse gesendet. Bitte prüfen Sie Ihre E-Mails und geben Sie den Authentifizierungscode ein.<br />*Der Authentifizierungscode ist %s Minuten gültig.',
+            'mail_sent_recently' => 'Vor Kurzem wurde bereits eine E-Mail gesendet: Bitte verwenden Sie diese. Eine weitere kann in :minutes Minute(n) gesendet werden.',
             'google_email_sended' => 'Die E-Mail wurde gesendet. Schließen Sie diese Seite und richten Sie die Google-Zwei-Faktor-Authentifizierung über den Link in der empfangenen E-Mail ein.',
             'input_number' => '6-stelligen Authentifizierungscode eingeben',
             'verify_failed' => 'Die Authentifizierung ist fehlgeschlagen. Der Authentifizierungscode ist falsch oder abgelaufen.',
