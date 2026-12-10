@@ -24,7 +24,7 @@
     ],
     "require": {
         "php": "^8.3",
-        "laravel/framework": "^13.38.0",
+        "laravel/framework": "^13.46.0",
         "laravel/helpers": "^1.7",
         "laravel/ui": "^4.2",
         "phpoffice/phpspreadsheet": "^2.4.10",
