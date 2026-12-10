@@ -34,14 +34,44 @@ class Auth2factorSettings
     }
 
     /**
-     * Whether the site uses the 2-step verification (for the users who are not guests).
+     * The switch of the screen and the start, as they are in the database now: one query by the
+     * primary key, not the values read at the start of the request (or kept in the cache), so
+     * that a change of the settings takes effect at once, from the next check on.
+     *
+     * @return array{use: bool, started_at: Carbon|null}
      */
-    public static function enabled(): bool
+    public static function current(): array
+    {
+        try {
+            $rows = \DB::table((new System())->getTable())
+                ->whereIn('system_name', ['login_use_2factor', 'login_2factor_started_at'])
+                ->pluck('system_value', 'system_name');
+        } catch (\Throwable $e) {
+            // no database yet (the install): the values as System reads them
+            return [
+                'use' => boolval(System::login_use_2factor()),
+                'started_at' => System::login_2factor_started_at(),
+            ];
+        }
+        $started = $rows->get('login_2factor_started_at');
+        return [
+            'use' => boolval($rows->get('login_use_2factor')),
+            'started_at' => is_nullorempty($started) ? null : new Carbon(strval($started)),
+        ];
+    }
+
+    /**
+     * Whether the site uses the 2-step verification (for the users who are not guests).
+     *
+     * @param array{use: bool, started_at: Carbon|null}|null $current the values of current(); null: as System reads them
+     */
+    public static function enabled(?array $current = null): bool
     {
         if (static::required()) {
             return true;
         }
-        return boolval(config('exment.login_use_2factor', false)) && boolval(System::login_use_2factor());
+        $use = isset($current) ? $current['use'] : boolval(System::login_use_2factor());
+        return boolval(config('exment.login_use_2factor', false)) && $use;
     }
 
     /**
@@ -90,14 +120,17 @@ class Auth2factorSettings
      * screen had it off: the first time it is seen on (kept then), so that the users of before have
      * the whole grace period after the update. A site where it was on before this version: none
      * (no grace period: the users have been asked for the codes already).
+     *
+     * @param array{use: bool, started_at: Carbon|null}|null $current the values of current(); null: as System reads them
      */
-    public static function startedAt(): ?Carbon
+    public static function startedAt(?array $current = null): ?Carbon
     {
-        $started = System::login_2factor_started_at();
+        $started = isset($current) ? $current['started_at'] : System::login_2factor_started_at();
         if ($started instanceof Carbon) {
             return $started;
         }
-        if (static::required() && !boolval(System::login_use_2factor())) {
+        $use = isset($current) ? $current['use'] : boolval(System::login_use_2factor());
+        if (static::required() && !$use) {
             $now = Carbon::now();
             System::login_2factor_started_at($now);
             System::clearCache();
