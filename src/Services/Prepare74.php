@@ -25,6 +25,12 @@ class Prepare74
         'sqlsrv' => '13.0',
     ];
 
+    /**
+     * The "config.platform.php" set when the composer.json has an older one: the zip of exment.net
+     * has "8.2.0" there, and composer then takes the PHP as 8.2 and stops on the packages of 7.4.
+     */
+    public const PLATFORM_PHP = '8.3.0';
+
     /** the version of Exment the composer.json is set to */
     public const EXMENT = '^7.4';
 
@@ -140,6 +146,12 @@ class Prepare74
         if (!$hasExment) {
             $changes[] = ['section' => 'require', 'package' => 'exceedone/exment', 'from' => '', 'to' => static::EXMENT];
         }
+        // "config": {"platform": {"php": "8.2.0"}} (the zip of exment.net): composer takes the PHP
+        // as that one, so "composer update -W" stops ("your php version (8.2.0; overridden via config.platform"
+        $platform = static::platformPhp($json);
+        if ($platform !== null && static::platformPhpTooOld($platform)) {
+            $changes[] = ['section' => 'config.platform', 'package' => 'php', 'from' => $platform, 'to' => static::PLATFORM_PHP];
+        }
 
         $added = [];
         foreach (array_keys(is_array($json['require'] ?? null) ? $json['require'] : []) as $package) {
@@ -153,6 +165,33 @@ class Prepare74
     }
 
     /**
+     * The "config.platform.php" of the composer.json, when it has one.
+     *
+     * @param array<string, mixed> $json
+     */
+    public static function platformPhp(array $json): ?string
+    {
+        $config = is_array($json['config'] ?? null) ? $json['config'] : [];
+        $platform = is_array($config['platform'] ?? null) ? $config['platform'] : [];
+        $php = $platform['php'] ?? null;
+        return is_string($php) && $php !== '' ? $php : null;
+    }
+
+    /**
+     * Whether the "config.platform.php" is older than Exment 7.4 needs ("8.2.0", "8.2"); one that
+     * is not a version is left as it is.
+     */
+    public static function platformPhpTooOld(string $platform): bool
+    {
+        if (!preg_match('/^\d+(\.\d+)*/', $platform, $m)) {
+            return false;
+        }
+        // "8.3" is 8.3.0 (version_compare takes "8.3" as older than "8.3.0")
+        $version = $m[0] . str_repeat('.0', max(0, 2 - substr_count($m[0], '.')));
+        return version_compare($version, static::PLATFORM_PHP, '<');
+    }
+
+    /**
      * The composer.json with the changes.
      *
      * @param array<string, mixed> $json
@@ -162,6 +201,16 @@ class Prepare74
     public static function apply(array $json, array $plan): array
     {
         foreach ($plan['changes'] as $change) {
+            if ($change['section'] === 'config.platform') {
+                if (!is_array($json['config'] ?? null)) {
+                    $json['config'] = [];
+                }
+                if (!is_array($json['config']['platform'] ?? null)) {
+                    $json['config']['platform'] = [];
+                }
+                $json['config']['platform'][$change['package']] = $change['to'];
+                continue;
+            }
             if (!is_array($json[$change['section']] ?? null)) {
                 $json[$change['section']] = [];
             }
@@ -207,6 +256,11 @@ class Prepare74
             }
             if (count($args) > 0) {
                 $lines[] = 'composer require' . $dev . ' --no-update ' . implode(' ', $args);
+            }
+        }
+        foreach ($plan['changes'] as $change) {
+            if ($change['section'] === 'config.platform') {
+                $lines[] = 'composer config platform.' . $change['package'] . ' ' . $change['to'];
             }
         }
         $lines[] = 'composer update -W';

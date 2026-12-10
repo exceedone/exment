@@ -103,6 +103,65 @@ class Prepare74Test extends UnitTestBase
         $this->assertSame(['composer update -W', 'php artisan exment:update'], array_slice($lines, -2));
     }
 
+    public function testThePlatformPhpOfTheZip(): void
+    {
+        // the zip of exment.net: "config": {"platform": {"php": "8.2.0"}}
+        $before = $this->boilerplate73();
+        $before['config'] = ['optimize-autoloader' => true, 'platform' => ['php' => '8.2.0']];
+        $plan = Prepare74::plan($before);
+        $platform = array_values(array_filter($plan['changes'], fn ($c) => $c['section'] === 'config.platform'));
+        $this->assertSame([['section' => 'config.platform', 'package' => 'php', 'from' => '8.2.0', 'to' => '8.3.0']], $platform);
+
+        $json = Prepare74::apply($before, $plan);
+        $this->assertSame('8.3.0', $json['config']['platform']['php']);
+        $this->assertTrue($json['config']['optimize-autoloader'], 'the rest of config stays');
+        $this->assertSame('^8.3', $json['require']['php']);
+        $this->assertArrayNotHasKey('config.platform', $json);
+        $this->assertSame([], Prepare74::plan($json)['changes'], 'run again: nothing more to change');
+
+        $lines = Prepare74::commands($plan);
+        $this->assertContains('composer config platform.php 8.3.0', $lines);
+        $this->assertLessThan(array_search('composer update -W', $lines), array_search('composer config platform.php 8.3.0', $lines));
+
+        // "8.2" too; one of 8.3 or later, or no platform, is left as it is
+        $this->assertTrue(Prepare74::platformPhpTooOld('8.2'));
+        $this->assertFalse(Prepare74::platformPhpTooOld('8.3.0'));
+        $this->assertFalse(Prepare74::platformPhpTooOld('8.3'));
+        $this->assertFalse(Prepare74::platformPhpTooOld('8.4.1'));
+        foreach (['8.3.0', '8.4.1'] as $php) {
+            $json = $this->boilerplate73();
+            $json['config'] = ['platform' => ['php' => $php]];
+            $this->assertSame([], array_filter(Prepare74::plan($json)['changes'], fn ($c) => $c['section'] === 'config.platform'));
+        }
+        $this->assertNull(Prepare74::platformPhp($this->boilerplate73()));
+        $this->assertNotContains('composer config platform.php 8.3.0', Prepare74::commands(Prepare74::plan($this->boilerplate73())));
+    }
+
+    public function testTheCommandSetsThePlatformPhp(): void
+    {
+        if (!Prepare74::phpOk()) {
+            $this->markTestSkipped('this PHP is older than 8.3');
+        }
+        $path = $this->dir . '/composer.json';
+        $json = $this->boilerplate73();
+        $json['config'] = ['platform' => ['php' => '8.2.0']];
+        $before = Prepare74::encode($json);
+        file_put_contents($path, $before);
+
+        $this->pending('exment:prepare-74', ['--path' => $path])
+            ->expectsOutputToContain('composer config platform.php 8.3.0')
+            ->assertExitCode(0)
+            ->run();
+        $this->assertSame($before, file_get_contents($path), 'the dry run changes nothing');
+
+        $this->pending('exment:prepare-74', ['--path' => $path, '--write' => true])
+            ->assertExitCode(0)
+            ->run();
+        $written = json_decode(strval(file_get_contents($path)), true);
+        $this->assertSame('8.3.0', $written['config']['platform']['php']);
+        $this->assertSame('^8.3', $written['require']['php']);
+    }
+
     public function testThePhp(): void
     {
         $this->assertFalse(Prepare74::phpOk('8.2.30'));
