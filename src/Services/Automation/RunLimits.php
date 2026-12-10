@@ -85,6 +85,12 @@ class RunLimits
         }
     }
 
+    /** Is a chain running (a trigger, or a flow, not over yet)? */
+    public static function running(): bool
+    {
+        return static::$chains > 0 || static::$depth > 0;
+    }
+
     public static function depth(): int
     {
         return static::$depth;
