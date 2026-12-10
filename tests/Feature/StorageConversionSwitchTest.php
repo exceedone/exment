@@ -109,7 +109,65 @@ class StorageConversionSwitchTest extends FeatureTestBase
         $this->assertTrue(TableStorage::fresh($table)->isJson());
     }
 
-    /** Switch off: an action of the conversion page is refused and the message names the switch to turn on. */
+    /**
+     * The site as one that never used the conversion (rolled back with the test): no history, every table JSON.
+     * A test before (DDL commits) may have left a converted table or a history.
+     */
+    private function neverUsed(): void
+    {
+        \DB::table('custom_table_storage_transitions')->delete();
+        \DB::table('custom_table_storage_runs')->delete();
+        \DB::table('custom_tables')->update(['storage_state' => 'json', 'storage_mode' => 'json']);
+    }
+
+    /** Something of the conversion in the history of the site (rolled back with the test). */
+    private function usedOnce(int $tableId): void
+    {
+        \DB::table('custom_table_storage_transitions')->insert(['custom_table_id' => $tableId, 'from_state' => 'json', 'to_state' => 'json', 'from_generation' => 0, 'to_generation' => 0, 'created_at' => now()]);
+    }
+
+    /**
+     * Off by default, also by the address: on a site that never used the conversion, its page and its actions
+     * answer 404 (as a feature that is off) and say which switch is off; with both switches on the page opens.
+     */
+    public function testThePageIsBlockedWhileOffOnASiteThatNeverUsedIt(): void
+    {
+        if (!TableStorage::installed()) {
+            $this->markTestSkipped('the storage columns are not migrated');
+        }
+        app('auth')->forgetGuards();
+        $this->actingAs(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT);
+        $this->neverUsed();
+        $this->assertFalse(ConversionSwitch::pageReachable(app(ConversionAvailability::class)));
+
+        foreach ([admin_url('storage_conversion'), admin_url('storage_conversion/' . $table->id)] as $url) {
+            $this->get($url)->assertStatus(404)
+                ->assertHeader(Features::DENIED_HEADER, ConversionSwitch::FEATURE)
+                ->assertSee('EXMENT_STORAGE_CONVERSION_ENABLED');
+        }
+        foreach (['provision', 'initialize', 'rollback', 'retry'] as $action) {
+            $this->post(admin_url("storage_conversion/{$table->id}/$action"))->assertStatus(404);
+        }
+        $this->assertTrue(TableStorage::fresh($table)->isJson());
+        $this->assertSame(0, \DB::table('custom_table_storage_transitions')->count());
+
+        // the server allows it, the feature is off: still 404, with the way to Feature management
+        $this->turnOn(true, false);
+        $this->get(admin_url('storage_conversion'))->assertStatus(404)
+            ->assertSee(exmtrans('storage_conversion.missing_feature_switch'))
+            ->assertSee(admin_url('feature'), false);
+
+        // both on: the page opens
+        $this->turnOn(true, true);
+        $this->assertTrue(ConversionSwitch::pageReachable(app(ConversionAvailability::class)));
+        $this->get(admin_url('storage_conversion'))->assertStatus(200);
+    }
+
+    /**
+     * Switch off on a site that used the conversion: the page stays (the steps back to JSON), an action forward is
+     * refused and the message names the switch to turn on.
+     */
     public function testConversionPageSaysWhichSwitchIsOff(): void
     {
         if (!TableStorage::installed()) {
@@ -118,6 +176,8 @@ class StorageConversionSwitchTest extends FeatureTestBase
         app('auth')->forgetGuards();
         $this->actingAs(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
         $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT);
+        $this->usedOnce((int)$table->id);
+        $this->assertTrue(ConversionSwitch::pageReachable(app(ConversionAvailability::class)));
 
         $this->post(admin_url("storage_conversion/{$table->id}/provision"))->assertRedirect(admin_url('storage_conversion/' . $table->id));
         $message = strval(session('toastr')->get('message')[0] ?? '');

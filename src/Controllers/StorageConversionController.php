@@ -21,13 +21,16 @@ use Exceedone\Exment\Services\Storage\StorageJobProgress;
 use Exceedone\Exment\Services\Storage\StorageConversionStatus;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Services\Features;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 
 /**
  * Hybrid storage management screen (Stage B block 5). System Administrator only.
  *
  * GET pages are read-only (StorageConversionStatus: preflight, state, progress, L5 findings,
- * errors) and work whether or not execution is available. Every POST is an authenticated,
+ * errors). Off by default: while execution is unavailable and the site has nothing of the conversion,
+ * every page and action answers 404 (assertReachable); otherwise they work whether or not execution is available. Every POST is an authenticated,
  * CSRF-protected (adminweb middleware) explicit action that calls the existing storage services,
  * which re-check their own preconditions under their own locks; queued work is dispatched as
  * StorageConversionJob. While ConversionAvailability is unavailable (production binding
@@ -49,6 +52,40 @@ class StorageConversionController extends AdminControllerBase
         if (!$user || !$user->hasPermission(Permission::SYSTEM)) {
             abort(403);
         }
+        $this->assertReachable();
+    }
+
+    /**
+     * Off by default, also by the address: while the conversion is not available and the site has nothing of it
+     * (ConversionSwitch::pageReachable), the page and its actions answer 404 as a feature that is off
+     * (Features::deny). A site with a converted table or a history keeps the page for the steps back to JSON.
+     */
+    protected function assertReachable(): void
+    {
+        if (ConversionSwitch::pageReachable(app(ConversionAvailability::class))) {
+            return;
+        }
+        $request = request();
+        $message = strval(exmtrans('feature.message_not_used'));
+        $note = ConversionSwitch::serverEnabled() ? exmtrans('storage_conversion.missing_feature_switch') : exmtrans('storage_conversion.missing_server_switch');
+        if ($request->expectsJson() || $request->ajax()) {
+            throw new HttpResponseException(response()->json(['result' => false, 'message' => $message, 'toastr' => $message], 404, [Features::DENIED_HEADER => ConversionSwitch::FEATURE]));
+        }
+        $data = [
+            'message' => $message,
+            'note' => strval($note),
+            // Feature management lists the feature only while the server allows it
+            'feature_url' => ConversionSwitch::serverEnabled() ? admin_url('feature') : null,
+            'home_url' => admin_url(''),
+        ];
+        try {
+            $content = new Content();
+            $content->header(exmtrans('storage_conversion.header'))->row(view('exment::feature.denied', $data)->render());
+            $body = $content->render();
+        } catch (\Throwable $ex) {
+            $body = view('exment::feature.denied', $data)->render();
+        }
+        throw new HttpResponseException(response($body, 404, [Features::DENIED_HEADER => ConversionSwitch::FEATURE]));
     }
 
     public function index(Request $request, Content $content)

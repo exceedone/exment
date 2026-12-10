@@ -3,6 +3,8 @@
 namespace Exceedone\Exment\Services\Storage;
 
 use Exceedone\Exment\Services\Features;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * The switches that let a site use the typed (physical) columns: converting a table, and creating a
@@ -15,8 +17,11 @@ use Exceedone\Exment\Services\Features;
  *
  * While either is off, ConversionAvailability is UnavailableConversion (every step forward is refused,
  * the steps back to JSON still run), and new tables are JSON whatever EXMENT_STORAGE_NEW_TABLE_MODE says.
- * The feature has no endpoints: the storage_conversion page stays reachable for the steps back to JSON
- * (a restore needs every table to be JSON again); its menu item is shown only while conversion is offered.
+ * The feature has no endpoints. The storage_conversion page (and its actions) is reachable only while the
+ * conversion is available, or while the site has something of the conversion: a table that is not plain JSON
+ * (the steps back to JSON: a restore needs every table to be JSON again) or a run, a step or a failed job in its
+ * history (pageReachable()). On a site that never used it, its address answers 404 like a feature that is off.
+ * Its menu item is shown only while conversion is offered.
  */
 final class ConversionSwitch
 {
@@ -61,6 +66,32 @@ final class ConversionSwitch
             return [static::MISSING_FEATURE];
         }
         return [];
+    }
+
+    /**
+     * Whether the page of the conversion (storage_conversion) and its actions may be opened: while the conversion
+     * is available, or while the site has something of it (a table that is not plain JSON, a run, a step or a failed
+     * job), so that the steps back to JSON and the history stay reachable after the switches are turned off.
+     * False on a site that never used it while it is off (the default): its address is blocked too.
+     */
+    public static function pageReachable(ConversionAvailability $availability): bool
+    {
+        if ($availability->isAvailable()) {
+            return true;
+        }
+        try {
+            if (!empty(TableStorage::nonJsonTableIds())) {
+                return true;
+            }
+            foreach (['custom_table_storage_transitions', 'custom_table_storage_runs'] as $name) {
+                if (Schema::hasTable($name) && DB::table($name)->exists()) {
+                    return true;
+                }
+            }
+        } catch (\Throwable $ex) {
+            // the database cannot be read: not reachable
+        }
+        return false;
     }
 
     /** The ConversionAvailability of this request (ExmentServiceProvider binds it). */

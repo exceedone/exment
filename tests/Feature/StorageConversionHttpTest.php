@@ -44,9 +44,35 @@ class StorageConversionHttpTest extends FeatureTestBase
         return CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT);
     }
 
+    /**
+     * The site as one that never used the conversion (rolled back with the test): no history, every table JSON.
+     * A test before (DDL commits) may have left a converted table or a history.
+     */
+    private function neverUsed(): void
+    {
+        \DB::table('custom_table_storage_transitions')->delete();
+        \DB::table('custom_table_storage_runs')->delete();
+        \DB::table('custom_tables')->update(['storage_state' => 'json', 'storage_mode' => 'json']);
+    }
+
+    /** Something of the conversion in the history of the site (rolled back with the test). */
+    private function usedOnce(int $tableId): void
+    {
+        \DB::table('custom_table_storage_transitions')->insert(['custom_table_id' => $tableId, 'from_state' => 'json', 'to_state' => 'json', 'from_generation' => 0, 'to_generation' => 0, 'created_at' => now()]);
+    }
+
+    /**
+     * Off by default, also by the address: a site that never used the conversion gets 404 for the pages and the
+     * actions. Once the site has something of it (here a step in its history) the pages open and say what is off.
+     */
     public function testAdminPagesRenderAndReportUnavailableExecution(): void
     {
         $this->asUser(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->neverUsed();
+        $this->get(admin_url('storage_conversion'))->assertStatus(404);
+        $this->get(admin_url('storage_conversion/' . $this->editTable()->id))->assertStatus(404);
+
+        $this->usedOnce((int)$this->editTable()->id);
         $index = $this->get(admin_url('storage_conversion'));
         $index->assertStatus(200);
         $index->assertSee(exmtrans('storage_conversion.execution_unavailable'));
@@ -120,8 +146,12 @@ class StorageConversionHttpTest extends FeatureTestBase
         $this->asUser(TestDefine::TESTDATA_USER_LOGINID_USER2);
         $this->assertFalse(\Exment::user()->visible($item), 'user without system permission does not');
 
-        // the entry opens a page that still reports execution as unavailable
+        // off by default: the address is blocked too (404) on a site that never used the conversion
         $this->asUser(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->neverUsed();
+        $this->get(admin_url('storage_conversion'))->assertStatus(404);
+        // a site that used it: the page opens and reports execution as unavailable
+        $this->usedOnce((int)$this->editTable()->id);
         $this->get(admin_url('storage_conversion'))->assertStatus(200)->assertSee(exmtrans('storage_conversion.execution_unavailable'));
     }
 
@@ -129,12 +159,23 @@ class StorageConversionHttpTest extends FeatureTestBase
     {
         $this->asUser(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $table = $this->editTable();
+        // a site that never used the conversion: every action is blocked by its address (404)
+        $this->neverUsed();
+        foreach (['provision', 'dualwrite', 'cancel', 'cutover', 'rollback', 'cleanup', 'deprovision', 'initialize'] as $action) {
+            $this->post(admin_url("storage_conversion/{$table->id}/$action"))->assertStatus(404);
+        }
+        $this->assertTrue(TableStorage::fresh($table)->isJson());
+        $this->assertSame(0, \DB::table('custom_table_storage_runs')->count());
+        $this->assertSame(0, \DB::table('custom_table_storage_transitions')->count());
+
+        // a site that used it: the actions are refused by the controller (back to the page), nothing is done
+        $this->usedOnce((int)$table->id);
         foreach (['provision', 'dualwrite', 'cancel', 'cutover', 'rollback', 'cleanup', 'deprovision'] as $action) {
             $this->post(admin_url("storage_conversion/{$table->id}/$action"))->assertRedirect(admin_url('storage_conversion/' . $table->id));
         }
         $this->assertTrue(TableStorage::fresh($table)->isJson());
         $this->assertSame(0, \DB::table('custom_table_storage_runs')->count());
-        $this->assertSame(0, \DB::table('custom_table_storage_transitions')->count());
+        $this->assertSame(1, \DB::table('custom_table_storage_transitions')->count());
     }
 
     public function testAvailableActionsAreRecheckedByServices(): void
@@ -222,8 +263,9 @@ class StorageConversionHttpTest extends FeatureTestBase
             $this->markTestSkipped('storage migrations are present');
         }
         $this->asUser(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
-        $this->get(admin_url('storage_conversion'))->assertStatus(200)->assertSee(exmtrans('storage_conversion.not_installed'));
-        $this->get(admin_url('storage_conversion/' . $this->editTable()->id))->assertStatus(200)->assertSee(exmtrans('storage_conversion.not_installed'));
+        // nothing of the conversion without its migrations: off, also by the address
+        $this->get(admin_url('storage_conversion'))->assertStatus(404);
+        $this->get(admin_url('storage_conversion/' . $this->editTable()->id))->assertStatus(404);
         // a JSON table works as before without the migrations
         $m = $this->editTable()->getValueModel()->first();
         $m->setValue('text', 'no migration')->save();
