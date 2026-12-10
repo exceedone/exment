@@ -15,6 +15,7 @@ use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\HrApp;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Feature\Support\LegacyBoards\LegacyHrApp;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -119,6 +120,7 @@ class HrAppTest extends FeatureTestBase
         $ids = $this->people();
 
         $summary = HrApp::summary();
+        $this->assertEquals(LegacyHrApp::summary(), $summary, 'the same as when all the rows were read');
         $this->assertSame(3, $summary['people']['count'], 'not the retired');
         $this->assertSame(['active' => 2, 'leave' => 1], $summary['people']['states']);
         $this->assertSame(3, array_sum($summary['people']['by_department']));
@@ -177,6 +179,7 @@ class HrAppTest extends FeatureTestBase
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
 
         $summary = HrApp::summary();
+        $this->assertEquals(LegacyHrApp::summary(), $summary, 'the same as when all the rows were read');
         $this->assertSame(1, $summary['people']['count'], 'the shared row only');
         $this->assertSame([$ids['qualified']], array_column($summary['people']['due'], 'id'));
         $this->assertNull($summary['plans'], 'no role on the procedures');

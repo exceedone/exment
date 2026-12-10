@@ -823,7 +823,7 @@ class System extends ModelBase
             }
             // if don't has data, but has config value in Define, return value from config
             elseif (!is_null(array_get($setting, 'config'))) {
-                $value = Config::get(array_get($setting, 'config'));
+                $value = static::get_config_value($setting);
 
                 // if password, return
                 if ($type == 'password') {
@@ -853,6 +853,49 @@ class System extends ModelBase
             }
             return $value;
         });
+    }
+
+
+    /**
+     * The value of the config for a setting without a saved value. 'config' is a key, or keys
+     * read in order (the first that is set). With 'config_mailer', only while that mailer sends
+     * the mail (mail.driver of Laravel 6 or before, else mail.default).
+     *
+     * @param array<string, mixed> $setting
+     * @return mixed
+     */
+    protected static function get_config_value($setting)
+    {
+        $mailer = array_get($setting, 'config_mailer');
+        if (!is_null($mailer)) {
+            $current = Config::get('mail.driver');
+            if (is_nullorempty($current)) {
+                $current = Config::get('mail.default');
+            }
+            if ($current !== $mailer) {
+                return null;
+            }
+        }
+
+        foreach ((array) array_get($setting, 'config') as $key) {
+            $value = Config::get($key);
+            if (!is_null($value)) {
+                return $value;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The value saved for a setting, without the config or the default (a password stays encrypted).
+     *
+     * @param string $name
+     * @return mixed
+     */
+    public static function storedValue(string $name)
+    {
+        $system = static::recordsCacheBy(['system_name'], [$name])->first();
+        return isset($system) ? $system->system_value : null;
     }
 
 

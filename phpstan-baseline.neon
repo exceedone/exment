@@ -1363,7 +1363,7 @@ parameters:
 			path: vendor/exceedone/exment/src/Form/Field/HasManyJson.php
 
 		-
-			message: '#^Parameter \#2 \$index of method ExmentAdminCore\\Admin\\Form\\NestedForm\:\:fill\(\) expects int, int\|string given\.$#'
+			message: '#^Parameter \#2 \$index of method ExmentAdminCore\\Admin\\Form\\NestedForm\:\:fill\(\) expects int(\|null)?, int\|string given\.$#'
 			identifier: argument.type
 			count: 1
 			path: vendor/exceedone/exment/src/Form/Field/HasManyJson.php
@@ -1399,7 +1399,7 @@ parameters:
 			path: vendor/exceedone/exment/src/Form/Field/HasManyJsonTable.php
 
 		-
-			message: '#^Parameter \#2 \$index of method ExmentAdminCore\\Admin\\Form\\NestedForm\:\:fill\(\) expects int, int\|string given\.$#'
+			message: '#^Parameter \#2 \$index of method ExmentAdminCore\\Admin\\Form\\NestedForm\:\:fill\(\) expects int(\|null)?, int\|string given\.$#'
 			identifier: argument.type
 			count: 1
 			path: vendor/exceedone/exment/src/Form/Field/HasManyJsonTable.php
