@@ -200,7 +200,7 @@ class FormReadOnlyKeptValuesTest extends FeatureTestBase
     {
         System::clearRequestSession();
         $reloaded = $this->table(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS)->getValueModel()->query()->withoutGlobalScopes()->find($record->id);
-        $this->assertNotNull($reloaded);
+        $this->assertInstanceOf(CustomValue::class, $reloaded);
         return $reloaded;
     }
 
