@@ -1024,6 +1024,11 @@ return [
                 'explain' => '로그인 cookie를 JavaScript에서 읽을 수 없고, 다른 사이트의 요청으로 전송되지 않으며, https일 때는 https로만 전송되도록 합니다.',
                 'warning' => 'cookie 설정 중 수정하는 것이 좋은 항목이 있습니다.',
             ],
+            'saml_library' => [
+                'label' => 'SAML 로그인 라이브러리',
+                'explain' => 'SAML 로그인 설정에는 서버에 라이브러리 onelogin/php-saml이(가) 필요합니다.',
+                'warning' => 'SAML 로그인이 설정되어 있지만 라이브러리 onelogin/php-saml이(가) 설치되어 있지 않아 SAML 로그인이 작동하지 않습니다. 서버에서 composer require onelogin/php-saml을(를) 실행하십시오.',
+            ],
         ],
     ],
     'tuning' => [
@@ -2116,6 +2121,7 @@ IP 주소: :ip
         ],
         'message' => [
             'not_install_library' => '※:name을(를) 실행하기 위한 라이브러리가 설정되어 있지 않습니다. <a href=":url" target="_blank">여기<i class="fa fa-external-link"></i></a>의 절차에 따라 설치하십시오.',
+            'saml_library_missing' => 'SAML 로그인에는 라이브러리 onelogin/php-saml이(가) 필요하지만 설치되어 있지 않습니다. 서버의 Exment 폴더에서 다음을 실행하십시오: composer require :package',
             'login_provider_caution' => '※먼저 OAuth 로그인을 위한 추가 설정이 필요합니다. <a href=":url" target="_blank">여기<i class="fa fa-external-link"></i></a>의 절차에 따라 설치하십시오.',
             'login_test_description' => '설정한 로그인 정보로 로그인 테스트를 수행합니다.<br />로그인 설정을 활성화하기 전에 로그인 테스트를 수행할 것을 권장합니다. <br>※설정값을 변경한 경우 먼저 저장한 후 테스트를 수행하십시오.',
             'not_match_mapping' => 'Exment 필드 :key에 지정한 :mappingKey이(가) 프로바이더의 필드에 포함되어 있지 않습니다.',
