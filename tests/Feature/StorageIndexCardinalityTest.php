@@ -209,7 +209,9 @@ class StorageIndexCardinalityTest extends FeatureTestBase
             $table->getValueModel()->setValue(['amount' => $v])->save();
         }
         $run = function (int $dir) use ($table, $views): array {
+            // the sorts saved above: not the (empty) list kept in this request's records cache
             System::clearCache();
+            System::clearRequestSession();
             $q = CustomTable::getEloquent($table->id)->getValueQuery();
             /** @var \Exceedone\Exment\Model\CustomView $view */
             $view = \Exceedone\Exment\Model\CustomView::query()->findOrFail($views[$dir]);
