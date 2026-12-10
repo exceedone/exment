@@ -89,7 +89,8 @@ for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$T
         failed=$((failed + 1))
     elif grep -qE '^(FAILURES!|ERRORS!)' "$LOG/$name.out" || grep -qE '^(There w(as|ere) [0-9]+ (failure|error|risky))' "$LOG/$name.out"; then
         echo "FAIL   $name: $(grep -E '^Tests: ' "$LOG/$name.out" | tail -1)"
-        grep -E '^[0-9]+\) ' "$LOG/$name.out" | head -10
+        # the failures with their message and line (the log stays on the runner only)
+        sed -n '/^There w\(as\|ere\) [0-9]* \(failure\|error\|risky\)/,/^\(FAILURES!\|ERRORS!\)/p' "$LOG/$name.out" | head -80
         failed=$((failed + 1))
     else
         summary=$(grep -E '^(OK|Tests: )' "$LOG/$name.out" | tail -1)
