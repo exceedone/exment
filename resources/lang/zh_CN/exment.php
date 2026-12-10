@@ -7798,6 +7798,7 @@ IP 地址: :ip
         'message_done' => '操作已执行。',
         'message_unavailable' => '当前无法执行转换，未进行任何操作。',
         'message_refused' => '操作被拒绝。',
+        'message_table_busy' => '该表当前正在被使用，因此无法更改列。未保存任何内容。请稍候再试。',
         'state_json' => 'JSON',
         'state_provisioned' => '物理列已准备',
         'state_dualwrite' => '双写中',

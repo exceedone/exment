@@ -7825,6 +7825,7 @@ IPアドレス: :ip
         'message_done' => '操作を実行しました。',
         'message_unavailable' => '変換の実行は現在利用できないため、操作は実行されませんでした。',
         'message_refused' => '操作は拒否されました。',
+        'message_table_busy' => '今このテーブルを使っている人や処理があるため、列を変更できませんでした。変更は保存されていません。少し時間をおいて、もう一度お試しください。',
         'state_json' => 'JSON',
         'state_provisioned' => '物理列準備済み',
         'state_dualwrite' => '二重書き込み中',

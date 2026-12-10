@@ -888,13 +888,113 @@ class PhysicalSchemaManager
             $this->addStagingColumn($db_table_name, $name, $type);
         } catch (\Illuminate\Database\QueryException $ex) {
             $code = static::dbErrorCode($ex);
+            if (DdlLockTimeout::isLockWait($ex)) {
+                throw static::busyRefusal($ex, 'the database refused the column change (' . $code . ')', ['column' => $column->column_name]);
+            }
             throw new StorageConversionException('the database refused the column change (' . $code . ')'
-                . ($code === 'mysql:1118' ? ' - row size limit' : '')
-                . (DdlLockTimeout::isLockWait($ex) ? ' - the table is in use (a long query or an open transaction holds it); try again later' : ''), ['db_error' => $code, 'column' => $column->column_name]);
+                . ($code === 'mysql:1118' ? ' - row size limit' : ''), ['db_error' => $code, 'column' => $column->column_name]);
         } finally {
             $this->forgetColumnListing($db_table_name);
         }
         return $name;
+    }
+
+    /**
+     * A column change the database gave up because the table was held (DdlLockTimeout: a long query or an open
+     * transaction of other users). The reason a screen shows is the plain message of the user's language (the table
+     * is in use, nothing was saved, try again a little later); the code and the technical text stay in the details
+     * (the log). Thrown before the metadata row is written, so nothing of the change is saved.
+     *
+     * @param array<string, mixed> $details
+     */
+    public static function busyRefusal(\Illuminate\Database\QueryException $ex, string $technical, array $details = []): StorageConversionException
+    {
+        return new StorageConversionException(exmtrans('storage_conversion.message_table_busy'),
+            array_merge($details, ['db_error' => static::dbErrorCode($ex), 'technical' => $technical . ' - the table is in use (a long query or an open transaction holds it)']));
+    }
+
+    /**
+     * The generated index column of a column whose "search index" (index_enabled) is on - column_<suuid> and its
+     * index, the objects CustomColumn::alterColumn creates - added with the short lock wait (DdlLockTimeout) BEFORE
+     * the metadata row says the column is indexed. CustomColumn::alterColumn, run after the save, then finds the
+     * column and changes nothing. Without this, that ALTER and the CREATE INDEX wait for the server's lock wait
+     * (1 day to 1 year) while a long query holds the table, and every query of the table waits behind them.
+     * Idempotent: each statement is skipped when its object exists.
+     *
+     * @throws StorageConversionException a lock wait that ended (busyRefusal) or another refusal of the database
+     */
+    public function addIndexColumnDdl(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): void
+    {
+        $db_table_name = getDBTableName($table);
+        $name = PhysicalNaming::virtualColumn($column);
+        $index = "index_$name";
+        $connection = DB::connection();
+        $grammar = $connection->getSchemaGrammar();
+        if (!($grammar instanceof \Exceedone\Exment\Database\Schema\Grammars\GrammarInterface)) {
+            return; // not an Exment connection: CustomColumn::alterColumn does it as before
+        }
+        $prefixed = $connection->getTablePrefix() . $db_table_name;
+        $sqls = array_values($grammar->compileAlterIndexColumn($prefixed, $name, $index, (string)$column->column_name, $column));
+        try {
+            foreach ($sqls as $i => $sql) {
+                // the first statement adds the column, the next ones its index (MySQL / MariaDB)
+                /** @phpstan-ignore-next-line hasCustomIndex is Exment's schema builder (BuilderTrait) */
+                $done = $i === 0 ? $this->liveColumn($db_table_name, $name) !== null : \Schema::hasCustomIndex($prefixed, $name, $index);
+                if (!$done) {
+                    DdlLockTimeout::run(function () use ($connection, $sql) {
+                        $connection->statement($sql);
+                    });
+                }
+            }
+        } catch (\Illuminate\Database\QueryException $ex) {
+            $code = static::dbErrorCode($ex);
+            if (DdlLockTimeout::isLockWait($ex)) {
+                throw static::busyRefusal($ex, 'the database refused the index column (' . $code . ')', ['column' => $column->column_name]);
+            }
+            throw new StorageConversionException('the database refused the index column (' . $code . ')', ['db_error' => $code, 'column' => $column->column_name]);
+        } finally {
+            $this->forgetColumnListing($db_table_name);
+        }
+    }
+
+    /**
+     * The generated index column of a column that is deleted, dropped with the short lock wait (DdlLockTimeout)
+     * BEFORE the metadata row is deleted - the order CustomColumn's deleting event had already; it then finds
+     * nothing to drop. Idempotent.
+     *
+     * @throws StorageConversionException a lock wait that ended (busyRefusal) or another refusal of the database
+     */
+    public function dropIndexColumnDdl(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): void
+    {
+        $db_table_name = getDBTableName($table);
+        $name = PhysicalNaming::virtualColumn($column);
+        $index = "index_$name";
+        $schema = DB::connection()->getSchemaBuilder();
+        try {
+            /** @phpstan-ignore-next-line hasCustomIndex is Exment's schema builder (BuilderTrait) */
+            if (\Schema::hasCustomIndex(DB::connection()->getTablePrefix() . $db_table_name, $name, $index)) {
+                DdlLockTimeout::run(function () use ($schema, $db_table_name, $index) {
+                    $schema->table($db_table_name, function (Blueprint $blueprint) use ($index) {
+                        $blueprint->dropIndex($index);
+                    });
+                });
+            }
+            if ($this->liveColumn($db_table_name, $name) !== null) {
+                DdlLockTimeout::run(function () use ($schema, $db_table_name, $name) {
+                    $schema->table($db_table_name, function (Blueprint $blueprint) use ($name) {
+                        $blueprint->dropColumn($name);
+                    });
+                });
+            }
+        } catch (\Illuminate\Database\QueryException $ex) {
+            $code = static::dbErrorCode($ex);
+            if (DdlLockTimeout::isLockWait($ex)) {
+                throw static::busyRefusal($ex, 'the database refused to drop the index column (' . $code . ')', ['column' => $column->column_name]);
+            }
+            throw new StorageConversionException('the database refused to drop the index column (' . $code . ')', ['db_error' => $code, 'column' => $column->column_name]);
+        } finally {
+            $this->forgetColumnListing($db_table_name);
+        }
     }
 
     /**
@@ -937,8 +1037,10 @@ class PhysicalSchemaManager
         } catch (\Illuminate\Database\QueryException $ex) {
             if ($this->liveColumn($db_table_name, $name) !== null) {
                 $code = static::dbErrorCode($ex);
-                throw new StorageConversionException('the database refused to drop the column (' . $code . ')'
-                    . (DdlLockTimeout::isLockWait($ex) ? ' - the table is in use (a long query or an open transaction holds it); try again later' : ''), ['db_error' => $code]);
+                if (DdlLockTimeout::isLockWait($ex)) {
+                    throw static::busyRefusal($ex, 'the database refused to drop the column (' . $code . ')');
+                }
+                throw new StorageConversionException('the database refused to drop the column (' . $code . ')', ['db_error' => $code]);
             }
         } finally {
             $this->forgetColumnListing($db_table_name);

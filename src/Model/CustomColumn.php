@@ -623,6 +623,15 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         $exists = hasColumn($db_table_name, $db_column_name);
 
         $index_name = "index_$db_column_name";
+        // the column is being deleted: drop the index column when it is there, never add or rebuild one
+        // (a table that reads physical has dropped it already: PhysicalColumnLifecycle, with a short lock wait)
+        if ($forceDropIndex) {
+            if ($exists) {
+                \Schema::dropIndexColumn($db_table_name, $db_column_name, $index_name);
+                System::clearCache();
+            }
+            return;
+        }
         //  if index_enabled = false, and exists, then drop index
         // if column exists and (index_enabled = false or forceDropIndex)
         if ($exists && ($forceDropIndex || (!boolval($index_enabled)))) {
