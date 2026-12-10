@@ -440,6 +440,7 @@ return [
         'api_site_rate_limit' => 'API 호출 횟수 상한(사이트 전체・1 분당)',
         'api_write_rate_limit' => 'API 쓰기 횟수 상한(사용자별・1 분당)',
         'api_max_rate_limit_env' => '.env 의 EXMENT_API_MAX_RATE_LIMIT 값(%s)을 사용합니다. 바꾸려면 .env 를 수정하세요.',
+        'locale_from_browser_env' => '%s (.env의 EXMENT_LOCALE_FROM_BROWSER로 설정됨. 이 화면의 값은 사용되지 않습니다)',
         'api_max_rate_limit_invalid' => '1부터 %s까지의 수를 입력하세요.',
         'outside_api' => '서버 외부 통신 수행',
         'update_notice_days' => '새 버전을 알리기까지의 일수',
@@ -2158,6 +2159,7 @@ IP 주소: :ip
         'login_2factor_grace_days' => '등록 유예 기간(일)',
         'login_2factor_remember_days' => '기기를 기억하는 일수',
         'required_fixed' => '사용(서버 설정으로 필수)',
+        'env_off' => '이 서버에서는 2단계 인증을 사용할 수 없습니다. 사용하려면 .env에 EXMENT_LOGIN_USE_2FACTOR=true를 설정하십시오. 이 화면만으로는 켤 수 없습니다.',
         'grace_enroll' => '지금 등록',
         'grace_later' => '나중에',
         'remember_device' => '이 기기를 :days일 동안 기억',
@@ -4796,6 +4798,17 @@ IP 주소: :ip
         'title' => '메뉴 표시 이름',
         'visible_role_groups' => '표시할 역할 그룹',
         'visible_role_groups_help' => '이 메뉴(상위 계층)와 그 안의 메뉴를 선택한 역할 그룹의 구성원에게만 표시합니다. 비워 두면 기존과 같이 모든 사람에게 표시됩니다(안에 있는 메뉴의 권한은 그대로 적용됩니다). 시스템 관리자에게는 항상 표시됩니다.',
+        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        'admin_groups' => [
+            'data' => '관리: 데이터',
+            'users' => '관리: 사용자와 권한',
+            'automation' => '관리: 자동화',
+            'appearance' => '관리: 외관',
+            'plugins' => '관리: 플러그인',
+            'settings' => '관리: 설정',
+            'logs' => '관리: 로그와 감사',
+            'tools' => '관리: 도구',
+        ],
         'arrange' => [
             'button' => '표준 순서로 정리',
             'description' => 'Exment와 공식 플러그인의 메뉴를 새로 설치한 사이트와 같은 순서(기능 맵의 분류, 3가지 설정)로 정리합니다. 직접 만든 메뉴, 테이블 메뉴, 그 밖의 메뉴는 이동하지 않으며, 삭제되는 메뉴도 없습니다. "HOME", "마스터 관리", "관리자 설정"의 이름은 Exment가 붙인 이름 그대로인 경우에만 변경합니다. 정리하기 전의 메뉴는 보관되므로 "되돌리기"로 복원할 수 있습니다.',

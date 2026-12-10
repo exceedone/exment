@@ -437,6 +437,12 @@ class ScheduledJobsTest extends FeatureTestBase
     {
         $menuTable = config('admin.database.menu_table', 'admin_menu');
         DB::table($menuTable)->where('menu_type', 'system')->where('menu_name', 'scheduled_jobs')->delete();
+        // a site before 7.4.0: the security check under "Admin Setting" (a new site of 7.4.0 has it under "Admin: Logs & Audit")
+        $adminId = DB::table($menuTable)->where('menu_name', 'admin')->where('menu_type', 'parent_node')->value('id');
+        DB::table($menuTable)->where('menu_type', 'system')->where('menu_name', 'security_check')->update([
+            'parent_id' => $adminId,
+            'order' => intval(DB::table($menuTable)->where('parent_id', $adminId)->max('order')) + 1,
+        ]);
         $migration = require exment_package_path('database/migrations/2026_12_01_000001_add_scheduled_jobs_menu_under_admin.php');
         $migration->up();
         $admin = DB::table($menuTable)->where('menu_name', 'admin')->where('menu_type', 'parent_node')->first();

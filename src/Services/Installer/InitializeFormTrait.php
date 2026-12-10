@@ -383,6 +383,10 @@ trait InitializeFormTrait
                 array_forget($inputs, $key);
             }
         }
+        // the language of the browser: not saved while .env sets it (the page only shows it)
+        if (!is_null(\Exceedone\Exment\Services\UserLocale::browserLanguageFromEnv())) {
+            array_forget($inputs, 'locale_from_browser');
+        }
         // the mail server while .env decides it (EXMENT_MAIL_SETTING_ENV_FORCE): the page has no fields, keep what is saved
         if (boolval(config('exment.mail_setting_env_force', false))) {
             foreach (['system_mail_host', 'system_mail_port', 'system_mail_encryption', 'system_mail_username', 'system_mail_password', 'system_mail_from', 'system_mail_from_view_name'] as $key) {

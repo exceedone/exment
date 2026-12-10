@@ -440,6 +440,7 @@ return [
         'api_site_rate_limit' => 'API 访问次数上限（整个站点・每分钟）',
         'api_write_rate_limit' => 'API 写入次数上限（每人・每分钟）',
         'api_max_rate_limit_env' => '正在使用 .env 中 EXMENT_API_MAX_RATE_LIMIT 的值（%s）。如需更改，请编辑 .env。',
+        'locale_from_browser_env' => '%s（由 .env 的 EXMENT_LOCALE_FROM_BROWSER 设置，不使用此页面的值）',
         'api_max_rate_limit_invalid' => '请输入 1 到 %s 之间的数字。',
         'outside_api' => '允许服务器外部通信',
         'update_notice_days' => '通知新版本前的天数',
@@ -2158,6 +2159,7 @@ IP 地址: :ip
         'login_2factor_grace_days' => '注册宽限期（天）',
         'login_2factor_remember_days' => '记住设备的天数',
         'required_fixed' => '启用（服务器设置要求必须使用）',
+        'env_off' => '此服务器未启用两步验证。要使用，请在 .env 中设置 EXMENT_LOGIN_USE_2FACTOR=true，仅在此页面无法开启。',
         'grace_enroll' => '立即注册',
         'grace_later' => '稍后',
         'remember_device' => '在此设备上记住:days天',
@@ -4796,6 +4798,17 @@ IP 地址: :ip
         'title' => '菜单显示名称',
         'visible_role_groups' => '可见的角色组',
         'visible_role_groups_help' => '此菜单（上级）及其中的菜单仅对所选角色组的成员显示。留空时与以前一样对所有人显示（其中各菜单的权限照常适用）。系统管理员始终可见。',
+        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        'admin_groups' => [
+            'data' => '管理：数据',
+            'users' => '管理：用户与权限',
+            'automation' => '管理：自动化',
+            'appearance' => '管理：外观',
+            'plugins' => '管理：插件',
+            'settings' => '管理：设置',
+            'logs' => '管理：日志与审计',
+            'tools' => '管理：工具',
+        ],
         'arrange' => [
             'button' => '按标准顺序整理',
             'description' => '将 Exment 和官方插件的菜单整理成与新安装站点相同的顺序（功能地图的分类、3 个设置）。您自己创建的菜单、表菜单及其他菜单不会移动，也不会删除任何菜单。“HOME”“主数据管理”“管理员设置”的名称仅在仍为 Exment 设定的名称时才会更改。整理前的菜单会被保留，可以通过“撤销”恢复。',
