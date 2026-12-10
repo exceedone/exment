@@ -1995,6 +1995,7 @@ return [
         'password_reset_throttled' => 'Ein Link zum Zurücksetzen des Passworts wurde kürzlich gesendet. Bitte warten Sie, bevor Sie es erneut versuchen.',
         'back_login_page' => 'Zurück zur Anmeldeseite',
         'sso_provider_error' => 'Die Anmeldeinformationen konnten nicht vom Anbieter abgerufen werden. Wenn dies wiederholt fehlschlägt, wenden Sie sich bitte an Ihren Administrator.',
+        'saml_login_failed' => 'Die SAML-Anmeldung ist fehlgeschlagen. Bitte wenden Sie sich an Ihren Administrator.',
         'saml_logout_not_confirmed' => 'Die Abmeldung beim Identitätsanbieter konnte nicht bestätigt werden. Sie sind von dieser Website abgemeldet. Schließen Sie den Browser, um auch die Sitzung beim Anbieter zu beenden.',
         'sso_email_unverified' => 'Die E-Mail-Adresse ist bei dem Dienst, mit dem Sie sich angemeldet haben, nicht bestätigt. Bitte bestätigen Sie sie und melden Sie sich erneut an.',
         'noexists_user' => 'Der Benutzer existiert nicht in Exment. Bitte bitten Sie Ihren Administrator, den Benutzer zuerst hinzuzufügen.',
@@ -2128,6 +2129,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'message' => [
             'not_install_library' => '*Die Bibliothek zum Ausführen von :name ist nicht eingerichtet. Bitte installieren Sie sie gemäß <a href=":url" target="_blank">dieser Anleitung<i class="fa fa-external-link"></i></a>.',
             'saml_library_missing' => 'Für die SAML-Anmeldung wird die Bibliothek onelogin/php-saml benötigt, die nicht installiert ist. Führen Sie auf dem Server im Exment-Ordner aus: composer require :package',
+            'saml_library_outdated' => '*Die SAML-Bibliothek ist veraltet (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version). Um sie auf onelogin/php-saml 4 zu aktualisieren, führen Sie auf dem Server im Exment-Ordner aus: :command',
             'login_provider_caution' => '*Für die OAuth-Anmeldung sind zunächst zusätzliche Einstellungen erforderlich. Bitte installieren Sie diese gemäß <a href=":url" target="_blank">dieser Anleitung<i class="fa fa-external-link"></i></a>.',
             'login_test_description' => 'Testen Sie die Anmeldung mit den eingestellten Anmeldedaten.<br />Wir empfehlen, vor dem Aktivieren der Anmeldeeinstellungen einen Anmeldetest durchzuführen.<br>*Wenn Sie Einstellungswerte geändert haben, speichern Sie diese zuerst und führen Sie dann den Test durch.',
             'not_match_mapping' => 'Der im Exment-Feld :key angegebene :mappingKey war in den Feldern des Anbieters nicht enthalten.',

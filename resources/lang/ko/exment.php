@@ -1995,6 +1995,7 @@ return [
         'password_reset_throttled' => '비밀번호 재설정 메일을 이미 보냈습니다. 잠시 후 다시 시도하십시오.',
         'back_login_page' => '로그인 페이지로 돌아가기',
         'sso_provider_error' => '공급자로부터 로그인 정보를 가져오지 못했습니다. 여러 번 실패하는 경우 관리자에게 문의하십시오.',
+        'saml_login_failed' => 'SAML 로그인에 실패했습니다. 관리자에게 문의하십시오.',
         'saml_logout_not_confirmed' => 'ID 공급자 측의 로그아웃을 확인할 수 없었습니다. 이 사이트에서는 로그아웃되었습니다. 공급자 측의 세션도 종료하려면 브라우저를 닫으십시오.',
         'sso_email_unverified' => '로그인한 서비스에서 이메일 주소가 확인되지 않았습니다. 확인한 후 다시 로그인하십시오.',
         'noexists_user' => 'Exment에 사용자가 존재하지 않습니다. 먼저 사용자를 추가하도록 관리자에게 문의하십시오.',
@@ -2128,6 +2129,7 @@ IP 주소: :ip
         'message' => [
             'not_install_library' => '※:name을(를) 실행하기 위한 라이브러리가 설정되어 있지 않습니다. <a href=":url" target="_blank">여기<i class="fa fa-external-link"></i></a>의 절차에 따라 설치하십시오.',
             'saml_library_missing' => 'SAML 로그인에는 라이브러리 onelogin/php-saml이(가) 필요하지만 설치되어 있지 않습니다. 서버의 Exment 폴더에서 다음을 실행하십시오: composer require :package',
+            'saml_library_outdated' => '※SAML 라이브러리가 오래되었습니다(onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version). onelogin/php-saml 4로 업데이트하려면 서버의 Exment 폴더에서 다음을 실행하십시오: :command',
             'login_provider_caution' => '※먼저 OAuth 로그인을 위한 추가 설정이 필요합니다. <a href=":url" target="_blank">여기<i class="fa fa-external-link"></i></a>의 절차에 따라 설치하십시오.',
             'login_test_description' => '설정한 로그인 정보로 로그인 테스트를 수행합니다.<br />로그인 설정을 활성화하기 전에 로그인 테스트를 수행할 것을 권장합니다. <br>※설정값을 변경한 경우 먼저 저장한 후 테스트를 수행하십시오.',
             'not_match_mapping' => 'Exment 필드 :key에 지정한 :mappingKey이(가) 프로바이더의 필드에 포함되어 있지 않습니다.',
