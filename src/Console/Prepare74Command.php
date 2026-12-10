@@ -87,6 +87,9 @@ class Prepare74Command extends Command
             $rows[] = [$remove['section'], $remove['package'], strval($json[$remove['section']][$remove['package']] ?? ''), '(removed)'];
         }
         $this->table(['section', 'package', 'now', 'for 7.4'], $rows);
+        if (in_array(Prepare74::SAML_OLD, array_column($plan['removes'], 'package'), true)) {
+            $this->line('SAML: ' . Prepare74::SAML_OLD . ' is taken out and ' . Prepare74::SAML . ' ' . Prepare74::PACKAGES[Prepare74::SAML] . ' is used (Exment 7.4 uses php-saml 4). / SAML は ' . Prepare74::SAML_OLD . ' を外し、' . Prepare74::SAML . ' ' . Prepare74::PACKAGES[Prepare74::SAML] . ' を使います（Exment 7.4 は php-saml 4 を使います）。');
+        }
 
         if (count($plan['added']) > 0) {
             $this->warn('Packages this site added: check that each supports Laravel 13 (else composer stops on it) / このサイトが足したパッケージです。Laravel 13 に対応した版か確かめてください:');

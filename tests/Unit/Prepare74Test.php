@@ -175,6 +175,54 @@ class Prepare74Test extends UnitTestBase
         $this->assertCount(1, glob($path . '.before-7.4-*') ?: []);
     }
 
+    public function testSamlGetsPhpSaml4(): void
+    {
+        // exment-boilerplate 7.3 has aacotroneo/laravel-saml2 (php-saml 3); 7.4 has onelogin/php-saml ^4.3
+        $json73 = $this->boilerplate73();
+        $json73['require']['aacotroneo/laravel-saml2'] = '2.1';
+        $plan = Prepare74::plan($json73);
+        $this->assertContains(['section' => 'require', 'package' => 'aacotroneo/laravel-saml2'], $plan['removes']);
+        $this->assertContains(['section' => 'require', 'package' => 'onelogin/php-saml', 'from' => '', 'to' => '^4.3'], $plan['changes']);
+        $this->assertNotContains('aacotroneo/laravel-saml2', $plan['added']);
+
+        $json = Prepare74::apply($json73, $plan);
+        $this->assertArrayNotHasKey('aacotroneo/laravel-saml2', $json['require']);
+        $this->assertSame('^4.3', $json['require']['onelogin/php-saml']);
+        $this->assertSame(['changes' => [], 'removes' => []], array_intersect_key(Prepare74::plan($json), ['changes' => 1, 'removes' => 1]), 'run again: nothing more to change');
+
+        $lines = Prepare74::commands($plan);
+        $this->assertSame('composer remove --no-update dms/phpunit-arraysubset-asserts aacotroneo/laravel-saml2', $lines[0]);
+        $this->assertStringContainsString('"onelogin/php-saml:^4.3"', $lines[1]);
+
+        // an older php-saml written by the site: set to ^4.3
+        $json73 = $this->boilerplate73();
+        $json73['require']['onelogin/php-saml'] = '^3.4';
+        $this->assertContains(['section' => 'require', 'package' => 'onelogin/php-saml', 'from' => '^3.4', 'to' => '^4.3'], Prepare74::plan($json73)['changes']);
+
+        // no SAML: nothing about it
+        $plan = Prepare74::plan($this->boilerplate73());
+        $this->assertNotContains('onelogin/php-saml', array_column($plan['changes'], 'package'));
+    }
+
+    public function testTheCommandWritesSaml(): void
+    {
+        if (!Prepare74::phpOk()) {
+            $this->markTestSkipped('this PHP is older than 8.3');
+        }
+        $path = $this->dir . '/composer.json';
+        $json73 = $this->boilerplate73();
+        $json73['require']['aacotroneo/laravel-saml2'] = '2.1';
+        file_put_contents($path, Prepare74::encode($json73));
+
+        $this->pending('exment:prepare-74', ['--path' => $path, '--write' => true])
+            ->expectsOutputToContain('SAML: aacotroneo/laravel-saml2 is taken out and onelogin/php-saml ^4.3 is used')
+            ->assertExitCode(0)
+            ->run();
+        $json = json_decode(strval(file_get_contents($path)), true);
+        $this->assertArrayNotHasKey('aacotroneo/laravel-saml2', $json['require']);
+        $this->assertSame('^4.3', $json['require']['onelogin/php-saml']);
+    }
+
     /**
      * @param array<string, mixed> $parameters
      */
