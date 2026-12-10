@@ -126,7 +126,9 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
         $table = $this->fresh($name);
         $saved = $table->getValueModel()->setValue(['title' => 't', 'amount' => '7']);
         $saved->save();
-        $this->assertSame(7, intval($this->fresh($name)->getValueModel()->find($saved->id)->getValue('amount')));
+        /** @var \Exceedone\Exment\Model\CustomValue $found */
+        $found = $this->fresh($name)->getValueModel()->find($saved->id);
+        $this->assertSame(7, intval($found->getValue('amount')));
     }
 
     /** @return array<int, array<int, mixed>> 22 file columns: varchar(768) typed columns, 22 x 3074 bytes > 65535 */
