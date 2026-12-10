@@ -96,7 +96,7 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
      * Queue a step (or its next part): the page follows it (StorageJobProgress) - recorded before the dispatch,
      * because on the sync driver the job runs (and finishes) inside dispatch().
      */
-    public static function queue(int $tableId, string $operation, int $generation, ?bool $serverSwitch = null, int $delaySeconds = 0): void
+    public static function enqueue(int $tableId, string $operation, int $generation, ?bool $serverSwitch = null, int $delaySeconds = 0): void
     {
         StorageJobProgress::queued($tableId, $operation, $delaySeconds);
         $pending = static::dispatch($tableId, $operation, $generation, $serverSwitch);
@@ -142,7 +142,7 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
                 // at most one index per job; the next one in a new job
                 $result = app(StorageAutoIndexer::class)->runOnce($table);
                 if ($result['outcome'] === 'created' && $result['remaining'] > 0) {
-                    static::queue($this->tableId, $this->operation, $this->generation, $this->serverSwitch);
+                    static::enqueue($this->tableId, $this->operation, $this->generation, $this->serverSwitch);
                 }
                 return;
             }
@@ -153,7 +153,7 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
             }
             $status = $runner->run($table, self::BATCH_SIZE, self::BATCHES_PER_JOB);
             if (($status['status'] ?? null) === StorageRunRepository::STATUS_RUNNING) {
-                static::queue($this->tableId, $this->operation, $this->generation, $this->serverSwitch, ($status['idle'] ?? false) ? self::IDLE_DELAY_SECONDS : 0);
+                static::enqueue($this->tableId, $this->operation, $this->generation, $this->serverSwitch, ($status['idle'] ?? false) ? self::IDLE_DELAY_SECONDS : 0);
             }
         } catch (StorageConversionException $ex) {
             $this->recordError($ex);

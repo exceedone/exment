@@ -416,7 +416,7 @@ class StorageInterruptedConversionTest extends FeatureTestBase
     {
         config(['queue.default' => 'sync']);
         $table = $this->tableWithRows();
-        StorageConversionJob::queue((int)$table->id, StorageConversionJob::OP_PROVISION, TableStorage::fresh($table)->generation(), true);
+        StorageConversionJob::enqueue((int)$table->id, StorageConversionJob::OP_PROVISION, TableStorage::fresh($table)->generation(), true);
         $this->assertSame(StorageState::PROVISIONED, TableStorage::fresh($table)->state());
         $this->assertNull(StorageJobProgress::status((int)$table->id));
     }

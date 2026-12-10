@@ -7910,6 +7910,7 @@ IPアドレス: :ip
         'job_running' => '「:step」のジョブが動いています（:since から）。',
         'job_hint_waiting_worker' => ':minutes 分たっても、ワーカーがジョブを取りに来ません。変換のジョブは専用のキューに入ります。このキューを読むワーカーを動かしてください：php artisan queue:work --queue=:queues',
         'job_hint_stalled' => ':minutes 分以上、ジョブが進んでいません。ジョブの途中でワーカーを止めたり入れ直したりすると、キューの retry_after の秒数がたつまで、同じジョブは出し直されません。「ジョブをもう一度出す」を押すと、すぐに続きから動きます（2 回動いても、同じ列を 2 回足したり、同じ行を 2 回書いたりしません）。',
+        'job_hint_not_queued' => ':minutes 分たっても、ジョブがキューにありません（ジョブを出すときに失敗しました）。「ジョブをもう一度出す」を押してください。くり返すときは、ログ（storage/logs）を確かめてください。',
         'action_requeue' => 'ジョブをもう一度出す',
         'message_requeue_nothing' => 'もう一度出すジョブはありません（進んでいるか、まだ待っています）。',
         'worker_queue_note' => '変換のジョブは専用のキューに入ります。このキューを読むワーカーを動かしてください：php artisan queue:work --queue=:queues（キューの名前は EXMENT_STORAGE_QUEUE で変えられます）',
