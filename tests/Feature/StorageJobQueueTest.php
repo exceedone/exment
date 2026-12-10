@@ -68,7 +68,7 @@ class StorageJobQueueTest extends FeatureTestBase
         Queue::fake();
         $id = (int)$this->table()->id;
         $this->forget($id);
-        StorageConversionJob::queue($id, StorageConversionJob::OP_PROVISION, 0, true);
+        StorageConversionJob::queue($id, StorageConversionJob::OP_PROVISION, 987654, true);
         Queue::assertPushedOn('exment-storage', StorageConversionJob::class);
 
         $now = time();
@@ -88,7 +88,7 @@ class StorageJobQueueTest extends FeatureTestBase
 
         // a next part queued from inside the job (with a delay) is what the page follows; the end of the job leaves it
         StorageJobProgress::started($id, 'backfill');
-        StorageConversionJob::queue($id, StorageConversionJob::OP_BACKFILL, 0, true, 60);
+        StorageConversionJob::queue($id, StorageConversionJob::OP_BACKFILL, 987654, true, 60);
         StorageJobProgress::finished($id, 'backfill');
         $this->assertSame('queued', StorageJobProgress::status($id)['phase'] ?? null);
         $this->assertNull(StorageJobProgress::status($id)['hint'] ?? 'x', 'a delayed part is not late before its time');
@@ -109,6 +109,9 @@ class StorageJobQueueTest extends FeatureTestBase
         Queue::assertNothingPushed();
         $this->assertStringContainsString(exmtrans('storage_conversion.message_requeue_nothing'), strval(session('toastr')->get('message')[0] ?? ''));
 
+        // a uniqueness lock left by another test with the same step and generation (a cache kept between tests) is not this test's
+        (new \Illuminate\Bus\UniqueLock(app(\Illuminate\Contracts\Cache\Repository::class)))
+            ->release(new StorageConversionJob($id, StorageConversionJob::OP_PROVISION, \Exceedone\Exment\Services\Storage\TableStorage::fresh($table)->generation(), true));
         // the job started 10 minutes ago and nothing moved since (the worker was restarted)
         Cache::put('exment_storage_job_progress_' . $id, ['step' => 'provision', 'queued_at' => time() - 700, 'started_at' => time() - 600, 'finished_at' => null], 3600);
         $this->post(admin_url("storage_conversion/{$id}/requeue"))->assertRedirect(admin_url('storage_conversion/' . $id));
