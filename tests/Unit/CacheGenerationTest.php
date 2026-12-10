@@ -96,6 +96,28 @@ class CacheGenerationTest extends UnitTestBase
         $this->assertSame(2, $calls);
     }
 
+    public function testAValueReadBeforeAClearIsNotKeptAsNew(): void
+    {
+        $calls = 0;
+        $load = function () use (&$calls) {
+            $calls++;
+            if ($calls === 1) {
+                // read from the database; then, before it is kept, the cache is cleared on another
+                // server, and this process reads the generation again (a second later)
+                $this->anotherServerClears();
+                $read = new \ReflectionProperty(System::class, 'cacheGenerationReadAt');
+                $read->setValue(null, 0.0);
+            }
+            return 'value ' . $calls;
+        };
+        $this->assertSame('value 1', System::cache('cache_generation_test', $load));
+
+        // the next request: the value read before the clear is not read as the new one
+        $this->nextRequestLater();
+        $this->assertSame('value 2', System::cache('cache_generation_test', $load));
+        $this->assertSame(2, $calls);
+    }
+
     public function testClearingRenewsTheGenerationForTheOtherServers(): void
     {
         $before = System::cacheGeneration();

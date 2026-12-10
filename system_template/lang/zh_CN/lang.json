@@ -483,7 +483,7 @@
         {
             "menu_type": "parent_node",
             "menu_name": "admin_data",
-            "title": "设置：数据与页面"
+            "title": "管理：数据"
         },
         {
             "menu_type": "system",
@@ -497,13 +497,13 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "menu",
-            "title": "菜单"
+            "menu_name": "template",
+            "title": "模板"
         },
         {
             "menu_type": "system",
-            "menu_name": "workflow",
-            "title": "工作流"
+            "menu_name": "cell_style_preset",
+            "title": "显示预设"
         },
         {
             "menu_type": "table",
@@ -512,23 +512,23 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "cell_style_preset",
-            "title": "显示预设"
+            "menu_name": "document_layout",
+            "title": "单据版式"
         },
         {
             "menu_type": "system",
-            "menu_name": "template",
-            "title": "模板"
+            "menu_name": "document_issuer",
+            "title": "开具方设置"
         },
         {
             "menu_type": "system",
-            "menu_name": "trash",
-            "title": "回收站"
+            "menu_name": "meili_setting",
+            "title": "全文搜索设置"
         },
         {
             "menu_type": "parent_node",
             "menu_name": "admin_user",
-            "title": "设置：用户与权限"
+            "title": "管理：用户与权限"
         },
         {
             "menu_type": "system",
@@ -547,76 +547,6 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "api_setting",
-            "title": "API 设置"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "operation_log",
-            "title": "操作日志"
-        },
-        {
-            "menu_type": "parent_node",
-            "menu_name": "admin",
-            "title": "设置：系统"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "system",
-            "title": "系统设置"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "safety_check_setting",
-            "title": "安全确认设置"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "meili_setting",
-            "title": "全文搜索设置"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "feature",
-            "title": "功能管理"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "plugin",
-            "title": "插件"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "backup",
-            "title": "备份"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "version_thinning",
-            "title": "版本精简"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "tuning",
-            "title": "性能调优"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "security_check",
-            "title": "安全检查"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "scheduled_jobs",
-            "title": "计划任务"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "sync",
-            "title": "数据同步"
-        },
-        {
-            "menu_type": "system",
             "menu_name": "guests",
             "title": "访客"
         },
@@ -632,8 +562,148 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "api_setting",
+            "title": "API 设置"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "country_filter",
+            "title": "按国家限制访问"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_automation",
+            "title": "管理：自动化"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "workflow",
+            "title": "工作流"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "automations",
+            "title": "业务自动化"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "scheduled_jobs",
+            "title": "计划任务"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "sync",
+            "title": "数据同步"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_appearance",
+            "title": "管理：外观"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "外观"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "menu",
+            "title": "菜单"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_plugins",
+            "title": "管理：插件"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "plugin",
+            "title": "插件"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin",
+            "title": "管理：设置"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "system",
+            "title": "系统设置"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "feature",
+            "title": "功能管理"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "safety_check_setting",
+            "title": "安全确认设置"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "tuning",
+            "title": "性能调优"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "maintenance",
+            "title": "维护模式"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "storage_conversion",
+            "title": "表存储方式转换"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_logs",
+            "title": "管理：日志与审计"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "日志管理"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "operation_log",
+            "title": "操作日志"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "log_alerts",
+            "title": "日志警告"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "log_integrity",
+            "title": "日志篡改检测"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "洞察"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "security_check",
+            "title": "安全检查"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_tools",
+            "title": "管理：工具"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "backup",
+            "title": "备份"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "版本精简"
         },
         {
             "menu_type": "system",
@@ -647,28 +717,8 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "automations",
-            "title": "业务自动化"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "insights",
-            "title": "洞察"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "maintenance",
-            "title": "维护模式"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "storage_conversion",
-            "title": "表存储方式转换"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "appearance",
-            "title": "外观"
+            "menu_name": "trash",
+            "title": "回收站"
         }
     ]
 }

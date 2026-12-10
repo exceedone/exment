@@ -36,6 +36,34 @@ class MailChannel
 
 
     /**
+     * A connection to the SMTP server idle for this many seconds is checked (NOOP) before the next
+     * mail, and opened again when the server closed it.
+     */
+    public const SMTP_PING_SECONDS = 10;
+
+    /**
+     * A queue worker keeps its connection to the SMTP server between the jobs. A server that
+     * closes an idle connection (often after 30 seconds) made the next mail fail once ("421 ...
+     * timeout") and go out only at the next try. The transport of Symfony checks the connection
+     * with a NOOP when the last mail is older than its "ping threshold" (100 seconds by default)
+     * and connects again when the check fails: the threshold is made shorter, so an idle
+     * connection is checked before it is used. A connection in use (mails one after the other)
+     * is not checked: nothing more for a batch of mails.
+     */
+    public static function checkIdleConnection(): void
+    {
+        try {
+            $mailer = \Mail::mailer();
+            $transport = method_exists($mailer, 'getSymfonyTransport') ? $mailer->getSymfonyTransport() : null;
+            if ($transport instanceof \Symfony\Component\Mailer\Transport\Smtp\SmtpTransport) {
+                $transport->setPingThreshold(static::SMTP_PING_SECONDS);
+            }
+        } catch (\Throwable $ex) {
+            // the mail is sent as before
+        }
+    }
+
+    /**
      * @param MailMessage $mailMessage
      * @return void
      */
@@ -43,6 +71,7 @@ class MailChannel
     {
         // if use archive attachments, after sending, removing file
         $tmpZipPath = null;
+        static::checkIdleConnection();
 
         try {
             \Mail::send([], [], function (Message $message) use ($mailMessage, &$tmpZipPath) {

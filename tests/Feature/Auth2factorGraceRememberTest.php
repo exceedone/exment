@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\OperationLog;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Auth2factor\Auth2factorService;
 use Exceedone\Exment\Services\Auth2factor\Auth2factorSettings;
 use Exceedone\Exment\Services\Auth2factor\Providers\Email;
 use Exceedone\Exment\Services\Auth2factor\RememberedDevices;
@@ -67,6 +68,7 @@ class Auth2factorGraceRememberTest extends FeatureTestBase
         $this->user->setSettingValue(implode('.', [UserSetting::USER_SETTING, 'login_2factor_provider']), null);
         $this->be($user);
         app(RateLimiter::class)->clear('2factor|' . $user->id);
+        app(RateLimiter::class)->clear(Email::sendKey($user->id));
     }
 
     protected function tearDown(): void
@@ -246,7 +248,10 @@ class Auth2factorGraceRememberTest extends FeatureTestBase
             Carbon::setTestNow();
         }
 
-        // the screen cannot turn it off
+        // the screen cannot turn it off (the start kept in 2027 above is put back to now: a
+        // verification before the start is asked again)
+        System::login_2factor_started_at(Carbon::now()->subMinute());
+        System::clearCache();
         $this->asAdmin();
         $this->get(admin_url('login_setting'))->assertOk()->assertSee(exmtrans('2factor.required_fixed'), false);
     }
@@ -291,6 +296,12 @@ class Auth2factorGraceRememberTest extends FeatureTestBase
         // on HTTPS: Secure
         [, , $secure] = $this->rememberFor($this->user, 'https://localhost/admin');
         $this->assertTrue($secure->isSecure());
+
+        // SESSION_SECURE_COOKIE (a proxy that does not tell the request was HTTPS): Secure too
+        config(['session.secure' => true]);
+        [, , $configured] = $this->rememberFor($this->user);
+        $this->assertTrue($configured->isSecure());
+        config(['session.secure' => null]);
 
         // the table keeps the hash, not the verifier
         $verifier = explode('.', $value)[1];
@@ -393,7 +404,7 @@ class Auth2factorGraceRememberTest extends FeatureTestBase
     {
         $this->rememberOn(30);
         [$name, $value] = $this->rememberFor($this->user);
-        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        Auth2factorService::markSession();
 
         $this->get(admin_url('auth/setting'))->assertOk()->assertSee(exmtrans('2factor.devices_clear'), false);
         $this->post(admin_url('auth/setting/2factor-devices/clear'))->assertRedirect(admin_url('auth/setting'));
@@ -416,7 +427,7 @@ class Auth2factorGraceRememberTest extends FeatureTestBase
     {
         $this->rememberOn(30);
         [$name, $value] = $this->rememberFor($this->user2);
-        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        Auth2factorService::markSession();
 
         // user1 has no permission of the login users: refused, nothing cleared
         // (as ajax: the page of the error of the permission ends the process)
@@ -534,7 +545,7 @@ class Auth2factorGraceRememberTest extends FeatureTestBase
     {
         $admin = LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $this->be($admin);
-        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        Auth2factorService::markSession();
         System::clearRequestSession();
     }
 }

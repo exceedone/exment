@@ -80,7 +80,10 @@ class DefaultForm extends FormBase
             // the values before a save made in the same process)
             $opened = $this->custom_table->getValueModel()->query()->find($this->id);
             $opened = $opened instanceof \Exceedone\Exment\Model\CustomValue ? $opened : $this->custom_value;
-            $form->hidden(\Exceedone\Exment\Services\EditConflict::FIELD)->default(\Exceedone\Exment\Services\EditConflict::versionOf($opened));
+            // only the child tables this form shows: a row added to another child table does not stop the save
+            $childTableIds = \Exceedone\Exment\Services\EditConflict::formChildTableIds($this->custom_form);
+            $form->hidden(\Exceedone\Exment\Services\EditConflict::FIELD)->default(\Exceedone\Exment\Services\EditConflict::versionOf($opened, true, $childTableIds));
+            $form->hidden(\Exceedone\Exment\Services\EditConflict::CHILDREN_FIELD)->default(\Exceedone\Exment\Services\EditConflict::childrenFieldValue($childTableIds));
             // a save that was stopped: who changed what, and "overwrite anyway"
             $told = \Exceedone\Exment\Services\EditConflict::toldFor($this->custom_table->table_name, $this->id);
             if (isset($told)) {
@@ -979,6 +982,7 @@ EOT;
         $form->prepareCallback(function ($input) use ($form) {
             array_forget($input, 'updated_at');
             array_forget($input, \Exceedone\Exment\Services\EditConflict::FIELD);
+            array_forget($input, \Exceedone\Exment\Services\EditConflict::CHILDREN_FIELD);
             array_forget($input, \Exceedone\Exment\Services\EditConflict::OVERWRITE);
             // a column this form shows as read-only keeps the value it has (or its default on a
             // new record): what was sent for it is not used

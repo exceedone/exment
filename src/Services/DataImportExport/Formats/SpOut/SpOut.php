@@ -45,6 +45,11 @@ abstract class SpOut extends FormatBase
                     if ($o instanceof \Carbon\Carbon) {
                         $o = $o->__toString();
                     }
+                    // a text starting with "=" stays a text (openspout would write it as a formula).
+                    // The same as the PhpSpreadsheet export.
+                    if (is_string($o) && str_starts_with($o, '=')) {
+                        return new Cell\StringCell($o, null);
+                    }
                     return Cell::fromValue($o);
                 }, $output);
             }, $outputs);
@@ -157,8 +162,13 @@ abstract class SpOut extends FormatBase
 
         // If SpOut, already Calculated.
         // $value = $cell->getCalculatedValue();
-        // a formula: its value as computed by the program that saved the file (as spout 3 gave it)
-        $value = $cell instanceof Cell\FormulaCell ? $cell->getComputedValue() : $cell->getValue();
+        $value = static::getRawCellValue($cell);
+
+        // a duration ([h]:mm etc.): openspout gives a DateInterval.
+        // spout 3 (7.3) gave the date from the Excel base date, so do the same.
+        if ($value instanceof \DateInterval) {
+            $value = static::dateIntervalToDateTime($value);
+        }
 
         // is datetime, convert to date string
         if ($value instanceof \DateTimeInterface) {
@@ -178,5 +188,35 @@ abstract class SpOut extends FormatBase
             $value = null;
         }
         return $value;
+    }
+
+    /**
+     * Get the value of the cell as it is in the file.
+     *
+     * openspout makes a FormulaCell from every text starting with "=" (a CSV cell, a text cell in xlsx).
+     * Such a cell has no computed value, so its text is the value ("=abc" stays "=abc", as in 7.3).
+     * A formula saved in xlsx has the value computed by the program that saved the file.
+     *
+     * @param Cell|\PhpOffice\PhpSpreadsheet\Cell\Cell $cell
+     * @return mixed
+     */
+    public static function getRawCellValue($cell)
+    {
+        if ($cell instanceof Cell\FormulaCell) {
+            return $cell->getComputedValue() ?? $cell->getValue();
+        }
+        return $cell->getValue();
+    }
+
+    /**
+     * Convert a duration to the date and time from the Excel base date (1899-12-30), as spout 3 did.
+     *
+     * @param \DateInterval $interval
+     * @return \DateTimeImmutable
+     */
+    public static function dateIntervalToDateTime(\DateInterval $interval): \DateTimeImmutable
+    {
+        // hours can be over 24, and a negative duration has invert = 1. add() handles both.
+        return (new \DateTimeImmutable('1899-12-30 00:00:00'))->add($interval);
     }
 }

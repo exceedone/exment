@@ -609,7 +609,8 @@ class FeatureController extends AdminControllerBase
      * Make the system menu of a feature when the site has none (it was
      * removed to hide the feature): in its group of a new site's menu when the
      * site has it (the file server in "Groupware", Studio in "Settings: Data &
-     * Screens"), else after the home for the file server and at the end of
+     * Screens", on a site with the menu of 7.4.0 the group of the admin screens
+     * it has there), else after the home for the file server and at the end of
      * "Admin Setting" for the others.
      */
     protected function ensureSystemMenu(string $menuName): void
@@ -626,7 +627,7 @@ class FeatureController extends AdminControllerBase
         $order = 1;
         $home = DB::table($table)->where('menu_type', 'system')->where('menu_name', 'home')->first();
         // the group of a new site's menu (system_template) when the site has it, else "Admin Setting"
-        $group = array_get(['file_server' => 'groupware', 'studio' => 'admin_data'], $menuName);
+        $group = \Exceedone\Exment\Services\MenuArranger::groupOf($menuName) ?? array_get(['file_server' => 'groupware', 'studio' => 'admin_data'], $menuName);
         $parent = isset($group) ? DB::table($table)->where('menu_name', $group)->where('menu_type', 'parent_node')->first() : null;
         if (!isset($parent) && $menuName !== 'file_server') {
             $parent = DB::table($table)->where('menu_name', 'admin')->where('menu_type', 'parent_node')->first();

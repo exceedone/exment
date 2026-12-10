@@ -65,6 +65,9 @@ class LoginSettingController extends AdminControllerBase
         if (Auth2factorSettings::configurable()) {
             $form = $this->get2factorSettingForm();
             $content->row(new Box(exmtrans("2factor.2factor"), $form->render()));
+        } else {
+            // off on the server (.env EXMENT_LOGIN_USE_2FACTOR): say so, the page alone cannot turn it on
+            $content->row(new Box(exmtrans("2factor.2factor"), '<p class="exment-2factor-env-off">' . esc_html(exmtrans('2factor.env_off')) . '</p>'));
         }
 
         return $content;
@@ -96,6 +99,13 @@ class LoginSettingController extends AdminControllerBase
         });
 
         $grid->disableExport();
+        // no setting yet: say so, not "0 of 0, - to -"
+        if (!LoginSetting::query()->exists()) {
+            $grid->disablePagination();
+            $grid->header(function () {
+                return '<p class="text-muted mb-0 exm-login-setting-empty">' . esc_html(exmtrans('login.no_setting')) . '</p>';
+            });
+        }
         $grid->actions(function (Grid\Displayers\Actions $actions) {
             $actions->disableView();
             // demo mode: these settings are refused
@@ -390,7 +400,15 @@ class LoginSettingController extends AdminControllerBase
      */
     protected function globalSettingForm(Request $request): WidgetForm
     {
-        $form = new WidgetForm(System::get_system_values(['login']));
+        $values = System::get_system_values(['login']);
+        // the limit of the failed sign-ins not set (0 as an int): empty, so the placeholder says
+        // the value of the server that is used (a 0 in the box read as "no limit")
+        foreach (['login_max_attempts', 'login_decay_minutes'] as $key) {
+            if (intval($values[$key] ?? 0) <= 0) {
+                $values[$key] = null;
+            }
+        }
+        $form = new WidgetForm($values);
         $form->disableReset();
         $form->action(route('exment.postglobal'));
 
@@ -422,13 +440,17 @@ class LoginSettingController extends AdminControllerBase
                 ->min(0)
                 ->max(\Exceedone\Exment\Services\Login\LoginThrottle::MAX_ATTEMPTS)
                 ->rules('nullable|integer|min:0|max:' . \Exceedone\Exment\Services\Login\LoginThrottle::MAX_ATTEMPTS)
-                ->attribute(['placeholder' => strval(intval(config('exment.max_attempts', 5)))])
+                ->attribute(['placeholder' => strval(exmtrans('login.server_value', ['value' => intval(config('exment.max_attempts', 5))]))])
+                ->defaultEmpty()
+                ->setFieldWidth(200)
                 ->help(exmtrans('login.help.login_max_attempts', ['min' => \Exceedone\Exment\Services\Login\LoginThrottle::MIN_ATTEMPTS, 'max' => \Exceedone\Exment\Services\Login\LoginThrottle::MAX_ATTEMPTS, 'now' => \Exceedone\Exment\Services\Login\LoginThrottle::maxAttempts()]));
             $form->number('login_decay_minutes', exmtrans('login.login_decay_minutes'))
                 ->min(0)
                 ->max(\Exceedone\Exment\Services\Login\LoginThrottle::MAX_MINUTES)
                 ->rules('nullable|integer|min:0|max:' . \Exceedone\Exment\Services\Login\LoginThrottle::MAX_MINUTES)
-                ->attribute(['placeholder' => strval(intval(config('exment.decay_minutes', 60)))])
+                ->attribute(['placeholder' => strval(exmtrans('login.server_value', ['value' => intval(config('exment.decay_minutes', 60))]))])
+                ->defaultEmpty()
+                ->setFieldWidth(200)
                 ->help(exmtrans('login.help.login_decay_minutes', ['min' => \Exceedone\Exment\Services\Login\LoginThrottle::MIN_MINUTES, 'max' => \Exceedone\Exment\Services\Login\LoginThrottle::MAX_MINUTES, 'now' => \Exceedone\Exment\Services\Login\LoginThrottle::decayMinutes()]));
         }
 
@@ -780,7 +802,8 @@ class LoginSettingController extends AdminControllerBase
     public function post2factor(Request $request)
     {
         $required = Auth2factorSettings::required();
-        $wasOn = Auth2factorSettings::enabled();
+        // as it is in the database now (not a value kept in the cache): the start is kept when it is turned on
+        $wasOn = Auth2factorSettings::enabled(Auth2factorSettings::current());
         $oldProvider = strval(System::login_2factor_provider());
         $oldRememberDays = Auth2factorSettings::rememberDays();
 
@@ -820,9 +843,12 @@ class LoginSettingController extends AdminControllerBase
             System::clearCache();
 
             // the start of the grace period: when it is turned on; none when it is off
-            $isOn = Auth2factorSettings::enabled();
+            $isOn = Auth2factorSettings::enabled(Auth2factorSettings::current());
             if (!$wasOn && $isOn) {
                 System::login_2factor_started_at(Carbon::now());
+                // the administrator passed the code of the system just now: not asked again;
+                // the other sessions are asked (their time is before the start)
+                Auth2factorService::markSession();
             } elseif ($wasOn && !$isOn) {
                 System::login_2factor_started_at(null);
             }
@@ -896,7 +922,7 @@ class LoginSettingController extends AdminControllerBase
         }
 
         // set session for 2factor
-        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        Auth2factorService::markSession();
 
         return getAjaxResponse([
             'result'  => true,

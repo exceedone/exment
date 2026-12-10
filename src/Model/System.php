@@ -466,8 +466,15 @@ class System extends ModelBase
                 return $val;
             }
 
+            // the key in the store under the generation read now, before the value is worked out:
+            // the value is kept under that key. Kept under the key of a generation read after it
+            // (the cache cleared meanwhile on this server or another), a value read from the
+            // database before the clear would be read as new until the next clear.
+            $useCache = boolval(config('exment.use_cache', false));
+            $storeKey = $useCache ? static::storeKey($key) : null;
+
             // one read of the store: has() reads the value too, and a null is not kept (ISS00413)
-            if (boolval(config('exment.use_cache', false)) && !is_null($val = static::readStore($key))) {
+            if ($useCache && !is_null($val = static::readStore($key, $storeKey))) {
                 static::setRequestSession($key, $val);
                 return $val;
             }
@@ -483,8 +490,8 @@ class System extends ModelBase
             }
 
             // set cache
-            if (boolval(config('exment.use_cache', false))) {
-                static::writeStore($key, $val);
+            if ($useCache) {
+                static::writeStore($key, $val, $storeKey);
             }
             return $val;
         }
@@ -506,11 +513,12 @@ class System extends ModelBase
      * as an object before) is not used.
      *
      * @param string $key
+     * @param string|null $storeKey the key in the store, when it is known already (see cache())
      * @return mixed
      */
-    protected static function readStore($key)
+    protected static function readStore($key, ?string $storeKey = null)
     {
-        $val = static::store()->get(static::storeKey($key));
+        $val = static::store()->get($storeKey ?? static::storeKey($key));
         if (is_null($val)) {
             return null;
         }
@@ -524,8 +532,9 @@ class System extends ModelBase
      *
      * @param string $key
      * @param mixed $value
+     * @param string|null $storeKey the key in the store, when it is known already (see cache())
      */
-    protected static function writeStore($key, $value): void
+    protected static function writeStore($key, $value, ?string $storeKey = null): void
     {
         // data read inside an open transaction may be rolled back, and is not what other requests see:
         // it stays in this request only
@@ -536,7 +545,7 @@ class System extends ModelBase
         if ($plain === static::NOT_CACHEABLE) {
             return;
         }
-        static::store()->put(static::storeKey($key), $plain, Define::CACHE_CLEAR_MINUTE);
+        static::store()->put($storeKey ?? static::storeKey($key), $plain, Define::CACHE_CLEAR_MINUTE);
     }
 
     /**
@@ -967,7 +976,7 @@ class System extends ModelBase
             }
             // if don't has data, but has config value in Define, return value from config
             elseif (!is_null(array_get($setting, 'config'))) {
-                $value = Config::get(array_get($setting, 'config'));
+                $value = static::get_config_value($setting);
 
                 // if password, return
                 if ($type == 'password') {
@@ -997,6 +1006,49 @@ class System extends ModelBase
             }
             return $value;
         });
+    }
+
+
+    /**
+     * The value of the config for a setting without a saved value. 'config' is a key, or keys
+     * read in order (the first that is set). With 'config_mailer', only while that mailer sends
+     * the mail (mail.driver of Laravel 6 or before, else mail.default).
+     *
+     * @param array<string, mixed> $setting
+     * @return mixed
+     */
+    protected static function get_config_value($setting)
+    {
+        $mailer = array_get($setting, 'config_mailer');
+        if (!is_null($mailer)) {
+            $current = Config::get('mail.driver');
+            if (is_nullorempty($current)) {
+                $current = Config::get('mail.default');
+            }
+            if ($current !== $mailer) {
+                return null;
+            }
+        }
+
+        foreach ((array) array_get($setting, 'config') as $key) {
+            $value = Config::get($key);
+            if (!is_null($value)) {
+                return $value;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The value saved for a setting, without the config or the default (a password stays encrypted).
+     *
+     * @param string $name
+     * @return mixed
+     */
+    public static function storedValue(string $name)
+    {
+        $system = static::recordsCacheBy(['system_name'], [$name])->first();
+        return isset($system) ? $system->system_value : null;
     }
 
 

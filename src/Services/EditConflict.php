@@ -2,10 +2,14 @@
 
 namespace Exceedone\Exment\Services;
 
+use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Enums\FormBlockType;
 use Exceedone\Exment\Enums\RelationType;
+use Exceedone\Exment\Services\Encryption\EncryptedColumns;
+use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,11 +19,16 @@ use Illuminate\Support\Facades\DB;
  * - the edit page sends the version it opened (FIELD); the save stops when the record (or one of
  *   its child rows of the form, 1:n) changed since, unless the person chose "overwrite anyway"
  *   (OVERWRITE). The stop is a validation error: what was typed stays on the page
+ * - only the child tables the form shows (its 1:n blocks, CHILDREN_FIELD) are compared: a row
+ *   added to another child table does not stop the save
  * - the API checks only when the caller sends If-Match (the ETag of the record); 412 when it
  *   changed. A call without it saves as before
  * - the kanban and an inline edit of the list send the updated_at of the row (as before)
  * - the system setting "data_optimistic_lock" (on at first) turns it off
  * - a plugin or a script that saves from its code is not checked
+ * - the encrypted columns (ISS00148): the page shows "****" for their values, before and now (the
+ *   values are not revealed here); the version is a keyed hash (HMAC with APP_KEY), so the
+ *   hidden field does not let anyone check a guess of a value
  */
 class EditConflict
 {
@@ -28,6 +37,9 @@ class EditConflict
 
     /** The checkbox "overwrite anyway". */
     public const OVERWRITE = '_exment_overwrite';
+
+    /** The hidden field of the edit page: the child tables (1:n) of the form, in its version. */
+    public const CHILDREN_FIELD = '_exment_version_children';
 
     public static function enabled(): bool
     {
@@ -38,14 +50,19 @@ class EditConflict
     /**
      * The version of a record: its updated time and its values, and those of its child rows (1:n)
      * when $withChildren. Another save changes it, even in the same second.
+     *
+     * @param array<int>|null $childTableIds the child tables to compare (those of the form); null: all
      */
-    public static function versionOf(CustomValue $value, bool $withChildren = true): string
+    public static function versionOf(CustomValue $value, bool $withChildren = true, ?array $childTableIds = null): string
     {
         $parts = [strval($value->updated_at), strval(json_encode($value->getAttribute('value'), JSON_UNESCAPED_UNICODE))];
         if ($withChildren) {
             foreach (static::childRelations($value) as $relation) {
                 $child = $relation->child_custom_table_cache;
                 if (!isset($child)) {
+                    continue;
+                }
+                if (isset($childTableIds) && !in_array(intval($child->id), $childTableIds, true)) {
                     continue;
                 }
                 $rows = DB::table(getDBTableName($child))->where('parent_type', $value->custom_table->table_name)->where('parent_id', $value->id)
@@ -55,7 +72,71 @@ class EditConflict
                 }
             }
         }
-        return sha1(implode("\n", $parts));
+        // keyed: the version is in the page and the ETag, and the values hashed may be secret
+        return hash_hmac('sha1', implode("\n", $parts), static::hashKey());
+    }
+
+    /**
+     * The key of the version: APP_KEY (a fixed text when there is none, as in a test).
+     */
+    protected static function hashKey(): string
+    {
+        $key = config('app.key');
+        return is_string($key) && $key !== '' ? $key : 'exment-edit-conflict';
+    }
+
+    /**
+     * The child tables (1:n) the form shows: its blocks that are used and that the person can edit
+     * (DefaultForm draws only those).
+     *
+     * @return array<int>
+     */
+    public static function formChildTableIds(CustomForm $form): array
+    {
+        $ids = [];
+        foreach ($form->custom_form_blocks as $block) {
+            if (!$block->available || !isMatchString($block->form_block_type, FormBlockType::ONE_TO_MANY)) {
+                continue;
+            }
+            $target = $block->target_table_cache;
+            if (!isset($target) || $target->enableEdit() !== true) {
+                continue;
+            }
+            $ids[] = intval($target->id);
+        }
+        sort($ids);
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * The value of CHILDREN_FIELD: "tables:1,2" ("tables:" when the form shows no child table).
+     *
+     * @param array<int> $childTableIds
+     */
+    public static function childrenFieldValue(array $childTableIds): string
+    {
+        return 'tables:' . implode(',', $childTableIds);
+    }
+
+    /**
+     * The child tables sent by the edit page (CHILDREN_FIELD), or null when it sent none (a page
+     * opened before: all the child tables, as then).
+     *
+     * @param mixed $value
+     * @return array<int>|null
+     */
+    public static function childTableIdsFrom($value): ?array
+    {
+        if (!is_string($value) || strpos($value, 'tables:') !== 0) {
+            return null;
+        }
+        $ids = [];
+        foreach (explode(',', substr($value, strlen('tables:'))) as $id) {
+            if (ctype_digit(trim($id))) {
+                $ids[] = intval(trim($id));
+            }
+        }
+        return $ids;
     }
 
     /**
@@ -83,14 +164,15 @@ class EditConflict
     /**
      * What changed since the version $opened, or null when nothing did (or the check is off).
      *
+     * @param array<int>|null $childTableIds the child tables to compare (those of the form); null: all
      * @return array{user: string|null, at: string|null, columns: array<int, array{column: string, label: string, before: mixed, now: mixed}>}|null
      */
-    public static function conflictOf(CustomValue $value, ?string $opened, bool $withChildren = true): ?array
+    public static function conflictOf(CustomValue $value, ?string $opened, bool $withChildren = true, ?array $childTableIds = null): ?array
     {
         if (!static::enabled() || is_nullorempty($opened) || !$value->exists) {
             return null;
         }
-        if (hash_equals(static::versionOf($value, $withChildren), strval($opened))) {
+        if (hash_equals(static::versionOf($value, $withChildren, $childTableIds), strval($opened))) {
             return null;
         }
         return [
@@ -121,11 +203,46 @@ class EditConflict
             $name = $column->column_name;
             $old = $before[$name] ?? null;
             $new = $now[$name] ?? null;
+            if (EncryptedColumns::isEncrypted($column)) {
+                // compared as plain values (the revision keeps the encrypted one, a new one each
+                // save), shown masked: neither the plain value nor the encrypted text on the page
+                $old = static::plainOf($old);
+                $new = static::plainOf($new);
+                if (json_encode($old) !== json_encode($new)) {
+                    $changed[] = ['column' => $name, 'label' => strval($column->column_view_name), 'before' => static::maskOf($old), 'now' => static::maskOf($new)];
+                }
+                continue;
+            }
             if (json_encode($old) !== json_encode($new)) {
                 $changed[] = ['column' => $name, 'label' => strval($column->column_view_name), 'before' => $old, 'now' => $new];
             }
         }
         return $changed;
+    }
+
+    /**
+     * The plain value of an encrypted column (the text kept when it cannot be decrypted).
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    protected static function plainOf($value)
+    {
+        if (EncryptedValue::isEncrypted($value)) {
+            $plain = EncryptedValue::decrypt(strval($value));
+            return $plain ?? $value;
+        }
+        return $value;
+    }
+
+    /**
+     * "****" for a value of an encrypted column, null when it has none.
+     *
+     * @param mixed $value
+     */
+    protected static function maskOf($value): ?string
+    {
+        return is_nullorempty($value) ? null : EncryptedValue::MASK;
     }
 
     /** The session key of a conflict told to the edit page (for its next drawing). */

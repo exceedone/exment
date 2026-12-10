@@ -198,7 +198,8 @@ class ExmentServiceProvider extends ServiceProvider
         'admin.log'        => \Exceedone\Exment\Middleware\LogOperation::class,
 
         'admin.pjax'       => AdminMiddleware\Pjax::class,
-        'admin.permission' => AdminMiddleware\Permission::class,
+        // a page refused: the page of Exment (Auth\Permission::error()), not a red bar alone
+        'admin.permission' => \Exceedone\Exment\Middleware\AdminPermission::class,
         'admin.bootstrap'  => AdminMiddleware\Bootstrap::class,
         'admin.session'    => AdminMiddleware\Session::class,
 
@@ -549,9 +550,9 @@ class ExmentServiceProvider extends ServiceProvider
             \Exceedone\Exment\Services\Meili\MeiliSync::handle($payload[0] ?? null, 'delete');
             \Exceedone\Exment\Services\Meili\MeiliDefinitionSync::handle($payload[0] ?? null);
         });
-        // Restore also fires 'saved' (restore() calls save()), but listen to
-        // 'restored' explicitly so the intent is covered even if that
-        // implementation detail changes; a duplicate upsert job is harmless.
+        // A record restored from the trash is not saved again (ISS03092), so
+        // 'restored' is what brings it back to the index; other models still
+        // fire 'saved' on restore, and a duplicate upsert job is harmless.
         \Illuminate\Support\Facades\Event::listen('eloquent.restored: *', function ($eventName, $payload) {
             \Exceedone\Exment\Services\Meili\MeiliSync::handle($payload[0] ?? null, 'upsert');
             \Exceedone\Exment\Services\Meili\MeiliSync::handleRestoredChildren($payload[0] ?? null);

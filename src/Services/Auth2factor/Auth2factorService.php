@@ -25,6 +25,38 @@ class Auth2factorService
     /** The session: the user chose to register now in the grace period. */
     public const SESSION_ENROLLING = 'auth_2factor_enrolling';
 
+    /** The seconds between two mails of the registration to a user ("register now", the mail of the authenticator app). */
+    public const ENROLL_MAIL_SECONDS = 120;
+
+    /**
+     * Whether a mail of the registration may be sent to the user now: one in ENROLL_MAIL_SECONDS
+     * (opening the page again does not send another one). Counted when it may.
+     */
+    public static function enrollMailAllowed(\Exceedone\Exment\Model\LoginUser $user, string $type): bool
+    {
+        if (!boolval(config('exment.throttle', true))) {
+            return true;
+        }
+        $key = static::enrollMailKey($user, $type);
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($key, 1)) {
+            return false;
+        }
+        \Illuminate\Support\Facades\RateLimiter::hit($key, static::ENROLL_MAIL_SECONDS);
+        return true;
+    }
+
+    public static function enrollMailKey(\Exceedone\Exment\Model\LoginUser $user, string $type): string
+    {
+        return '2factor-enroll-mail:' . $type . ':' . $user->getKey();
+    }
+
+    /** The message when the mail was sent a short while ago. */
+    public static function enrollMailWaitMessage(\Exceedone\Exment\Model\LoginUser $user, string $type): string
+    {
+        $seconds = \Illuminate\Support\Facades\RateLimiter::availableIn(static::enrollMailKey($user, $type));
+        return strval(exmtrans('2factor.message.mail_sent_recently', ['minutes' => max(1, intval(ceil($seconds / 60)))]));
+    }
+
     // @phpstan-ignore-next-line
     protected static $providers = [
     ];
@@ -193,7 +225,7 @@ class Auth2factorService
      */
     public static function completeVerification($loginuser, string $provider, bool $rememberDevice = false): void
     {
-        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        static::markSession();
         session()->forget(static::SESSION_ENROLLING);
         // a new id for the session: it is worth more now (the second factor is passed)
         session()->regenerate();
@@ -215,8 +247,79 @@ class Auth2factorService
      */
     public static function passByRememberedDevice(LoginUser $loginuser): void
     {
-        session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+        static::markSession();
         session()->regenerate();
+    }
+
+    /**
+     * The session marked as passed, with the time.
+     *
+     * @param \Carbon\Carbon|null $laterUntil "later" in the grace period: asked again after this time
+     * @param bool $byProvider logged in by SAML or OAuth: no code asked (as before)
+     */
+    public static function markSession(?\Carbon\Carbon $laterUntil = null, bool $byProvider = false): void
+    {
+        session([
+            Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true,
+            Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_AT => \Carbon\Carbon::now()->getTimestamp(),
+        ]);
+        if (isset($laterUntil)) {
+            session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_LATER_UNTIL => $laterUntil->getTimestamp()]);
+        } else {
+            session()->forget(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_LATER_UNTIL);
+        }
+        if ($byProvider) {
+            session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_BY_PROVIDER => true]);
+        } else {
+            session()->forget(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_BY_PROVIDER);
+        }
+    }
+
+    /**
+     * Whether the session has passed the 2-step verification and it is still good:
+     * - passed (the flag), at a time kept with it;
+     * - not before the 2-step verification was turned on (on, off and on again: asked again);
+     * - "later" in the grace period: only until the end of the grace period.
+     * A login by SAML or OAuth passes as before.
+     *
+     * @param array{use: bool, started_at: \Carbon\Carbon|null}|null $current the values of Auth2factorSettings::current(); null: as System reads them
+     */
+    public static function sessionPasses(?array $current = null): bool
+    {
+        if (!boolval(session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR))) {
+            return false;
+        }
+        if (boolval(session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_BY_PROVIDER))) {
+            return true;
+        }
+
+        $at = session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_AT);
+        if (!is_numeric($at)) {
+            return false;
+        }
+        $started = Auth2factorSettings::startedAt($current);
+        if (isset($started) && intval($at) < $started->getTimestamp()) {
+            return false;
+        }
+
+        $until = session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_LATER_UNTIL);
+        if (is_numeric($until) && \Carbon\Carbon::now()->getTimestamp() >= intval($until)) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * The session no longer passes: the flag and its time taken away.
+     */
+    public static function forgetSession(): void
+    {
+        session()->forget([
+            Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR,
+            Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_AT,
+            Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_LATER_UNTIL,
+            Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR_BY_PROVIDER,
+        ]);
     }
 
     /**

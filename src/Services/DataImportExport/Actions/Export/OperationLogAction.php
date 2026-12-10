@@ -55,7 +55,8 @@ class OperationLogAction extends ExportActionBase implements ActionInterface
             case 'xlsx':
                 return new SpOut\Xlsx();
             default:
-                return new SpOut\Csv();
+                // with the BOM, as 7.3 wrote it (spout); every field quoted (CsvFileWriter)
+                return (new SpOut\Csv())->bom(true);
         }
     }
 }

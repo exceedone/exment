@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\Http;
  *   connection made to the address checked (not asked to the name again); no redirect followed;
  * - TIMEOUT seconds at most, and at most MAX_RESPONSE bytes of the answer are read.
  *
+ * An error of the connection is kept in the record of the run as a short code (errorCode()), its
+ * words translated on the screen; the message of the connection goes to the log of the server.
+ *
  * The secret of a destination signs the body (header X-Exment-Signature); it is never in the body.
  */
 class WebhookSender
@@ -71,7 +74,9 @@ class WebhookSender
         if ($secret !== '') {
             $headers['X-Exment-Signature'] = 'sha256=' . hash_hmac('sha256', $timestamp . '.' . $json, $secret);
         }
-        $options = static::options($url, $ips);
+        $limit = new \stdClass();
+        $limit->cutOff = false;
+        $options = static::options($url, $ips, $limit);
         if (is_callable(static::$transport)) {
             return (static::$transport)($url, $json, $headers, $options);
         }
@@ -84,7 +89,14 @@ class WebhookSender
                 ->withBody($json, 'application/json')
                 ->post($url);
         } catch (\Throwable $ex) {
-            return ['ok' => false, 'status' => 0, 'error' => static::short($ex->getMessage())];
+            $error = static::errorCode($ex, static::wasCutOff($limit));
+            // the details for the administrator of the server, not on the screen
+            \Log::warning('[Exment] automation webhook "' . $target . '": ' . $error . ': ' . static::short($ex->getMessage()));
+            return ['ok' => false, 'status' => 0, 'error' => $error];
+        }
+        // set by the limits of options() while the answer came
+        if (static::wasCutOff($limit)) {
+            return ['ok' => false, 'status' => $response->status(), 'error' => 'response_too_large'];
         }
         if ($response->successful()) {
             return ['ok' => true, 'status' => $response->status(), 'error' => ''];
@@ -93,29 +105,71 @@ class WebhookSender
     }
 
     /**
+     * The code of an error of the connection, for the record of the run (FlowText::actionError
+     * gives its words): response_too_large, timeout or send_failed. The message of the exception
+     * (in English, with the details of the connection) goes to the log only.
+     */
+    public static function errorCode(\Throwable $ex, bool $cutOff = false): string
+    {
+        for ($e = $ex; $e !== null; $e = $e->getPrevious()) {
+            if ($e instanceof WebhookResponseTooLarge) {
+                return 'response_too_large';
+            }
+        }
+        if ($cutOff) {
+            return 'response_too_large';
+        }
+        // cURL error 28: the time is over (TIMEOUT, CONNECT_TIMEOUT)
+        if (preg_match('/cURL error 28:|timed out/i', $ex->getMessage()) === 1) {
+            return 'timeout';
+        }
+        return 'send_failed';
+    }
+
+    /**
      * The options of the connection: no redirect, the address checked, the answer read up to
      * MAX_RESPONSE bytes (a longer answer stops the transfer).
      *
+     * The size is watched with the request options of Guzzle ("on_headers" for the length the
+     * server announces, "progress" for what comes), not with CURLOPT_NOPROGRESS /
+     * CURLOPT_PROGRESSFUNCTION in "curl": Guzzle refuses those (it sets them itself). Only
+     * CURLOPT_RESOLVE goes in "curl" (allowed by Guzzle 7 and 8).
+     *
      * @param array<int, string> $ips
+     * @param \stdClass|null $limit its "cutOff" is set to true when the answer was cut off
      * @return array<string, mixed>
      */
-    public static function options(string $url, array $ips): array
+    public static function options(string $url, array $ips, ?\stdClass $limit = null): array
     {
-        $options = ['allow_redirects' => false, 'curl' => []];
         $max = static::MAX_RESPONSE;
-        if (defined('CURLOPT_NOPROGRESS') && defined('CURLOPT_PROGRESSFUNCTION')) {
-            $options['curl'][CURLOPT_NOPROGRESS] = false;
-            $options['curl'][CURLOPT_PROGRESSFUNCTION] = function ($resource, $downloadTotal, $downloaded) use ($max) {
-                // a non-zero return aborts the transfer
-                return ($downloadTotal > $max || $downloaded > $max) ? 1 : 0;
-            };
-        }
+        $tooLarge = function () use ($limit, $max) {
+            if ($limit !== null) {
+                $limit->cutOff = true;
+            }
+            throw new WebhookResponseTooLarge('The answer is longer than ' . $max . ' bytes.');
+        };
+        $options = [
+            'allow_redirects' => false,
+            // the length announced (Content-Length): stopped before the body
+            'on_headers' => function (\Psr\Http\Message\ResponseInterface $response) use ($max, $tooLarge) {
+                $length = $response->getHeaderLine('Content-Length');
+                if (is_numeric($length) && intval($length) > $max) {
+                    $tooLarge();
+                }
+            },
+            // what comes (also without Content-Length): an exception stops the transfer
+            'progress' => function ($downloadTotal, $downloaded) use ($max, $tooLarge) {
+                if (intval($downloadTotal) > $max || intval($downloaded) > $max) {
+                    $tooLarge();
+                }
+            },
+        ];
         $parts = parse_url($url);
         $host = trim(strval($parts['host'] ?? ''), '[]');
         if (count($ips) > 0 && !filter_var($host, FILTER_VALIDATE_IP) && defined('CURLOPT_RESOLVE')) {
             $port = intval($parts['port'] ?? 443);
             $ip = $ips[0];
-            $options['curl'][CURLOPT_RESOLVE] = [$host . ':' . $port . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip)];
+            $options['curl'] = [CURLOPT_RESOLVE => [$host . ':' . $port . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip)]];
         }
         return $options;
     }
@@ -134,6 +188,11 @@ class WebhookSender
             return null;
         }
         return array_values($ips);
+    }
+
+    protected static function wasCutOff(\stdClass $limit): bool
+    {
+        return boolval($limit->cutOff ?? false);
     }
 
     protected static function short(string $message): string

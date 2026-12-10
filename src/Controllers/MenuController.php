@@ -43,9 +43,9 @@ class MenuController extends AdminControllerBase
         $this->AdminContent($content);
         return
             $content->row(function (Row $row) {
-                $row->column(5, '<p class="exm-menu-arrange-link"><a class="btn btn-default btn-sm" href="' . esc_html(admin_url('auth/menu_arrange')) . '"><i class="fa fa-sort-amount-asc"></i> ' . esc_html(exmtrans('menu.arrange.button')) . '</a></p>' . $this->treeView()->render());
+                $row->column(7, '<p class="exm-menu-arrange-link"><a class="btn btn-default btn-sm" href="' . esc_html(admin_url('auth/menu_arrange')) . '"><i class="fa fa-sort-amount-asc"></i> ' . esc_html(exmtrans('menu.arrange.button')) . '</a></p>' . $this->treeView()->render());
 
-                $row->column(7, function (Column $column) {
+                $row->column(5, function (Column $column) {
                     $form = new \ExmentAdminCore\Admin\Widgets\Form();
                     $form->action(admin_url('auth/menu'));
 
@@ -88,7 +88,27 @@ class MenuController extends AdminControllerBase
         }
         $html .= ' <a class="btn btn-default" href="' . esc_html(admin_url('auth/menu')) . '">' . esc_html(trans('admin.back')) . '</a>';
 
-        return $content->row((new Box(exmtrans('menu.arrange.button'), $html))->style('info'));
+        $content->row((new Box(exmtrans('menu.arrange.button'), $html))->style('info'));
+
+        // a site with the menu before 7.4.0: the groups of the admin screens of a new site, when the administrator chooses them (ISS03082)
+        if (!$arranger->siteGrouped()) {
+            $grouped = new \Exceedone\Exment\Services\MenuArranger(true);
+            $groupedPlan = $grouped->plan();
+            $html = '<p>' . esc_html(exmtrans('menu.arrange.grouped_description')) . '</p>';
+            if (count($groupedPlan) > 0) {
+                $html .= '<table class="table table-condensed exm-menu-arrange-grouped"><thead><tr><th>' . esc_html(exmtrans('menu.title')) . '</th><th>' . esc_html(exmtrans('menu.arrange.from')) . '</th><th>' . esc_html(exmtrans('menu.arrange.to')) . '</th></tr></thead><tbody>';
+                foreach ($groupedPlan as $change) {
+                    $html .= '<tr><td>' . esc_html($change['title']) . '</td><td>' . esc_html($change['from']) . '</td><td>' . esc_html($change['to']) . '</td></tr>';
+                }
+                $html .= '</tbody></table>';
+                $html .= '<form method="post" action="' . esc_html(admin_url('auth/menu_arrange')) . '" style="display:inline-block" onsubmit="return confirm(' . esc_html(strval(json_encode(exmtrans('menu.arrange.grouped_confirm')))) . ')">'
+                    . '<input type="hidden" name="_token" value="' . esc_html(csrf_token()) . '">'
+                    . '<input type="hidden" name="layout" value="grouped">'
+                    . '<button type="submit" class="btn btn-primary"><i class="fa fa-th-list"></i> ' . esc_html(exmtrans('menu.arrange.grouped_run')) . '</button></form> ';
+            }
+            $content->row((new Box(exmtrans('menu.arrange.grouped_button'), $html))->style('default'));
+        }
+        return $content;
     }
 
     /**
@@ -98,7 +118,8 @@ class MenuController extends AdminControllerBase
      */
     public function arrangeRun(Request $request)
     {
-        $count = (new \Exceedone\Exment\Services\MenuArranger())->arrange();
+        // the groups of the admin screens of 7.4.0, when the administrator chose them; else the layout the site has
+        $count = (new \Exceedone\Exment\Services\MenuArranger($request->input('layout') === 'grouped' ? true : null))->arrange();
         admin_toastr(exmtrans('menu.arrange.done', ['count' => $count]));
         return redirect(admin_url('auth/menu'));
     }
@@ -178,7 +199,9 @@ class MenuController extends AdminControllerBase
                 $branch['title'] = esc_html($branch['title']);
                 $payload = "<i class='fa {$icon}'></i>&nbsp;<strong>{$branch['title']}</strong>";
                 if (boolval($branch['feature_hidden'] ?? false)) {
-                    $payload .= '&nbsp;<span class="label label-default">' . esc_html(exmtrans('menu.feature_hidden')) . '</span>';
+                    // a small icon (its words in the tooltip): a badge took the width of the name
+                    $hidden = esc_html(exmtrans('menu.feature_hidden'));
+                    $payload .= "&nbsp;<i class=\"fa fa-eye-slash text-muted exm-menu-feature-hidden\" title=\"{$hidden}\" aria-label=\"{$hidden}\" role=\"img\" data-bs-toggle=\"tooltip\"></i>";
                 }
 
                 if (!isset($branch['children'])) {

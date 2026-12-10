@@ -10,7 +10,6 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\FeaturePacks;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Login\PasswordPolicy;
-use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Services\SystemRequire\Security\SecurityCheck;
 use Exceedone\Exment\Services\SystemRequire\Tuning\AutoTuning;
 use Exceedone\Exment\Model\ValueWriter;
@@ -149,7 +148,7 @@ class InitializeForm
             $this->guard()->login($loginuser);
 
             // set session for 2factor
-            session([Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR => true]);
+            \Exceedone\Exment\Services\Auth2factor\Auth2factorService::markSession();
 
             // the security check (ISS02833): something of a high risk opens its page (with
             // the fixes); the rest (two-step sign-in...) is told on the dashboard

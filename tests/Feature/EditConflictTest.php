@@ -3,10 +3,16 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ApiScope;
+use Exceedone\Exment\Enums\FormBlockType;
+use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomForm;
+use Exceedone\Exment\Model\CustomFormBlock;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\EditConflict;
+use Exceedone\Exment\Services\Encryption\DataKeys;
+use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +37,8 @@ class EditConflictTest extends ApiTestBase
 
     protected function tearDown(): void
     {
+        config(['exment.data_encryption_keys' => '']);
+        DataKeys::reset();
         System::clearCache();
         parent::tearDown();
     }
@@ -201,5 +209,153 @@ class EditConflictTest extends ApiTestBase
         $this->flushHeaders();
         $this->withHeaders(['Authorization' => "Bearer $token"])->putJson($url, ['value' => ['text' => 'again']])->assertOk();
         $this->assertSame('again', $this->textOf($table, $id));
+    }
+
+    /**
+     * Another person adds a child row to the parent (written in the database).
+     */
+    protected function addChildRow(CustomTable $parent, CustomTable $child, int $parentId): void
+    {
+        $row = DB::table(getDBTableName($child))->where('parent_type', $parent->table_name)->where('parent_id', $parentId)->first();
+        DB::table(getDBTableName($child))->insert([
+            'suuid' => short_uuid(),
+            'parent_id' => $parentId,
+            'parent_type' => $parent->table_name,
+            'value' => isset($row) ? $row->value : json_encode([]),
+            'created_at' => now()->addMinute(),
+            'updated_at' => now()->addMinute(),
+        ]);
+        System::clearRequestSession();
+    }
+
+    /**
+     * The child tables of a form: its 1:n blocks that are used.
+     */
+    public function testTheChildTablesOfTheForm(): void
+    {
+        $this->loginAdmin();
+        $parent = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $child = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
+        $form = CustomForm::getDefault($parent);
+        $this->assertInstanceOf(CustomForm::class, $form);
+        DB::table('custom_form_blocks')->where('custom_form_id', $form->id)->where('form_block_target_table_id', $child->id)->delete();
+
+        $block = new CustomFormBlock();
+        $block->custom_form_id = $form->id;
+        $block->form_block_type = FormBlockType::ONE_TO_MANY;
+        $block->form_block_target_table_id = $child->id;
+        $block->available = 1;
+        $block->save();
+        $fresh = CustomForm::query()->findOrFail($form->id);
+        $this->assertInstanceOf(CustomForm::class, $fresh);
+        $this->assertContains(intval($child->id), EditConflict::formChildTableIds($fresh));
+
+        $block->available = 0;
+        $block->save();
+        $fresh = CustomForm::query()->findOrFail($form->id);
+        $this->assertInstanceOf(CustomForm::class, $fresh);
+        $this->assertNotContains(intval($child->id), EditConflict::formChildTableIds($fresh));
+
+        $ids = [intval($child->id), 3];
+        $this->assertSame($ids, EditConflict::childTableIdsFrom(EditConflict::childrenFieldValue($ids)));
+        $this->assertSame([], EditConflict::childTableIdsFrom(EditConflict::childrenFieldValue([])));
+        $this->assertNull(EditConflict::childTableIdsFrom(null));
+
+        // the edit page sends the child tables of its form
+        $id = intval($parent->getValueModel()->query()->orderBy('id')->value('id'));
+        $html = strval($this->get(admin_url('data/' . $parent->table_name . '/' . $id . '/edit'), $this->ajax())->assertOk()->getContent());
+        $this->assertSame(1, preg_match('#name="' . EditConflict::CHILDREN_FIELD . '" value="(tables:[0-9,]*)"#', $html), 'the edit page has the child tables');
+    }
+
+    /**
+     * A child row added to a child table the form shows stops the save; one added to a child table
+     * the form does not show does not (the parent is checked as before).
+     */
+    public function testOnlyTheChildTablesOfTheFormAreCompared(): void
+    {
+        $parent = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $child = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
+        $parentId = intval(DB::table(getDBTableName($child))->where('parent_type', $parent->table_name)->value('parent_id'));
+        $this->assertGreaterThan(0, $parentId);
+        $this->loginAdmin();
+
+        // the form shows the child table: a new child row stops the save
+        $shown = [intval($child->id)];
+        $version = EditConflict::versionOf($parent->getValueModel($parentId), true, $shown);
+        $this->addChildRow($parent, $child, $parentId);
+        $errors = $parent->validatorLock([EditConflict::FIELD => $version, EditConflict::CHILDREN_FIELD => EditConflict::childrenFieldValue($shown)], $parent->getValueModel($parentId));
+        $this->assertArrayHasKey('updated_at', $errors);
+        // a page opened before (no CHILDREN_FIELD): all the child tables, as then
+        $errors = $parent->validatorLock([EditConflict::FIELD => $version], $parent->getValueModel($parentId));
+        $this->assertArrayHasKey('updated_at', $errors);
+
+        // the form does not show the child table: a new child row does not stop the save
+        $version = EditConflict::versionOf($parent->getValueModel($parentId), true, []);
+        $this->addChildRow($parent, $child, $parentId);
+        $errors = $parent->validatorLock([EditConflict::FIELD => $version, EditConflict::CHILDREN_FIELD => EditConflict::childrenFieldValue([])], $parent->getValueModel($parentId));
+        $this->assertSame([], $errors);
+
+        // the parent itself is still checked
+        $this->saveInTheDatabase($parent, $parentId, 'saved by user1');
+        $errors = $parent->validatorLock([EditConflict::FIELD => $version, EditConflict::CHILDREN_FIELD => EditConflict::childrenFieldValue([])], $parent->getValueModel($parentId));
+        $this->assertArrayHasKey('updated_at', $errors);
+    }
+
+    /**
+     * An encrypted column (ISS00148) on the page of a stopped save: "****" before and now, never
+     * the encrypted text of the revision or the plain value, even for a system administrator
+     * (who may reveal the values elsewhere). The version in the page is a keyed hash.
+     */
+    public function testAnEncryptedColumnIsMaskedOnTheConflictPage(): void
+    {
+        config(['exment.data_encryption_keys' => 'k1:' . base64_encode(str_repeat('a', 32))]);
+        DataKeys::reset();
+        $table = $this->table();
+        /** @var CustomColumn $column */
+        $column = CustomColumn::getEloquent('text', $table);
+        $column->setOption('encrypted', '1');
+        $column->save();
+        System::clearCache();
+
+        $id = intval($table->getValueModel()->query()->orderBy('id')->value('id'));
+        $this->saveByAnother($table, $id, 'secret-before-1111');
+        $this->assertStringStartsWith(EncryptedValue::PREFIX, $this->textOf($table, $id), 'kept encrypted');
+
+        $version = $this->openedVersion($table, $id);
+        // the version is not the plain hash of the values
+        $opened = $table->getValueModel($id);
+        $plain = sha1(implode("\n", [strval($opened->updated_at), strval(json_encode($opened->getAttribute('value'), JSON_UNESCAPED_UNICODE))]));
+        $this->assertNotSame($plain, $version);
+
+        $this->saveByAnother($table, $id, 'secret-after-2222');
+
+        $this->loginAdmin();
+        $url = admin_url('data/' . $table->table_name . '/' . $id);
+        $this->put($url, [EditConflict::FIELD => $version, 'value' => ['text' => 'typed by admin']], $this->ajax());
+        $this->assertStringStartsWith(EncryptedValue::PREFIX, $this->textOf($table, $id), 'not saved over');
+
+        $told = EditConflict::toldFor($table->table_name, $id);
+        $this->assertNotNull($told);
+        /** @var array<int, array{column: string, before: mixed, now: mixed}> $told_columns */
+        $told_columns = (array)$told['conflict']['columns'];
+        $columns = array_column($told_columns, null, 'column');
+        $this->assertArrayHasKey('text', $columns, 'the encrypted column is told as changed');
+        $this->assertSame(EncryptedValue::MASK, $columns['text']['before']);
+        $this->assertSame(EncryptedValue::MASK, $columns['text']['now']);
+
+        $box = EditConflict::boxHtml($told, $url);
+        foreach ([$box, json_encode($told)] as $text) {
+            $this->assertStringNotContainsString(EncryptedValue::PREFIX, strval($text));
+            $this->assertStringNotContainsString('secret-before', strval($text));
+            $this->assertStringNotContainsString('secret-after', strval($text));
+        }
+        $this->assertStringContainsString(EncryptedValue::MASK, $box);
+
+        // the edit page drawn again with the box
+        $html = strval($this->get(admin_url('data/' . $table->table_name . '/' . $id . '/edit'), $this->ajax())->assertOk()->getContent());
+        $this->assertStringContainsString('id="exment-edit-conflict"', $html);
+        $this->assertStringNotContainsString(EncryptedValue::PREFIX, $html);
+        $this->assertStringNotContainsString('secret-before', $html);
+        $this->assertStringNotContainsString('secret-after', $html);
     }
 }

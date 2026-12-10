@@ -1405,7 +1405,9 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             }
             $fresh = $this->getValueModel()->find($custom_value->id);
             $fresh = $fresh instanceof CustomValue ? $fresh : null;
-            $conflict = isset($fresh) ? \Exceedone\Exment\Services\EditConflict::conflictOf($fresh, strval($version)) : null;
+            // the child tables of the form the page showed (null: a page opened before, all of them)
+            $childTableIds = \Exceedone\Exment\Services\EditConflict::childTableIdsFrom(array_get($input, \Exceedone\Exment\Services\EditConflict::CHILDREN_FIELD));
+            $conflict = isset($fresh) ? \Exceedone\Exment\Services\EditConflict::conflictOf($fresh, strval($version), true, $childTableIds) : null;
             if (!isset($conflict)) {
                 return [];
             }

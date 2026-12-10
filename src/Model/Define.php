@@ -230,11 +230,14 @@ class Define
 
 
         // notify
-        'system_mail_host' => ['config' => 'mail.host', 'group' => 'notify'],
-        'system_mail_port' => ['config' => 'mail.port', 'group' => 'notify'],
-        'system_mail_username' => ['config' => 'mail.username', 'group' => 'notify'],
+        // the SMTP settings: without a saved value, the page shows the config of the "smtp" mailer
+        // (Laravel 7+: mail.mailers.smtp.*; a config/mail.php of Laravel 6 or before: mail.*),
+        // only while that mailer sends the mail ('config_mailer'). The password is not shown.
+        'system_mail_host' => ['config' => ['mail.mailers.smtp.host', 'mail.host'], 'config_mailer' => 'smtp', 'group' => 'notify'],
+        'system_mail_port' => ['config' => ['mail.mailers.smtp.port', 'mail.port'], 'config_mailer' => 'smtp', 'group' => 'notify'],
+        'system_mail_username' => ['config' => ['mail.mailers.smtp.username', 'mail.username'], 'config_mailer' => 'smtp', 'group' => 'notify'],
         'system_mail_password' => ['type' => 'password', 'config' => 'mail.password', 'group' => 'notify'],
-        'system_mail_encryption' => ['config' => 'mail.encryption', 'group' => 'notify'],
+        'system_mail_encryption' => ['config' => ['mail.mailers.smtp.encryption', 'mail.encryption'], 'config_mailer' => 'smtp', 'group' => 'notify'],
         'system_mail_from' => ['default' => 'no-reply@hogehoge.com', 'group' => 'notify'],
         'system_mail_from_view_name' => ['group' => 'notify'],
         'system_mail_body_type' => ['default' => 'html', 'group' => 'notify'],
@@ -452,6 +455,12 @@ class Define
     public const SYSTEM_KEY_SESSION_HAS_CUSTOM_TABLE_ORDER = "has_custom_table_order";
     public const SYSTEM_KEY_SESSION_HAS_CUSTOM_COLUMN_ORDER = "has_custom_column_order";
     public const SYSTEM_KEY_SESSION_AUTH_2FACTOR = "auth_2factor";
+    // when the 2-step verification was passed (a timestamp): older than the start of the 2-step verification, asked again
+    public const SYSTEM_KEY_SESSION_AUTH_2FACTOR_AT = "auth_2factor_at";
+    // "later" in the grace period: until when (a timestamp); after it, asked again
+    public const SYSTEM_KEY_SESSION_AUTH_2FACTOR_LATER_UNTIL = "auth_2factor_later_until";
+    // logged in by SAML or OAuth: the provider checked the user, no code is asked (as before)
+    public const SYSTEM_KEY_SESSION_AUTH_2FACTOR_BY_PROVIDER = "auth_2factor_by_provider";
     public const SYSTEM_KEY_SESSION_CUSTOM_LOGIN_USER = "custom_login_user";
     public const SYSTEM_KEY_SESSION_PROVIDER_TOKEN = "provider_token";
     public const SYSTEM_KEY_SESSION_SAML_SESSION = "saml_session";
