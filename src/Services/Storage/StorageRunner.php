@@ -122,15 +122,21 @@ abstract class StorageRunner
     }
 
     /**
-     * Start or resume, then run up to $maxBatches batches.
+     * Start or resume, then run up to $maxBatches batches. $continue (optional) is asked before each batch; false
+     * stops the loop (the queued job was replaced by a newer delivery) and the status of the run is returned as it is.
      *
+     * @param (\Closure(): bool)|null $continue
      * @return array<string, mixed> run status
      */
-    public function run(CustomTable $table, int $batchSize = self::DEFAULT_BATCH, int $maxBatches = PHP_INT_MAX): array
+    public function run(CustomTable $table, int $batchSize = self::DEFAULT_BATCH, int $maxBatches = PHP_INT_MAX, ?\Closure $continue = null): array
     {
         $runId = $this->start($table);
         $status = [];
         for ($i = 0; $i < $maxBatches; $i++) {
+            if ($continue !== null && !$continue()) {
+                $run = StorageRunRepository::lock($runId); // a plain read here (no transaction): the run as it is
+                return $run ? $this->status($run) : ['status' => null];
+            }
             $status = $this->step($table, $runId, $batchSize);
             if ($status['status'] !== StorageRunRepository::STATUS_RUNNING || ($status['idle'] ?? false)) {
                 break;

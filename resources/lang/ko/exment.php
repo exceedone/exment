@@ -7884,6 +7884,7 @@ IP 주소: :ip
         'job_hint_waiting_worker' => ':minutes 분이 지나도 워커가 작업을 가져가지 않습니다. 변환 작업은 전용 큐에 들어갑니다. 이 큐를 읽는 워커를 실행하세요: php artisan queue:work --queue=:queues',
         'job_hint_stalled' => ':minutes 분 이상 작업이 진행되지 않았습니다. 작업 도중에 워커를 멈추거나 다시 시작하면, 큐의 retry_after 초가 지날 때까지 같은 작업이 다시 전달되지 않습니다. "작업 다시 넣기"를 누르면 바로 이어서 실행됩니다(두 번 실행되어도 같은 열을 두 번 추가하거나 같은 행을 두 번 쓰지 않습니다).',
         'job_hint_not_queued' => ':minutes 분이 지나도 작업이 큐에 없습니다(큐에 넣기에 실패했습니다). "작업 다시 넣기"를 누르세요. 다시 발생하면 로그(storage/logs)를 확인하세요.',
+        'job_hint_reserved_stale' => '워커가 작업 도중에 멈춘 것으로 보입니다. "작업 다시 넣기"로 다시 넣을 수 있습니다(retry_after 가 지나면 자동으로도 다시 들어갑니다).',
         'action_requeue' => '작업 다시 넣기',
         'message_requeue_nothing' => '다시 넣을 작업이 없습니다(진행 중이거나 아직 기다리는 중입니다).',
         'worker_queue_note' => '변환 작업은 전용 큐에 들어갑니다. 이 큐를 읽는 워커를 실행하세요: php artisan queue:work --queue=:queues (큐 이름은 EXMENT_STORAGE_QUEUE 로 바꿀 수 있습니다)',

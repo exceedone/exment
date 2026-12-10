@@ -52,6 +52,11 @@ use Illuminate\Contracts\Queue\ShouldQueue;
  *   connection; the page then offers to queue the step again. That is safe: every step continues from the
  *   database (provision from the live schema, each ADD COLUMN re-checked; a batch from its checkpoint under the
  *   run row lock), so a step that runs twice, or at the same time as the old delivery, does nothing twice.
+ *   On top of that each queued job carries a delivery token ($delivery), and the newest token of the table is kept
+ *   with its progress (StorageJobProgress): an old delivery that a worker picks up again after retry_after, or a
+ *   process that was paused and goes on, sees that it was replaced and stops - before it starts, before each batch,
+ *   and before it queues a next part - without touching anything. (A lost cache entry only loses this early stop;
+ *   the database locks above still keep the work single.)
  * Requires a cache store with atomic locks for the uniqueness (operational prerequisite).
  */
 class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
@@ -78,14 +83,18 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
     /** @var bool|null the server switch of the process that dispatched the step (null: an older job) */
     public $serverSwitch;
 
+    /** @var string|null this delivery of the step; a newer one of the table replaces it (null: an older job) */
+    public $delivery;
+
     /** @var int seconds the uniqueness lock is kept if the job is never processed */
     public $uniqueFor = 3600;
 
-    public function __construct(int $tableId, string $operation, int $generation, ?bool $serverSwitch = null)
+    public function __construct(int $tableId, string $operation, int $generation, ?bool $serverSwitch = null, ?string $delivery = null)
     {
         $this->tableId = $tableId;
         $this->operation = $operation;
         $this->generation = $generation;
+        $this->delivery = $delivery;
         // made in the process that dispatches it (the page): its server switch, read from its .env
         $this->serverSwitch = $serverSwitch ?? ConversionSwitch::serverEnabled();
         $this->timeout = 600;
@@ -98,8 +107,9 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
      */
     public static function enqueue(int $tableId, string $operation, int $generation, ?bool $serverSwitch = null, int $delaySeconds = 0): void
     {
-        StorageJobProgress::queued($tableId, $operation, $delaySeconds);
-        $pending = static::dispatch($tableId, $operation, $generation, $serverSwitch);
+        $delivery = \Illuminate\Support\Str::random(20);
+        StorageJobProgress::queued($tableId, $operation, $delaySeconds, $delivery);
+        $pending = static::dispatch($tableId, $operation, $generation, $serverSwitch, $delivery);
         if ($delaySeconds > 0) {
             $pending->delay(now()->addSeconds($delaySeconds));
         }
@@ -113,7 +123,10 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
     public function handle(): void
     {
         $this->resetRequestSessionOnWorker();
-        StorageJobProgress::started($this->tableId, $this->operation);
+        if ($this->superseded()) {
+            return; // replaced by a newer delivery ("queue the job again"): it is the one that runs
+        }
+        StorageJobProgress::started($this->tableId, $this->operation, $this->delivery);
         try {
             // the cleanup goes back to JSON: it runs while the conversion is unavailable too (ISS00064 H-08)
             if ($this->operation !== self::OP_CLEANUP && !app(ConversionAvailability::class)->isAvailable()) {
@@ -141,7 +154,7 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
                 }
                 // at most one index per job; the next one in a new job
                 $result = app(StorageAutoIndexer::class)->runOnce($table);
-                if ($result['outcome'] === 'created' && $result['remaining'] > 0) {
+                if ($result['outcome'] === 'created' && $result['remaining'] > 0 && !$this->superseded()) {
                     static::enqueue($this->tableId, $this->operation, $this->generation, $this->serverSwitch);
                 }
                 return;
@@ -151,8 +164,15 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
             if (!in_array($storage->state(), $this->allowedStates(), true)) {
                 return; // the conversion moved on; nothing to do
             }
-            $status = $runner->run($table, self::BATCH_SIZE, self::BATCHES_PER_JOB);
-            if (($status['status'] ?? null) === StorageRunRepository::STATUS_RUNNING) {
+            // before each batch: still this delivery (otherwise stop; the newer one goes on), and a sign of life for the page
+            $status = $runner->run($table, self::BATCH_SIZE, self::BATCHES_PER_JOB, function () {
+                if ($this->superseded()) {
+                    return false;
+                }
+                StorageJobProgress::beat($this->tableId, $this->delivery);
+                return true;
+            });
+            if (($status['status'] ?? null) === StorageRunRepository::STATUS_RUNNING && !$this->superseded()) {
                 static::enqueue($this->tableId, $this->operation, $this->generation, $this->serverSwitch, ($status['idle'] ?? false) ? self::IDLE_DELAY_SECONDS : 0);
             }
         } catch (StorageConversionException $ex) {
@@ -165,8 +185,18 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
             throw $ex;
         } finally {
             // a next part queued above is what the page follows from now (finished() leaves it alone)
-            StorageJobProgress::finished($this->tableId, $this->operation);
+            StorageJobProgress::finished($this->tableId, $this->operation, $this->delivery);
         }
+    }
+
+    /** Whether a newer delivery of the table replaced this one (StorageJobProgress::isSuperseded()). */
+    private function superseded(): bool
+    {
+        if (!StorageJobProgress::isSuperseded($this->tableId, $this->delivery)) {
+            return false;
+        }
+        \Illuminate\Support\Facades\Log::info('storage: a replaced delivery of a conversion step stopped', ['table_id' => $this->tableId, 'operation' => $this->operation]);
+        return true;
     }
 
     /**
