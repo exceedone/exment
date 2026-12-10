@@ -1332,7 +1332,6 @@ class Exment
     /**
      * this url is ApiEndpoint
      */
-    // @phpstan-ignore-next-line
     /**
      * The answer to a refused change of the storage (StorageConversionException) of a request that is not a read of a page:
      * the API gets JSON 422 with the reason; a screen is told on the page it came from (toastr, or the ajax answer).

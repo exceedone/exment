@@ -865,6 +865,7 @@ class StoragePhysicalCreationTest extends FeatureTestBase
 
         System::clearCache();
         $this->assertFalse(Schema::hasColumn($db, $indexColumn));
+        /** @var CustomColumn $saved */
         $saved = CustomColumn::find($num->id);
         $this->assertFalse(boolval($saved->index_enabled), 'the setting is not saved');
 
@@ -873,6 +874,7 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         $saved->save();
         System::clearCache();
         $this->assertTrue(Schema::hasColumn($db, $indexColumn));
+        /** @var CustomColumn $saved */
         $saved = CustomColumn::find($num->id);
         $saved->setOption('index_enabled', '0');
         $saved->save();

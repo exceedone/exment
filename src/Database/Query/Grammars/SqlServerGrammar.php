@@ -19,7 +19,6 @@ class SqlServerGrammar extends BaseGrammar implements GrammarInterface
      *
      * @param \Illuminate\Database\Query\Builder $query
      */
-    // @phpstan-ignore-next-line
     public function compileUpdateRemovingJsonKey($query, string $key): string
     {
         if (!empty($query->joins)) {

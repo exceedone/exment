@@ -638,8 +638,8 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
             return;
         }
         //  if index_enabled = false, and exists, then drop index
-        // if column exists and (index_enabled = false or forceDropIndex)
-        if ($exists && ($forceDropIndex || (!boolval($index_enabled)))) {
+        // if column exists and index_enabled = false (forceDropIndex returned above)
+        if ($exists && !boolval($index_enabled)) {
             \Schema::dropIndexColumn($db_table_name, $db_column_name, $index_name);
             System::clearCache();
         }

@@ -197,7 +197,6 @@ class DefaultTableProvider extends ProviderBase
      * @param mixed $dataObjects
      * @return void
      */
-    // @phpstan-ignore-next-line
     protected function preloadSelectTableValues($dataObjects)
     {
         ImportSelectTablePreload::preload($this->custom_table, $dataObjects);
