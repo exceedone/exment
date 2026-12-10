@@ -16,6 +16,8 @@ use OpenSpout\Common\Entity\Row;
  * reads the files of Exment may need them as they were, so the export with openspout
  * (EXMENT_EXPORT_LIBRARY=SP_OUT, the operation log) writes through this class, with the same
  * methods as the writer of openspout (openToFile, addRow, close).
+ *
+ * The operation log export writes the BOM always, as 7.3 did (spout added it).
  */
 class CsvFileWriter
 {
@@ -26,6 +28,14 @@ class CsvFileWriter
 
     /** @var resource|null */
     protected $handle;
+
+    /** @var bool|null whether to write the BOM; null: the setting (useBom) */
+    protected $bom;
+
+    public function __construct(?bool $bom = null)
+    {
+        $this->bom = $bom;
+    }
 
     /**
      * Whether the export writes the BOM (the setting "export_append_csv_bom", off at first).
@@ -43,7 +53,7 @@ class CsvFileWriter
             throw new \RuntimeException('Cannot open the file to write the CSV.');
         }
         $this->handle = $handle;
-        if (static::useBom()) {
+        if ($this->bom ?? static::useBom()) {
             fwrite($this->handle, static::BOM);
         }
     }

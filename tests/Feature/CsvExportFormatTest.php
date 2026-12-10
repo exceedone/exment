@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Services\DataImportExport\Actions\Export\OperationLogAction;
 use Exceedone\Exment\Services\DataImportExport\Formats\CsvFileWriter;
 use Exceedone\Exment\Services\DataImportExport\Formats\FormatBase;
 use Exceedone\Exment\Services\DataImportExport\Formats\PhpSpreadSheet;
@@ -85,6 +86,21 @@ class CsvExportFormatTest extends FeatureTestBase
         config(['exment.export_append_csv_bom' => true]);
         $this->assertSame("\xEF\xBB\xBF" . $this->expected(), $this->export(new PhpSpreadSheet\Csv()));
         $this->assertSame("\xEF\xBB\xBF" . $this->expected(), $this->export(new SpOut\Csv()));
+    }
+
+    /**
+     * The operation log export: the BOM, as 7.3 wrote it (spout), whatever the setting says;
+     * every field quoted.
+     */
+    public function testTheOperationLogKeepsTheBom(): void
+    {
+        $action = new OperationLogAction();
+        $this->assertSame("\xEF\xBB\xBF" . $this->expected(), $this->export($action->getFormatClass('csv', '')));
+        config(['exment.export_append_csv_bom' => true]);
+        $this->assertSame("\xEF\xBB\xBF" . $this->expected(), $this->export($action->getFormatClass('csv', '')));
+        // the data export, the same setting off: no BOM
+        config(['exment.export_append_csv_bom' => false]);
+        $this->assertSame($this->expected(), $this->export(new SpOut\Csv()));
     }
 
     /**
