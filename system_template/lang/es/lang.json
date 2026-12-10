@@ -483,7 +483,7 @@
         {
             "menu_type": "parent_node",
             "menu_name": "admin_data",
-            "title": "Configuración: datos y pantallas"
+            "title": "Administración: Datos"
         },
         {
             "menu_type": "system",
@@ -497,13 +497,13 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "menu",
-            "title": "Menú"
+            "menu_name": "template",
+            "title": "Plantilla"
         },
         {
             "menu_type": "system",
-            "menu_name": "workflow",
-            "title": "Flujo de trabajo"
+            "menu_name": "cell_style_preset",
+            "title": "Estilos de celda predefinidos"
         },
         {
             "menu_type": "table",
@@ -512,23 +512,23 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "cell_style_preset",
-            "title": "Estilos de celda predefinidos"
+            "menu_name": "document_layout",
+            "title": "Diseños de documentos"
         },
         {
             "menu_type": "system",
-            "menu_name": "template",
-            "title": "Plantilla"
+            "menu_name": "document_issuer",
+            "title": "Emisor de los documentos"
         },
         {
             "menu_type": "system",
-            "menu_name": "trash",
-            "title": "Papelera"
+            "menu_name": "meili_setting",
+            "title": "Configuración de la búsqueda de texto completo"
         },
         {
             "menu_type": "parent_node",
             "menu_name": "admin_user",
-            "title": "Configuración: usuarios y permisos"
+            "title": "Administración: Usuarios y permisos"
         },
         {
             "menu_type": "system",
@@ -547,76 +547,6 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "api_setting",
-            "title": "Configuración de API"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "operation_log",
-            "title": "Registro de operaciones"
-        },
-        {
-            "menu_type": "parent_node",
-            "menu_name": "admin",
-            "title": "Configuración: sistema"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "system",
-            "title": "Configuración del sistema"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "safety_check_setting",
-            "title": "Configuración de la confirmación de seguridad"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "meili_setting",
-            "title": "Configuración de la búsqueda de texto completo"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "feature",
-            "title": "Gestión de funciones"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "plugin",
-            "title": "Plugin"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "backup",
-            "title": "Copia de seguridad"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "version_thinning",
-            "title": "Depuración de versiones"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "tuning",
-            "title": "Optimización"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "security_check",
-            "title": "Comprobación de seguridad"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "scheduled_jobs",
-            "title": "Tareas programadas"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "sync",
-            "title": "Sincronización de datos"
-        },
-        {
-            "menu_type": "system",
             "menu_name": "guests",
             "title": "Invitados"
         },
@@ -632,8 +562,143 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "api_setting",
+            "title": "Configuración de API"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "country_filter",
+            "title": "Acceso por país"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_automation",
+            "title": "Administración: Automatización"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "workflow",
+            "title": "Flujo de trabajo"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "automations",
+            "title": "Automatizaciones"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "scheduled_jobs",
+            "title": "Tareas programadas"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "sync",
+            "title": "Sincronización de datos"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_appearance",
+            "title": "Administración: Apariencia"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "Apariencia"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "menu",
+            "title": "Menú"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_plugins",
+            "title": "Administración: Plugins"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "plugin",
+            "title": "Plugin"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin",
+            "title": "Administración: Configuración"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "system",
+            "title": "Configuración del sistema"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "feature",
+            "title": "Gestión de funciones"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "safety_check_setting",
+            "title": "Configuración de la confirmación de seguridad"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "tuning",
+            "title": "Optimización"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "maintenance",
+            "title": "Modo de mantenimiento"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_logs",
+            "title": "Administración: Registros y auditoría"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "Gestión de registros"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "operation_log",
+            "title": "Registro de operaciones"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "log_alerts",
+            "title": "Alertas de los registros"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "log_integrity",
+            "title": "Detección de manipulación de los registros"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "Información"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "security_check",
+            "title": "Comprobación de seguridad"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_tools",
+            "title": "Administración: Herramientas"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "backup",
+            "title": "Copia de seguridad"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "Depuración de versiones"
         },
         {
             "menu_type": "system",
@@ -647,23 +712,8 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "automations",
-            "title": "Automatizaciones"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "insights",
-            "title": "Información"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "maintenance",
-            "title": "Modo de mantenimiento"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "appearance",
-            "title": "Apariencia"
+            "menu_name": "trash",
+            "title": "Papelera"
         }
     ]
 }

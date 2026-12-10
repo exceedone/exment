@@ -483,7 +483,7 @@
         {
             "menu_type": "parent_node",
             "menu_name": "admin_data",
-            "title": "Cài đặt: Dữ liệu & màn hình"
+            "title": "Quản trị: Dữ liệu"
         },
         {
             "menu_type": "system",
@@ -497,13 +497,13 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "menu",
-            "title": "Menu"
+            "menu_name": "template",
+            "title": "Mẫu"
         },
         {
             "menu_type": "system",
-            "menu_name": "workflow",
-            "title": "Quy trình làm việc"
+            "menu_name": "cell_style_preset",
+            "title": "Mẫu định dạng ô"
         },
         {
             "menu_type": "table",
@@ -512,23 +512,23 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "cell_style_preset",
-            "title": "Mẫu định dạng ô"
+            "menu_name": "document_layout",
+            "title": "Bố cục chứng từ"
         },
         {
             "menu_type": "system",
-            "menu_name": "template",
-            "title": "Mẫu"
+            "menu_name": "document_issuer",
+            "title": "Bên phát hành chứng từ"
         },
         {
             "menu_type": "system",
-            "menu_name": "trash",
-            "title": "Thùng rác"
+            "menu_name": "meili_setting",
+            "title": "Cài đặt tìm kiếm toàn văn"
         },
         {
             "menu_type": "parent_node",
             "menu_name": "admin_user",
-            "title": "Cài đặt: Người dùng & quyền"
+            "title": "Quản trị: Người dùng và quyền"
         },
         {
             "menu_type": "system",
@@ -547,76 +547,6 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "api_setting",
-            "title": "Cài đặt API"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "operation_log",
-            "title": "Nhật ký thao tác"
-        },
-        {
-            "menu_type": "parent_node",
-            "menu_name": "admin",
-            "title": "Cài đặt: Hệ thống"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "system",
-            "title": "Cài đặt hệ thống"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "safety_check_setting",
-            "title": "Cài đặt xác nhận an toàn"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "meili_setting",
-            "title": "Cài đặt tìm kiếm toàn văn"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "feature",
-            "title": "Quản lý tính năng"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "plugin",
-            "title": "Plugin"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "backup",
-            "title": "Sao lưu"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "version_thinning",
-            "title": "Tinh giản phiên bản"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "tuning",
-            "title": "Tinh chỉnh hiệu năng"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "security_check",
-            "title": "Kiểm tra bảo mật"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "scheduled_jobs",
-            "title": "Tác vụ theo lịch"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "sync",
-            "title": "Đồng bộ dữ liệu"
-        },
-        {
-            "menu_type": "system",
             "menu_name": "guests",
             "title": "Khách"
         },
@@ -632,8 +562,143 @@
         },
         {
             "menu_type": "system",
+            "menu_name": "api_setting",
+            "title": "Cài đặt API"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "country_filter",
+            "title": "Giới hạn truy cập theo quốc gia"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_automation",
+            "title": "Quản trị: Tự động hóa"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "workflow",
+            "title": "Quy trình làm việc"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "automations",
+            "title": "Tự động hóa"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "scheduled_jobs",
+            "title": "Tác vụ theo lịch"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "sync",
+            "title": "Đồng bộ dữ liệu"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_appearance",
+            "title": "Quản trị: Giao diện"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "appearance",
+            "title": "Giao diện"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "menu",
+            "title": "Menu"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_plugins",
+            "title": "Quản trị: Plugin"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "plugin",
+            "title": "Plugin"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin",
+            "title": "Quản trị: Cài đặt"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "system",
+            "title": "Cài đặt hệ thống"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "feature",
+            "title": "Quản lý tính năng"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "safety_check_setting",
+            "title": "Cài đặt xác nhận an toàn"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "tuning",
+            "title": "Tinh chỉnh hiệu năng"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "maintenance",
+            "title": "Chế độ bảo trì"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_logs",
+            "title": "Quản trị: Nhật ký và kiểm tra"
+        },
+        {
+            "menu_type": "system",
             "menu_name": "log_management",
             "title": "Quản lý log"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "operation_log",
+            "title": "Nhật ký thao tác"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "log_alerts",
+            "title": "Cảnh báo nhật ký"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "log_integrity",
+            "title": "Phát hiện giả mạo nhật ký"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "insights",
+            "title": "Thông tin chi tiết"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "security_check",
+            "title": "Kiểm tra bảo mật"
+        },
+        {
+            "menu_type": "parent_node",
+            "menu_name": "admin_tools",
+            "title": "Quản trị: Công cụ"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "backup",
+            "title": "Sao lưu"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "version_thinning",
+            "title": "Tinh giản phiên bản"
         },
         {
             "menu_type": "system",
@@ -647,23 +712,8 @@
         },
         {
             "menu_type": "system",
-            "menu_name": "automations",
-            "title": "Tự động hóa"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "insights",
-            "title": "Thông tin chi tiết"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "maintenance",
-            "title": "Chế độ bảo trì"
-        },
-        {
-            "menu_type": "system",
-            "menu_name": "appearance",
-            "title": "Giao diện"
+            "menu_name": "trash",
+            "title": "Thùng rác"
         }
     ]
 }

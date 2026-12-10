@@ -4803,6 +4803,17 @@ IP 地址: :ip
         'title' => '菜单显示名称',
         'visible_role_groups' => '可见的角色组',
         'visible_role_groups_help' => '此菜单（上级）及其中的菜单仅对所选角色组的成员显示。留空时与以前一样对所有人显示（其中各菜单的权限照常适用）。系统管理员始终可见。',
+        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        'admin_groups' => [
+            'data' => '管理：数据',
+            'users' => '管理：用户与权限',
+            'automation' => '管理：自动化',
+            'appearance' => '管理：外观',
+            'plugins' => '管理：插件',
+            'settings' => '管理：设置',
+            'logs' => '管理：日志与审计',
+            'tools' => '管理：工具',
+        ],
         'arrange' => [
             'button' => '按标准顺序整理',
             'description' => '将 Exment 和官方插件的菜单整理成与新安装站点相同的顺序（功能地图的分类、3 个设置）。您自己创建的菜单、表菜单及其他菜单不会移动，也不会删除任何菜单。“HOME”“主数据管理”“管理员设置”的名称仅在仍为 Exment 设定的名称时才会更改。整理前的菜单会被保留，可以通过“撤销”恢复。',
