@@ -1993,6 +1993,7 @@ return [
         'password_reset_throttled' => 'Email đặt lại mật khẩu vừa được gửi. Vui lòng chờ một lát rồi thử lại.',
         'back_login_page' => 'Quay lại trang đăng nhập',
         'sso_provider_error' => 'Không thể lấy thông tin đăng nhập từ nhà cung cấp. Nếu thất bại nhiều lần, vui lòng liên hệ quản trị viên.',
+        'saml_login_failed' => 'Đăng nhập SAML thất bại. Vui lòng liên hệ quản trị viên.',
         'saml_logout_not_confirmed' => 'Không thể xác nhận việc đăng xuất tại nhà cung cấp danh tính. Bạn đã đăng xuất khỏi trang này. Để kết thúc cả phiên tại nhà cung cấp, hãy đóng trình duyệt.',
         'sso_email_unverified' => 'Địa chỉ email chưa được xác nhận trên dịch vụ bạn đã dùng để đăng nhập. Vui lòng xác nhận rồi đăng nhập lại.',
         'noexists_user' => 'Người dùng không tồn tại trong Exment. Vui lòng liên hệ quản trị viên để thêm người dùng trước.',

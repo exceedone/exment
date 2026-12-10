@@ -1993,6 +1993,7 @@ return [
         'password_reset_throttled' => 'Se envió recientemente un enlace para restablecer la contraseña. Espere un momento antes de volver a intentarlo.',
         'back_login_page' => 'Volver a la página de inicio de sesión',
         'sso_provider_error' => 'No se pudo obtener la información de inicio de sesión del proveedor. Si falla repetidamente, póngase en contacto con el administrador.',
+        'saml_login_failed' => 'Error al iniciar sesión con SAML. Póngase en contacto con el administrador.',
         'saml_logout_not_confirmed' => 'No se pudo confirmar el cierre de sesión en el proveedor de identidad. Ha cerrado sesión en este sitio. Para finalizar también la sesión en el proveedor, cierre el navegador.',
         'sso_email_unverified' => 'La dirección de correo electrónico no está confirmada en el servicio con el que inició sesión. Confírmela y vuelva a iniciar sesión.',
         'noexists_user' => 'El usuario no existe en Exment. Póngase en contacto con el administrador para que añada primero el usuario.',

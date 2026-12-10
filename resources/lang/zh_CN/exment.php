@@ -1993,6 +1993,7 @@ return [
         'password_reset_throttled' => '密码重置邮件已发送。请稍后再试。',
         'back_login_page' => '返回登录页面',
         'sso_provider_error' => '无法从提供商获取登录信息。如果多次失败，请联系管理员。',
+        'saml_login_failed' => 'SAML 登录失败。请联系管理员。',
         'saml_logout_not_confirmed' => '无法确认身份提供商一侧的注销。您已从本站点注销。如需同时结束提供商一侧的会话，请关闭浏览器。',
         'sso_email_unverified' => '您登录所用的服务中，电子邮件地址尚未验证。请验证后重新登录。',
         'noexists_user' => 'Exment 中不存在该用户。请联系管理员先添加用户。',
