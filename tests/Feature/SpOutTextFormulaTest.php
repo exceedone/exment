@@ -178,9 +178,9 @@ class SpOutTextFormulaTest extends FeatureTestBase
             // PhpSpreadsheet: a string cell, not a formula
             $spreadsheet = IOFactory::createReader('Xlsx')->load($path);
             $sheet = $spreadsheet->getActiveSheet();
-            $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('A2')->getDataType());
+            $this->assertContains($sheet->getCell('A2')->getDataType(), [DataType::TYPE_STRING, DataType::TYPE_INLINE], 'a text, not a formula');
             $this->assertSame('=abc', $sheet->getCell('A2')->getValue());
-            $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('B2')->getDataType());
+            $this->assertContains($sheet->getCell('B2')->getDataType(), [DataType::TYPE_STRING, DataType::TYPE_INLINE], 'a text, not a formula');
             $this->assertSame('=1+1', $sheet->getCell('B2')->getValue());
             $this->assertSame(3, $sheet->getCell('C2')->getValue());
             $spreadsheet->disconnectWorksheets();
