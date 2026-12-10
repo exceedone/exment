@@ -1395,6 +1395,7 @@ return [
         'password_reset_throttled' => 'Se envió recientemente un enlace para restablecer la contraseña. Espere un momento antes de volver a intentarlo.',
         'back_login_page' => 'Volver a la página de inicio de sesión',
         'sso_provider_error' => 'No se pudo obtener la información de inicio de sesión del proveedor. Si falla repetidamente, póngase en contacto con el administrador.',
+        'saml_login_failed' => 'Error al iniciar sesión con SAML. Póngase en contacto con el administrador.',
         'sso_email_unverified' => 'La dirección de correo electrónico no está confirmada en el servicio con el que inició sesión. Confírmela y vuelva a iniciar sesión.',
         'noexists_user' => 'El usuario no existe en Exment. Póngase en contacto con el administrador para que añada primero el usuario.',
         'throttle' => 'Hay demasiados intentos de inicio de sesión. Vuelva a intentarlo dentro de %s minutos.',
@@ -1507,6 +1508,7 @@ return [
         ],
         'message' => [
             'not_install_library' => '*No se ha configurado la biblioteca necesaria para ejecutar :name. Realice la instalación siguiendo <a href=":url" target="_blank">estos pasos<i class="fa fa-external-link"></i></a>.',
+            'saml_library_outdated' => '*La biblioteca SAML (onelogin/php-saml :version) está desactualizada. Para actualizarla a :min_version o superior, ejecute composer update onelogin/php-saml robrichards/xmlseclibs en el servidor.',
             'login_provider_caution' => '*Primero se requiere una configuración adicional para el inicio de sesión con OAuth. Realice la instalación siguiendo <a href=":url" target="_blank">estos pasos<i class="fa fa-external-link"></i></a>.',
             'login_test_description' => 'Pruebe el inicio de sesión con la información de inicio de sesión configurada.<br />Se recomienda realizar una prueba de inicio de sesión antes de activar la configuración de inicio de sesión. <br>*Si ha cambiado algún valor de configuración, guárdelo primero y después realice la prueba.',
             'not_match_mapping' => 'El :mappingKey especificado en el campo :key de Exment no está incluido en los campos del proveedor.',
