@@ -300,40 +300,78 @@ class FormReadOnlyKeptValuesTest extends FeatureTestBase
         $this->assertSame('copied from', $made->getValue('text'));
     }
 
-    public function testAPublicFormWithTheValuesOfItsUrlKeepsThem(): void
+    protected function publicForm(): PublicForm
     {
-        $table = $this->table(TestDefine::TESTDATA_TABLE_NAME_EDIT);
-        $form = CustomForm::getDefault($table);
+        $form = CustomForm::getDefault($this->table(TestDefine::TESTDATA_TABLE_NAME_EDIT));
         /** @var PublicForm|null $public */
         $public = PublicForm::query()->where('custom_form_id', $form->id)->where('active_flg', 1)->orderBy('id')->first();
         if (!isset($public)) {
             $this->markTestSkipped('no public form in the test data');
         }
         $public->setOption('use_default_query', '1');
+        $public->setOption('use_confirm', '0');
         $public->save();
         $this->readOnly('text', TestDefine::TESTDATA_TABLE_NAME_EDIT);
-
         \Auth::guard('admin')->logout();
         System::clearRequestSession();
-        $page = strval($this->get($public->getUrl() . '?value_text=from-url')->getContent());
-        $this->assertStringContainsString('from-url', $page);
+        return $public;
+    }
+
+    /**
+     * The hidden inputs of a public form page (not the values).
+     *
+     * @return array<string, mixed>
+     */
+    protected function hiddenInputs(string $page): array
+    {
         $data = [];
         preg_match_all('/<input[^>]*type="hidden"[^>]*>/', $page, $inputs);
         foreach ($inputs[0] as $input) {
-            if (preg_match('/name="([^"]+)"/', $input, $name) && !str_starts_with($name[1], 'value[')) {
+            if (preg_match('/name="([^"]+)"/', $input, $name) && strpos($name[1], 'value[') !== 0) {
                 preg_match('/value="([^"]*)"/', $input, $value);
                 $data[html_entity_decode($name[1])] = html_entity_decode($value[1] ?? '');
             }
         }
-        $data['value'] = ['text' => 'from-url'];
+        return $data;
+    }
+
+    protected function postPublic(PublicForm $public, string $url, string $text): ?CustomValue
+    {
+        $table = $this->table(TestDefine::TESTDATA_TABLE_NAME_EDIT);
+        $page = strval($this->get($public->getUrl() . '?value_text=from-url')->getContent());
+        $data = $this->hiddenInputs($page);
+        $data['value'] = ['text' => $text];
 
         $model = $table->getValueModel();
         $max = intval($model->query()->withoutGlobalScopes()->max('id'));
         System::clearRequestSession();
-        $this->post($public->getUrl('create'), $data);
+        $this->post($url, $data);
 
-        $made = $model->query()->withoutGlobalScopes()->where('id', '>', $max)->orderByDesc('id')->first();
+        return $model->query()->withoutGlobalScopes()->where('id', '>', $max)->orderByDesc('id')->first();
+    }
+
+    public function testAPublicFormWithTheValuesOfItsUrlKeepsThem(): void
+    {
+        $public = $this->publicForm();
+
+        $page = strval($this->get($public->getUrl() . '?value_text=from-url')->getContent());
+        $this->assertStringContainsString('from-url', $page);
+        $this->assertStringContainsString('create?value_text=from-url', $page, 'the address the form sends to keeps the values of the URL');
+
+        // the value of the URL is saved, not the one sent
+        $made = $this->postPublic($public, $public->getUrl('create') . '?value_text=from-url', 'sent');
+
         $this->assertNotNull($made, 'the public form saved a record');
         $this->assertSame('from-url', $made->getValue('text'));
+    }
+
+    public function testAPublicFormSentWithoutTheValuesOfTheUrlKeepsTheDefault(): void
+    {
+        $public = $this->publicForm();
+
+        $made = $this->postPublic($public, $public->getUrl('create'), 'sent');
+
+        $this->assertNotNull($made, 'the public form saved a record');
+        $this->assertNotSame('sent', $made->getValue('text'));
     }
 }

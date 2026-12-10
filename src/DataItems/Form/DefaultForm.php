@@ -612,7 +612,7 @@ EOT;
         }
         $model = $form->model();
         $calc_columns = [];
-        /** @var array<string, mixed>|bool|null $start the values a new record starts from (readOnlyStartValues) */
+        /** @var array<string, mixed>|false|null $start the values a new record starts from (readOnlyStartValues) */
         $start = null;
         foreach ($this->custom_form->custom_form_blocks as $custom_form_block) {
             if (intval($custom_form_block->form_block_type) !== FormBlockType::DEFAULT) {
@@ -660,18 +660,18 @@ EOT;
                         continue;
                     }
                     $item->setFormColumnOptions($form_column);
+                    // a public form with "use URL values as defaults": the values of the URL,
+                    // which the form keeps in the address it sends to (PublicForm::getDefaultQuery)
+                    if ($this->enableDefaultQuery) {
+                        $item->options(['enable_default_query' => true]);
+                    }
                     $value = $item->getDefaultValue();
 
                     // a new record that starts from other values: the form showed those
                     if (!isset($start)) {
                         $start = $this->readOnlyStartValues();
                     }
-                    if ($start === true) {
-                        // a public form with the values of its URL: the page has them
-                        if (array_has($input, 'value.' . $name)) {
-                            $value = array_get($input, 'value.' . $name);
-                        }
-                    } elseif (is_array($start) && $column->column_type !== ColumnType::AUTO_NUMBER) {
+                    if (is_array($start) && $column->column_type !== ColumnType::AUTO_NUMBER) {
                         // a copy: the value of the record it was made from (the default when
                         // that is empty, as the form shows it)
                         $from = array_get($start, $name);
@@ -771,19 +771,17 @@ EOT;
 
     /**
      * The values a new record starts from, for its read-only columns:
-     * - true: a public form with the values of its URL (anyone may write the URL, so the page
-     *   has the values sent);
      * - the values of the record copied (create?copy_id=) or of the record a "copy from" setting
      *   copies (#1828), when the form that was sent says so (READ_ONLY_START_KEYS) and the user
      *   may see that record;
      * - false: none (the defaults).
      *
-     * @return array<string, mixed>|bool
+     * @return array<string, mixed>|false
      */
     protected function readOnlyStartValues()
     {
         if ($this->isPublicForm()) {
-            return $this->enableDefaultQuery;
+            return false;
         }
         $request = request();
 
