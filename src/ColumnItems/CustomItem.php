@@ -860,6 +860,24 @@ abstract class CustomItem implements ItemInterface
     }
 
     /**
+     * The column to sort a view by. On a table reading the typed columns, a typed column whose cast only rounds
+     * (a decimal with "decimal digits") is sorted by itself, so its index can be used
+     * (PhysicalQueryRouting::isSortCastRedundant); otherwise the cast column, as before.
+     *
+     * @return string
+     */
+    public function getSortWrapTableColumn(): string
+    {
+        $source = (string)$this->getCastSourceColumnName();
+        list($type, , $options) = $this->getCastOptions();
+        if ($this->getCastName() !== null
+            && \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::isSortCastRedundant($this->custom_column, $source, (string)$type, (array)$options)) {
+            return \Exment::wrapColumn($this->getTableColumn($source));
+        }
+        return $this->getCastWrapTableColumn();
+    }
+
+    /**
      * Table-qualified column for the "empty" / "not empty" view filters
      * (same as getTableColumn() today).
      *

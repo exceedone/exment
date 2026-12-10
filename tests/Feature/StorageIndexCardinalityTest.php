@@ -141,6 +141,61 @@ class StorageIndexCardinalityTest extends FeatureTestBase
         $this->assertSame('candidate', $plan['filtered']['status']);
     }
 
+    /**
+     * The sort of a view by a decimal column with "decimal digits" (`CAST(pcol AS DECIMAL(50, 2))` before): the
+     * typed column itself, so its index serves the sort (2026-12-10: 1.9-2.3 s for 1,000,000 rows), same records in
+     * the same order as on JSON. The sorted column gets its index without a budget.
+     */
+    public function testTheSortOfADecimalViewUsesTheTypedColumnAndItsIndex(): void
+    {
+        $table = $this->newTable('hyb_dsort_' . substr(md5((string)microtime(true)), 0, 8), [
+            ['amount', ColumnType::DECIMAL, ['decimal_digit' => '2']],
+        ]);
+        $amount = CustomColumn::getEloquent('amount', CustomTable::getEloquent($table->table_name));
+        $views = [];
+        foreach ([1, -1] as $dir) {
+            $view = \Exceedone\Exment\Model\CustomView::create(['custom_table_id' => $table->id, 'view_view_name' => 'dsort ' . $dir,
+                'view_type' => ViewType::SYSTEM, 'view_kind_type' => ViewKindType::DEFAULT]);
+            $sort = new \Exceedone\Exment\Model\CustomViewSort();
+            $sort->custom_view_id = $view->id;
+            $sort->view_column_type = \Exceedone\Exment\Enums\ConditionType::COLUMN;
+            $sort->view_column_table_id = $table->id;
+            $sort->view_column_target_id = $amount->id;
+            $sort->sort = $dir;
+            $sort->priority = 1;
+            $sort->save();
+            $views[$dir] = (int)$view->id;
+        }
+        System::clearCache();
+        $table = CustomTable::getEloquent($table->table_name);
+        foreach (['3.5', '1.25', '-1', '10', '2', '1.25'] as $v) {
+            $table->getValueModel()->setValue(['amount' => $v])->save();
+        }
+        $run = function (int $dir) use ($table, $views): array {
+            System::clearCache();
+            $q = CustomTable::getEloquent($table->id)->getValueQuery();
+            \Exceedone\Exment\Model\CustomView::find($views[$dir])->filterSortModel($q);
+            $q->orderBy(getDBTableName($table) . '.id', $dir === 1 ? 'asc' : 'desc');
+            return ['sql' => $q->toSql(), 'ids' => array_map('intval', $q->pluck('id')->all())];
+        };
+        $json = [1 => $run(1), -1 => $run(-1)];
+        $this->assertStringContainsString('CAST(', $json[1]['sql'], 'JSON: the cast, as before');
+
+        $this->toPhysicalRead($table);
+        $table = CustomTable::getEloquent($table->table_name);
+        foreach ([1, -1] as $dir) {
+            $physical = $run($dir);
+            $this->assertStringNotContainsString('CAST(', $physical['sql'], 'the typed column itself');
+            $this->assertStringContainsString(PhysicalNaming::stagingColumn($amount), $physical['sql']);
+            $this->assertSame($json[$dir]['ids'], $physical['ids'], 'the same records in the same order');
+        }
+
+        $plan = $this->candidates($table);
+        $this->assertSame(['sort', 'candidate'], [$plan['amount']['source'], $plan['amount']['status']]);
+        $result = app(StorageAutoIndexer::class)->runOnce($table);
+        $this->assertSame(['created', PhysicalNaming::stagingIndex($amount)], [$result['outcome'], $result['index_name']], 'no budget needed for a sorted column');
+    }
+
     public function testTheStatisticsAreRefreshedOutsideATransactionOnly(): void
     {
         $table = $this->convertedTable('hyb_stat_');

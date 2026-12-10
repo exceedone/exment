@@ -90,9 +90,10 @@ class StorageAutoIndexViewsTest extends FeatureTestBase
 
         $this->assertSame('candidate', $plan['sorted']['status']);
         $this->assertSame(['sort'], $plan['sorted']['used_by']);
-        $this->assertSame('view', $plan['sorted']['source']);
+        $this->assertSame('sort', $plan['sorted']['source'], 'a sorted column is indexed like the search index');
         $this->assertSame('candidate', $plan['searched']['status']);
         $this->assertSame('setting', $plan['searched']['source']);
+        $this->assertSame('view', $plan['filtered']['source']);
         $this->assertSame('candidate', $plan['filtered']['status']);
         $this->assertSame(['filter'], $plan['filtered']['used_by']);
         $this->assertSame('candidate', $plan['summed']['status']);
@@ -119,21 +120,24 @@ class StorageAutoIndexViewsTest extends FeatureTestBase
     /**
      * ISS00064 H-21: no budget is configured (the default), and the converted table must still have the indexes
      * the user turned on: a selective filter on a 1,000,000-row table went from 0.009 s to 1.4 s without them.
-     * The indexes of the columns a view merely uses stay behind the budget.
+     * The columns a view sorts by get theirs too (2026-12-10: a sort of 1,000,000 rows without one took 2-4 s);
+     * the columns a view only filters by stay behind the budget.
      */
     public function testWithoutABudgetTheColumnsOfTheIndexSettingStillGetTheirIndexes(): void
     {
         $this->assertNull(config('exment.storage_auto_index_budget'), 'the default: no budget');
         $table = $this->newTable('hyb_own_' . substr(md5((string)microtime(true)), 0, 8), [
+            ['filtered', ColumnType::INTEGER, []], // only a view filters by it
+            ['sorted', ColumnType::INTEGER, []],   // only a view sorts by it (before the others: made after them)
             ['searched', ColumnType::INTEGER, ['index_enabled' => '1']],
             ['day', ColumnType::DATE, ['index_enabled' => '1']],
-            ['sorted', ColumnType::INTEGER, []],   // only a view sorts by it
         ]);
         $col = function (string $name) use ($table): CustomColumn {
             return CustomColumn::getEloquent($name, CustomTable::getEloquent($table->table_name));
         };
         $list = $this->makeView($table, ViewKindType::DEFAULT);
         DB::table('custom_view_sorts')->insert(['custom_view_id' => $list, 'view_column_type' => 0, 'view_column_table_id' => $table->id, 'view_column_target_id' => $col('sorted')->id, 'sort' => 1, 'priority' => 1]);
+        DB::table('custom_view_filters')->insert(['custom_view_id' => $list, 'view_column_type' => 0, 'view_column_table_id' => $table->id, 'view_column_target_id' => $col('filtered')->id, 'view_filter_condition' => 1]);
         System::clearCache();
 
         $this->toPhysicalRead($table);
@@ -149,7 +153,7 @@ class StorageAutoIndexViewsTest extends FeatureTestBase
         for ($i = 0; $i < 5; $i++) {
             $result = $indexer->runOnce($table);
             if ($result['outcome'] !== 'created') {
-                $this->assertSame(['skipped', 'nothing_to_create'], [$result['outcome'], $result['reason']], 'the view-only column waits for a budget');
+                $this->assertSame(['skipped', 'nothing_to_create'], [$result['outcome'], $result['reason']], 'the filtered column waits for a budget');
                 break;
             }
             $created[] = $result['index_name'];
@@ -157,16 +161,36 @@ class StorageAutoIndexViewsTest extends FeatureTestBase
         $names = array_map(function ($i) {
             return (string)$i['name'];
         }, Schema::getIndexes($db));
-        $expected = [PhysicalNaming::stagingIndex($col('searched')), PhysicalNaming::stagingIndex($col('day'))];
-        $this->assertEqualsCanonicalizing($expected, $created, 'exactly the two indexes of the setting');
+        $expected = [PhysicalNaming::stagingIndex($col('searched')), PhysicalNaming::stagingIndex($col('day')), PhysicalNaming::stagingIndex($col('sorted'))];
+        $this->assertSame($expected, $created, 'the indexes of the setting, then the sorted column');
         foreach ($expected as $name) {
             $this->assertContains($name, $names);
         }
-        $this->assertNotContains(PhysicalNaming::stagingIndex($col('sorted')), $names, 'no budget: no index for a column only a view uses');
+        $this->assertNotContains(PhysicalNaming::stagingIndex($col('filtered')), $names, 'no budget: no index for a column a view only filters by');
 
-        // with a budget the view-only column gets its index too
+        // with a budget the filtered column gets its index too
         config(['exment.storage_auto_index_budget' => 40]);
         $result = $indexer->runOnce($table);
-        $this->assertSame(['created', PhysicalNaming::stagingIndex($col('sorted'))], [$result['outcome'], $result['index_name']]);
+        $this->assertSame(['created', PhysicalNaming::stagingIndex($col('filtered'))], [$result['outcome'], $result['index_name']]);
+    }
+
+    /** exment.storage_auto_index_sort_columns = false: a sorted column waits for a budget, as before 2026-12-10. */
+    public function testTheSortedColumnsCanWaitForABudget(): void
+    {
+        config(['exment.storage_auto_index_sort_columns' => false]);
+        $table = $this->newTable('hyb_srt_' . substr(md5((string)microtime(true)), 0, 8), [
+            ['sorted', ColumnType::INTEGER, []],
+        ]);
+        $sorted = CustomColumn::getEloquent('sorted', CustomTable::getEloquent($table->table_name));
+        $list = $this->makeView($table, ViewKindType::DEFAULT);
+        DB::table('custom_view_sorts')->insert(['custom_view_id' => $list, 'view_column_type' => 0, 'view_column_table_id' => $table->id, 'view_column_target_id' => $sorted->id, 'sort' => 1, 'priority' => 1]);
+        System::clearCache();
+        $this->toPhysicalRead($table);
+        $table = CustomTable::getEloquent($table->table_name);
+        $plan = app(StorageAutoIndexer::class)->plan($table);
+        $this->assertFalse($plan['enabled']);
+        $this->assertSame('view', $plan['candidates'][0]['source']);
+        $result = app(StorageAutoIndexer::class)->runOnce($table);
+        $this->assertSame(['skipped', 'nothing_to_create'], [$result['outcome'], $result['reason']]);
     }
 }

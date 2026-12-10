@@ -1295,8 +1295,9 @@ return [
     | index the schema reports (index columns, system, manual and automatic indexes). Automatic
     | indexes are created only while the table is below this budget and the engine limit.
     | No default (null, decided: no number is chosen for every site): while unset, the columns with
-    | index_enabled still get their indexes after the cutover, and the columns that only the views of
-    | the table use get none. Set a number to have those indexed too (each index costs space and write time).
+    | index_enabled and the columns a view sorts by (storage_auto_index_sort_columns) still get their
+    | indexes after the cutover, and the columns that the views only filter, summarize or group by get none.
+    | Set a number to have those indexed too (each index costs space and write time).
     | The claim timeout (seconds) after which an unfinished index claim is considered abandoned.
     |
     */
@@ -1305,6 +1306,9 @@ return [
     // SQL Server editions without ONLINE index builds (Standard/Express...): automatic indexes are
     // refused unless this is true - an offline build blocks the table (maintenance window only).
     'storage_auto_index_sqlsrv_allow_offline' => env('EXMENT_STORAGE_AUTO_INDEX_SQLSRV_ALLOW_OFFLINE', false),
+    // The columns a view sorts by get their index like the columns with the search index on: without a budget,
+    // bounded by the engine limit (and by the budget when one is set). False: they wait for a budget (as before).
+    'storage_auto_index_sort_columns' => env('EXMENT_STORAGE_AUTO_INDEX_SORT_COLUMNS', true),
     // Columns with few values (ISS00064; StorageAutoIndexer::applyCardinality). Estimated from the first `sample`
     // rows when the indexes are planned: few values = at least `min_rows` non-empty values and
     // distinct / non-empty < `ratio`. Mode 'composite' (default): such a column gets an index on (column, id) when

@@ -23,7 +23,10 @@ use Illuminate\Support\Facades\DB;
  * assignees) gets no index or an index on (column, id) - see applyCardinality(). After the last index the
  * statistics of the table are refreshed (StorageStatistics).
  *
- * Budget (config exment.storage_auto_index_budget): required for the columns a view merely uses.
+ * Budget (config exment.storage_auto_index_budget): required for the columns a view only filters, summarizes or
+ * groups by. The columns of the search index (source 'setting') and the columns a view sorts by (source 'sort',
+ * exment.storage_auto_index_sort_columns, default on) are indexed without one, bounded by the engine limit only;
+ * when a budget is set it bounds all of them, made in the order setting, sort, view.
  * No approved limit exists (D-8 is open; column_index_enabled_count limits index-enabled columns,
  * not indexes of a table), so without it only the columns whose index setting is on get an index
  * (ISS00064 H-21: a converted table must not lose the indexes the user turned on; the engine limit
@@ -154,8 +157,10 @@ class StorageAutoIndexer
         $usedByViews = static::columnsUsedByViews($table);
         foreach ($table->custom_columns_cache as $column) {
             $type = PhysicalColumnType::of($column);
+            $usedBy = $usedByViews[(int)$column->id] ?? [];
+            $source = $column->index_enabled ? 'setting' : ((static::indexesSortColumns() && in_array('sort', $usedBy, true)) ? 'sort' : 'view');
             $entry = ['column' => (string)$column->column_name, 'staging_column' => null, 'index_name' => null, 'status' => null,
-                'source' => $column->index_enabled ? 'setting' : 'view', 'used_by' => $usedByViews[(int)$column->id] ?? [],
+                'source' => $source, 'used_by' => $usedBy,
                 'shape' => 'single', 'cardinality' => null];
             if (!$column->index_enabled && !isset($usedByViews[(int)$column->id])) {
                 continue; // the index setting is on, or a view of the table uses the column
@@ -183,14 +188,26 @@ class StorageAutoIndexer
             $candidates[] = $entry;
         }
         $candidates = $this->applyCardinality($db_table_name, $candidates);
+        // made in this order: the search-index columns, the sorted columns, the others (stable within each)
+        $rank = ['setting' => 0, 'sort' => 1, 'view' => 2];
+        $order = array_keys($candidates);
+        usort($order, function ($a, $b) use ($candidates, $rank) {
+            return [$rank[$candidates[$a]['source']] ?? 3, $a] <=> [$rank[$candidates[$b]['source']] ?? 3, $b];
+        });
+        $candidates = array_map(function ($k) use ($candidates) {
+            return $candidates[$k];
+        }, $order);
 
-        // Without a budget only the columns whose index setting is on are indexed (ISS00064 H-21): the user chose
-        // those indexes, they had them before the conversion, so the typed column must not lose them; the engine
-        // limit is the only bound. The indexes of columns a view merely uses need the budget.
+        // Without a budget only the columns whose index setting is on (ISS00064 H-21: the user chose those
+        // indexes, they had them before the conversion, so the typed column must not lose them) and the columns a
+        // view sorts by (a sort of 1,000,000 rows without an index read every row: 2-4 s on 2026-12-10; off with
+        // exment.storage_auto_index_sort_columns=false) are indexed; the engine limit is the only bound. The indexes
+        // of the columns a view only filters, summarizes or groups by need the budget. With a budget, the budget
+        // bounds them all, in the order above.
         $limit = min($budget ?? $engineMax, $engineMax);
         $hasOwn = false;
         foreach ($candidates as $c) {
-            if ($c['source'] === 'setting' && $c['status'] === 'candidate') {
+            if (static::needsNoBudget($c) && $c['status'] === 'candidate') {
                 $hasOwn = true;
             }
         }
@@ -242,7 +259,7 @@ class StorageAutoIndexer
             $next = null;
             foreach ($plan['candidates'] as $c) {
                 // no budget: only the columns of the index setting (see plan())
-                if ($c['status'] === 'candidate' && ($plan['budget'] !== null || $c['source'] === 'setting')) {
+                if ($c['status'] === 'candidate' && ($plan['budget'] !== null || static::needsNoBudget($c))) {
                     $next = $c;
                     break;
                 }
@@ -307,6 +324,22 @@ class StorageAutoIndexer
         }
         $this->finish($runId, $next, 'failed', $error ?? 'not_created');
         return ['outcome' => 'failed', 'reason' => $error ?? 'not_created', 'index_name' => $next['index_name'], 'remaining' => $this->remaining($table)];
+    }
+
+    /** Whether the columns a view sorts by get their index without a budget (config, default true). */
+    public static function indexesSortColumns(): bool
+    {
+        return boolval(config('exment.storage_auto_index_sort_columns', true));
+    }
+
+    /**
+     * Whether a candidate is indexed without a configured budget: its search index is on, or a view sorts by it.
+     *
+     * @param array<string, mixed> $candidate
+     */
+    public static function needsNoBudget(array $candidate): bool
+    {
+        return in_array($candidate['source'] ?? null, ['setting', 'sort'], true);
     }
 
     /**
@@ -491,7 +524,7 @@ class StorageAutoIndexer
             return 0;
         }
         return count(array_filter($plan['candidates'], function ($c) use ($plan) {
-            return $c['status'] === 'candidate' && ($plan['budget'] !== null || $c['source'] === 'setting');
+            return $c['status'] === 'candidate' && ($plan['budget'] !== null || static::needsNoBudget($c));
         }));
     }
 
