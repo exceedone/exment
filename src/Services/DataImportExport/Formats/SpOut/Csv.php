@@ -14,6 +14,24 @@ class Csv extends SpOut
     // @phpstan-ignore-next-line
     protected $accept_extension = 'csv,zip';
 
+    /**
+     * Whether the export writes the BOM; null: the setting "export_append_csv_bom".
+     *
+     * @var bool|null
+     */
+    protected $bom;
+
+    /**
+     * Write the BOM (true) or not (false) whatever the setting says (the operation log: true).
+     *
+     * @return $this
+     */
+    public function bom(?bool $bom)
+    {
+        $this->bom = $bom;
+        return $this;
+    }
+
 
     /**
      * Get all csv's row count
@@ -86,7 +104,7 @@ class Csv extends SpOut
     // @phpstan-ignore-next-line
     protected function createWriter($spreadsheet)
     {
-        return new CsvFileWriter();
+        return new CsvFileWriter($this->bom);
     }
 
 
