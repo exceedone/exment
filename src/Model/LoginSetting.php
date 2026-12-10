@@ -359,8 +359,7 @@ class LoginSetting extends ModelBase
     public static function getSamlAuth($login_provider, bool $isTest = false)
     {
         if (!\Exceedone\Exment\Services\Login\Saml\SamlAuth::available()) {
-            //TODO:exception
-            throw new \Exception();
+            throw new \Exception(\Exceedone\Exment\Services\Login\Saml\SamlAuth::missingMessage());
         }
 
         if (is_string($login_provider)) {

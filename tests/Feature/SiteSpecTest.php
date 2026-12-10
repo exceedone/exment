@@ -87,6 +87,30 @@ class SiteSpecTest extends FeatureTestBase
         $this->assertFalse(SiteSpec::isSecretSetting('site_name', []));
     }
 
+    public function testTheWebhooksOfTheAutomationsKeepTheirHostOnly(): void
+    {
+        $before = System::automation_webhooks();
+        try {
+            System::automation_webhooks([
+                'spec_hook' => ['url' => 'https://hooks.example.net/services/SPEC-HOOK-PATH?sig=SPEC-HOOK-QUERY', 'secret' => 'SPEC-HOOK-STORED-VALUE'],
+            ]);
+            System::clearCache();
+
+            $settings = array_column(SiteSpec::build(null, ['settings'])['sections']['settings'], null, 'name');
+            $this->assertArrayHasKey('automation_webhooks', $settings);
+            $this->assertSame('spec_hook (hooks.example.net)', $settings['automation_webhooks']['value']);
+
+            $markdown = MarkdownWriter::write(SiteSpec::build());
+            $this->assertStringContainsString('hooks.example.net', $markdown);
+            $this->assertStringNotContainsString('SPEC-HOOK-PATH', $markdown);
+            $this->assertStringNotContainsString('SPEC-HOOK-QUERY', $markdown);
+            $this->assertStringNotContainsString('SPEC-HOOK-STORED-VALUE', $markdown);
+        } finally {
+            System::automation_webhooks($before);
+            System::clearCache();
+        }
+    }
+
     public function testTheDownloads(): void
     {
         $this->get(admin_url('site_spec'))->assertOk()->assertSee('id="site-spec-form"', false);
