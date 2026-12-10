@@ -39,8 +39,9 @@
                     {{ exmtrans('storage_conversion.job_' . $job['phase'], ['step' => $sc('job_step', $job['step']), 'since' => date('Y-m-d H:i:s', $job['since'])]) }}</p>
                 @if($job['hint'] === 'waiting_worker')
                     <div class="alert alert-warning mt-2 mb-0 sc-job-hint-waiting">{{ exmtrans('storage_conversion.job_hint_waiting_worker', ['minutes' => $job['minutes'], 'queues' => $execution['worker_queues'] ?? 'exment-storage,default']) }}</div>
-                @elseif($job['hint'] === 'stalled' || $job['hint'] === 'not_queued')
-                    <div class="alert alert-warning mt-2 mb-0 sc-job-hint-{{ $job['hint'] === 'stalled' ? 'stalled' : 'not-queued' }}">
+                @elseif(in_array($job['hint'], ['stalled', 'not_queued', 'reserved_stale'], true))
+                    {{-- reserved_stale: the jobs table (database driver) has the job taken by a worker and not moving --}}
+                    <div class="alert alert-warning mt-2 mb-0 sc-job-hint-{{ str_replace('_', '-', $job['hint']) }}">
                         <div>{{ exmtrans('storage_conversion.job_hint_' . $job['hint'], ['minutes' => $job['minutes']]) }}</div>
                         <form method="POST" action="{{ $actionBase }}/requeue" class="mt-2 mb-0">{{ csrf_field() }}
                             <button type="submit" class="btn btn-default btn-sm" {{ $job['step'] === 'cleanup' ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_requeue') }}</button>
@@ -189,7 +190,7 @@
         @if($state === 'provisioning')
             <div class="alert alert-info sc-provisioning">{{ exmtrans('storage_conversion.provisioning_help') }}</div>
             {{-- a provision that stopped (failed, or no progress): its columns can be dropped and the table returned to JSON --}}
-            @if(!empty($status['failure']) || (($status['job']['hint'] ?? null) === 'stalled'))
+            @if(!empty($status['failure']) || in_array($status['job']['hint'] ?? null, ['stalled', 'reserved_stale'], true))
             <form method="POST" action="{{ $actionBase }}/deprovision" class="mb-3 sc-action--danger">{{ csrf_field() }}
                 <p class="text-muted">{{ exmtrans('storage_conversion.deprovision_help') }}</p>
                 <input type="text" name="confirm_table_name" class="form-control mb-2" placeholder="{{ $table->table_name }}" autocomplete="off" required>

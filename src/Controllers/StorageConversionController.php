@@ -240,10 +240,16 @@ class StorageConversionController extends AdminControllerBase
     }
 
     /**
-     * Queue again the step that has made no progress for a while (StorageJobProgress::HINT_STALLED): a worker that
-     * was stopped or restarted while it ran the step leaves the job reserved until retry_after of the queue
-     * connection. Safe while the old delivery is still alive or comes back later: every step continues from the
-     * database and does nothing twice (StorageConversionJob). The cleanup is a step back to JSON.
+     * Queue again the step that has made no progress for a while: a worker that was stopped or restarted while it ran
+     * the step leaves the job reserved until retry_after of the queue connection (HINT_RESERVED_STALE: read from the
+     * jobs table, database driver only; HINT_STALLED: from the cache, any driver), or the job never reached the queue
+     * (HINT_NOT_QUEUED).
+     *
+     * Safe while the old delivery is still alive or comes back later: the new job carries a new delivery token, so the
+     * old one stops at its next check (before it starts, before each batch, before it queues a next part), and every
+     * step continues from the database under its locks and does nothing twice (StorageConversionJob). The reserved row
+     * of the old job is deleted (database driver), so the queue does not deliver it again after retry_after.
+     * The cleanup is a step back to JSON.
      *
      * @param mixed $id
      * @return \Illuminate\Http\RedirectResponse
@@ -251,13 +257,21 @@ class StorageConversionController extends AdminControllerBase
     public function requeue(Request $request, $id)
     {
         $job = StorageJobProgress::status(intval($id));
-        // stalled, or never put on the queue (its job is not in the jobs table): the same step again
-        $step = ($job !== null && in_array($job['hint'], [StorageJobProgress::HINT_STALLED, StorageJobProgress::HINT_NOT_QUEUED], true)) ? $job['step'] : null;
-        return $this->act($id, function (CustomTable $table) use ($step) {
-            if ($step === null || !in_array($step, StorageJobFailure::STEPS, true)) {
+        $hints = [StorageJobProgress::HINT_STALLED, StorageJobProgress::HINT_NOT_QUEUED, StorageJobProgress::HINT_RESERVED_STALE];
+        $step = ($job !== null && in_array($job['hint'], $hints, true)) ? $job['step'] : null;
+        return $this->act($id, function (CustomTable $table) use ($step, $job) {
+            if ($step === null || $job === null || !in_array($step, StorageJobFailure::STEPS, true)) {
                 throw new StorageConversionException(exmtrans('storage_conversion.message_requeue_nothing'), []);
             }
-            $this->dispatchFor($table, $step);
+            $generation = TableStorage::fresh($table)->generation();
+            // the uniqueness lock of the step (normally released when the old job started) must not drop the new job
+            (new \Illuminate\Bus\UniqueLock(app(\Illuminate\Contracts\Cache\Repository::class)))
+                ->release(new StorageConversionJob((int)$table->id, $step, $generation));
+            // first the new delivery (its token replaces the old one), then the reserved row of the old job
+            StorageConversionJob::enqueue((int)$table->id, $step, $generation);
+            if (isset($job['job_id'], $job['reserved_at'])) {
+                StorageJobProgress::deleteReserved($job['job_id'], $job['reserved_at']);
+            }
             return 'message_queued';
         }, $step === StorageConversionJob::OP_CLEANUP);
     }

@@ -7884,6 +7884,7 @@ IP 地址: :ip
         'job_hint_waiting_worker' => ':minutes 分钟内没有 worker 取走作业。转换作业进入专用队列：请运行读取该队列的 worker：php artisan queue:work --queue=:queues',
         'job_hint_stalled' => '作业已有 :minutes 分钟以上没有进展。如果在作业中途停止或重启 worker，同一作业要等到队列的 retry_after 秒数过后才会重新投递。按“重新排入作业”会立即从中断处继续（运行两次也不会把同一列添加两次或把同一行写两次）。',
         'job_hint_not_queued' => ':minutes 分钟后作业仍不在队列中（排入队列失败）。请按“重新排入作业”。如果再次发生，请查看日志（storage/logs）。',
+        'job_hint_reserved_stale' => 'worker 很可能在作业中途停止了。按“重新排入作业”即可重新排入（等到 retry_after 之后也会自动重新排入）。',
         'action_requeue' => '重新排入作业',
         'message_requeue_nothing' => '没有需要重新排入的作业（正在进行或仍在等待）。',
         'worker_queue_note' => '转换作业进入专用队列。请运行读取该队列的 worker：php artisan queue:work --queue=:queues（队列名称可用 EXMENT_STORAGE_QUEUE 更改）',
