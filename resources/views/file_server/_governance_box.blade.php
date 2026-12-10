@@ -73,7 +73,7 @@
                             @if (!$gCanHold)<p class="exm-fs-muted" style="margin:2px 0 0">{{ exmtrans('version_thinning.folder_policy_admin_only') }}</p>@endif
                         </div>
                     @endif
-                    <button type="submit" class="btn btn-sm btn-default">{{ exmtrans('common.save') }}</button>
+                    <button type="submit" class="btn btn-sm btn-primary">{{ exmtrans('common.save') }}</button>
                 </form>
             @elseif (!$held && !isset($retained_until) && $can_download)
                 <p class="exm-fs-muted" style="margin:0">{{ exmtrans('file_server.rules_none') }}</p>

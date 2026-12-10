@@ -134,7 +134,32 @@ class Permission
     // @phpstan-ignore-next-line
     public static function error($message = null)
     {
-        return AdminPermission::error($message);
+        if (empty($message)) {
+            $message = trans('admin.deny');
+        }
+
+        // an ajax request (not pjax): the status and the message only, as before
+        if (!request()->pjax() && request()->ajax()) {
+            abort(403, $message);
+        }
+
+        // the page of the feature turned off: the message, whom to ask, and the way back home
+        // (HTTP 200 as before)
+        try {
+            $content = \ExmentAdminCore\Admin\Facades\Admin::content()
+                ->header(exmtrans('common.message.deny_title'))
+                ->row(view('exment::feature.denied', [
+                    'message' => strval($message),
+                    'note' => strval(exmtrans('common.message.deny_note')),
+                    'feature_url' => null,
+                    'home_url' => admin_url(''),
+                ])->render());
+        } catch (\Throwable $e) {
+            return AdminPermission::error($message);
+        }
+
+        /** @phpstan-ignore-next-line response() takes the content of the page */
+        \ExmentAdminCore\Admin\Middleware\Pjax::respond(response($content));
     }
 
     /**

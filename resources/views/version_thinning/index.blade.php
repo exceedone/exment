@@ -40,7 +40,7 @@
             </div></div></div>
             @endif
         </div>
-        <div class="box-footer"><button type="submit" class="btn btn-default pull-right">{{ trans('admin.save') }}</button></div>
+        <div class="box-footer"><button type="submit" class="btn btn-primary pull-right">{{ trans('admin.save') }}</button></div>
     </form>
 </div>
 
@@ -81,7 +81,7 @@
             @endif
         </div>
         @if(count($tables) > 0)
-        <div class="box-footer"><button type="submit" class="btn btn-default pull-right">{{ trans('admin.save') }}</button></div>
+        <div class="box-footer"><button type="submit" class="btn btn-primary pull-right">{{ trans('admin.save') }}</button></div>
         @endif
     </form>
 </div>
