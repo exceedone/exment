@@ -197,10 +197,10 @@ abstract class SpOut extends FormatBase
      * Such a cell has no computed value, so its text is the value ("=abc" stays "=abc", as in 7.3).
      * A formula saved in xlsx has the value computed by the program that saved the file.
      *
-     * @param Cell $cell
+     * @param Cell|\PhpOffice\PhpSpreadsheet\Cell\Cell $cell
      * @return mixed
      */
-    public static function getRawCellValue(Cell $cell)
+    public static function getRawCellValue($cell)
     {
         if ($cell instanceof Cell\FormulaCell) {
             return $cell->getComputedValue() ?? $cell->getValue();
