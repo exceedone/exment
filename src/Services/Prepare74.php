@@ -13,6 +13,18 @@ class Prepare74
     /** the PHP that Exment 7.4 needs */
     public const PHP_MIN = '8.3.0';
 
+    /**
+     * The database that Exment 7.4 needs (its Define::DATABASE_VERSION "min"): 7.4 stops on an
+     * older one, so the site is checked here before composer.json is changed.
+     *
+     * @var array<string, string>
+     */
+    public const DATABASE_MIN = [
+        'mysql' => '8.0',
+        'mariadb' => '10.11',
+        'sqlsrv' => '13.0',
+    ];
+
     /** the version of Exment the composer.json is set to */
     public const EXMENT = '^7.4';
 
@@ -30,7 +42,7 @@ class Prepare74
         'laravel/sanctum' => '^4.3.1',
         'laravel/tinker' => '^3.0',
         'elibyy/tcpdf-laravel' => '^13.0',
-        'phpoffice/phpspreadsheet' => '^2.4.2',
+        'phpoffice/phpspreadsheet' => '^2.4.10',
         'symfony/css-selector' => '^7.0|^8.0',
         'symfony/dom-crawler' => '^7.0|^8.0',
         'phpunit/phpunit' => '^12.5',
@@ -61,6 +73,41 @@ class Prepare74
     public static function phpOk(string $phpVersion = PHP_VERSION): bool
     {
         return version_compare($phpVersion, static::PHP_MIN, '>=');
+    }
+
+    /**
+     * The database of this site, when it can be read: ['type' => mysql|mariadb|sqlsrv, 'version' => ...].
+     *
+     * @return array{type: string, version: string}|null
+     */
+    public static function database(): ?array
+    {
+        return \Exceedone\Exment\Services\SystemRequire\Security\SupportedVersionSecurity::database();
+    }
+
+    /**
+     * The message when the database is older than Exment 7.4 needs; null when it is new enough,
+     * or when it is not known.
+     *
+     * @param array{type: string, version: string}|null $database
+     */
+    public static function databaseTooOld(?array $database): ?string
+    {
+        if (!isset($database)) {
+            return null;
+        }
+        $min = static::DATABASE_MIN[$database['type']] ?? null;
+        if ($min === null) {
+            return null;
+        }
+        // "10.6.21-MariaDB-ubu2204", "5.7.44-log", "15.00.2000": the numbers at the start
+        if (!preg_match('/^\d+(\.\d+)*/', $database['version'], $m) || version_compare($m[0], $min, '>=')) {
+            return null;
+        }
+        $names = ['mysql' => 'MySQL', 'mariadb' => 'MariaDB', 'sqlsrv' => 'SQL Server'];
+        $name = $names[$database['type']] ?? $database['type'];
+        return "This database is $name {$database['version']}: Exment 7.4 needs $name $min or later. Update the database first (with a backup), and check that Exment 7.3 runs on it. Nothing was changed.\n"
+            . "このデータベースは $name {$database['version']} です。Exment 7.4 には $name $min 以上が要ります。先に（バックアップを取ってから）データベースを新しくし、Exment 7.3 が動くことを確かめてください。何も変えていません。";
     }
 
     /**
