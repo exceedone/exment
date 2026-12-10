@@ -84,6 +84,11 @@ class Auth2factorReverifyTest extends FeatureTestBase
         System::clearRequestSession();
     }
 
+    /**
+     * The code of the user now (read from the database every time).
+     *
+     * @phpstan-impure
+     */
     protected function codeRow(): ?\stdClass
     {
         /** @var \stdClass|null */
