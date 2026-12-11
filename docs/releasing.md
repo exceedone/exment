@@ -67,12 +67,14 @@ To try a release candidate on a test site, require the exact version, for exampl
 7. **Demo**: update the demo site to the new version.
 8. **Issues**: reply to the GitHub issues fixed in the release, and close them.
 
-## 7.2.x and 7.3
+## 7.2.x, 7.3, 8.0 and 8.1
 
 | Line | Branch | exment-admin-core | CI uses |
 |---|---|---|---|
 | 7.2.x | `develop/7.2.<n>` | 1.x (`^1.0.6`) | admin-core `1.x`, boilerplate `7.2` |
 | 7.3 | `develop/7.3.0` | 2.x (`^2.1.1`) | admin-core `2.x`, boilerplate `main` |
+| 8.0 | `develop/8.0.0` | 3.x (`^3.0`) | admin-core `3.x`, boilerplate `feature/laravel-13-upgrade` |
+| 8.1 | `develop/8.1.0` | 3.x (`^3.0`) | admin-core `3.x`, boilerplate `feature/laravel-13-upgrade` |
 
 Updating a site from 7.2 to 7.3 is **not a plain `composer update`**, because exment-admin-core moves to 2.x. Follow the update page of the manual: [Update](https://exment.net/docs/update.html) ([Japanese](https://exment.net/docs/ja/update.html)).
 

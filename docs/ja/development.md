@@ -198,7 +198,9 @@ CI（`.github/workflows/` の GitHub Actions）は、プルリクエストのた
 ## どの版で開発するか
 | 系列 | ブランチ | 要るもの |
 |---|---|---|
+| 8.1 | `develop/8.1.0` | `exceedone/exment-admin-core` の `^3.0`（3.x） |
+| 8.0 | `develop/8.0.0` | `exceedone/exment-admin-core` の `^3.0`（3.x） |
 | 7.3 | `develop/7.3.0` | `exceedone/exment-admin-core` の `^2.1.1`（2.x） |
 | 7.2.x | `develop/7.2.<n>`（7.2.x のリリースを準備しているあいだだけ） | `exceedone/exment-admin-core` の 1.x（`^1.0.6`） |
 
-どちらも PHP 8.3 以上（8.4 推奨）と Laravel 13 が要ります。上の手順で `exment-admin-core` もクローンしたときは、合うブランチにします（7.3 は `2.x`、7.2.x は `1.x`）。
+どれも PHP 8.3 以上（8.4 推奨）と Laravel 13 が要ります。上の手順で `exment-admin-core` もクローンしたときは、合うブランチにします（8.0 と 8.1 は `3.x`、7.3 は `2.x`、7.2.x は `1.x`）。
