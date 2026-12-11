@@ -30,13 +30,36 @@ class ColumnConverter
     {
         $result = ['phase' => $phase, 'after' => $after, 'done' => false, 'converted' => 0, 'unreadable' => 0];
         if ($phase === static::PHASE_ROWS) {
-            $rows = \DB::table(getDBTableName($table))->where('id', '>', $after)->orderBy('id')->limit($limit)->get(['id', 'value']);
+            $dbTable = getDBTableName($table);
+            $rows = \DB::table($dbTable)->where('id', '>', $after)->orderBy('id')->limit($limit)->get(['id', 'value']);
+            $changed = [];
             foreach ($rows as $row) {
                 $result['after'] = intval($row->id);
                 $json = static::convertJson($row->value, $column, $encrypt, $result);
                 if (isset($json)) {
-                    \DB::table(getDBTableName($table))->where('id', $row->id)->update(['value' => $json]);
+                    $changed[intval($row->id)] = $json;
                 }
+            }
+            if (count($changed) > 0) {
+                // A table that is converted to typed columns (hybrid storage) keeps the value in its typed
+                // column and in value_original too: the part is written under the storage write protocol, and
+                // the typed column of each row follows its JSON, else the plain value stays there after the
+                // column is encrypted (ISS00064 H-06). A JSON table: the same statements as before.
+                \Exceedone\Exment\Services\Storage\StorageBulkWrite::run(
+                    $dbTable,
+                    function () use ($dbTable, $changed) {
+                        foreach ($changed as $id => $json) {
+                            \DB::table($dbTable)->where('id', $id)->update(['value' => $json]);
+                        }
+                        return true;
+                    },
+                    null,
+                    function ($storageTable) use ($dbTable, $changed, $column) {
+                        foreach (array_keys($changed) as $id) {
+                            \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectKey($storageTable, $dbTable, $id, $column);
+                        }
+                    }
+                );
             }
             if (count($rows) < $limit) {
                 // the rows are done: the revisions next

@@ -1,0 +1,491 @@
+<?php
+
+namespace Exceedone\Exment\Controllers;
+
+use ExmentAdminCore\Admin\Layout\Content;
+use Exceedone\Exment\Enums\Permission;
+use Exceedone\Exment\Enums\StorageState;
+use Exceedone\Exment\Exceptions\StorageConversionException;
+use Exceedone\Exment\Jobs\StorageConversionJob;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Storage\ConversionAvailability;
+use Exceedone\Exment\Services\Storage\ConversionSwitch;
+use Exceedone\Exment\Services\Storage\CutoverConfirmation;
+use Exceedone\Exment\Services\Storage\DrainAttestation;
+use Exceedone\Exment\Services\Storage\PhysicalColumnLifecycle;
+use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
+use Exceedone\Exment\Services\Storage\PhysicalTableInitializer;
+use Exceedone\Exment\Services\Storage\StagingCleanup;
+use Exceedone\Exment\Services\Storage\StorageJobFailure;
+use Exceedone\Exment\Services\Storage\StorageJobProgress;
+use Exceedone\Exment\Services\Storage\StorageConversionStatus;
+use Exceedone\Exment\Services\Storage\StorageTransitions;
+use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Services\Features;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\Request;
+
+/**
+ * Hybrid storage management screen (Stage B block 5). System Administrator only.
+ *
+ * GET pages are read-only (StorageConversionStatus: preflight, state, progress, L5 findings,
+ * errors). Off by default: while execution is unavailable and the site has nothing of the conversion,
+ * every page and action answers 404 (assertReachable); otherwise they work whether or not execution is available. Every POST is an authenticated,
+ * CSRF-protected (adminweb middleware) explicit action that calls the existing storage services,
+ * which re-check their own preconditions under their own locks; queued work is dispatched as
+ * StorageConversionJob. While ConversionAvailability is unavailable (production binding
+ * UnavailableConversion) every action is refused before any service call and the page says so.
+ * Confirmations and raw-writer attestations are what the administrator submits - never
+ * pre-filled as confirmed, never inferred from elapsed time.
+ */
+class StorageConversionController extends AdminControllerBase
+{
+    public function __construct()
+    {
+        $this->setPageInfo(exmtrans('storage_conversion.header'), exmtrans('storage_conversion.header'), exmtrans('storage_conversion.description'), 'fa-database');
+    }
+
+    /** System-admin gate, first in every action (see SafetyCheckController::authorizeSystemAdmin). */
+    protected function authorizeSystemAdmin(): void
+    {
+        $user = \Exment::user();
+        if (!$user || !$user->hasPermission(Permission::SYSTEM)) {
+            abort(403);
+        }
+        $this->assertReachable();
+    }
+
+    /**
+     * Off by default, also by the address: while the conversion is not available and the site has nothing of it
+     * (ConversionSwitch::pageReachable), the page and its actions answer 404 as a feature that is off
+     * (Features::deny). A site with a converted table or a history keeps the page for the steps back to JSON.
+     */
+    protected function assertReachable(): void
+    {
+        if (ConversionSwitch::pageReachable(app(ConversionAvailability::class))) {
+            return;
+        }
+        $request = request();
+        $message = strval(exmtrans('feature.message_not_used'));
+        $note = ConversionSwitch::serverEnabled() ? exmtrans('storage_conversion.missing_feature_switch') : exmtrans('storage_conversion.missing_server_switch');
+        if ($request->expectsJson() || $request->ajax()) {
+            throw new HttpResponseException(response()->json(['result' => false, 'message' => $message, 'toastr' => $message], 404, [Features::DENIED_HEADER => ConversionSwitch::FEATURE]));
+        }
+        $data = [
+            'message' => $message,
+            'note' => strval($note),
+            // Feature management lists the feature only while the server allows it
+            'feature_url' => ConversionSwitch::serverEnabled() ? admin_url('feature') : null,
+            'home_url' => admin_url(''),
+        ];
+        try {
+            $content = new Content();
+            $content->header(exmtrans('storage_conversion.header'))->row(view('exment::feature.denied', $data)->render());
+            $body = $content->render();
+        } catch (\Throwable $ex) {
+            $body = view('exment::feature.denied', $data)->render();
+        }
+        throw new HttpResponseException(response($body, 404, [Features::DENIED_HEADER => ConversionSwitch::FEATURE]));
+    }
+
+    public function index(Request $request, Content $content)
+    {
+        $this->authorizeSystemAdmin();
+        $status = app(StorageConversionStatus::class);
+        return $this->AdminContent($content)->body(view('exment::storage-conversion.index', [
+            'execution' => $status->execution(),
+            'tables' => $status->tables(),
+        ]));
+    }
+
+    public function show(Request $request, Content $content, $id)
+    {
+        $this->authorizeSystemAdmin();
+        $table = $this->table($id);
+        $status = app(StorageConversionStatus::class);
+        return $this->AdminContent($content)->body(view('exment::storage-conversion.show', [
+            'execution' => $status->execution(),
+            'table' => $table,
+            'status' => $status->table($table),
+            'attestationCodes' => DrainAttestation::REQUIRED,
+            'actionBase' => admin_url('storage_conversion/' . $table->id),
+        ]));
+    }
+
+    // ------------------------------------------------------------------ actions
+
+    /**
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function provision(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) {
+            $this->dispatchFor($table, StorageConversionJob::OP_PROVISION);
+            return 'message_queued';
+        });
+    }
+
+    /**
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function dualwrite(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) {
+            app(StorageTransitions::class)->startDualWrite($table, (int)\Exment::getUserId());
+            return 'message_done';
+        });
+    }
+
+    /**
+     * dualwrite -> backfilling with the submitted drain attestation, or resume a running backfill.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function backfill(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) use ($request) {
+            $this->assertQueueWorker();
+            if (TableStorage::fresh($table)->state() === StorageState::DUALWRITE) {
+                app(StorageTransitions::class)->startBackfill($table, $this->attestation($request), (int)\Exment::getUserId());
+            }
+            $this->dispatchFor($table, StorageConversionJob::OP_BACKFILL);
+            return 'message_queued';
+        });
+    }
+
+    /**
+     * backfilling -> verifying (backfill complete), or (re)run verification in verifying / physical_read.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function verify(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) {
+            $this->assertQueueWorker();
+            if (TableStorage::fresh($table)->state() === StorageState::BACKFILLING) {
+                app(StorageTransitions::class)->startVerification($table, (int)\Exment::getUserId());
+            }
+            $this->dispatchFor($table, StorageConversionJob::OP_VERIFY);
+            return 'message_queued';
+        });
+    }
+
+    /**
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function awaitConfirmation(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) {
+            app(StorageTransitions::class)->awaitConfirmation($table, (int)\Exment::getUserId());
+            return 'message_done';
+        });
+    }
+
+    /**
+     * L5 confirmation + raw-writer exclusion attestation -> cutover.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function cutover(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) use ($request) {
+            if (!$request->boolean('confirm_l5')) {
+                throw new StorageConversionException('cutover refused: the L5 report was not confirmed', []);
+            }
+            $confirmation = new CutoverConfirmation(
+                (int)\Exment::getUserId(),
+                (int)$request->get('run_id'),
+                (int)$request->get('generation'),
+                (string)$request->get('report_version'),
+                new \DateTimeImmutable()
+            );
+            app(StorageTransitions::class)->cutover($table, $confirmation, $this->attestation($request), (int)\Exment::getUserId());
+            $this->queueOwnIndexes($table);
+            return 'message_done';
+        });
+    }
+
+    /**
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function cancel(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) {
+            app(StorageTransitions::class)->cancel($table, (int)\Exment::getUserId());
+            return 'message_done';
+        }, true);
+    }
+
+    /**
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function rollback(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) use ($request) {
+            app(StorageTransitions::class)->rollback($table, $this->attestation($request), $request->boolean('accept_json_as_source'), (int)\Exment::getUserId());
+            return 'message_done';
+        }, true);
+    }
+
+    /**
+     * Staging cleanup after cancellation: typed table name as explicit intent.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function cleanup(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) use ($request) {
+            app(StagingCleanup::class)->startConfirmed($table, (string)$request->get('confirm_table_name'));
+            $this->dispatchFor($table, StorageConversionJob::OP_CLEANUP);
+            return 'message_queued';
+        }, true);
+    }
+
+    /**
+     * Run again the queued step that failed last (StorageJobFailure): the page shows the failure with this
+     * button. The failure is closed in the history (job_retried) and the same step is queued again; the
+     * cleanup (a step back to JSON) is offered while the conversion is unavailable too.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function retry(Request $request, $id)
+    {
+        // read by the id alone: act() checks the administrator and the table first
+        $failure = StorageJobFailure::latest(intval($id));
+        $step = $failure['step'] ?? null;
+        return $this->act($id, function (CustomTable $table) use ($step) {
+            if ($step === null) {
+                throw new StorageConversionException(exmtrans('storage_conversion.message_retry_nothing'), []);
+            }
+            if (in_array($step, [StorageConversionJob::OP_BACKFILL, StorageConversionJob::OP_VERIFY], true)) {
+                $this->assertQueueWorker();
+            }
+            StorageJobFailure::retried((int)$table->id, $step, (int)\Exment::getUserId());
+            $this->dispatchFor($table, $step);
+            return 'message_queued';
+        }, $step === StorageConversionJob::OP_CLEANUP);
+    }
+
+    /**
+     * Queue again the step that has made no progress for a while: a worker that was stopped or restarted while it ran
+     * the step leaves the job reserved until retry_after of the queue connection (HINT_RESERVED_STALE: read from the
+     * jobs table, database driver only; HINT_STALLED: from the cache, any driver), or the job never reached the queue
+     * (HINT_NOT_QUEUED).
+     *
+     * Safe while the old delivery is still alive or comes back later: the new job carries a new delivery token, so the
+     * old one stops at its next check (before it starts, before each batch, before it queues a next part), and every
+     * step continues from the database under its locks and does nothing twice (StorageConversionJob). The reserved row
+     * of the old job is deleted (database driver), so the queue does not deliver it again after retry_after.
+     * The cleanup is a step back to JSON.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function requeue(Request $request, $id)
+    {
+        $job = StorageJobProgress::status(intval($id));
+        $hints = [StorageJobProgress::HINT_STALLED, StorageJobProgress::HINT_NOT_QUEUED, StorageJobProgress::HINT_RESERVED_STALE];
+        $step = ($job !== null && in_array($job['hint'], $hints, true)) ? $job['step'] : null;
+        return $this->act($id, function (CustomTable $table) use ($step, $job) {
+            if ($step === null || !in_array($step, StorageJobFailure::STEPS, true)) {
+                throw new StorageConversionException(exmtrans('storage_conversion.message_requeue_nothing'), []);
+            }
+            $generation = TableStorage::fresh($table)->generation();
+            // the uniqueness lock of the step (normally released when the old job started) must not drop the new job
+            (new \Illuminate\Bus\UniqueLock(app(\Illuminate\Contracts\Cache\Repository::class)))
+                ->release(new StorageConversionJob((int)$table->id, $step, $generation));
+            // first the new delivery (its token replaces the old one), then the reserved row of the old job
+            StorageConversionJob::enqueue((int)$table->id, $step, $generation);
+            if (isset($job['job_id'], $job['reserved_at'])) {
+                StorageJobProgress::deleteReserved($job['job_id'], $job['reserved_at']);
+            }
+            return 'message_queued';
+        }, $step === StorageConversionJob::OP_CLEANUP);
+    }
+
+    /**
+     * Queue the bounded automatic index job (physical_read; one index per job; budget required).
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function autoIndex(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) {
+            if (TableStorage::fresh($table)->state() !== StorageState::PHYSICAL_READ) {
+                throw new StorageConversionException('automatic indexes refused: the table does not read physical', []);
+            }
+            if (!app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->plan($table)['enabled']) {
+                throw new StorageConversionException('automatic indexes are disabled: no configured index budget', []);
+            }
+            $this->dispatchFor($table, StorageConversionJob::OP_INDEX);
+            return 'message_queued';
+        });
+    }
+
+    /**
+     * The table now reads the typed columns, which have no index yet: queue the indexes of the columns whose
+     * index setting is on, so the conversion does not leave them without (ISS00064 H-21). A failure here is not a
+     * failure of the cutover: the action stays available on the screen.
+     */
+    private function queueOwnIndexes(CustomTable $table): void
+    {
+        try {
+            if (app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->plan($table)['enabled']) {
+                $this->dispatchFor($table, StorageConversionJob::OP_INDEX);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the indexes of the index setting were not queued after the cutover', ['table_id' => $table->id, 'error' => get_class($e)]);
+        }
+    }
+
+    /**
+     * Drop the (empty) staging columns and return to json - DDL, run synchronously, resumable.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function deprovision(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) use ($request) {
+            if (!hash_equals((string)$table->table_name, (string)$request->get('confirm_table_name'))) {
+                throw new StorageConversionException('deprovision refused: the typed table name does not match', []);
+            }
+            app(PhysicalSchemaManager::class)->deprovision($table);
+            return 'message_done';
+        }, true);
+    }
+
+    /**
+     * Resume the initialization of a table created as physical (retry after a failed DDL step).
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function initialize(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) {
+            app(PhysicalTableInitializer::class)->initialize($table, (int)\Exment::getUserId());
+            return 'message_done';
+        });
+    }
+
+    /**
+     * Cancel an initialization (only while the table is empty): drop the empty typed columns, back to JSON.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function cancelInitialize(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) {
+            app(PhysicalTableInitializer::class)->cancel($table, (int)\Exment::getUserId());
+            return 'message_done';
+        });
+    }
+
+    /**
+     * Recovery of an interrupted column step on a table that reads physical: schema = definition (idempotent).
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function reconcile(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) {
+            app(PhysicalColumnLifecycle::class)->reconcile($table, (int)\Exment::getUserId());
+            return 'message_done';
+        });
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    /**
+     * Run one administrative action: admin gate, execution boundary, refusal reporting.
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    protected function act($id, \Closure $action, bool $stepBack = false)
+    {
+        $this->authorizeSystemAdmin();
+        $table = $this->table($id);
+        $back = redirect(admin_url('storage_conversion/' . $table->id));
+        // a step back to JSON (cancel, rollback, cleanup, deprovision) is allowed while the conversion is
+        // unavailable: a restore is refused until every table is JSON again (ISS00064 H-08)
+        if (!$stepBack && !app(ConversionAvailability::class)->isAvailable()) {
+            // which switch is off (ConversionSwitch), so the administrator knows what to turn on
+            $switches = array_intersect(app(ConversionAvailability::class)->missing(), [ConversionSwitch::MISSING_SERVER, ConversionSwitch::MISSING_FEATURE]);
+            $why = implode(' ', array_map(function ($code) {
+                return exmtrans('storage_conversion.missing_' . $code);
+            }, $switches));
+            admin_toastr(trim(exmtrans('storage_conversion.message_unavailable') . ' ' . $why), 'error');
+            return $back;
+        }
+        try {
+            $message = $action($table);
+            admin_toastr(exmtrans('storage_conversion.' . $message));
+        } catch (StorageConversionException $ex) {
+            // service messages carry codes and table names, never cell values
+            admin_toastr(exmtrans('storage_conversion.message_refused') . ' ' . $ex->getMessage(), 'error');
+        }
+        return $back;
+    }
+
+    /** The administrator's explicit attestation from the submitted form (all boxes required). */
+    protected function attestation(Request $request): DrainAttestation
+    {
+        $confirmations = [];
+        foreach (DrainAttestation::REQUIRED as $code) {
+            $confirmations[$code] = $request->boolean('attest_' . $code);
+        }
+        $user = \Exment::user();
+        return new DrainAttestation(
+            (string)($user ? $user->getUserId() : ''),
+            new \DateTimeImmutable(),
+            $confirmations,
+            trim((string)$request->get('attest_measures'))
+        );
+    }
+
+    /**
+     * The backfill and the verification go on through the queue, a part at a time. On the sync driver
+     * the job runs inside this request and dispatches the next part from inside itself: one request for
+     * the whole table, which times out on a large one. Refused before anything changes (ISS00064 H-09).
+     *
+     * @throws StorageConversionException
+     */
+    protected function assertQueueWorker(): void
+    {
+        if (StorageConversionStatus::queueRunsInline()) {
+            throw new StorageConversionException('the queue runs jobs inside the request (QUEUE_CONNECTION=sync): set a queue driver and run a worker (php artisan queue:work) for the backfill and the verification', []);
+        }
+    }
+
+    protected function dispatchFor(CustomTable $table, string $operation): void
+    {
+        StorageConversionJob::enqueue((int)$table->id, $operation, TableStorage::fresh($table)->generation());
+    }
+
+    /**
+     * @param mixed $id
+     */
+    protected function table($id): CustomTable
+    {
+        $table = CustomTable::getEloquent($id);
+        if (!($table instanceof CustomTable)) {
+            abort(404);
+        }
+        return $table;
+    }
+}

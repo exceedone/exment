@@ -150,7 +150,7 @@ trait ExtendedBuilderTrait
             return $item[0];
         });
 
-        $ids = $subquery->where(function ($query) use ($groups, $columns) {
+        $subquery->where(function ($query) use ($groups, $columns) {
             foreach ($groups as $key => $group) {
                 $query->orWhere(function ($query) use ($key, $group, $columns) {
                     $values = collect($group)->map(function ($g) {
@@ -160,10 +160,18 @@ trait ExtendedBuilderTrait
                         ->whereIn($columns[1], $values);
                 });
             }
-        })->select(['id'])->pluck('id');
+        })->select(['id']);
+
+        // The set-based form, asked for by a caller whose statement would not fit the bound parameters of the
+        // driver (ParameterBudget): the ids are not read here and bound one by one, the same condition is
+        // evaluated by the database. Same rows; the statement carries the values of the lookup, not one
+        // parameter per matching row.
+        if (ParameterBudget::subqueriesPreferred()) {
+            return $this->whereIn('id', $subquery);
+        }
 
         // set id filter
-        return $this->whereIn('id', $ids);
+        return $this->whereIn('id', $subquery->pluck('id'));
     }
 
 
@@ -559,9 +567,21 @@ trait ExtendedBuilderTrait
         $boolean = $isOr ? 'or' : 'and';
 
         if ($isDatetime) {
-            $date = (in_array($mark, ['<', '<=']) ? $value->copy()->addDays(1) : $value);
-            // the days of the user: from 00:00 of the user, in the time of the site (ISS02835)
-            return $this->where($column, $mark, UserTimezone::dayStartForQuery($date), $boolean);
+            // A day is [00:00 of the day, 00:00 of the next day), the days of the user, in the time of
+            // the site (ISS02835). The end of "on or before the day" is the start of the next day, and
+            // that instant is not in the day: "<", not "<=" (a row at exactly 00:00:00 of the next day
+            // was listed, ISS00064 H-04). The same for the others:
+            //   <=  before the start of the next day        >=  from the start of the day
+            //   <   before the start of the day             >   from the start of the next day
+            $next = $value->copy()->addDays(1);
+            switch ($mark) {
+                case '<=':
+                    return $this->where($column, '<', UserTimezone::dayStartForQuery($next), $boolean);
+                case '>':
+                    return $this->where($column, '>=', UserTimezone::dayStartForQuery($next), $boolean);
+                default:
+                    return $this->where($column, $mark, UserTimezone::dayStartForQuery($value), $boolean);
+            }
         }
 
         return $this->where($column, $mark, $value->format('Y-m-d'), $boolean);
@@ -587,7 +607,8 @@ trait ExtendedBuilderTrait
     protected function _getTableExment(): string
     {
         if ($this instanceof \Illuminate\Database\Query\JoinClause) {
-            return $this->table;
+            // joinSub / leftJoinSub: the target is an Expression (the sub query), not a table name
+            return is_string($this->table) ? $this->table : '';
         }
 
         /** @phpstan-ignore-next-line Instanceof between *NEVER* and Illuminate\Database\Eloquent\Builder will always evaluate to false. */

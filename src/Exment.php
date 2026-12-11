@@ -157,6 +157,12 @@ class Exment
             && $exception->getResponse()->headers->has(\Exceedone\Exment\Services\Features::DENIED_HEADER)) {
             return $exception->getResponse();
         }
+        // hybrid storage (02 §16): a refused change of a screen (e.g. a column change a physical table cannot take)
+        // is told to the user on the screen they came from, not shown as a server error. A refused READ of a page
+        // and the API keep their own answers (the API's is in storageRefusal() too, for the exception handler).
+        if (!$this->isApiEndpoint() && !is_null($refusal = $this->storageRefusal($request, $exception))) {
+            return $refusal;
+        }
         try {
             // Api is default callback
             if ($this->isApiEndpoint()) {
@@ -1326,7 +1332,35 @@ class Exment
     /**
      * this url is ApiEndpoint
      */
-    // @phpstan-ignore-next-line
+    /**
+     * The answer to a refused change of the storage (StorageConversionException) of a request that is not a read of a page:
+     * the API gets JSON 422 with the reason; a screen is told on the page it came from (toastr, or the ajax answer).
+     * null: not such an exception, or a GET (the default error page). The one place for it (ISS00064 H-18).
+     *
+     * @param \Illuminate\Http\Request $request
+     * @param \Throwable $exception
+     * @return mixed|null
+     */
+    public function storageRefusal($request, $exception)
+    {
+        if (!($exception instanceof \Exceedone\Exment\Exceptions\StorageConversionException) || $request->method() === 'GET') {
+            return null;
+        }
+        $message = exmtrans('storage_conversion.message_refused') . ' ' . $exception->reason();
+        if ($this->isApiEndpoint()) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $exception->reason()], 422);
+            }
+        } elseif (!$request->pjax() && $request->ajax()) {
+            return getAjaxResponse(['result' => false, 'toastr' => $message, 'errors' => []]);
+        }
+        admin_toastr($message, 'error');
+        return redirect()->back()->withInput();
+    }
+
+    /**
+     * @return bool
+     */
     public function isApiEndpoint()
     {
         $basePath = ltrim(admin_base_path(), '/');

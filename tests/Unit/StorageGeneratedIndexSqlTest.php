@@ -1,0 +1,90 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Unit;
+
+use Exceedone\Exment\Services\Storage\StorageAutoIndexer;
+use Exceedone\Exment\Services\Storage\StorageStatistics;
+
+/**
+ * ISS00064: on a converted table the index of a generated index column (column_<suuid>, read by the filters of
+ * select and other string columns) is rebuilt as (column_<suuid>, id), and MariaDB collects the histograms of those
+ * columns too. The statements are built from names, so MySQL and MariaDB are both checked here without a server.
+ */
+class StorageGeneratedIndexSqlTest extends UnitTestBase
+{
+    /** @return callable(string): string */
+    private function wrap(): callable
+    {
+        return function (string $name): string {
+            return '`' . $name . '`';
+        };
+    }
+
+    /** The mode of a column with few values when none is set: by the database; a set value is used everywhere. */
+    public function testTheLowCardinalityModeDependsOnTheDatabase(): void
+    {
+        $this->assertSame('skip', StorageAutoIndexer::defaultLowCardinalityMode('mariadb'));
+        $this->assertSame('composite', StorageAutoIndexer::defaultLowCardinalityMode('mysql'));
+        $this->assertSame('composite', StorageAutoIndexer::defaultLowCardinalityMode('sqlsrv'));
+
+        $family = \Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily();
+        foreach ([null, '', 'unknown'] as $unset) {
+            config(['exment.storage_auto_index_low_cardinality' => $unset]);
+            $this->assertSame(StorageAutoIndexer::defaultLowCardinalityMode($family), StorageAutoIndexer::lowCardinalityMode());
+        }
+        foreach (['composite', 'skip', 'off', ' Skip '] as $set) {
+            config(['exment.storage_auto_index_low_cardinality' => $set]);
+            $this->assertSame(strtolower(trim($set)), StorageAutoIndexer::lowCardinalityMode(), 'the env value wins on every database');
+        }
+        config(['exment.storage_auto_index_low_cardinality' => null]);
+    }
+
+    public function testTheEnginesThatGetTheCompositeIndex(): void
+    {
+        $this->assertTrue(StorageAutoIndexer::supportsCompositeGeneratedIndex('mysql', '8.0.36'));
+        $this->assertTrue(StorageAutoIndexer::supportsCompositeGeneratedIndex('mysql', '8.4.3'));
+        $this->assertFalse(StorageAutoIndexer::supportsCompositeGeneratedIndex('mysql', '5.7.44'));
+        $this->assertTrue(StorageAutoIndexer::supportsCompositeGeneratedIndex('mariadb', '10.5.0-MariaDB'));
+        $this->assertTrue(StorageAutoIndexer::supportsCompositeGeneratedIndex('mariadb', '10.11.6-MariaDB-1:10.11.6+maria~ubu2204'));
+        $this->assertTrue(StorageAutoIndexer::supportsCompositeGeneratedIndex('mariadb', '5.5.5-10.11.6-MariaDB'), 'the 5.5.5- of old clients is not the version');
+        $this->assertTrue(StorageAutoIndexer::supportsCompositeGeneratedIndex('mariadb', '11.4.2-MariaDB'));
+        $this->assertFalse(StorageAutoIndexer::supportsCompositeGeneratedIndex('mariadb', '10.4.34-MariaDB'));
+        $this->assertFalse(StorageAutoIndexer::supportsCompositeGeneratedIndex('mariadb', '5.5.5-10.4.34-MariaDB'));
+        $this->assertFalse(StorageAutoIndexer::supportsCompositeGeneratedIndex('sqlsrv', '16.00.1000'));
+        $this->assertFalse(StorageAutoIndexer::supportsCompositeGeneratedIndex('mysql', null));
+        $this->assertFalse(StorageAutoIndexer::supportsCompositeGeneratedIndex('mysql', 'unknown'));
+    }
+
+    public function testTheCompositeIndexIsOneAlterUnderTheSameName(): void
+    {
+        $expected = 'ALTER TABLE `exm__t` DROP INDEX `index_column_abc`, ADD INDEX `index_column_abc` (`column_abc`, `id`)';
+        foreach (['mysql', 'mariadb'] as $family) {
+            $this->assertSame($expected, StorageAutoIndexer::compositeGeneratedIndexSql($family, '`exm__t`', 'index_column_abc', 'column_abc', $this->wrap()), $family);
+        }
+        $this->assertNull(StorageAutoIndexer::compositeGeneratedIndexSql('sqlsrv', '[exm__t]', 'index_column_abc', 'column_abc', $this->wrap()));
+    }
+
+    public function testTheStatisticsStatementsOfEachEngine(): void
+    {
+        $wrap = $this->wrap();
+        $typed = [['pcol_a'], ['idx_pcol_a']];
+        $generated = [['column_s', 'column_u'], ['index_column_s', 'index_column_u']];
+
+        $this->assertSame(['ANALYZE TABLE `t`'], StorageStatistics::buildStatements('mysql', '`t`', $wrap, $typed[0], $typed[1], $generated[0], $generated[1]),
+            'MySQL: the persistent statistics of the table and every index, no histogram statement');
+        $this->assertSame(['UPDATE STATISTICS [t]'], StorageStatistics::buildStatements('sqlsrv', '[t]', $wrap, $typed[0], $typed[1], $generated[0], $generated[1]));
+
+        $this->assertSame([
+            'ANALYZE TABLE `t` PERSISTENT FOR COLUMNS (`pcol_a`) INDEXES (`idx_pcol_a`)',
+            'ANALYZE TABLE `t` PERSISTENT FOR COLUMNS (`column_s`, `column_u`) INDEXES (`index_column_s`, `index_column_u`)',
+        ], StorageStatistics::buildStatements('mariadb', '`t`', $wrap, $typed[0], $typed[1], $generated[0], $generated[1]),
+            'MariaDB: the typed columns first, the generated index columns in a statement of their own');
+
+        $this->assertSame([
+            'ANALYZE TABLE `t`',
+            'ANALYZE TABLE `t` PERSISTENT FOR COLUMNS (`column_s`) INDEXES (`index_column_s`)',
+        ], StorageStatistics::buildStatements('mariadb', '`t`', $wrap, [], [], ['column_s'], ['index_column_s']), 'only string columns indexed');
+
+        $this->assertSame(['ANALYZE TABLE `t`'], StorageStatistics::buildStatements('mariadb', '`t`', $wrap, [], [], [], []));
+    }
+}
