@@ -18,7 +18,7 @@ class SafetyCheckSettingController extends SystemSettingPageControllerBase
 {
     public function __construct()
     {
-        $this->setPageInfo(exmtrans('system.safety_check'), exmtrans('system.safety_check'), exmtrans('system.safety_check_description'), 'fa-heartbeat');
+        $this->setPageInfo(exmtrans('system.safety_check'), exmtrans('system.safety_check'), exmtrans('system.safety_check_description'), 'fa-sliders');
     }
 
     protected function uri(): string

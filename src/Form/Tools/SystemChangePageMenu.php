@@ -98,7 +98,7 @@ class SystemChangePageMenu extends ModalTileMenuButton
             // once on the detail page of the system settings (#2157)
             [
                 'href' => admin_url('safety_check_setting'),
-                'icon' => 'fa-heartbeat',
+                'icon' => 'fa-sliders',
                 'header' => exmtrans('system.safety_check'),
                 'description' => exmtrans('system.safety_check_description'),
                 'permission' => \Exment::user()->hasPermission(Permission::SYSTEM),
@@ -137,7 +137,7 @@ class SystemChangePageMenu extends ModalTileMenuButton
             // the issuer printed on the documents, while the document layouts are used
             [
                 'href' => admin_url('document_issuer'),
-                'icon' => 'fa-building',
+                'icon' => 'fa-address-card',
                 'header' => exmtrans('document_layout.issuer.header'),
                 'description' => exmtrans('document_layout.issuer.description'),
                 'permission' => \Exceedone\Exment\Services\Document\DocumentLayouts::enabled() && \Exment::user()->hasPermission(Permission::SYSTEM),

@@ -960,6 +960,9 @@ class TemplateImporter
                         ]);
                     }
                 }
+                // the safety check into the group "hr" a template (the HR pack) brought, while
+                // it is still where Exment put it on a site without that group (ISS03068)
+                \Exceedone\Exment\Services\SafetyCheck\SafetyCheckInstaller::placeMenuInGroup();
             }
 
             // loop for workflows (must be after custom_tables so workflow_tables can resolve custom_table_id)
