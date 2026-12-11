@@ -36,6 +36,8 @@ class Bootstrap
         \Exceedone\Exment\Services\DarkMode::applyLayout();
         // one set of icons (ISS00357): the class of <body>
         \Exceedone\Exment\Services\IconSet::applyLayout();
+        // the bar at the very top (ISS03105, feature "admin_bar"): the class of <body>
+        \Exceedone\Exment\Services\Site\AdminBar::applyLayout();
 
         // Registered on every request (incl. pjax/ajax) — unlike setCssJs(),
         // which early-returns for those. See setSwitchFoucStyle().
@@ -181,6 +183,12 @@ class Bootstrap
                 // @phpstan-ignore-next-line the docblock of csslast() says null; it takes a URL
                 Ad::csslast($themeCssUrl);
             }
+        }
+
+        // the bar at the very top (ISS03105, feature "admin_bar"): nothing is asked for while it is off
+        if (\Exceedone\Exment\Services\Site\AdminBar::on()) {
+            static::setCssJsList([\Exceedone\Exment\Services\Site\AdminBar::STYLESHEET], true, true);
+            static::setCssJsList([\Exceedone\Exment\Services\Site\AdminBar::SCRIPT], false, true);
         }
 
         // phones and tablets with the modern design (ISS00357, stage 4): below 768px only, after modern.css

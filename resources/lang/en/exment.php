@@ -9929,4 +9929,16 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'deleted_partial' => ':count temporary files (:size) were deleted. It did not finish in time and some remain. Run it again.',
         ],
     ],
+    'admin_bar' => [
+        'label' => 'Admin bar',
+        'layers' => 'Switch screens',
+        'layer_public' => 'Public site',
+        'layer_app' => 'App',
+        'layer_manage' => 'Manage',
+        'new' => 'New',
+        'new_label' => 'Add new',
+        'new_table' => 'Table',
+        'edit_page' => 'Edit this page',
+        'user_menu' => 'User menu',
+    ],
 ];

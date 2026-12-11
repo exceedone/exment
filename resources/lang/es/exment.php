@@ -9902,4 +9902,16 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'deleted_partial' => 'Se eliminaron :count archivos temporales (:size). No terminó a tiempo y quedan algunos. Ejecútelo de nuevo.',
         ],
     ],
+    'admin_bar' => [
+        'label' => 'Barra de administración',
+        'layers' => 'Cambiar de área',
+        'layer_public' => 'Sitio público',
+        'layer_app' => 'Aplicación',
+        'layer_manage' => 'Administración',
+        'new' => 'Nuevo',
+        'new_label' => 'Crear nuevo',
+        'new_table' => 'Tabla',
+        'edit_page' => 'Editar esta página',
+        'user_menu' => 'Menú de usuario',
+    ],
 ];

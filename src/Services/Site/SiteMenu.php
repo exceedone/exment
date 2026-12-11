@@ -96,7 +96,7 @@ class SiteMenu
      * @param array<int, mixed> $tree
      * @return array<string, mixed>|null
      */
-    protected static function firstLeaf(array $tree): ?array
+    public static function firstLeaf(array $tree): ?array
     {
         foreach ($tree as $item) {
             if (!is_array($item)) {

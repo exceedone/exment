@@ -9902,4 +9902,16 @@ ${document_summary}
             'deleted_partial' => '已删除 :count 个临时文件（:size）。未能在时限内完成，仍有残留。请再次执行。',
         ],
     ],
+    'admin_bar' => [
+        'label' => '管理栏',
+        'layers' => '切换界面',
+        'layer_public' => '公开站点',
+        'layer_app' => '业务',
+        'layer_manage' => '管理',
+        'new' => '新建',
+        'new_label' => '新建',
+        'new_table' => '表',
+        'edit_page' => '编辑此页',
+        'user_menu' => '用户菜单',
+    ],
 ];
