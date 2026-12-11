@@ -59,7 +59,7 @@ class PluginPublicFileCacheTest extends UnitTestBase
 
             $this->assertSame(200, $response->getStatusCode());
             $this->assertSame('console.log(1);', $response->getContent());
-            $this->assertTrue($response->headers->hasCacheControlDirective('no-cache'), json_encode($query));
+            $this->assertTrue($response->headers->hasCacheControlDirective('no-cache'), strval(json_encode($query)));
             $this->assertFalse($response->headers->hasCacheControlDirective('immutable'));
             $this->assertNotEmpty($response->headers->get('ETag'));
             $this->assertNotEmpty($response->headers->get('Last-Modified'));
