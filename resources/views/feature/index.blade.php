@@ -511,16 +511,34 @@
         // Enter in the search does not send the form
         search.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); } });
     }
-    form.querySelectorAll('[data-feature-filter]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            filter = button.getAttribute('data-feature-filter');
-            form.querySelectorAll('[data-feature-filter]').forEach(function (b) {
-                b.classList.toggle('active', b === button);
-                b.setAttribute('aria-pressed', b === button ? 'true' : 'false');
-            });
-            applyFilter();
+    // the filter chosen ("used", "not used") is kept for this browser: the page opens with it again
+    var filterKey = 'exment.feature.filter';
+    function chooseFilter(button, keep) {
+        filter = button.getAttribute('data-feature-filter');
+        form.querySelectorAll('[data-feature-filter]').forEach(function (b) {
+            b.classList.toggle('active', b === button);
+            b.setAttribute('aria-pressed', b === button ? 'true' : 'false');
         });
+        if (keep) {
+            try { localStorage.setItem(filterKey, keptFilter(filter)); } catch (e) {}
+        }
+        applyFilter();
+    }
+    // exm-feature-filter-kept:begin
+    // "new" is not kept: it is for the visit after an update
+    function keptFilter(name) {
+        return name === 'on' || name === 'off' ? name : 'all';
+    }
+    // exm-feature-filter-kept:end
+    form.querySelectorAll('[data-feature-filter]').forEach(function (button) {
+        button.addEventListener('click', function () { chooseFilter(button, true); });
     });
+    (function () {
+        var kept = null;
+        try { kept = keptFilter(localStorage.getItem(filterKey)); } catch (e) { kept = null; }
+        var button = kept && kept !== 'all' ? form.querySelector('[data-feature-filter="' + kept + '"]') : null;
+        if (button) { chooseFilter(button, false); }
+    })();
     // the switches tell their change on their own (jQuery)
     if (window.jQuery) { window.jQuery(form).on('switchChange.bootstrapSwitch', function () { setTimeout(showChanges, 0); }); }
 

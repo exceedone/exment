@@ -121,6 +121,8 @@ class Exment
                 $tree = \Exceedone\Exment\Services\Site\SiteMenu::withLinksToTheSettings($tree, $whole);
             }
         }
+        // a group of the settings with one item the user sees: that item (no folder of one)
+        $tree = \Exceedone\Exment\Services\Site\SiteMenu::withoutFoldersOfOne($tree);
 
         $key = 'exment_sidebar_menu_html_' . md5(strval(json_encode([
             $tree,

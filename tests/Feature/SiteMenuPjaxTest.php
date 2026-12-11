@@ -138,6 +138,11 @@ class SiteMenuPjaxTest extends FeatureTestBase
     public function testTheFoldersOfTheSettingsOnTheSiteLinkToTheRestInTheAdminScreens(): void
     {
         $tree = [
+            // its first setting is where "Admin screens" at the end of the menu goes: no link of its own
+            ['id' => 10, 'title' => 'users', 'menu_name' => 'admin_user', 'children' => [
+                ['id' => 11, 'title' => 'logins', 'uri' => 'loginuser'],
+                ['id' => 12, 'title' => 'people', 'uri' => 'data/user'],
+            ]],
             ['id' => 1, 'title' => 'data', 'menu_name' => 'admin_data', 'children' => [
                 ['id' => 2, 'title' => 'mail', 'uri' => 'data/mail_template'],
                 ['id' => 3, 'title' => 'tables', 'uri' => 'table'],
@@ -150,7 +155,10 @@ class SiteMenuPjaxTest extends FeatureTestBase
             ]],
         ];
         $site = SiteMenu::withLinksToTheSettings(SiteMenu::filter($tree, \Exceedone\Exment\Services\Site\AreaMap::SITE), $tree);
-        $this->assertSame(['data', 'system', 'work'], array_column($site, 'title'));
+        $this->assertSame(['users', 'data', 'system', 'work'], array_column($site, 'title'));
+        // the same page as "Admin screens" (SiteMenu::switchLink()): not twice
+        $this->assertCount(1, $site[0]['children']);
+        array_shift($site);
         // the folder with settings in the admin screens: the link to its first one, last, not a favorite
         $more = $site[0]['children'][1];
         $this->assertSame('table', $more['uri']);
@@ -160,6 +168,35 @@ class SiteMenuPjaxTest extends FeatureTestBase
         // nothing more of it in the admin screens, a folder a person made: no link
         $this->assertCount(1, $site[1]['children']);
         $this->assertCount(1, $site[2]['children']);
+    }
+
+    public function testAFolderOfTheSettingsWithOneItemIsDrawnAsThatItem(): void
+    {
+        $tree = [
+            ['id' => 1, 'title' => 'automation', 'menu_name' => 'admin_automation', 'icon' => 'fa-random', 'children' => [
+                ['id' => 2, 'title' => 'workflow', 'uri' => 'workflow', 'icon' => 'fa-share-alt'],
+            ]],
+            ['id' => 3, 'title' => 'logs', 'menu_name' => 'admin_logs', 'children' => [
+                ['id' => 4, 'title' => 'log', 'uri' => 'log_management'],
+                ['id' => 5, 'title' => 'operation', 'uri' => 'auth/logs'],
+            ]],
+            // a folder a person made keeps its one item in it
+            ['id' => 6, 'title' => 'work', 'menu_name' => 'work', 'children' => [
+                ['id' => 7, 'title' => 'customers', 'uri' => 'data/customer'],
+            ]],
+            // a folder of the settings with a folder in it: kept
+            ['id' => 8, 'title' => 'tools', 'menu_name' => 'admin_tools', 'children' => [
+                ['id' => 9, 'title' => 'inner', 'menu_name' => 'inner', 'children' => [['id' => 10, 'title' => 'backup', 'uri' => 'backup']]],
+            ]],
+        ];
+        $drawn = SiteMenu::withoutFoldersOfOne($tree);
+        $this->assertSame(['workflow', 'logs', 'work', 'tools'], array_column($drawn, 'title'));
+        $this->assertSame(2, $drawn[0]['id']);
+        $this->assertSame('workflow', $drawn[0]['uri']);
+        $this->assertArrayNotHasKey('children', $drawn[0]);
+        $this->assertCount(2, $drawn[1]['children']);
+        $this->assertCount(1, $drawn[2]['children']);
+        $this->assertCount(1, $drawn[3]['children']);
     }
 
     public function testAnAdministratorGetsTheWayIntoTheAdminScreensOnTheSite(): void
@@ -173,8 +210,8 @@ class SiteMenuPjaxTest extends FeatureTestBase
         // "More settings in the admin screens" in the folders of the settings of the site, the whole page
         $folders = \Exceedone\Exment\Model\Menu::query()->where('menu_type', 'parent_node')->whereIn('menu_name', SiteMenu::SETTINGS_FOLDERS)->pluck('id')->all();
         $this->assertNotEmpty($folders);
-        $shown = collect($folders)->filter(fn ($id) => strpos($menu, 'class="treeview" data-menu-id="' . $id . '"') !== false);
-        if ($shown->isNotEmpty()) {
+        // (a folder whose first setting is where "Admin screens" goes has no link of its own)
+        if (strpos($menu, 'exment-site-more-settings') !== false) {
             $this->assertSame(1, preg_match('/<li data-menu-id="" class="exment-site-more-settings">\s*<a ([^>]*)>.*?<span>([^<]*)<\/span>/s', $menu, $m));
             $this->assertStringContainsString('data-nopjax', strval($m[1] ?? ''));
             $this->assertSame(strval(exmtrans('feature.features.site_theme_more_settings')), html_entity_decode(strval($m[2] ?? ''), ENT_QUOTES));

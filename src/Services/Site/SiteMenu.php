@@ -69,6 +69,9 @@ class SiteMenu
     public static function withLinksToTheSettings(array $site, array $tree): array
     {
         $admin = static::filter($tree, AreaMap::ADMIN);
+        // where "Admin screens" at the end of the menu goes (switchLink()): a folder whose link would
+        // go there too gets none (the two links side by side went to the same page)
+        $whole = static::firstLeaf($admin);
         foreach ($site as $index => $item) {
             if (!is_array($item) || !is_array($item['children'] ?? null)
                 || !in_array(strval($item['menu_name'] ?? ''), static::SETTINGS_FOLDERS, true)) {
@@ -76,7 +79,7 @@ class SiteMenu
             }
             $folder = collect($admin)->first(fn ($other) => is_array($other) && strval($other['id'] ?? '') === strval($item['id'] ?? '') && is_array($other['children'] ?? null));
             $first = is_array($folder) ? static::firstLeaf($folder['children']) : null;
-            if (is_null($first)) {
+            if (is_null($first) || (is_array($whole) && strval($whole['uri'] ?? '') === strval($first['uri'] ?? ''))) {
                 continue;
             }
             // the item itself (the user sees it), with another title: not a favorite (no id)
@@ -89,6 +92,30 @@ class SiteMenu
             ]);
         }
         return $site;
+    }
+
+    /**
+     * The menu as it is drawn: a folder of the settings Exment makes (SETTINGS_FOLDERS) with one
+     * item only that the user sees is drawn as that item (a group of one: "Automation" with only
+     * "Workflow" in it, as the features that are off hide the rest). Only the drawing: the menu
+     * table is not changed, and a folder a person made keeps its place.
+     *
+     * @param array<int, mixed> $tree
+     * @return array<int, mixed>
+     */
+    public static function withoutFoldersOfOne(array $tree): array
+    {
+        foreach ($tree as $index => $item) {
+            if (!is_array($item) || !is_array($item['children'] ?? null)
+                || !in_array(strval($item['menu_name'] ?? ''), static::SETTINGS_FOLDERS, true)) {
+                continue;
+            }
+            $children = array_values(array_filter($item['children'], 'is_array'));
+            if (count($children) === 1 && !isset($children[0]['children']) && empty($children[0]['site_more_settings'])) {
+                $tree[$index] = $children[0];
+            }
+        }
+        return $tree;
     }
 
     /**
