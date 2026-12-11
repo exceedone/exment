@@ -6131,6 +6131,7 @@ IP 주소: :ip
             'public_site_help' => '로그인 전 페이지(톱 페이지, 공개 폼)를 하나의 URL 접두사(EXMENT_PUBLIC_ROUTE_PREFIX) 아래에 모읍니다. 준비 중입니다.',
             'site_theme_to_admin' => '관리 화면으로',
             'site_theme_to_site' => '사이트로 돌아가기',
+            'site_theme_more_settings' => '다른 설정은 관리 화면에서',
             'maintenance_mode' => '유지보수 모드',
             'maintenance_mode_help' => '데이터 이전이나 플러그인 설치 중에 시스템 관리자만 접속할 수 있게 합니다. 다른 사용자에게는 "유지보수 중" 화면이 표시됩니다. 켜고 끌 수 있는 것은 시스템 관리자뿐입니다.',
             'scheduled_jobs' => '예약 작업',

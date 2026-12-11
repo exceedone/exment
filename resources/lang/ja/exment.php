@@ -6183,6 +6183,7 @@ IPアドレス: :ip
             'public_site_help' => 'ログインの前のページ（トップ・公開フォーム）を 1 つの URL の頭（EXMENT_PUBLIC_ROUTE_PREFIX）にまとめます。準備中です。',
             'site_theme_to_admin' => '管理画面へ',
             'site_theme_to_site' => 'サイトに戻る',
+            'site_theme_more_settings' => 'ほかの設定は管理画面へ',
             'maintenance_mode' => 'メンテナンスモード',
             'maintenance_mode_help' => 'データの移行やプラグインの導入のあいだ、システム管理者だけがアクセスできるようにします。ほかの人には「メンテナンス中」の画面が表示されます。切り替えられるのはシステム管理者だけです。',
             'scheduled_jobs' => 'スケジュール処理',

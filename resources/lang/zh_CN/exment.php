@@ -6131,6 +6131,7 @@ IP 地址: :ip
             'public_site_help' => '将登录前的页面（首页、公开表单）放在一个 URL 前缀（EXMENT_PUBLIC_ROUTE_PREFIX）下。准备中。',
             'site_theme_to_admin' => '前往管理界面',
             'site_theme_to_site' => '返回站点',
+            'site_theme_more_settings' => '其他设置请前往管理页面',
             'maintenance_mode' => '维护模式',
             'maintenance_mode_help' => '在迁移数据或安装插件期间，仅允许系统管理员进入。其他人将看到“维护中”页面。仅系统管理员可以开启或关闭。',
             'scheduled_jobs' => '计划任务',

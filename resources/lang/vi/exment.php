@@ -6131,6 +6131,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'public_site_help' => 'Các trang trước khi đăng nhập (trang chủ, biểu mẫu công khai) dưới một tiền tố URL (EXMENT_PUBLIC_ROUTE_PREFIX). Đang chuẩn bị.',
             'site_theme_to_admin' => 'Đến màn hình quản trị',
             'site_theme_to_site' => 'Quay lại site',
+            'site_theme_more_settings' => 'Các cài đặt khác ở trang quản trị',
             'maintenance_mode' => 'Chế độ bảo trì',
             'maintenance_mode_help' => 'Trong khi di chuyển dữ liệu hoặc cài đặt plugin, chỉ quản trị viên hệ thống có thể truy cập. Những người khác sẽ thấy màn hình "Đang bảo trì". Chỉ quản trị viên hệ thống có thể bật và tắt chế độ này.',
             'scheduled_jobs' => 'Tác vụ theo lịch',
