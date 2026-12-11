@@ -142,7 +142,7 @@ class UpdateCommand extends Command
             // not told
         }
 
-        // a SAML login setting without the library (onelogin/php-saml is only suggested from 7.4)
+        // a SAML login setting without the library (onelogin/php-saml is only suggested from 8.0)
         if (\Exceedone\Exment\Services\Login\Saml\SamlAuth::missingForSettings()) {
             $this->warn(\Exceedone\Exment\Services\Login\Saml\SamlAuth::missingMessage());
         }

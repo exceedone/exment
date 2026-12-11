@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * The settings of the 2-step verification added in 7.4: the grace period of the registration,
+ * The settings of the 2-step verification added in 8.0: the grace period of the registration,
  * the remembered browsers, and the minutes of the codes set on the screen. Every default keeps
  * the behaviour of before.
  */

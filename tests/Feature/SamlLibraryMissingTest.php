@@ -11,7 +11,7 @@ use Exceedone\Exment\Services\SystemRequire\Security\SamlLibrarySecurity;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 
 /**
- * onelogin/php-saml is only suggested by Exment 7.4: a site with a SAML login setting and without
+ * onelogin/php-saml is only suggested by Exment 8.0: a site with a SAML login setting and without
  * the library is told what to install (the error of the login, exment:update, the security check).
  */
 class SamlLibraryMissingTest extends FeatureTestBase
