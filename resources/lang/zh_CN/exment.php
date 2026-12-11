@@ -5987,6 +5987,7 @@ IP 地址: :ip
         'show' => '显示',
         'no_role_groups' => '没有角色组。',
         'no_plugins' => '没有插件。',
+        'plugin_not_found' => '未找到插件（未安装或名称不同）。安装插件之前无法使用此功能。',
         'plugin_everyone_type' => '此类插件所有人都可以使用。',
         'plugin_everyone_option' => '该插件已设置为“所有用户均可使用”。',
         'message_not_used' => '本站点未使用此功能。',
