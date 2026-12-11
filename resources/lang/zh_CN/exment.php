@@ -6077,6 +6077,7 @@ IP 地址: :ip
             'site_theme_help' => '将左侧菜单分为设置（管理界面）和日常使用的界面（站点）。设置界面只显示设置菜单，其他界面只显示日常菜单，并显示两者之间的链接。外观的其他部分不变。',
             'site_theme_to_admin' => '前往管理界面',
             'site_theme_to_site' => '返回站点',
+            'site_theme_more_settings' => '其他设置请前往管理页面',
             'maintenance_mode' => '维护模式',
             'maintenance_mode_help' => '在迁移数据或安装插件期间，仅允许系统管理员进入。其他人将看到“维护中”页面。仅系统管理员可以开启或关闭。',
             'scheduled_jobs' => '计划任务',
