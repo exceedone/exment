@@ -5976,7 +5976,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'plugin_everyone_option' => 'Das Plugin ist auf „Alle Benutzer dürfen es nutzen“ eingestellt.',
         'message_not_used' => 'Diese Funktion wird auf dieser Website nicht verwendet.',
         'message_incomplete' => 'Das Formular wurde unterwegs abgeschnitten, daher wurde nichts gespeichert (Begrenzung der Anzahl sendbarer Felder, max_input_vars). Bitte informieren Sie den Administrator des Servers.',
-        'changes' => 'Geänderte, noch nicht gespeicherte Funktionen: :count',
+        'changes' => 'Es gibt nicht gespeicherte Änderungen (:count)',
         'message_saved' => 'Die Funktionsverwaltung wurde gespeichert.',
         'message_saved_count' => 'Die Funktionsverwaltung wurde gespeichert (geänderte Funktionen: :count).',
         'message_not_allowed' => 'Sie haben keine Berechtigung, diese Funktion zu nutzen. Bitte wenden Sie sich an Ihren Administrator.',

@@ -5976,7 +5976,7 @@ IP 地址: :ip
         'plugin_everyone_option' => '该插件已设置为“所有用户均可使用”。',
         'message_not_used' => '本站点未使用此功能。',
         'message_incomplete' => '表单在中途被截断，因此未保存任何内容（可发送字段数的上限 max_input_vars）。请告知服务器管理员。',
-        'changes' => '已更改但尚未保存的功能：:count',
+        'changes' => '有尚未保存的更改（:count 项）',
         'message_saved' => '已保存功能管理。',
         'message_saved_count' => '已保存功能管理（已更改的功能：:count）。',
         'message_not_allowed' => '您没有使用此功能的权限。请联系管理员。',

@@ -5976,7 +5976,7 @@ IP 주소: :ip
         'plugin_everyone_option' => '플러그인 설정에서 "모든 사용자가 사용 가능"으로 설정되어 있습니다.',
         'message_not_used' => '이 사이트에서는 이 기능을 사용하지 않습니다.',
         'message_incomplete' => '폼이 도중에 잘려 저장하지 않았습니다(보낼 수 있는 항목 수의 상한 max_input_vars). 서버 관리자에게 알려 주십시오.',
-        'changes' => '변경했지만 아직 저장하지 않은 기능: :count',
+        'changes' => '저장하지 않은 변경 사항이 있습니다(:count건)',
         'message_saved' => '기능 관리를 저장했습니다.',
         'message_saved_count' => '기능 관리를 저장했습니다(변경한 기능: :count).',
         'message_not_allowed' => '이 기능을 사용할 권한이 없습니다. 관리자에게 문의해 주십시오.',
