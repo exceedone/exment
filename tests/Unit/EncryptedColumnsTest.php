@@ -385,7 +385,7 @@ class EncryptedColumnsTest extends UnitTestBase
         $this->assertSame(0, \Artisan::call('exment:data-key', ['action' => 'generate']));
         $output = \Artisan::output();
         $this->assertSame(1, preg_match('/DATA_ENCRYPTION_KEYS="([a-z0-9]+):/', $output, $match), $output);
-        return $match[1];
+        return strval($match[1] ?? '');
     }
 
     public function testANewKeyIsNotGivenTheIdOfStoredValues(): void
