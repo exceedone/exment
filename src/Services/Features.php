@@ -72,6 +72,14 @@ class Features
     public const CONTRACT = 'contract';
     /** The site design: the settings and the screens of every day apart, themes (ISS03011). */
     public const SITE_THEME = 'site_theme';
+    /**
+     * The three layers of the screens (ISS03105): the settings in their own place (the manage
+     * prefix), the bar at the top, the public site. Registered and off; hidden until a screen
+     * uses them.
+     */
+    public const ADMIN_AREA = 'admin_area';
+    public const ADMIN_BAR = 'admin_bar';
+    public const PUBLIC_SITE = 'public_site';
 
     /** The key of the menu flag of a plugin in the setting. */
     public const PLUGIN_PREFIX = 'plugin:';
@@ -641,6 +649,32 @@ class Features
             // the whole site: not given to some of the users
             'who' => false,
         ]);
+        // the three layers of the screens (ISS03105, Services\Site\RoutePrefixes). Off, and hidden
+        // ("hidden": not on Feature management, not told as new) until a screen uses them. Their
+        // URLs answer "not found" while they are off: the settings in their own place under the
+        // app prefix ("<app>/manage" when EXMENT_MANAGE_ROUTE_PREFIX is not set), the bar from webapi.
+        // The public pages are outside the app prefix: their routes will ask allowed() themselves
+        $core[static::ADMIN_AREA] = static::definition([
+            'label' => 'exment::exment.feature.features.admin_area',
+            'description' => 'exment::exment.feature.features.admin_area_help',
+            'endpoints' => [Site\RoutePrefixes::MANAGE_SEGMENT],
+            'who' => false,
+            'hidden' => true,
+        ]);
+        $core[static::ADMIN_BAR] = static::definition([
+            'label' => 'exment::exment.feature.features.admin_bar',
+            'description' => 'exment::exment.feature.features.admin_bar_help',
+            'endpoints' => ['admin_bar'],
+            'api' => ['admin_bar'],
+            'who' => false,
+            'hidden' => true,
+        ]);
+        $core[static::PUBLIC_SITE] = static::definition([
+            'label' => 'exment::exment.feature.features.public_site',
+            'description' => 'exment::exment.feature.features.public_site_help',
+            'who' => false,
+            'hidden' => true,
+        ]);
         // maintenance mode (Services\MaintenanceMode): the system administrators only
         $core[MaintenanceMode::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.maintenance_mode',
@@ -892,6 +926,8 @@ class Features
             'plugin' => array_get($definition, 'plugin'),
             'existing' => boolval(array_get($definition, 'existing', false)),
             'default' => boolval(array_get($definition, 'default', false)),
+            // not shown yet (no screen uses it): not on Feature management, not told as new
+            'hidden' => boolval(array_get($definition, 'hidden', false)),
             'who' => boolval(array_get($definition, 'who', true)),
             'requires' => is_string($requires) && $requires !== '' ? $requires : null,
             'manual' => static::manualOf(array_get($definition, 'manual')),

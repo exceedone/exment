@@ -62,6 +62,10 @@ class FeatureController extends AdminControllerBase
         $categories = array_fill_keys(array_diff(Features::CATEGORIES, [Features::CATEGORY_PLUGIN]), []);
         $byPlugin = [];
         foreach (Features::definitions() as $key => $definition) {
+            // a feature no screen uses yet
+            if (!empty($definition['hidden'])) {
+                continue;
+            }
             $row = $this->featureRow(strval($key), $definition);
             if (isset($definition['plugin'])) {
                 $plugin = Features::pluginOf(strval($key));
