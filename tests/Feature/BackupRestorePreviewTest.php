@@ -152,7 +152,8 @@ class BackupRestorePreviewTest extends FeatureTestBase
         $this->assertNotNull($file);
         $state = BackupRuns::endedStateFields($file);
         $this->assertTrue($state['key_warning']);
-        $this->assertSame(['status', 'progress', 'key_warning'], array_keys($state));
+        $this->assertSame(['status', 'progress', 'key_warning', 'updated'], array_keys($state));
+        $this->assertFalse($state['updated'], 'the update after the restore was not run here');
         // another warning (a folder not copied): not this one, in any language
         $this->assertFalse(BackupRuns::endedStateFields(['status' => BackupRun::STATUS_WARNING, 'message' => strval(exmtrans('backup.run.screen.key_warning'))])['key_warning']);
         // the end screen shows it, and its script is valid JavaScript
@@ -164,13 +165,95 @@ class BackupRestorePreviewTest extends FeatureTestBase
         $this->assertScriptsAreValid($html);
     }
 
+    public function testTheEndScreenOfARestoreSaysTheUpdateAfterItWasDone(): void
+    {
+        // a restore whose update after it (exment:update) was done (the restore itself stubbed)
+        $restore = new class () extends Restore {
+            /**
+             * @param string|null $file
+             * @return int
+             */
+            public function execute($file = null, ?bool $tmp = null)
+            {
+                $this->updated = true;
+                return 0;
+            }
+        };
+        $run = BackupRuns::start(BackupRun::KIND_RESTORE, BackupRun::TRIGGER_COMMAND, ['file_name' => $this->key]);
+        BackupRuns::runRestore($run, $restore, "{$this->key}.zip", true);
+        $run->refresh();
+        $this->assertSame(BackupRun::STATUS_SUCCEEDED, $run->status);
+
+        // the end of the state (read without a session): yes or no only
+        $file = BackupRuns::readStatusFile($run->uuid);
+        $this->assertNotNull($file);
+        $this->assertTrue($file['updated']);
+        $state = BackupRuns::endedStateFields($file);
+        $this->assertTrue($state['updated']);
+        $this->assertFalse($state['key_warning']);
+        // a failed run never says it
+        $this->assertFalse(BackupRuns::endedStateFields(['status' => BackupRun::STATUS_FAILED, 'updated' => true])['updated']);
+
+        // both end screens (the page of the maintenance, the progress of the screen) say it, in
+        // the language of the site, and their scripts are valid JavaScript
+        $text = strval(exmtrans('backup.message.restore_updated'));
+        $html = view('exment::backup.restoring_run', [
+            'progress' => 100, 'stageLabel' => '', 'loginUrl' => '#', 'uuid' => $run->uuid, 'stateUrl' => '#',
+        ])->render();
+        $this->assertStringContainsString('id="updated"', $html);
+        $this->assertStringContainsString('run.updated', $html);
+        $this->assertStringContainsString(substr(strval(json_encode($text, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)), 1, -1), $html);
+        $this->assertScriptsAreValid($html);
+
+        $html = view('exment::backup.progress', [
+            'active' => null, 'statusUrl' => '#', 'pollMs' => 2000, 'loginUrl' => '#',
+        ])->render();
+        $this->assertStringContainsString('backup-progress-updated', $html);
+        $this->assertStringContainsString(substr(strval(json_encode($text, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)), 1, -1), $html);
+        $this->assertScriptsAreValid($html);
+    }
+
+    public function testTheLogOfARestoreSaysEachThingItConverted(): void
+    {
+        // what a restore of an older backup converts (the restore itself stubbed): its count on the
+        // screen, then each one in the log, one line each, with the names
+        $restore = new class () extends Restore {
+            /**
+             * @param string|null $file
+             * @return int
+             */
+            public function execute($file = null, ?bool $tmp = null)
+            {
+                $progress = $this->progress();
+                $this->converted('the database brought to this version (migrate)', ['migrations' => ['2026_01_01_000000_claude_add_column']]);
+                $this->converted('index column made', ['table' => 'exm__claudeconv', 'column' => 'claude_code']);
+                $this->logConversions($progress);
+                return 0;
+            }
+        };
+        $run = BackupRuns::start(BackupRun::KIND_RESTORE, BackupRun::TRIGGER_COMMAND, ['file_name' => $this->key]);
+        BackupRuns::runRestore($run, $restore, "{$this->key}.zip", true);
+        $run->refresh();
+
+        $this->assertCount(2, $restore->conversions());
+        $log = strval(BackupRuns::readLog($run));
+        $this->assertStringContainsString(strval(exmtrans('backup.message.restore_converted', ['count' => 2])), $log);
+        $this->assertStringContainsString('converted 1/2: the database brought to this version (migrate) {"migrations":["2026_01_01_000000_claude_add_column"]}', $log);
+        $this->assertStringContainsString('converted 2/2: index column made {"table":"exm__claudeconv","column":"claude_code"}', $log);
+        // in that order, after the count
+        $this->assertLessThan(strpos($log, 'converted 1/2:'), strpos($log, strval(exmtrans('backup.message.restore_converted', ['count' => 2]))));
+        $this->assertLessThan(strpos($log, 'converted 2/2:'), strpos($log, 'converted 1/2:'));
+        // the count is the one warning (the lines of the list are not warnings)
+        $this->assertSame(1, intval($run->warnings));
+    }
+
     /**
      * Every inline script of a page: "node --check" when node is there; else at least no line break
      * inside a quoted string (the error that stops a whole script).
      */
     protected function assertScriptsAreValid(string $html): void
     {
-        preg_match_all('#<script>(.*?)</script>#s', $html, $m);
+        preg_match_all('#<script(?:\s[^>]*)?>(.*?)</script>#s', $html, $m);
         $this->assertNotEmpty($m[1]);
         foreach ($m[1] as $script) {
             $node = trim(strval(@shell_exec('command -v node 2>/dev/null')));
