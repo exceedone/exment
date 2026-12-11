@@ -166,6 +166,7 @@ class RestoreNewerVersionTest extends UnitTestBase
      */
     private function printedLines(): \ArrayObject
     {
+        /** @var \ArrayObject<int, string> $lines */
         $lines = new \ArrayObject();
         $this->restore->setProgress(new RunProgress(null, function ($line) use ($lines) {
             $lines[] = strval($line);
