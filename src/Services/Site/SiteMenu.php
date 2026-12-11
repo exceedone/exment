@@ -53,7 +53,7 @@ class SiteMenu
     }
 
     /** The folders of the settings Exment makes: on the site they keep only their items of every day. */
-    public const SETTINGS_FOLDERS = ['admin_data', 'admin_user', 'admin'];
+    public const SETTINGS_FOLDERS = ['admin_data', 'admin_user', 'admin', 'admin_automation', 'admin_appearance', 'admin_plugins', 'admin_logs', 'admin_tools'];
 
     /**
      * The menu of the site with, at the end of each folder of the settings, the link "More
