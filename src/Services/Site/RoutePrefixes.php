@@ -312,7 +312,8 @@ class RoutePrefixes
         }
         $apiValue = $prefixes[static::API] ?? null;
         $api = $apiValue === null ? $app : static::normalize($apiValue, 1);
-        if (!isset($api)) {
+        // (null: it follows the app prefix, whose own error is told)
+        if ($apiValue !== null && !isset($api)) {
             $errors[static::API] = static::ERROR_FORMAT;
         }
         if (count($errors) > 0) {
