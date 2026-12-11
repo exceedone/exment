@@ -4873,7 +4873,7 @@ IP 地址: :ip
         'menu_name' => '菜单名称（英文数字）',
         'title' => '菜单显示名称',
         'visible_role_groups' => '可见的角色组',
-        'visible_role_groups_help' => '此菜单（上级）及其中的菜单仅对所选角色组的成员显示。留空时与以前一样对所有人显示（其中各菜单的权限照常适用）。系统管理员始终可见。',
+        'visible_role_groups_help' => '此菜单（上级）及其中的菜单仅对所选角色组的成员显示。留空时与以前一样对所有人显示（其中各菜单的权限照常适用）。系统管理员始终可见。其他用户也能看到其有权限的表的菜单。',
         // the groups of the admin screens in the menu of a new site (8.0.0, ISS03082)
         'admin_groups' => [
             'data' => '管理：数据',
