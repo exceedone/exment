@@ -313,7 +313,7 @@ class Features
         ]);
         // the favorites and the search of the left menu (Services\MenuFavorites, ISS00357): off
         // until it is turned on; for every user, or the role groups chosen
-        // the page of the contracts (Services\ContractApp): the contract pack of 7.4 made an application;
+        // the page of the contracts (Services\ContractApp): the contract pack of 8.0 made an application;
         // off until it is turned on; the people see the contracts they may read
         // the page of the sales outlook (Services\SalesApp): the sales pack made an application; off
         // until it is turned on; the people see what they may read of its tables

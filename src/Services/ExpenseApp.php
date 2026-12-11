@@ -23,7 +23,7 @@ class ExpenseApp
     public const EXPENSE = 'request_expense';
     public const DETAIL = 'request_expense_detail';
 
-    /** The department of a claim (a column of the pack since 7.4; a site that installed it before may not have it). */
+    /** The department of a claim (a column of the pack since 8.0; a site that installed it before may not have it). */
     public const DEPARTMENT = 'department';
 
     /** The rows shown in each list. */

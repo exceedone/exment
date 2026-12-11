@@ -4803,7 +4803,7 @@ IP 地址: :ip
         'title' => '菜单显示名称',
         'visible_role_groups' => '可见的角色组',
         'visible_role_groups_help' => '此菜单（上级）及其中的菜单仅对所选角色组的成员显示。留空时与以前一样对所有人显示（其中各菜单的权限照常适用）。系统管理员始终可见。',
-        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        // the groups of the admin screens in the menu of a new site (8.0.0, ISS03082)
         'admin_groups' => [
             'data' => '管理：数据',
             'users' => '管理：用户与权限',
@@ -4828,8 +4828,8 @@ IP 地址: :ip
             'restore_confirm' => '确定要将菜单恢复为整理前的顺序吗？',
             'restored' => '菜单已恢复为整理前的顺序。',
             'nothing_to_restore' => '没有可以撤销的内容。',
-            'grouped_button' => '按 7.4 的管理分组整理',
-            'grouped_description' => '将 Exment 的设置整理到与 7.4 新站点相同的八个分组（管理：数据、用户与权限、自动化、外观、插件、设置、日志与审计、工具）。与上面相同：您创建的菜单和其他菜单不会移动，不会删除任何菜单，分组名称仅在仍为 Exment 所起的名称时才会更改。可用“撤销”恢复菜单。',
+            'grouped_button' => '按 8.0 的管理分组整理',
+            'grouped_description' => '将 Exment 的设置整理到与 8.0 新站点相同的八个分组（管理：数据、用户与权限、自动化、外观、插件、设置、日志与审计、工具）。与上面相同：您创建的菜单和其他菜单不会移动，不会删除任何菜单，分组名称仅在仍为 Exment 所起的名称时才会更改。可用“撤销”恢复菜单。',
             'grouped_run' => '按管理分组整理',
             'grouped_confirm' => '要将设置整理到八个管理分组吗？（之后可用“撤销”恢复）',
             'title_home' => '仪表板',

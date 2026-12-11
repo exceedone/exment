@@ -90,7 +90,7 @@ class MenuController extends AdminControllerBase
 
         $content->row((new Box(exmtrans('menu.arrange.button'), $html))->style('info'));
 
-        // a site with the menu before 7.4.0: the groups of the admin screens of a new site, when the administrator chooses them (ISS03082)
+        // a site with the menu before 8.0.0: the groups of the admin screens of a new site, when the administrator chooses them (ISS03082)
         if (!$arranger->siteGrouped()) {
             $grouped = new \Exceedone\Exment\Services\MenuArranger(true);
             $groupedPlan = $grouped->plan();
@@ -118,7 +118,7 @@ class MenuController extends AdminControllerBase
      */
     public function arrangeRun(Request $request)
     {
-        // the groups of the admin screens of 7.4.0, when the administrator chose them; else the layout the site has
+        // the groups of the admin screens of 8.0.0, when the administrator chose them; else the layout the site has
         $count = (new \Exceedone\Exment\Services\MenuArranger($request->input('layout') === 'grouped' ? true : null))->arrange();
         admin_toastr(exmtrans('menu.arrange.done', ['count' => $count]));
         return redirect(admin_url('auth/menu'));

@@ -4803,7 +4803,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'title' => 'Anzeigename des Menüs',
         'visible_role_groups' => 'Sichtbar für Rollengruppen',
         'visible_role_groups_help' => 'Zeigt diese Menügruppe mit den darin enthaltenen Menüs nur den Mitgliedern der gewählten Rollengruppen an. Leer bedeutet wie bisher: für alle sichtbar (die Berechtigungen der enthaltenen Menüs gelten weiterhin). Systemadministratoren sehen sie immer.',
-        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        // the groups of the admin screens in the menu of a new site (8.0.0, ISS03082)
         'admin_groups' => [
             'data' => 'Verwaltung: Daten',
             'users' => 'Verwaltung: Benutzer & Berechtigungen',
@@ -4828,8 +4828,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'restore_confirm' => 'Das Menü wieder in den Zustand vor dem Anordnen zurückversetzen?',
             'restored' => 'Das Menü wurde in den Zustand vor dem Anordnen zurückversetzt.',
             'nothing_to_restore' => 'Es gibt nichts rückgängig zu machen.',
-            'grouped_button' => 'In die Verwaltungsgruppen von 7.4 ordnen',
-            'grouped_description' => 'Ordnet die Einstellungen von Exment in die acht Gruppen einer neuen Site von 7.4 (Verwaltung: Daten, Benutzer & Berechtigungen, Automatisierung, Darstellung, Plugins, Einstellungen, Protokolle & Prüfung, Werkzeuge). Wie oben: eigene und andere Menüs bleiben, nichts wird entfernt, und die Namen der Gruppen ändern sich nur, solange sie die von Exment vergebenen sind. "Rückgängig" stellt das Menü wieder her.',
+            'grouped_button' => 'In die Verwaltungsgruppen von 8.0 ordnen',
+            'grouped_description' => 'Ordnet die Einstellungen von Exment in die acht Gruppen einer neuen Site von 8.0 (Verwaltung: Daten, Benutzer & Berechtigungen, Automatisierung, Darstellung, Plugins, Einstellungen, Protokolle & Prüfung, Werkzeuge). Wie oben: eigene und andere Menüs bleiben, nichts wird entfernt, und die Namen der Gruppen ändern sich nur, solange sie die von Exment vergebenen sind. "Rückgängig" stellt das Menü wieder her.',
             'grouped_run' => 'In die Verwaltungsgruppen ordnen',
             'grouped_confirm' => 'Die Einstellungen in die acht Verwaltungsgruppen ordnen? ("Rückgängig" stellt es später wieder her.)',
             'title_home' => 'Dashboard',

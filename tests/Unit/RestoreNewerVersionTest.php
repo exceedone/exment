@@ -38,7 +38,7 @@ class RestoreNewerVersionTest extends UnitTestBase
     public function testANewerVersionIsNewer(): void
     {
         $this->assertTrue(Restore::isNewerExmentVersion('v7.3.1', 'v7.3.0'));
-        $this->assertTrue(Restore::isNewerExmentVersion('7.4.0', 'v7.3.9'));
+        $this->assertTrue(Restore::isNewerExmentVersion('8.0.0', 'v7.3.9'));
         $this->assertTrue(Restore::isNewerExmentVersion('v8.0.0', '7.10.0'));
         $this->assertTrue(Restore::isNewerExmentVersion('v7.3.10', 'v7.3.9'));
     }
@@ -126,12 +126,12 @@ class RestoreNewerVersionTest extends UnitTestBase
         $name = 'restore_newer_version_test_' . substr(md5(uniqid('', true)), 0, 8) . '.zip';
         $disk = \Storage::disk(Define::DISKNAME_ADMIN_TMP);
         try {
-            $this->putZip($name, [Define::BACKUP_VERSION_FILE => strval(json_encode(['exment' => 'v7.4.0']))]);
+            $this->putZip($name, [Define::BACKUP_VERSION_FILE => strval(json_encode(['exment' => 'v8.0.0']))]);
             try {
                 Restore::refuseNewerBackupFile($name, true);
                 $this->fail('a zip of a newer Exment was restored');
             } catch (RestoreFailedException $e) {
-                $this->assertStringContainsString('v7.4.0', $e->getMessage());
+                $this->assertStringContainsString('v8.0.0', $e->getMessage());
             }
 
             // the same version, no version file, and a file that is not a zip: let through

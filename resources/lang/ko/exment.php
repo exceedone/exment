@@ -4803,7 +4803,7 @@ IP 주소: :ip
         'title' => '메뉴 표시 이름',
         'visible_role_groups' => '표시할 역할 그룹',
         'visible_role_groups_help' => '이 메뉴(상위 계층)와 그 안의 메뉴를 선택한 역할 그룹의 구성원에게만 표시합니다. 비워 두면 기존과 같이 모든 사람에게 표시됩니다(안에 있는 메뉴의 권한은 그대로 적용됩니다). 시스템 관리자에게는 항상 표시됩니다.',
-        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        // the groups of the admin screens in the menu of a new site (8.0.0, ISS03082)
         'admin_groups' => [
             'data' => '관리: 데이터',
             'users' => '관리: 사용자와 권한',
@@ -4828,8 +4828,8 @@ IP 주소: :ip
             'restore_confirm' => '메뉴를 정리하기 전의 순서로 되돌리시겠습니까?',
             'restored' => '메뉴를 정리하기 전의 순서로 되돌렸습니다.',
             'nothing_to_restore' => '되돌릴 내용이 없습니다.',
-            'grouped_button' => '7.4의 관리 그룹으로 정리',
-            'grouped_description' => 'Exment의 설정을 7.4의 새 사이트와 같은 8개 그룹(관리: 데이터, 사용자와 권한, 자동화, 외관, 플러그인, 설정, 로그와 감사, 도구)으로 정리합니다. 위와 같이 직접 만든 메뉴와 그 밖의 메뉴는 이동하지 않고 삭제되는 메뉴도 없으며, 그룹 이름은 Exment가 붙인 이름 그대로인 경우에만 변경합니다. "되돌리기"로 메뉴를 복원할 수 있습니다.',
+            'grouped_button' => '8.0의 관리 그룹으로 정리',
+            'grouped_description' => 'Exment의 설정을 8.0의 새 사이트와 같은 8개 그룹(관리: 데이터, 사용자와 권한, 자동화, 외관, 플러그인, 설정, 로그와 감사, 도구)으로 정리합니다. 위와 같이 직접 만든 메뉴와 그 밖의 메뉴는 이동하지 않고 삭제되는 메뉴도 없으며, 그룹 이름은 Exment가 붙인 이름 그대로인 경우에만 변경합니다. "되돌리기"로 메뉴를 복원할 수 있습니다.',
             'grouped_run' => '관리 그룹으로 정리',
             'grouped_confirm' => '설정을 8개의 관리 그룹으로 정리하시겠습니까? (나중에 "되돌리기"로 복원할 수 있습니다)',
             'title_home' => '대시보드',

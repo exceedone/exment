@@ -8,7 +8,7 @@ use Exceedone\Exment\Tests\TestTrait;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The first menu of a new site (system_template, ISS02819; since 7.4.0 ISS03082):
+ * The first menu of a new site (system_template, ISS02819; since 8.0.0 ISS03082):
  * the settings in the eight groups of the admin screens, the master data under
  * "Master", the file server under "Groupware". "admin" (Admin: Settings) keeps
  * its name, so what is added under it later (the migrations, the feature
@@ -109,7 +109,7 @@ class NewSiteMenuGroupsTest extends FeatureTestBase
         $this->assertFalse($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'groupware']));
         $this->assertFalse($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'groupware', 'children' => []]));
         $this->assertTrue($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'groupware', 'children' => [['menu_type' => 'custom', 'uri' => 'https://example.com/']]]));
-        // a group of the admin screens of 7.4.0 with nothing in it to show
+        // a group of the admin screens of 8.0.0 with nothing in it to show
         $this->assertFalse($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'admin_logs', 'children' => []]));
         $this->assertFalse($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'admin_tools']));
         // a parent an administrator made, empty: shown as before (MenuNullUriTest)

@@ -7,7 +7,7 @@ use Exceedone\Exment\Services\Installer\DatabaseRequirement;
 use Exceedone\Exment\Services\SystemRequire\Security\SupportedVersionSecurity;
 
 /**
- * 7.4: MySQL 8.0, MariaDB 10.11 and SQL Server 2016 at least. exment:update and exment:install stop
+ * Exment 8.0: MySQL 8.0, MariaDB 10.11 and SQL Server 2016 at least. exment:update and exment:install stop
  * before they change anything on an older database; the web installer checks it on its form.
  * The database is faked through the cache of SupportedVersionSecurity (what the commands read).
  */

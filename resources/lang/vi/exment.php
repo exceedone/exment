@@ -4803,7 +4803,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'title' => 'Tên hiển thị menu',
         'visible_role_groups' => 'Nhóm vai trò được xem',
         'visible_role_groups_help' => 'Chỉ hiển thị nhóm menu này cùng các menu bên trong cho thành viên của các nhóm vai trò đã chọn. Nếu để trống, menu hiển thị cho tất cả mọi người như trước (quyền của các menu bên trong vẫn được áp dụng như cũ). Quản trị viên hệ thống luôn nhìn thấy menu này.',
-        // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
+        // the groups of the admin screens in the menu of a new site (8.0.0, ISS03082)
         'admin_groups' => [
             'data' => 'Quản trị: Dữ liệu',
             'users' => 'Quản trị: Người dùng và quyền',
@@ -4828,8 +4828,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'restore_confirm' => 'Khôi phục menu về thứ tự trước khi sắp xếp?',
             'restored' => 'Đã khôi phục menu về thứ tự trước khi sắp xếp.',
             'nothing_to_restore' => 'Không có gì để hoàn tác.',
-            'grouped_button' => 'Sắp xếp theo các nhóm quản trị của 7.4',
-            'grouped_description' => 'Đưa các cài đặt của Exment vào tám nhóm như một trang mới của 7.4 (Quản trị: Dữ liệu, Người dùng và quyền, Tự động hóa, Giao diện, Plugin, Cài đặt, Nhật ký và kiểm tra, Công cụ). Như ở trên: menu bạn tạo và các menu khác không bị di chuyển, không menu nào bị xóa, và tên nhóm chỉ đổi khi vẫn là tên Exment đặt. "Hoàn tác" đưa menu về như cũ.',
+            'grouped_button' => 'Sắp xếp theo các nhóm quản trị của 8.0',
+            'grouped_description' => 'Đưa các cài đặt của Exment vào tám nhóm như một trang mới của 8.0 (Quản trị: Dữ liệu, Người dùng và quyền, Tự động hóa, Giao diện, Plugin, Cài đặt, Nhật ký và kiểm tra, Công cụ). Như ở trên: menu bạn tạo và các menu khác không bị di chuyển, không menu nào bị xóa, và tên nhóm chỉ đổi khi vẫn là tên Exment đặt. "Hoàn tác" đưa menu về như cũ.',
             'grouped_run' => 'Sắp xếp theo các nhóm quản trị',
             'grouped_confirm' => 'Sắp xếp các cài đặt vào tám nhóm quản trị? ("Hoàn tác" có thể đưa về như cũ sau này.)',
             'title_home' => 'Bảng điều khiển',
