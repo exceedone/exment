@@ -1400,8 +1400,8 @@ class Exment
     // @phpstan-ignore-next-line
     public function isPublicFormEndpoint()
     {
-        $route = public_form_base_path();
-        return request()->is("{$route}/*");
+        // the old place or the new one under the public prefix (ISS03105)
+        return \Exceedone\Exment\Services\Site\PublicFormPaths::isFormPath(request()->decodedPath());
     }
 
 

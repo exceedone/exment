@@ -6183,7 +6183,7 @@ IPアドレス: :ip
             'admin_bar' => '上の帯',
             'admin_bar_help' => '画面の上に帯を出し、公開サイト・業務の画面・管理の画面を行き来できるようにします。準備中です。',
             'public_site' => '公開サイト',
-            'public_site_help' => 'ログインの前のページ（トップ・公開フォーム）を 1 つの URL の頭（EXMENT_PUBLIC_ROUTE_PREFIX）にまとめます。準備中です。',
+            'public_site_help' => '公開フォームを、公開サイトの URL の頭（EXMENT_PUBLIC_ROUTE_PREFIX）の下の forms でも開けるようにし（例：/forms/… や /p/forms/…）、画面に出す公開フォームの URL をこの形にします。今の /publicform/… の URL（メールのリンク・ほかのサイトへの埋めこみ）も、そのまま使えます。公開サイトのトップなどは準備中です。',
             'site_theme_to_admin' => '管理画面へ',
             'site_theme_to_site' => 'サイトに戻る',
             'site_theme_more_settings' => 'ほかの設定は管理画面へ',

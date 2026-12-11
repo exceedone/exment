@@ -6131,7 +6131,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'admin_bar' => 'Verwaltungsleiste',
             'admin_bar_help' => 'Eine Leiste oben auf den Seiten, um zwischen der öffentlichen Site, den täglichen Seiten und den Einstellungen zu wechseln. Noch nicht fertig.',
             'public_site' => 'Öffentliche Site',
-            'public_site_help' => 'Die Seiten vor der Anmeldung (Startseite, öffentliche Formulare) unter einem URL-Präfix (EXMENT_PUBLIC_ROUTE_PREFIX). Noch nicht fertig.',
+            'public_site_help' => 'Öffentliche Formulare öffnen sich auch unter dem URL-Präfix der öffentlichen Website (EXMENT_PUBLIC_ROUTE_PREFIX) bei forms (z. B. /forms/… oder /p/forms/…), und die angezeigten URLs der öffentlichen Formulare nehmen diese Form an. Die bisherigen URLs (/publicform/…, in E-Mails und in andere Websites eingebettete Formulare) funktionieren weiter. Die Startseite der öffentlichen Website ist noch nicht fertig.',
             'site_theme_to_admin' => 'Zur Verwaltung',
             'site_theme_to_site' => 'Zurück zur Site',
             'site_theme_more_settings' => 'Weitere Einstellungen in der Verwaltung',

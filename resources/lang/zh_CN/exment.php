@@ -6131,7 +6131,7 @@ IP 地址: :ip
             'admin_bar' => '管理栏',
             'admin_bar_help' => '在界面顶部显示一个栏，用于在公开站点、日常界面和管理界面之间切换。准备中。',
             'public_site' => '公开站点',
-            'public_site_help' => '将登录前的页面（首页、公开表单）放在一个 URL 前缀（EXMENT_PUBLIC_ROUTE_PREFIX）下。准备中。',
+            'public_site_help' => '公开表单也可以在公开网站的 URL 前缀（EXMENT_PUBLIC_ROUTE_PREFIX）下的 forms 打开（例：/forms/… 或 /p/forms/…），画面上显示的公开表单 URL 也采用此形式。现在的 /publicform/… URL（邮件中的链接、嵌入其他网站的表单）仍可照常使用。公开网站的首页准备中。',
             'site_theme_to_admin' => '前往管理界面',
             'site_theme_to_site' => '返回站点',
             'site_theme_more_settings' => '其他设置请前往管理页面',
