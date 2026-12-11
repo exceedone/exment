@@ -48,7 +48,7 @@ env:
   FEATURE_PARTS: 3
   # the shards the conversion tests of the hybrid storage are run in, side by side (about 40 files at
   # 75-90 s each did not fit in 90 minutes on one job)
-  STORAGE_PARTS: 2
+  STORAGE_PARTS: 3
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
@@ -101,7 +101,7 @@ jobs:
                   add('default', default, db, test)
           # storage: the tests of the hybrid storage that convert real tables (tests/Support/run-storage-tests.sh);
           # they are not transactional, so they run apart from the unit and feature parts, on a database of their own,
-          # in STORAGE_PARTS shards (storage-1, storage-2, ...)
+          # in STORAGE_PARTS shards (storage-1, storage-2, storage-3)
           for db in (['mysql', 'mariadb'] if full else ['mysql']):
               for i in range(1, storage_parts + 1):
                   add('default', default, db, f'storage-{i}')
@@ -311,7 +311,7 @@ jobs:
       - name: PHPUnit Test (the conversion of the hybrid storage)
         if: startsWith(matrix.test, 'storage-')
         # about 40 files at 75-90 s each (a fresh database per file) went over 90 min on MySQL in one job
-        # (2026-12-11): about 30 min a shard
+        # (2026-12-11); in 2 shards a shard took 37-39 min on MySQL (about 120 s a file), so 3 shards: about 26 min
         timeout-minutes: 60
         working-directory: docker-exment
         run: |
