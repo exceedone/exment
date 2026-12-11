@@ -322,8 +322,13 @@ class PluginController extends AdminControllerBase
                 }
 
                 if (isset($enumClass)) {
+                    $triggerOptions = $enumClass::transArray("plugin.options.event_trigger_options");
+                    // "After the AI wrote" only while the AI workers are used (BYO AI)
+                    if (!\Exceedone\Exment\Services\AiAgent\AiAgents::enabled()) {
+                        unset($triggerOptions[PluginEventType::AI_AGENT_WRITTEN]);
+                    }
                     $form->multipleSelect('event_triggers', exmtrans("plugin.options.event_triggers"))
-                    ->options($enumClass::transArray("plugin.options.event_trigger_options"))
+                    ->options($triggerOptions)
                     ->help(exmtrans("plugin.help.event_triggers"));
                 }
             }

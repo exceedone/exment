@@ -8,7 +8,7 @@ namespace Exceedone\Exment\Services\Login\Saml;
  *
  * Old: onelogin/php-saml lower than MIN_VERSION, or onelogin/php-saml 3 with robrichards/xmlseclibs
  * lower than XMLSECLIBS_MIN_VERSION (onelogin/php-saml 3 does not take robrichards/xmlseclibs 4:
- * the site has not moved to onelogin/php-saml 4, which 7.4 uses). The SAML login keeps working.
+ * the site has not moved to onelogin/php-saml 4, which 8.0 uses). The SAML login keeps working.
  */
 class SamlLibrary
 {

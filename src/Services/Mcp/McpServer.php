@@ -79,6 +79,8 @@ class McpServer
         switch ($method) {
             case 'initialize':
                 $asked = $params['protocolVersion'] ?? null;
+                // the name of the app, kept for the works of the AI workers (BYO AI)
+                McpClients::remember($this->user, $params['clientInfo'] ?? null);
                 return [
                     'protocolVersion' => in_array($asked, static::PROTOCOL_VERSIONS, true) ? $asked : static::PROTOCOL_VERSIONS[0],
                     'capabilities' => ['tools' => ['listChanged' => false]],
@@ -101,9 +103,21 @@ class McpServer
                 }
                 $this->log($name, $args);
                 // its reads and writes of the data are marked MCP (ISS02905)
-                return \Exceedone\Exment\Services\LogManagement\DataAccessLogs::from(\Exceedone\Exment\Model\DataAccessLog::VIA_MCP, function () use ($name, $args) {
+                // how much data the call gives to the AI (BYO AI: AiSent, never the data)
+                \Exceedone\Exment\Services\Ai\AiSent::reset();
+                $result = \Exceedone\Exment\Services\LogManagement\DataAccessLogs::from(\Exceedone\Exment\Model\DataAccessLog::VIA_MCP, function () use ($name, $args) {
                     return (new McpTools($this->user))->call($name, $args);
                 });
+                $client = McpClients::of($this->user);
+                \Exceedone\Exment\Services\Ai\AiSent::flush(
+                    \Exceedone\Exment\Services\Ai\AiSent::CHANNEL_MCP,
+                    intval($this->user->base_user_id),
+                    $client,
+                    strlen(strval(json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE))),
+                    [],
+                    \Exceedone\Exment\Services\Ai\AiGuard::clientFlagged($client)
+                );
+                return $result;
         }
         throw new McpError(-32601, "Method not found: $method");
     }
@@ -120,6 +134,16 @@ class McpServer
             // operation log of add_rows keeps the table and the count too)
             if (in_array($tool, ['plan_rows', 'add_rows'], true) && array_key_exists('rows', $args)) {
                 $args['rows'] = is_array($args['rows']) ? ['_count' => count($args['rows'])] : null;
+            }
+            // the plan of a work of an AI worker (BYO AI): the columns, not the values or the texts
+            if ($tool === 'plan_ai_task') {
+                $columns = [];
+                foreach ((array)($args['values'] ?? []) as $key => $value) {
+                    $columns[] = is_array($value) && isset($value['column']) ? strval($value['column']) : strval($key);
+                }
+                $args = ['task' => $args['task'] ?? null, 'columns' => $columns, 'comment' => !empty($args['comment']), 'references' => is_array($args['references'] ?? null) ? count($args['references']) : 0,
+                    // the rows to add: how many (never their values)
+                    'children' => is_array($args['children'] ?? null) ? count($args['children']) : 0];
             }
             $input = json_encode(\Exceedone\Exment\Middleware\LogOperation::maskInputArray($args, 'mcp'), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
             if (strlen($input) > static::MAX_LOG_INPUT) {

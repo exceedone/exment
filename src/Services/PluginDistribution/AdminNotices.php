@@ -94,7 +94,7 @@ class AdminNotices
         foreach (Features::definitions() as $key => $definition) {
             $key = strval($key);
             // a feature that is on from the start (as Tuning: "default") is not new to tell of
-            if (!empty($definition['default']) || in_array($key, $known, true)) {
+            if (!empty($definition['default']) || !empty($definition['hidden']) || in_array($key, $known, true)) {
                 continue;
             }
             if (!Features::isNew($key) || Features::locked($key)) {

@@ -79,6 +79,8 @@ class DefaultShow extends ShowBase
 
         $this->setFileServerBox($row);
 
+        $this->setAiAgentBox($row);
+
         $this->setRevisionBox($row);
 
         $this->setCommentBox($row);
@@ -813,6 +815,38 @@ EOT;
         }
         $html = view('exment::file_server._data_files', ['nodes' => $nodes])->render();
         $row->column(['xs' => 12, 'sm' => 6], (new Box(exmtrans('file_server.data_files'), $html))->style('info'));
+    }
+
+    /**
+     * The suggestions of the AI workers on this data (BYO AI, ISS03067): what each wrote (before
+     * and after), its comment and notes, the data it referred to (checked with the permissions of
+     * who looks), the buttons to undo it or to stop a work. Nothing when there are none.
+     */
+    // @phpstan-ignore-next-line
+    protected function setAiAgentBox($row)
+    {
+        $record = $this->custom_value;
+        if ($this->modal || !$record instanceof \Exceedone\Exment\Model\CustomValue || !isset($record->id)) {
+            return;
+        }
+        if (!\Exceedone\Exment\Services\AiAgent\AiAgentReview::enabled()) {
+            return;
+        }
+        try {
+            $runs = \Exceedone\Exment\Services\AiAgent\AiAgentReview::runsOf($record);
+        } catch (\Throwable $e) {
+            return;
+        }
+        if ($runs->isEmpty()) {
+            return;
+        }
+        $html = '<div id="ai-agent-runs">';
+        foreach ($runs as $run) {
+            $view = \Exceedone\Exment\Services\AiAgent\AiAgentReview::view($run, $record, false);
+            $html .= view('exment::ai_agent._run', ['run' => $view, 'actions' => true])->render();
+        }
+        $html .= '</div>';
+        $row->column(['xs' => 12, 'sm' => 6], (new Box(exmtrans('ai_agent.run.box'), $html))->style('info'));
     }
 
     /**

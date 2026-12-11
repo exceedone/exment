@@ -297,7 +297,7 @@ class Restore
      */
     public function preview(string $fileKey): ?array
     {
-        if (!preg_match('/^' . Define::RULES_REGEX_BACKUP_FILENAME . '$/u', $fileKey)) {
+        if (!static::isListedFileKey($fileKey)) {
             return null;
         }
         $this->initBackupRestore($fileKey);
@@ -320,7 +320,10 @@ class Restore
             $env = false;
             $versions = null;
             $def = strval(config('exment.backup_info.def_file', 'table_definition.sql'));
-            for ($i = 0; $i < $zip->numFiles; $i++) {
+            // only the list of the entries is read (and the small file of the versions): a very
+            // large backup is counted up to a number of entries, and said so
+            $count = min($zip->numFiles, static::previewMaxEntries());
+            for ($i = 0; $i < $count; $i++) {
                 $stat = $zip->statIndex($i);
                 if ($stat === false) {
                     continue;
@@ -336,7 +339,7 @@ class Restore
                         $tables++;
                     } elseif ($name === '.env') {
                         $env = true;
-                    } elseif ($name === Define::BACKUP_VERSION_FILE) {
+                    } elseif ($name === Define::BACKUP_VERSION_FILE && intval($stat['size']) <= static::PREVIEW_MAX_VERSION_BYTES) {
                         $versions = json_decode_ex(strval($zip->getFromIndex($i)), true);
                     }
                     continue;
@@ -358,10 +361,43 @@ class Restore
                 'current_exment' => \Exment::getExmentCurrentVersion(),
                 'current_laravel' => app()->version(),
                 'bytes' => intval(@filesize($path)),
+                // no file of the versions: a backup made before v7.0 (or not by Exment)
+                'old_format' => !is_array($versions),
+                'partial' => $zip->numFiles > $count,
             ];
         } finally {
             $zip->close();
         }
+    }
+
+    /** The entries of a zip read at most for the preview (config exment.backup.preview_max_entries). */
+    public static function previewMaxEntries(): int
+    {
+        return max(1, intval(config('exment.backup.preview_max_entries', 200000)));
+    }
+
+    /** The file of the versions in a zip is read for the preview up to this size. */
+    public const PREVIEW_MAX_VERSION_BYTES = 65536;
+
+    /**
+     * Whether a name can be of a backup in the list: the names Exment gives (and the screen
+     * allows), or the name of a zip put in the folder of the list by hand, as the list shows it
+     * (Restore::list(): any *.zip there, e.g. a backup of v6 copied there as "v6_backup.zip").
+     * Never a path: no separator, no control character, no hidden file ("..").
+     */
+    public static function isListedFileKey(string $fileKey): bool
+    {
+        if (preg_match('/^' . Define::RULES_REGEX_BACKUP_FILENAME . '$/u', $fileKey)) {
+            return true;
+        }
+        if ($fileKey === '' || !mb_check_encoding($fileKey, 'UTF-8') || mb_strlen($fileKey) > 200) {
+            return false;
+        }
+        if (str_starts_with($fileKey, '.') || preg_match('/[\/\\\\\x00-\x1f\x7f]/u', $fileKey)) {
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -1193,7 +1229,7 @@ class Restore
                 $path = getFullpath(strval($file), Define::DISKNAME_ADMIN_TMP);
             } else {
                 $fileKey = strval(pathinfo(strval($file), PATHINFO_FILENAME));
-                if (!preg_match('/^' . Define::RULES_REGEX_BACKUP_FILENAME . '$/u', $fileKey)) {
+                if (!static::isListedFileKey($fileKey)) {
                     return null;
                 }
                 $restore = (new self())->initBackupRestore($fileKey);

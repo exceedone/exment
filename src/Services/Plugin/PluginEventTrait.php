@@ -19,6 +19,10 @@ trait PluginEventTrait
     // @phpstan-ignore-next-line
     public $notify;
 
+    // the work of an AI worker (if called as "After the AI wrote", BYO AI)
+    /** @var \Exceedone\Exment\Model\AiAgentRun|null */
+    public $ai_agent_run;
+
     /**
      * Init event
      *
@@ -45,6 +49,9 @@ trait PluginEventTrait
         }
         if (isset($options['notify'])) {
             $this->notify = $options['notify'];
+        }
+        if (isset($options['ai_agent_run'])) {
+            $this->ai_agent_run = $options['ai_agent_run'];
         }
         $this->isCreate = is_nullorempty($this->custom_value) || $this->custom_value->wasRecentlyCreated;
         $this->isDelete = !is_nullorempty($this->custom_value) &&

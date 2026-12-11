@@ -63,6 +63,35 @@ class LegacyAdminRedirectTest extends FeatureTestBase
         }
     }
 
+    public function testNotWhenTheSettingsAreUnderAdmin(): void
+    {
+        $before = [
+            'admin.route.prefix' => config('admin.route.prefix'),
+            'exment.manage_route_prefix' => config('exment.manage_route_prefix'),
+        ];
+        try {
+            // the settings at "/admin" (EXMENT_MANAGE_ROUTE_PREFIX=admin, ISS03105): "/admin/..." is theirs
+            config(['admin.route.prefix' => '', 'exment.manage_route_prefix' => 'admin']);
+            $this->assertFalse(LegacyAdminRedirect::enabled());
+            config(['exment.manage_route_prefix' => '/Admin/']);
+            $this->assertFalse(LegacyAdminRedirect::enabled());
+
+            // the settings not set (computed "manage") or elsewhere: as before
+            config(['exment.manage_route_prefix' => null]);
+            $this->assertTrue(LegacyAdminRedirect::enabled());
+            config(['exment.manage_route_prefix' => '']);
+            $this->assertTrue(LegacyAdminRedirect::enabled());
+            config(['exment.manage_route_prefix' => 'administrator']);
+            $this->assertTrue(LegacyAdminRedirect::enabled());
+
+            // a site with the app prefix: never, whatever the settings
+            config(['admin.route.prefix' => 'admin', 'exment.manage_route_prefix' => null]);
+            $this->assertFalse(LegacyAdminRedirect::enabled());
+        } finally {
+            config($before);
+        }
+    }
+
     public function testTheSetupPageTakesATypedPrefix(): void
     {
         $this->assertSame('', LegacyAdminRedirect::normalizePrefix(''));

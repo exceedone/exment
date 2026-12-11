@@ -44,7 +44,9 @@ class DataAccessLog extends Model
     public const VIA_API = 'api';
     public const VIA_MCP = 'mcp';
     public const VIA_SYSTEM = 'system';
-    public const VIAS = [self::VIA_PAGE, self::VIA_API, self::VIA_MCP, self::VIA_SYSTEM];
+    /** Written by an AI agent (BYO AI): the AI of a person through MCP, or the AI the server calls. */
+    public const VIA_AI = 'ai';
+    public const VIAS = [self::VIA_PAGE, self::VIA_API, self::VIA_MCP, self::VIA_SYSTEM, self::VIA_AI];
 
     protected $table = 'data_access_logs';
 

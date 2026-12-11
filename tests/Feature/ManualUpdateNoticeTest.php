@@ -169,7 +169,7 @@ class ManualUpdateNoticeTest extends FeatureTestBase
 
         $this->assertSame('update/v7_3_0', \Exment::getManualUpdatePath('v7.3.0'));
         $this->assertSame('update/v7_3_0', \Exment::getManualUpdatePath('7.3.2'));
-        $this->assertSame('update/v7_4_0', \Exment::getManualUpdatePath('v7.4.1'));
+        $this->assertSame('update/v8_0_0', \Exment::getManualUpdatePath('v8.0.1'));
         $this->assertSame('update', \Exment::getManualUpdatePath(null));
     }
 

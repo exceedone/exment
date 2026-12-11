@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * exment:check-template-views: the forms and views an import of a template took over before
- * 7.3.6 / 7.4.0 (made here in the data, as that import wrote them).
+ * 7.3.6 / 8.0.0 (made here in the data, as that import wrote them).
  *
  * Makes tables (no transaction): they are deleted at the end.
  */

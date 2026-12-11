@@ -274,6 +274,9 @@ class Define
         // never shown again; the column of the users with their Chatwork account id (mentions)
         'system_chatwork_api_token' => ['type' => 'password', 'group' => 'notify', 'data_key' => true],
         'system_chatwork_user_column' => ['group' => 'notify'],
+        // the key of the AI agents entered on the screen (ISS03067, Ai\AiProviders): kept encrypted, never
+        // shown again; the key of the server (.env, ServerSecrets) comes first
+        'ai_agent_anthropic_api_key' => ['type' => 'password', 'group' => 'ai_agent_secret', 'data_key' => true],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
 
         // the postal code, the corporate number and the invoice number (Services\Lookup): its page
@@ -367,6 +370,10 @@ class Define
         'app_key_migrate' => ['type' => 'json', 'default' => []],
         // the fingerprints of the secrets and the days they were first seen (ISS00152, stage 4: SecretAges)
         'secret_ages' => ['type' => 'json', 'default' => []],
+        // the masking of the texts given to an AI (BYO AI): Services\Ai\AiMasking::settings
+        'ai_masking' => ['type' => 'json', 'default' => []],
+        // the guard of BYO AI (the stop, ...): Services\Ai\AiGuard::settings
+        'ai_guard' => ['type' => 'json', 'default' => []],
         'log_archive_encrypt' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         'mail_log_no_body' => ['type' => 'boolean', 'default' => '0', 'group' => 'log_management'],
         // the log of the browsers (ISS02904): the pages opened too, the days kept
@@ -828,7 +835,7 @@ class Define
 
     // min: the install stops below it. recommended: the versions that still get fixes from their
     // makers (the security check and exment:update say so below it; ISS00216).
-    // 7.4: MySQL 8.0 and MariaDB 10.11 at least (MySQL 5.7 got its last fix in 2023-10)
+    // Exment 8.0: MySQL 8.0 and MariaDB 10.11 at least (MySQL 5.7 got its last fix in 2023-10)
     public const DATABASE_VERSION = [
         'mysql' => ['min' => '8.0', 'recommended' => '8.0'],
         'mariadb' => ['min' => '10.11', 'recommended' => '10.11'],
@@ -841,7 +848,7 @@ class Define
      */
     public const PHP_VERSION = [
         '8.3.0',
-        // 7.4: PHP 8.5 too (the max is exclusive)
+        // Exment 8.0: PHP 8.5 too (the max is exclusive)
         '8.6.0',
     ];
 
