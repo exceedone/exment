@@ -87,4 +87,50 @@ class StorageGeneratedIndexSqlTest extends UnitTestBase
 
         $this->assertSame(['ANALYZE TABLE `t`'], StorageStatistics::buildStatements('mariadb', '`t`', $wrap, [], [], [], []));
     }
+
+    /** What each statement names: the report of exment:storage-reindex prints it. */
+    public function testTheStatisticsPlanNamesTheGeneratedIndexColumns(): void
+    {
+        $wrap = $this->wrap();
+        $this->assertSame([
+            ['sql' => 'ANALYZE TABLE `t` PERSISTENT FOR COLUMNS (`pcol_a`) INDEXES (`idx_pcol_a`)', 'kind' => 'typed', 'columns' => ['pcol_a']],
+            ['sql' => 'ANALYZE TABLE `t` PERSISTENT FOR COLUMNS (`column_status`) INDEXES (`index_column_status`)', 'kind' => 'generated', 'columns' => ['column_status']],
+        ], StorageStatistics::buildPlan('mariadb', '`t`', $wrap, ['pcol_a'], ['idx_pcol_a'], ['column_status'], ['index_column_status']));
+        $this->assertSame([['sql' => 'ANALYZE TABLE `t`', 'kind' => 'table', 'columns' => []]],
+            StorageStatistics::buildPlan('mysql', '`t`', $wrap, ['pcol_a'], ['idx_pcol_a'], ['column_status'], ['index_column_status']), 'MySQL as before');
+    }
+
+    /**
+     * MariaDB makes no histogram while the session's histogram_size is 0 (the default before 10.4, or a server so
+     * set): the session gets one for the statistics and its value back afterwards. A value set by the server is kept.
+     */
+    public function testTheSessionGetsAHistogramSizeOnMariaDbOnly(): void
+    {
+        $this->assertSame([
+            ['SET SESSION histogram_size = ' . StorageStatistics::DEFAULT_HISTOGRAM_SIZE],
+            ['SET SESSION histogram_size = 0'],
+        ], StorageStatistics::sessionSettings('mariadb', ['histogram_size' => 0]));
+        $this->assertSame([[], []], StorageStatistics::sessionSettings('mariadb', ['histogram_size' => 254]));
+        $this->assertSame([[], []], StorageStatistics::sessionSettings('mariadb', ['histogram_size' => 100]), 'a size set by the server is used');
+        $this->assertSame([[], []], StorageStatistics::sessionSettings('mariadb', ['histogram_size' => null]), 'unknown: the session as it is');
+        $this->assertSame([[], []], StorageStatistics::sessionSettings('mysql', ['histogram_size' => 0]));
+        $this->assertSame([[], []], StorageStatistics::sessionSettings('sqlsrv', []));
+    }
+
+    /** ANALYZE TABLE reports a failure in its result rows, not as an error of the statement. */
+    public function testTheResultRowsOfAnalyzeAreJudged(): void
+    {
+        $ok = (object)['Table' => 'db.t', 'Op' => 'analyze', 'Msg_type' => 'status', 'Msg_text' => 'OK'];
+        $eis = (object)['Table' => 'db.t', 'Op' => 'analyze', 'Msg_type' => 'status', 'Msg_text' => 'Engine-independent statistics collected'];
+        $error = ['Table' => 'db.t', 'Op' => 'analyze', 'Msg_type' => 'Error', 'Msg_text' => 'Lock wait timeout exceeded; try restarting transaction'];
+
+        $this->assertSame(['error' => null, 'collected' => true, 'messages' => ['status: Engine-independent statistics collected', 'status: OK']],
+            StorageStatistics::readResult([$eis, $ok], true));
+        $this->assertSame('not_collected', StorageStatistics::readResult([$ok], true)['error'], 'PERSISTENT FOR without the statistics collected');
+        $this->assertNull(StorageStatistics::readResult([$ok], false)['error'], 'a plain ANALYZE TABLE');
+        $result = StorageStatistics::readResult([$error, $ok], true);
+        $this->assertSame('result_error', $result['error']);
+        $this->assertFalse($result['collected']);
+        $this->assertSame('error: Lock wait timeout exceeded; try restarting transaction', $result['messages'][0]);
+    }
 }
