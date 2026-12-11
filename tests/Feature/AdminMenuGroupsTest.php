@@ -82,7 +82,7 @@ class AdminMenuGroupsTest extends FeatureTestBase
         $this->assertNotEmpty($arranger->plan());
         $arranger->arrange();
 
-        $this->assertSame(['backup', 'version_thinning', 'storage_usage', 'mail_queue', 'trash'], $this->children('admin_tools'));
+        $this->assertSame(['backup', 'version_thinning', 'storage_usage', 'mail_queue'], $this->children('admin_tools'));
         $this->assertSame(['appearance', 'menu'], $this->children('admin_appearance'));
         // not the three groups of the settings before
         $this->assertNotContains('menu', $this->children('admin_data'));

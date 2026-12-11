@@ -16,7 +16,7 @@ class LogAlertController extends AdminControllerBase
 {
     public function __construct()
     {
-        $this->setPageInfo(exmtrans('log_alerts.header'), exmtrans('log_alerts.header'), exmtrans('log_alerts.description'), 'fa-bell');
+        $this->setPageInfo(exmtrans('log_alerts.header'), exmtrans('log_alerts.header'), exmtrans('log_alerts.description'), 'fa-exclamation-triangle');
     }
 
     protected static function guard(): void

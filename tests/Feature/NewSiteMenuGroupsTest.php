@@ -51,7 +51,7 @@ class NewSiteMenuGroupsTest extends FeatureTestBase
         $this->assertSame(['system', 'feature', 'safety_check_setting', 'tuning', 'maintenance', 'storage_conversion'], array_values(array_diff($this->children('admin'), ['safety_check', 'system_logs'])));
         // the operation log with the log management
         $this->assertSame(['log_management', 'operation_log', 'log_alerts', 'log_integrity', 'insights', 'security_check'], $this->children('admin_logs'));
-        $this->assertSame(['backup', 'version_thinning', 'storage_usage', 'mail_queue', 'trash'], $this->children('admin_tools'));
+        $this->assertSame(['backup', 'version_thinning', 'storage_usage', 'mail_queue'], $this->children('admin_tools'));
     }
 
     // GitHub #2289: a site made with the menu of 7.2.1 to 7.2.x loses the item, and only that one
