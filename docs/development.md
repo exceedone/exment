@@ -197,7 +197,9 @@ The CI (GitHub Actions in `.github/workflows/`) runs the unit, feature and brows
 ## Which versions to develop against
 | Line | Branch | Needs |
 |---|---|---|
+| 8.1 | `develop/8.1.0` | `exceedone/exment-admin-core` `^3.0` (the 3.x line) |
+| 8.0 | `develop/8.0.0` | `exceedone/exment-admin-core` `^3.0` (the 3.x line) |
 | 7.3 | `develop/7.3.0` | `exceedone/exment-admin-core` `^2.1.1` (the 2.x line) |
 | 7.2.x | `develop/7.2.<n>` (only while a 7.2.x release is being prepared) | `exceedone/exment-admin-core` 1.x (`^1.0.6`) |
 
-Both need PHP 8.3 or later (8.4 recommended) and Laravel 13. When you clone `exment-admin-core` next to Exment (see above), check out the branch that matches: `2.x` for 7.3, `1.x` for 7.2.x.
+All need PHP 8.3 or later (8.4 recommended) and Laravel 13. When you clone `exment-admin-core` next to Exment (see above), check out the branch that matches: `3.x` for 8.0 and 8.1, `2.x` for 7.3, `1.x` for 7.2.x.

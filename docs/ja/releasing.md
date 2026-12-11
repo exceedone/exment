@@ -67,12 +67,14 @@ Pull Request の出し方は [CONTRIBUTING.ja.md](../../CONTRIBUTING.ja.md) を�
 7. **デモ**：デモのサイトを新しい版にする。
 8. **issue**：この版で直した GitHub の issue に返事をして、閉じる。
 
-## 7.2.x と 7.3
+## 7.2.x・7.3・8.0・8.1
 
 | 系列 | ブランチ | exment-admin-core | CI が使うもの |
 |---|---|---|---|
 | 7.2.x | `develop/7.2.<n>` | 1.x（`^1.0.6`） | admin-core の `1.x`、boilerplate の `7.2` |
 | 7.3 | `develop/7.3.0` | 2.x（`^2.1.1`） | admin-core の `2.x`、boilerplate の `main` |
+| 8.0 | `develop/8.0.0` | 3.x（`^3.0`） | admin-core の `3.x`、boilerplate の `feature/laravel-13-upgrade` |
+| 8.1 | `develop/8.1.0` | 3.x（`^3.0`） | admin-core の `3.x`、boilerplate の `feature/laravel-13-upgrade` |
 
 7.2 から 7.3 に上げるのは、**`composer update` だけではできません**（exment-admin-core が 2.x になるため）。マニュアルの [アップデート](https://exment.net/docs/ja/update.html) の手順で上げてください。
 
