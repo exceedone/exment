@@ -111,9 +111,10 @@ class StorageIndexCardinalityTest extends FeatureTestBase
             }
         }
         $indexes = $this->indexes($table);
-        $this->assertSame([PhysicalNaming::stagingColumn($col('few')), 'id'], $indexes[PhysicalNaming::stagingIndex($col('few'))] ?? null);
-        $this->assertSame([PhysicalNaming::stagingColumn($col('many'))], $indexes[PhysicalNaming::stagingIndex($col('many'))] ?? null);
-        $this->assertSame([PhysicalNaming::stagingColumn($col('sparse'))], $indexes[PhysicalNaming::stagingIndex($col('sparse'))] ?? null);
+        // every index of a value table: (column, deleted_at, id), whatever the shape (no index_merge with deleted_at)
+        $this->assertSame([PhysicalNaming::stagingColumn($col('few')), 'deleted_at', 'id'], $indexes[PhysicalNaming::stagingIndex($col('few'))] ?? null);
+        $this->assertSame([PhysicalNaming::stagingColumn($col('many')), 'deleted_at', 'id'], $indexes[PhysicalNaming::stagingIndex($col('many'))] ?? null);
+        $this->assertSame([PhysicalNaming::stagingColumn($col('sparse')), 'deleted_at', 'id'], $indexes[PhysicalNaming::stagingIndex($col('sparse'))] ?? null);
         $this->assertArrayNotHasKey(PhysicalNaming::stagingIndex($col('filtered')), $indexes);
     }
 
@@ -134,7 +135,7 @@ class StorageIndexCardinalityTest extends FeatureTestBase
 
         $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-reindex', ['table' => $table->table_name]));
         $indexes = $this->indexes($table);
-        $this->assertSame([PhysicalNaming::stagingColumn(CustomColumn::getEloquent('few', $table)), 'id'], $indexes[$few] ?? null, 'composite: (column, id)');
+        $this->assertSame([PhysicalNaming::stagingColumn(CustomColumn::getEloquent('few', $table)), 'deleted_at', 'id'], $indexes[$few] ?? null, 'composite: (column, deleted_at, id)');
         $this->assertArrayHasKey($many, $indexes);
         $this->assertSame([], app(StorageAutoIndexer::class)->lowCardinalityMismatches($table));
 
@@ -269,7 +270,7 @@ class StorageIndexCardinalityTest extends FeatureTestBase
     /**
      * A select column (its filter reads the generated index column, D-6) and a user column, both with the search
      * index on: after the automatic indexes of the converted table, the index of each generated index column is
-     * (column_<suuid>, id) under the same name where the engine supports it (MySQL 8+, MariaDB 10.5+), and MariaDB
+     * (column_<suuid>, deleted_at, id) under the same name where the engine supports it (MySQL 8+, MariaDB 10.5+), and MariaDB
      * collects the histograms of those columns. 'off' keeps them on the column alone.
      */
     public function testTheGeneratedIndexColumnsGetTheIdOnAConvertedTable(): void
@@ -327,8 +328,8 @@ class StorageIndexCardinalityTest extends FeatureTestBase
         }
         $indexes = $this->indexes($table);
         if ($supported) {
-            $this->assertSame([$status, 'id'], $indexes["index_$status"] ?? null);
-            $this->assertSame([$assignee, 'id'], $indexes["index_$assignee"] ?? null);
+            $this->assertSame([$status, 'deleted_at', 'id'], $indexes["index_$status"] ?? null);
+            $this->assertSame([$assignee, 'deleted_at', 'id'], $indexes["index_$assignee"] ?? null);
             $done = $result['generated'] ?? [];
             $this->assertSame('upgraded', $done["index_$status"] ?? null, (string)json_encode($result));
         } else {
@@ -349,6 +350,151 @@ class StorageIndexCardinalityTest extends FeatureTestBase
             $this->assertStringContainsString($assignee, $last);
             $this->assertSame('analyzed', StorageStatistics::refresh($table, 'test'));
         }
+    }
+
+    /**
+     * A select column (generated index column) and a number column with many values, both with the search index on,
+     * converted: their indexes for the engine (MySQL 8+ / MariaDB 10.5+) and the supported version only.
+     *
+     * @return array{0: CustomTable, 1: string, 2: string, 3: string}|null table, generated column, its index, the typed index
+     */
+    private function convertedWithStatus(string $prefix, int $rows): ?array
+    {
+        $family = PhysicalSchemaManager::driverFamily();
+        $version = $family === 'sqlsrv' ? null : strval(DB::connection()->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION));
+        if (!StorageAutoIndexer::supportsCompositeGeneratedIndex($family, $version)) {
+            return null;
+        }
+        $table = $this->newTable($prefix . substr(md5((string)microtime(true)), 0, 8), [
+            ['status', ColumnType::SELECT, ['index_enabled' => '1', 'select_item' => "a\nb\nc"]],
+            ['amount', ColumnType::INTEGER, ['index_enabled' => '1']],
+        ]);
+        $table = CustomTable::getEloquent($table->table_name);
+        for ($i = 0; $i < $rows; $i++) {
+            $table->getValueModel()->setValue(['status' => ['a', 'b', 'c'][$i % 3], 'amount' => (string)$i])->save();
+        }
+        $this->toPhysicalRead($table);
+        $table = CustomTable::getEloquent($table->table_name);
+        $indexer = app(StorageAutoIndexer::class);
+        for ($i = 0; $i < 10; $i++) {
+            $result = $indexer->runOnce($table);
+            if ($result['outcome'] !== 'created' || $result['remaining'] === 0) {
+                break;
+            }
+        }
+        $status = PhysicalNaming::virtualColumn(CustomColumn::getEloquent('status', $table));
+        return [$table, $status, "index_$status", PhysicalNaming::stagingIndex(CustomColumn::getEloquent('amount', $table))];
+    }
+
+    /**
+     * ISS00064 (MariaDB 10.11, 1,000,000 rows, 2026-12-11): a table converted by an earlier version has its indexes
+     * as (column_<suuid>, id) and (typed column); exment:storage-reindex rebuilds them under the same names as
+     * (column, deleted_at, id), prints each step, changes nothing on a dry run and nothing when run again.
+     */
+    public function testReindexRebuildsTheIndexesOfAnEarlierVersion(): void
+    {
+        $converted = $this->convertedWithStatus('hyb_reb_', 30);
+        if ($converted === null) {
+            $this->markTestSkipped('MySQL 8+ / MariaDB 10.5+ only');
+        }
+        [$table, $status, $statusIndex, $amountIndex] = $converted;
+        $amount = PhysicalNaming::stagingColumn(CustomColumn::getEloquent('amount', $table));
+        $indexes = $this->indexes($table);
+        $this->assertSame([$status, 'deleted_at', 'id'], $indexes[$statusIndex] ?? null, 'a new conversion: the shape of now');
+        $this->assertSame([$amount, 'deleted_at', 'id'], $indexes[$amountIndex] ?? null);
+
+        // the shapes of the earlier version
+        $grammar = DB::connection()->getQueryGrammar();
+        $family = PhysicalSchemaManager::driverFamily();
+        $db = $grammar->wrapTable(getDBTableName($table));
+        DB::statement((string)StorageAutoIndexer::rebuildIndexSql($family, $db, $statusIndex, [$status, 'id'], [$grammar, 'wrap']));
+        DB::statement((string)StorageAutoIndexer::rebuildIndexSql($family, $db, $amountIndex, [$amount], [$grammar, 'wrap']));
+        $old = $this->indexes($table);
+        $this->assertSame([$status, 'id'], $old[$statusIndex] ?? null);
+        $this->assertSame([$amount], $old[$amountIndex] ?? null);
+
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-reindex', ['table' => $table->table_name, '--dry-run' => true]));
+        $output = \Illuminate\Support\Facades\Artisan::output();
+        $this->assertStringContainsString("$statusIndex (status: $status) to rebuild as ($status, deleted_at, id)", $output);
+        $this->assertStringContainsString("-> rebuild as ($amount, deleted_at, id)", $output);
+        $this->assertSame($old, $this->indexes($table), 'a dry run changes nothing');
+
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-reindex', ['table' => $table->table_name]));
+        $output = \Illuminate\Support\Facades\Artisan::output();
+        $this->assertStringContainsString("rebuilt: $amountIndex", $output);
+        $this->assertStringContainsString("upgraded: $statusIndex", $output);
+        $this->assertMatchesRegularExpression('/step 1: \w+.*\d+\.\d s/', $output, 'each step with its time');
+        $indexes = $this->indexes($table);
+        $this->assertSame([$status, 'deleted_at', 'id'], $indexes[$statusIndex] ?? null);
+        $this->assertSame([$amount, 'deleted_at', 'id'], $indexes[$amountIndex] ?? null);
+        $this->assertSame(array_keys($old), array_keys($indexes), 'the same indexes, under the same names');
+
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-reindex', ['table' => $table->table_name]));
+        $output = \Illuminate\Support\Facades\Artisan::output();
+        $this->assertStringNotContainsString('rebuil', $output, 'run again: nothing to rebuild');
+        $this->assertStringNotContainsString('upgraded', $output);
+        $this->assertSame($indexes, $this->indexes($table));
+    }
+
+    /**
+     * ISS00064 (MariaDB 10.11, 1,000,000 rows, 2026-12-11): `status = x AND deleted_at IS NULL` was answered by an
+     * index_merge (intersect) of the deleted_at index and (column_<status>, id), 125,000 rows read: 0.8 s for the page,
+     * 0.83 s for the count. With (column_<status>, deleted_at, id) the plan is one index: no index_merge, and the count
+     * reads that index only. Checked with EXPLAIN on the database of the test (MySQL and MariaDB); the soft-deleted
+     * rows make the deleted_at index a choice the optimizer has.
+     */
+    public function testTheFilterOfAConvertedTableReadsOneIndex(): void
+    {
+        $converted = $this->convertedWithStatus('hyb_plan_', 30);
+        if ($converted === null) {
+            $this->markTestSkipped('MySQL 8+ / MariaDB 10.5+ only');
+        }
+        [$table, $status, $statusIndex] = $converted;
+        $name = getDBTableName($table);
+        $grammar = DB::connection()->getQueryGrammar();
+        $wrapped = $grammar->wrapTable($name);
+
+        // more rows (copies of these, without the generated columns) and some of them deleted
+        $copy = [];
+        foreach (Schema::getColumns($name) as $c) {
+            if ($c['name'] !== 'id' && empty($c['generation'])) {
+                $copy[] = $grammar->wrap((string)$c['name']);
+            }
+        }
+        $list = implode(', ', $copy);
+        for ($i = 0; $i < 6; $i++) {
+            DB::statement("INSERT INTO $wrapped ($list) SELECT $list FROM $wrapped");
+        }
+        DB::table($name)->whereRaw('MOD(id, 7) = 0')->update(['deleted_at' => now()]);
+        $this->assertSame('analyzed', StorageStatistics::refresh($table, 'test'));
+        $deletedAtIndexes = array_keys(array_filter($this->indexes($table), function ($columns) {
+            return $columns === ['deleted_at'];
+        }));
+
+        $where = $grammar->wrap($status) . " = 'a' AND " . $grammar->wrap('deleted_at') . ' IS NULL';
+        $plans = [
+            'list' => "SELECT id FROM $wrapped WHERE $where ORDER BY id DESC LIMIT 20",
+            'count' => "SELECT COUNT(*) AS c FROM $wrapped WHERE $where",
+        ];
+        foreach ($plans as $what => $sql) {
+            $rows = array_map(function ($r) {
+                return array_change_key_case((array)$r, CASE_LOWER);
+            }, DB::select("EXPLAIN $sql"));
+            $this->assertCount(1, $rows, $what);
+            $plan = $rows[0];
+            $message = $what . ': ' . (string)json_encode($plan);
+            $this->assertNotSame('index_merge', $plan['type'], $message);
+            $this->assertNotContains((string)$plan['key'], $deletedAtIndexes, $message);
+            $this->assertStringNotContainsString('intersect', (string)($plan['extra'] ?? ''), $message);
+            if ($what === 'count') {
+                $this->assertSame($statusIndex, $plan['key'], $message);
+                $this->assertStringContainsString('Using index', (string)$plan['extra'], $message . ' (the index alone)');
+            }
+        }
+        $this->assertSame(
+            DB::table($name)->where($status, 'a')->whereNull('deleted_at')->count(),
+            intval(DB::selectOne($plans['count'])->c)
+        );
     }
 
     /**

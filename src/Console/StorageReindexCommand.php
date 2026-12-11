@@ -17,16 +17,18 @@ use Illuminate\Support\Facades\Schema;
 /**
  * The indexes of one converted table (reading the typed columns) brought to what the current code and settings make,
  * without converting it again (ISS00064): a table converted by an older version keeps the indexes made then.
- *  1. the automatic indexes of the columns with few values whose shape the mode no longer wants
- *     (exment.storage_auto_index_low_cardinality; 'skip' on MariaDB by default) are dropped;
+ *  1. the automatic indexes of the typed columns whose shape the code or the mode no longer wants are brought to it:
+ *     dropped (a column with few values, exment.storage_auto_index_low_cardinality; 'skip' on MariaDB by default) or
+ *     rebuilt under the same name as (column, deleted_at, id) (made by an older version as (column) or (column, id));
  *  2. the chain of the index job runs to its end, here, one index at a time (StorageAutoIndexer::runOnce): the
- *     missing indexes (e.g. (column, id)), then the generated index columns as (column_<suuid>, id), then fresh
+ *     missing indexes, then the generated index columns rebuilt as (column_<suuid>, deleted_at, id), then fresh
  *     statistics (MariaDB: with the histograms of the indexed columns);
  *  3. the statistics are refreshed again when the chain stopped before its end;
  *  4. what the refresh did is printed: each ANALYZE statement and its columns, and on MariaDB the settings of the
  *     server and, when the user may read mysql.column_stats, which typed and generated index columns have a histogram.
- * Safe to run again: what is already in place is left as it is. The DDL takes the short lock wait of the conversion
- * (a busy table: run it again later). --dry-run only shows what would be done.
+ * Each step is printed with the time it took (an index of 1,000,000 rows takes seconds). Safe to run again: what is
+ * already in place is left as it is. The DDL takes the short lock wait of the conversion (a busy table: run it again
+ * later). --dry-run only shows what would be done.
  */
 class StorageReindexCommand extends Command
 {
@@ -58,17 +60,17 @@ class StorageReindexCommand extends Command
 
         $mismatches = $indexer->lowCardinalityMismatches($table);
         foreach ($mismatches as $m) {
-            $this->line("  index {$m['index_name']} ({$m['column']}: " . implode(', ', $m['has']) . ') -> ' . ($m['wants'] === 'none' ? 'drop' : 'rebuild as (column, id)'));
+            $this->line("  index {$m['index_name']} ({$m['column']}: " . implode(', ', $m['has']) . ') -> ' . ($m['wants'] === 'none' ? 'drop' : 'rebuild as (' . implode(', ', $m['columns']) . ')'));
         }
         $plan = $indexer->plan($table);
         foreach ($plan['candidates'] as $c) {
             if ($c['status'] === 'candidate') {
-                $this->line("  index {$c['index_name']} ({$c['column']}) to make, " . ($c['shape'] === 'composite' ? '(column, id)' : 'on the column'));
+                $this->line("  index {$c['index_name']} ({$c['column']}) to make on (" . implode(', ', StorageAutoIndexer::indexColumns($c)) . ')');
             }
         }
         foreach ($plan['generated'] as $g) {
             if ($g['status'] === 'upgrade') {
-                $this->line("  index {$g['index_name']} to rebuild as (column_<suuid>, id)");
+                $this->line("  index {$g['index_name']} ({$g['column']}: {$g['generated_column']}) to rebuild as (" . implode(', ', $g['columns']) . ')');
             }
         }
         if (boolval($this->option('dry-run'))) {
@@ -77,19 +79,26 @@ class StorageReindexCommand extends Command
         }
 
         try {
-            foreach ($indexer->dropLowCardinalityMismatches($table) as $index => $outcome) {
-                $this->line("  {$outcome}: {$index}");
+            if (!empty($mismatches)) {
+                $started = microtime(true);
+                foreach ($indexer->dropLowCardinalityMismatches($table) as $index => $outcome) {
+                    $this->line("  {$outcome}: {$index}");
+                }
+                $this->line('    (' . static::seconds($started) . ')');
             }
             // at most one index per call; the engine limit bounds the chain
             $i = 0;
             do {
+                $started = microtime(true);
                 $last = $indexer->runOnce($table);
                 foreach ($last['generated'] ?? [] as $index => $outcome) {
-                    $this->line("  {$outcome}: {$index} (column_<suuid>, id)");
+                    $this->line("  {$outcome}: {$index}");
                 }
                 if ($last['outcome'] === 'created') {
                     $this->line("  created: {$last['index_name']}");
                 }
+                $this->line("    step " . ($i + 1) . ": {$last['outcome']}" . ($last['reason'] !== null ? " ({$last['reason']})" : '') . ', ' . static::seconds($started)
+                    . ($last['outcome'] === 'created' ? ", {$last['remaining']} left" : ''));
                 $i++;
             } while ($last['outcome'] === 'created' && $i < 70);
         } catch (StorageConversionException $ex) {
@@ -112,6 +121,11 @@ class StorageReindexCommand extends Command
         Log::info('storage: exment:storage-reindex', ['table_id' => $table->id, 'dropped' => count($mismatches), 'end' => $reason]);
         $this->info('done' . ($reason !== null ? " ({$reason})" : ''));
         return $last['outcome'] === 'failed' ? 1 : 0;
+    }
+
+    private static function seconds(float $started): string
+    {
+        return number_format(microtime(true) - $started, 1) . ' s';
     }
 
     /**

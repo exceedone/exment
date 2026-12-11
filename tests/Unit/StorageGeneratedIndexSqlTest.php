@@ -7,7 +7,7 @@ use Exceedone\Exment\Services\Storage\StorageStatistics;
 
 /**
  * ISS00064: on a converted table the index of a generated index column (column_<suuid>, read by the filters of
- * select and other string columns) is rebuilt as (column_<suuid>, id), and MariaDB collects the histograms of those
+ * select and other string columns) is rebuilt as (column_<suuid>, deleted_at, id), and MariaDB collects the histograms of those
  * columns too. The statements are built from names, so MySQL and MariaDB are both checked here without a server.
  */
 class StorageGeneratedIndexSqlTest extends UnitTestBase
@@ -55,13 +55,39 @@ class StorageGeneratedIndexSqlTest extends UnitTestBase
         $this->assertFalse(StorageAutoIndexer::supportsCompositeGeneratedIndex('mysql', 'unknown'));
     }
 
-    public function testTheCompositeIndexIsOneAlterUnderTheSameName(): void
+    public function testTheRebuildIsOneAlterUnderTheSameName(): void
     {
-        $expected = 'ALTER TABLE `exm__t` DROP INDEX `index_column_abc`, ADD INDEX `index_column_abc` (`column_abc`, `id`)';
+        $columns = StorageAutoIndexer::generatedIndexColumns('column_abc', true);
+        $this->assertSame(['column_abc', 'deleted_at', 'id'], $columns);
+        $expected = 'ALTER TABLE `exm__t` DROP INDEX `index_column_abc`, ADD INDEX `index_column_abc` (`column_abc`, `deleted_at`, `id`)';
         foreach (['mysql', 'mariadb'] as $family) {
-            $this->assertSame($expected, StorageAutoIndexer::compositeGeneratedIndexSql($family, '`exm__t`', 'index_column_abc', 'column_abc', $this->wrap()), $family);
+            $this->assertSame($expected, StorageAutoIndexer::rebuildIndexSql($family, '`exm__t`', 'index_column_abc', $columns, $this->wrap()), $family);
         }
-        $this->assertNull(StorageAutoIndexer::compositeGeneratedIndexSql('sqlsrv', '[exm__t]', 'index_column_abc', 'column_abc', $this->wrap()));
+        $this->assertSame('ALTER TABLE `exm__t` DROP INDEX `index_column_abc`, ADD INDEX `index_column_abc` (`column_abc`, `id`)',
+            StorageAutoIndexer::rebuildIndexSql('mariadb', '`exm__t`', 'index_column_abc', StorageAutoIndexer::generatedIndexColumns('column_abc', false), $this->wrap()),
+            'a table without deleted_at');
+        $this->assertNull(StorageAutoIndexer::rebuildIndexSql('sqlsrv', '[exm__t]', 'index_column_abc', $columns, $this->wrap()));
+        $this->assertNull(StorageAutoIndexer::rebuildIndexSql('mysql', '`exm__t`', 'index_column_abc', [], $this->wrap()));
+    }
+
+    /**
+     * ISS00064 (MariaDB 10.11, 1,000,000 rows, 2026-12-11): every automatic index of a typed column of a value table
+     * is (column, deleted_at, id), whatever the shape, so `column = x AND deleted_at IS NULL` is one index and not an
+     * index_merge with the deleted_at index; 'off' keeps the column alone, as before.
+     */
+    public function testTheIndexOfATypedColumnHasDeletedAtAndId(): void
+    {
+        foreach (['composite', 'skip'] as $mode) {
+            config(['exment.storage_auto_index_low_cardinality' => $mode]);
+            foreach (['single', 'composite'] as $shape) {
+                $this->assertSame(['pcol_a', 'deleted_at', 'id'], StorageAutoIndexer::indexColumns(['staging_column' => 'pcol_a', 'shape' => $shape, 'soft_delete' => true]), "$mode $shape");
+            }
+            $this->assertSame(['pcol_a', 'id'], StorageAutoIndexer::indexColumns(['staging_column' => 'pcol_a', 'shape' => 'composite', 'soft_delete' => false]));
+            $this->assertSame(['pcol_a'], StorageAutoIndexer::indexColumns(['staging_column' => 'pcol_a', 'shape' => 'single']));
+        }
+        config(['exment.storage_auto_index_low_cardinality' => 'off']);
+        $this->assertSame(['pcol_a'], StorageAutoIndexer::indexColumns(['staging_column' => 'pcol_a', 'shape' => 'single', 'soft_delete' => true]));
+        config(['exment.storage_auto_index_low_cardinality' => null]);
     }
 
     public function testTheStatisticsStatementsOfEachEngine(): void
