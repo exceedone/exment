@@ -131,6 +131,9 @@ class RestoreNewerVersionTest extends UnitTestBase
     public function testABackupOfAnOlderLineIsRestoredWithANoteNotAWarning(): void
     {
         $older = strval(intval(app()->version()) - 1) . '.0.0';
+        $this->runningVersion('8.0.x-dev');
+        // one spy for the test (a second \Log::spy() returns nothing)
+        $log = \Log::spy();
         foreach ([
             // no version file: a backup made before it was recorded (before 7.3.2)
             [],
@@ -143,20 +146,19 @@ class RestoreNewerVersionTest extends UnitTestBase
             if (count($versions) > 0) {
                 $this->writeVersionFile($versions);
             }
-            $this->runningVersion('8.0.x-dev');
-            $log = \Log::spy();
             $lines = $this->printedLines();
 
             $this->refuseNewerBackup();
 
-            $log->shouldNotHaveReceived('warning');
-            $log->shouldHaveReceived('info')->withArgs(function ($message) {
-                return is_string($message) && str_contains($message, 'older line');
-            })->once();
             $this->assertCount(1, $lines->getArrayCopy(), strval(json_encode($versions)));
             $this->assertStringContainsString(strval(exmtrans('backup.message.restore_version_older')), $lines[0]);
             $this->assertStringNotContainsString(strval(exmtrans('backup.run.warning')), $lines[0]);
         }
+
+        $log->shouldNotHaveReceived('warning');
+        $log->shouldHaveReceived('info')->withArgs(function ($message) {
+            return is_string($message) && str_contains($message, 'older line');
+        })->times(3);
     }
 
     /**
