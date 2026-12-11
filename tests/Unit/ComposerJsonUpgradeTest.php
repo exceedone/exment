@@ -236,9 +236,8 @@ JSON;
         $this->assertSame([], ComposerJsonUpgrade::run(), 'no composer.json: nothing');
 
         file_put_contents(strval(ComposerJsonUpgrade::$pathForTest), '{ not json');
-        $lines = ComposerJsonUpgrade::run();
-        $this->assertCount(1, $lines);
-        $this->assertSame('warn', $lines[0][0]);
+        $this->assertSame(['warn'], array_column(ComposerJsonUpgrade::run(), 0), 'not JSON: told, not changed');
+        $this->assertSame('{ not json', file_get_contents(strval(ComposerJsonUpgrade::$pathForTest)));
     }
 
     public function testTheTestsDoNotTouchTheComposerJsonOfTheSite(): void
