@@ -3,7 +3,9 @@
 namespace Exceedone\Exment\Controllers;
 
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Ai\AiMasking;
+use ExmentAdminCore\Admin\Layout\Content;
 use ExmentAdminCore\Admin\Widgets\Form as WidgetForm;
 use Illuminate\Http\Request;
 
@@ -16,6 +18,20 @@ class AiMaskingController extends SystemSettingPageControllerBase
     public function __construct()
     {
         $this->setPageInfo(exmtrans('ai_masking.header'), exmtrans('ai_masking.header'), exmtrans('ai_masking.description'), 'fa-eye-slash');
+    }
+
+    /**
+     * The page answers "not found" while no feature that gives data to an AI is on (MCP, the AI
+     * workers), as the pages of a feature turned off.
+     *
+     * @return Content
+     */
+    public function index(Request $request, Content $content)
+    {
+        if (!AiDataFilter::settingShown()) {
+            abort(404);
+        }
+        return parent::index($request, $content);
     }
 
     protected function uri(): string
@@ -69,6 +85,9 @@ class AiMaskingController extends SystemSettingPageControllerBase
      */
     public function post(Request $request)
     {
+        if (!AiDataFilter::settingShown()) {
+            abort(404);
+        }
         [$patterns, $errors] = AiMasking::parsePatterns(strval($request->get('patterns')));
         if (count($errors) > 0) {
             return back()->withInput()->withErrors(['patterns' => implode(' ', $errors)]);
