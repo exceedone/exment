@@ -3,18 +3,18 @@
 namespace Exceedone\Exment\Services;
 
 /**
- * The changes of the root composer.json for Exment 7.4 (Laravel 13, PHP 8.3), for
+ * The changes of the root composer.json for Exment 8.0 (Laravel 13, PHP 8.3; first called 7.4), for
  * "php artisan exment:prepare-74": a site of 7.3 has the packages of Laravel 12 fixed in its
  * composer.json (laravel/framework ^12.0, laravel/passport ^12.4...), so "composer update" alone
- * cannot reach 7.4. The versions are the ones of exment-boilerplate for 7.4.
+ * cannot reach 8.0. The versions are the ones of exment-boilerplate for 8.0.
  */
 class Prepare74
 {
-    /** the PHP that Exment 7.4 needs */
+    /** the PHP that Exment 8.0 needs */
     public const PHP_MIN = '8.3.0';
 
     /**
-     * The database that Exment 7.4 needs (its Define::DATABASE_VERSION "min"): 7.4 stops on an
+     * The database that Exment 8.0 needs (its Define::DATABASE_VERSION "min"): 8.0 stops on an
      * older one, so the site is checked here before composer.json is changed.
      *
      * @var array<string, string>
@@ -27,12 +27,12 @@ class Prepare74
 
     /**
      * The "config.platform.php" set when the composer.json has an older one: the zip of exment.net
-     * has "8.2.0" there, and composer then takes the PHP as 8.2 and stops on the packages of 7.4.
+     * has "8.2.0" there, and composer then takes the PHP as 8.2 and stops on the packages of 8.0.
      */
     public const PLATFORM_PHP = '8.3.0';
 
     /** the version of Exment the composer.json is set to */
-    public const EXMENT = '^7.4';
+    public const EXMENT = '^8.0';
 
     /**
      * The packages changed when the composer.json has them (in require or require-dev).
@@ -55,11 +55,11 @@ class Prepare74
         'onelogin/php-saml' => '^4.3',
     ];
 
-    /** the packages taken out (7.4 does not use them; they do not install with Laravel 13) */
+    /** the packages taken out (8.0 does not use them; they do not install with Laravel 13) */
     public const REMOVED = ['dms/phpunit-arraysubset-asserts', 'aacotroneo/laravel-saml2'];
 
     /**
-     * SAML: 7.4 uses onelogin/php-saml 4 directly (exment-boilerplate 7.4), not through
+     * SAML: 8.0 uses onelogin/php-saml 4 directly (exment-boilerplate 8.0), not through
      * aacotroneo/laravel-saml2 (which keeps php-saml 3). A site with it gets this one instead.
      */
     public const SAML_OLD = 'aacotroneo/laravel-saml2';
@@ -82,7 +82,7 @@ class Prepare74
     ];
 
     /**
-     * Whether this PHP can run Exment 7.4.
+     * Whether this PHP can run Exment 8.0.
      */
     public static function phpOk(string $phpVersion = PHP_VERSION): bool
     {
@@ -100,7 +100,7 @@ class Prepare74
     }
 
     /**
-     * The message when the database is older than Exment 7.4 needs; null when it is new enough,
+     * The message when the database is older than Exment 8.0 needs; null when it is new enough,
      * or when it is not known.
      *
      * @param array{type: string, version: string}|null $database
@@ -120,8 +120,8 @@ class Prepare74
         }
         $names = ['mysql' => 'MySQL', 'mariadb' => 'MariaDB', 'sqlsrv' => 'SQL Server'];
         $name = $names[$database['type']] ?? $database['type'];
-        return "This database is $name {$database['version']}: Exment 7.4 needs $name $min or later. Update the database first (with a backup), and check that Exment 7.3 runs on it. Nothing was changed.\n"
-            . "このデータベースは $name {$database['version']} です。Exment 7.4 には $name $min 以上が要ります。先に（バックアップを取ってから）データベースを新しくし、Exment 7.3 が動くことを確かめてください。何も変えていません。";
+        return "This database is $name {$database['version']}: Exment 8.0 needs $name $min or later. Update the database first (with a backup), and check that Exment 7.3 runs on it. Nothing was changed.\n"
+            . "このデータベースは $name {$database['version']} です。Exment 8.0 には $name $min 以上が要ります。先に（バックアップを取ってから）データベースを新しくし、Exment 7.3 が動くことを確かめてください。何も変えていません。";
     }
 
     /**
@@ -193,7 +193,7 @@ class Prepare74
     }
 
     /**
-     * Whether the "config.platform.php" is older than Exment 7.4 needs ("8.2.0", "8.2"); one that
+     * Whether the "config.platform.php" is older than Exment 8.0 needs ("8.2.0", "8.2"); one that
      * is not a version is left as it is.
      */
     public static function platformPhpTooOld(string $platform): bool
