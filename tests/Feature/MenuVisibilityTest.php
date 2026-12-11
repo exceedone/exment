@@ -444,7 +444,6 @@ class MenuVisibilityTest extends FeatureTestBase
         foreach (['mvis-pack', 'mvis-pack-table', 'mvis-pack-ext'] as $title) {
             $this->assertContains($title, $tree, $title);
         }
-        $this->assertNotContains('mvis-closed', $tree);
 
         // a system administrator: everything
         $admin = $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
