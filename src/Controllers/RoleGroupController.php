@@ -578,7 +578,8 @@ class RoleGroupController extends AdminControllerBase
                     ];
 
                     $role_group_permission = RoleGroupPermission::firstOrNew($relation);
-                    $role_group_permission->permissions = array_filter(array_get($requestItem, 'permissions', []));
+                    // the permissions of a feature that is off are not on the screen: the saved ones are kept
+                    $role_group_permission->permissions = RoleGroupType::keepHiddenPermissions(array_filter(array_get($requestItem, 'permissions', [])), $role_group_permission->permissions);
                     $role_group_permission->save();
                 }
             }
