@@ -5,7 +5,11 @@
 #
 # Run it from the root of the host application, on a database that may be wiped:
 #
-#   EXMENT_TEST_CONVERSION_DATABASE=exment_test sh vendor/exceedone/exment/tests/Support/run-storage-tests.sh
+#   EXMENT_TEST_CONVERSION_DATABASE=exment_test sh vendor/exceedone/exment/tests/Support/run-storage-tests.sh [INDEX COUNT]
+#
+# INDEX COUNT (optional, e.g. "1 2"): run only the shard INDEX of COUNT. The files left after STORAGE_TEST_SKIP
+# and STORAGE_TEST_FILTER are dealt out in their order (the 1st to shard 1, the 2nd to shard 2, ...), so the
+# shards together run every file once. Without them, every file runs.
 #
 # EXMENT_TEST_CONVERSION_DATABASE   the database to wipe and use; its name must contain "test" (it is also the guard)
 # EXMENT_TEST_CONVERSION_HOSTS      host names to accept besides loopback (a CI database is a docker service: "mysql")
@@ -29,6 +33,16 @@ case "$EXMENT_TEST_CONVERSION_DATABASE" in
     *) echo "::error::EXMENT_TEST_CONVERSION_DATABASE must contain 'test': $EXMENT_TEST_CONVERSION_DATABASE"; exit 2 ;;
 esac
 
+SHARD_INDEX=${1:-1}
+SHARD_COUNT=${2:-1}
+case "$SHARD_INDEX$SHARD_COUNT" in
+    *[!0-9]*) echo "::error::the shard must be two numbers, INDEX COUNT: $*"; exit 2 ;;
+esac
+if [ "$SHARD_COUNT" -lt 1 ] || [ "$SHARD_INDEX" -lt 1 ] || [ "$SHARD_INDEX" -gt "$SHARD_COUNT" ]; then
+    echo "::error::the shard must be 1 <= INDEX <= COUNT: $*"
+    exit 2
+fi
+
 TESTS=${EXMENT_TESTS_DIR:-vendor/exceedone/exment/tests}
 FILTER=${STORAGE_TEST_FILTER:-}
 SKIP=${STORAGE_TEST_SKIP-StorageRestoreRoundTripTest}
@@ -47,6 +61,9 @@ fi
 
 failed=0
 ran=0
+seen=0
+all_started=$(date +%s)
+if [ "$SHARD_COUNT" -gt 1 ]; then echo "shard $SHARD_INDEX of $SHARD_COUNT"; fi
 # R3MultiValueWorkflowAuthorityTest needs the fixture table of the first slice (a table with index DDL and a
 # workflow, provisioned outside any transaction): it skips on a database without it, so it runs here, on its own
 # database, with the fixture provisioned and its absence a failure.
@@ -57,6 +74,10 @@ for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$T
     if [ -n "$FILTER" ]; then
         case "$name" in *"$FILTER"*) ;; *) continue ;; esac
     fi
+    # the files are dealt out to the shards in turn
+    seen=$((seen + 1))
+    [ $(( (seen - 1) % SHARD_COUNT + 1 )) -eq "$SHARD_INDEX" ] || continue
+    started=$(date +%s)
 
     if ! php artisan db:wipe --force > "$LOG/$name.init" 2>&1 \
         || ! CACHE_STORE=file CACHE_DRIVER=file php artisan exment:inittest --yes >> "$LOG/$name.init" 2>&1; then
@@ -81,14 +102,15 @@ for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$T
 
     ran=$((ran + 1))
     php -d memory_limit=3G vendor/bin/phpunit "$file" --no-progress --colors=never >"$LOG/$name.out" 2>&1
+    took="($(( $(date +%s) - started )) s)"
     # PHPUnit 11 prints "OK (n tests, ...)", or "OK, but ..." / "Tests: ..." with FAILURES!, ERRORS! or warnings.
     # A test that ends the process leaves no summary at all: that is a failure too.
     if ! grep -qE '^(OK|Tests: [0-9]+)' "$LOG/$name.out"; then
-        echo "FAIL   $name: PHPUnit ended without its summary (a test ended the process?)"
+        echo "FAIL   $name: PHPUnit ended without its summary (a test ended the process?) $took"
         tail -15 "$LOG/$name.out"
         failed=$((failed + 1))
     elif grep -qE '^(FAILURES!|ERRORS!)' "$LOG/$name.out" || grep -qE '^(There w(as|ere) [0-9]+ (failure|error|risky))' "$LOG/$name.out"; then
-        echo "FAIL   $name: $(grep -E '^Tests: ' "$LOG/$name.out" | tail -1)"
+        echo "FAIL   $name: $(grep -E '^Tests: ' "$LOG/$name.out" | tail -1) $took"
         # the failures with their message and line (the log stays on the runner only)
         sed -n '/^There w\(as\|ere\) [0-9]* \(failure\|error\|risky\)/,/^\(FAILURES!\|ERRORS!\)/p' "$LOG/$name.out" | head -80
         failed=$((failed + 1))
@@ -99,16 +121,16 @@ for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$T
         # a file whose tests all skip proves nothing (the way a failing guard looks): only the files named here may
         if [ -n "$total" ] && [ "$total" = "$skipped" ]; then
             case " $ALLOW_ALL_SKIPPED " in
-                *" $name "*) echo "ok     $name: every test skipped (allowed): $summary" ;;
-                *) echo "FAIL   $name: every test skipped: $summary"; failed=$((failed + 1)) ;;
+                *" $name "*) echo "ok     $name: every test skipped (allowed): $summary $took" ;;
+                *) echo "FAIL   $name: every test skipped: $summary $took"; failed=$((failed + 1)) ;;
             esac
         else
-            echo "ok     $name: $summary"
+            echo "ok     $name: $summary $took"
         fi
     fi
 done
 
-echo "files run: $ran, failed: $failed (logs: $LOG)"
+echo "files run: $ran, failed: $failed, $(( ($(date +%s) - all_started) / 60 )) min (logs: $LOG)"
 if [ "$ran" -eq 0 ]; then
     echo "::error::no test file was run (the filter, or the folder $TESTS)"
     exit 1
