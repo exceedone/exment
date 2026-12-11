@@ -91,9 +91,9 @@ class RoutePrefixes
     public static function all(): array
     {
         return [
-            static::PUBLIC => static::publicPrefix(),
-            static::APP => static::appPrefix(),
-            static::MANAGE => static::managePrefix(),
+            'public' => static::publicPrefix(),
+            'app' => static::appPrefix(),
+            'manage' => static::managePrefix(),
         ];
     }
 
@@ -157,14 +157,16 @@ class RoutePrefixes
             return $errors;
         }
 
-        $values = [static::PUBLIC => $public, static::APP => $app, static::MANAGE => $manage];
+        $values = [static::PUBLIC => strval($public), static::APP => strval($app), static::MANAGE => strval($manage)];
         foreach ($values as $layer => $value) {
             if ($value !== '' && in_array(strtolower(static::firstSegment($value)), static::RESERVED, true)) {
                 $errors[$layer] = static::ERROR_RESERVED;
             }
         }
 
-        $lower = array_map('strtolower', $values);
+        $lower = array_map(function (string $value): string {
+            return strtolower($value);
+        }, $values);
         if ($lower[static::MANAGE] === $lower[static::APP] || $lower[static::MANAGE] === $lower[static::PUBLIC]) {
             $errors[static::MANAGE] ??= static::ERROR_SAME;
         }
