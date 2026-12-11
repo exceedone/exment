@@ -40,6 +40,11 @@ class TemplateExporter
             'target_plugins' => [],
             'zip_name' => null,
         ], $options);
+        // plugins chosen in the list without the target "plugins" checked: they are carried all
+        // the same (choosing them says so; before, the zip was made without them, silently)
+        if (count(array_filter((array)$options['target_plugins'])) > 0 && !in_array(TemplateExportTarget::PLUGIN, (array)$options['export_target'])) {
+            $options['export_target'] = array_merge((array)$options['export_target'], [TemplateExportTarget::PLUGIN]);
+        }
 
         // set config info
         $config = static::getExportData($template_name, $template_view_name, $description, $options);
