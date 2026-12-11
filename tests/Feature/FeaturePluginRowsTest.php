@@ -106,6 +106,42 @@ class FeaturePluginRowsTest extends FeatureTestBase
     }
 
     /**
+     * The count of each tab is kept on its badge (data-feature-count): the script shows the rows found
+     * while searching, and this count again when the search is cleared. It is the rows the script
+     * counts in the pane of the tab: the features (not the hidden ones), and for the plugins the plugins.
+     */
+    public function testTheTabCountsAreTheRowsTheScriptCounts(): void
+    {
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $html = strval($this->get(admin_url('feature'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->getContent());
+        $xpath = $this->xpath($html);
+
+        $tabs = $this->elements($xpath, '//*[@data-feature-tab]');
+        $this->assertNotEmpty($tabs);
+        foreach ($tabs as $tab) {
+            $name = $tab->getAttribute('data-feature-tab');
+            $badges = $this->elements($xpath, './/*[@data-feature-count]', $tab);
+            $this->assertCount(1, $badges, $name);
+            $count = $badges[0]->getAttribute('data-feature-count');
+            $this->assertSame($count, trim($badges[0]->textContent), $name);
+
+            $panes = $this->elements($xpath, '//*[@data-feature-pane="' . $name . '"]');
+            $this->assertCount(1, $panes, $name);
+            $rows = $this->elements($xpath, $name === Features::CATEGORY_PLUGIN ? './/tr[@data-feature-plugin]' : './/tr[@data-feature-row]', $panes[0]);
+            $this->assertSame(strval(count($rows)), $count, $name);
+        }
+        // the hidden features (where the version has them) are in no tab, so in no count
+        foreach (Features::definitions() as $key => $definition) {
+            if (!empty($definition['hidden'])) {
+                $this->assertStringNotContainsString('name="features[' . $key . '][present]"', $html, strval($key));
+            }
+        }
+        // the script that counts them while searching
+        $this->assertStringContainsString('countTabs(searching);', $html);
+        $this->assertStringContainsString('exm-feature-tab-none', $html);
+    }
+
+    /**
      * @return \DOMElement[]
      */
     protected function elements(\DOMXPath $xpath, string $query, ?\DOMNode $context = null): array
