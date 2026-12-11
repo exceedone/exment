@@ -100,6 +100,58 @@ class BackupRestorePreviewTest extends FeatureTestBase
         $this->assertNull((new Restore())->preview('claudenotthere'));
     }
 
+    /**
+     * A backup of v6 (no file of the versions), put in the folder of the list by hand under a name
+     * Exment does not give (as the list shows it): the preview reads it all the same (ISS03060).
+     */
+    public function testThePreviewReadsAnOldBackupPutInTheListByHand(): void
+    {
+        $fileKey = 'v6_backup-' . $this->key . ' (1)';
+        $this->storeBackup([
+            'table_definition.sql' => 'CREATE TABLE `custom_tables` (`id` int);',
+            'custom_tables.tsv' => "id\n1\n",
+            'exm__abc.tsv' => "id\n1\n",
+            'storage/app/plugins/Sample/config.json' => '{}',
+            '.env' => 'APP_LOCALE=ja',
+        ], $fileKey);
+
+        $preview = (new Restore())->preview($fileKey);
+        $this->assertIsArray($preview);
+        $this->assertTrue($preview['database']);
+        $this->assertSame(2, $preview['tables']);
+        $this->assertSame(1, $preview['folders'][BackupTarget::PLUGIN]['files'] ?? null);
+        $this->assertTrue($preview['env']);
+        $this->assertNull($preview['exment']);
+        $this->assertTrue($preview['old_format']);
+        $this->assertFalse($preview['partial']);
+
+        // the dialog says what it has, and that the version is not recorded
+        $modal = $this->get(admin_url('backup/importModal/' . rawurlencode($fileKey)))->assertOk();
+        $body = strval($modal->json('body'));
+        $this->assertStringContainsString(e(exmtrans('backup.run.screen.preview_database', ['count' => 2])), $body);
+        $this->assertStringContainsString(e(exmtrans('backup.run.screen.preview_versions_unknown', ['current_exment' => \Exment::getExmentCurrentVersion() ?? '-', 'current_laravel' => app()->version()])), $body);
+        $this->assertStringNotContainsString(e(exmtrans('backup.run.screen.preview_none')), $body);
+
+        // a very large zip: counted up to the cap, and said so
+        config(['exment.backup.preview_max_entries' => 2]);
+        $preview = (new Restore())->preview($fileKey);
+        $this->assertIsArray($preview);
+        $this->assertTrue($preview['partial']);
+        $body = strval($this->get(admin_url('backup/importModal/' . rawurlencode($fileKey)))->assertOk()->json('body'));
+        $this->assertStringContainsString(e(exmtrans('backup.run.screen.preview_partial', ['count' => 2])), $body);
+    }
+
+    public function testTheNamesOfTheListAreNeverPaths(): void
+    {
+        $this->assertTrue(Restore::isListedFileKey('20261211120000'));
+        $this->assertTrue(Restore::isListedFileKey('v6_backup (1)'));
+        $this->assertTrue(Restore::isListedFileKey('バックアップ-2025'));
+        foreach (['', '..', '../etc', '.env', 'a/b', 'a\b', "a\0b", "a\nb", str_repeat('a_', 101)] as $name) {
+            $this->assertFalse(Restore::isListedFileKey($name), $name);
+            $this->assertNull((new Restore())->preview($name), $name);
+        }
+    }
+
     public function testTheDataNowIsBackedUpFirstAndARestoreOfABrokenFileStops(): void
     {
         System::backup_target([BackupTarget::PLUGIN]);
@@ -306,8 +358,9 @@ class BackupRestorePreviewTest extends FeatureTestBase
     /**
      * @param array<string, string> $entries
      */
-    private function storeBackup(array $entries): void
+    private function storeBackup(array $entries, ?string $fileKey = null): void
     {
+        $fileKey = $fileKey ?? $this->key;
         $local = (string) tempnam(sys_get_temp_dir(), 'claude_preview');
         try {
             $zip = new \ZipArchive();
@@ -316,7 +369,7 @@ class BackupRestorePreviewTest extends FeatureTestBase
                 $zip->addFromString($name, strval($content));
             }
             $zip->close();
-            Storage::disk(Define::DISKNAME_BACKUP_SYNC)->put("list/{$this->key}.zip", strval(file_get_contents($local)));
+            Storage::disk(Define::DISKNAME_BACKUP_SYNC)->put("list/{$fileKey}.zip", strval(file_get_contents($local)));
         } finally {
             @unlink($local);
         }

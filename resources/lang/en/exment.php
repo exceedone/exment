@@ -1866,6 +1866,8 @@ return [
                 'preview_env' => 'Settings (part of .env)',
                 'preview_logs_kept' => 'Log files: not replaced (the current ones are kept)',
                 'preview_versions' => 'Made on: Exment :exment / Laravel :laravel (now: Exment :current_exment / Laravel :current_laravel)',
+                'preview_versions_unknown' => 'Made on: not recorded in the zip (a backup made before v7.0). Now: Exment :current_exment / Laravel :current_laravel',
+                'preview_partial' => 'The zip has many files: only the first :count were counted.',
                 'restore_in_request' => 'Restore from this page',
                 'restore_command_note' => 'On this server, the restore runs inside the request of this page. On a large site it takes long, and the page may give up waiting (the restore goes on). For a large site, the command php artisan exment:restore on the server is recommended.',
                 'restoring_title' => 'Restore in progress',
