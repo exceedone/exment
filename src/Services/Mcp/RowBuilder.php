@@ -50,8 +50,9 @@ class RowBuilder
             throw new ToolError(strval(ErrorCode::ONE_RECORD_ALREADY()->getMessage()));
         }
 
+        // the columns "Not given to AI" (BYO AI) are as columns that are not there
         $columns = [];
-        foreach ($table->custom_columns_cache as $column) {
+        foreach (\Exceedone\Exment\Services\Ai\AiDataFilter::columns($table) as $column) {
             $columns[strval($column->column_name)] = strval($column->column_type);
         }
         $out = [];

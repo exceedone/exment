@@ -175,6 +175,14 @@ abstract class CustomValue extends ModelBase
     protected $already_updated = false;
 
     /**
+     * Saved as a draft of an AI worker (BYO AI, Services\AiAgent\AiAgentChildren): the saving tells
+     * nobody (no notification, no plugin "saved", no mention, no automation).
+     *
+     * @var bool
+     */
+    protected $ai_draft = false;
+
+    /**
      * label work.
      * get label only first time.
      */
@@ -593,6 +601,20 @@ abstract class CustomValue extends ModelBase
     }
 
 
+    /**
+     * Save as a draft of an AI worker (BYO AI): the saving tells nobody.
+     *
+     * @return $this
+     */
+    public function ai_draft(bool $ai_draft = true)
+    {
+        $this->ai_draft = $ai_draft;
+        if ($ai_draft) {
+            $this->saved_notify = false;
+        }
+        return $this;
+    }
+
     // @phpstan-ignore-next-line
     public function disable_saving_event($disable_saving_event)
     {
@@ -849,19 +871,28 @@ abstract class CustomValue extends ModelBase
             return;
         }
 
+        // a draft of an AI worker (BYO AI) tells nobody; the first saving by a person after it is
+        // told as the row being made
+        $draft = boolval($this->ai_draft);
+        $proceeded = !$isCreate && !$draft && \Exceedone\Exment\Services\AiAgent\AiAgentChildren::proceeded($this);
+
         // save file value
         $this->setFileValue();
 
         // call plugins
-        Plugin::pluginExecuteEvent(PluginEventTrigger::SAVED, $this->custom_table, [
-            'custom_table' => $this->custom_table,
-            'custom_value' => $this,
-        ]);
+        if (!$draft) {
+            Plugin::pluginExecuteEvent(PluginEventTrigger::SAVED, $this->custom_table, [
+                'custom_table' => $this->custom_table,
+                'custom_value' => $this,
+            ]);
+        }
 
         $this->savedValue();
 
         // a comment naming a person tells that person
-        $this->notifyMentionedUsersInComment($isCreate);
+        if (!$draft) {
+            $this->notifyMentionedUsersInComment($isCreate || $proceeded);
+        }
 
         if ($isCreate) {
             // save Authoritable
@@ -871,7 +902,9 @@ abstract class CustomValue extends ModelBase
             CustomValueAuthoritable::setValueAuthoritableEx($this, ShareTrigger::CREATE);
 
             // send notify
-            $this->notify(NotifySavedType::CREATE);
+            if (!$draft) {
+                $this->notify(NotifySavedType::CREATE);
+            }
 
             // set revision
             $this->postCreate();
@@ -882,7 +915,9 @@ abstract class CustomValue extends ModelBase
                 CustomValueAuthoritable::setValueAuthoritableEx($this, ShareTrigger::UPDATE);
 
                 // send notify
-                $this->notify(NotifySavedType::UPDATE);
+                if (!$draft) {
+                    $this->notify($proceeded ? NotifySavedType::CREATE : NotifySavedType::UPDATE);
+                }
             }
 
             // set revision
@@ -891,8 +926,8 @@ abstract class CustomValue extends ModelBase
 
         // the automations started by a save (ISS00165): only while the feature is used, only the
         // flows turned on; an error of a flow is logged and does not stop the save
-        if ($isCreate || !$this->already_updated) {
-            \Exceedone\Exment\Services\Automation\Triggers::recordSaved($this, $isCreate);
+        if (!$draft && ($isCreate || !$this->already_updated)) {
+            \Exceedone\Exment\Services\Automation\Triggers::recordSaved($this, $isCreate || $proceeded);
         }
     }
 

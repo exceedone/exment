@@ -170,7 +170,8 @@ class AccountInactivity
         }
         $pivot = strval(\Exceedone\Exment\Model\CustomRelation::getRelationNameByTables(SystemTableName::ORGANIZATION, SystemTableName::USER));
         $inOrgs = \DB::table($pivot)->distinct()->pluck('child_id')->map(fn ($id) => intval($id))->all();
-        $guests = GuestPolicy::guestUserIds();
+        // the guests, and the users of the AI agents (ISS03067: in no organization by design)
+        $guests = array_merge(GuestPolicy::guestUserIds(), \Exceedone\Exment\Services\AiAgent\AiAgentUsers::userIds());
         return LoginUser::query()->whereNull('suspended_at')->pluck('base_user_id')->map(fn ($id) => intval($id))->unique()
             ->reject(fn ($id) => in_array($id, $inOrgs, true) || in_array($id, $guests, true))->values()->all();
     }
@@ -252,7 +253,8 @@ class AccountInactivity
         // warn_days after it
         $since = static::since($now);
         $admins = AccountSuspensions::administratorIds();
-        $guests = GuestPolicy::guestUserIds();
+        // the guests, and the users of the AI agents (ISS03067): they never sign in
+        $guests = array_merge(GuestPolicy::guestUserIds(), \Exceedone\Exment\Services\AiAgent\AiAgentUsers::userIds());
         $warnedNow = [];
 
         $logins = LoginUser::query()->whereNull('suspended_at')->orderBy('id')->get()->groupBy('base_user_id');

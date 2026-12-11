@@ -55,6 +55,14 @@
         </div>
 
 
+        <div class="workflow_table_item">
+            <label for="{{$id['work_description']}}" class="control-label small">
+                {{exmtrans('workflow.work_description')}}
+                <i class="fa fa-info-circle" data-help-text="{{exmtrans('workflow.help.work_description')}}" data-help-title="{{exmtrans('workflow.work_description')}}"></i>
+            </label>
+            <textarea name="{{$name['work_description']}}" class="form-control {{$class['work_description']}}" rows="2" maxlength="{{\Exceedone\Exment\Model\WorkflowAction::WORK_DESCRIPTION_LENGTH}}">{{ old($column['work_description'], array_get($value, 'work_description')) }}</textarea>
+        </div>
+
         @if(!$isFirstStartAction)
         <div class="workflow_table_item">
             <label for="{{$id['ignore_work']}}" class="control-label small">
