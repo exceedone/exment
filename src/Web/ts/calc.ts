@@ -272,7 +272,7 @@ namespace Exment {
             }
 
             let result = math.evaluate(formula_string);
-            if(result === Infinity || result === -Infinity || result === NaN){
+            if(result === Infinity || result === -Infinity || result === (NaN as number)){
                 return null;
             }
 

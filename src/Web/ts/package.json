@@ -1,0 +1,21 @@
+{
+    "name": "exment-ts",
+    "private": true,
+    "description": "Builds public/vendor/exment/js from these files and checks their types (not published).",
+    "scripts": {
+        "build": "tsc -p tsconfig.json",
+        "check": "tsc -p tsconfig.json --noEmit"
+    },
+    "devDependencies": {
+        "@types/bootstrap": "3.4.0",
+        "@types/bootstrap-switch": "0.0.36",
+        "@types/eonasdan-bootstrap-datetimepicker": "4.17.33",
+        "@types/icheck": "1.0.3",
+        "@types/jquery": "3.5.34",
+        "@types/jquery.pjax": "0.0.35",
+        "@types/jquery.validation": "1.17.1",
+        "@types/jqueryui": "1.12.26",
+        "@types/select2": "4.0.63",
+        "typescript": "5.6.3"
+    }
+}

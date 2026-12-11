@@ -102,7 +102,7 @@ namespace Exment {
                     CustomFromEvent.setMovedEvent(ui.helper);
                     ui.helper.removeClass('moving');
                 },
-            });
+            } as JQueryUI.DraggableOptions);
         }
 
 
@@ -134,7 +134,7 @@ namespace Exment {
                         CustomFromEvent.addDragItemEvent(ui.helper.closest('.draggable'));
                     }
                 }
-            });
+            } as JQueryUI.DraggableOptions);
 
             CustomFromEvent.addSortableEvent($draggable);
         }
@@ -785,8 +785,8 @@ namespace Exment {
 
             // Validate image file extension
             let $imageInput = $('#modal-showmodal').find('input.image[type="file"]');
-            if($imageInput.length > 0 && $imageInput.get(0).files && $imageInput.get(0).files.length > 0){
-                let file = $imageInput.get(0).files[0];
+            if($imageInput.length > 0 && ($imageInput.get(0) as HTMLInputElement).files && ($imageInput.get(0) as HTMLInputElement).files.length > 0){
+                let file = ($imageInput.get(0) as HTMLInputElement).files[0];
                 let fileName = file.name;
                 let ext = fileName.split('.').pop().toLowerCase();
                 let allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'bmp'];
