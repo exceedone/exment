@@ -21,6 +21,14 @@
         @if($preview['env'])
         <li>{{ exmtrans('backup.run.screen.preview_env') }}</li>
         @endif
+        @if(!empty($preview['old_format']))
+        {{-- no file of the versions in the zip: a backup made before v7.0 --}}
+        <li>{{ exmtrans('backup.run.screen.preview_versions_unknown', ['current_exment' => $preview['current_exment'] ?? '-', 'current_laravel' => $preview['current_laravel'] ?? '-']) }}</li>
+        @else
         <li>{{ exmtrans('backup.run.screen.preview_versions', ['exment' => $preview['exment'] ?? '-', 'laravel' => $preview['laravel'] ?? '-', 'current_exment' => $preview['current_exment'] ?? '-', 'current_laravel' => $preview['current_laravel'] ?? '-']) }}</li>
+        @endif
+        @if(!empty($preview['partial']))
+        <li class="text-muted">{{ exmtrans('backup.run.screen.preview_partial', ['count' => number_format(\Exceedone\Exment\Services\BackupRestore\Restore::previewMaxEntries())]) }}</li>
+        @endif
     </ul>
 @endif

@@ -1821,6 +1821,8 @@ return [
                 'preview_env' => 'Configuración (parte de .env)',
                 'preview_logs_kept' => 'Archivos de registro: no se reemplazan (se conservan los actuales)',
                 'preview_versions' => 'Creada con: Exment :exment / Laravel :laravel (ahora: Exment :current_exment / Laravel :current_laravel)',
+                'preview_versions_unknown' => 'Creada con: no consta en el zip (una copia anterior a v7.0). Ahora: Exment :current_exment / Laravel :current_laravel',
+                'preview_partial' => 'El zip tiene muchos archivos: solo se contaron los primeros :count.',
                 'restore_in_request' => 'Restaurar desde esta pantalla',
                 'restore_command_note' => 'En este servidor, la restauración se ejecuta dentro de la solicitud de esta pantalla. En un sitio grande tarda mucho y la pantalla puede dejar de esperar (la restauración continúa). Para sitios grandes se recomienda el comando php artisan exment:restore en el servidor.',
                 'restoring_title' => 'Restauración en curso',

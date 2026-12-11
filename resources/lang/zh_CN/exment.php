@@ -1821,6 +1821,8 @@ return [
                 'preview_env' => '设置（.env 的一部分）',
                 'preview_logs_kept' => '日志文件：不替换（保留当前的文件）',
                 'preview_versions' => '创建时的版本：Exment :exment / Laravel :laravel（当前：Exment :current_exment / Laravel :current_laravel）',
+                'preview_versions_unknown' => '创建时的版本：zip 中没有记录（v7.0 之前的备份）。当前：Exment :current_exment / Laravel :current_laravel',
+                'preview_partial' => '文件较多，只统计了前 :count 个。',
                 'restore_in_request' => '从此页面还原',
                 'restore_command_note' => '在此服务器上，还原在此页面的请求中执行。大型网站耗时较长，页面可能会等待超时（还原仍会继续）。大型网站建议在服务器上使用 php artisan exment:restore 命令。',
                 'restoring_title' => '正在还原',

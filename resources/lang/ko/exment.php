@@ -1821,6 +1821,8 @@ return [
                 'preview_env' => '설정(.env 일부)',
                 'preview_logs_kept' => '로그 파일: 바꾸지 않습니다(현재 파일을 남깁니다)',
                 'preview_versions' => '만든 때의 버전: Exment :exment / Laravel :laravel (현재: Exment :current_exment / Laravel :current_laravel)',
+                'preview_versions_unknown' => '만든 때의 버전: zip 에 기록이 없습니다(v7.0 이전의 백업). 현재: Exment :current_exment / Laravel :current_laravel',
+                'preview_partial' => '파일이 많아 처음 :count 개만 세었습니다.',
                 'restore_in_request' => '이 화면에서 복원',
                 'restore_command_note' => '이 서버에서는 복원이 이 화면의 요청 안에서 실행됩니다. 큰 사이트에서는 시간이 오래 걸려 화면이 기다리다 끊길 수 있습니다(복원은 계속됩니다). 큰 사이트에서는 서버에서 php artisan exment:restore 명령을 사용하는 것을 권장합니다.',
                 'restoring_title' => '복원 중입니다',
