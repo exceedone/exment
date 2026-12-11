@@ -4962,6 +4962,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'plugins_carried' => 'Plugin trong mẫu',
         'plugins_left_out' => 'Plugin chưa được cài',
         'plugins_none' => 'Mẫu này không có plugin.',
+        'plugins_confirm' => 'Các plugin sau cũng sẽ được cài trên trang này. Tiếp tục?',
         'plugin_name' => 'Plugin',
         'plugin_version' => 'Phiên bản',
         'plugin_signed' => 'Có chữ ký (chính thức)',
@@ -4974,7 +4975,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'plugin_reasons' => [
             'feature_off' => 'chức năng "Plugin trong mẫu" đang tắt',
             'not_signed' => 'không có chữ ký và chưa chọn "Cài cả plugin"',
-            'not_admin' => 'chỉ quản trị viên hệ thống mới được cài plugin không có chữ ký',
+            'not_chosen' => 'chưa chọn "Cài cả plugin" (plugin chính thức có chữ ký cũng chỉ được cài khi chọn)',
+            'not_admin' => 'chỉ quản trị viên hệ thống mới được cài plugin',
             'upload_disabled' => 'trang này không cho phép cài plugin',
             'not_newer' => 'đã cài phiên bản giống hoặc mới hơn',
             'same_name' => 'đã cài một plugin khác cùng tên',
@@ -4985,7 +4987,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
         'plugin_help' => [
             'target_plugins' => 'Các plugin được đưa vào mẫu (khi chọn "Plugin" trong mục tiêu xuất). Nếu không chọn: các plugin có bảng mục tiêu nằm trong các bảng được xuất.',
-            'with_plugins' => 'Mẫu có thể mang theo plugin, là chương trình chạy trên trang này. Plugin chính thức có chữ ký hợp lệ sẽ được cài. Các plugin khác chỉ được cài khi đánh dấu mục này: chỉ đánh dấu với mẫu bạn tin tưởng.',
+            'with_plugins' => 'Mẫu có thể mang theo plugin, là chương trình chạy trên trang này. Plugin chỉ được cài khi đánh dấu mục này (kể cả plugin chính thức có chữ ký hợp lệ). Chỉ cài plugin không có chữ ký từ mẫu bạn tin tưởng. Khi chọn tệp, các plugin mang theo được liệt kê bên dưới.',
         ],
         'export_target_options' => [
             'table' => 'Bảng',
@@ -6065,7 +6067,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'ai_agent' => 'BYO AI: Tác tử AI',
             'ai_agent_help' => 'AI làm một phần công việc của một bước trong quy trình (hoặc của một plugin): đọc dữ liệu và các bảng đã chọn, rồi viết bản nháp (câu trả lời, ghi chú) vào các cột đã chọn. Con người kiểm tra, sửa và tiếp tục công việc. Dữ liệu của các bảng đã chọn được gửi đến dịch vụ AI. Dành cho quản trị viên hệ thống.',
             'template_plugins' => 'Plugin trong mẫu',
-            'template_plugins_help' => 'Mẫu được xuất mang theo các plugin mà bảng của nó cần (như plugin sự kiện), để cài cùng với mẫu ở trang khác. Plugin là chương trình chạy trên trang: plugin mang theo chỉ được cài khi là plugin chính thức có chữ ký hợp lệ, hoặc khi quản trị viên hệ thống chọn "Cài cả plugin" lúc nhập. Các plugin khác bị bỏ qua, và việc nhập cho biết đó là plugin nào. Những gì được cài được ghi vào nhật ký thao tác.',
+            'template_plugins_help' => 'Mẫu được xuất mang theo các plugin mà bảng của nó cần (như plugin sự kiện), để cài cùng với mẫu ở trang khác. Plugin là chương trình chạy trên trang: plugin mang theo chỉ được cài khi quản trị viên hệ thống xem danh sách và chọn "Cài cả plugin" lúc nhập, với cùng các bước kiểm tra như khi tải plugin lên. Không cài gì trên trang đã tắt tải plugin lên, cũng không cài đè lên phiên bản bằng hoặc mới hơn. Việc nhập cho biết plugin nào bị bỏ qua, và những gì được cài được ghi vào nhật ký thao tác.',
             'safety_check' => 'Xác nhận an toàn',
             'data_maintenance' => 'Bảo trì dữ liệu',
             'data_maintenance_help' => 'Quản trị viên của bảng sắp xếp dữ liệu của bảng cùng lúc (hiện tại: xóa hàng loạt tệp đính kèm). Tệp đã xóa không thể khôi phục. Người dùng có quyền thay đổi bảng có thể sử dụng.',

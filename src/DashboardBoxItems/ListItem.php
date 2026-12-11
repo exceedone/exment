@@ -214,6 +214,18 @@ class ListItem implements ItemInterface
     }
 
     /**
+     * Whether the query groups its rows (a summary view): such a page is read by paginate()
+     * without a count of its own.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model> $query
+     */
+    protected static function isGrouped($query): bool
+    {
+        $base = $query->getQuery();
+        return !empty($base->groups) && $query instanceof \Exceedone\Exment\Database\Eloquent\ExtendedBuilder;
+    }
+
+    /**
      * set paginate
      */
     // @phpstan-ignore-next-line
@@ -245,10 +257,18 @@ class ListItem implements ItemInterface
 
         $this->custom_table->setQueryWith($query, $this->custom_view);
 
-        // get data: the rows each time, the count for the page links kept a moment (countKept)
-        $this->paginate = $query->paginate($pager_count, ['*'], 'page', null, function () use ($query) {
-            return $this->countKept($query);
-        });
+        // get data: the rows each time, the count for the page links kept a moment (countKept).
+        // A grouped query (a summary view) is left to paginate() without a count: it reads its
+        // groups once and takes the page and the count from them (ExtendedBuilder::paginateGroupsOnce()).
+        // With the count given here the same GROUP BY ran twice, once for the count and once for
+        // the page - each a read of every row of the table (ISS03038).
+        if (static::isGrouped($query)) {
+            $this->paginate = $query->paginate($pager_count, ['*'], 'page');
+        } else {
+            $this->paginate = $query->paginate($pager_count, ['*'], 'page', null, function () use ($query) {
+                return $this->countKept($query);
+            });
+        }
 
         $this->prefetchReferences($this->paginate->getCollection(), $this->custom_view->custom_view_columns_cache);
     }
