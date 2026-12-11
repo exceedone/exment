@@ -214,15 +214,22 @@ class DataKeys
     }
 
     /**
-     * The next free id ("k<n>") among the keys of the setting.
+     * The id of a new key: "k<n>" after the highest one among the keys of the setting and the
+     * ids given (the ids used by stored values, the ids of the copy of the keys). An id is never
+     * given again, even when its key is no longer in the setting: values encrypted with a lost
+     * key of that id would otherwise look like values of the new key.
+     *
+     * @param array<int, string> $used
      */
-    public static function nextId(): string
+    public static function nextId(array $used = []): string
     {
-        $n = 1;
-        while (static::has('k' . $n)) {
-            $n++;
+        $max = 0;
+        foreach (array_merge(array_map('strval', array_keys(static::all())), $used) as $id) {
+            if (preg_match('/^k([0-9]{1,9})$/', strval($id), $match) === 1) {
+                $max = max($max, intval($match[1]));
+            }
         }
-        return 'k' . $n;
+        return 'k' . ($max + 1);
     }
 
     /**

@@ -377,6 +377,56 @@ class EncryptedColumnsTest extends UnitTestBase
         }
     }
 
+    /**
+     * The id of the key "exment:data-key generate" makes, from its output.
+     */
+    protected function generatedId(): string
+    {
+        $this->assertSame(0, \Artisan::call('exment:data-key', ['action' => 'generate']));
+        $output = \Artisan::output();
+        $this->assertSame(1, preg_match('/DATA_ENCRYPTION_KEYS="([a-z0-9]+):/', $output, $match), $output);
+        return $match[1];
+    }
+
+    public function testANewKeyIsNotGivenTheIdOfStoredValues(): void
+    {
+        System::data_key_backup_ids(null);
+
+        // nothing stored, no key: k1
+        $this->keys('');
+        $this->assertSame([], DataKeyCheck::usedIds());
+        $this->assertSame('k1', $this->generatedId());
+
+        // values of k1 stored, the key not in the setting (lost): k2, and the copy is told
+        $this->keys('k1:' . base64_encode(str_repeat('a', 32)));
+        $this->column();
+        $record = $this->record('Saito Goro');
+        $this->assertStringStartsWith(EncryptedValue::PREFIX . 'k1:', (string) $this->raw($record->id));
+        $this->keys('');
+        $this->assertSame(['k1'], DataKeyCheck::usedIds());
+        $this->assertSame('k2', $this->generatedId());
+        $output = \Artisan::output();
+        $this->assertStringContainsString('k1', $output);
+        $this->assertStringContainsString('exment:data-key import', $output);
+
+        // keys k1 and k2, values of a lost k3 stored: k4
+        $this->keys('k3:' . base64_encode(str_repeat('c', 32)));
+        $other = $this->record('Ito Rokuro');
+        $this->assertStringStartsWith(EncryptedValue::PREFIX . 'k3:', (string) $this->raw($other->id));
+        $this->keys('k2:' . base64_encode(str_repeat('b', 32)) . ',k1:' . base64_encode(str_repeat('a', 32)));
+        $this->assertSame(['k1', 'k3'], DataKeyCheck::usedIds());
+        $this->assertSame('k4', $this->generatedId());
+        $this->assertStringContainsString('k3', \Artisan::output());
+
+        // an id kept in the copy of the keys is not given again either
+        System::data_key_backup_ids(['k1', 'k2', 'k7']);
+        try {
+            $this->assertSame('k8', $this->generatedId());
+        } finally {
+            System::data_key_backup_ids(null);
+        }
+    }
+
     public function testTheKeyServiceIsRecommendedInEveryLanguage(): void
     {
         foreach (['de', 'en', 'es', 'ja', 'ko', 'vi', 'zh_CN'] as $locale) {
