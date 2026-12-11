@@ -53,11 +53,37 @@ class Restore
 
     /**
      * What the last restore changed so that the backup fits this version (tables made, index
-     * columns made, the migrations run): told on the screen, each one in the log of the run.
+     * columns made, the migrations run): told on the screen, each one in the log of the run, one
+     * line each after the count (what, and the names of its tables, columns or migrations).
      *
-     * @var int
+     * @var array<int, array{what: string, context: array<string, mixed>}>
      */
-    protected $conversions = 0;
+    protected $conversions = [];
+
+    /**
+     * Whether the update after the last restore (exment:update) was done: the end screen says it.
+     *
+     * @var bool
+     */
+    protected $updated = false;
+
+    /**
+     * What the last restore converted, in order.
+     *
+     * @return array<int, array{what: string, context: array<string, mixed>}>
+     */
+    public function conversions(): array
+    {
+        return $this->conversions;
+    }
+
+    /**
+     * Whether the update after the last restore (the same as `php artisan exment:update`) was done.
+     */
+    public function isUpdated(): bool
+    {
+        return $this->updated;
+    }
 
     /**
      * The tables with rows set aside by settleAppMigrations() for a migration of the application,
@@ -155,7 +181,8 @@ class Restore
             $this->definitionCutShort = $this->hasDefinitionCutShort();
             // what the check found, in the log of the run (names and counts, never a value)
             $this->logRestoreChecks($progress);
-            $this->conversions = 0;
+            $this->conversions = [];
+            $this->updated = false;
 
             $result = 0;
 
@@ -244,8 +271,8 @@ class Restore
                 $progress->warn(strval(exmtrans('backup.message.restore_definition_incomplete')));
             }
             // the backup was changed to fit this version: said on the screen, the details in the log
-            if ($this->conversions > 0) {
-                $progress->warn(strval(exmtrans('backup.message.restore_converted', ['count' => $this->conversions])));
+            if (count($this->conversions) > 0) {
+                $this->logConversions($progress);
             }
 
             System::clearCache();
@@ -438,7 +465,7 @@ class Restore
             $ran = array_values(array_unique(array_merge(array_values(array_diff(static::ranMigrations(), $before)), static::migrationsRan(strval($output)))));
             if (count($ran) > 0) {
                 $this->progress()->info('migrate: the database brought to this version', ['migrations' => $ran]);
-                $this->conversions++;
+                $this->converted('the database brought to this version (migrate)', ['migrations' => $ran]);
             }
             return true;
         } catch (\Throwable $e) {
@@ -521,7 +548,9 @@ class Restore
             $progress->error(strval(exmtrans('backup.message.restore_update_failed')));
             return false;
         }
-        $progress->info(strval(exmtrans('backup.message.restore_updated')));
+        // on the screen too (the end of the progress, the command), not only in the log
+        $progress->notice(strval(exmtrans('backup.message.restore_updated')));
+        $this->updated = true;
         return true;
     }
 
@@ -541,7 +570,11 @@ class Restore
         $this->keptTables = $settled['kept'];
         if (count($settled['recorded']) > 0 || count($settled['dropped']) > 0 || count($this->keptTables) > 0) {
             $progress->info('migrations of the application whose tables the backup has: recorded as run, or their empty tables made again', $settled);
-            $this->conversions++;
+            $this->converted('migrations of the application whose tables the backup has: recorded as run, or their empty tables made again', array_filter([
+                'recorded' => $settled['recorded'],
+                'dropped' => $settled['dropped'],
+                'kept' => $this->keptTables,
+            ], fn ($value) => count($value) > 0));
         }
         if (count($settled['conflicts']) > 0) {
             $tables = implode(', ', array_unique(array_merge(...array_values($settled['conflicts']))));
@@ -567,7 +600,7 @@ class Restore
             $forgotten = SchemaCheck::forget($missing);
             $progress->info('tables missing although their migrations are recorded: the migrations run again', ['missing' => $missing, 'run again' => $forgotten]);
             if (count($forgotten) > 0) {
-                $this->conversions++;
+                $this->converted('tables missing although their migrations were recorded: the migrations run again', ['missing' => $missing, 'run again' => $forgotten]);
                 if (!$this->migrateToCurrentSchema()) {
                     $progress->error('migrate failed after the database was restored: the schema is still at the version of the backup');
                     return false;
@@ -957,6 +990,29 @@ class Restore
     }
 
     /**
+     * One thing the restore changed so that the backup fits this version.
+     *
+     * @param array<string, mixed> $context the names of its tables, columns or migrations (never a value)
+     */
+    protected function converted(string $what, array $context = []): void
+    {
+        $this->conversions[] = ['what' => $what, 'context' => $context];
+    }
+
+    /**
+     * The count of the conversions on the screen, then each of them in the log, one line each
+     * ("converted 1/2: ..."), so the count can be checked.
+     */
+    protected function logConversions(RunProgress $progress): void
+    {
+        $count = count($this->conversions);
+        $progress->warn(strval(exmtrans('backup.message.restore_converted', ['count' => $count])));
+        foreach (array_values($this->conversions) as $index => $conversion) {
+            $progress->info(sprintf('converted %d/%d: %s', $index + 1, $count, $conversion['what']), $conversion['context']);
+        }
+    }
+
+    /**
      * The tables made because the definition of the backup did not have them, in the log.
      */
     protected function logTablesMade(RunProgress $progress): void
@@ -967,7 +1023,7 @@ class Restore
         }
         foreach ($connection->tablesMade() as $table => $like) {
             $progress->info('converted: table made', ['table' => $table, 'like' => $like, 'reason' => 'not in the table definition of the backup']);
-            $this->conversions++;
+            $this->converted('table made (not in the table definition of the backup)', ['table' => $table, 'like' => $like]);
         }
     }
 
@@ -997,7 +1053,7 @@ class Restore
                     }
                     $column->alterColumn();
                     $progress->info('converted: index column made', ['table' => $table, 'column' => strval($column->column_name)]);
-                    $this->conversions++;
+                    $this->converted('index column made', ['table' => $table, 'column' => strval($column->column_name)]);
                 }
             } catch (\Throwable $e) {
                 // the data is restored: the index columns can be made again by saving the columns

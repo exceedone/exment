@@ -2,16 +2,20 @@
 
 namespace Exceedone\Exment\Tests\Unit;
 
+use Exceedone\Exment\Enums\SystemRequireResult;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Encryption\ColumnConverter;
+use Exceedone\Exment\Services\Encryption\DataKeyCheck;
 use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\SystemRequire\Security\DataKeyBackupSecurity;
+use Exceedone\Exment\Services\SystemRequire\Security\DataKeyReadSecurity;
 use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Validator\EncryptedColumnRule;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -280,6 +284,12 @@ class EncryptedColumnsTest extends UnitTestBase
             $this->assertFileExists($file);
             $this->assertStringNotContainsString(config('exment.data_encryption_keys'), strval(file_get_contents($file)));
             $this->assertNotNull(System::data_key_backup_at());
+            if (DIRECTORY_SEPARATOR === '/') {
+                $this->assertSame(0600, fileperms($file) & 0777, 'readable by its owner only');
+            }
+            // the ids of the keys copied are kept (never a key)
+            $this->assertSame(['k1'], System::data_key_backup_ids());
+            $this->assertStringNotContainsString(substr(strval(config('exment.data_encryption_keys')), 3), strval(\DB::table('systems')->where('system_name', 'data_key_backup_ids')->value('system_value')));
             // a file there already is not written over
             $this->assertSame(1, \Artisan::call('exment:data-key', ['action' => 'export', '--file' => $file, '--passphrase-env' => 'EXMENT_TEST_KEY_PASSPHRASE']));
 
@@ -293,7 +303,90 @@ class EncryptedColumnsTest extends UnitTestBase
         } finally {
             putenv('EXMENT_TEST_KEY_PASSPHRASE');
             System::data_key_backup_at(null);
+            System::data_key_backup_ids(null);
             \File::deleteDirectory($dir);
+        }
+    }
+
+    public function testTheCheckOfTheKeys(): void
+    {
+        $this->column();
+        $record = $this->record('Kato Shiro');
+        $raw = (string) $this->raw($record->id);
+
+        // the key is here: the values of k1 are counted and read
+        $result = DataKeyCheck::run();
+        $this->assertGreaterThanOrEqual(1, $result['counts']['k1'] ?? 0);
+        $this->assertGreaterThanOrEqual(1, $result['sampled']);
+        $this->assertArrayNotHasKey('k1', $result['missing']);
+        $this->assertArrayNotHasKey('k1', $result['failed']);
+
+        // the key gone: the values of k1 have no key, told by the command, the security check and the dashboard
+        $this->keys('k2:' . base64_encode(str_repeat('b', 32)));
+        $result = DataKeyCheck::run();
+        $this->assertGreaterThanOrEqual(1, $result['missing']['k1'] ?? 0);
+        $this->assertTrue(DataKeyCheck::hasProblem($result));
+        $this->assertSame(1, \Artisan::call('exment:data-key', ['action' => 'check']));
+        $this->assertStringContainsString('MISSING', \Artisan::output());
+        $this->assertSame(SystemRequireResult::NG, (new DataKeyReadSecurity())->checkResult());
+        $this->assertStringContainsString('k1', strval((new DataKeyReadSecurity())->getMessage()));
+
+        // only ids and numbers are kept: never a key or a value
+        $last = DataKeyCheck::last();
+        $this->assertTrue(DataKeyCheck::hasProblem($last));
+        $stored = strval(\DB::table('systems')->where('system_name', 'data_key_check')->value('system_value'));
+        $this->assertStringContainsString('k1', $stored);
+        $this->assertStringNotContainsString(base64_encode(str_repeat('a', 32)), $stored);
+        $this->assertStringNotContainsString(base64_encode(str_repeat('b', 32)), $stored);
+        $this->assertStringNotContainsString('Kato', $stored);
+        $this->assertStringNotContainsString(substr($raw, strlen(EncryptedValue::PREFIX . 'k1:')), $stored);
+
+        // a key of the same id that is not the one: the values tried are not read
+        $this->keys('k1:' . base64_encode(str_repeat('z', 32)));
+        $result = DataKeyCheck::run(2);
+        $this->assertArrayNotHasKey('k1', $result['missing']);
+        $this->assertGreaterThanOrEqual(1, $result['failed']['k1'] ?? 0);
+        $this->assertLessThanOrEqual(2, $result['failed']['k1'] ?? 0, 'only the samples are decrypted');
+        $this->assertSame(SystemRequireResult::NG, (new DataKeyReadSecurity())->checkResult());
+
+        // the key back: nothing to tell
+        $this->keys('k1:' . base64_encode(str_repeat('a', 32)));
+        $result = DataKeyCheck::run();
+        $this->assertArrayNotHasKey('k1', $result['missing']);
+        $this->assertArrayNotHasKey('k1', $result['failed']);
+        System::data_key_check(null);
+    }
+
+    public function testACopyMadeBeforeANewKeyIsTold(): void
+    {
+        $this->column();
+        System::data_key_backup_at(date('Y-m-d H:i:s'));
+        System::data_key_backup_ids(['k1']);
+        try {
+            $this->assertSame([], DataKeyBackupSecurity::notInCopy());
+            $this->assertSame(SystemRequireResult::OK, (new DataKeyBackupSecurity())->checkResult());
+
+            $this->keys('k2:' . base64_encode(str_repeat('b', 32)) . ',k1:' . base64_encode(str_repeat('a', 32)));
+            $this->assertSame(['k2'], DataKeyBackupSecurity::notInCopy());
+            $item = new DataKeyBackupSecurity();
+            $this->assertSame(SystemRequireResult::WARNING, $item->checkResult());
+            $this->assertStringContainsString('k2', strval($item->getMessage()));
+        } finally {
+            System::data_key_backup_at(null);
+            System::data_key_backup_ids(null);
+        }
+    }
+
+    public function testTheKeyServiceIsRecommendedInEveryLanguage(): void
+    {
+        foreach (['de', 'en', 'es', 'ja', 'ko', 'vi', 'zh_CN'] as $locale) {
+            $words = trans('exment::exment.security_check.item', [], $locale);
+            $this->assertIsArray($words, $locale);
+            $this->assertStringContainsString('AWS KMS', $words['data_key_backup']['explain'], $locale);
+            foreach (['label', 'explain', 'warning', 'missing', 'failed', 'notice_subject', 'notice'] as $key) {
+                $this->assertNotEmpty($words['data_key_read'][$key] ?? null, $locale . ' ' . $key);
+            }
+            $this->assertStringContainsString(':keys', $words['data_key_backup']['warning_new_key'], $locale);
         }
     }
 

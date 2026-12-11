@@ -980,8 +980,18 @@ return [
             ],
             'data_key_backup' => [
                 'label' => '암호화 키의 사본',
-                'explain' => '암호화한 열의 키(DATA_ENCRYPTION_KEYS)의 사본이 서버 밖에 있는지. 키를 잃으면 암호화한 값은 다시 읽을 수 없으며, Exment의 백업에는 키가 들어가지 않습니다.',
+                'explain' => '암호화한 열의 키(DATA_ENCRYPTION_KEYS)의 사본이 서버 밖에 있는지. 키를 잃으면 암호화한 값은 다시 읽을 수 없으며, Exment의 백업에는 키가 들어가지 않습니다. 중요한 데이터를 다루는 사이트에서는 키를 키 서비스(AWS KMS·Secrets Manager·Vault)에 두는 것을 권장합니다. 키의 보관과 사본은 서비스가 맡습니다.',
                 'warning' => '키의 사본을 만든 기록이 없습니다. php artisan exment:data-key export 로 패스프레이즈로 잠근 사본을 만들어 서버와 그 백업 밖에 저장하세요. AWS KMS·Secrets Manager·Vault 같은 키 서비스를 쓰면 사본은 서비스가 가집니다.',
+                'warning_new_key' => '마지막 키 사본에는 그 후에 추가한 키 :keys 가 들어 있지 않습니다. php artisan exment:data-key export 로 사본을 다시 만들어 서버 밖에 저장하세요.',
+            ],
+            'data_key_read' => [
+                'label' => '암호화한 값을 읽을 수 있는지',
+                'explain' => '암호화한 값(암호화한 열·설정의 비밀 값)이 쓰는 키가 모두 현재 키에 있는지, 키마다 몇 개의 값을 복호화하여 확인합니다. 키의 ID와 건수만 기록하며 키나 값은 기록하지 않습니다.',
+                'warning' => '현재 키로 읽을 수 없는 암호화한 값이 있습니다.',
+                'missing' => '암호화한 값이 쓰는 키 :keys 가 현재 키에 없습니다(괄호 안은 값의 건수). 키 사본에서 DATA_ENCRYPTION_KEYS 의 현재 키 뒤에 되돌려 넣으세요(php artisan exment:data-key import).',
+                'failed' => '키 :keys 의 값을 복호화할 수 없었습니다(괄호 안은 건수). 그 ID의 키가 암호화할 때의 키와 다를 수 있습니다.',
+                'notice_subject' => '암호화한 값을 읽을 수 없습니다',
+                'notice' => '마지막 암호화 키 확인(:at)에서 키가 없거나 키로 읽을 수 없는 암호화한 값이 발견되었습니다: :keys. 자세한 내용은 서버에서 php artisan exment:data-key check 를 실행하세요.',
             ],
             'server_secrets' => [
                 'label' => '서버 비밀 정보의 저장 위치',
@@ -7674,6 +7684,7 @@ IP 주소: :ip
             'automation_schedule' => '업무 자동화: 정해진 시각의 것을 실행',
             'postal_import' => '우편번호: 일본우편의 데이터 가져오기',
             'secret_ages' => '비밀 값: 변경된 날짜를 기록',
+            'data_key_check' => '암호화 키: 암호화한 값을 읽을 수 있는지 확인',
             'audit_report' => 'IT 감사 보고서: 월 또는 분기 보고서 만들기',
             'batch' => '플러그인 배치: :name',
         ],

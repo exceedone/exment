@@ -70,6 +70,10 @@ class Define
         // who said a copy is kept apart when a column was encrypted first
         'data_key_backup_at' => ['type' => 'datetime'],
         'data_key_backup_confirmed' => ['type' => 'json', 'default' => []],
+        // the ids of the keys in the last copy (exment:data-key export), to tell a key added after it; and the
+        // result of the last check of the keys (DataKeyCheck: ids and numbers only)
+        'data_key_backup_ids' => ['type' => 'json'],
+        'data_key_check' => ['type' => 'json'],
         // the theme of the site (ISS03011, Appearance); EXMENT_SITE_THEME wins over it
         'site_theme' => ['default' => null],
         // the values of the settings of the themes, by theme (Services\Site\ThemeSettings, ISS03027)

@@ -889,6 +889,10 @@ class ExmentServiceProvider extends ServiceProvider
         $schedule->call(function () {
             \Exceedone\Exment\Services\Encryption\SecretAges::record();
         })->dailyAt('04:45')->name('exment:secret-ages')->withoutOverlapping(10);
+        // the encrypted values can be read with the keys of now (ISS03002): only on a site with keys of its own
+        $schedule->command('exment:data-key check')->dailyAt('04:55')->withoutOverlapping(60)->when(function () {
+            return \Exceedone\Exment\Services\Encryption\DataKeys::configured();
+        });
 
         // Daily index repair (fix drift accumulated from missed/failed sync
         // jobs). Uses exment:meili-reconcile (only re-indexes missing docs + removes

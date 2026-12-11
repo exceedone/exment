@@ -713,6 +713,17 @@ class DashboardController extends AdminControllerBase
                         . $only . static::noticesKnownScript())
                 );
             }
+            // encrypted values whose key is not here, found by the last check of the keys (ISS03002): ids and numbers only
+            $check = \Exceedone\Exment\Services\Encryption\DataKeyCheck::last();
+            // (where the server is the operator's, as a SaaS, the site cannot fix it: not told here)
+            if (\Exceedone\Exment\Services\Encryption\DataKeyCheck::hasProblem($check) && \Exceedone\Exment\Services\SystemRequire\Security\SecurityCheck::serverItemsShown()) {
+                $keys = \Exceedone\Exment\Services\Encryption\DataKeyCheck::describe(array_merge((array) array_get($check, 'missing', []), (array) array_get($check, 'failed', [])));
+                admin_error(
+                    exmtrans('security_check.item.data_key_read.notice_subject'),
+                    admin_html_message(e(exmtrans('security_check.item.data_key_read.notice', ['at' => array_get($check, 'at'), 'keys' => $keys]))
+                        . '<br><a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.item.data_key_read.label')) . '</a>' . $only)
+                );
+            }
             $features = \Exceedone\Exment\Services\PluginDistribution\AdminNotices::newFeatures();
             if (count($features) > 0) {
                 admin_info(exmtrans('plugin_distribution.notice_features_subject'), admin_html_message(e(exmtrans('plugin_distribution.notice_features', ['names' => implode(', ', $features)])) . '<br>' . $link . $only . static::noticesKnownScript()));

@@ -405,6 +405,8 @@ class BackupRuns
             'progress' => $done ? 100 : intval($status['progress'] ?? 0),
             // some values may not be read now (yes or no only: the names are in the history)
             'key_warning' => ($status['status'] ?? null) === BackupRun::STATUS_WARNING && boolval($status['key_warning'] ?? false),
+            // the update after the restore (exment:update) was done too (yes or no only)
+            'updated' => $done && boolval($status['updated'] ?? false),
         ];
     }
 
@@ -553,6 +555,8 @@ class BackupRuns
             // "succeeded", and the message the end screen shows says it
             $keyWarnings = $restore->keyWarnings();
             $run->keyWarning = count($keyWarnings) > 0;
+            // the update after the restore was done: the end screen says it, as the log does
+            $run->restoreUpdated = $restore->isUpdated();
             $message = count($keyWarnings) > 0
                 ? strval(exmtrans('backup.run.screen.key_warning')) . "\n" . implode("\n", $keyWarnings)
                 : ($result === 0 ? null : strval(exmtrans('backup.run.hints.see_log')));

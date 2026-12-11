@@ -29,7 +29,7 @@ namespace Exment {
             let ajax_url = $query.data('ajax_url');
             let list_url = $query.data('list_url');
             let search_suggests = [];
-            $('.search-form #query').autocomplete({
+            ($('.search-form #query').autocomplete({
                 source: function (req, res) {
                     $.ajax({
                         url: ajax_url,
@@ -57,7 +57,7 @@ namespace Exment {
                 delay: 500,
                 minLength: 2,
             })
-            .autocomplete("instance")._renderItem = function (ul, item) {
+            .autocomplete("instance") as any)._renderItem = function (ul, item) {
                 let p = $('<p/>', {
                     'class': 'search-item-icon',
                     'html': [

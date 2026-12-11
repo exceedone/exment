@@ -1,0 +1,11 @@
+{
+    // Checks that exment.d.ts compiles on its own, as a plugin would use it (CI: ts-js.yml).
+    "compilerOptions": {
+        "target": "ES2017",
+        "noEmit": true,
+        "strict": true,
+        "typeRoots": ["../node_modules/@types"],
+        "types": ["jquery"]
+    },
+    "files": ["exment.d.ts", "usage.check.ts"]
+}
