@@ -1215,9 +1215,37 @@ class Restore
         }
         if ($newer === null) {
             $context = ['backup' => $backup ?? '(not recorded)', 'current' => $current ?? '(unknown)'];
+            if ($this->isOlderLineBackup()) {
+                // a backup of 7.3 or before on this Exment: expected, not a warning
+                \Log::info('Restore: the Exment version of the backup could not be compared with the running one; the backup is of an older line of Exment. It is restored.', $context);
+                $this->progress()->notice(strval(exmtrans('backup.message.restore_version_older')), $context);
+                return;
+            }
             \Log::warning('Restore: the Exment version of the backup could not be compared with the running one. The backup is restored all the same.', $context);
-            $this->progress()->warn('the Exment version of the backup could not be compared', $context);
+            $this->progress()->warn(strval(exmtrans('backup.message.restore_version_not_compared', [
+                'backup' => $backup ?? '-',
+                'current' => $current ?? '-',
+            ])), $context);
         }
+    }
+
+    /**
+     * Whether a backup whose Exment version could not be compared is clearly of an older line of
+     * Exment than this one: it has no version file (backups before 7.3.2 did not write it), or the
+     * Laravel version it records is of an older major version than the running one (7.3 runs on
+     * Laravel 12, 8.0 on Laravel 13).
+     */
+    protected function isOlderLineBackup(): bool
+    {
+        $file = path_join($this->diskService->tmpDiskItem()->dirFullPath(), Define::BACKUP_VERSION_FILE);
+        if (!\File::exists($file)) {
+            return true;
+        }
+        $laravel = $this->getBackupLaravelVersion();
+        $backupMajor = is_null($laravel) ? null : $this->getMajorVersion($laravel);
+        $currentMajor = $this->getMajorVersion(app()->version());
+
+        return !is_null($backupMajor) && !is_null($currentMajor) && $backupMajor < $currentMajor;
     }
 
     /**
