@@ -114,7 +114,12 @@ class Exment
         $area = null;
         if (\Exceedone\Exment\Services\Site\SiteMenu::enabled()) {
             $area = \Exceedone\Exment\Services\Site\SiteMenu::currentArea();
+            $whole = $tree;
             $tree = \Exceedone\Exment\Services\Site\SiteMenu::filter($tree, $area);
+            // the folders of the settings on the site: the link to the rest of them in the admin screens
+            if ($area === \Exceedone\Exment\Services\Site\AreaMap::SITE) {
+                $tree = \Exceedone\Exment\Services\Site\SiteMenu::withLinksToTheSettings($tree, $whole);
+            }
         }
 
         $key = 'exment_sidebar_menu_html_' . md5(strval(json_encode([
