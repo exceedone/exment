@@ -344,6 +344,14 @@ class CustomTableController extends AdminControllerBase
                 ->default("0")
                 ->rules('boolean');
 
+            // an AI does not see the table (BYO AI): shown while a feature that gives data to an AI
+            // is on, or when it is set (so it can be turned off); kept either way
+            if (\Exceedone\Exment\Services\Ai\AiDataFilter::settingShown() || (isset($id) && \Exceedone\Exment\Services\Ai\AiDataFilter::tableHidden(CustomTable::getEloquent($id)))) {
+                $form->switchbool(\Exceedone\Exment\Services\Ai\AiDataFilter::TABLE_OPTION, exmtrans("custom_table.ai_hidden"))
+                    ->help(exmtrans("custom_table.help.ai_hidden"))
+                    ->default("0");
+            }
+
             $form->exmheader(exmtrans('role_group.permission_setting'))->hr();
 
             $form->switchbool('all_user_editable_flg', exmtrans("custom_table.all_user_editable_flg"))->help(exmtrans("custom_table.help.all_user_editable_flg"))

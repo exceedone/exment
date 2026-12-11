@@ -1569,6 +1569,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The three layers of the screens: the prefixes of their URLs (ISS03105)
+    |--------------------------------------------------------------------------
+    |
+    | public: the pages before the login. Empty: none.
+    | app: the screens after the login, ADMIN_ROUTE_PREFIX (config/admin.php) as before.
+    | manage: the settings. Not set (or empty): computed from the app prefix, so that a
+    | site keeps its rule without writing .env: "admin" -> "admin/manage", none -> "manage".
+    | Up to two segments ("admin/manage").
+    |
+    | Only the values are decided for now (Services\Site\RoutePrefixes): no URL of a site
+    | changes. The lines of .env.example:
+    |
+    | # 公開サイト（ログインの前）の URL の頭。空なら付けない（例：p → https://example.com/p/contact）
+    | EXMENT_PUBLIC_ROUTE_PREFIX=
+    | # 業務の画面（ログインのあと）の URL の頭。新しいサイトの既定は app（空なら付けない）
+    | ADMIN_ROUTE_PREFIX=app
+    | # 管理の画面の URL の頭。新しいサイトの既定は admin（例：manage → https://example.com/manage/system）
+    | # 書かないときは、業務の画面の頭が admin なら admin/manage、空なら manage
+    | EXMENT_MANAGE_ROUTE_PREFIX=admin
+    |
+    */
+    'public_route_prefix' => env('EXMENT_PUBLIC_ROUTE_PREFIX', ''),
+    'manage_route_prefix' => env('EXMENT_MANAGE_ROUTE_PREFIX'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Public form route prefix
     |--------------------------------------------------------------------------
     |
@@ -1744,6 +1770,64 @@ return [
     | and next_cursor to read on. 0: no limit (the time of PHP only).
     */
     'mcp_search_seconds' => env('EXMENT_MCP_SEARCH_SECONDS', 0),
+
+    /*
+    |--------------------------------------------------------------------------
+    | AI agents (ISS03067)
+    |--------------------------------------------------------------------------
+    |
+    | An AI does a part of the work of a step of a workflow (or of a plugin): it reads the data and
+    | writes a draft in the columns chosen; people check it. Off until the feature "AI agents" is
+    | turned on in Feature management.
+    |
+    | provider: anthropic (the Messages API, with the package anthropic-ai/sdk: composer require
+    |   anthropic-ai/sdk)
+    | model: the model of the runs; effort: low, medium, high, xhigh, max ('' : the default of the model)
+    | fallbacks: other models (names with commas, as claude-sonnet-5-5) tried in their order only
+    |   when the service of the model is not available: overloaded (529), a server error (5xx), too
+    |   many requests (429), no answer in time, not reached; after the retries of max_retries.
+    |   '' (the default): none. When the model declines (refusal), no other model is asked: the run
+    |   is kept as failed (refused) and the work goes back to a person.
+    | anthropic.api_key: the key, on the server first (here, or EXMENT_AI_ANTHROPIC_API_KEY in the
+    |   secrets service of EXMENT_SECRETS_PROVIDER); else the key saved on the screen (encrypted)
+    | the limits of one run: timeout (seconds of one call), max_retries (of the package, for a busy
+    |   service), max_input_tokens (all the turns together), max_output_tokens (one answer),
+    |   max_tool_calls, max_cost_per_run (US dollars, 0: none); monthly_cost_limit: of the site
+    |   (US dollars, 0: none)
+    | keep_full_text: keep the text sent to the AI and its answer with the run (off: the personal data
+    |   of the rows is not kept twice), for keep_full_text_days days
+    | prices: US dollars per million tokens, to count the cost of a run (change them when the prices
+    |   change; a model not here: its cost is not counted). cache_read / cache_write: the prompt
+    |   read from its cache or written to it (not given: a tenth of the input, 1.25 times the input).
+    */
+    'ai_agent' => [
+        'provider' => env('EXMENT_AI_AGENT_PROVIDER', 'anthropic'),
+        'model' => env('EXMENT_AI_AGENT_MODEL', 'claude-opus-5-5'),
+        'effort' => env('EXMENT_AI_AGENT_EFFORT', 'medium'),
+        'fallbacks' => env('EXMENT_AI_AGENT_FALLBACKS', ''),
+        'anthropic' => [
+            'api_key' => env('EXMENT_AI_ANTHROPIC_API_KEY'),
+            'base_url' => env('EXMENT_AI_ANTHROPIC_BASE_URL'),
+        ],
+        'timeout' => env('EXMENT_AI_AGENT_TIMEOUT', 120),
+        'max_retries' => env('EXMENT_AI_AGENT_MAX_RETRIES', 2),
+        'max_input_tokens' => env('EXMENT_AI_AGENT_MAX_INPUT_TOKENS', 50000),
+        'max_output_tokens' => env('EXMENT_AI_AGENT_MAX_OUTPUT_TOKENS', 16000),
+        'max_tool_calls' => env('EXMENT_AI_AGENT_MAX_TOOL_CALLS', 10),
+        'max_cost_per_run' => env('EXMENT_AI_AGENT_MAX_COST_PER_RUN', 1.0),
+        'monthly_cost_limit' => env('EXMENT_AI_AGENT_MONTHLY_COST_LIMIT', 0),
+        'keep_full_text' => env('EXMENT_AI_AGENT_KEEP_FULL_TEXT', false),
+        'keep_full_text_days' => env('EXMENT_AI_AGENT_KEEP_FULL_TEXT_DAYS', 30),
+        'prices' => [
+            'claude-opus-5-5' => ['input' => 4.00, 'output' => 20.00, 'cache_read' => 0.20, 'cache_write' => 5.00],
+            'claude-sonnet-5-5' => ['input' => 2.00, 'output' => 10.00, 'cache_read' => 0.10, 'cache_write' => 2.50],
+            'claude-haiku-5-5' => ['input' => 0.10, 'output' => 0.50],
+            // other models (as fallbacks, for a service not available)
+            'claude-opus-5' => ['input' => 5.00, 'output' => 25.00],
+            'claude-opus-4-8' => ['input' => 5.00, 'output' => 25.00],
+            'claude-sonnet-5' => ['input' => 2.00, 'output' => 10.00],
+        ],
+    ],
 
     /*
     | The Content-Type of the API checked strictly (ISS02915 #5): a POST, PUT or PATCH to api/* and

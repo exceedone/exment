@@ -53,6 +53,8 @@ class Features
     public const MCP = 'mcp';
     /** Making tables from MCP (ISS02962): plan_table, create_table. */
     public const MCP_BUILD = 'mcp_build';
+    /** The AI agents (ISS03067): an AI does a part of the work of a workflow step or of a plugin. */
+    public const AI_AGENT = 'ai_agent';
     public const SAFETY_CHECK = 'safety_check';
     public const DATA_MAINTENANCE = 'data_maintenance';
     public const TEAMS_NOTIFY = 'teams_notify';
@@ -72,6 +74,14 @@ class Features
     public const CONTRACT = 'contract';
     /** The site design: the settings and the screens of every day apart, themes (ISS03011). */
     public const SITE_THEME = 'site_theme';
+    /**
+     * The three layers of the screens (ISS03105): the settings in their own place (the manage
+     * prefix), the bar at the top, the public site. Registered and off; hidden until a screen
+     * uses them.
+     */
+    public const ADMIN_AREA = 'admin_area';
+    public const ADMIN_BAR = 'admin_bar';
+    public const PUBLIC_SITE = 'public_site';
 
     /** The key of the menu flag of a plugin in the setting. */
     public const PLUGIN_PREFIX = 'plugin:';
@@ -207,6 +217,8 @@ class Features
             'api' => ['mcp'],
             // an AI (a client of MCP) reads and writes the data
             'ai' => true,
+            // what of the data an AI is given (BYO AI): the masking of the texts
+            'action' => ['label' => 'exment::exment.ai_masking.open', 'url' => admin_url('ai_masking')],
         ]);
         // making tables from MCP (ISS02962): the plan first, then the table as planned; for the
         // system administrators with a key of the scope table_write; off until it is turned on
@@ -218,6 +230,19 @@ class Features
             'manual' => 'mcp',
             'who' => false,
             'ai' => true,
+        ]);
+        // the AI agents (ISS03067): an AI reads the data of a step of a workflow (or of a plugin) and
+        // writes a draft in the columns chosen; people check it. Off until a system administrator
+        // turns it on (the AI data policy agreed); its pages answer "not found" while it is off
+        $core[static::AI_AGENT] = static::definition([
+            'label' => 'exment::exment.feature.features.ai_agent',
+            'category' => static::CATEGORY_AI,
+            'description' => 'exment::exment.feature.features.ai_agent_help',
+            'endpoints' => ['ai_agents', 'ai_agent_runs', 'ai_guard', 'ai_usage'],
+            'who' => false,
+            // the data of the tables chosen goes to the service of the AI
+            'ai' => true,
+            'action' => ['label' => 'exment::exment.ai_agent.open', 'url' => admin_url('ai_agents')],
         ]);
         // the safety check: its page, the answer page (SafetyCheckAnswerController),
         // the automatic sending (exment:safetywatch) and its LINE answers. Every
@@ -313,7 +338,7 @@ class Features
         ]);
         // the favorites and the search of the left menu (Services\MenuFavorites, ISS00357): off
         // until it is turned on; for every user, or the role groups chosen
-        // the page of the contracts (Services\ContractApp): the contract pack of 7.4 made an application;
+        // the page of the contracts (Services\ContractApp): the contract pack of 8.0 made an application;
         // off until it is turned on; the people see the contracts they may read
         // the page of the sales outlook (Services\SalesApp): the sales pack made an application; off
         // until it is turned on; the people see what they may read of its tables
@@ -641,6 +666,32 @@ class Features
             // the whole site: not given to some of the users
             'who' => false,
         ]);
+        // the three layers of the screens (ISS03105, Services\Site\RoutePrefixes). Off, and hidden
+        // ("hidden": not on Feature management, not told as new) until a screen uses them. Their
+        // URLs answer "not found" while they are off: the settings in their own place under the
+        // app prefix ("<app>/manage" when EXMENT_MANAGE_ROUTE_PREFIX is not set), the bar from webapi.
+        // The public pages are outside the app prefix: their routes will ask allowed() themselves
+        $core[static::ADMIN_AREA] = static::definition([
+            'label' => 'exment::exment.feature.features.admin_area',
+            'description' => 'exment::exment.feature.features.admin_area_help',
+            'endpoints' => [Site\RoutePrefixes::MANAGE_SEGMENT],
+            'who' => false,
+            'hidden' => true,
+        ]);
+        $core[static::ADMIN_BAR] = static::definition([
+            'label' => 'exment::exment.feature.features.admin_bar',
+            'description' => 'exment::exment.feature.features.admin_bar_help',
+            'endpoints' => ['admin_bar'],
+            'api' => ['admin_bar'],
+            'who' => false,
+            'hidden' => true,
+        ]);
+        $core[static::PUBLIC_SITE] = static::definition([
+            'label' => 'exment::exment.feature.features.public_site',
+            'description' => 'exment::exment.feature.features.public_site_help',
+            'who' => false,
+            'hidden' => true,
+        ]);
         // maintenance mode (Services\MaintenanceMode): the system administrators only
         $core[MaintenanceMode::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.maintenance_mode',
@@ -903,6 +954,8 @@ class Features
             'plugin' => array_get($definition, 'plugin'),
             'existing' => boolval(array_get($definition, 'existing', false)),
             'default' => boolval(array_get($definition, 'default', false)),
+            // not shown yet (no screen uses it): not on Feature management, not told as new
+            'hidden' => boolval(array_get($definition, 'hidden', false)),
             'who' => boolval(array_get($definition, 'who', true)),
             'requires' => is_string($requires) && $requires !== '' ? $requires : null,
             'manual' => static::manualOf(array_get($definition, 'manual')),

@@ -62,6 +62,10 @@ class FeatureController extends AdminControllerBase
         $categories = array_fill_keys(array_diff(Features::CATEGORIES, [Features::CATEGORY_PLUGIN]), []);
         $byPlugin = [];
         foreach (Features::definitions() as $key => $definition) {
+            // a feature no screen uses yet
+            if (!empty($definition['hidden'])) {
+                continue;
+            }
             $row = $this->featureRow(strval($key), $definition);
             if (isset($definition['plugin'])) {
                 $plugin = Features::pluginOf(strval($key));
@@ -609,7 +613,7 @@ class FeatureController extends AdminControllerBase
      * Make the system menu of a feature when the site has none (it was
      * removed to hide the feature): in its group of a new site's menu when the
      * site has it (the file server in "Groupware", Studio in "Settings: Data &
-     * Screens", on a site with the menu of 7.4.0 the group of the admin screens
+     * Screens", on a site with the menu of 8.0.0 the group of the admin screens
      * it has there), else after the home for the file server and at the end of
      * "Admin Setting" for the others.
      */

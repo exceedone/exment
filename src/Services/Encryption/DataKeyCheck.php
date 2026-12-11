@@ -86,15 +86,92 @@ class DataKeyCheck
         }
 
         // the secrets of the settings kept with the keys (ISS02929)
-        foreach (\Exceedone\Exment\Services\CoreExtensions::systemSettings() as $name => $setting) {
-            if (!boolval(array_get($setting, 'data_key')) || array_get($setting, 'type') !== 'password') {
-                continue;
-            }
+        foreach (static::secretNames() as $name) {
             $look(System::query()->where('system_name', $name)->value('system_value'));
         }
 
         static::store($result);
         return $result;
+    }
+
+    /**
+     * The ids of the keys used by the stored values: the rows of the tables with an encrypted
+     * column (deleted ones too), their revisions, and the secrets of the settings. Nothing is
+     * decrypted: only the rows with an encrypted value are read, and the id is taken from the
+     * text ("enc:v1:<id>:..."). For "exment:data-key generate", so that a new key never gets the
+     * id of a key that encrypted values kept here (a lost key too).
+     *
+     * @return array<int, string> sorted
+     */
+    public static function usedIds(): array
+    {
+        $ids = [];
+        $collect = function ($text) use (&$ids) {
+            if (!is_string($text) || !str_contains($text, EncryptedValue::PREFIX)) {
+                return;
+            }
+            if (preg_match_all('/' . preg_quote(EncryptedValue::PREFIX, '/') . '([a-z0-9]{1,16}):/', $text, $matches) > 0) {
+                foreach ($matches[1] as $id) {
+                    $ids[$id] = true;
+                }
+            }
+        };
+        $like = '%' . EncryptedValue::PREFIX . '%';
+
+        $tables = [];
+        foreach (static::columns() as [$table, $column]) {
+            $tables[$table->id] = $table;
+        }
+        foreach ($tables as $table) {
+            $after = 0;
+            do {
+                $rows = \DB::table(getDBTableName($table))->where('id', '>', $after)->where('value', 'like', $like)
+                    ->orderBy('id')->limit(static::CHUNK)->get(['id', 'value']);
+                foreach ($rows as $row) {
+                    $after = intval($row->id);
+                    $collect($row->value);
+                }
+            } while (count($rows) === static::CHUNK);
+
+            $after = 0;
+            do {
+                $revisions = \DB::table('revisions')->where('revisionable_type', ColumnConverter::morphClass($table))->where('key', 'value')
+                    ->where('id', '>', $after)
+                    ->where(function ($query) use ($like) {
+                        $query->where('old_value', 'like', $like)->orWhere('new_value', 'like', $like);
+                    })
+                    ->orderBy('id')->limit(static::CHUNK)->get(['id', 'old_value', 'new_value']);
+                foreach ($revisions as $revision) {
+                    $after = intval($revision->id);
+                    $collect($revision->old_value);
+                    $collect($revision->new_value);
+                }
+            } while (count($revisions) === static::CHUNK);
+        }
+
+        foreach (static::secretNames() as $name) {
+            $collect(System::query()->where('system_name', $name)->value('system_value'));
+        }
+
+        $ids = array_map('strval', array_keys($ids));
+        sort($ids);
+        return $ids;
+    }
+
+    /**
+     * The names of the settings whose secrets are kept with the keys (ISS02929).
+     *
+     * @return array<int, string>
+     */
+    protected static function secretNames(): array
+    {
+        $names = [];
+        foreach (\Exceedone\Exment\Services\CoreExtensions::systemSettings() as $name => $setting) {
+            if (boolval(array_get($setting, 'data_key')) && array_get($setting, 'type') === 'password') {
+                $names[] = strval($name);
+            }
+        }
+        return $names;
     }
 
     /**

@@ -342,6 +342,13 @@ class CustomColumnController extends AdminControllerTableBase
                     ->help(exmtrans("custom_column.help.encrypted_mask_visible"));
             }
 
+            // never given to an AI (BYO AI): shown while a feature that gives data to an AI is on,
+            // or when it is set (so it can be turned off); kept either way
+            if (\Exceedone\Exment\Services\Ai\AiDataFilter::settingShown() || \Exceedone\Exment\Services\Ai\AiDataFilter::columnExcluded($custom_column)) {
+                $form->switchbool(\Exceedone\Exment\Services\Ai\AiDataFilter::COLUMN_OPTION, exmtrans("custom_column.options.ai_excluded"))
+                    ->help(exmtrans("custom_column.help.ai_excluded"));
+            }
+
             $form->switchbool('init_only', exmtrans("custom_column.options.init_only"))
                 ->help(exmtrans("custom_column.help.init_only"));
 

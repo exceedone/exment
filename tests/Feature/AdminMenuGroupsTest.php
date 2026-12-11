@@ -13,7 +13,7 @@ use Exceedone\Exment\Tests\TestTrait;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The menu of a new site since 7.4.0 (ISS03082): the settings in the eight groups of the admin
+ * The menu of a new site since 8.0.0 (ISS03082): the settings in the eight groups of the admin
  * screens. A site with the menu before keeps it; "Arrange in the standard order" arranges each
  * site in its own layout; who sees the groups follows the permissions of the pages in them.
  */
@@ -142,13 +142,13 @@ class AdminMenuGroupsTest extends FeatureTestBase
         $this->assertSame(['backup', 'version_thinning', 'storage_usage', 'mail_queue'], array_values(array_intersect($this->children('admin_tools'), ['backup', 'version_thinning', 'storage_usage', 'mail_queue', 'trash'])));
         $this->assertContains('log_management', $this->children('admin_logs'));
         $this->assertSame(['workflow', 'automations', 'scheduled_jobs', 'sync'], array_values(array_intersect($this->children('admin_automation'), ['workflow', 'automations', 'scheduled_jobs', 'sync'])));
-        // a menu of the site stays in its group; the group of Exment takes the name of 7.4.0
+        // a menu of the site stays in its group; the group of Exment takes the name of 8.0.0
         $this->assertContains('tenant-settings', $this->children('admin'));
         $this->assertSame(MenuArranger::adminGroupTitle('admin'), DB::table('admin_menu')->where('id', $admin)->value('title'));
         // from now on the site is arranged in the groups
         $this->assertSame([], $arranger->plan());
 
-        // Undo: the menu, the names and no group of 7.4.0
+        // Undo: the menu, the names and no group of 8.0.0
         $this->assertTrue($arranger->restore());
         $this->assertEquals($before, $this->snapshot());
         $this->assertFalse((new MenuArranger())->siteGrouped());

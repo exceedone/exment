@@ -786,6 +786,10 @@ class Notify extends ModelBase
         foreach (stringToArray($notify_action_target) as $notify_act) {
             $values_inner = NotifyTarget::getModels($this, $custom_value, $notify_act, $action_setting, $custom_table);
             foreach ($values_inner as $u) {
+                // not the users of the AI workers (BYO AI): nobody reads what is sent to them
+                if (\Exceedone\Exment\Services\AiAgent\AiAgentUsers::isTarget($u)) {
+                    continue;
+                }
                 $values->push($u);
             }
         }
@@ -822,6 +826,10 @@ class Notify extends ModelBase
 
             $values_inner = $notifyTarget->getModelsWorkflow($custom_value, $workflow_action, $workflow_value, $statusTo);
             foreach ($values_inner as $u) {
+                // not the users of the AI workers (BYO AI): their work is made as a run (AiAgentWorkflow)
+                if (\Exceedone\Exment\Services\AiAgent\AiAgentUsers::isTarget($u)) {
+                    continue;
+                }
                 $values->push($u);
             }
         }

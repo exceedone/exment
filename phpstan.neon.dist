@@ -25,7 +25,7 @@ parameters:
         # every run, though the method returns. The file is five lines; it is not checked.
         - vendor/exceedone/exment/src/Facades/ExmentFacade.php
         # The adapter of the old Azure package (league/flysystem-azure-blob-storage, abandoned), kept for the
-        # sites that still have it; the boilerplate of 7.4 has azure-oss instead. It extends a class of that
+        # sites that still have it; the boilerplate of 8.0 has azure-oss instead. It extends a class of that
         # package, an error PHPStan cannot ignore when the package is not installed. To be removed later.
         - vendor/exceedone/exment/src/Storage/Adapter/ExmentAdapterAzure.php
     level: 7

@@ -387,7 +387,7 @@ class MenuVisibility
         // in it to show: the menus of the features turned off are taken out of
         // the tree before this, and a template or a plugin may make the group
         // before anything goes in it. A parent an administrator made empty
-        // still shows, as before. The same for the groups of the admin screens of the menu of 7.4.0
+        // still shows, as before. The same for the groups of the admin screens of the menu of 8.0.0
         // (MenuArranger::GROUPS_SINCE_740), e.g. when every feature of one is off.
         if (array_get($item, 'menu_type') == MenuType::PARENT_NODE
             && empty(array_get($item, 'children'))

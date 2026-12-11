@@ -37,6 +37,8 @@ class SecretAges
             'db_password' => "database.connections.$connection.password",
             'mail_password' => 'mail.mailers.smtp.password',
             'redis_password' => 'database.redis.default.password',
+            // the key of the AI agents on the server (ISS03067)
+            'ai_api_key' => 'exment.ai_agent.anthropic.api_key',
         ];
     }
 
