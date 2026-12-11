@@ -717,7 +717,7 @@ class StorageAutoIndexer
      *
      * @param array<int, array<string, mixed>> $indexes Schema::getIndexes of the table
      * @param array<string, bool> $columnsPresent
-     * @return array<int, array{column: string, generated_column: string, index_name: string, status: string, columns: array<int, string>}>
+     * @return array<int, array{column: string, generated_column: string, index_name: string, status: string, columns: array<int, string>, has: array<int, string>}>
      */
     private function generatedIndexes(CustomTable $table, array $indexes, array $columnsPresent): array
     {
@@ -735,12 +735,13 @@ class StorageAutoIndexer
             $name = PhysicalNaming::virtualColumn($column);
             $index = "index_$name";
             $wanted = static::generatedIndexColumns($name, isset($columnsPresent[self::SOFT_DELETE_COLUMN]));
-            $entry = ['column' => (string)$column->column_name, 'generated_column' => $name, 'index_name' => $index, 'status' => 'missing', 'columns' => $wanted];
+            $entry = ['column' => (string)$column->column_name, 'generated_column' => $name, 'index_name' => $index, 'status' => 'missing', 'columns' => $wanted, 'has' => []];
             if (!isset($columnsPresent[$name]) || !isset($byName[$index])) {
                 $out[] = $entry;
                 continue;
             }
             $columns = $byName[$index];
+            $entry['has'] = $columns;
             if ($columns === $wanted) {
                 $entry['status'] = 'composite';
             } elseif (!in_array($columns, [[$name], [$name, 'id']], true)) {
