@@ -31,9 +31,12 @@ use ZipArchive;
  * and lists them in config.json: "plugins": [{"name", "version", "uuid", "signed"}].
  *
  * A plugin is PHP that runs on the site, so the import installs one only when the
- * feature is on and either its release is signed by a trusted key (checked here, not
- * trusted from config.json), or a system administrator chose "install the plugins
- * too" (the console: --with-plugins). Every plugin goes through the same code as an
+ * feature is on, plugin uploads are allowed on the site (exment.plugin_upload_enabled,
+ * off on a shared site), and a system administrator saw the list of the plugins and
+ * chose "install the plugins too" (the console: --with-plugins). A signed release
+ * (signed by a trusted key, checked here, not trusted from config.json) is not
+ * installed without that choice either: a template uploaded from another page (the
+ * initial setup ...) installs no plugin. Every plugin goes through the same code as an
  * uploaded plugin (PluginInstaller::uploadPlugin, BundledPlugins::installUploaded for
  * the signed ones), with the same checks. An installed plugin is never replaced by
  * the same or an older version. The plugins left out are told, with why.
@@ -54,6 +57,7 @@ class TemplatePlugins
     /** The reasons a plugin is not installed (template.plugin_reasons.<reason>). */
     public const REASON_FEATURE_OFF = 'feature_off';
     public const REASON_NOT_SIGNED = 'not_signed';
+    public const REASON_NOT_CHOSEN = 'not_chosen';
     public const REASON_NOT_ADMIN = 'not_admin';
     public const REASON_UPLOAD_DISABLED = 'upload_disabled';
     public const REASON_NOT_NEWER = 'not_newer';
@@ -356,7 +360,7 @@ class TemplatePlugins
      *
      * @param array<string, mixed> $json config.json of the template
      * @param string $basePath the folder the template was extracted to
-     * @param bool $withPlugins "install the plugins too" was chosen
+     * @param bool $withPlugins "install the plugins too" was chosen (needed for every plugin, signed or not)
      * @param bool $console from the console (the person runs it on the server)
      * @return array<int, array{name: string, version: string, signed: bool, installed: bool, reason: string|null, detail: string|null}>
      */
@@ -411,8 +415,16 @@ class TemplatePlugins
         if (!isset($installed) && isset($sameName)) {
             return [static::REASON_SAME_NAME, null];
         }
-        if (DemoMode::enabled()) {
+        // a shared site (SaaS) turns plugin uploads off: the plugins of a template neither, signed or not
+        if (DemoMode::enabled() || !config('exment.plugin_upload_enabled', true)) {
             return [static::REASON_UPLOAD_DISABLED, null];
+        }
+        // PHP that runs on the site: only when a system administrator saw the list and chose so
+        if (!$withPlugins) {
+            return [$row['signed'] ? static::REASON_NOT_CHOSEN : static::REASON_NOT_SIGNED, null];
+        }
+        if (!$admin) {
+            return [static::REASON_NOT_ADMIN, null];
         }
 
         $maxSize = intval(\Exment::getUploadMaxFileSize());
@@ -433,15 +445,6 @@ class TemplatePlugins
             }
         }
 
-        if (!$withPlugins) {
-            return [static::REASON_NOT_SIGNED, null];
-        }
-        if (!$admin) {
-            return [static::REASON_NOT_ADMIN, null];
-        }
-        if (!config('exment.plugin_upload_enabled', true)) {
-            return [static::REASON_UPLOAD_DISABLED, null];
-        }
         if (!isset($row['folder'])) {
             return [static::REASON_INVALID, null];
         }

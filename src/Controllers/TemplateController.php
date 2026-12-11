@@ -334,8 +334,8 @@ class TemplateController extends AdminControllerBase
     protected array $pluginMissingTables = [];
 
     /**
-     * Upload a template; its plugins (TemplatePlugins) are installed as the rules say, the
-     * unsigned ones only when a system administrator chose "install the plugins too".
+     * Upload a template; its plugins (TemplatePlugins) are installed as the rules say: only
+     * when a system administrator chose "install the plugins too" (signed ones too).
      *
      * @return array<int, array{name: string, version: string, signed: bool, installed: bool, reason: string|null, detail: string|null}>
      */
@@ -405,7 +405,9 @@ class TemplateController extends AdminControllerBase
 
     /**
      * The import box: "install the plugins too" (system administrators, while the feature is
-     * on) and the list of the plugins of the zip chosen, before it is imported.
+     * on and plugin uploads are allowed on the site) and the list of the plugins of the zip
+     * chosen, before it is imported. With the choice, the import asks once more, with the
+     * names of the plugins, before it is sent.
      */
     // @phpstan-ignore-next-line
     protected function addTemplatePlugins($form)
@@ -414,7 +416,7 @@ class TemplateController extends AdminControllerBase
             return;
         }
         $user = \Exment::user();
-        if (isset($user) && $user->hasPermission(Permission::SYSTEM)) {
+        if (isset($user) && $user->hasPermission(Permission::SYSTEM) && config('exment.plugin_upload_enabled', true)) {
             $form->checkbox('with_plugins', exmtrans('template.with_plugins'))
                 ->options([1 => exmtrans('template.with_plugins_option')])
                 ->help(exmtrans('template.plugin_help.with_plugins'));
@@ -431,11 +433,14 @@ class TemplateController extends AdminControllerBase
             'not_signed' => exmtrans('template.plugin_not_signed'),
             'invalid' => exmtrans('template.plugin_reasons.invalid'),
             'installed' => exmtrans('template.plugin_installed_version'),
+            'confirm' => exmtrans('template.plugins_confirm'),
         ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
         $script = <<<EOT
+    var templatePlugins = [];
     $(document).off('change.templatePlugins').on('change.templatePlugins', 'input[name="upload_template"]', function(){
         var labels = $labels;
         var box = $('#template-plugins-preview').empty();
+        templatePlugins = [];
         var file = this.files && this.files[0];
         if (!file || !/\.zip$/i.test(file.name)) {
             return;
@@ -452,6 +457,7 @@ class TemplateController extends AdminControllerBase
                 box.append($('<p></p>').text(labels.none));
                 return;
             }
+            templatePlugins = res.plugins;
             var table = $('<table class="table table-bordered table-condensed"></table>');
             table.append($('<tr></tr>').append($('<th></th>').text(labels.name), $('<th></th>').text(labels.version), $('<th></th>').text(labels.signed), $('<th></th>').text(labels.installed)));
             $.each(res.plugins, function(i, p){
@@ -460,6 +466,23 @@ class TemplateController extends AdminControllerBase
             });
             box.append(table);
         });
+    });
+    // "install the plugins too" chosen: ask once more with the names of the plugins
+    $(document).off('submit.templatePlugins').on('submit.templatePlugins', 'form', function(e){
+        var form = $(this);
+        if (form.find('#template-plugins-preview').length === 0 || form.find('input[name="with_plugins[]"]:checked').filter(function(){ return $(this).val() !== ''; }).length === 0) {
+            return;
+        }
+        var names = $.map(templatePlugins, function(p){ return p.valid ? (p.name + ' ' + p.version) : null; });
+        if (names.length === 0) {
+            return;
+        }
+        var labels = $labels;
+        if (!window.confirm(labels.confirm + "\\n\\n" + names.join("\\n"))) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            return false;
+        }
     });
 EOT;
         \Admin::script($script);
