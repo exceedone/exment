@@ -4636,7 +4636,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'menu_name' => 'Menüname (alphanumerisch)',
         'title' => 'Anzeigename des Menüs',
         'visible_role_groups' => 'Sichtbar für Rollengruppen',
-        'visible_role_groups_help' => 'Zeigt diese Menügruppe mit den darin enthaltenen Menüs nur den Mitgliedern der gewählten Rollengruppen an. Leer bedeutet wie bisher: für alle sichtbar (die Berechtigungen der enthaltenen Menüs gelten weiterhin). Systemadministratoren sehen sie immer.',
+        'visible_role_groups_help' => 'Zeigt diese Menügruppe mit den darin enthaltenen Menüs nur den Mitgliedern der gewählten Rollengruppen an. Leer bedeutet wie bisher: für alle sichtbar (die Berechtigungen der enthaltenen Menüs gelten weiterhin). Systemadministratoren sehen sie immer. Andere sehen weiterhin die Menüs der Tabellen, für die sie eine Berechtigung haben.',
         'arrange' => [
             'button' => 'In Standardreihenfolge anordnen',
             'description' => 'Ordnet die Menüs von Exment und der offiziellen Plugins in der Reihenfolge einer neu installierten Website an (die Gruppen der Funktionsübersicht, die drei Einstellungsbereiche). Von Ihnen erstellte Menüs, Tabellenmenüs und sonstige Menüs werden nicht verschoben, und kein Menü wird entfernt. Die Titel „HOME“, „Stammdaten verwalten“ und „Administratoreinstellungen“ werden nur geändert, solange sie noch die von Exment vergebenen Namen tragen. Das bisherige Menü wird aufbewahrt, und mit „Rückgängig“ lässt es sich wiederherstellen.',
