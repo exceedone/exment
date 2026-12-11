@@ -1868,6 +1868,8 @@ return [
                 'preview_env' => '設定（.env の一部）',
                 'preview_logs_kept' => 'ログファイル：置き換えません（現在のものを残します）',
                 'preview_versions' => '作成時のバージョン：Exment :exment / Laravel :laravel（現在：Exment :current_exment / Laravel :current_laravel）',
+                'preview_versions_unknown' => '作成時のバージョン：zip に記録がありません（v7.0 より前のバックアップ）。現在：Exment :current_exment / Laravel :current_laravel',
+                'preview_partial' => 'ファイルが多いため、はじめの :count 個だけを数えました。',
                 'restore_in_request' => '画面からのリストア',
                 'restore_command_note' => 'このサーバーでは、リストアはこの画面の処理の中で動きます。大きなサイトでは時間がかかり、画面が待ちきれずに切れることがあります（リストアは続きます）。大きなサイトでは、サーバーで php artisan exment:restore コマンドを使うのがおすすめです。',
                 'restoring_title' => 'リストア中です',
