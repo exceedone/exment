@@ -18,7 +18,7 @@ class MaintenanceController extends AdminControllerBase
 {
     public function __construct()
     {
-        $this->setPageInfo(exmtrans('maintenance.header'), exmtrans('maintenance.header'), exmtrans('maintenance.description'), 'fa-wrench');
+        $this->setPageInfo(exmtrans('maintenance.header'), exmtrans('maintenance.header'), exmtrans('maintenance.description'), 'fa-pause');
     }
 
     /**
