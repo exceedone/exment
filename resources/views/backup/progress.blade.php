@@ -13,6 +13,7 @@
         'signin_again' => exmtrans('backup.run.screen.signin_again'),
         'signin' => exmtrans('backup.run.screen.signin'),
         'restore' => exmtrans('backup.run.kinds.restore'),
+        'updated' => exmtrans('backup.message.restore_updated'),
         'statuses' => collect(\Exceedone\Exment\Model\BackupRun::STATUSES)->mapWithKeys(fn ($status) => [$status => exmtrans("backup.run.statuses.{$status}")])->all(),
         'reasons' => [
             'succeeded' => exmtrans('backup.run.screen.signin_again'),
@@ -39,6 +40,7 @@
             <div><dt style="display:inline; font-weight: normal;" class="text-muted">{{ $texts['remaining'] }}</dt> <dd style="display:inline; margin:0;" class="backup-progress-remaining">-</dd></div>
             <div class="backup-progress-problems" style="display:none;"><dd style="display:inline; margin:0;" class="text-danger backup-progress-problems-text"></dd></div>
         </dl>
+        <p class="backup-progress-updated" style="margin: 8px 0 0 0; display:none;"></p>
         <p class="backup-progress-message text-muted" style="margin: 8px 0 0 0; display:none;"></p>
         <p style="margin: 8px 0 0 0;"><a href="#" class="backup-progress-log" style="display:none;">{{ exmtrans('backup.run.screen.view_log') }}</a></p>
     </div>
@@ -198,6 +200,8 @@
         $box.find('.backup-progress-status').text(label);
         $box.find('.backup-progress-stage').text(label);
         $box.find('.backup-progress-remaining').text('-');
+        // the last step: the update after the restore (exment:update) was done too
+        $box.find('.backup-progress-updated').toggle(!!run.updated).text(run.updated ? texts.updated : '');
         $box.find('.backup-progress-message').show().text((run.status && texts.reasons[run.status]) || texts.signin_again);
         if (loginUrl) {
             $box.find('.backup-progress-log').attr('href', loginUrl).text(texts.signin).show();
@@ -237,7 +241,7 @@
                     // a restore replaced the users and the sessions: sign in again
                     if (run.kind === 'restore') {
                         forgetToken(uuid);
-                        restoreEnded({ status: run.status, progress: run.progress });
+                        restoreEnded({ status: run.status, progress: run.progress, updated: !!run.updated });
                         return;
                     }
                     reloadSoon();

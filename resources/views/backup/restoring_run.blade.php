@@ -8,6 +8,7 @@
         'done' => exmtrans('backup.run.screen.restoring_done'),
         'done_warning' => exmtrans('backup.run.screen.restoring_done_warning'),
         'key_warning' => exmtrans('backup.run.screen.key_warning') . "\n" . exmtrans('backup.run.screen.key_warning_more'),
+        'updated' => exmtrans('backup.message.restore_updated'),
         'statuses' => collect(\Exceedone\Exment\Model\BackupRun::STATUSES)->mapWithKeys(fn ($status) => [$status => exmtrans("backup.run.statuses.{$status}")])->all(),
         'reasons' => [
             'warning' => exmtrans('backup.run.screen.reasons.warning'),
@@ -43,6 +44,7 @@
         <div class="bar" id="bar"><span id="bar-value" style="width: {{ $progress }}%;">{{ $progress }}%</span></div>
         <p id="stage">{{ $stageLabel }}</p>
         <p id="message">{{ exmtrans('backup.run.screen.restoring_text') }}</p>
+        <p id="updated" hidden></p>
         <p id="warning" role="alert" hidden></p>
         <p id="login" hidden><a href="{{ $loginUrl }}">{{ exmtrans('backup.run.screen.signin') }}</a></p>
     </main>
@@ -83,6 +85,12 @@
             bar.className = 'bar ' + (ok ? 'done' : 'bad');
             stage.textContent = run && texts.statuses[run.status] ? texts.statuses[run.status] : '';
             message.textContent = (run && texts.reasons[run.status]) || texts.signin_again;
+            // the last step: the update after the restore (exment:update) was done too
+            if (run && run.updated) {
+                var updated = document.getElementById('updated');
+                updated.textContent = texts.updated;
+                updated.hidden = false;
+            }
             // finished with a warning: what it is, plainly (some values may not be read)
             var warning = document.getElementById('warning');
             if (run && run.key_warning) {
