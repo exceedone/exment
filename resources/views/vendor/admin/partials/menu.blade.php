@@ -1,10 +1,10 @@
 @if(Admin::user()->visible($item))
     @if(!isset($item['children']))
-        <li data-menu-id="{{ $item['id'] ?? '' }}">
+        <li data-menu-id="{{ $item['id'] ?? '' }}"@if(!empty($item['site_more_settings'])) class="exment-site-more-settings"@endif>
             @if(admin_is_valid_url($item['uri']))
                 <a href="{{ $item['uri'] }}" target="_blank">
             @else
-                 <a href="{{ admin_url($item['uri']) }}">
+                 <a href="{{ admin_url($item['uri']) }}"@if(!empty($item['nopjax'])) data-nopjax@endif>
             @endif
                 <i class="fa {{$item['icon']}}"></i>
                 <span>{{$item['title']}}</span>

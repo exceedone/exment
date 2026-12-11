@@ -5754,6 +5754,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'site_theme_help' => 'Teilt das linke Menü in die Einstellungen (Verwaltung) und die täglich genutzten Seiten (Site). Die Einstellungen zeigen nur ihr Menü, die anderen Seiten nur das tägliche Menü, mit einem Link dazwischen. Sonst ändert sich das Aussehen nicht.',
             'site_theme_to_admin' => 'Zur Verwaltung',
             'site_theme_to_site' => 'Zurück zur Site',
+            'site_theme_more_settings' => 'Weitere Einstellungen in der Verwaltung',
             'maintenance_mode' => 'Wartungsmodus',
             'maintenance_mode_help' => 'Während Sie Daten migrieren oder Plugins installieren, haben nur Systemadministratoren Zugang. Alle anderen sehen die Seite „Wartungsarbeiten“. Nur Systemadministratoren können den Modus ein- und ausschalten.',
             'scheduled_jobs' => 'Geplante Aufgaben',

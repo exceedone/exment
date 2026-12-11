@@ -5754,6 +5754,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'site_theme_help' => 'Tách menu bên trái thành phần cài đặt (màn hình quản trị) và các màn hình dùng hằng ngày (site). Màn hình cài đặt chỉ hiện menu cài đặt, các màn hình khác chỉ hiện menu hằng ngày, kèm liên kết qua lại. Giao diện khác không thay đổi.',
             'site_theme_to_admin' => 'Đến màn hình quản trị',
             'site_theme_to_site' => 'Quay lại site',
+            'site_theme_more_settings' => 'Các cài đặt khác ở trang quản trị',
             'maintenance_mode' => 'Chế độ bảo trì',
             'maintenance_mode_help' => 'Trong khi di chuyển dữ liệu hoặc cài đặt plugin, chỉ quản trị viên hệ thống có thể truy cập. Những người khác sẽ thấy màn hình "Đang bảo trì". Chỉ quản trị viên hệ thống có thể bật và tắt chế độ này.',
             'scheduled_jobs' => 'Tác vụ theo lịch',

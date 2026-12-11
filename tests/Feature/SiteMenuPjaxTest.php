@@ -135,6 +135,71 @@ class SiteMenuPjaxTest extends FeatureTestBase
         $this->assertStringContainsString('href="' . admin_url('table') . '"', $rest);
     }
 
+    public function testTheFoldersOfTheSettingsOnTheSiteLinkToTheRestInTheAdminScreens(): void
+    {
+        $tree = [
+            ['id' => 1, 'title' => 'data', 'menu_name' => 'admin_data', 'children' => [
+                ['id' => 2, 'title' => 'mail', 'uri' => 'data/mail_template'],
+                ['id' => 3, 'title' => 'tables', 'uri' => 'table'],
+            ]],
+            ['id' => 4, 'title' => 'system', 'menu_name' => 'admin', 'children' => [
+                ['id' => 5, 'title' => 'trash', 'uri' => 'trash'],
+            ]],
+            ['id' => 6, 'title' => 'work', 'menu_name' => 'work', 'children' => [
+                ['id' => 7, 'title' => 'customers', 'uri' => 'data/customer'],
+            ]],
+        ];
+        $site = SiteMenu::withLinksToTheSettings(SiteMenu::filter($tree, \Exceedone\Exment\Services\Site\AreaMap::SITE), $tree);
+        $this->assertSame(['data', 'system', 'work'], array_column($site, 'title'));
+        // the folder with settings in the admin screens: the link to its first one, last, not a favorite
+        $more = $site[0]['children'][1];
+        $this->assertSame('table', $more['uri']);
+        $this->assertSame('', $more['id']);
+        $this->assertTrue($more['nopjax']);
+        $this->assertSame(strval(exmtrans('feature.features.site_theme_more_settings')), $more['title']);
+        // nothing more of it in the admin screens, a folder a person made: no link
+        $this->assertCount(1, $site[1]['children']);
+        $this->assertCount(1, $site[2]['children']);
+    }
+
+    public function testAnAdministratorGetsTheWayIntoTheAdminScreensOnTheSite(): void
+    {
+        $this->useFeatures(true);
+
+        $page = strval($this->get(admin_url(''))->assertOk()->getContent());
+        $menu = substr($page, intval(strpos($page, 'id="exm-sidebar-menu"')));
+        // "Admin screens" at the end of the menu, the whole page
+        $this->assertSwitchLinkWithoutPjax($page, strval(exmtrans('feature.features.site_theme_to_admin')));
+        // "More settings in the admin screens" in the folders of the settings of the site, the whole page
+        $folders = \Exceedone\Exment\Model\Menu::query()->where('menu_type', 'parent_node')->whereIn('menu_name', SiteMenu::SETTINGS_FOLDERS)->pluck('id')->all();
+        $this->assertNotEmpty($folders);
+        $shown = collect($folders)->filter(fn ($id) => strpos($menu, 'class="treeview" data-menu-id="' . $id . '"') !== false);
+        if ($shown->isNotEmpty()) {
+            $this->assertSame(1, preg_match('/<li data-menu-id="" class="exment-site-more-settings">\s*<a ([^>]*)>.*?<span>([^<]*)<\/span>/s', $menu, $m));
+            $this->assertStringContainsString('data-nopjax', $m[1]);
+            $this->assertSame(strval(exmtrans('feature.features.site_theme_more_settings')), html_entity_decode($m[2], ENT_QUOTES));
+        }
+
+        // in the admin screens: Feature management in the menu, no link "more settings"
+        System::clearRequestSession();
+        $page = strval($this->get(admin_url('system'))->assertOk()->getContent());
+        $this->assertStringNotContainsString('exment-site-more-settings', $page);
+        if (\Exceedone\Exment\Model\Menu::query()->where('menu_type', 'system')->where('menu_name', 'feature')->exists()) {
+            $this->assertStringContainsString('href="' . admin_url('feature') . '"', $page);
+        }
+    }
+
+    public function testAUserWithoutSettingsGetsNoWayIntoTheAdminScreens(): void
+    {
+        $this->useFeatures(true);
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2));
+
+        $page = strval($this->get(admin_url(''))->assertOk()->getContent());
+        $this->assertStringNotContainsString('exment-site-more-settings', $page);
+        $this->assertStringNotContainsString('exment-site-area-switch', $page);
+        $this->assertStringNotContainsString(strval(exmtrans('feature.features.site_theme_to_admin')), $page);
+    }
+
     protected function assertSwitchLinkWithoutPjax(string $page, string $title): void
     {
         $this->assertSame(1, preg_match('/<li class="exment-site-area-switch">\s*(?:\{\{--.*?--\}\}\s*)?<a ([^>]*)>.*?<span>([^<]*)<\/span>/s', $page, $m), 'the link between the two menus');
