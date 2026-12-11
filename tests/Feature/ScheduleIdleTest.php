@@ -17,6 +17,7 @@ use Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs;
 use Exceedone\Exment\Services\Sync\SyncEngine;
 use Exceedone\Exment\Services\SystemRequire\Tuning\ScheduleStatus;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\KeepsRegistrations;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Cache;
 class ScheduleIdleTest extends FeatureTestBase
 {
     use DatabaseTransactions;
+    use KeepsRegistrations;
 
     protected string $statusFile;
 
@@ -189,6 +191,7 @@ class ScheduleIdleTest extends FeatureTestBase
 
     public function testAnApplicationTellsWhetherItsJobIsIdle(): void
     {
+        $registrations = $this->rememberRegistrations([CoreExtensions::class => null]);
         try {
             $this->assertFalse(IdleChecks::check('app:idle-test'));
 
@@ -216,7 +219,7 @@ class ScheduleIdleTest extends FeatureTestBase
             });
             $this->assertFalse(IdleChecks::check('app:idle-test'));
         } finally {
-            CoreExtensions::reset();
+            $this->putBackRegistrations($registrations);
         }
         $this->assertNull(CoreExtensions::scheduleIdleCheck('app:idle-test'));
     }
