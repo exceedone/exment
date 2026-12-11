@@ -1,6 +1,7 @@
 {{-- Feature management: the free official plugins bundled with Exment (ISS00419). Data from FeatureController::bundledRows. Inside the form of the page: each button posts to its own action. --}}
 @if (count($bundled) > 0)
-    <div class="box card">
+    {{-- data-feature-bundled*: a search shows the rows that match only (the box hidden without one) --}}
+    <div class="box card" data-feature-bundled-box>
         <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('plugin_distribution.header') }}</h3></div>
         <div class="box-body table-responsive">
             <p class="help-block">{{ exmtrans('plugin_distribution.help') }}</p>
@@ -17,7 +18,7 @@
                 </tr></thead>
                 <tbody>
                     @foreach ($bundled as $b)
-                        <tr>
+                        <tr data-feature-bundled data-feature-text="{{ mb_strtolower($b['label'] . ' ' . $b['name'] . ' ' . $b['description']) }}">
                             <td><strong>{{ $b['label'] }}</strong> <span class="exm-feature-help">{{ $b['name'] }}</span>
                                 @if (!empty($b['security']))
                                     <span class="label label-danger" style="margin-left:4px">{{ exmtrans('plugin_distribution.security_badge') }}</span>
@@ -67,7 +68,7 @@
             </table>
             @if (!$read_only && $bundled_updates)
                 {{-- a release downloaded by hand: its zip and its signed record (the button sends the page's form as multipart to its own action) --}}
-                <div class="exm-bundled-upload" style="margin-top:10px">
+                <div class="exm-bundled-upload" style="margin-top:10px" data-feature-bundled-upload>
                     <h4 style="font-size:14px">{{ exmtrans('plugin_distribution.upload_header') }}</h4>
                     <div class="form-inline">
                         <label style="font-weight:normal;margin-right:12px">{{ exmtrans('plugin_distribution.upload_zip') }}

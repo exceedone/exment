@@ -61,11 +61,18 @@ class FeatureController extends AdminControllerBase
         // the features by their category (the tabs); those of a plugin under their plugin
         $categories = array_fill_keys(array_diff(Features::CATEGORIES, [Features::CATEGORY_PLUGIN]), []);
         $byPlugin = [];
+        $notFound = [];
         foreach (Features::definitions() as $key => $definition) {
             $row = $this->featureRow(strval($key), $definition);
             if (isset($definition['plugin'])) {
                 $plugin = Features::pluginOf(strval($key));
-                $byPlugin[isset($plugin) ? $plugin->plugin_name : ''][] = $row;
+                if (isset($plugin)) {
+                    $byPlugin[$plugin->plugin_name][] = $row;
+                } else {
+                    // its plugin is not found by the name it gives: listed under that name (it was
+                    // not drawn at all before, and could not be turned on)
+                    $notFound[is_scalar($definition['plugin']) ? strval($definition['plugin']) : ''][] = $row;
+                }
                 continue;
             }
             $category = strval($definition['category'] ?? Features::CATEGORY_CORE);
@@ -80,11 +87,16 @@ class FeatureController extends AdminControllerBase
         foreach (Plugin::query()->orderBy('plugin_view_name')->get() as $plugin) {
             $plugins[] = $this->pluginRow($plugin) + ['features' => $byPlugin[$plugin->plugin_name] ?? []];
         }
+        $pluginsNotFound = [];
+        foreach ($notFound as $name => $rows) {
+            $pluginsNotFound[] = ['name' => strval($name), 'features' => $rows];
+        }
 
         $this->AdminContent($content);
         $content->row(view('exment::feature.index', [
             'categories' => $categories,
             'plugins' => $plugins,
+            'plugins_not_found' => $pluginsNotFound,
             'role_groups' => $roleGroups,
             'action' => admin_url('feature'),
             'role_group_url' => admin_url('role_group'),
