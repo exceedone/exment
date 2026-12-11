@@ -699,7 +699,7 @@ namespace Exment {
                 // The row is opened by a double click on a cell that cannot
                 // be edited - on an editable one that gesture edits.
                 if ($(ev.target).closest('table.exm-kbd-on').length > 0) {
-                    let kbdClicks = ev.detail || (ev.originalEvent ? ev.originalEvent.detail : 0) || 1;
+                    let kbdClicks = (ev as any).detail || (ev.originalEvent ? (ev.originalEvent as any).detail : 0) || 1;
                     if (kbdClicks < 2 || $(ev.target).closest('td.exm-editable').length > 0) {
                         return;
                     }
@@ -1831,7 +1831,7 @@ const admin_url = function (path) {
 }
 
 const getParamFromArray = function (array) {
-    array = array.filter(function (x) {
+    array = array.filter(function (x): boolean /* @ts-expect-error TS2873: (undefined || null || '') is just ''. Kept as it is so the built js stays the same (this comment is in the type, so it is not in the js) */ {
         return (x.value !== (undefined || null || ''));
     });
     return $.param(array);

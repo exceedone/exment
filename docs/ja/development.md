@@ -123,81 +123,25 @@ php artisan passport:keys
 
 ## Typescriptセットアップ
 
-- 以下のサイトから、tsconfig.jsonファイルをダウンロードし、Laravelプロジェクトフォルダ直下に配置してください。  
-[tsconfig.json](https://exment.net/downloads/develop/tsconfig.json)
-
-- tsconfig.jsonを開き、5行目と10行目を、自分のオーナー名に編集してください。
-
-```
-  "compilerOptions": {
-    ～ 省略 ～
-    "outDir": "./packages/hirossyi73/exment/public/vendor/exment/js",
-    ～ 省略 ～
-  },
-  "include": [
-    "packages/hirossyi73/exment/src/Web/ts/*.ts"
-  ]
-```
-
-
-- 以下のコマンドを実施し、npmパッケージをインストールしてください。
+Exment のブラウザーのスクリプト（public/vendor/exment/js）は src/Web/ts から作ります。TypeScript と型のパッケージ
+（jQuery と、画面が読み込む jQuery のプラグイン）は src/Web/ts/package.json にあるので、グローバルへのインストールや
+ファイルのダウンロードはいりません。
 
 ~~~
-npm init
-# そのままEnterで初期設定完了
-npm install -g typescript
-npm install @types/node @types/jquery @types/jqueryui @types/jquery.pjax @types/bootstrap @types/icheck @types/select2 @types/jquery.validation
+cd packages/(オーナー名)/exment/src/Web/ts
+npm ci
+npm run build    # 型を確かめてから public/vendor/exment/js を書きます
+npm run check    # 型を確かめるだけ
 ~~~
 
-- 以下の"\*.d.ts"ファイルをダウンロードしてください。これらのファイルは、npmに含まれていないファイルです。  
-その後、これらの"*.d.ts"ファイルを、"node_modules/@types/(パッケージ名フォルダ)"に配置してください。   
-例：node_modules/@types/bignumber/index.d.ts、node_modules/@types/exment/index.d.ts  
-[bignumber/index.d.ts](https://exment.net/downloads/develop/bignumber/index.d.ts)  
-[exment/index.d.ts](https://exment.net/downloads/develop/exment/index.d.ts)
+- 型のエラーがあるとビルドは止まり、js は書かれません（noEmitOnError）。.ts と作った .js をいっしょにコミットしてください。
+CI（.github/workflows/ts-js.yml）が型と、コミットした js がビルドの結果と同じかを確かめます。
 
-- プロジェクトフォルダ直下の"packages.json" ファイルを開き、"dependencies" ブロックに、ダウンロードしたファイルの記述を追加します。
+- プラグインを作る方へ：src/Web/ts/types/exment.d.ts に Exment のブラウザーの API（Exment.CommonEvent・
+Exment.ModalEvent・admin_url() などの関数）の型があります。プラグインにコピーするか、プラグインの
+tsconfig.json / jsconfig.json に加えると、呼び出しの型を確かめられます。
 
-~~~
-"dependencies": {
-    "@types/bignumber": "^1.0.0",
-    "@types/exment": "^1.0.0",
-}
-~~~
-
-- プロジェクトフォルダ直下の"tasks.json"ファイルを、プロジェクトルートフォルダの".vscode"フォルダにコピーします。  
-※"tasks.json"ファイルがなければ、[こちら](https://exment.net/downloads/develop/tasks.json)からダウンロードしてください。  
-※".vscode"フォルダがなければ、ご自身で作成してください。  
-
-- index.d.tsで、bootstrapとjqueryの定義ファイルで競合が発生しているので、個別に修正します。  
-node_modules\@types\bootstrap\index.d.tsを開き、以下のように修正します。※27行目付近です。
-
-``` typescript
-declare global {
-    interface JQuery {
-        alert: Alert.jQueryInterface;
-        // コメントアウト
-        //button: Button.jQueryInterface;
-        carousel: Carousel.jQueryInterface;
-        collapse: Collapse.jQueryInterface;
-        dropdown: Dropdown.jQueryInterface;
-        tab: Tab.jQueryInterface;
-        modal: Modal.jQueryInterface;
-        offcanvas: Offcanvas.jQueryInterface;
-        [Popover.NAME]: Popover.jQueryInterface;
-        scrollspy: ScrollSpy.jQueryInterface;
-        toast: Toast.jQueryInterface;
-        // コメントアウト
-        //[Tooltip.NAME]: Tooltip.jQueryInterface;
-    }
-}
-
-```
-
-
-- あなたが "exment" パッケージ内の.tsファイルを編集した後、コンパイルする場合は、"Ctrl + Shift + B" コマンドをVSCodeで実行してください。（おそらくMacでは、"Command + Shift + B"です）  
-コンパイルされたjsファイルが、 packages/hirossyi73/exment/public/vendor/exment/js に配置されます。
-
-- コンパイルしたjsファイルをWebに反映したい場合、以下のコマンドを実行してください。
+- Web用にjsファイルを公開したい場合、以下のコマンドをプロジェクトのルートディレクトリで実行してください。
 
 ~~~
 php artisan exment:publish
