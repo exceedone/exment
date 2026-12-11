@@ -119,6 +119,49 @@ class PluginPageController extends Controller
         // @phpstan-ignore-next-line
         $response->header("Content-Type", $mimeType);
 
+        static::setPublicFileCache($request, $response, $realFile, $file);
+
         return $response;
+    }
+
+    /** How long the browser keeps a file whose URL carries its version (seconds): one year. */
+    public const PUBLIC_FILE_MAX_AGE = 31536000;
+
+    /**
+     * The caching of a public file of a plugin (ISS03038). The pages ask for the JS and CSS of the
+     * plugins on every page; without caching each was fetched again (a request through the login,
+     * with its queries, each time).
+     *
+     * - The URL carries ?ver= the version of the file (PluginPublicBase::getAssetVersion(): a hash of
+     *   its content, else the version of the plugin): a new file is a new URL, so the browser keeps
+     *   it a year without asking again ("immutable").
+     * - Otherwise (no ver, or another one): the browser keeps it but asks each time; the file is
+     *   sent again only when it changed (ETag / Last-Modified, else 304 Not Modified).
+     *
+     * "private": the files are behind the login, so no shared cache (a proxy) keeps them.
+     *
+     * @param \Illuminate\Http\Request $request
+     * @param \Symfony\Component\HttpFoundation\Response $response
+     * @param string $realFile
+     * @param string $content
+     * @return void
+     */
+    protected static function setPublicFileCache($request, $response, string $realFile, string $content): void
+    {
+        $response->setEtag(substr(md5($content), 0, 16));
+        $mtime = @filemtime($realFile);
+        if ($mtime !== false) {
+            $response->setLastModified((new \DateTime())->setTimestamp($mtime));
+        }
+
+        $ver = $request->query('ver');
+        $current = is_string($ver) && $ver !== '' ? PluginPublicBase::contentHash($realFile) : null;
+        if (isset($current) && hash_equals($current, $ver)) {
+            $response->headers->set('Cache-Control', 'private, max-age=' . static::PUBLIC_FILE_MAX_AGE . ', immutable');
+        } else {
+            $response->headers->set('Cache-Control', 'private, no-cache');
+        }
+        // the browser has this very file: 304, without the content
+        $response->isNotModified($request);
     }
 }
