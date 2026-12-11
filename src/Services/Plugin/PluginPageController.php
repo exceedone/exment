@@ -162,6 +162,64 @@ class PluginPageController extends Controller
             $response->headers->set('Cache-Control', 'private, no-cache');
         }
         // the browser has this very file: 304, without the content
-        $response->isNotModified($request);
+        if (static::ifNoneMatchHas($request, strval($response->getEtag()))) {
+            $response->setNotModified();
+        } elseif (!$request->headers->has('If-None-Match')) {
+            // no ETag asked about: If-Modified-Since
+            $response->isNotModified($request);
+        }
+    }
+
+    /**
+     * Whether the If-None-Match of the request names the ETag of the file.
+     *
+     * The comparison is the weak one (RFC 9110 13.1.2: "W/" is not looked at), over each tag of a
+     * comma list, and "*" matches. A tag is also the same with a suffix of the compression added by
+     * the web server: Apache mod_deflate sends the ETag of a compressed answer as "<etag>-gzip"
+     * (mod_brotli "<etag>-br", others "<etag>;gzip"), and the browser sends that tag back; compared
+     * exactly, the file was sent again (200) on each page instead of 304.
+     *
+     * @param \Illuminate\Http\Request $request
+     * @param string $etag the ETag of the response, quoted ("..." or W/"...")
+     * @return bool
+     */
+    public static function ifNoneMatchHas($request, string $etag): bool
+    {
+        $header = $request->headers->get('If-None-Match');
+        if (!is_string($header) || trim($header) === '' || $etag === '') {
+            return false;
+        }
+        $own = static::normalizeEtag($etag);
+        if ($own === '') {
+            return false;
+        }
+        foreach (explode(',', $header) as $tag) {
+            $tag = trim($tag);
+            if ($tag === '*') {
+                return true;
+            }
+            if ($tag !== '' && static::normalizeEtag($tag) === $own) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * An ETag without W/, its quotes and a suffix of the compression ("-gzip", "-br", ";gzip").
+     *
+     * @param string $tag
+     * @return string
+     */
+    protected static function normalizeEtag(string $tag): string
+    {
+        $tag = trim($tag);
+        if (strncasecmp($tag, 'W/', 2) === 0) {
+            $tag = substr($tag, 2);
+        }
+        // the suffix is inside the quotes ("abc-gzip") with Apache; also outside ("abc"-gzip)
+        $tag = strval(preg_replace('/(?:-gzip|-br|;gzip)$/i', '', $tag));
+        $tag = trim($tag, '"');
+        return strval(preg_replace('/(?:-gzip|-br|;gzip)$/i', '', $tag));
     }
 }
