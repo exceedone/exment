@@ -83,6 +83,68 @@ class PluginPublicFileCacheTest extends UnitTestBase
         $this->assertSame('console.log(2);', $response->getContent());
     }
 
+    public function testATagOfTheCompressionIsTheSameFile(): void
+    {
+        $first = $this->controller()->_readPublicFile(Request::create('/admin/plugins/x/public/js/app.js'), 'js', 'app.js');
+        $etag = strval($first->headers->get('ETag'));
+        $bare = trim($etag, '"');
+        $this->assertNotSame('', $bare);
+
+        // Apache mod_deflate sends the ETag as "<etag>-gzip" and the browser sends it back
+        $sameFile = [
+            '"' . $bare . '-gzip"',
+            '"' . $bare . '-br"',
+            '"' . $bare . ';gzip"',
+            'W/"' . $bare . '-gzip"',
+            'W/"' . $bare . '"',
+            '"' . $bare . '"-gzip',
+            '"other", "' . $bare . '-gzip"',
+            '"other",W/"' . $bare . '-br" , "more"',
+            '*',
+        ];
+        foreach ($sameFile as $ifNoneMatch) {
+            $request = Request::create('/admin/plugins/x/public/js/app.js', 'GET', [], [], [], ['HTTP_IF_NONE_MATCH' => $ifNoneMatch]);
+            $response = $this->controller()->_readPublicFile($request, 'js', 'app.js');
+            $this->assertSame(304, $response->getStatusCode(), $ifNoneMatch);
+            $this->assertSame('', strval($response->getContent()), $ifNoneMatch);
+        }
+
+        $otherFile = [
+            '"other-gzip"',
+            '"' . $bare . 'x-gzip"',
+            '"' . $bare . '-gzipx"',
+            '"' . substr($bare, 1) . '-gzip"',
+            '"-gzip"',
+            '""',
+        ];
+        foreach ($otherFile as $ifNoneMatch) {
+            $request = Request::create('/admin/plugins/x/public/js/app.js', 'GET', [], [], [], ['HTTP_IF_NONE_MATCH' => $ifNoneMatch]);
+            $response = $this->controller()->_readPublicFile($request, 'js', 'app.js');
+            $this->assertSame(200, $response->getStatusCode(), $ifNoneMatch);
+            $this->assertSame('console.log(1);', $response->getContent(), $ifNoneMatch);
+        }
+
+        // a tag that does not match: If-Modified-Since is not looked at (RFC 9110 13.1.3)
+        $request = Request::create('/admin/plugins/x/public/js/app.js', 'GET', [], [], [], [
+            'HTTP_IF_NONE_MATCH' => '"other"',
+            'HTTP_IF_MODIFIED_SINCE' => gmdate('D, d M Y H:i:s', time() + 3600) . ' GMT',
+        ]);
+        $this->assertSame(200, $this->controller()->_readPublicFile($request, 'js', 'app.js')->getStatusCode());
+
+        // no If-None-Match: If-Modified-Since as before
+        $request = Request::create('/admin/plugins/x/public/js/app.js', 'GET', [], [], [], [
+            'HTTP_IF_MODIFIED_SINCE' => gmdate('D, d M Y H:i:s', time() + 3600) . ' GMT',
+        ]);
+        $this->assertSame(304, $this->controller()->_readPublicFile($request, 'js', 'app.js')->getStatusCode());
+
+        // the file changed: the old tag with -gzip is another file
+        file_put_contents($this->root . '/public/js/app.js', 'console.log(2);');
+        $request = Request::create('/admin/plugins/x/public/js/app.js', 'GET', [], [], [], ['HTTP_IF_NONE_MATCH' => '"' . $bare . '-gzip"']);
+        $response = $this->controller()->_readPublicFile($request, 'js', 'app.js');
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('console.log(2);', $response->getContent());
+    }
+
     public function testTheFilesAreReadWithoutThePageBootstrap(): void
     {
         $groups = app('router')->getMiddlewareGroups();
