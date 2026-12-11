@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Services\CoreExtensions;
 use Exceedone\Exment\Services\OperatorConfig;
+use Exceedone\Exment\Tests\KeepsRegistrations;
 
 /**
  * The settings the operator decides, from files only root can write (ISS02861): applied over the
@@ -11,12 +12,15 @@ use Exceedone\Exment\Services\OperatorConfig;
  */
 class OperatorConfigTest extends UnitTestBase
 {
+    use KeepsRegistrations;
+
     /** @var string */
     protected $file;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->registrations = $this->rememberRegistrations([CoreExtensions::class => null]);
         CoreExtensions::reset();
         OperatorConfig::reset();
         $this->file = sys_get_temp_dir() . '/exment-operator-' . uniqid() . '.php';
@@ -25,7 +29,7 @@ class OperatorConfigTest extends UnitTestBase
     protected function tearDown(): void
     {
         @unlink($this->file);
-        CoreExtensions::reset();
+        $this->putBackRegistrations($this->registrations);
         OperatorConfig::reset();
         parent::tearDown();
     }

@@ -11,6 +11,7 @@ use Exceedone\Exment\Services\CoreExtensions;
 use Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs;
 use Exceedone\Exment\Services\ScreenExtensions;
 use Exceedone\Exment\Services\TablePolicy;
+use Exceedone\Exment\Tests\KeepsRegistrations;
 
 /**
  * The places where an application built on Exment adds its own settings, menus, pages and
@@ -18,10 +19,20 @@ use Exceedone\Exment\Services\TablePolicy;
  */
 class CoreExtensionsTest extends UnitTestBase
 {
+    use KeepsRegistrations;
+
     protected function setUp(): void
     {
         parent::setUp();
-        // an application on Exment (exment-saas) registers its own when it boots
+        // an application on Exment (exment-saas) registers its own when it boots: kept, and put
+        // back after the test
+        $this->registrations = $this->rememberRegistrations([
+            CoreExtensions::class => null,
+            TablePolicy::class => null,
+            ScreenExtensions::class => null,
+            Permission::class => ['endpointRules'],
+            \Exceedone\Exment\Exment::class => ['versionResolver', 'versionUpdateUrlResolver'],
+        ]);
         CoreExtensions::reset();
         TablePolicy::reset();
         ScreenExtensions::reset();
@@ -32,12 +43,7 @@ class CoreExtensionsTest extends UnitTestBase
 
     protected function tearDown(): void
     {
-        CoreExtensions::reset();
-        TablePolicy::reset();
-        ScreenExtensions::reset();
-        Permission::resetEndpoints();
-        \Exceedone\Exment\Exment::resolveVersionUsing(null);
-        \Exceedone\Exment\Exment::versionUpdateUrlUsing(null);
+        $this->putBackRegistrations($this->registrations);
         parent::tearDown();
     }
 
