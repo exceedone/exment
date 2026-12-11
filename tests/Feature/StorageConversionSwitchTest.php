@@ -192,6 +192,27 @@ class StorageConversionSwitchTest extends FeatureTestBase
         $this->assertTrue(TableStorage::fresh($table)->isJson());
     }
 
+    /**
+     * The menu of the conversion (storage_conversion, in "Admin Setting") is the menu of the feature: Feature
+     * management shows "show" for it (not "no menu"), and the menu is hidden while the feature is off.
+     */
+    public function testFeatureManagementShowsTheMenuOfTheConversion(): void
+    {
+        $this->turnOn(true, false);
+        $this->assertSame(['storage_conversion'], Features::menusOf(Features::definitions()[ConversionSwitch::FEATURE]));
+        $this->assertSame(ConversionSwitch::FEATURE, Features::forSystemMenu('storage_conversion'));
+        $this->assertTrue(Features::hidesSystemMenu('storage_conversion'), 'off: its menu is hidden');
+
+        app('auth')->forgetGuards();
+        $this->actingAs(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
+        $page = strval($this->get(admin_url('feature'))->assertOk()->getContent());
+        $this->assertStringContainsString('<input type="checkbox" name="features[' . ConversionSwitch::FEATURE . '][menu]"', $page);
+        $this->assertStringNotContainsString('<input type="hidden" name="features[' . ConversionSwitch::FEATURE . '][menu]"', $page);
+
+        $this->turnOn(true, true);
+        $this->assertFalse(Features::hidesSystemMenu('storage_conversion'), 'on: its menu is shown');
+    }
+
     /** The message of the table screen tells what to turn on. */
     public function testUnavailableMessageNamesTheSwitches(): void
     {

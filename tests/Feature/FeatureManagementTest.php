@@ -471,6 +471,33 @@ class FeatureManagementTest extends FeatureTestBase
         $this->assertFalse(Features::allowed('exment_test.portal', $user2), 'not when the user may not use what it needs');
     }
 
+    /**
+     * A feature whose page has a system menu declares that menu: Feature management shows "show" for it, not
+     * "no menu", and the menu follows the feature (the storage conversion had its menu without saying so).
+     */
+    public function testAFeatureDeclaresTheSystemMenuOfItsPage(): void
+    {
+        // all the features of Exment, the storage conversion too (listed only when the server allows it)
+        $server = config('exment.storage_conversion_enabled');
+        config(['exment.storage_conversion_enabled' => true]);
+        Features::reset();
+        try {
+            $menus = \Exceedone\Exment\Services\CoreExtensions::systemMenus();
+            foreach (Features::core() as $key => $definition) {
+                foreach ($menus as $menuName => $menu) {
+                    $uri = trim(strval(array_get($menu, 'uri')), '/');
+                    if ($menuName !== $key && !in_array($uri, $definition['endpoints'], true)) {
+                        continue;
+                    }
+                    $this->assertContains($menuName, Features::menusOf($definition), "the feature $key has the menu $menuName");
+                }
+            }
+        } finally {
+            config(['exment.storage_conversion_enabled' => $server]);
+            Features::reset();
+        }
+    }
+
     public function testAFeatureWithTwoMenus(): void
     {
         // the document layouts: two rows under the system settings (the layouts and the issuer)
