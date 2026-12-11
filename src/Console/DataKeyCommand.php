@@ -260,11 +260,30 @@ class DataKeyCommand extends Command
             $this->error('The keys cannot be read now: ' . DataKeys::unavailable());
             return 1;
         }
+        // never the id of a key that stored values use (a lost key too) or that the copy has
         try {
-            $key = KeyProviders::make()->generate(DataKeys::nextId());
+            $used = DataKeyCheck::usedIds();
+            $copied = array_map('strval', (array) (\Exceedone\Exment\Model\System::data_key_backup_ids() ?? []));
+        } catch (\Throwable $e) {
+            // not installed yet (no database): no stored value
+            $used = $copied = [];
+            $this->warn('The stored values could not be looked at (' . class_basename($e) . '): if values were encrypted before, check that the new id is not one of their keys (exment:data-key check).');
+        }
+        $id = DataKeys::nextId(array_merge($used, $copied));
+        try {
+            $key = KeyProviders::make()->generate($id);
         } catch (KeyProviderException $e) {
             $this->error($e->getMessage());
             return 1;
+        }
+        $skipped = array_values(array_diff(array_unique(array_merge($used, $copied)), array_keys($before)));
+        if (count($skipped) > 0) {
+            $this->warn('The new key is ' . $id . ': ' . implode(', ', $skipped) . ' are not given again, because stored encrypted values or the copy of the keys use them.');
+        }
+        $missing = array_values(array_diff($used, array_keys($before)));
+        if (count($missing) > 0) {
+            $this->warn('Stored values use keys that are not in the keys of now (' . implode(', ', $missing) . '): they cannot be read without them.');
+            $this->warn('Put them back from your copy of the keys: php artisan exment:data-key import --file=... (see also exment:data-key check).');
         }
         $this->line(KeyProviders::isEnv()
             ? 'Put this first in DATA_ENCRYPTION_KEYS of .env (the keys there now after it):'
