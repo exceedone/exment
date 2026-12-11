@@ -200,6 +200,24 @@ class SiteMenuPjaxTest extends FeatureTestBase
         $this->assertStringNotContainsString(strval(exmtrans('feature.features.site_theme_to_admin')), $page);
     }
 
+    public function testTheNameOfTheFeatureSaysWhatItDoes(): void
+    {
+        $locale = app()->getLocale();
+        try {
+            app()->setLocale('ja');
+            $this->assertSame('メニューを業務と管理に分ける', Features::label(Features::SITE_THEME));
+            $this->assertStringContainsString('「' . exmtrans('feature.features.site_theme_to_admin') . '」', strval(Features::description(Features::SITE_THEME)));
+            app()->setLocale('en');
+            $this->assertSame('Split the menu into work and admin', Features::label(Features::SITE_THEME));
+        } finally {
+            app()->setLocale($locale);
+        }
+        // shown on Feature management
+        // (in the language the request used)
+        $page = strval($this->get(admin_url('feature'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->getContent());
+        $this->assertStringContainsString(e(Features::label(Features::SITE_THEME)), $page);
+    }
+
     protected function assertSwitchLinkWithoutPjax(string $page, string $title): void
     {
         $this->assertSame(1, preg_match('/<li class="exment-site-area-switch">\s*(?:\{\{--.*?--\}\}\s*)?<a ([^>]*)>.*?<span>([^<]*)<\/span>/s', $page, $m), 'the link between the two menus');
