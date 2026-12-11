@@ -72,8 +72,8 @@ class SystemTemplateMenuLangTest extends UnitTestBase
             $titles[array_get($menu, 'menu_name')] = array_get($menu, 'title');
         }
 
-        $this->assertSame('ログイン設定', array_get($titles, 'login_setting'));
-        $this->assertSame('APIアプリ設定', array_get($titles, 'api_setting'));
+        $this->assertSame('ログインの設定', array_get($titles, 'login_setting'));
+        $this->assertSame('API アプリの設定', array_get($titles, 'api_setting'));
         $this->assertSame('通知テンプレート', array_get($titles, 'mail_template'));
         $this->assertArrayNotHasKey('mail_send_log', $titles);
     }

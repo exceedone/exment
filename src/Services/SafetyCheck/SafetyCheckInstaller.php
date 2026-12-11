@@ -191,17 +191,21 @@ class SafetyCheckInstaller
         LineInstaller::markSystemColumns($table, static::OWNED_MARKERS[SafetyCheckDefine::TABLE_ANSWER]);
     }
 
+    /** The order of the menu at the top, on a site without the group "hr" (50): right after it. */
+    public const TOP_ORDER = 51;
+
     public static function ensureMenu(): void
     {
         if (Menu::where('menu_type', MenuType::CUSTOM)->where('menu_name', 'safety_check')->exists()) {
             return;
         }
-        // only system administrators use it, so put it under "Admin Setting" when the site has that menu
-        $admin = Menu::where('menu_type', MenuType::PARENT_NODE)->where('menu_name', 'admin')->first();
+        // the page of every day (sending, the answers), not a setting (ISS03068): in the group
+        // "hr" (HR & General affairs) when the site has it, else at the top after where that group goes
+        $group = Menu::where('menu_type', MenuType::PARENT_NODE)->where('menu_name', 'hr')->first();
 
         $menu = new Menu();
-        $menu->parent_id   = $admin ? $admin->id : 0;
-        $menu->order       = $admin ? intval(Menu::where('parent_id', $admin->id)->max('order')) + 1 : 99;
+        $menu->parent_id   = $group ? $group->id : 0;
+        $menu->order       = $group ? intval(Menu::where('parent_id', $group->id)->max('order')) + 1 : static::TOP_ORDER;
         $menu->menu_type   = MenuType::CUSTOM;
         $menu->menu_name   = 'safety_check';
         $menu->menu_target = 'safety_check';

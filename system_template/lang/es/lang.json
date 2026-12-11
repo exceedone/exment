@@ -563,7 +563,7 @@
         {
             "menu_type": "system",
             "menu_name": "api_setting",
-            "title": "Configuración de API"
+            "title": "Configuración de aplicaciones API"
         },
         {
             "menu_type": "system",
@@ -698,7 +698,7 @@
         {
             "menu_type": "system",
             "menu_name": "version_thinning",
-            "title": "Depuración de versiones"
+            "title": "Depuración de versiones anteriores de archivos"
         },
         {
             "menu_type": "system",

@@ -21,7 +21,7 @@ class AccessReviewController extends AdminControllerBase
 {
     public function __construct()
     {
-        $this->setPageInfo(exmtrans('access_review.header'), exmtrans('access_review.header'), exmtrans('access_review.description'), 'fa-check-square-o');
+        $this->setPageInfo(exmtrans('access_review.header'), exmtrans('access_review.header'), exmtrans('access_review.description'), 'fa-calendar-check-o');
     }
 
     protected static function me(): LoginUser

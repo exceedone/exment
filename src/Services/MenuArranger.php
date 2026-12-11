@@ -35,16 +35,30 @@ class MenuArranger
 {
     /** [group (null: the top), menus in this order: [menu_type, menu_name]] */
     public const LAYOUT = [
-        [null, [['system', 'home']]],
+        [null, [['system', 'home'], ['system', 'trash']]],
         ['groupware', [['system', 'file_server'], ['custom', 'exment_groupware_mail']]],
         ['master', [['table', 'base_info'], ['table', 'organization'], ['table', 'user'], ['table', 'information']]],
-        ['admin_data', [['system', 'custom_table'], ['system', 'studio'], ['system', 'menu'], ['system', 'workflow'], ['table', 'mail_template'], ['system', 'notify'], ['system', 'cell_style_preset'], ['system', 'template'], ['system', 'trash']]],
+        ['admin_data', [['system', 'custom_table'], ['system', 'studio'], ['system', 'menu'], ['system', 'workflow'], ['table', 'mail_template'], ['system', 'cell_style_preset'], ['system', 'template']]],
         ['admin_user', [['system', 'loginuser'], ['system', 'role_group'], ['system', 'login_setting'], ['system', 'api_setting'], ['system', 'operation_log']]],
-        ['admin', [['system', 'system'], ['system', 'safety_check_setting'], ['system', 'meili_setting'], ['system', 'feature'], ['system', 'plugin'], ['system', 'backup'], ['system', 'version_thinning'], ['system', 'tuning'], ['system', 'security_check'], ['system', 'scheduled_jobs'], ['system', 'sync'], ['system', 'guests'], ['system', 'account_inactivity'], ['system', 'access_reviews'], ['system', 'log_management'], ['system', 'storage_usage'], ['system', 'mail_queue'], ['system', 'automations'], ['system', 'insights'], ['system', 'maintenance']]],
+        // the ones used most first (ISS03068): the system settings, the features, the plugins, the appearance, the backup
+        ['admin', [['system', 'system'], ['system', 'feature'], ['system', 'plugin'], ['system', 'appearance'], ['system', 'backup'], ['system', 'safety_check_setting'], ['system', 'meili_setting'], ['system', 'tuning'], ['system', 'maintenance'], ['system', 'scheduled_jobs'], ['system', 'mail_queue'], ['system', 'version_thinning'], ['system', 'storage_usage'], ['system', 'sync'], ['system', 'automations'], ['system', 'guests'], ['system', 'account_inactivity'], ['system', 'access_reviews'], ['system', 'log_management'], ['system', 'insights'], ['system', 'security_check']]],
     ];
 
+    /**
+     * The order of "admin" in LAYOUT before 8.0.0 (ISS03068). The migration 2027_03_29_000001 puts
+     * "Admin Setting" of a site in the order of LAYOUT only while it is still in an order Exment
+     * gave it (this one, or the one of the updates): never a group an administrator ordered.
+     */
+    public const ADMIN_ORDER_BEFORE_800 = ['system', 'safety_check_setting', 'meili_setting', 'feature', 'plugin', 'backup', 'version_thinning', 'tuning', 'security_check', 'scheduled_jobs', 'sync', 'guests', 'account_inactivity', 'access_reviews', 'log_management', 'storage_usage', 'mail_queue', 'automations', 'insights', 'maintenance'];
+
+    /**
+     * The menus at the top and their order there (ISS03068): the trash is a page of every day
+     * (AreaMap: site), so it is just before "Master" (90), not in a group of the settings.
+     */
+    public const TOP_ORDERS = ['home' => 1, 'trash' => 89];
+
     /** The settings, after the groups of the feature map (master is 90). */
-    public const SETTINGS = ['admin_data' => ['fa-th-large', 91], 'admin_user' => ['fa-users', 92], 'admin' => ['fa-cogs', 93]];
+    public const SETTINGS = ['admin_data' => ['fa-th-large', 91], 'admin_user' => ['fa-user-circle', 92], 'admin' => ['fa-cogs', 93]];
 
     /**
      * The menu of a new site since 7.4.0 (system_template, ISS03082): the settings in the eight
@@ -52,7 +66,7 @@ class MenuArranger
      * name (Admin: Settings), so what an update or a feature adds under it still finds it.
      */
     public const GROUPED_LAYOUT = [
-        [null, [['system', 'home']]],
+        [null, [['system', 'home'], ['system', 'trash']]],
         ['groupware', [['system', 'file_server'], ['custom', 'exment_groupware_mail']]],
         ['master', [['table', 'base_info'], ['table', 'organization'], ['table', 'user'], ['table', 'information']]],
         ['admin_data', [['system', 'custom_table'], ['system', 'studio'], ['system', 'template'], ['system', 'cell_style_preset'], ['table', 'mail_template'], ['system', 'document_layout'], ['system', 'document_issuer'], ['system', 'meili_setting']]],
@@ -62,13 +76,14 @@ class MenuArranger
         ['admin_plugins', [['system', 'plugin']]],
         ['admin', [['system', 'system'], ['system', 'feature'], ['system', 'safety_check_setting'], ['system', 'tuning'], ['system', 'maintenance']]],
         ['admin_logs', [['system', 'log_management'], ['system', 'operation_log'], ['system', 'log_alerts'], ['system', 'log_integrity'], ['system', 'insights'], ['system', 'security_check']]],
-        ['admin_tools', [['system', 'backup'], ['system', 'version_thinning'], ['system', 'storage_usage'], ['system', 'mail_queue'], ['system', 'trash']]],
+        ['admin_tools', [['system', 'backup'], ['system', 'version_thinning'], ['system', 'storage_usage'], ['system', 'mail_queue']]],
     ];
 
     /** The groups of GROUPED_LAYOUT: [icon, order at the top, lang key of the title]. */
     public const ADMIN_GROUPS = [
         'admin_data' => ['fa-table', 91, 'menu.admin_groups.data'],
-        'admin_user' => ['fa-users', 92, 'menu.admin_groups.users'],
+        // not fa-users: the group "hr" has it (ISS03068)
+        'admin_user' => ['fa-user-circle', 92, 'menu.admin_groups.users'],
         'admin_automation' => ['fa-random', 93, 'menu.admin_groups.automation'],
         'admin_appearance' => ['fa-paint-brush', 94, 'menu.admin_groups.appearance'],
         'admin_plugins' => ['fa-plug', 95, 'menu.admin_groups.plugins'],
@@ -81,7 +96,7 @@ class MenuArranger
     public const GROUPS_SINCE_740 = ['admin_automation', 'admin_appearance', 'admin_plugins', 'admin_logs', 'admin_tools'];
 
     /** The menus of the official plugins: [plugin_name => group]. */
-    public const PLUGIN_GROUPS = ['ExmentPM' => 'project', 'ExmentSupportDesk' => 'it_support', 'ExmentCRM' => 'sales', 'ExmentSales' => 'sales'];
+    public const PLUGIN_GROUPS = ['ExmentPM' => 'project', 'ExmentSupportDesk' => 'it_support', 'ExmentCRM' => 'sales', 'ExmentSales' => 'sales', 'ExmentGA' => 'hr'];
 
     /** Titles that change while they are still the ones Exment gave: menu_name => [titles of Exment, lang key of the new one] */
     public const TITLES = [
@@ -302,7 +317,7 @@ class MenuArranger
                 if (!isset($row)) {
                     continue;
                 }
-                $moves[] = ['id' => intval($row->id), 'group' => $group, 'order' => $group === null ? 1 : $order++];
+                $moves[] = ['id' => intval($row->id), 'group' => $group, 'order' => $group === null ? (static::TOP_ORDERS[$name] ?? 1) : $order++];
             }
         }
         // the official plugins: their menu at the top or in a group of its own goes into the group of the feature map
@@ -425,7 +440,7 @@ class MenuArranger
      */
     protected function orderTop(): void
     {
-        $orders = ['home' => 1];
+        $orders = static::TOP_ORDERS;
         foreach (Define::MENU_GROUP_DEFINITION as $name => $define) {
             $orders[$name] = $define['order'];
         }
