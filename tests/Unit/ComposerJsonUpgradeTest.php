@@ -231,10 +231,13 @@ JSON;
         $this->assertSame([$path], glob($this->dir . '/*'), 'no copy made');
     }
 
-    public function testNoComposerJsonOrNotJson(): void
+    public function testNoComposerJson(): void
     {
         $this->assertSame([], ComposerJsonUpgrade::run(), 'no composer.json: nothing');
+    }
 
+    public function testNotJsonIsToldAndNotChanged(): void
+    {
         file_put_contents(strval(ComposerJsonUpgrade::$pathForTest), '{ not json');
         $this->assertSame(['warn'], array_column(ComposerJsonUpgrade::run(), 0), 'not JSON: told, not changed');
         $this->assertSame('{ not json', file_get_contents(strval(ComposerJsonUpgrade::$pathForTest)));
