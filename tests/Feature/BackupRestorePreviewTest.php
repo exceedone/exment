@@ -253,7 +253,7 @@ class BackupRestorePreviewTest extends FeatureTestBase
      */
     protected function assertScriptsAreValid(string $html): void
     {
-        preg_match_all('#<script>(.*?)</script>#s', $html, $m);
+        preg_match_all('#<script(?:\s[^>]*)?>(.*?)</script>#s', $html, $m);
         $this->assertNotEmpty($m[1]);
         foreach ($m[1] as $script) {
             $node = trim(strval(@shell_exec('command -v node 2>/dev/null')));
