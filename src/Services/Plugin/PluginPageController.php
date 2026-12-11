@@ -156,7 +156,7 @@ class PluginPageController extends Controller
 
         $ver = $request->query('ver');
         $current = is_string($ver) && $ver !== '' ? PluginPublicBase::contentHash($realFile) : null;
-        if (isset($current) && hash_equals($current, $ver)) {
+        if (is_string($ver) && isset($current) && hash_equals($current, $ver)) {
             $response->headers->set('Cache-Control', 'private, max-age=' . static::PUBLIC_FILE_MAX_AGE . ', immutable');
         } else {
             $response->headers->set('Cache-Control', 'private, no-cache');
