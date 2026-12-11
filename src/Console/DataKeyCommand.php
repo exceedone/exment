@@ -6,8 +6,8 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Encryption\ColumnConverter;
 use Exceedone\Exment\Services\Encryption\DataKeyBackup;
+use Exceedone\Exment\Services\Encryption\DataKeyCheck;
 use Exceedone\Exment\Services\Encryption\DataKeys;
-use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Exceedone\Exment\Services\Encryption\KeyProviders\KeyProviderException;
 use Exceedone\Exment\Services\Encryption\KeyProviders\KeyProviders;
@@ -20,6 +20,10 @@ use Illuminate\Console\Command;
  *   php artisan exment:data-key status     -- the keys, and how many values each one keeps
  *   php artisan exment:data-key rotate     -- encrypt again with the current (first) key every
  *                                             value of an older one, after a new key was put first
+ *   php artisan exment:data-key check      -- every key used by a value is here, and a few values
+ *                                             of each key are read (1 when not; ISS03002)
+ *   php artisan exment:data-key export     -- a copy of the keys, locked with a passphrase, to a file
+ *   php artisan exment:data-key import     -- read a copy back (prints the setting of .env)
  *
  * The command never writes .env and never prints a key it did not make.
  *
@@ -35,15 +39,16 @@ class DataKeyCommand extends Command
      * @var string
      */
     protected $signature = 'exment:data-key
-                            {action : generate, status, rotate, export or import}
+                            {action : generate, status, rotate, check, export or import}
                             {--file= : export / import: the file of the copy of the keys}
                             {--passphrase-env= : export / import: the name of an environment variable with the passphrase (else it is asked)}
-                            {--check : import: only tell whether the copy has the keys of now}';
+                            {--check : import: only tell whether the copy has the keys of now}
+                            {--samples=5 : check: the values of each key that are decrypted}';
 
     /**
      * @var string
      */
-    protected $description = 'Manage the keys of the encrypted columns (generate, status, rotate, export and import a copy).';
+    protected $description = 'Manage the keys of the encrypted columns (generate, status, rotate, check, export and import a copy).';
 
     public function __construct()
     {
@@ -61,12 +66,14 @@ class DataKeyCommand extends Command
                 return $this->status();
             case 'rotate':
                 return $this->rotate();
+            case 'check':
+                return $this->check();
             case 'export':
                 return $this->export();
             case 'import':
                 return $this->import();
         }
-        $this->error('The action is generate, status, rotate, export or import.');
+        $this->error('The action is generate, status, rotate, check, export or import.');
         return 1;
     }
 
@@ -104,21 +111,83 @@ class DataKeyCommand extends Command
             $this->error($e->getMessage());
             return 1;
         }
-        if (@file_put_contents($path, $copy) === false) {
+        if (!static::writeNew($path, $copy)) {
             $this->error('The file could not be written: ' . $path);
             return 1;
         }
-        @chmod($path, 0600);
         \Exceedone\Exment\Model\System::data_key_backup_at(date('Y-m-d H:i:s'));
+        // the ids only (never a key): to tell a key added after this copy
+        \Exceedone\Exment\Model\System::data_key_backup_ids(array_map('strval', array_keys($keys)));
         $this->line('The copy of ' . count($keys) . ' key(s) is written: ' . $path);
         $real = realpath($path);
         if ($real !== false && str_starts_with($real, rtrim(strval(realpath(base_path())), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
             $this->warn('The file is in the folder of Exment: move it to a place apart from the server and its backups.');
         } else {
-            $this->warn('Move it to a place apart from the server and its backups, and keep the passphrase apart from the file.');
+            $this->warn('Move it to a place apart from the server and its backups (offline, such as a USB drive kept in a safe), and keep the passphrase apart from the file.');
         }
         $this->warn('Without the passphrase the copy cannot be read. Exment keeps neither the passphrase nor the copy.');
         return 0;
+    }
+
+    /**
+     * Write a new file, readable by its owner only from the start (0600, not changed after it was
+     * written), and never over a file that is there.
+     */
+    protected static function writeNew(string $path, string $content): bool
+    {
+        $umask = umask(0077);
+        try {
+            $handle = @fopen($path, 'x');
+        } finally {
+            umask($umask);
+        }
+        if ($handle === false) {
+            return false;
+        }
+        $written = fwrite($handle, $content);
+        fclose($handle);
+        @chmod($path, 0600);
+        if ($written !== strlen($content)) {
+            @unlink($path);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Every key id used by a value is among the keys of now, and a few values of each key are
+     * decrypted (ISS03002). Only ids and numbers are printed and kept.
+     */
+    protected function check(): int
+    {
+        $result = DataKeyCheck::run(max(1, intval($this->option('samples'))));
+        $this->line('Provider: ' . $result['provider']);
+        if ($result['unavailable']) {
+            $this->error('The keys cannot be read now: ' . DataKeys::unavailable());
+            return 1;
+        }
+        $this->line('Keys: ' . (count($result['keys']) > 0 ? implode(', ', $result['keys']) : '(none)'));
+        $this->line("Encrypted columns: {$result['columns']}, encrypted values: {$result['values']}, decrypted to check: {$result['sampled']}");
+        $lines = [];
+        foreach ($result['counts'] as $id => $count) {
+            $state = isset($result['missing'][$id]) ? 'MISSING' : (isset($result['failed'][$id]) ? 'NOT READ' : 'ok');
+            $lines[] = [$id, $state, $count];
+        }
+        if (count($lines) > 0) {
+            $this->table(['key', 'state', 'values'], $lines);
+        }
+        if (!DataKeyCheck::hasProblem($result)) {
+            $this->line('Every encrypted value has its key, and the values tried were read.');
+            return 0;
+        }
+        if (count($result['missing']) > 0) {
+            $this->error('Keys used by values are not in the keys of now: ' . DataKeyCheck::describe($result['missing']) . '.');
+            $this->warn('Put them back in DATA_ENCRYPTION_KEYS (after the current key) from your copy: php artisan exment:data-key import --file=...');
+        }
+        if (count($result['failed']) > 0) {
+            $this->error('Values could not be decrypted with their key: ' . DataKeyCheck::describe($result['failed']) . '. The key of that id may not be the one that encrypted them.');
+        }
+        return 1;
     }
 
     /**
@@ -278,14 +347,6 @@ class DataKeyCommand extends Command
      */
     protected static function encryptedColumns(): array
     {
-        $list = [];
-        foreach (CustomColumn::query()->whereIn('column_type', EncryptedColumns::TYPES)->get() as $column) {
-            /** @var CustomColumn $column */
-            $table = CustomTable::getEloquent($column->custom_table_id);
-            if (isset($table) && EncryptedColumns::isEncrypted($column)) {
-                $list[] = [$table, $column];
-            }
-        }
-        return $list;
+        return DataKeyCheck::columns();
     }
 }

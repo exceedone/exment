@@ -980,8 +980,18 @@ return [
             ],
             'data_key_backup' => [
                 'label' => '加密密钥的副本',
-                'explain' => '加密列的密钥（DATA_ENCRYPTION_KEYS）的副本是否保存在服务器之外。丢失密钥后加密的值将无法再读取，Exment 的备份中不包含密钥。',
+                'explain' => '加密列的密钥（DATA_ENCRYPTION_KEYS）的副本是否保存在服务器之外。丢失密钥后加密的值将无法再读取，Exment 的备份中不包含密钥。 对于处理重要数据的站点，建议将密钥保存在密钥服务（AWS KMS、Secrets Manager、Vault）中：密钥的保管和副本由服务负责。',
                 'warning' => '没有创建密钥副本的记录。请使用 php artisan exment:data-key export 创建用口令加密的副本，并保存在服务器及其备份之外。使用密钥服务（AWS KMS、Secrets Manager、Vault）时，副本由服务保存。',
+                'warning_new_key' => '最近一次的密钥副本中不包含之后添加的密钥 :keys。请使用 php artisan exment:data-key export 重新创建副本，并保存在服务器之外。',
+            ],
+            'data_key_read' => [
+                'label' => '能否读取加密的值',
+                'explain' => '确认加密的值（加密列、设置中的机密值）所使用的密钥都在当前密钥中，并对每个密钥解密少量值进行确认。只记录密钥的 ID 和数量，不记录密钥或值。',
+                'warning' => '有无法用当前密钥读取的加密值。',
+                'missing' => '加密的值所使用的密钥 :keys 不在当前密钥中（括号内为值的数量）。请从密钥副本将其放回 DATA_ENCRYPTION_KEYS 中当前密钥之后（php artisan exment:data-key import）。',
+                'failed' => '无法解密密钥 :keys 的值（括号内为数量）：该 ID 的密钥可能不是加密时使用的密钥。',
+                'notice_subject' => '无法读取加密的值',
+                'notice' => '最近一次加密密钥检查（:at）发现了密钥缺失或无法用密钥读取的加密值：:keys。详情请在服务器上运行 php artisan exment:data-key check。',
             ],
             'server_secrets' => [
                 'label' => '服务器机密的存放位置',
@@ -7656,6 +7666,7 @@ IP 地址: :ip
             'automation_schedule' => '业务自动化：运行定时的自动化',
             'postal_import' => '邮政编码：导入日本邮政的数据',
             'secret_ages' => '机密值：记录变更日期',
+            'data_key_check' => '加密密钥：检查能否读取加密的值',
             'audit_report' => 'IT 审计报告：生成当月或当季度的报告',
             'batch' => '插件批处理：:name',
         ],

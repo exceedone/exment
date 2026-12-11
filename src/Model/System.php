@@ -235,6 +235,8 @@ use Cache;
  * @method static mixed ai_policy_consents($arg = null)
  * @method static string|null|void data_key_backup_at($arg = null)
  * @method static array<string, mixed>|null|void data_key_backup_confirmed($arg = null)
+ * @method static array<int, string>|null|void data_key_backup_ids($arg = null)
+ * @method static array<string, mixed>|null|void data_key_check($arg = null)
  * @phpstan-consistent-constructor
  */
 class System extends ModelBase
