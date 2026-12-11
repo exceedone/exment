@@ -122,75 +122,23 @@ php artisan passport:keys
 
 ## Set up Typescript
 
-- Download tsconfig.json from this site and put on root project.  
-[tsconfig.json](https://exment.net/downloads/develop/tsconfig.json)
-
-- Open tsconfig.json and edit lines 5 and 10 to your own owner name.  
-
-```
-  "compilerOptions": {
-    ...
-    "outDir": "./packages/hirossyi73/exment/public/vendor/exment/js",
-    ...
-  },
-  "include": [
-    "packages/hirossyi73/exment/src/Web/ts/*.ts"
-  ]
-```
-
-- Install npm packages on root project.  
+The browser scripts of Exment (public/vendor/exment/js) are built from src/Web/ts. TypeScript and the type
+packages (jQuery and the jQuery plugins the pages load) are in src/Web/ts/package.json, so nothing has to be
+installed globally or downloaded.
 
 ~~~
-npm init
-# Please input 'Enter' and finish install.
-npm install -g typescript
-npm install @types/node @types/jquery @types/jqueryui @types/jquery.pjax @types/bootstrap @types/icheck @types/select2 @types/jquery.validation
+cd packages/(owner name)/exment/src/Web/ts
+npm ci
+npm run build    # type check, then write public/vendor/exment/js
+npm run check    # type check only
 ~~~
 
-- Download *.d.ts files that not contains npm packages.  
-And set *.d.ts files to node_modules/@types/(package name folder - Please create folder).  
-[bignumber/index.d.ts](https://exment.net/downloads/develop/bignumber/index.d.ts)   
-[exment/index.d.ts](https://exment.net/downloads/develop/exment/index.d.ts)
+- A type error stops the build and no js is written (noEmitOnError). Commit the .ts and the built .js together:
+CI (.github/workflows/ts-js.yml) checks the types and that the committed js is what the build writes.
 
-- Open packages.json's dependencies block and append downloaded files.
-
-~~~
-"dependencies": {
-    "@types/bignumber": "^1.0.0",
-    "@types/exment": "^1.0.0",
-}
-~~~
-
-- Copy the "tasks.json" file directly under the project folder to the ".vscode" folder in the project root folder.  
-    - If the "tasks.json" file does not exist, download it from [here](https://exment.net/downloads/develop/tasks.json).  
-    - If the ".vscode" folder does not exist, create it yourself.  
-
-- In index.d.ts, there is a conflict between bootstrap and jquery definition files, so fix them individually.
-Open node_modules\@types\bootstrap\index.d.ts and modify it as follows: *Near the 27th line.
-
-``` typescript
-declare global {
-    interface JQuery {
-        alert: Alert.jQueryInterface;
-        // Comment
-        //button: Button.jQueryInterface;
-        carousel: Carousel.jQueryInterface;
-        collapse: Collapse.jQueryInterface;
-        dropdown: Dropdown.jQueryInterface;
-        tab: Tab.jQueryInterface;
-        modal: Modal.jQueryInterface;
-        offcanvas: Offcanvas.jQueryInterface;
-        [Popover.NAME]: Popover.jQueryInterface;
-        scrollspy: ScrollSpy.jQueryInterface;
-        toast: Toast.jQueryInterface;
-        // Comment
-        //[Tooltip.NAME]: Tooltip.jQueryInterface;
-    }
-}
-```
-
-- If you update *.ts file in "exment" package and you want to compile, please execute this command "Ctrl + Shift + B" on VSCode.  
-Update .js file in packages/hirossyi73/exment/public/vendor/exment/js.
+- Plugin authors: src/Web/ts/types/exment.d.ts describes the browser API of Exment (Exment.CommonEvent,
+Exment.ModalEvent, admin_url() and the other helpers). Copy it into a plugin, or add it to the plugin's
+tsconfig.json / jsconfig.json, to type-check the calls.
 
 - If you want to publish js file for web, please execute this command on project root directory.
 

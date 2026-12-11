@@ -25,6 +25,10 @@ class AdminCoreTwoReadinessTest extends UnitTestBase
             $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(exment_package_path($dir), \FilesystemIterator::SKIP_DOTS));
             foreach ($iterator as $file) {
                 $name = $file->getFilename();
+                // the packages npm installs to build the ts (src/Web/ts/node_modules) are not exment's
+                if (strpos(str_replace('\\', '/', $file->getPathname()), '/node_modules/') !== false) {
+                    continue;
+                }
                 if (preg_match('/\.min\.js$/', $name)) {
                     continue;
                 }

@@ -25,18 +25,24 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Build the js from the ts
-        run: |
-          # type errors are expected (no type packages); the files are still written
-          npx -y -p typescript@5.6.3 tsc -p src/Web/ts/tsconfig.json > /tmp/tsc.log || true
-          grep -c 'error TS' /tmp/tsc.log || true
+      - name: Install typescript and the type packages
+        working-directory: src/Web/ts
+        run: npm ci --no-audit --no-fund
+
+      - name: Type check and build the js from the ts (a type error fails, nothing is written)
+        working-directory: src/Web/ts
+        run: npx tsc -p tsconfig.json
+
+      - name: Type check the declarations for plugin authors (types/exment.d.ts)
+        working-directory: src/Web/ts
+        run: npx tsc -p types/tsconfig.json
 
       - name: The committed js is the built js
         run: |
           if [ -n "$(git status --porcelain -- public/vendor/exment/js)" ]; then
             git status --short -- public/vendor/exment/js
             git diff -- public/vendor/exment/js | head -200
-            echo "::error::public/vendor/exment/js differs from the build of src/Web/ts. Change the ts, then run: npx -y -p typescript@5.6.3 tsc -p src/Web/ts/tsconfig.json"
+            echo "::error::public/vendor/exment/js differs from the build of src/Web/ts. Change the ts, then run: cd src/Web/ts && npm ci && npm run build"
             exit 1
           fi
           echo "the js matches the ts"
