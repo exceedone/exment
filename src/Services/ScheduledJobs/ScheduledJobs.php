@@ -58,6 +58,7 @@ class ScheduledJobs
         'exment:automation-schedule' => 'automation_schedule',
         'exment:postal-import --scheduled' => 'postal_import',
         'exment:secret-ages' => 'secret_ages',
+        'exment:data-key check' => 'data_key_check',
     ];
 
     /** The feature a job is for: when it is not used, the job does nothing. */
