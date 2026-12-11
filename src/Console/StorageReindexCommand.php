@@ -5,11 +5,14 @@ namespace Exceedone\Exment\Console;
 use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
 use Exceedone\Exment\Services\Storage\StorageAutoIndexer;
 use Exceedone\Exment\Services\Storage\StorageStatistics;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * The indexes of one converted table (reading the typed columns) brought to what the current code and settings make,
@@ -19,7 +22,9 @@ use Illuminate\Support\Facades\Log;
  *  2. the chain of the index job runs to its end, here, one index at a time (StorageAutoIndexer::runOnce): the
  *     missing indexes (e.g. (column, id)), then the generated index columns as (column_<suuid>, id), then fresh
  *     statistics (MariaDB: with the histograms of the indexed columns);
- *  3. the statistics are refreshed again when the chain stopped before its end.
+ *  3. the statistics are refreshed again when the chain stopped before its end;
+ *  4. what the refresh did is printed: each ANALYZE statement and its columns, and on MariaDB the settings of the
+ *     server and, when the user may read mysql.column_stats, which typed and generated index columns have a histogram.
  * Safe to run again: what is already in place is left as it is. The DDL takes the short lock wait of the conversion
  * (a busy table: run it again later). --dry-run only shows what would be done.
  */
@@ -95,14 +100,75 @@ class StorageReindexCommand extends Command
         if ($last['outcome'] === 'failed') {
             $this->error("  failed: {$last['index_name']} ({$reason}); run the command again later");
         }
-        if (!in_array($reason, ['nothing_to_create', 'budget_exhausted'], true)) {
+        $report = StorageStatistics::lastReport($table);
+        if (!in_array($reason, ['nothing_to_create', 'budget_exhausted'], true) || $report === null) {
             // the chain did not reach its end (which refreshes them): the statistics here
-            $this->line('  statistics: ' . StorageStatistics::refresh($table, 'reindex'));
+            $report = StorageStatistics::refreshReport($table, 'reindex');
+            $this->line('  statistics: ' . $report['outcome']);
         } else {
-            $this->line('  statistics: refreshed at the end of the chain');
+            $this->line('  statistics: refreshed at the end of the chain: ' . $report['outcome']);
         }
+        $this->printStatistics($table, $report);
         Log::info('storage: exment:storage-reindex', ['table_id' => $table->id, 'dropped' => count($mismatches), 'end' => $reason]);
         $this->info('done' . ($reason !== null ? " ({$reason})" : ''));
         return $last['outcome'] === 'failed' ? 1 : 0;
+    }
+
+    /**
+     * What the refresh of the statistics did (each statement, its columns, collected or not) and, on MariaDB, the
+     * histograms mysql.column_stats holds for the typed and generated index columns of the table, so the result can
+     * be checked without reading the database by hand.
+     *
+     * @param array<string, mixed> $report StorageStatistics::refreshReport()
+     */
+    private function printStatistics(CustomTable $table, array $report): void
+    {
+        foreach ($report['session'] ?? [] as $sql) {
+            $this->line("    session: {$sql}");
+        }
+        foreach ($report['statements'] ?? [] as $s) {
+            $what = $s['kind'] === 'table' ? 'the table and its indexes' : "{$s['kind']} columns " . implode(', ', $s['columns']);
+            $state = $s['ok'] ? ($s['collected'] ? 'ok, histograms collected' : 'ok') : "failed ({$s['error']})";
+            $this->line("    ANALYZE {$what}: {$state}");
+            foreach ($s['messages'] ?? [] as $m) {
+                $this->line("      {$m}");
+            }
+        }
+        $server = StorageStatistics::serverSettings();
+        if (!empty($server)) {
+            $this->line('    server: ' . implode(', ', array_map(function ($k, $v) {
+                return "{$k}={$v}";
+            }, array_keys($server), $server)));
+            if (strtoupper($server['use_stat_tables'] ?? '') === 'NEVER') {
+                $this->warn('    use_stat_tables=NEVER: the optimizer does not read the histograms');
+            }
+        }
+        $collected = StorageStatistics::collected($table);
+        if ($collected === null) {
+            if (PhysicalSchemaManager::driverFamily() === 'mariadb') {
+                $this->line('    histograms: mysql.column_stats is not readable by this user (GRANT SELECT ON mysql.column_stats to see them)');
+            }
+            return;
+        }
+        $schemaColumns = array_flip(Schema::getColumnListing(getDBTableName($table)));
+        $indexed = [];
+        foreach (Schema::getIndexes(getDBTableName($table)) as $index) {
+            $first = strval($index['columns'][0] ?? '');
+            if ($first !== '' && empty($index['primary'])) {
+                $indexed[$first] = strval($index['name']);
+            }
+        }
+        $this->line('    histograms (mysql.column_stats):');
+        foreach ($table->custom_columns_cache as $column) {
+            foreach ([PhysicalNaming::stagingColumn($column), PhysicalNaming::virtualColumn($column)] as $name) {
+                if (!isset($schemaColumns[$name])) {
+                    continue;
+                }
+                $index = isset($indexed[$name]) ? "index {$indexed[$name]}" : 'no index';
+                $row = $collected[$name] ?? null;
+                $hist = $row === null ? 'no statistics' : ($row['histogram'] ? "histogram yes ({$row['hist_type']}, {$row['hist_size']})" : 'histogram no');
+                $this->line("      {$column->column_name}: {$name} ({$index}) {$hist}");
+            }
+        }
     }
 }

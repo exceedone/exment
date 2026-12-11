@@ -304,6 +304,14 @@ jobs:
         run: |
           docker compose -f docker-compose.yml -f docker-compose.${{ matrix.db }}.yml exec -T ${{ matrix.db }} sh -c '${{ matrix.db }} -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS exment_test; GRANT ALL PRIVILEGES ON exment_test.* TO \"$MYSQL_USER\"@\"%\"; FLUSH PRIVILEGES;"'
 
+      # MariaDB: the app user may read the histograms (mysql.column_stats), so the tests of the statistics check
+      # the histogram itself, not only what ANALYZE reported (ISS00064). Read only; nothing else of mysql.
+      - name: Let the conversion tests read the histograms (MariaDB)
+        if: startsWith(matrix.test, 'storage-') && matrix.db == 'mariadb'
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.mariadb.yml exec -T mariadb sh -c 'mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" -e "GRANT SELECT ON mysql.column_stats TO \"$MYSQL_USER\"@\"%\"; FLUSH PRIVILEGES;"'
+
       # One file per process, each on a freshly initialised database; fails when the guards do not pass
       # (every test would skip itself) and when a file ends without its PHPUnit summary. The database
       # host is the docker service (mysql, mariadb), which the guard accepts when it is named. Each job runs

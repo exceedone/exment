@@ -350,4 +350,88 @@ class StorageIndexCardinalityTest extends FeatureTestBase
             $this->assertSame('analyzed', StorageStatistics::refresh($table, 'test'));
         }
     }
+
+    /**
+     * ISS00064 (the 1,000,000-row measurement of 2026-12-11): MariaDB had no histogram of the status column. The
+     * refresh names the generated index column of a select column (its filter reads it, D-6), gives the session a
+     * histogram_size when it is 0 (MariaDB makes no histogram then) and puts it back, judges the result rows of
+     * ANALYZE (a failure is a row, not an error), and exment:storage-reindex prints what was collected. Where the user
+     * of the app may read mysql.column_stats (the CI grants it), the histogram itself is checked. MySQL: one ANALYZE
+     * TABLE, as before.
+     */
+    public function testTheHistogramsOfTheGeneratedIndexColumnsAreCollectedAndShown(): void
+    {
+        $table = $this->newTable('hyb_hist_' . substr(md5((string)microtime(true)), 0, 8), [
+            ['status', ColumnType::SELECT, ['index_enabled' => '1', 'select_item' => "a\nb\nc"]],
+            ['amount', ColumnType::INTEGER, ['index_enabled' => '1']],
+        ]);
+        $table = CustomTable::getEloquent($table->table_name);
+        for ($i = 0; $i < 30; $i++) {
+            $table->getValueModel()->setValue(['status' => ['a', 'b', 'c'][$i % 3], 'amount' => (string)$i])->save();
+        }
+        $this->toPhysicalRead($table);
+        $table = CustomTable::getEloquent($table->table_name);
+        $status = PhysicalNaming::virtualColumn(CustomColumn::getEloquent('status', $table));
+        $family = PhysicalSchemaManager::driverFamily();
+
+        $indexer = app(StorageAutoIndexer::class);
+        for ($i = 0; $i < 10; $i++) {
+            $result = $indexer->runOnce($table);
+            if ($result['outcome'] !== 'created' || $result['remaining'] === 0) {
+                break;
+            }
+        }
+
+        $size = null;
+        if ($family === 'mariadb') {
+            $size = intval(DB::selectOne('SELECT @@SESSION.histogram_size AS v')->v);
+            // a server (or MariaDB before 10.4) with histogram_size 0 collects no histogram
+            DB::statement('SET SESSION histogram_size = 0');
+        }
+        try {
+            $report = StorageStatistics::refreshReport($table, 'test');
+            $this->assertSame('analyzed', $report['outcome'], (string)json_encode($report));
+            $this->assertSame($report, StorageStatistics::lastReport($table));
+            if ($family !== 'mariadb') {
+                $this->assertSame([], $report['session']);
+                $this->assertSame([['kind' => 'table', 'columns' => [], 'ok' => true, 'collected' => false, 'error' => null, 'messages' => []]], $report['statements'], 'one ANALYZE TABLE / UPDATE STATISTICS, as before');
+            } else {
+                $this->assertSame(['SET SESSION histogram_size = ' . StorageStatistics::DEFAULT_HISTOGRAM_SIZE], $report['session']);
+                $this->assertSame(0, intval(DB::selectOne('SELECT @@SESSION.histogram_size AS v')->v), 'the session gets its value back');
+                $generated = null;
+                foreach ($report['statements'] as $s) {
+                    $this->assertTrue($s['ok'], (string)json_encode($s));
+                    if ($s['kind'] === 'generated') {
+                        $generated = $s;
+                    }
+                }
+                $this->assertNotNull($generated, (string)json_encode($report));
+                $this->assertContains($status, $generated['columns'], 'the generated index column of the select column');
+                $this->assertTrue($generated['collected'], 'MariaDB reported the engine-independent statistics collected');
+
+                $collected = StorageStatistics::collected($table);
+                if ($collected !== null) {
+                    $this->assertTrue($collected[$status]['histogram'] ?? false, 'a histogram of ' . $status . ' although the session had histogram_size 0: ' . json_encode($collected));
+                }
+            }
+        } finally {
+            if ($size !== null) {
+                DB::statement('SET SESSION histogram_size = ' . $size);
+            }
+        }
+
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-reindex', ['table' => $table->table_name]));
+        $output = \Illuminate\Support\Facades\Artisan::output();
+        if ($family === 'mariadb') {
+            $this->assertMatchesRegularExpression('/ANALYZE generated columns [^\n]*' . preg_quote($status, '/') . '[^\n]*: ok, histograms collected/', $output);
+            $this->assertStringContainsString('server: version=', $output);
+            if (StorageStatistics::collected($table) !== null) {
+                $this->assertMatchesRegularExpression('/status: ' . preg_quote($status, '/') . ' \(index [^)]+\) histogram yes/', $output);
+            } else {
+                $this->assertStringContainsString('mysql.column_stats is not readable', $output);
+            }
+        } else {
+            $this->assertStringContainsString('ANALYZE the table and its indexes: ok', $output);
+        }
+    }
 }
