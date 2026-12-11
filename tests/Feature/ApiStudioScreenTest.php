@@ -42,7 +42,7 @@ class ApiStudioScreenTest extends ApiTestBase
     protected function api(string $path, array $scope = [])
     {
         $token = $this->getAdminAccessToken($scope);
-        return $this->withHeaders(['Authorization' => "Bearer $token"])->get(admin_urls('api', 'studio', $path));
+        return $this->withHeaders(['Authorization' => "Bearer $token"])->get(exment_api_urls('api', 'studio', $path));
     }
 
     public function testTheScreensOfTheTablesAreListed(): void
@@ -145,8 +145,8 @@ class ApiStudioScreenTest extends ApiTestBase
         }
 
         $token = $this->getUser2AccessToken();
-        $this->withHeaders(['Authorization' => "Bearer $token"])->get(admin_urls('api', 'studio', 'screens', $form->suuid))->assertStatus(403);
-        $list = $this->withHeaders(['Authorization' => "Bearer $token"])->get(admin_urls('api', 'studio', 'screens'))->assertOk()->json('data');
+        $this->withHeaders(['Authorization' => "Bearer $token"])->get(exment_api_urls('api', 'studio', 'screens', $form->suuid))->assertStatus(403);
+        $list = $this->withHeaders(['Authorization' => "Bearer $token"])->get(exment_api_urls('api', 'studio', 'screens'))->assertOk()->json('data');
         $this->assertNotContains('no_permission', array_column($list, 'table'));
     }
 }

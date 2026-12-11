@@ -57,7 +57,7 @@ class ApiWordSearchInOrderTest extends ApiTestBase
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
         \Auth::forgetGuards();
         $this->withHeaders(['Authorization' => "Bearer $token"])
-            ->get(admin_urls('api', 'data', 'custom_value_access_all', 'query') . '?q=index_002')
+            ->get(exment_api_urls('api', 'data', 'custom_value_access_all', 'query') . '?q=index_002')
             ->assertStatus(200)
             ->assertJsonCount(10, 'data')
             ->assertJsonStructure(['current_page', 'data', 'first_page_url', 'from', 'last_page', 'last_page_url', 'next_page_url', 'path', 'per_page', 'prev_page_url', 'to', 'total']);
@@ -75,7 +75,7 @@ class ApiWordSearchInOrderTest extends ApiTestBase
         for ($page = 1; $page <= 200; $page++) {
             \Auth::forgetGuards();
             $json = $this->withHeaders(['Authorization' => "Bearer $token"])
-                ->get(admin_urls('api', 'data', $table, 'query') . '?' . http_build_query(['q' => $q, 'count' => $count, 'page' => $page]))
+                ->get(exment_api_urls('api', 'data', $table, 'query') . '?' . http_build_query(['q' => $q, 'count' => $count, 'page' => $page]))
                 ->assertStatus(200)
                 ->json();
             foreach ((array)($json['data'] ?? []) as $row) {

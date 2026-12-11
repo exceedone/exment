@@ -355,6 +355,38 @@ return [
             'admin_route_prefix' => '空欄の場合は「:url」が Exment の URL になります。「admin」と入力すると「:url/admin」になります（以前のバージョンの標準）。英数字・「-」・「_」のみ使用できます。後から .env の ADMIN_ROUTE_PREFIX で変更できます。',
         ],
 
+        // the prefixes of the three layers (ISS03105)
+        'route_prefix' => [
+            'label' => [
+                'public' => '公開サイトの URL の頭（ログインの前）',
+                'app' => '業務の画面の URL の頭（ログインのあと）',
+                'manage' => '管理の画面の URL の頭',
+                'api' => 'API の URL の頭',
+            ],
+            'help' => [
+                'public' => '空なら付けません。例：p → :url/p/contact。後から .env の EXMENT_PUBLIC_ROUTE_PREFIX で変えられます。',
+                'app' => '空なら付けません。例：app → :url/app。後から .env の ADMIN_ROUTE_PREFIX で変えられます。',
+                'manage' => '空なら「業務の画面の頭/manage」になります。例：manage → :url/manage/system。「admin/manage」のように 2 段まで使えます。後から .env の EXMENT_MANAGE_ROUTE_PREFIX で変えられます。',
+                'manage_later' => '管理の画面は、今は業務の画面の中にあります。機能「管理の場所」が使えるようになると、この URL に移ります。',
+                'rule' => '英小文字・数字・「-」・「_」だけ使えます。',
+            ],
+            'preview' => 'できあがる URL',
+            'preview_items' => [
+                'public' => '公開サイト',
+                'app' => '業務の画面',
+                'manage' => '管理の画面',
+            ],
+            'error' => [
+                'format' => ':label は、英小文字・数字・「-」・「_」で入力してください（管理の画面は「admin/manage」のように 2 段まで）。.env の :key です。',
+                'reserved' => ':label に、Exment が使っている言葉（api・files・publicform など）は使えません。.env の :key です。',
+                'same' => ':label が、ほかの URL の頭と同じです。.env の :key です。',
+                'nested' => ':label を 2 段にするときは、1 段めを業務の画面の頭にしてください（例：admin/manage）。.env の :key です。',
+                'used' => ':label が、業務の画面の URL（data・table など）とぶつかります。.env の :key です。',
+            ],
+            'notice_subject' => 'URL の頭の設定',
+            'notice' => '.env の URL の頭がぶつかっています。サイトは今のまま動いています。.env を直してください。',
+        ],
+
         'error' => [
             'admin_route_prefix' => 'URL の頭に付ける値は、英数字・「-」・「_」だけで入力してください（空なら付けません）。',
             'cannot_write_env' => '設定ファイルの書き込みに失敗しました。書き込み権限が設定されているか、ファイルが開かれていないかどうかをご確認ください。',

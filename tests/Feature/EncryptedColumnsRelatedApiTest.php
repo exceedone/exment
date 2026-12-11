@@ -70,7 +70,7 @@ class EncryptedColumnsRelatedApiTest extends ApiTestBase
         list($parent) = $this->prepare();
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
         $body = $this->withHeaders(['Authorization' => "Bearer $token"])
-            ->get(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE, $parent->id . '?children=1'))
+            ->get(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE, $parent->id . '?children=1'))
             ->assertStatus(200)
             ->getContent();
         $this->assertStringNotContainsString('child-secret', strval($body));
@@ -85,7 +85,7 @@ class EncryptedColumnsRelatedApiTest extends ApiTestBase
         list(, $child) = $this->prepare();
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
         $body = $this->withHeaders(['Authorization' => "Bearer $token"])
-            ->get(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE, $child->id . '?parents=1'))
+            ->get(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE, $child->id . '?parents=1'))
             ->assertStatus(200)
             ->getContent();
         $this->assertStringNotContainsString('parent-secret', strval($body));

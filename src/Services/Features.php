@@ -1493,7 +1493,7 @@ class Features
         $used = static::enabled($key);
         $status = $used ? 403 : 404;
         $message = strval(exmtrans($used ? 'feature.message_not_allowed' : 'feature.message_not_used'));
-        if ($request->expectsJson() || $request->ajax() || $request->is(trim(strval(config('admin.route.prefix')) . '/api', '/') . '/*')) {
+        if ($request->expectsJson() || $request->ajax() || \Exceedone\Exment\Services\Site\RoutePrefixes::isApiPath($request->path())) {
             return response()->json(['result' => false, 'message' => $message, 'toastr' => $message], $status, [static::DENIED_HEADER => $key]);
         }
 
@@ -1546,12 +1546,10 @@ class Features
     {
         // the routes match the decoded path (/admin/%73tudio is /admin/studio)
         $path = trim(rawurldecode($request->decodedPath()), '/');
-        $prefix = trim(strval(config('admin.route.prefix')), '/');
-        if ($prefix !== '') {
-            if ($path !== $prefix && !str_starts_with($path, $prefix . '/')) {
-                return null;
-            }
-            $path = ltrim(substr($path, strlen($prefix)), '/');
+        // after the app prefix, or after the API's own prefix for "api/" (EXMENT_API_ROUTE_PREFIX)
+        $path = \Exceedone\Exment\Services\Site\RoutePrefixes::relativePath($path);
+        if ($path === null) {
+            return null;
         }
         $api = false;
         foreach (['api/', 'webapi/'] as $segment) {

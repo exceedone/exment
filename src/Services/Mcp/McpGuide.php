@@ -58,7 +58,8 @@ class McpGuide
     /** The address of the MCP server of this site. */
     public static function url(): string
     {
-        return admin_urls('api', 'mcp');
+        // under the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105)
+        return exment_api_urls('api', 'mcp');
     }
 
     /** Whether the MCP server is used on this site (Feature management, and the API). */

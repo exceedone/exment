@@ -1481,10 +1481,16 @@ return [
     | # 管理の画面の URL の頭。新しいサイトの既定は admin（例：manage → https://example.com/manage/system）
     | # 書かないときは、業務の画面の頭が admin なら admin/manage、空なら manage
     | EXMENT_MANAGE_ROUTE_PREFIX=admin
+    | # API・OAuth の URL の頭。書かないときは業務の画面と同じ（今のサイト）。空なら /api
+    | EXMENT_API_ROUTE_PREFIX=
+    |
+    | api: the API, OAuth, MCP and the API of the plugins. Not in .env at all (null): the app
+    | prefix, as before. Empty: none (/api, /oauth); the setup of a new site writes it empty.
     |
     */
     'public_route_prefix' => env('EXMENT_PUBLIC_ROUTE_PREFIX', ''),
     'manage_route_prefix' => env('EXMENT_MANAGE_ROUTE_PREFIX'),
+    'api_route_prefix' => env('EXMENT_API_ROUTE_PREFIX'),
 
     /*
     |--------------------------------------------------------------------------

@@ -103,7 +103,8 @@ class File extends ModelBase
 
         // append prefix
         if ($options['asApi']) {
-            $name = url_join('api', $name);
+            // under the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105)
+            return exment_api_url(url_join('api', $name));
         } elseif ($options['asPublicForm']) {
             $name = url_join(public_form_base_path(), $options['publicFormKey'], $name);
             // If public form, return name

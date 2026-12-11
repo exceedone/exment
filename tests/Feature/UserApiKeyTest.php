@@ -98,7 +98,7 @@ class UserApiKeyTest extends ApiTestBase
         \Auth::forgetGuards();
         return $this->withServerVariables($server)
             ->withHeaders(['Authorization' => "Bearer $plain"] + $headers)
-            ->get(admin_urls('api', ...$path));
+            ->get(exment_api_urls('api', ...$path));
     }
 
     /**
@@ -214,7 +214,7 @@ class UserApiKeyTest extends ApiTestBase
         [, $plain] = $this->makeKey();
 
         $this->withHeaders(['Authorization' => "Bearer $plain"])
-            ->post(admin_urls('api', 'data', 'custom_value_edit'), ['value' => ['text' => 'x']])
+            ->post(exment_api_urls('api', 'data', 'custom_value_edit'), ['value' => ['text' => 'x']])
             ->assertStatus(403);
 
         [, $plain] = $this->makeKey(TestDefine::TESTDATA_USER_LOGINID_USER1, ['scopes' => [ApiScope::ME]]);
@@ -335,7 +335,7 @@ class UserApiKeyTest extends ApiTestBase
         $this->assertRefused($this->getWithKey($plain, ['files', 'custom_value_edit', $other]), 'table');
         $this->assertRefused($this->getWithKey($plain, ['files', $other]), 'table');
         \Auth::forgetGuards();
-        $this->withHeaders(['Authorization' => "Bearer $plain"])->delete(admin_urls('api', 'files', 'custom_value_edit', $other))->assertStatus(403);
+        $this->withHeaders(['Authorization' => "Bearer $plain"])->delete(exment_api_urls('api', 'files', 'custom_value_edit', $other))->assertStatus(403);
         $this->assertSame(1, \DB::table('files')->where('uuid', $other)->count());
         // a file of its own table passes the key (what the file API answers then is its own matter)
         $this->getWithKey($plain, ['files', 'custom_value_edit', $mine]);
@@ -352,7 +352,7 @@ class UserApiKeyTest extends ApiTestBase
         foreach ([['get', 'tokens'], ['get', 'clients'], ['get', 'personal-access-tokens'], ['post', 'personal-access-tokens'], ['get', 'scopes']] as [$method, $path]) {
             \Auth::forgetGuards();
             $response = $this->withHeaders(['Authorization' => "Bearer $plain", 'Accept' => 'application/json'])
-                ->$method(admin_urls('oauth', $path), $method === 'post' ? ['name' => 'x', 'scopes' => []] : []);
+                ->$method(exment_api_urls('oauth', $path), $method === 'post' ? ['name' => 'x', 'scopes' => []] : []);
             $this->assertContains($response->getStatusCode(), [401, 403], "$method oauth/$path");
             $this->assertNotSame(200, $response->getStatusCode());
         }
@@ -493,11 +493,11 @@ class UserApiKeyTest extends ApiTestBase
     {
         $token = $this->getUser1AccessToken([ApiScope::VALUE_READ]);
         $this->withHeaders(['Authorization' => "Bearer $token"])
-            ->get(admin_urls('api', 'data', 'custom_value_edit'))
+            ->get(exment_api_urls('api', 'data', 'custom_value_edit'))
             ->assertStatus(200);
         // and a token that only looks like a key is not one
         $this->withHeaders(['Authorization' => 'Bearer ' . UserApiKeys::PREFIX])
-            ->get(admin_urls('api', 'me'))
+            ->get(exment_api_urls('api', 'me'))
             ->assertStatus(401);
     }
 
@@ -511,12 +511,12 @@ class UserApiKeyTest extends ApiTestBase
         foreach (['children', 'parents'] as $param) {
             \Auth::forgetGuards();
             $response = $this->withHeaders(['Authorization' => "Bearer $plain"])
-                ->post(admin_urls('api', 'data', 'custom_value_edit', $id), [$param => '1']);
+                ->post(exment_api_urls('api', 'data', 'custom_value_edit', $id), [$param => '1']);
             $this->assertRefused($response, 'table');
         }
         // without it, the POST (read one record) passes
         \Auth::forgetGuards();
-        $this->withHeaders(['Authorization' => "Bearer $plain"])->post(admin_urls('api', 'data', 'custom_value_edit', $id))->assertStatus(200);
+        $this->withHeaders(['Authorization' => "Bearer $plain"])->post(exment_api_urls('api', 'data', 'custom_value_edit', $id))->assertStatus(200);
     }
 
     /**
@@ -531,7 +531,7 @@ class UserApiKeyTest extends ApiTestBase
         for ($i = 0; $i <= $rate; $i++) {
             \Auth::forgetGuards();
             $statuses[] = $this->withHeaders(['Authorization' => 'Bearer ' . UserApiKeys::PREFIX . bin2hex(random_bytes(24))])
-                ->get(admin_urls('api', 'me'))->getStatusCode();
+                ->get(exment_api_urls('api', 'me'))->getStatusCode();
         }
         $this->assertSame(401, $statuses[0]);
         $this->assertSame(429, end($statuses));

@@ -344,6 +344,38 @@ return [
             'admin_route_prefix' => 'Leer: „:url“ ist die URL von Exment. Mit „admin“ lautet sie „:url/admin“ (Standard älterer Versionen). Nur Buchstaben, Ziffern, „-“ und „_“. Sie können dies später mit ADMIN_ROUTE_PREFIX in .env ändern.',
             'install_success' => 'Installation abgeschlossen!',
         ],
+        // the prefixes of the three layers (ISS03105)
+        'route_prefix' => [
+            'label' => [
+                'public' => 'Präfix der öffentlichen Seiten (vor der Anmeldung)',
+                'app' => 'Präfix der Arbeitsseiten (nach der Anmeldung)',
+                'manage' => 'Präfix der Verwaltungsseiten',
+                'api' => 'Präfix der API',
+            ],
+            'help' => [
+                'public' => 'Leer: kein Präfix. Beispiel: p → :url/p/contact. Später mit EXMENT_PUBLIC_ROUTE_PREFIX in .env änderbar.',
+                'app' => 'Leer: kein Präfix. Beispiel: app → :url/app. Später mit ADMIN_ROUTE_PREFIX in .env änderbar.',
+                'manage' => 'Leer: „Präfix der Arbeitsseiten/manage“. Beispiel: manage → :url/manage/system. Bis zu zwei Teile, wie „admin/manage“. Später mit EXMENT_MANAGE_ROUTE_PREFIX in .env änderbar.',
+                'manage_later' => 'Die Verwaltungsseiten liegen vorerst bei den Arbeitsseiten. Sobald die Funktion „Verwaltungsbereich“ verfügbar ist, ziehen sie unter diese URL um.',
+                'rule' => 'Nur Kleinbuchstaben, Ziffern, „-“ und „_“.',
+            ],
+            'preview' => 'Die URLs',
+            'preview_items' => [
+                'public' => 'Öffentliche Seiten',
+                'app' => 'Arbeitsseiten',
+                'manage' => 'Verwaltungsseiten',
+            ],
+            'error' => [
+                'format' => 'Verwenden Sie für :label nur Kleinbuchstaben, Ziffern, „-“ und „_“ (Verwaltungsseiten: bis zu zwei Teile, wie „admin/manage“). In .env: :key.',
+                'reserved' => ':label darf kein Wort sein, das Exment verwendet (api, files, publicform, ...). In .env: :key.',
+                'same' => ':label ist gleich einem anderen Präfix. In .env: :key.',
+                'nested' => 'Bei zwei Teilen muss der erste Teil von :label das Präfix der Arbeitsseiten sein (z. B. admin/manage). In .env: :key.',
+                'used' => ':label kollidiert mit den URLs der Arbeitsseiten (data, table, ...). In .env: :key.',
+            ],
+            'notice_subject' => 'Präfixe der URLs',
+            'notice' => 'Die Präfixe der URLs in .env kollidieren. Die Seite läuft unverändert weiter; bitte korrigieren Sie .env.',
+        ],
+
         'error' => [
             'admin_route_prefix' => 'Verwenden Sie für das Präfix vor den URLs nur Buchstaben, Ziffern, „-“ und „_“ (leer lassen für kein Präfix).',
             'cannot_write_env' => 'Die Einstellungsdatei konnte nicht geschrieben werden. Bitte prüfen Sie, ob Schreibrechte bestehen und die Datei nicht geöffnet ist.',

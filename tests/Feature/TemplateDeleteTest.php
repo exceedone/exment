@@ -136,7 +136,7 @@ class TemplateDeleteTest extends FeatureTestBase
 
         $response = $this->withHeaders([
             'X-Requested-With' => 'XMLHttpRequest',
-        ])->post(admin_url("api/template/search"), [
+        ])->post(exment_api_url("api/template/search"), [
             '_token' => csrf_token(),
             'name'   => 'template',
             'column' => 'template',
@@ -184,7 +184,7 @@ class TemplateDeleteTest extends FeatureTestBase
 
         $response = $this->withHeaders([
             'X-Requested-With' => 'XMLHttpRequest',
-        ])->post(admin_url("api/template/search"), [
+        ])->post(exment_api_url("api/template/search"), [
             '_token' => csrf_token(),
             'name'   => 'template',
             'column' => 'template',

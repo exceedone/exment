@@ -263,10 +263,12 @@ class NameLocales
             return false;
         }
         $request = request();
-        $prefix = trim(strval(config('admin.route.prefix')), '/');
         foreach (static::OFF_PATHS as $path) {
-            if ($request->is(ltrim($prefix . '/' . $path, '/'))) {
-                return true;
+            // "api/*" also under the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105)
+            foreach (\Exceedone\Exment\Services\Site\RoutePrefixes::requestPatterns($path) as $pattern) {
+                if ($request->is($pattern)) {
+                    return true;
+                }
             }
         }
         // a grid exported as a file
