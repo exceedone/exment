@@ -48,7 +48,9 @@
             <li class="header">{{ exmtrans('menu_favorites.recent') }}</li>
         </ul>
         @endif
-        <ul class="sidebar-menu" id="exm-sidebar-menu">
+        {{-- the site design (ISS03011): the area of this menu, for pjax (vendor/exment/js/site-menu.js) --}}
+        @php($siteMenuArea = \Exceedone\Exment\Services\Site\SiteMenu::enabled() ? \Exceedone\Exment\Services\Site\SiteMenu::currentArea() : null)
+        <ul class="sidebar-menu" id="exm-sidebar-menu"@if($siteMenuArea) data-exm-area="{{ $siteMenuArea }}"@endif>
             <li class="header">{{ trans('admin.menu') }}</li>
 
             {!! Exment::sidebarMenuHtml() !!}
@@ -58,7 +60,8 @@
                 @php($siteMenuLink = \Exceedone\Exment\Services\Site\SiteMenu::switchLink())
                 @if($siteMenuLink)
                 <li class="exment-site-area-switch">
-                    <a href="{{ $siteMenuLink['url'] }}"><i class="fa {{ $siteMenuLink['icon'] }}"></i><span>{{ $siteMenuLink['title'] }}</span></a>
+                    {{-- the whole page: the menu of the other area is drawn (pjax swaps only the content) --}}
+                    <a href="{{ $siteMenuLink['url'] }}" data-nopjax><i class="fa {{ $siteMenuLink['icon'] }}"></i><span>{{ $siteMenuLink['title'] }}</span></a>
                 </li>
                 @endif
             @endif

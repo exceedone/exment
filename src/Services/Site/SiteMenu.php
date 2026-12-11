@@ -35,6 +35,23 @@ class SiteMenu
         return AreaMap::current() === AreaMap::ADMIN ? AreaMap::ADMIN : AreaMap::SITE;
     }
 
+    /** The response header pjax compares with the page it is on (jquery.pjax "X-PJAX-Version"). */
+    public const PJAX_VERSION_HEADER = 'X-PJAX-Version';
+
+    /**
+     * The "version" of the page for pjax: the area of its menu, while the menu is split (null:
+     * not split). pjax swaps only the content, not the left menu: when a link goes to a page of
+     * the other area (e.g. "Back to the site" on the settings), the versions differ and pjax loads
+     * the whole page, so the menu of that area is drawn (vendor/exment/js/site-menu.js).
+     */
+    public static function pjaxVersion(): ?string
+    {
+        if (!static::enabled()) {
+            return null;
+        }
+        return 'exment-' . static::currentArea();
+    }
+
     /**
      * The items of the tree in the area.
      *
