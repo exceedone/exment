@@ -3,6 +3,8 @@
 namespace Exceedone\Exment\Enums;
 
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Encryption\EncryptedColumns;
+use Exceedone\Exment\Services\Features;
 
 /**
  * Role Group Type Difinition.
@@ -48,7 +50,7 @@ class RoleGroupType extends EnumBase
                 if (System::filter_multi_user() != JoinedMultiUserFilterType::NOT_FILTER) {
                     $permissions[] = Permission::FILTER_MULTIUSER_ALL;
                 }
-                return $permissions;
+                return static::withoutFeaturesOff($permissions);
             case self::TABLE()->lowerKey():
                 $permissions = Permission::TABLE_ROLE_PERMISSION;
                 if (!boolval(System::publicform_available())) {
@@ -56,9 +58,9 @@ class RoleGroupType extends EnumBase
                         return !in_array($permission, [Permission::CUSTOM_FORM_PUBLIC]);
                     })->toArray();
                 }
-                return static::withoutReveal($permissions);
+                return static::withoutFeaturesOff($permissions);
             case self::MASTER()->lowerKey():
-                return static::withoutReveal(Permission::MASTER_ROLE_PERMISSION);
+                return static::withoutFeaturesOff(Permission::MASTER_ROLE_PERMISSION);
             case self::ROLE_GROUP()->lowerKey():
                 return Permission::ROLE_GROUP_ROLE_PERMISSION;
             case self::PLUGIN()->lowerKey():
@@ -67,18 +69,77 @@ class RoleGroupType extends EnumBase
     }
 
     /**
-     * "Show the encrypted values" is offered while the encrypted columns are (ISS00148).
+     * The permissions of a feature (Feature management): offered on the role group screen only while
+     * the feature is used. The values already saved are kept while it is off (RoleGroupController).
+     * (A method, not a constant: the constants of an enum are its values.)
+     *
+     * @return array<string, string> the permission => the feature
+     */
+    public static function featurePermissions(): array
+    {
+        return [
+            // BYO AI: manage the AI workers
+            Permission::AI_AGENT_MANAGE => Features::AI_AGENT,
+            // show the encrypted values (ISS00148)
+            Permission::CUSTOM_VALUE_REVEAL => EncryptedColumns::FEATURE,
+        ];
+    }
+
+    /**
+     * Whether a permission is offered: a permission of a feature only while the feature is used.
+     */
+    public static function permissionShown(string $permission): bool
+    {
+        $feature = static::featurePermissions()[$permission] ?? null;
+        return $feature === null || Features::enabled($feature);
+    }
+
+    /**
+     * The permissions not offered now, as their features are off.
+     *
+     * @return string[]
+     */
+    public static function hiddenPermissions(): array
+    {
+        return array_values(array_filter(array_keys(static::featurePermissions()), function ($permission) {
+            return !static::permissionShown($permission);
+        }));
+    }
+
+    /**
+     * The permissions to save from a screen (or a file) that does not offer the ones of the features
+     * that are off: those are as saved before, the others as given. Nothing saved is deleted while
+     * its feature is off.
+     *
+     * @param array<mixed> $given the permissions given
+     * @param mixed $saved the permissions saved before (null: none)
+     * @return array<mixed>
+     */
+    public static function keepHiddenPermissions(array $given, $saved): array
+    {
+        $hidden = static::hiddenPermissions();
+        if (count($hidden) === 0) {
+            return $given;
+        }
+        $kept = array_intersect(is_array($saved) ? $saved : [], $hidden);
+        return array_values(array_unique(array_merge(array_diff($given, $hidden), $kept)));
+    }
+
+    /**
+     * The permissions without the ones of the features that are off ("Show the encrypted values"
+     * while the encrypted columns are off, ISS00148; "Manage the AI workers" while they are off).
      *
      * @param array<mixed> $permissions
      * @return array<mixed>
      */
-    protected static function withoutReveal(array $permissions): array
+    protected static function withoutFeaturesOff(array $permissions): array
     {
-        if (\Exceedone\Exment\Services\Encryption\EncryptedColumns::featureOn()) {
+        $hidden = static::hiddenPermissions();
+        if (count($hidden) === 0) {
             return $permissions;
         }
-        return collect($permissions)->filter(function ($permission) {
-            return $permission !== Permission::CUSTOM_VALUE_REVEAL;
+        return collect($permissions)->filter(function ($permission) use ($hidden) {
+            return !in_array($permission, $hidden, true);
         })->values()->toArray();
     }
 }
