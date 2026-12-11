@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\Schema;
  * - the menu: fa-sitemap, as the table "organization"
  * - the issuer of the documents: fa-building, as the table "base_info"
  *
+ * And two tables of the sales pack (templates/sales_pack), the table and its menu:
+ *
+ * - the activities (sales_activity): fa-comments, as the group "Groupware" -> fa-history
+ * - the invoices (sales_invoice): fa-file-text, as the contracts (sales_contract) -> fa-money
+ *
  * Only an icon that is still the one Exment gave changes; an icon an administrator chose stays.
  * Running it again changes nothing.
  */
@@ -24,6 +29,12 @@ return new class extends Migration
             'menu' => ['fa-sitemap', 'fa-bars'],
             'document_issuer' => ['fa-building', 'fa-address-card'],
         ],
+    ];
+
+    /** The tables of the packs: table_name => [the icon Exment gave, the new one] (the table and its menu) */
+    public const TABLE_ICONS = [
+        'sales_activity' => ['fa-comments', 'fa-history'],
+        'sales_invoice' => ['fa-file-text', 'fa-money'],
     ];
 
     /**
@@ -40,6 +51,28 @@ return new class extends Migration
                 DB::table($table)->where('menu_type', $type)->where('menu_name', $name)->where('icon', $from)
                     ->update(['icon' => $to, 'updated_at' => now()]);
             }
+        }
+        $this->tableIcons($table);
+    }
+
+    protected function tableIcons(string $menuTable): void
+    {
+        foreach (static::TABLE_ICONS as $name => [$from, $to]) {
+            DB::table($menuTable)->where('menu_type', 'table')->where('menu_name', $name)->where('icon', $from)
+                ->update(['icon' => $to, 'updated_at' => now()]);
+        }
+        if (!Schema::hasTable('custom_tables')) {
+            return;
+        }
+        $rows = DB::table('custom_tables')->whereIn('table_name', array_keys(static::TABLE_ICONS))->get(['id', 'table_name', 'options']);
+        foreach ($rows as $row) {
+            $options = json_decode(strval($row->options ?? ''), true);
+            [$from, $to] = static::TABLE_ICONS[$row->table_name];
+            if (!is_array($options) || ($options['icon'] ?? null) !== $from) {
+                continue;
+            }
+            $options['icon'] = $to;
+            DB::table('custom_tables')->where('id', $row->id)->update(['options' => json_encode($options, JSON_UNESCAPED_UNICODE)]);
         }
     }
 

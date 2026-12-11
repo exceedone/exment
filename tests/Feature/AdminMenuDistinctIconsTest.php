@@ -114,6 +114,128 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
         $this->assertEquals($after, $this->snapshot());
     }
 
+    /** table_name => [the icon before, the new one] (templates/sales_pack) */
+    protected const TABLE_ICONS = [
+        'sales_activity' => ['fa-comments', 'fa-history'],
+        'sales_invoice' => ['fa-file-text', 'fa-money'],
+    ];
+
+    /**
+     * The Lucide image of each Font Awesome name icons-lucide.css knows (two names may share one).
+     *
+     * @return array<string, string> icon => image
+     */
+    protected function lucideImages(): array
+    {
+        $css = strval(file_get_contents(exment_package_path('public/vendor/exment/css/icons-lucide.css')));
+        preg_match_all('/((?:\.exm-icons-lucide \.fa-[a-z0-9-]+::before[,\s]*)+)\{ --exm-lu: url\("([^"]+)"/', $css, $matches, PREG_SET_ORDER);
+        $images = [];
+        foreach ($matches as $match) {
+            preg_match_all('/\.fa-([a-z0-9-]+)::before/', $match[1], $names);
+            foreach ($names[1] as $name) {
+                $images['fa-' . $name] = $match[2];
+            }
+        }
+        return $images;
+    }
+
+    public function testTheSalesPackHasTheIcons(): void
+    {
+        $json = json_decode(strval(file_get_contents(exment_package_path('templates/sales_pack/config.json'))), true);
+        $tables = [];
+        foreach ($json['custom_tables'] as $table) {
+            $tables[$table['table_name']] = $table['options']['icon'] ?? null;
+        }
+        $menus = [];
+        foreach ($json['admin_menu'] as $menu) {
+            $menus[$menu['menu_name']] = $menu['icon'] ?? null;
+        }
+        foreach (static::TABLE_ICONS as $name => [, $icon]) {
+            $this->assertSame($icon, $tables[$name] ?? null, $name);
+            $this->assertSame($icon, $menus[$name] ?? null, $name);
+        }
+
+        // no two menus of the pack with the same icon
+        $icons = array_filter($menus);
+        $this->assertSame(count($icons), count(array_unique($icons)), implode(', ', array_keys(array_diff_key($icons, array_unique($icons)))));
+        // the activities not with the icon of the group "Groupware" (the chat)
+        $this->assertNotSame(Define::MENU_GROUP_DEFINITION['groupware']['icon'], $menus['sales_activity']);
+
+        // the invoices with a Lucide image no other menu of the pack, of Exment or of its tables has
+        $images = $this->lucideImages();
+        $invoice = $menus['sales_invoice'];
+        $this->assertArrayHasKey($invoice, $images);
+        $others = array_values(array_diff_key($menus, ['sales_invoice' => true]));
+        foreach (Define::MENU_SYSTEM_DEFINITION as $define) {
+            $others[] = $define['icon'];
+        }
+        foreach (Define::MENU_GROUP_DEFINITION as $define) {
+            $others[] = $define['icon'];
+        }
+        $others = array_merge($others, array_values(AdminMenuOrderAndNamesTest::templateTableIcons()));
+        foreach ($others as $other) {
+            $this->assertNotSame($invoice, $other);
+            if (isset($other, $images[$other])) {
+                $this->assertNotSame($images[$invoice], $images[$other], $other);
+            }
+        }
+    }
+
+    public function testTheMigrationChangesOnlyTheTableIconsExmentGave(): void
+    {
+        foreach (static::TABLE_ICONS as $name => [$old]) {
+            // the table and its menu as the sales pack made them before
+            $row = DB::table('custom_tables')->where('table_name', $name)->first();
+            if (isset($row)) {
+                $options = json_decode(strval($row->options ?? ''), true);
+                $options = is_array($options) ? $options : [];
+                $options['icon'] = $old;
+                DB::table('custom_tables')->where('id', $row->id)->update(['options' => json_encode($options)]);
+            } else {
+                DB::table('custom_tables')->insert([
+                    'suuid' => substr(md5($name . uniqid()), 0, 20), 'table_name' => $name, 'table_view_name' => $name,
+                    'options' => json_encode(['icon' => $old, 'search_enabled' => '1']), 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+            DB::table('admin_menu')->where('menu_type', 'table')->where('menu_name', $name)->delete();
+            DB::table('admin_menu')->insert([
+                'parent_id' => 0, 'order' => 99, 'title' => $name, 'icon' => $old, 'uri' => $name,
+                'menu_type' => 'table', 'menu_name' => $name, 'menu_target' => null, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        // an icon the administrator chose for the invoices (the table and the menu)
+        $invoice = DB::table('custom_tables')->where('table_name', 'sales_invoice')->first();
+        $this->assertNotNull($invoice);
+        $options = json_decode(strval($invoice->options), true);
+        $options['icon'] = 'fa-jpy';
+        DB::table('custom_tables')->where('id', $invoice->id)->update(['options' => json_encode($options)]);
+        DB::table('admin_menu')->where('menu_type', 'table')->where('menu_name', 'sales_invoice')->update(['icon' => 'fa-jpy']);
+
+        $options = function (string $name): array {
+            $options = json_decode(strval(DB::table('custom_tables')->where('table_name', $name)->value('options')), true);
+            return is_array($options) ? $options : [];
+        };
+        $icon = function (string $name) use ($options): ?string {
+            return $options($name)['icon'] ?? null;
+        };
+        $activityOptions = array_merge($options('sales_activity'), ['icon' => 'fa-history']);
+
+        $this->migrate();
+
+        $this->assertSame('fa-history', $icon('sales_activity'));
+        $this->assertSame('fa-history', $this->row('table', 'sales_activity')->icon ?? null);
+        $this->assertEquals($activityOptions, $options('sales_activity'), 'the other options stay');
+        $this->assertSame('fa-jpy', $icon('sales_invoice'));
+        $this->assertSame('fa-jpy', $this->row('table', 'sales_invoice')->icon ?? null);
+
+        // again: nothing more
+        $after = $this->snapshot();
+        $tables = DB::table('custom_tables')->orderBy('id')->pluck('options', 'id')->all();
+        $this->migrate();
+        $this->assertEquals($after, $this->snapshot());
+        $this->assertEquals($tables, DB::table('custom_tables')->orderBy('id')->pluck('options', 'id')->all());
+    }
+
     /**
      * The safety check at the top, as Exment puts it on a site without the group "hr" (a new site
      * before the HR pack).
