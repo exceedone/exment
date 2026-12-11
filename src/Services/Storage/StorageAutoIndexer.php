@@ -56,14 +56,25 @@ use Illuminate\Support\Facades\Log;
  *
  * The generated index columns (column_<suuid>, the index setting; filters of string columns such as select keep
  * reading them, PhysicalQueryRouting, D-6): at the end of the chain (nothing left to create, or the budget used
- * up) their index `index_column_<suuid>` is rebuilt as (column_<suuid>, id) under the same name, in one ALTER
- * (DROP INDEX + ADD INDEX: the old index stays when the statement fails) - see upgradeGeneratedIndexes(). Only on
- * a table reading physical, on MySQL 8+ and MariaDB 10.5+, not with exment.storage_auto_index_low_cardinality=off.
+ * up) their index `index_column_<suuid>` is rebuilt as (column_<suuid>, deleted_at, id) under the same name, in one
+ * ALTER (DROP INDEX + ADD INDEX: the old index stays when the statement fails) - see upgradeGeneratedIndexes(). Only
+ * on a table reading physical, on MySQL 8+ and MariaDB 10.5+, not with exment.storage_auto_index_low_cardinality=off.
  * The number of indexes does not change (no budget). A table in JSON keeps the index on the column alone.
+ *
+ * Why deleted_at is in every index of a converted table (ISS00064, 1,000,000 rows, MariaDB 10.11, 2026-12-11): every
+ * query of Exment has `deleted_at IS NULL`. With an index (column, id) MariaDB intersected it with the index of
+ * deleted_at (index_merge, 2 distinct values, so it thought the condition halves the rows) and read 125,000 rows of
+ * each: `status = x ... ORDER BY id DESC LIMIT 20` 0.8 s, COUNT(*) 0.83 s. With (column, deleted_at, id) both
+ * conditions are one ref of that index, the rows come in the order of id (the page stops after 20 rows: 0.001 s)
+ * and the count reads the index only (0.03 s); the deleted_at index adds nothing to it, so no index_merge. The id
+ * after deleted_at keeps `ORDER BY column, id` in the order of the index (deleted_at is a constant there). MySQL
+ * plans the same queries as a ref of that index too. See indexColumns().
  */
 class StorageAutoIndexer
 {
     public const KIND = 'index';
+    /** The soft-delete column every query of a value table filters by (`deleted_at IS NULL`); part of each index. */
+    public const SOFT_DELETE_COLUMN = 'deleted_at';
     public const CLAIM_TIMEOUT_SECONDS = 3600;
 
     /** @var ConversionAvailability */
@@ -177,7 +188,8 @@ class StorageAutoIndexer
             $source = $column->index_enabled ? 'setting' : 'view';
             $entry = ['column' => (string)$column->column_name, 'staging_column' => null, 'index_name' => null, 'status' => null,
                 'source' => $source, 'used_by' => $usedBy,
-                'shape' => 'single', 'cardinality' => null];
+                'shape' => 'single', 'cardinality' => null,
+                'soft_delete' => isset($columnsPresent[self::SOFT_DELETE_COLUMN])];
             if (!$column->index_enabled && empty($usedBy)) {
                 continue; // the index setting is on, or a view of the table uses the column (a sort only if sortable)
             }
@@ -377,8 +389,13 @@ class StorageAutoIndexer
     }
 
     /**
-     * The columns of the index of a candidate: the typed column, and the id after it for a column with few values
-     * (shape 'composite', see applyCardinality()).
+     * The columns of the index of a candidate:
+     *  - the table has deleted_at (every value table): (typed column, deleted_at, id), whatever the shape - see the
+     *    class comment (MariaDB intersected (column, id) with the deleted_at index; this one serves the filter, the
+     *    page in the order of id and the count from the index alone);
+     *  - otherwise the typed column, and the id after it for a column with few values (shape 'composite', see
+     *    applyCardinality()).
+     * With exment.storage_auto_index_low_cardinality=off: the typed column alone, as before.
      *
      * @param array<string, mixed> $entry
      * @return array<int, string>
@@ -386,6 +403,12 @@ class StorageAutoIndexer
     public static function indexColumns(array $entry): array
     {
         $columns = [(string)$entry['staging_column']];
+        if (static::lowCardinalityMode() === 'off') {
+            return $columns;
+        }
+        if (!empty($entry['soft_delete'])) {
+            return array_merge($columns, [self::SOFT_DELETE_COLUMN, 'id']);
+        }
         if (($entry['shape'] ?? 'single') === 'composite') {
             $columns[] = 'id';
         }
@@ -393,12 +416,24 @@ class StorageAutoIndexer
     }
 
     /**
-     * The automatic indexes already made (named PhysicalNaming::stagingIndex) whose shape is not what the mode of a
-     * column with few values asks for now (lowCardinalityMode(): changed, or a table converted before the estimate
-     * or with another default): an index the mode does not want, or a plain index where it wants (column, id).
-     * Estimated as plan() does for a new index. A column that does not have few values is never listed.
+     * The columns of the index of a generated index column on a converted table: (column_<suuid>, deleted_at, id),
+     * or (column_<suuid>, id) on a table without deleted_at.
      *
-     * @return array<int, array{index_name: string, column: string, has: array<int, string>, wants: string}> wants: 'none' | 'composite'
+     * @return array<int, string>
+     */
+    public static function generatedIndexColumns(string $generatedColumn, bool $softDelete): array
+    {
+        return $softDelete ? [$generatedColumn, self::SOFT_DELETE_COLUMN, 'id'] : [$generatedColumn, 'id'];
+    }
+
+    /**
+     * The automatic indexes already made (named PhysicalNaming::stagingIndex) whose shape is not what the code and
+     * the mode of a column with few values ask for now (lowCardinalityMode(): changed, or a table converted before
+     * the estimate, with another default or by an older version): an index the mode does not want ('none'), or an
+     * index on other columns than indexColumns() ('rebuild', e.g. (column) or (column, id) made before deleted_at was
+     * part of it). Estimated as plan() does for a new index. Nothing with exment.storage_auto_index_low_cardinality=off.
+     *
+     * @return array<int, array{index_name: string, column: string, has: array<int, string>, wants: string, columns: array<int, string>}> wants: 'none' | 'rebuild'
      */
     public function lowCardinalityMismatches(CustomTable $table): array
     {
@@ -421,20 +456,22 @@ class StorageAutoIndexer
         foreach ($this->applyCardinality($db_table_name, $present) as $c) {
             $columns = $has[(string)$c['index_name']];
             if ($c['status'] === 'excluded_low_cardinality') {
-                $out[] = ['index_name' => (string)$c['index_name'], 'column' => (string)$c['column'], 'has' => $columns, 'wants' => 'none'];
-            } elseif ($c['shape'] === 'composite' && $columns !== static::indexColumns($c)) {
-                $out[] = ['index_name' => (string)$c['index_name'], 'column' => (string)$c['column'], 'has' => $columns, 'wants' => 'composite'];
+                $out[] = ['index_name' => (string)$c['index_name'], 'column' => (string)$c['column'], 'has' => $columns, 'wants' => 'none', 'columns' => []];
+            } elseif ($columns !== static::indexColumns($c)) {
+                $out[] = ['index_name' => (string)$c['index_name'], 'column' => (string)$c['column'], 'has' => $columns, 'wants' => 'rebuild', 'columns' => static::indexColumns($c)];
             }
         }
         return $out;
     }
 
     /**
-     * Drop the automatic indexes of lowCardinalityMismatches() (a table reading physical; outside any transaction,
-     * with the short lock wait). The index chain (runOnce) then makes (column, id) where the mode wants it. Each
-     * drop is kept in the history of the indexes of the table and logged.
+     * Bring the automatic indexes of lowCardinalityMismatches() to their shape (a table reading physical; outside any
+     * transaction, with the short lock wait): 'none' is dropped; 'rebuild' is rebuilt under the same name in one ALTER
+     * on MySQL / MariaDB (rebuildIndexSql(): the old index stays when it fails) and dropped on SQL Server, where the
+     * index chain (runOnce) then makes it again. Each change is kept in the history of the indexes of the table and
+     * logged.
      *
-     * @return array<string, string> index name => 'dropped' | 'failed'
+     * @return array<string, string> index name => 'dropped' | 'rebuilt' | 'failed'
      */
     public function dropLowCardinalityMismatches(CustomTable $table): array
     {
@@ -446,11 +483,18 @@ class StorageAutoIndexer
             return [];
         }
         $db_table_name = getDBTableName($table);
+        $grammar = DB::connection()->getQueryGrammar();
+        $family = PhysicalSchemaManager::driverFamily();
         $out = [];
         foreach ($this->lowCardinalityMismatches($table) as $m) {
             $code = null;
+            $sql = $m['wants'] === 'rebuild' ? static::rebuildIndexSql($family, $grammar->wrapTable($db_table_name), $m['index_name'], $m['columns'], [$grammar, 'wrap']) : null;
             try {
-                DdlLockTimeout::run(function () use ($db_table_name, $m) {
+                DdlLockTimeout::run(function () use ($db_table_name, $m, $sql) {
+                    if ($sql !== null) {
+                        DB::statement($sql);
+                        return;
+                    }
                     DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($m) {
                         $blueprint->dropIndex($m['index_name']);
                     });
@@ -458,12 +502,17 @@ class StorageAutoIndexer
             } catch (\Illuminate\Database\QueryException $ex) {
                 $code = PhysicalSchemaManager::dbErrorCode($ex);
             }
-            $dropped = !$this->indexExists($db_table_name, $m['index_name']);
-            $out[$m['index_name']] = $dropped ? 'dropped' : 'failed';
+            $now = $this->indexColumnsOf($db_table_name, $m['index_name']);
+            if ($sql !== null) {
+                $outcome = $now === $m['columns'] ? 'rebuilt' : 'failed';
+            } else {
+                $outcome = $now === null ? 'dropped' : 'failed';
+            }
+            $out[$m['index_name']] = $outcome;
             $this->record($table, $storage->generation(), ['index_name' => $m['index_name'], 'column' => $m['column'], 'shape' => $m['wants']],
-                $dropped ? 'dropped' : 'failed', $dropped ? 'low_cardinality_' . $m['wants'] : ($code ?? 'not_dropped'));
-            Log::info('storage: an automatic index of a column with few values was dropped (' . static::lowCardinalityMode() . ')',
-                ['table_id' => $table->id, 'index' => $m['index_name'], 'wants' => $m['wants'], 'dropped' => $dropped, 'code' => $code]);
+                $outcome, $outcome !== 'failed' ? ($m['wants'] === 'none' ? 'low_cardinality_none' : 'shape_' . implode('_', $m['columns'])) : ($code ?? 'not_changed'));
+            Log::info('storage: an automatic index was brought to its shape (' . static::lowCardinalityMode() . ')',
+                ['table_id' => $table->id, 'index' => $m['index_name'], 'wants' => $m['wants'], 'columns' => $m['columns'], 'outcome' => $outcome, 'code' => $code]);
         }
         return $out;
     }
@@ -627,20 +676,22 @@ class StorageAutoIndexer
     }
 
     /**
-     * The statement that rebuilds the index of a generated index column as (column, id) under the same name, or
-     * null where it is not made. One ALTER: the old index is dropped only together with the new one being added
-     * (a failure leaves the table as it was). The same statement on MySQL and MariaDB; the engine picks the online
-     * way (both build a secondary index of a virtual column in place, with writes allowed).
+     * The statement that rebuilds an index on $columns under the same name (a generated index column as
+     * (column_<suuid>, deleted_at, id), an automatic index of a typed column as indexColumns()), or null where it is
+     * not made (SQL Server). One ALTER: the old index is dropped only together with the new one being added (a
+     * failure leaves the table as it was). The same statement on MySQL and MariaDB; the engine picks the online way
+     * (both build a secondary index, also of a virtual column, in place, with writes allowed).
      *
+     * @param array<int, string> $columns
      * @param callable(string): string $wrap the grammar's wrap of a column / index name
      */
-    public static function compositeGeneratedIndexSql(string $family, string $wrappedTable, string $index, string $column, callable $wrap): ?string
+    public static function rebuildIndexSql(string $family, string $wrappedTable, string $index, array $columns, callable $wrap): ?string
     {
-        if (!in_array($family, ['mysql', 'mariadb'], true)) {
+        if (!in_array($family, ['mysql', 'mariadb'], true) || empty($columns)) {
             return null;
         }
         return 'ALTER TABLE ' . $wrappedTable . ' DROP INDEX ' . $wrap($index) . ', ADD INDEX ' . $wrap($index)
-            . ' (' . $wrap($column) . ', ' . $wrap('id') . ')';
+            . ' (' . implode(', ', array_map($wrap, array_values($columns))) . ')';
     }
 
     /** The version string of the connected server, or null. */
@@ -654,9 +705,11 @@ class StorageAutoIndexer
     }
 
     /**
-     * The generated index columns of the columns whose index setting is on, and the shape of their index:
-     *  'composite'          - (column_<suuid>, id) already
-     *  'upgrade'            - (column_<suuid>) alone: rebuilt as (column_<suuid>, id) at the end of the chain
+     * The generated index columns of the columns whose index setting is on, and the shape of their index (the shape
+     * wanted: generatedIndexColumns(), (column_<suuid>, deleted_at, id) on a value table):
+     *  'composite'          - the shape wanted already
+     *  'upgrade'            - (column_<suuid>) alone, or (column_<suuid>, id) made by an earlier version: rebuilt to
+     *                         the shape wanted at the end of the chain (and by exment:storage-reindex)
      *  'missing'            - no generated column or no index of that name (nothing is made here)
      *  'other_shape'        - an index of that name on other columns (left alone)
      *  'unsupported_engine' - SQL Server, MySQL before 8.0, MariaDB before 10.5
@@ -664,7 +717,7 @@ class StorageAutoIndexer
      *
      * @param array<int, array<string, mixed>> $indexes Schema::getIndexes of the table
      * @param array<string, bool> $columnsPresent
-     * @return array<int, array{column: string, generated_column: string, index_name: string, status: string}>
+     * @return array<int, array{column: string, generated_column: string, index_name: string, status: string, columns: array<int, string>}>
      */
     private function generatedIndexes(CustomTable $table, array $indexes, array $columnsPresent): array
     {
@@ -681,15 +734,16 @@ class StorageAutoIndexer
             }
             $name = PhysicalNaming::virtualColumn($column);
             $index = "index_$name";
-            $entry = ['column' => (string)$column->column_name, 'generated_column' => $name, 'index_name' => $index, 'status' => 'missing'];
+            $wanted = static::generatedIndexColumns($name, isset($columnsPresent[self::SOFT_DELETE_COLUMN]));
+            $entry = ['column' => (string)$column->column_name, 'generated_column' => $name, 'index_name' => $index, 'status' => 'missing', 'columns' => $wanted];
             if (!isset($columnsPresent[$name]) || !isset($byName[$index])) {
                 $out[] = $entry;
                 continue;
             }
             $columns = $byName[$index];
-            if ($columns === [$name, 'id']) {
+            if ($columns === $wanted) {
                 $entry['status'] = 'composite';
-            } elseif ($columns !== [$name]) {
+            } elseif (!in_array($columns, [[$name], [$name, 'id']], true)) {
                 $entry['status'] = 'other_shape';
             } elseif (static::lowCardinalityMode() === 'off') {
                 $entry['status'] = 'off';
@@ -705,9 +759,9 @@ class StorageAutoIndexer
     }
 
     /**
-     * Rebuild the index of each generated index column of a table reading physical as (column, id) - see
-     * generatedIndexes(). Outside any transaction, with the short lock wait. A failure keeps the index on the
-     * column alone (one statement) and is logged (error code only); the next end of the chain tries again.
+     * Rebuild the index of each generated index column of a table reading physical as (column, deleted_at, id) - see
+     * generatedIndexes(). Outside any transaction, with the short lock wait. A failure keeps the index as it was
+     * (one statement) and is logged (error code only); the next end of the chain tries again.
      *
      * @return array<string, string> index name => 'upgraded' | 'failed'
      */
@@ -732,7 +786,7 @@ class StorageAutoIndexer
             if ($g['status'] !== 'upgrade') {
                 continue;
             }
-            $sql = static::compositeGeneratedIndexSql($family, $grammar->wrapTable($db_table_name), $g['index_name'], $g['generated_column'], [$grammar, 'wrap']);
+            $sql = static::rebuildIndexSql($family, $grammar->wrapTable($db_table_name), $g['index_name'], $g['columns'], [$grammar, 'wrap']);
             if ($sql === null) {
                 continue;
             }
@@ -744,18 +798,13 @@ class StorageAutoIndexer
             } catch (\Illuminate\Database\QueryException $ex) {
                 $code = PhysicalSchemaManager::dbErrorCode($ex);
             }
-            $columns = null;
-            foreach (DB::connection()->getSchemaBuilder()->getIndexes($db_table_name) as $i) {
-                if ((string)$i['name'] === $g['index_name']) {
-                    $columns = array_map('strval', (array)$i['columns']);
-                }
-            }
-            if ($columns === [$g['generated_column'], 'id']) {
+            $columns = $this->indexColumnsOf($db_table_name, $g['index_name']);
+            if ($columns === $g['columns']) {
                 $out[$g['index_name']] = 'upgraded';
-                Log::info('storage: the index of a generated index column is now (column, id)', ['table_id' => $table->id, 'index' => $g['index_name']]);
+                Log::info('storage: the index of a generated index column is now (' . implode(', ', $g['columns']) . ')', ['table_id' => $table->id, 'index' => $g['index_name']]);
             } else {
                 $out[$g['index_name']] = 'failed';
-                Log::warning('storage: the index of a generated index column was kept on the column alone', ['table_id' => $table->id, 'index' => $g['index_name'], 'code' => $code, 'present' => $columns !== null]);
+                Log::warning('storage: the index of a generated index column was kept as it was', ['table_id' => $table->id, 'index' => $g['index_name'], 'code' => $code, 'present' => $columns !== null]);
             }
         }
         return $out;
@@ -803,6 +852,21 @@ class StorageAutoIndexer
         if ($age > (int)config('exment.storage_auto_index_claim_timeout', self::CLAIM_TIMEOUT_SECONDS)) {
             $this->finish((int)$run->id, $counts, 'failed', 'abandoned');
             return 'abandoned';
+        }
+        return null;
+    }
+
+    /**
+     * The columns of the index $name of the table, or null when there is none.
+     *
+     * @return array<int, string>|null
+     */
+    private function indexColumnsOf(string $db_table_name, string $name): ?array
+    {
+        foreach (DB::connection()->getSchemaBuilder()->getIndexes($db_table_name) as $i) {
+            if ((string)$i['name'] === $name) {
+                return array_map('strval', (array)$i['columns']);
+            }
         }
         return null;
     }
