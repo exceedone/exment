@@ -1462,6 +1462,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The three layers of the screens: the prefixes of their URLs (ISS03105)
+    |--------------------------------------------------------------------------
+    |
+    | public: the pages before the login. Empty: none.
+    | app: the screens after the login, ADMIN_ROUTE_PREFIX (config/admin.php) as before.
+    | manage: the settings. Not set (or empty): computed from the app prefix, so that a
+    | site keeps its rule without writing .env: "admin" -> "admin/manage", none -> "manage".
+    | Up to two segments ("admin/manage").
+    |
+    | Only the values are decided for now (Services\Site\RoutePrefixes): no URL of a site
+    | changes. The lines of .env.example:
+    |
+    | # 公開サイト（ログインの前）の URL の頭。空なら付けない（例：p → https://example.com/p/contact）
+    | EXMENT_PUBLIC_ROUTE_PREFIX=
+    | # 業務の画面（ログインのあと）の URL の頭。新しいサイトの既定は app（空なら付けない）
+    | ADMIN_ROUTE_PREFIX=app
+    | # 管理の画面の URL の頭。新しいサイトの既定は admin（例：manage → https://example.com/manage/system）
+    | # 書かないときは、業務の画面の頭が admin なら admin/manage、空なら manage
+    | EXMENT_MANAGE_ROUTE_PREFIX=admin
+    |
+    */
+    'public_route_prefix' => env('EXMENT_PUBLIC_ROUTE_PREFIX', ''),
+    'manage_route_prefix' => env('EXMENT_MANAGE_ROUTE_PREFIX'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Public form route prefix
     |--------------------------------------------------------------------------
     |

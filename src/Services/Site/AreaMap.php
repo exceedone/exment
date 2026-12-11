@@ -9,19 +9,23 @@ namespace Exceedone\Exment\Services\Site;
  *   permission of each setting (tables, columns, forms, plugins, backup, logs, features, ...)
  * - site: the screens used every day (dashboard, data, search, notifications, the pages of
  *   plugins, the file server, the own settings of a user, ...)
- * - none: not a screen of either (the API, public forms and links, files, the login and the
- *   installer, the handlers of the admin base)
+ * - public: the pages before the login (public forms, shared files, received documents),
+ *   which become the public layer of ISS03105
+ * - none: not a screen of either (the API, files, the login and the installer, the handlers
+ *   of the admin base)
  *
  * The area is told by the first part of the path after the admin prefix. Nothing changes on
  * the screens yet: later stages give the two areas their own menus and themes. Every route has
  * to be in one of the lists; a test fails for a route that is in none (a new screen must be
- * put in its area).
+ * put in its area). Where the routes of the public pages are now (outside the admin prefix,
+ * or under it) does not change their area.
  */
 class AreaMap
 {
     public const ADMIN = 'admin';
     public const SITE = 'site';
     public const NONE = 'none';
+    public const PUBLIC = 'public';
 
     /** The first parts of the path of the settings (admin). */
     public const ADMIN_PATHS = [
@@ -60,12 +64,17 @@ class AreaMap
         'safety', 'safety_check', 'search', 'trash', 'view', 'workflow_task',
     ];
 
+    /** The first parts of the path of the pages before the login (public, ISS03105). */
+    public const PUBLIC_PATHS = [
+        'publicform', 'receive', 'share',
+    ];
+
     /** The first parts of the path that are not a screen of either (none). */
     public const NONE_PATHS = [
         '_handle_action_', '_handle_form_', '_handle_renderable_', '_handle_selectable_', '_ignition',
         'api', 'app', 'assign-jan-code', 'auth', 'auth-2factor', 'dav', 'favicon', 'files',
-        'initialize', 'install', 'jan-code', 'line', 'oauth', 'publicform', 'publicformapi',
-        'qr-code', 'receive', 'sanctum', 'share', 'theme-assets', 'tmpfiles', 'tmpimages', 'webapi',
+        'initialize', 'install', 'jan-code', 'line', 'oauth', 'publicformapi',
+        'qr-code', 'sanctum', 'theme-assets', 'tmpfiles', 'tmpimages', 'webapi',
         '{legacy_admin_path?}',
     ];
 
@@ -86,6 +95,9 @@ class AreaMap
         }
         if (in_array($first, static::SITE_PATHS, true)) {
             return static::SITE;
+        }
+        if (in_array($first, static::PUBLIC_PATHS, true)) {
+            return static::PUBLIC;
         }
         if (in_array($first, static::NONE_PATHS, true)) {
             return static::NONE;
