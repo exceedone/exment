@@ -243,11 +243,15 @@ class Editor extends CustomItem
             // consider public form
             if ($tmpUrl === false) {
                 $patturn_uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-                $patturn = public_form_url() . "/(?<public_form_uuid>{$patturn_uuid})/tmpfiles/(?<file_uuid>{$patturn_uuid})";
-                preg_match("/" . str_replace("/", "\/", $patturn) . "/", $src, $preg_match);
-                if ($preg_match) {
-                    $tmpUrl = true;
-                    $publicTemp = true;
+                // the old place of the public forms and the new one (ISS03105)
+                foreach (\Exceedone\Exment\Services\Site\PublicFormPaths::bases() as $publicBase) {
+                    $patturn = preg_quote(asset($publicBase), '/') . "\/(?<public_form_uuid>{$patturn_uuid})\/tmpfiles\/(?<file_uuid>{$patturn_uuid})";
+                    preg_match("/" . $patturn . "/", $src, $preg_match);
+                    if ($preg_match) {
+                        $tmpUrl = true;
+                        $publicTemp = true;
+                        break;
+                    }
                 }
             }
 

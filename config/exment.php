@@ -1604,7 +1604,11 @@ return [
     | Public form route prefix
     |--------------------------------------------------------------------------
     |
-    | Publicform Route Prefix
+    | Publicform Route Prefix. The public forms answer at "/<this>/{key}" as before. While the
+    | feature "public_site" is used, they answer under the public prefix too, and the URLs shown
+    | are those: "/<EXMENT_PUBLIC_ROUTE_PREFIX>/forms/{key}" ("/forms/{key}" without a public
+    | prefix). A site that set its own word here keeps it there: "/<public prefix>/<this>/{key}"
+    | (ISS03105, Services\Site\PublicFormPaths).
     |
     */
     'publicform_route_prefix' => env('EXMENT_PUBLICFORM_ROUTE_PREFIX', 'publicform'),

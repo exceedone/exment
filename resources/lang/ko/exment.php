@@ -6129,7 +6129,7 @@ IP 주소: :ip
             'admin_bar' => '관리 바',
             'admin_bar_help' => '화면 위에 바를 표시하여 공개 사이트, 업무 화면, 관리 화면 사이를 오갈 수 있게 합니다. 준비 중입니다.',
             'public_site' => '공개 사이트',
-            'public_site_help' => '로그인 전 페이지(톱 페이지, 공개 폼)를 하나의 URL 접두사(EXMENT_PUBLIC_ROUTE_PREFIX) 아래에 모읍니다. 준비 중입니다.',
+            'public_site_help' => '공개 폼을 공개 사이트의 URL 접두사(EXMENT_PUBLIC_ROUTE_PREFIX) 아래의 forms에서도 열 수 있게 하고(예: /forms/… 또는 /p/forms/…), 화면에 표시되는 공개 폼의 URL을 이 형태로 합니다. 지금의 /publicform/… URL(메일의 링크, 다른 사이트에 넣은 폼)도 그대로 사용할 수 있습니다. 공개 사이트의 톱 페이지는 준비 중입니다.',
             'site_theme_to_admin' => '관리 화면으로',
             'site_theme_to_site' => '사이트로 돌아가기',
             'site_theme_more_settings' => '다른 설정은 관리 화면에서',

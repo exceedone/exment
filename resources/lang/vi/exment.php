@@ -6129,7 +6129,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'admin_bar' => 'Thanh quản trị',
             'admin_bar_help' => 'Một thanh ở đầu màn hình để chuyển giữa site công khai, các màn hình hằng ngày và phần cài đặt. Đang chuẩn bị.',
             'public_site' => 'Site công khai',
-            'public_site_help' => 'Các trang trước khi đăng nhập (trang chủ, biểu mẫu công khai) dưới một tiền tố URL (EXMENT_PUBLIC_ROUTE_PREFIX). Đang chuẩn bị.',
+            'public_site_help' => 'Biểu mẫu công khai cũng mở được dưới tiền tố URL của trang công khai (EXMENT_PUBLIC_ROUTE_PREFIX), tại forms (ví dụ /forms/… hoặc /p/forms/…), và URL của biểu mẫu công khai hiển thị trên màn hình sẽ theo dạng này. URL hiện tại (/publicform/…, trong email và biểu mẫu nhúng vào trang web khác) vẫn dùng được. Trang chủ của trang công khai đang chuẩn bị.',
             'site_theme_to_admin' => 'Đến màn hình quản trị',
             'site_theme_to_site' => 'Quay lại site',
             'site_theme_more_settings' => 'Các cài đặt khác ở trang quản trị',
