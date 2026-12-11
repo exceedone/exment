@@ -534,6 +534,11 @@ class Define
         'master' => ['icon' => 'fa-database', 'order' => 90],
     ];
 
+    /**
+     * The menus of the system. Each has an icon no other menu or group has (ISS03068; a group may
+     * share it with the page it is named after, e.g. "Plugins" and "Plugin"): the menu folded
+     * shows only the icons. The icons before 8.0.0 are in the migration 2027_03_29_000001.
+     */
     public const MENU_SYSTEM_DEFINITION = [
         'home' => [
             'uri' => '/',
@@ -582,11 +587,11 @@ class Define
         ],
         'log_management' => [
             'uri' => 'log_management',
-            'icon' => 'fa-archive',
+            'icon' => 'fa-list-alt',
         ],
         'log_alerts' => [
             'uri' => 'log_alerts',
-            'icon' => 'fa-bell',
+            'icon' => 'fa-exclamation-triangle',
         ],
         'mail_queue' => [
             'uri' => 'mail_queue',
@@ -617,7 +622,7 @@ class Define
         // the guests (ISS02980)
         'guests' => [
             'uri' => 'guests',
-            'icon' => 'fa-user-secret',
+            'icon' => 'fa-id-card-o',
         ],
         // the accounts not used and stopped (ISS00151)
         'account_inactivity' => [
@@ -637,11 +642,11 @@ class Define
         // the periodic review of the permissions (ISS00151)
         'access_reviews' => [
             'uri' => 'access_reviews',
-            'icon' => 'fa-check-square-o',
+            'icon' => 'fa-calendar-check-o',
         ],
         'maintenance' => [
             'uri' => 'maintenance',
-            'icon' => 'fa-wrench',
+            'icon' => 'fa-pause',
         ],
         // the site design (ISS03011): the themes, the screen design and the colors
         'appearance' => [
@@ -666,7 +671,7 @@ class Define
         ],
         'cell_style_preset' => [
             'uri' => 'cell_style_preset',
-            'icon' => 'fa-paint-brush',
+            'icon' => 'fa-eyedropper',
         ],
         // the access by country (ISS00103): the system administrators only
         'country_filter' => [
@@ -697,7 +702,7 @@ class Define
         ],
         'backup' => [
             'uri' => 'backup',
-            'icon' => 'fa-database',
+            'icon' => 'fa-floppy-o',
         ],
         'plugin' => [
             'uri' => 'plugin',

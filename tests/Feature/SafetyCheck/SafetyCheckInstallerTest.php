@@ -47,29 +47,32 @@ class SafetyCheckInstallerTest extends FeatureTestBase
         $this->assertNotNull($tmpl);
     }
 
-    public function testMenuIsMadeUnderAdminSetting(): void
+    // ISS03068: a page of every day, not a setting: in the group "hr" when the site has it
+    public function testMenuIsMadeInTheGroupHr(): void
     {
         SafetyCheckInstaller::removeMenu();
-        $admin = $this->adminSettingMenu();
-        $lastOrder = intval(Menu::where('parent_id', $admin->id)->max('order'));
+        $hr = intval(Menu::groupParentId('hr'));
+        $lastOrder = intval(Menu::where('parent_id', $hr)->max('order'));
 
         SafetyCheckInstaller::ensureMenu();
 
-        $menu = Menu::where('menu_name', 'safety_check')->first();
-        $this->assertEquals($admin->id, $menu->parent_id, 'Only system administrators use it: it belongs under "Admin Setting".');
-        $this->assertEquals($lastOrder + 1, $menu->order, 'It goes after the menus already under "Admin Setting".');
+        $menu = Menu::where('menu_type', 'custom')->where('menu_name', 'safety_check')->first();
+        $this->assertEquals($hr, $menu->parent_id);
+        $this->assertEquals($lastOrder + 1, $menu->order, 'It goes after the menus already in the group.');
+        $this->assertSame(exmtrans('safety.menu_title'), $menu->title);
     }
 
-    public function testMenuIsMadeAtTheTopWhenThereIsNoAdminSetting(): void
+    public function testMenuIsMadeAtTheTopWhenThereIsNoGroupHr(): void
     {
         SafetyCheckInstaller::removeMenu();
-        $admin = $this->adminSettingMenu();
-        $admin->menu_name = 'admin_renamed';
-        $admin->save();
+        Menu::where('menu_type', 'parent_node')->where('menu_name', 'hr')->update(['menu_name' => 'hr_renamed']);
 
         SafetyCheckInstaller::ensureMenu();
 
-        $this->assertEquals(0, Menu::where('menu_name', 'safety_check')->first()->parent_id);
+        $menu = Menu::where('menu_type', 'custom')->where('menu_name', 'safety_check')->first();
+        $this->assertEquals(0, $menu->parent_id);
+        $this->assertEquals(SafetyCheckInstaller::TOP_ORDER, $menu->order);
+        $this->assertFalse(Menu::where('menu_type', 'parent_node')->where('menu_name', 'admin')->where('id', $menu->parent_id)->exists());
     }
 
     public function testUpdateMovesTheMenuStillAtTheTopUnderAdminSetting(): void
@@ -108,7 +111,7 @@ class SafetyCheckInstallerTest extends FeatureTestBase
     protected function topSafetyCheckMenu(): Menu
     {
         SafetyCheckInstaller::ensureAll();
-        $menu = Menu::where('menu_name', 'safety_check')->first();
+        $menu = Menu::where('menu_type', 'custom')->where('menu_name', 'safety_check')->first();
         $menu->parent_id = 0;
         $menu->order = 99;
         $menu->save();
