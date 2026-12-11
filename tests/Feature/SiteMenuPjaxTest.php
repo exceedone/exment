@@ -176,8 +176,8 @@ class SiteMenuPjaxTest extends FeatureTestBase
         $shown = collect($folders)->filter(fn ($id) => strpos($menu, 'class="treeview" data-menu-id="' . $id . '"') !== false);
         if ($shown->isNotEmpty()) {
             $this->assertSame(1, preg_match('/<li data-menu-id="" class="exment-site-more-settings">\s*<a ([^>]*)>.*?<span>([^<]*)<\/span>/s', $menu, $m));
-            $this->assertStringContainsString('data-nopjax', $m[1]);
-            $this->assertSame(strval(exmtrans('feature.features.site_theme_more_settings')), html_entity_decode($m[2], ENT_QUOTES));
+            $this->assertStringContainsString('data-nopjax', strval($m[1] ?? ''));
+            $this->assertSame(strval(exmtrans('feature.features.site_theme_more_settings')), html_entity_decode(strval($m[2] ?? ''), ENT_QUOTES));
         }
 
         // in the admin screens: Feature management in the menu, no link "more settings"
@@ -203,7 +203,7 @@ class SiteMenuPjaxTest extends FeatureTestBase
     protected function assertSwitchLinkWithoutPjax(string $page, string $title): void
     {
         $this->assertSame(1, preg_match('/<li class="exment-site-area-switch">\s*(?:\{\{--.*?--\}\}\s*)?<a ([^>]*)>.*?<span>([^<]*)<\/span>/s', $page, $m), 'the link between the two menus');
-        $this->assertStringContainsString('data-nopjax', $m[1]);
-        $this->assertSame($title, html_entity_decode($m[2], ENT_QUOTES));
+        $this->assertStringContainsString('data-nopjax', strval($m[1] ?? ''));
+        $this->assertSame($title, html_entity_decode(strval($m[2] ?? ''), ENT_QUOTES));
     }
 }
