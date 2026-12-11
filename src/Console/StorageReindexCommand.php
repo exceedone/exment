@@ -60,17 +60,17 @@ class StorageReindexCommand extends Command
 
         $mismatches = $indexer->lowCardinalityMismatches($table);
         foreach ($mismatches as $m) {
-            $this->line("  index {$m['index_name']} ({$m['column']}: " . implode(', ', $m['has']) . ') -> ' . ($m['wants'] === 'none' ? 'drop' : 'rebuild as (' . implode(', ', $m['columns']) . ')'));
+            $this->line("  index {$m['index_name']} ({$m['column']}: " . implode(', ', $m['has']) . ') ' . ($m['wants'] === 'none' ? 'to drop' : 'to rebuild as (' . implode(', ', $m['columns']) . ')'));
         }
         $plan = $indexer->plan($table);
         foreach ($plan['candidates'] as $c) {
             if ($c['status'] === 'candidate') {
-                $this->line("  index {$c['index_name']} ({$c['column']}) to make on (" . implode(', ', StorageAutoIndexer::indexColumns($c)) . ')');
+                $this->line("  index {$c['index_name']} ({$c['column']}: none) to make as (" . implode(', ', StorageAutoIndexer::indexColumns($c)) . ')');
             }
         }
         foreach ($plan['generated'] as $g) {
             if ($g['status'] === 'upgrade') {
-                $this->line("  index {$g['index_name']} ({$g['column']}: {$g['generated_column']}) to rebuild as (" . implode(', ', $g['columns']) . ')');
+                $this->line("  index {$g['index_name']} ({$g['column']}: " . implode(', ', $g['has']) . ') to rebuild as (' . implode(', ', $g['columns']) . ')');
             }
         }
         if (boolval($this->option('dry-run'))) {
@@ -97,8 +97,7 @@ class StorageReindexCommand extends Command
                 if ($last['outcome'] === 'created') {
                     $this->line("  created: {$last['index_name']}");
                 }
-                $this->line("    step " . ($i + 1) . ": {$last['outcome']}" . ($last['reason'] !== null ? " ({$last['reason']})" : '') . ', ' . self::seconds($started)
-                    . ($last['outcome'] === 'created' ? ", {$last['remaining']} left" : ''));
+                $this->line('    step ' . ($i + 1) . ': ' . self::describeStep($last) . ', ' . self::seconds($started));
                 $i++;
             } while ($last['outcome'] === 'created' && $i < 70);
         } catch (StorageConversionException $ex) {
@@ -121,6 +120,34 @@ class StorageReindexCommand extends Command
         Log::info('storage: exment:storage-reindex', ['table_id' => $table->id, 'dropped' => count($mismatches), 'end' => $reason]);
         $this->info('done' . ($reason !== null ? " ({$reason})" : ''));
         return $last['outcome'] === 'failed' ? 1 : 0;
+    }
+
+    /**
+     * What one call of the index chain did, in words: an index made, or the end of the chain (the generated index
+     * columns rebuilt and the statistics refreshed, which is most of its time on a large table), or why it stopped.
+     *
+     * @param array<string, mixed> $step StorageAutoIndexer::runOnce()
+     */
+    public static function describeStep(array $step): string
+    {
+        $generated = (array)($step['generated'] ?? []);
+        $rebuilt = count(array_filter($generated, function ($o) {
+            return $o === 'upgraded';
+        }));
+        $failed = count($generated) - $rebuilt;
+        $end = 'generated index columns rebuilt: ' . $rebuilt . ($failed > 0 ? ", failed: {$failed}" : '') . ', statistics refreshed';
+        $reason = $step['reason'] ?? null;
+        if (($step['outcome'] ?? null) === 'created') {
+            $made = "index {$step['index_name']} made";
+            return intval($step['remaining'] ?? 0) === 0 ? "{$made}, no index left to make; {$end}" : "{$made}, {$step['remaining']} left to make";
+        }
+        if (($step['outcome'] ?? null) === 'skipped' && $reason === 'nothing_to_create') {
+            return "no index left to make; {$end}";
+        }
+        if (($step['outcome'] ?? null) === 'skipped' && $reason === 'budget_exhausted') {
+            return "the budget of indexes is used up ({$step['index_name']} not made); {$end}";
+        }
+        return strval($step['outcome'] ?? '') . ($reason !== null ? " ({$reason})" : '') . (!empty($step['index_name']) ? ": {$step['index_name']}" : '');
     }
 
     private static function seconds(float $started): string

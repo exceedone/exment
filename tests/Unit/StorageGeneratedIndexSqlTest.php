@@ -90,6 +90,24 @@ class StorageGeneratedIndexSqlTest extends UnitTestBase
         config(['exment.storage_auto_index_low_cardinality' => null]);
     }
 
+    /** What exment:storage-reindex prints for each step of the chain (the end of the chain is not "skipped"). */
+    public function testTheStepsOfTheReindexAreDescribed(): void
+    {
+        $describe = [\Exceedone\Exment\Console\StorageReindexCommand::class, 'describeStep'];
+        $this->assertSame('index pidx_a made, 2 left to make',
+            $describe(['outcome' => 'created', 'reason' => null, 'index_name' => 'pidx_a', 'remaining' => 2, 'generated' => []]));
+        $this->assertSame('index pidx_a made, no index left to make; generated index columns rebuilt: 1, statistics refreshed',
+            $describe(['outcome' => 'created', 'reason' => null, 'index_name' => 'pidx_a', 'remaining' => 0, 'generated' => ['index_column_s' => 'upgraded']]));
+        $this->assertSame('no index left to make; generated index columns rebuilt: 14, statistics refreshed',
+            $describe(['outcome' => 'skipped', 'reason' => 'nothing_to_create', 'index_name' => null, 'remaining' => 0, 'generated' => array_fill_keys(range(1, 14), 'upgraded')]));
+        $this->assertSame('no index left to make; generated index columns rebuilt: 1, failed: 1, statistics refreshed',
+            $describe(['outcome' => 'skipped', 'reason' => 'nothing_to_create', 'index_name' => null, 'remaining' => 0, 'generated' => ['a' => 'upgraded', 'b' => 'failed']]));
+        $this->assertSame('the budget of indexes is used up (pidx_b not made); generated index columns rebuilt: 0, statistics refreshed',
+            $describe(['outcome' => 'skipped', 'reason' => 'budget_exhausted', 'index_name' => 'pidx_b', 'remaining' => 0, 'generated' => []]));
+        $this->assertSame('skipped (claim_in_progress)', $describe(['outcome' => 'skipped', 'reason' => 'claim_in_progress', 'index_name' => null, 'remaining' => 1]));
+        $this->assertSame('failed (1205): pidx_c', $describe(['outcome' => 'failed', 'reason' => '1205', 'index_name' => 'pidx_c', 'remaining' => 1]));
+    }
+
     public function testTheStatisticsStatementsOfEachEngine(): void
     {
         $wrap = $this->wrap();
