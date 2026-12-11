@@ -175,6 +175,12 @@ class AiMaskingMcpTest extends ApiTestBase
         $this->be($this->admin());
         $this->get(admin_url('ai_masking'), ['X-Requested-With' => 'XMLHttpRequest'])->assertNotFound();
         $this->post(admin_url('ai_masking'), ['enabled' => '0', 'defaults' => [], 'patterns' => ''], ['X-Requested-With' => 'XMLHttpRequest'])->assertNotFound();
+        // the page: the one of a feature turned off (Features::deny), with the way to Feature management
+        $page = $this->get(admin_url('ai_masking'));
+        $page->assertNotFound();
+        $page->assertSee(strval(exmtrans('feature.message_not_used')));
+        $page->assertSee(admin_url('feature'), false);
+        $this->assertSame(Features::AI_AGENT, $page->headers->get(Features::DENIED_HEADER));
         AiMasking::reset();
         $this->assertTrue(AiMasking::settings()['enabled']);
     }

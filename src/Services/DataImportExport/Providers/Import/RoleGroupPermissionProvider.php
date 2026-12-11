@@ -191,7 +191,8 @@ class RoleGroupPermissionProvider extends ProviderBase
             $model->role_group_target_id = $role_group_target_id;
         }
 
-        $model->permissions = $permissions;
+        // the permissions of a feature that is off are not in the file: the saved ones are kept
+        $model->permissions = RoleGroupType::keepHiddenPermissions($permissions, $model->permissions);
 
         // save model
         $model->save();

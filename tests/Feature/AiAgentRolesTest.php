@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\Permission;
+use Exceedone\Exment\Enums\RoleGroupType;
 use Exceedone\Exment\Enums\RoleType;
 use Exceedone\Exment\Model\AiAgent;
 use Exceedone\Exment\Model\LoginUser;
@@ -132,5 +133,61 @@ class AiAgentRolesTest extends FeatureTestBase
         }
         WorkflowAuthority::insert([['workflow_action_id' => $action->id, 'related_type' => 'user', 'related_id' => $agent->agent_user_id]]);
         $this->assertSame([], AiAgentRoles::newAgentUsers(['id' => $action->id, 'work_targets' => $targets]));
+    }
+
+    /**
+     * The permission is a part of the feature: while the AI workers are off, the role group screen
+     * does not offer it, and a save of the screen keeps the value saved before (nothing is deleted).
+     */
+    public function testThePermissionIsOfferedOnlyWhileTheAiWorkersAreUsed(): void
+    {
+        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $with = RoleGroup::create(['role_group_name' => 'ai_manage_kept', 'role_group_view_name' => 'ai manage kept']);
+        RoleGroupPermission::create(['role_group_id' => $with->id, 'role_group_permission_type' => RoleType::SYSTEM, 'role_group_target_id' => 0, 'permissions' => [Permission::AI_AGENT_MANAGE, Permission::AUDIT]]);
+        $without = RoleGroup::create(['role_group_name' => 'ai_manage_none', 'role_group_view_name' => 'ai manage none']);
+        RoleGroupPermission::create(['role_group_id' => $without->id, 'role_group_permission_type' => RoleType::SYSTEM, 'role_group_target_id' => 0, 'permissions' => [Permission::AUDIT]]);
+        $label = strval(exmtrans('role_group.role_type_option_system.ai_agent_manage.label'));
+
+        // used: offered
+        $this->assertContains(Permission::AI_AGENT_MANAGE, RoleGroupType::SYSTEM()->getRoleGroupPermissions());
+        $this->assertNotContains(Permission::AI_AGENT_MANAGE, RoleGroupType::hiddenPermissions());
+        $this->get(admin_urls('role_group', $with->id, 'edit'))->assertOk()->assertSee($label);
+
+        // off: not offered
+        Features::save([AiAgents::FEATURE => ['enabled' => false, 'role_groups' => null]]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+        $this->assertNotContains(Permission::AI_AGENT_MANAGE, RoleGroupType::SYSTEM()->getRoleGroupPermissions());
+        $this->assertArrayNotHasKey(Permission::AI_AGENT_MANAGE, RoleGroupType::SYSTEM()->getRoleGroupOptions()->all());
+        $this->assertContains(Permission::AI_AGENT_MANAGE, RoleGroupType::hiddenPermissions());
+        // (the same for the import of the role groups)
+        $this->assertEqualsCanonicalizing([Permission::LOGIN_USER, Permission::AI_AGENT_MANAGE], RoleGroupType::keepHiddenPermissions([Permission::LOGIN_USER], [Permission::AI_AGENT_MANAGE, Permission::AUDIT]));
+        $this->assertSame([Permission::LOGIN_USER], RoleGroupType::keepHiddenPermissions([Permission::LOGIN_USER, Permission::AI_AGENT_MANAGE], null));
+        $this->get(admin_urls('role_group', $with->id, 'edit'))->assertOk()
+            ->assertSee(strval(exmtrans('role_group.role_type_option_system.audit.label')))
+            ->assertDontSee($label);
+
+        // a save of the screen keeps the value saved before, and does not add it
+        /** @param string[] $permissions */
+        $save = function (RoleGroup $group, array $permissions) {
+            $this->put(admin_urls('role_group', $group->id), [
+                'role_group_view_name' => $group->role_group_view_name,
+                'system_permission' => ['system' => ['id' => 0, 'permissions' => $permissions]],
+            ])->assertRedirect(admin_url('role_group'));
+            return RoleGroupPermission::query()->where('role_group_id', $group->id)->where('role_group_permission_type', RoleType::SYSTEM)->firstOrFail()->permissions;
+        };
+        $kept = $save($with, [Permission::LOGIN_USER]);
+        $this->assertEqualsCanonicalizing([Permission::LOGIN_USER, Permission::AI_AGENT_MANAGE], $kept);
+        $this->assertEqualsCanonicalizing([Permission::LOGIN_USER], $save($without, [Permission::LOGIN_USER, Permission::AI_AGENT_MANAGE]));
+
+        // on again: offered, with the value kept
+        Features::save([AiAgents::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+        $this->assertContains(Permission::AI_AGENT_MANAGE, RoleGroupType::SYSTEM()->getRoleGroupPermissions());
+        $this->get(admin_urls('role_group', $with->id, 'edit'))->assertOk()->assertSee($label);
+        $this->assertEqualsCanonicalizing([Permission::AUDIT], $save($with, [Permission::AUDIT]), 'while used, the screen decides');
     }
 }
