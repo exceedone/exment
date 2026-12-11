@@ -252,7 +252,7 @@ class AdminBar
     public static function currentTable(): ?CustomTable
     {
         $parts = explode('/', AreaMap::firstParts(request()->path(), 2));
-        if (($parts[0] ?? '') !== 'data' || ($parts[1] ?? '') === '') {
+        if ($parts[0] !== 'data' || ($parts[1] ?? '') === '') {
             return null;
         }
         $table = CustomTable::getEloquent($parts[1]);
