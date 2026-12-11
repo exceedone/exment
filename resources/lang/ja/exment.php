@@ -6016,7 +6016,7 @@ IPアドレス: :ip
         'plugin_everyone_option' => 'プラグインの設定で「すべてのユーザーが使える」になっています。',
         'message_not_used' => 'この機能は、このサイトでは使っていません。',
         'message_incomplete' => 'フォームが途中で切れたので、保存しませんでした（送れる項目の数の上限 max_input_vars）。サーバーの管理者に伝えてください。',
-        'changes' => '変更して、まだ保存していない機能: :count',
+        'changes' => '保存していない変更があります（:count 件）',
         'message_saved' => '機能の管理を保存しました。',
         'message_saved_count' => '機能の管理を保存しました（変更した機能: :count）。',
         'message_not_allowed' => 'この機能を使う権限がありません。管理者にお問い合わせください。',

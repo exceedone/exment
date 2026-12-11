@@ -5992,7 +5992,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'plugin_everyone_option' => 'Plugin đang được cài đặt là "tất cả người dùng đều có thể sử dụng".',
         'message_not_used' => 'Tính năng này không được sử dụng trên trang này.',
         'message_incomplete' => 'Biểu mẫu bị cắt giữa chừng nên không có gì được lưu (giới hạn số trường có thể gửi, max_input_vars). Vui lòng báo cho quản trị viên máy chủ.',
-        'changes' => 'Tính năng đã thay đổi nhưng chưa lưu: :count',
+        'changes' => 'Có thay đổi chưa lưu (:count)',
         'message_saved' => 'Đã lưu quản lý tính năng.',
         'message_saved_count' => 'Đã lưu quản lý tính năng (số tính năng đã thay đổi: :count).',
         'message_not_allowed' => 'Bạn không có quyền sử dụng tính năng này. Vui lòng liên hệ quản trị viên.',
