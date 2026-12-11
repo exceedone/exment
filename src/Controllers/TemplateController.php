@@ -259,7 +259,7 @@ class TemplateController extends AdminControllerBase
             return;
         }
         target.prop('checked', true);
-        if (typeof target.iCheck === 'function') {
+        if ($.fn.iCheck) {
             target.iCheck('update');
         }
         target.trigger('change');
