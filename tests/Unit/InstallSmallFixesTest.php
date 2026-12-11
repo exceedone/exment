@@ -29,7 +29,7 @@ class InstallSmallFixesTest extends UnitTestBase
     {
         // the three layers (ISS03105): the screens at /app, the settings at /admin, no public prefix
         $view = $this->read('resources/views/install/installing.blade.php');
-        $this->assertStringContainsString("value=\"{{ old($field, $prefixView['prefixDefaults'][$field]) }}\"", $view);
+        $this->assertStringContainsString('value="{{ old($field, $prefixView[\'prefixDefaults\'][$field]) }}"', $view);
         $form = $this->read('src/Services/Installer/InstallingForm.php');
         $this->assertStringContainsString("'EXMENT_PUBLIC_ROUTE_PREFIX' => '',", $form);
         $this->assertStringContainsString("'ADMIN_ROUTE_PREFIX' => 'app',", $form);
