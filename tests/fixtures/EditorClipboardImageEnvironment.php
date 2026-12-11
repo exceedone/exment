@@ -37,6 +37,12 @@ namespace Exceedone\Exment\ColumnItems\CustomColumns {
     {
         return 'http://fixture.invalid/public';
     }
+
+    /** @return string[] */
+    function public_form_urls(): array
+    {
+        return [public_form_url()];
+    }
 }
 
 namespace App\Plugins\PmPortal {
