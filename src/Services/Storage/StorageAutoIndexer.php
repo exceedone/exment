@@ -1,0 +1,859 @@
+<?php
+
+namespace Exceedone\Exment\Services\Storage;
+
+use Exceedone\Exment\Enums\StorageMode;
+use Exceedone\Exment\Enums\StorageState;
+use Exceedone\Exment\Exceptions\StorageConversionException;
+use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomTable;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Bounded automatic indexes on the typed columns of a table reading physical (Stage B; 02 §15.18).
+ *
+ * Candidates (deterministic, in column order): single-valued columns whose EXISTING index setting
+ * is on (`index_enabled`) or that a view of the table filters or summarizes by (or groups an
+ * aggregate view by; ISS00064 H-14). A view sorts only by a column Exment can sort by
+ * (CustomItem::sortable(): the index setting on, single-valued - ColumnItem::setQuerySort skips the others),
+ * so a sort counts only for such a column, which is a candidate through its index setting anyway; whose
+ * physical type is one the current query routing reads from the
+ * typed column (PhysicalQueryRouting::isRoutedType - numbers, dates, ids, yes/no; not strings,
+ * which stay on the JSON shadow until D-6), and whose key fits the engine. Multi-valued columns
+ * have no typed column. The views are read as they are defined, and the budget below still bounds how
+ * many indexes are made. One estimate is taken from the data: a column with few values (8 statuses, a few
+ * assignees) gets no index or an index on (column, id) - see applyCardinality(). After the last index the
+ * statistics of the table are refreshed (StorageStatistics).
+ *
+ * Budget (config exment.storage_auto_index_budget): required for the columns a view only filters, summarizes or
+ * groups by. The columns of the search index (source 'setting'; the only columns a view can sort by) are indexed
+ * without one, bounded by the engine limit only; when a budget is set it bounds all of them, made in the order
+ * setting, view.
+ * No approved limit exists (D-8 is open; column_index_enabled_count limits index-enabled columns,
+ * not indexes of a table), so without it only the columns whose index setting is on get an index
+ * (ISS00064 H-21: a converted table must not lose the indexes the user turned on; the engine limit
+ * bounds them). Counting: every
+ * secondary index of the value table as the schema reports it (Schema::getIndexes, primary key
+ * excluded) - the generated column_<suuid> indexes of the index setting, system indexes
+ * (parent_id, ...), manual indexes and earlier automatic ones alike. Creation is allowed while
+ * count < min(budget, engine limit: 64 secondary indexes for InnoDB).
+ *
+ * An existing index whose FIRST column is the typed column (any name, manual or automatic) is
+ * equivalent: no index is created. No index is ever dropped or replaced.
+ *
+ * One index per call (one per job). Protocol:
+ *  1. claim under the exclusive storage lock: state physical_read / mode physical, no other
+ *     index claim of the table in progress; an earlier claim is reconciled first from the actual
+ *     schema (the index exists -> created; no index and older than the claim timeout ->
+ *     abandoned; otherwise in progress -> nothing now). The claim is a run row (kind 'index').
+ *  2. state re-read just before the DDL; changed -> skipped.
+ *  3. CREATE INDEX outside any transaction (DDL commits implicitly; it is never assumed to roll
+ *     back); the outcome is decided from the actual schema afterwards, also after an error.
+ * Outcomes (run result + counts): created / skipped(reason) / failed(db error code); column
+ * names, index names and codes only.
+ *
+ * The generated index columns (column_<suuid>, the index setting; filters of string columns such as select keep
+ * reading them, PhysicalQueryRouting, D-6): at the end of the chain (nothing left to create, or the budget used
+ * up) their index `index_column_<suuid>` is rebuilt as (column_<suuid>, id) under the same name, in one ALTER
+ * (DROP INDEX + ADD INDEX: the old index stays when the statement fails) - see upgradeGeneratedIndexes(). Only on
+ * a table reading physical, on MySQL 8+ and MariaDB 10.5+, not with exment.storage_auto_index_low_cardinality=off.
+ * The number of indexes does not change (no budget). A table in JSON keeps the index on the column alone.
+ */
+class StorageAutoIndexer
+{
+    public const KIND = 'index';
+    public const CLAIM_TIMEOUT_SECONDS = 3600;
+
+    /** @var ConversionAvailability */
+    private $availability;
+
+    public function __construct(ConversionAvailability $availability)
+    {
+        $this->availability = $availability;
+    }
+
+    /** The configured total-index budget, or null (automatic creation disabled). */
+    public static function budget(): ?int
+    {
+        $budget = config('exment.storage_auto_index_budget');
+        if ($budget === null || $budget === '' || !is_numeric($budget) || (int)$budget < 1) {
+            return null;
+        }
+        return (int)$budget;
+    }
+
+    /**
+     * The columns of the table that its views sort, filter, summarize or group by, as the views are defined:
+     * column id => the uses ('sort', 'filter', 'summary', 'group'). Read-only; no view is run.
+     *
+     * @return array<int, array<int, string>>
+     */
+    public static function columnsUsedByViews(CustomTable $table): array
+    {
+        $own = [];
+        foreach ($table->custom_columns_cache as $column) {
+            $own[(int)$column->id] = true;
+        }
+        if (empty($own)) {
+            return [];
+        }
+        $aggregate = \Exceedone\Exment\Enums\ViewKindType::AGGREGATE;
+        $schema = DB::connection()->getSchemaBuilder();
+        $used = [];
+        $sources = [
+            'custom_view_sorts' => ['sort', false],
+            'custom_view_filters' => ['filter', false],
+            'custom_view_summaries' => ['summary', false],
+            'custom_view_columns' => ['group', true], // the columns of an aggregate view are what it groups by
+        ];
+        foreach ($sources as $name => [$use, $aggregateOnly]) {
+            if (!$schema->hasTable($name)) {
+                continue;
+            }
+            $query = DB::table($name)
+                ->join('custom_views', 'custom_views.id', '=', $name . '.custom_view_id')
+                ->where('custom_views.custom_table_id', $table->id)
+                ->where($name . '.view_column_type', 0)
+                ->whereIn($name . '.view_column_target_id', array_keys($own));
+            if ($schema->hasColumn('custom_views', 'deleted_at')) {
+                $query->whereNull('custom_views.deleted_at');
+            }
+            if ($schema->hasColumn($name, 'deleted_at')) {
+                $query->whereNull($name . '.deleted_at');
+            }
+            if ($aggregateOnly) {
+                $query->where('custom_views.view_kind_type', $aggregate);
+            }
+            foreach ($query->distinct()->pluck($name . '.view_column_target_id') as $id) {
+                $used[(int)$id][] = $use;
+            }
+        }
+        return $used;
+    }
+
+    /**
+     * Read-only plan of the table's automatic indexes.
+     *
+     * @return array<string, mixed>
+     */
+    public function plan(CustomTable $table): array
+    {
+        $db_table_name = getDBTableName($table);
+        $schema = DB::connection()->getSchemaBuilder();
+        $budget = static::budget();
+        $engineMax = PhysicalSchemaManager::driverFamily() === 'sqlsrv' ? PhysicalSchemaManager::SQLSRV_MAX_INDEXES : PhysicalSchemaManager::MYSQL_MAX_INDEXES;
+        $keyMax = PhysicalSchemaManager::driverFamily() === 'sqlsrv' ? PhysicalSchemaManager::SQLSRV_MAX_KEY_BYTES : PhysicalSchemaManager::MYSQL_MAX_KEY_BYTES;
+
+        $indexes = $schema->hasTable($db_table_name) ? $schema->getIndexes($db_table_name) : [];
+        $columnsPresent = [];
+        if ($schema->hasTable($db_table_name)) {
+            foreach ($schema->getColumns($db_table_name) as $c) {
+                $columnsPresent[(string)$c['name']] = true;
+            }
+        }
+        $secondary = array_values(array_filter($indexes, function ($i) {
+            return empty($i['primary']);
+        }));
+        $leading = [];
+        foreach ($secondary as $i) {
+            $first = $i['columns'][0] ?? null;
+            if ($first !== null) {
+                $leading[(string)$first][] = (string)$i['name'];
+            }
+        }
+
+        $candidates = [];
+        $usedByViews = static::columnsUsedByViews($table);
+        foreach ($table->custom_columns_cache as $column) {
+            $type = PhysicalColumnType::of($column);
+            $usedBy = $usedByViews[(int)$column->id] ?? [];
+            if (!static::sortable($column)) {
+                // Exment never applies a view sort on a column it cannot sort by (CustomItem::sortable(),
+                // ColumnItem::setQuerySort): an index for that sort would never be read
+                $usedBy = array_values(array_diff($usedBy, ['sort']));
+            }
+            $source = $column->index_enabled ? 'setting' : 'view';
+            $entry = ['column' => (string)$column->column_name, 'staging_column' => null, 'index_name' => null, 'status' => null,
+                'source' => $source, 'used_by' => $usedBy,
+                'shape' => 'single', 'cardinality' => null];
+            if (!$column->index_enabled && empty($usedBy)) {
+                continue; // the index setting is on, or a view of the table uses the column (a sort only if sortable)
+            }
+            if ($type === null) {
+                $entry['status'] = 'excluded_multivalue_or_unsupported';
+            } elseif (!PhysicalQueryRouting::isRoutedType($type)) {
+                $entry['status'] = 'excluded_not_routed';
+            } elseif (PhysicalColumnType::keyBytes($type) === null || PhysicalColumnType::keyBytes($type) > $keyMax) {
+                $entry['status'] = 'excluded_key_type';
+            } else {
+                $pcol = PhysicalNaming::stagingColumn($column);
+                $entry['staging_column'] = $pcol;
+                $entry['index_name'] = PhysicalNaming::stagingIndex($column);
+                if (!isset($columnsPresent[$pcol])) {
+                    $entry['status'] = 'excluded_column_missing';
+                } elseif (in_array($entry['index_name'], $leading[$pcol] ?? [], true)) {
+                    $entry['status'] = 'present';
+                } elseif (!empty($leading[$pcol])) {
+                    $entry['status'] = 'equivalent_exists';
+                } else {
+                    $entry['status'] = 'candidate';
+                }
+            }
+            $candidates[] = $entry;
+        }
+        $candidates = $this->applyCardinality($db_table_name, $candidates);
+        // made in this order: the search-index columns, the others (stable within each)
+        $rank = ['setting' => 0, 'view' => 1];
+        $order = array_keys($candidates);
+        usort($order, function ($a, $b) use ($candidates, $rank) {
+            return [$rank[$candidates[$a]['source']] ?? 2, $a] <=> [$rank[$candidates[$b]['source']] ?? 2, $b];
+        });
+        $candidates = array_map(function ($k) use ($candidates) {
+            return $candidates[$k];
+        }, $order);
+
+        // Without a budget only the columns whose index setting is on (ISS00064 H-21: the user chose those
+        // indexes, they had them before the conversion, so the typed column must not lose them; they are also the
+        // only columns a view can sort by - a sort of 1,000,000 rows without an index read every row: 2-4 s on
+        // 2026-12-10) are indexed; the engine limit is the only bound. The indexes of the columns a view only
+        // filters, summarizes or groups by need the budget. With a budget, the budget bounds them all, in the order
+        // above.
+        $limit = min($budget ?? $engineMax, $engineMax);
+        $hasOwn = false;
+        foreach ($candidates as $c) {
+            if (static::needsNoBudget($c) && $c['status'] === 'candidate') {
+                $hasOwn = true;
+            }
+        }
+        $generated = $this->generatedIndexes($table, $indexes, $columnsPresent);
+        $hasUpgrade = false;
+        foreach ($generated as $g) {
+            if ($g['status'] === 'upgrade') {
+                $hasUpgrade = true;
+            }
+        }
+        return [
+            'enabled' => $budget !== null || $hasOwn || $hasUpgrade,
+            'disabled_reason' => $budget === null ? 'no_configured_budget' : null,
+            'budget' => $budget,
+            'engine_max' => $engineMax,
+            'limit' => $limit,
+            'existing' => count($secondary),
+            'headroom' => max(0, $limit - count($secondary)),
+            'sqlsrv_index_mode' => static::sqlServerIndexMode(),
+            'candidates' => $candidates,
+            'generated' => $generated,
+        ];
+    }
+
+    /**
+     * Create at most one index.
+     *
+     * @return array{outcome: string, reason: string|null, index_name: string|null, remaining: int, generated?: array<string, string>}
+     */
+    public function runOnce(CustomTable $table): array
+    {
+        if (!$this->availability->isAvailable()) {
+            throw new StorageConversionException('conversion is not available', ['missing' => $this->availability->missing()]);
+        }
+        DriverSupport::require(DriverSupport::AUTO_INDEX);
+        $db_table_name = getDBTableName($table);
+        $sqlsrvMode = static::sqlServerIndexMode();
+        if ($sqlsrvMode === 'refused') {
+            return ['outcome' => 'skipped', 'reason' => 'sqlsrv_online_index_unavailable', 'index_name' => null, 'remaining' => 0];
+        }
+
+        // 1. claim
+        $claim = DB::transaction(function () use ($table) {
+            $locked = TableStorage::lockedForTransition((int)$table->id);
+            if ($locked->state() !== StorageState::PHYSICAL_READ || $locked->mode() !== StorageMode::PHYSICAL) {
+                return ['outcome' => 'skipped', 'reason' => 'state_not_physical_read'];
+            }
+            $open = DB::table(StorageRunRepository::RUNS)->where('custom_table_id', $table->id)->where('kind', self::KIND)
+                ->where('status', StorageRunRepository::STATUS_RUNNING)->lockForUpdate()->get();
+            foreach ($open as $run) {
+                $settled = $this->reconcile($table, $run);
+                if ($settled === null) {
+                    return ['outcome' => 'skipped', 'reason' => 'claim_in_progress'];
+                }
+            }
+            $plan = $this->plan($table);
+            $next = null;
+            foreach ($plan['candidates'] as $c) {
+                // no budget: only the columns of the index setting (see plan())
+                if ($c['status'] === 'candidate' && ($plan['budget'] !== null || static::needsNoBudget($c))) {
+                    $next = $c;
+                    break;
+                }
+            }
+            if ($next === null) {
+                return ['outcome' => 'skipped', 'reason' => 'nothing_to_create'];
+            }
+            if ($plan['headroom'] < 1) {
+                $this->record($table, $locked->generation(), $next, 'skipped', 'budget_exhausted');
+                return ['outcome' => 'skipped', 'reason' => 'budget_exhausted', 'index_name' => $next['index_name']];
+            }
+            $runId = StorageRunRepository::create((int)$table->id, self::KIND, $locked->generation(), null);
+            StorageRunRepository::update($runId, ['counts' => ['index_name' => $next['index_name'], 'column' => $next['column'], 'staging_column' => $next['staging_column'], 'shape' => $next['shape']]]);
+            return ['outcome' => 'claimed', 'run_id' => $runId, 'next' => $next, 'generation' => $locked->generation()];
+        });
+        if ($claim['outcome'] !== 'claimed') {
+            $upgraded = [];
+            if (in_array($claim['reason'], ['nothing_to_create', 'budget_exhausted'], true)) {
+                // the end of the chain of index jobs (the last one may have counted a candidate it may not create):
+                // the generated index columns as (column, id), then fresh statistics of every index
+                $upgraded = $this->upgradeGeneratedIndexes($table);
+                StorageStatistics::refresh($table, 'indexes');
+            }
+            return ['outcome' => $claim['outcome'], 'reason' => $claim['reason'], 'index_name' => $claim['index_name'] ?? null, 'remaining' => $this->remaining($table), 'generated' => $upgraded];
+        }
+        $next = $claim['next'];
+        $runId = (int)$claim['run_id'];
+        $claim['sqlsrv_mode'] = $sqlsrvMode;
+
+        // 2. state re-read right before the DDL
+        $now = TableStorage::fresh($table);
+        if ($now->state() !== StorageState::PHYSICAL_READ || $now->generation() !== (int)$claim['generation']) {
+            $this->finish($runId, $next, 'skipped', 'state_changed');
+            return ['outcome' => 'skipped', 'reason' => 'state_changed', 'index_name' => $next['index_name'], 'remaining' => $this->remaining($table)];
+        }
+
+        // 3. DDL outside any transaction, outcome from the actual schema
+        $error = null;
+        try {
+            if ($claim['sqlsrv_mode'] === 'online') {
+                // SQL Server: ONLINE = ON keeps the table readable/writable while the index builds
+                $grammar = DB::connection()->getQueryGrammar();
+                DdlLockTimeout::run(function () use ($grammar, $next, $db_table_name) {
+                    DB::statement('CREATE INDEX ' . $grammar->wrap($next['index_name']) . ' ON ' . $grammar->wrapTable($db_table_name)
+                        . ' (' . implode(', ', array_map([$grammar, 'wrap'], static::indexColumns($next))) . ') WITH (ONLINE = ON)');
+                });
+            } else {
+                DdlLockTimeout::run(function () use ($db_table_name, $next) {
+                    DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($next) {
+                        $blueprint->index(static::indexColumns($next), $next['index_name']);
+                    });
+                });
+            }
+        } catch (\Illuminate\Database\QueryException $ex) {
+            $error = PhysicalSchemaManager::dbErrorCode($ex);
+        }
+        if ($this->indexExists($db_table_name, $next['index_name'])) {
+            $this->finish($runId, $next, 'created', $error === null ? null : 'existed_after_error');
+            $remaining = $this->remaining($table);
+            $upgraded = [];
+            if ($remaining === 0) {
+                // the last index of the table: the generated index columns as (column, id), then the optimizer
+                // sees them all with fresh statistics
+                $upgraded = $this->upgradeGeneratedIndexes($table);
+                StorageStatistics::refresh($table, 'indexes');
+            }
+            return ['outcome' => 'created', 'reason' => null, 'index_name' => $next['index_name'], 'remaining' => $remaining, 'generated' => $upgraded];
+        }
+        $this->finish($runId, $next, 'failed', $error ?? 'not_created');
+        return ['outcome' => 'failed', 'reason' => $error ?? 'not_created', 'index_name' => $next['index_name'], 'remaining' => $this->remaining($table)];
+    }
+
+    /**
+     * Whether Exment sorts a view by the column (CustomItem::sortable(): the index setting on and single-valued;
+     * ColumnItem::setQuerySort skips a sort on any other column).
+     */
+    public static function sortable(CustomColumn $column): bool
+    {
+        return boolval($column->index_enabled) && !$column->isMultipleEnabled();
+    }
+
+    /**
+     * Whether a candidate is indexed without a configured budget: its search index is on (which covers the
+     * columns a view sorts by: only those are sortable).
+     *
+     * @param array<string, mixed> $candidate
+     */
+    public static function needsNoBudget(array $candidate): bool
+    {
+        return ($candidate['source'] ?? null) === 'setting';
+    }
+
+    /**
+     * The columns of the index of a candidate: the typed column, and the id after it for a column with few values
+     * (shape 'composite', see applyCardinality()).
+     *
+     * @param array<string, mixed> $entry
+     * @return array<int, string>
+     */
+    public static function indexColumns(array $entry): array
+    {
+        $columns = [(string)$entry['staging_column']];
+        if (($entry['shape'] ?? 'single') === 'composite') {
+            $columns[] = 'id';
+        }
+        return $columns;
+    }
+
+    /**
+     * The automatic indexes already made (named PhysicalNaming::stagingIndex) whose shape is not what the mode of a
+     * column with few values asks for now (lowCardinalityMode(): changed, or a table converted before the estimate
+     * or with another default): an index the mode does not want, or a plain index where it wants (column, id).
+     * Estimated as plan() does for a new index. A column that does not have few values is never listed.
+     *
+     * @return array<int, array{index_name: string, column: string, has: array<int, string>, wants: string}> wants: 'none' | 'composite'
+     */
+    public function lowCardinalityMismatches(CustomTable $table): array
+    {
+        if (static::lowCardinalityMode() === 'off') {
+            return [];
+        }
+        $db_table_name = getDBTableName($table);
+        $has = [];
+        foreach (DB::connection()->getSchemaBuilder()->getIndexes($db_table_name) as $i) {
+            $has[(string)$i['name']] = array_map('strval', (array)$i['columns']);
+        }
+        $present = [];
+        foreach ($this->plan($table)['candidates'] as $c) {
+            if ($c['status'] === 'present' && isset($has[(string)$c['index_name']])) {
+                // judged as if it were to be made now
+                $present[] = ['status' => 'candidate'] + $c;
+            }
+        }
+        $out = [];
+        foreach ($this->applyCardinality($db_table_name, $present) as $c) {
+            $columns = $has[(string)$c['index_name']];
+            if ($c['status'] === 'excluded_low_cardinality') {
+                $out[] = ['index_name' => (string)$c['index_name'], 'column' => (string)$c['column'], 'has' => $columns, 'wants' => 'none'];
+            } elseif ($c['shape'] === 'composite' && $columns !== static::indexColumns($c)) {
+                $out[] = ['index_name' => (string)$c['index_name'], 'column' => (string)$c['column'], 'has' => $columns, 'wants' => 'composite'];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Drop the automatic indexes of lowCardinalityMismatches() (a table reading physical; outside any transaction,
+     * with the short lock wait). The index chain (runOnce) then makes (column, id) where the mode wants it. Each
+     * drop is kept in the history of the indexes of the table and logged.
+     *
+     * @return array<string, string> index name => 'dropped' | 'failed'
+     */
+    public function dropLowCardinalityMismatches(CustomTable $table): array
+    {
+        if (!$this->availability->isAvailable()) {
+            throw new StorageConversionException('conversion is not available', ['missing' => $this->availability->missing()]);
+        }
+        $storage = TableStorage::fresh($table);
+        if (DB::transactionLevel() > 0 || $storage->state() !== StorageState::PHYSICAL_READ) {
+            return [];
+        }
+        $db_table_name = getDBTableName($table);
+        $out = [];
+        foreach ($this->lowCardinalityMismatches($table) as $m) {
+            $code = null;
+            try {
+                DdlLockTimeout::run(function () use ($db_table_name, $m) {
+                    DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($m) {
+                        $blueprint->dropIndex($m['index_name']);
+                    });
+                });
+            } catch (\Illuminate\Database\QueryException $ex) {
+                $code = PhysicalSchemaManager::dbErrorCode($ex);
+            }
+            $dropped = !$this->indexExists($db_table_name, $m['index_name']);
+            $out[$m['index_name']] = $dropped ? 'dropped' : 'failed';
+            $this->record($table, $storage->generation(), ['index_name' => $m['index_name'], 'column' => $m['column'], 'shape' => $m['wants']],
+                $dropped ? 'dropped' : 'failed', $dropped ? 'low_cardinality_' . $m['wants'] : ($code ?? 'not_dropped'));
+            Log::info('storage: an automatic index of a column with few values was dropped (' . static::lowCardinalityMode() . ')',
+                ['table_id' => $table->id, 'index' => $m['index_name'], 'wants' => $m['wants'], 'dropped' => $dropped, 'code' => $code]);
+        }
+        return $out;
+    }
+
+    /**
+     * How a column with few values is indexed (config exment.storage_auto_index_low_cardinality):
+     *  'composite' - the index is made on (column, id) when the user turned the search index on for it
+     *                (a view sorting by it or not); a column a view only filters, summarizes or groups by gets none
+     *  'skip'      - none for those either, except a column a view sorts by (search index on): (column, id)
+     *  'off'       - no estimate: every candidate gets its index on the column alone (as before)
+     * Not set (or not one of these): by the database, defaultLowCardinalityMode().
+     */
+    public static function lowCardinalityMode(): string
+    {
+        $mode = config('exment.storage_auto_index_low_cardinality');
+        $mode = is_string($mode) ? strtolower(trim($mode)) : '';
+        if (in_array($mode, ['composite', 'skip', 'off'], true)) {
+            return $mode;
+        }
+        return static::defaultLowCardinalityMode(PhysicalSchemaManager::driverFamily());
+    }
+
+    /**
+     * The mode when none is set (ISS00064, 1,000,000 rows, 2026-12-10, "=" on a user column with few values):
+     * MariaDB 10.11 took 835 ms with the index (column, id), 882 ms with the index on the column alone and 354 ms
+     * without an index (the primary key read backwards, stopping at the page): 'skip'. MySQL 8 took 0.4-0.5 s with
+     * any of them and uses (column, id) for the sort: 'composite' (SQL Server too).
+     */
+    public static function defaultLowCardinalityMode(string $family): string
+    {
+        return $family === 'mariadb' ? 'skip' : 'composite';
+    }
+
+    /**
+     * Columns with few values (ISS00064, 1,000,000 rows, 2026-12-10). An index on a column of 8 statuses or a few
+     * assignees matches 1/8 or more of the table. With such an index MariaDB 10.11 filtered a list
+     * (`status = x ... ORDER BY id DESC LIMIT 20`) in 1.0-1.2 s (status) and 4.4 s (assignee) where MySQL 8 took
+     * 0.3 s: it reads the matching rows through the index instead of the primary key backwards, stopping after the
+     * page (to be confirmed with EXPLAIN on the measurement machine). So:
+     *  - such a column gets no index when only a view filters, summarizes or groups by it: the filter of a list is
+     *    then answered from the primary key (newest first, stops at the page), as on a table in JSON without the
+     *    search index; only the first count of the pages scans (it is kept afterwards, ExtendedBuilder);
+     *  - when the user turned the search index on (H-21: the converted table keeps it; only such a column is sorted
+     *    by a view), the
+     *    index is (column, id): the id is an explicit part of the key, so `column = x ORDER BY id` and
+     *    `ORDER BY column, id` (every list is sorted by id last, ExtendedBuilder) are read in the order of the index
+     *    and stop at the page, on every engine, without relying on the engine adding the primary key to the
+     *    index (InnoDB does: MySQL plans the same as with (column), nothing lost there).
+     * The estimate: the first N rows of the primary key (exment.storage_auto_index_low_cardinality_sample, 10,000),
+     * their non-empty values counted and the distinct ones among them - one query for every candidate of the table.
+     * Few values: at least ..._min_rows (1,000) non-empty values and distinct / non-empty < ..._ratio (0.01).
+     * A sparse column (mostly empty) is not "few values": its index finds the few rows that have one.
+     *
+     * @param array<int, array<string, mixed>> $candidates
+     * @return array<int, array<string, mixed>>
+     */
+    private function applyCardinality(string $db_table_name, array $candidates): array
+    {
+        $mode = static::lowCardinalityMode();
+        if ($mode === 'off') {
+            return $candidates;
+        }
+        $columns = [];
+        foreach ($candidates as $c) {
+            if ($c['status'] === 'candidate') {
+                $columns[] = (string)$c['staging_column'];
+            }
+        }
+        $stats = static::sampleCardinality($db_table_name, $columns);
+        $ratio = (float)config('exment.storage_auto_index_low_cardinality_ratio', 0.01);
+        $minRows = max(1, (int)config('exment.storage_auto_index_low_cardinality_min_rows', 1000));
+        foreach ($candidates as $k => $c) {
+            $s = $stats[(string)$c['staging_column']] ?? null;
+            if ($c['status'] !== 'candidate' || $s === null) {
+                continue;
+            }
+            $candidates[$k]['cardinality'] = $s;
+            $low = $s['non_empty'] >= $minRows && $s['distinct'] < $s['non_empty'] * $ratio;
+            if (!$low) {
+                continue;
+            }
+            $sorted = in_array('sort', (array)$c['used_by'], true);
+            if ($sorted || ($mode === 'composite' && $c['source'] === 'setting')) {
+                $candidates[$k]['shape'] = 'composite';
+            } else {
+                $candidates[$k]['status'] = 'excluded_low_cardinality';
+            }
+        }
+        return $candidates;
+    }
+
+    /**
+     * The non-empty and the distinct values of $columns among the first N rows of the table, in one query.
+     * Empty when the sample cannot be read (the decision then keeps the plain index, as before).
+     *
+     * @param array<int, string> $columns
+     * @return array<string, array{non_empty: int, distinct: int}>
+     */
+    public static function sampleCardinality(string $db_table_name, array $columns): array
+    {
+        if (empty($columns)) {
+            return [];
+        }
+        $sample = max(1, (int)config('exment.storage_auto_index_low_cardinality_sample', 10000));
+        $grammar = DB::connection()->getQueryGrammar();
+        $selects = [];
+        foreach (array_values($columns) as $i => $column) {
+            $w = $grammar->wrap($column);
+            // $w is a column name wrapped by the query grammar, $i an index: not user input
+            // @phpstan-ignore argument.type
+            $selects[] = new \Illuminate\Database\Query\Expression("COUNT($w) AS n$i");
+            // @phpstan-ignore argument.type
+            $selects[] = new \Illuminate\Database\Query\Expression("COUNT(DISTINCT $w) AS d$i");
+        }
+        try {
+            $inner = DB::table($db_table_name)->select($columns)->orderBy('id')->limit($sample);
+            $row = (array)DB::query()->fromSub($inner, 'sample_rows')->select($selects)->first();
+        } catch (\Throwable $ex) {
+            return [];
+        }
+        $out = [];
+        foreach (array_values($columns) as $i => $column) {
+            $out[$column] = ['non_empty' => (int)($row["n$i"] ?? 0), 'distinct' => (int)($row["d$i"] ?? 0)];
+        }
+        return $out;
+    }
+
+    /**
+     * Whether the engine gets the generated index columns as (column_<suuid>, id): MySQL 8.0+ and MariaDB 10.5+.
+     * Not SQL Server (its index columns are made by its own grammar), not older versions, not an unknown version.
+     */
+    public static function supportsCompositeGeneratedIndex(string $family, ?string $serverVersion): bool
+    {
+        $version = static::parseServerVersion($serverVersion);
+        if ($version === null) {
+            return false;
+        }
+        if ($family === 'mysql') {
+            return version_compare($version, '8.0.0', '>=');
+        }
+        if ($family === 'mariadb') {
+            return version_compare($version, '10.5.0', '>=');
+        }
+        return false;
+    }
+
+    /**
+     * The version number of a server version string ('8.0.36', '10.11.6-MariaDB-1:10.11.6+maria~ubu2204',
+     * '5.5.5-10.11.6-MariaDB': the 5.5.5- some MariaDB servers put first for old clients is not the version).
+     */
+    public static function parseServerVersion(?string $serverVersion): ?string
+    {
+        $v = trim((string)$serverVersion);
+        if (stripos($v, 'mariadb') !== false && strpos($v, '5.5.5-') === 0) {
+            $v = substr($v, 6);
+        }
+        if (!preg_match('/^(\d+)\.(\d+)(?:\.(\d+))?/', $v, $m)) {
+            return null;
+        }
+        return $m[1] . '.' . $m[2] . '.' . ($m[3] ?? '0');
+    }
+
+    /**
+     * The statement that rebuilds the index of a generated index column as (column, id) under the same name, or
+     * null where it is not made. One ALTER: the old index is dropped only together with the new one being added
+     * (a failure leaves the table as it was). The same statement on MySQL and MariaDB; the engine picks the online
+     * way (both build a secondary index of a virtual column in place, with writes allowed).
+     *
+     * @param callable(string): string $wrap the grammar's wrap of a column / index name
+     */
+    public static function compositeGeneratedIndexSql(string $family, string $wrappedTable, string $index, string $column, callable $wrap): ?string
+    {
+        if (!in_array($family, ['mysql', 'mariadb'], true)) {
+            return null;
+        }
+        return 'ALTER TABLE ' . $wrappedTable . ' DROP INDEX ' . $wrap($index) . ', ADD INDEX ' . $wrap($index)
+            . ' (' . $wrap($column) . ', ' . $wrap('id') . ')';
+    }
+
+    /** The version string of the connected server, or null. */
+    private static function serverVersion(): ?string
+    {
+        try {
+            return strval(DB::connection()->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION));
+        } catch (\Throwable $ex) {
+            return null;
+        }
+    }
+
+    /**
+     * The generated index columns of the columns whose index setting is on, and the shape of their index:
+     *  'composite'          - (column_<suuid>, id) already
+     *  'upgrade'            - (column_<suuid>) alone: rebuilt as (column_<suuid>, id) at the end of the chain
+     *  'missing'            - no generated column or no index of that name (nothing is made here)
+     *  'other_shape'        - an index of that name on other columns (left alone)
+     *  'unsupported_engine' - SQL Server, MySQL before 8.0, MariaDB before 10.5
+     *  'off'                - exment.storage_auto_index_low_cardinality = off (indexes as before)
+     *
+     * @param array<int, array<string, mixed>> $indexes Schema::getIndexes of the table
+     * @param array<string, bool> $columnsPresent
+     * @return array<int, array{column: string, generated_column: string, index_name: string, status: string}>
+     */
+    private function generatedIndexes(CustomTable $table, array $indexes, array $columnsPresent): array
+    {
+        $byName = [];
+        foreach ($indexes as $i) {
+            $byName[(string)$i['name']] = array_map('strval', (array)($i['columns'] ?? []));
+        }
+        $family = PhysicalSchemaManager::driverFamily();
+        $supported = null;
+        $out = [];
+        foreach ($table->custom_columns_cache as $column) {
+            if (!$column->index_enabled) {
+                continue;
+            }
+            $name = PhysicalNaming::virtualColumn($column);
+            $index = "index_$name";
+            $entry = ['column' => (string)$column->column_name, 'generated_column' => $name, 'index_name' => $index, 'status' => 'missing'];
+            if (!isset($columnsPresent[$name]) || !isset($byName[$index])) {
+                $out[] = $entry;
+                continue;
+            }
+            $columns = $byName[$index];
+            if ($columns === [$name, 'id']) {
+                $entry['status'] = 'composite';
+            } elseif ($columns !== [$name]) {
+                $entry['status'] = 'other_shape';
+            } elseif (static::lowCardinalityMode() === 'off') {
+                $entry['status'] = 'off';
+            } else {
+                if ($supported === null) {
+                    $supported = static::supportsCompositeGeneratedIndex($family, $family === 'sqlsrv' ? null : self::serverVersion());
+                }
+                $entry['status'] = $supported ? 'upgrade' : 'unsupported_engine';
+            }
+            $out[] = $entry;
+        }
+        return $out;
+    }
+
+    /**
+     * Rebuild the index of each generated index column of a table reading physical as (column, id) - see
+     * generatedIndexes(). Outside any transaction, with the short lock wait. A failure keeps the index on the
+     * column alone (one statement) and is logged (error code only); the next end of the chain tries again.
+     *
+     * @return array<string, string> index name => 'upgraded' | 'failed'
+     */
+    public function upgradeGeneratedIndexes(CustomTable $table): array
+    {
+        if (DB::transactionLevel() > 0 || TableStorage::fresh($table)->state() !== StorageState::PHYSICAL_READ) {
+            return [];
+        }
+        $db_table_name = getDBTableName($table);
+        $schema = DB::connection()->getSchemaBuilder();
+        if (!$schema->hasTable($db_table_name)) {
+            return [];
+        }
+        $present = [];
+        foreach ($schema->getColumns($db_table_name) as $c) {
+            $present[(string)$c['name']] = true;
+        }
+        $grammar = DB::connection()->getQueryGrammar();
+        $family = PhysicalSchemaManager::driverFamily();
+        $out = [];
+        foreach ($this->generatedIndexes($table, $schema->getIndexes($db_table_name), $present) as $g) {
+            if ($g['status'] !== 'upgrade') {
+                continue;
+            }
+            $sql = static::compositeGeneratedIndexSql($family, $grammar->wrapTable($db_table_name), $g['index_name'], $g['generated_column'], [$grammar, 'wrap']);
+            if ($sql === null) {
+                continue;
+            }
+            $code = null;
+            try {
+                DdlLockTimeout::run(function () use ($sql) {
+                    DB::statement($sql);
+                });
+            } catch (\Illuminate\Database\QueryException $ex) {
+                $code = PhysicalSchemaManager::dbErrorCode($ex);
+            }
+            $columns = null;
+            foreach (DB::connection()->getSchemaBuilder()->getIndexes($db_table_name) as $i) {
+                if ((string)$i['name'] === $g['index_name']) {
+                    $columns = array_map('strval', (array)$i['columns']);
+                }
+            }
+            if ($columns === [$g['generated_column'], 'id']) {
+                $out[$g['index_name']] = 'upgraded';
+                Log::info('storage: the index of a generated index column is now (column, id)', ['table_id' => $table->id, 'index' => $g['index_name']]);
+            } else {
+                $out[$g['index_name']] = 'failed';
+                Log::warning('storage: the index of a generated index column was kept on the column alone', ['table_id' => $table->id, 'index' => $g['index_name'], 'code' => $code, 'present' => $columns !== null]);
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * How an index may be built on SQL Server (null on other drivers):
+     *  - 'online'  : the engine edition supports CREATE INDEX ... WITH (ONLINE = ON)
+     *                (SERVERPROPERTY('EngineEdition') 3 = Enterprise/Developer/Evaluation,
+     *                5 = Azure SQL Database, 8 = Azure SQL Managed Instance);
+     *  - 'offline' : other editions, only with exment.storage_auto_index_sqlsrv_allow_offline
+     *                (an offline build blocks the table - operate it in a maintenance window);
+     *  - 'refused' : other editions without that setting.
+     */
+    public static function sqlServerIndexMode(): ?string
+    {
+        if (PhysicalSchemaManager::driverFamily() !== 'sqlsrv') {
+            return null;
+        }
+        try {
+            $edition = (int)(DB::selectOne("SELECT CAST(SERVERPROPERTY('EngineEdition') AS int) AS e")->e ?? 0);
+        } catch (\Throwable $ex) {
+            $edition = 0;
+        }
+        if (in_array($edition, [3, 5, 8], true)) {
+            return 'online';
+        }
+        return boolval(config('exment.storage_auto_index_sqlsrv_allow_offline', false)) ? 'offline' : 'refused';
+    }
+
+    /**
+     * Settle an earlier claim from the actual schema. Returns null while it may still be running.
+     *
+     * @param \stdClass $run
+     */
+    private function reconcile(CustomTable $table, $run): ?string
+    {
+        $counts = Projection::decode($run->counts ?? null) ?? [];
+        $name = (string)($counts['index_name'] ?? '');
+        if ($name !== '' && $this->indexExists(getDBTableName($table), $name)) {
+            $this->finish((int)$run->id, $counts, 'created', 'reconciled');
+            return 'created';
+        }
+        $age = time() - strtotime((string)$run->started_at);
+        if ($age > (int)config('exment.storage_auto_index_claim_timeout', self::CLAIM_TIMEOUT_SECONDS)) {
+            $this->finish((int)$run->id, $counts, 'failed', 'abandoned');
+            return 'abandoned';
+        }
+        return null;
+    }
+
+    private function indexExists(string $db_table_name, string $name): bool
+    {
+        foreach (DB::connection()->getSchemaBuilder()->getIndexes($db_table_name) as $i) {
+            if ((string)$i['name'] === $name) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function remaining(CustomTable $table): int
+    {
+        $plan = $this->plan($table);
+        if (!$plan['enabled'] || $plan['headroom'] < 1) {
+            return 0;
+        }
+        return count(array_filter($plan['candidates'], function ($c) use ($plan) {
+            return $c['status'] === 'candidate' && ($plan['budget'] !== null || static::needsNoBudget($c));
+        }));
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     */
+    private function record(CustomTable $table, int $generation, array $entry, string $outcome, ?string $reason): void
+    {
+        $runId = StorageRunRepository::create((int)$table->id, self::KIND, $generation, null);
+        $this->finish($runId, $entry, $outcome, $reason);
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     */
+    private function finish(int $runId, array $entry, string $outcome, ?string $reason): void
+    {
+        StorageRunRepository::update($runId, [
+            'status' => StorageRunRepository::STATUS_COMPLETED,
+            'result' => $outcome,
+            'counts' => [
+                'index_name' => $entry['index_name'] ?? null,
+                'column' => $entry['column'] ?? null,
+                'staging_column' => $entry['staging_column'] ?? null,
+                'shape' => $entry['shape'] ?? null,
+                'outcome' => $outcome,
+                'reason' => $reason,
+            ],
+            'finished_at' => now(),
+        ]);
+    }
+}

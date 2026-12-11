@@ -4,7 +4,7 @@ declare(strict_types=1);
 $finder = PhpCsFixer\Finder::create()->in([
     'src/',
     'tests/',
-]);
+])->exclude('iss64');
 $config = new PhpCsFixer\Config();
 
 return $config

@@ -453,6 +453,12 @@ class BlankFormBuilder
                 static::makeColumn($table, $field, $index + 1, $index === 0);
             }
 
+            // its storage: EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage), decided with all its columns there (as a
+            // template is): over a limit of the database the table stays JSON (M3) instead of an ALTER refused
+            // half way; otherwise the typed columns are made at once, while the table is still empty
+            System::clearRequestSession();
+            \Exceedone\Exment\Services\Storage\NewTableStorage::apply(CustomTable::getEloquent($table->id), \Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode(), \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
+
             if (isset($screen['menu_parent_id'])) {
                 $order = intval(Menu::where('parent_id', $screen['menu_parent_id'])->max('order')) + 1;
                 Menu::insert([

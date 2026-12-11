@@ -120,6 +120,236 @@ abstract class CustomValue extends ModelBase
     // protected $appends = ['label'];
     protected $hidden = ['laravel_admin_escape'];
 
+    /**
+     * Hidden attributes, plus the hybrid-storage staging columns (pcol_<suuid>) the row has:
+     * they are internal and never part of the public value / API output (02 §15.2).
+     * Matched by name pattern on the loaded attributes only - no metadata lookup; a JSON table
+     * has no such attribute, so its hidden list is unchanged.
+     *
+     * @return array<int, string>
+     */
+    public function getHidden()
+    {
+        $hidden = parent::getHidden();
+        foreach (array_keys($this->attributes) as $name) {
+            if (\Exceedone\Exment\Services\Storage\PhysicalNaming::isInternalAttribute((string)$name)) {
+                $hidden[] = $name;
+            }
+        }
+        return $hidden;
+    }
+
+    /**
+     * Hybrid storage: the dual-write context of the save in progress (null: JSON-only save).
+     *
+     * @var \Exceedone\Exment\Services\Storage\DualWriteContext|null
+     */
+    protected $storageWriteContext;
+
+    /**
+     * Save through the storage write protocol (Services\Storage\StorageWriteGate).
+     *
+     * Before the storage migration: exactly as before. After it, every save runs in a
+     * transaction that reads the table's storage row under a shared lock first (participation:
+     * a state transition waits for it):
+     *  - JSON-only states (json, provisioned): the save as before, JSON only;
+     *  - projecting states (dual-write states and physical_read): the statement's own
+     *    INSERT/UPDATE carries the complete JSON value (the shadow in physical_read), the typed
+     *    columns and value_original, projected from the JSON it writes (getAttributesForInsert /
+     *    getDirtyForUpdate) - including disable_saving_event, restore_revision and saveQuietly
+     *    saves, whose own normalization (none) and lack of events are unchanged;
+     *  - cleaning / cleaned / failed: the write is refused.
+     *
+     * @param array<string, mixed> $options
+     * @return bool
+     */
+    public function save(array $options = [])
+    {
+        $table = $this->custom_table;
+        if (!($table instanceof CustomTable) || !\Exceedone\Exment\Services\Storage\TableStorage::installed()) {
+            return parent::save($options);
+        }
+        // the conversion cannot run here and the table is JSON: nothing to wait for (ISS00064 H-02)
+        if (\Exceedone\Exment\Services\Storage\StorageWriteGate::skipsGate($table)) {
+            return parent::save($options);
+        }
+
+        return $this->getConnection()->transaction(function () use ($options, $table) {
+            $storage = \Exceedone\Exment\Services\Storage\StorageWriteGate::lock($table);
+            if (\Exceedone\Exment\Services\Storage\StorageWriteGate::classify($storage, $table) === \Exceedone\Exment\Services\Storage\StorageWriteGate::JSON_ONLY) {
+                return parent::save($options);
+            }
+
+            // saveQuietly / withoutEvents included: the gate and the projection are not model
+            // events (save() and the final SQL hooks), so a quiet save keeps its lack of events
+            // and of prepare() and is still projected from the JSON it writes
+            // A table that reads physical shows the typed columns. A row whose JSON was changed around
+            // Exment (a plugin, an SQL) would be saved with the old typed values over that change: refused
+            // and logged instead (ISS00064 H-07). The other states read the JSON, which this save writes.
+            if ($storage !== null && $storage->state() === \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ) {
+                $divergent = \Exceedone\Exment\Services\Storage\PublicValueResolver::divergentColumns($this);
+                if (count($divergent) > 0) {
+                    \Log::warning('hybrid storage: a row changed outside Exment is not saved over (table ' . $table->table_name . ', id ' . $this->id . ', columns ' . implode(',', $divergent) . ')');
+                    throw new \Exceedone\Exment\Exceptions\StorageConversionException(
+                        "write refused: row {$this->id} of table {$table->table_name} has a value in its JSON that differs from its typed column (" . implode(', ', $divergent) . '); it was changed outside Exment',
+                        ['table' => $table->table_name, 'id' => $this->id, 'columns' => $divergent]
+                    );
+                }
+            }
+            $this->storageWriteContext = new \Exceedone\Exment\Services\Storage\DualWriteContext($storage, $table);
+            try {
+                return parent::save($options);
+            } finally {
+                $this->storageWriteContext = null;
+            }
+        });
+    }
+
+    /**
+     * The UPDATE attributes, plus the dual-write projection of the `value` it writes.
+     * Runs after the updating event and every listener, right before the statement.
+     *
+     * @return array<string, mixed>
+     */
+    protected function getDirtyForUpdate()
+    {
+        return ValueWriter::projectStatement($this, parent::getDirtyForUpdate(), false);
+    }
+
+    /**
+     * The INSERT attributes, plus the dual-write projection of the `value` it writes.
+     * Runs after the creating event and every listener, right before the statement.
+     *
+     * @return array<string, mixed>
+     */
+    protected function getAttributesForInsert()
+    {
+        return ValueWriter::projectStatement($this, parent::getAttributesForInsert(), true);
+    }
+
+    /**
+     * The public `value` (hybrid storage, Services\Storage\PublicValueResolver): the stored JSON
+     * for a table not reading physical (as the json cast returned it); on a table reading
+     * physical, reconstructed from the typed columns, value_original and the retained JSON.
+     * Writing `value` is unchanged (json cast).
+     *
+     * @param mixed $raw
+     * @return mixed
+     */
+    public function getValueAttribute($raw)
+    {
+        // "value" is read for every column of every row (getValue, the label, the grid, the board) and each read
+        // used to decode the json again and, on a table reading the typed columns, rebuild it from them (ISS00064:
+        // the lists of a converted table were 80-100 ms slower). What the row gives does not change while the
+        // stored json, the json it was loaded with, and the other attributes do not: kept for this instance.
+        $signature = [$raw, $this->original['value'] ?? null, $this->exists, count($this->attributes)];
+        if ($this->publicValueMemo !== null && $this->publicValueMemo[0] === $signature) {
+            return $this->publicValueMemo[1];
+        }
+        $public = $this->resolvePublicValue($raw);
+        $this->publicValueMemo = [$signature, $public];
+        return $public;
+    }
+
+    /**
+     * @var array{0: array<int, mixed>, 1: mixed}|null the last public value of getValueAttribute() and what it was
+     *      made from; forgotten when an attribute is set (setAttribute, setRawAttributes, setStorageAttribute)
+     */
+    protected $publicValueMemo;
+
+    /**
+     * @param string $key
+     * @param mixed $value
+     * @return mixed
+     */
+    public function setAttribute($key, $value)
+    {
+        $this->publicValueMemo = null;
+        return parent::setAttribute($key, $value);
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     * @param bool $sync
+     * @return $this
+     */
+    public function setRawAttributes(array $attributes, $sync = false)
+    {
+        $this->publicValueMemo = null;
+        return parent::setRawAttributes($attributes, $sync);
+    }
+
+    /**
+     * @param mixed $raw
+     * @return mixed
+     */
+    private function resolvePublicValue($raw)
+    {
+        $json = $raw === null ? null : (is_array($raw) ? $raw : $this->fromJson($raw));
+        if (!is_array($json) && $json !== null) {
+            return $json;
+        }
+        $public = \Exceedone\Exment\Services\Storage\PublicValueResolver::resolve($this, $json);
+        // the encrypted columns are read as their plain values (ISS00148). This accessor takes the
+        // place of the json cast, where castAttribute() does it, so it is done here as well: for the
+        // stored json, and for a table reading physical (its typed columns hold the encrypted text).
+        if (is_array($public)
+            && ((is_string($raw) && str_contains($raw, \Exceedone\Exment\Services\Encryption\EncryptedValue::PREFIX))
+                || $this->storageReadsPhysical())) {
+            $public = \Exceedone\Exment\Services\Encryption\EncryptedColumns::decryptValues($public, $this->custom_table);
+        }
+        return $public;
+    }
+
+    /** @var bool|null memo of storageReadsPhysical() for this instance */
+    protected $storageReadsPhysical;
+
+    /** Whether this record's table reads physical (from the cached table model; memoized). */
+    public function storageReadsPhysical(): bool
+    {
+        if ($this->storageReadsPhysical === null) {
+            $table = $this->custom_table;
+            $this->storageReadsPhysical = $table instanceof CustomTable
+                && \Exceedone\Exment\Services\Storage\TableStorage::fromModel($table)->readsPhysical();
+        }
+        return $this->storageReadsPhysical;
+    }
+
+    /** Whether `value` was assigned in memory since the row was loaded (raw text compare). */
+    public function valueChangedInMemory(): bool
+    {
+        return ($this->attributes['value'] ?? null) !== ($this->original['value'] ?? null);
+    }
+
+    /** @return \Exceedone\Exment\Services\Storage\DualWriteContext|null */
+    public function storageWriteContext()
+    {
+        return $this->storageWriteContext;
+    }
+
+    /**
+     * Set an internal storage attribute (typed column / value_original) for the save in progress
+     * and make sure it is part of the statement even when the loaded value is the same.
+     *
+     * @param mixed $value
+     */
+    public function setStorageAttribute(string $name, $value): void
+    {
+        $this->publicValueMemo = null;
+        $this->attributes[$name] = $value;
+        unset($this->original[$name]);
+    }
+
+    /**
+     * JSON text in the same encoding the `value` column gets (the model's json cast).
+     *
+     * @param array<string, mixed> $value
+     */
+    public function encodeStorageJson(array $value): string
+    {
+        return $this->asJson($value);
+    }
+
     // @phpstan-ignore-next-line
     protected $keepRevisionOf = ['value'];
 
@@ -648,6 +878,8 @@ abstract class CustomValue extends ModelBase
             $model->rememberPreviousCommentText();
 
             if ($model->disable_saving_event) {
+                // W6: a save that skips ValueWriter::prepare - observation only, before its SQL
+                ValueWriteObservation::emit(ValueWriteObservation::save(ValueWriteObservation::KIND_SAVING_DISABLED, $model));
                 // the encrypted columns are written encrypted, whatever saves the row (ISS00148)
                 \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptForSave($model);
                 return;
@@ -669,6 +901,9 @@ abstract class CustomValue extends ModelBase
 
                 // re-get field data --------------------------------------------------
                 $model->prepareValue();
+            } else {
+                // W6: the revision value as it is, no ValueWriter::prepare - observation only, before its SQL
+                ValueWriteObservation::emit(ValueWriteObservation::save(ValueWriteObservation::KIND_RESTORE_REVISION, $model));
             }
 
             // the encrypted columns are written encrypted (ISS00148), the revision too
@@ -977,42 +1212,9 @@ abstract class CustomValue extends ModelBase
     {
         ///// saving event for image, file event
         // https://github.com/z-song/laravel-admin/issues/1024
-        // because on value edit display, if before upload file and not upload again, don't post value.
-        $value = $this->value;
-        $original = json_decode_ex($this->getRawOriginal('value'), true);
-        // get  columns
-        $custom_columns = $this->custom_table->custom_columns_cache;
-
-        // loop columns
-        $update_flg = false;
-        foreach ($custom_columns as $custom_column) {
-            $column_name = $custom_column->column_name;
-            // get saving value
-            $v = $custom_column->column_item->setCustomValue($this)->saving();
-            // if has value, update
-            if (isset($v)) {
-                array_set($value, $column_name, $v);
-                $update_flg = true;
-            }
-
-            if ($this->setAgainOriginalValue($value, $original, $custom_column)) {
-                $update_flg = true;
-            }
-        }
-
-        // array_forget if $v is null
-        // if not execute this, mysql column "virtual" returns string "null".
-        foreach ($value as $k => $v) {
-            if (is_null($v)) {
-                $update_flg = true;
-                array_forget($value, $k);
-            }
-        }
-
-        // if update
-        if ($update_flg) {
-            $this->setAttribute('value', $value);
-        }
+        // the full snapshot of the value: column saving(), omitted keys from the original (V-3),
+        // null keys removed (V-2) - the single-record write point (ValueWriter, B1)
+        ValueWriter::prepare($this);
     }
 
     /**
@@ -1022,26 +1224,7 @@ abstract class CustomValue extends ModelBase
     // @phpstan-ignore-next-line
     protected function setAgainOriginalValue(&$value, $original, $custom_column)
     {
-        if (is_null($value)) {
-            $value = [];
-        }
-        $column_name = $custom_column->column_name;
-        // if not key, set from original
-        if (array_key_exists($column_name, $value)) {
-            return false;
-        }
-        // if column has $remove_file_columns, continue.
-        // property "$remove_file_columns" uses user wants to delete file
-        if (in_array($column_name, $this->remove_file_columns())) {
-            return false;
-        }
-
-        if (!array_key_value_exists($column_name, $original)) {
-            return false;
-        }
-
-        $value[$column_name] = array_get($original, $column_name);
-        return true;
+        return ValueWriter::takeOriginal($this, $value, $original, $custom_column);
     }
 
     /**
@@ -1417,7 +1600,8 @@ abstract class CustomValue extends ModelBase
             }
         }
 
-        return $this->setJson('value', $key, $val, $forgetIfNull);
+        ValueWriter::set($this, $key, $val, (bool)$forgetIfNull);
+        return $this;
     }
 
     /**
@@ -1462,7 +1646,8 @@ abstract class CustomValue extends ModelBase
     // @phpstan-ignore-next-line
     public function setValueDirectly($key, $val = null, $forgetIfNull = false)
     {
-        return $this->setJson('value', $key, $val, $forgetIfNull);
+        ValueWriter::set($this, $key, $val, (bool)$forgetIfNull);
+        return $this;
     }
 
     /**
@@ -1979,13 +2164,18 @@ abstract class CustomValue extends ModelBase
     // @phpstan-ignore-next-line
     public function getSum($custom_column)
     {
-        $name = $custom_column->getQueryKey();
+        $name = $custom_column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_CAST);
 
         if (!isset($name)) {
             return 0;
         }
-        return $this->getChildrenValues($custom_column, true)
-            ->sum($name);
+        $query = $this->getChildrenValues($custom_column, true);
+        if (\DB::connection()->getDriverName() === 'sqlsrv') {
+            // json_value() is text, and SQL Server cannot sum text (a column without the index setting reads the JSON)
+            // @phpstan-ignore argument.type (the SQL text is made of the grammar's quoted names and fixed words; every value is bound)
+            return $query->sum(\DB::raw('try_convert(float, ' . \DB::connection()->getQueryGrammar()->wrap($name) . ')'));
+        }
+        return $query->sum($name);
     }
 
     /**
@@ -2003,7 +2193,7 @@ abstract class CustomValue extends ModelBase
 
             // @phpstan-ignore-next-line
             if (ColumnType::isSelectTable($relation->column_type) && $relation->indexEnabled()) {
-                $index_name = $relation->getIndexColumnName();
+                $index_name = ColumnQueryKey::index($relation)->expression();
                 // get children values where this id
                 $query = getModelName(CustomTable::getEloquent($relation))::where($index_name, $this->id);
                 return $returnBuilder ? $query : $query->get();
@@ -2036,7 +2226,7 @@ abstract class CustomValue extends ModelBase
         if (is_json($revision_value)) {
             $revision_value = \json_decode_ex($revision_value, true);
         }
-        $this->value = $revision_value;
+        ValueWriter::replace($this, $revision_value);
         return $this;
     }
 
@@ -2282,6 +2472,7 @@ abstract class CustomValue extends ModelBase
     // @phpstan-ignore-next-line
     public function setValueModel()
     {
+        System::syncModelCacheUser();
         $key = sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->custom_table_name, $this->id);
         System::setRequestSession($key, $this);
 

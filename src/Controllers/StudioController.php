@@ -302,6 +302,8 @@ class StudioController extends AdminControllerBase
                 throw $e;
             }
         }
+        // a table made as JSON because it cannot have typed columns (NewTableStorage, M3): said to the administrator
+        \Exceedone\Exment\Services\Storage\NewTableStorage::flashNotes();
         // the columns were made one per item, in the posted order
         $columnIds = $table->custom_columns()->orderBy('id')->pluck('id')->map(function ($id) {
             return intval($id);

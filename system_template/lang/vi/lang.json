@@ -651,6 +651,11 @@
             "title": "Chế độ bảo trì"
         },
         {
+            "menu_type": "system",
+            "menu_name": "storage_conversion",
+            "title": "Chuyển đổi cách lưu bảng"
+        },
+        {
             "menu_type": "parent_node",
             "menu_name": "admin_logs",
             "title": "Quản trị: Nhật ký và kiểm tra"
