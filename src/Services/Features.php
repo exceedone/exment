@@ -765,11 +765,13 @@ class Features
         // the typed (physical) columns of the hybrid storage (ISS00064): the conversion of a table and the
         // creation of a table with typed columns. Listed only when the server allows it
         // (EXMENT_STORAGE_CONVERSION_ENABLED); off until it is turned on. No endpoints: the conversion page
-        // stays open for the steps back to JSON (Storage\ConversionSwitch)
+        // stays open for the steps back to JSON (Storage\ConversionSwitch). Its menu (storage_conversion, in
+        // "Admin Setting") shows while it is on, so Feature management shows it as the menu of the feature
         if (Storage\ConversionSwitch::serverEnabled()) {
             $core[Storage\ConversionSwitch::FEATURE] = static::definition([
                 'label' => 'exment::exment.feature.features.storage_conversion',
                 'description' => 'exment::exment.feature.features.storage_conversion_help',
+                'menu' => 'storage_conversion',
                 'who' => false,
             ]);
         }
