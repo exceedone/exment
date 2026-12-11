@@ -45,6 +45,12 @@ class BackupRun extends Model
      */
     public bool $keyWarning = false;
 
+    /**
+     * A restore after which the update (the same as `php artisan exment:update`) was done too: in
+     * the status file only (the end screen says it), not a column.
+     */
+    public bool $restoreUpdated = false;
+
     public const KIND_BACKUP = 'backup';
     public const KIND_RESTORE = 'restore';
 
@@ -233,6 +239,7 @@ class BackupRun extends Model
             'errors' => $this->errors,
             'message' => $this->message,
             'key_warning' => $this->keyWarning,
+            'updated' => $this->restoreUpdated,
         ];
     }
 }
