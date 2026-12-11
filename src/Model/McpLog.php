@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int|null $result_bytes
  * @property string|null $args
  * @property string|null $ip
+ * @property string|null $masked
  * @property \Carbon\Carbon|null $created_at
  */
 class McpLog extends Model

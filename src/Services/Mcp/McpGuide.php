@@ -47,7 +47,12 @@ class McpGuide
      */
     public static function scopes(): array
     {
-        return array_values(array_unique(array_values(array_diff_key(static::TOOL_SCOPES, array_flip(static::MEMBER_TOOLS)))));
+        $scopes = array_values(array_unique(array_values(array_diff_key(static::TOOL_SCOPES, array_flip(static::MEMBER_TOOLS)))));
+        // the work of the AI workers (BYO AI), while the feature is on
+        if (Features::enabled(Features::AI_AGENT)) {
+            $scopes[] = ApiScope::AI_WORK;
+        }
+        return $scopes;
     }
 
     /** The address of the MCP server of this site. */
@@ -127,7 +132,7 @@ class McpGuide
                 'name' => $name,
                 // the words of the page; the English the AI reads when there are none
                 'description' => \app('translator')->has('exment::exment.api.mcp.tool_help.' . $name) ? strval(exmtrans('api.mcp.tool_help.' . $name)) : strval($tool['description']),
-                'scope' => strval(static::TOOL_SCOPES[$name] ?? ''),
+                'scope' => strval(static::TOOL_SCOPES[$name] ?? (in_array($name, AiTaskTools::NAMES, true) ? ApiScope::AI_WORK : '')),
             ];
         }
         return $out;

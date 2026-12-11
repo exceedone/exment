@@ -193,6 +193,10 @@ class ViewBuilder
         $out = [];
         foreach ($table->custom_columns()->get() as $column) {
             /** @var CustomColumn $column */
+            // the columns "Not given to AI" (BYO AI) are as columns that are not there
+            if (\Exceedone\Exment\Services\Ai\AiDataFilter::columnExcluded($column)) {
+                continue;
+            }
             $out[strval($column->column_name)] = $column;
         }
         return $out;
