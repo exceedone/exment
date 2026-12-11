@@ -201,6 +201,12 @@ class LogOperation extends BaseLogOperation
             // follower, the secret authenticates the webhook.
             'system_line_channel_token',
             'system_line_channel_secret',
+            // the same credentials as named by a LINE plugin's settings. The bare names
+            // "channel_secret" / "channel_access_token" are not listed: outside the values
+            // of a record LogPrivacy::maskSecrets() masks them already (suffix _secret /
+            // _token), and inside one they may be a user-defined column, like client_secret.
+            'line_channel_secret',
+            'line_channel_access_token',
             // the address of the Teams workflow: whoever has it can post to the chats
             'system_teams_workflow_url',
             'system_teams_workflow_url_new',
