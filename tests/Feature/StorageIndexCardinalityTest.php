@@ -570,7 +570,9 @@ class StorageIndexCardinalityTest extends FeatureTestBase
             $this->assertStringNotContainsStringIgnoringCase('ignore index', $sql, 'the count is left to the optimizer');
         }
         $expected = array_map('intval', $filter(DB::table($name))->whereNull('deleted_at')->orderBy('id')->limit(20)->pluck('id')->all());
-        $this->assertSame($expected, array_map('intval', collect($page->items())->pluck('id')->all()), 'the same rows');
+        $this->assertSame($expected, array_map(function ($item): int {
+            return intval(data_get($item, 'id'));
+        }, (array)$page->items()), 'the same rows');
         $this->assertSame($filter(DB::table($name))->whereNull('deleted_at')->count(), $page->total());
 
         if (!$mariadb || $deletedAt === null) {
@@ -590,7 +592,9 @@ class StorageIndexCardinalityTest extends FeatureTestBase
 
         // the trash keeps the index of deleted_at
         $log = $queries(function () use ($table, $filter) {
-            $filter(CustomTable::getEloquent($table->id)->getValueQuery()->onlyTrashed())->paginate(20);
+            $model = CustomTable::getEloquent($table->id)->getValueModel();
+            $this->assertNotNull($model);
+            $filter($model->onlyTrashed())->paginate(20);
         });
         foreach ($log as $sql) {
             $this->assertStringNotContainsStringIgnoringCase('ignore index', $sql, 'the trash');

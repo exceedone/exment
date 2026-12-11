@@ -88,7 +88,7 @@ final class StorageListIndexHint
             $found = null;
             try {
                 foreach (DB::connection()->getSchemaBuilder()->getIndexes($table) as $index) {
-                    $columns = array_map('strval', (array)($index['columns'] ?? []));
+                    $columns = array_map('strval', (array)$index['columns']);
                     if ($columns === [self::SOFT_DELETE_COLUMN] && empty($index['primary']) && empty($index['unique'])
                         && preg_match('/^[A-Za-z0-9_$]+$/', strval($index['name']))) {
                         $found = strval($index['name']);
