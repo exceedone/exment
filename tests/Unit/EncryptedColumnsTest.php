@@ -377,13 +377,16 @@ class EncryptedColumnsTest extends UnitTestBase
         }
     }
 
+    /** @var string the output of the last generatedId() (Artisan::output() is read once) */
+    protected $generateOutput = '';
+
     /**
      * The id of the key "exment:data-key generate" makes, from its output.
      */
     protected function generatedId(): string
     {
         $this->assertSame(0, \Artisan::call('exment:data-key', ['action' => 'generate']));
-        $output = \Artisan::output();
+        $output = $this->generateOutput = \Artisan::output();
         $this->assertSame(1, preg_match('/DATA_ENCRYPTION_KEYS="([a-z0-9]+):/', $output, $match), $output);
         return strval($match[1] ?? '');
     }
@@ -405,7 +408,7 @@ class EncryptedColumnsTest extends UnitTestBase
         $this->keys('');
         $this->assertSame(['k1'], DataKeyCheck::usedIds());
         $this->assertSame('k2', $this->generatedId());
-        $output = \Artisan::output();
+        $output = $this->generateOutput;
         $this->assertStringContainsString('k1', $output);
         $this->assertStringContainsString('exment:data-key import', $output);
 
@@ -416,7 +419,7 @@ class EncryptedColumnsTest extends UnitTestBase
         $this->keys('k2:' . base64_encode(str_repeat('b', 32)) . ',k1:' . base64_encode(str_repeat('a', 32)));
         $this->assertSame(['k1', 'k3'], DataKeyCheck::usedIds());
         $this->assertSame('k4', $this->generatedId());
-        $this->assertStringContainsString('k3', \Artisan::output());
+        $this->assertStringContainsString('k3', $this->generateOutput);
 
         // an id kept in the copy of the keys is not given again either
         System::data_key_backup_ids(['k1', 'k2', 'k7']);
