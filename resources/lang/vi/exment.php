@@ -6056,6 +6056,18 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'filter_on' => 'Đang dùng',
         'filter_off' => 'Không dùng',
         'filter_new' => 'Mới',
+        // the groups of the features in a tab (Features::GROUPS)
+        'groups' => [
+            'apps' => 'Ứng dụng nghiệp vụ',
+            'packs' => 'Gói và chứng từ',
+            'data' => 'Dữ liệu và tệp',
+            'screens' => 'Màn hình và tiện dụng',
+            'security' => 'Bảo mật và nhật ký',
+            'operation' => 'Vận hành và bảo trì',
+            'notify' => 'Thông báo',
+            'api' => 'API và tích hợp',
+            'other' => 'Khác',
+        ],
         'shown' => ':shown / :total',
         'who_child_help' => 'Trong số những người được sử dụng plugin, những người dùng được chọn tại đây có thể sử dụng. Quản trị viên hệ thống luôn có thể sử dụng.',
         'menu_missing' => 'Không có trong menu. Khi lưu, mục này sẽ được thêm vào cuối "Cài đặt: Hệ thống".',

@@ -37,6 +37,18 @@
 /* a tab with a change not saved yet */
 .exm-feature .exm-feature-tab-changed::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #c77700; margin-left: 6px; vertical-align: middle; }
 .exm-feature [data-feature-pane][hidden] { display: none; }
+/* the headings of the groups in a tab: a click folds the group (not while searching: what is found is shown) */
+.exm-feature .exm-feature-group-head > th { padding: 10px 4px 4px !important; border-top: 0 !important; }
+.exm-feature .exm-feature-group-toggle { font: inherit; font-weight: 600; background: transparent; border: 0; padding: 2px 4px; color: inherit; cursor: pointer; }
+.exm-feature .exm-feature-group-toggle:focus-visible { outline: 2px solid var(--exm-ui-accent, #3c8dbc); outline-offset: 2px; }
+.exm-feature .exm-feature-group-toggle .fa { width: 1em; transition: transform .15s; }
+.exm-feature tbody[data-feature-collapsed] .exm-feature-group-toggle .fa { transform: rotate(-90deg); }
+.exm-feature .exm-feature-group-count { font-size: .8em; font-weight: normal; opacity: .7; margin-left: 6px; }
+.exm-feature:not(.exm-feature-searching) tbody[data-feature-collapsed] > tr[data-feature-row] { display: none; }
+/* a folded group with a change not saved yet */
+.exm-feature .exm-feature-group-changed .exm-feature-group-toggle::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #c77700; margin-left: 6px; vertical-align: middle; }
+/* a feature not used: its name and its text dimmed (the switch and the buttons stay as they are) */
+.exm-feature tr.exm-feature-off > td:first-child > strong, .exm-feature tr.exm-feature-off .exm-feature-desc { opacity: .55; }
 /* the save button stays in sight on a long page (as at the bottom of a form) */
 .exm-feature .exm-feature-save { position: sticky; bottom: 0; z-index: 5; margin-bottom: 0; }
 .exm-feature .exm-feature-save .box-footer { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
@@ -60,6 +72,8 @@
     .exm-feature .exm-feature-child td:first-child { padding-left: 0 !important; }
     .exm-feature .exm-feature-groups { max-height: none; }
     .exm-feature .table-responsive { overflow-x: visible; }
+    .exm-feature tbody tr.exm-feature-group-head { border: 0; padding: 4px 0; margin-bottom: 4px; }
+    .exm-feature tr.exm-feature-group-head > th { display: block; padding: 4px 0 !important; }
 }
 </style>
 <form method="post" action="{{ $action }}" class="exm-feature" id="exm-feature-form">
@@ -118,11 +132,30 @@
                         <th>{{ exmtrans('feature.name') }}</th><th class="exm-feature-col" style="width:130px">{{ exmtrans('feature.status') }}</th>
                         <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_admin_help') }}</div></th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
                     </tr></thead>
-                    <tbody>
-                        @foreach ($exmRows as $f)
-                            @include('exment::feature._row', ['f' => $f, 'role_groups' => $role_groups, 'menu_url' => $menu_url, 'child' => false, 'muted' => false])
-                        @endforeach
-                    </tbody>
+                    {{-- the rows by their group (Features::GROUPS), each group a tbody under its heading, which
+                         folds it (kept for this browser). A tab where no feature has a group: no headings --}}
+                    @php
+                        $exmGrouped = [];
+                        foreach ($exmRows as $f) {
+                            $exmGrouped[$f['group'] ?? \Exceedone\Exment\Services\Features::GROUP_OTHER][] = $f;
+                        }
+                        $exmGrouped = array_filter(array_replace(array_fill_keys(\Exceedone\Exment\Services\Features::GROUPS, []), $exmGrouped));
+                        $exmHeadings = count(array_diff(array_keys($exmGrouped), [\Exceedone\Exment\Services\Features::GROUP_OTHER])) > 0;
+                    @endphp
+                    @foreach ($exmGrouped as $exmGroup => $exmGroupRows)
+                        <tbody @if ($exmHeadings) data-feature-group="{{ $exmCategory }}.{{ $exmGroup }}" @endif>
+                            @if ($exmHeadings)
+                                <tr class="exm-feature-group-head" data-feature-group-head>
+                                    <th colspan="4"><button type="button" class="exm-feature-group-toggle" data-feature-group-toggle aria-expanded="true">
+                                        <i class="fa fa-chevron-down" aria-hidden="true"></i> {{ exmtrans('feature.groups.' . $exmGroup) }}<span class="exm-feature-group-count" data-feature-group-count="{{ count($exmGroupRows) }}">{{ count($exmGroupRows) }}</span>
+                                    </button></th>
+                                </tr>
+                            @endif
+                            @foreach ($exmGroupRows as $f)
+                                @include('exment::feature._row', ['f' => $f, 'role_groups' => $role_groups, 'menu_url' => $menu_url, 'child' => false, 'muted' => false])
+                            @endforeach
+                        </tbody>
+                    @endforeach
                 </table>
             </div>
         </div>
@@ -291,11 +324,77 @@
         try { wanted = sessionStorage.getItem(tabKey); } catch (e) { wanted = null; }
         if (wanted) { showTab(wanted, false); } else if (tabs.length > 0) { showTab(tabs[0].getAttribute('data-feature-tab'), false); }
     })();
-    // a tab with a change not saved yet gets a dot
+    // a tab with a change not saved yet gets a dot (and so does the heading of its group)
     function markTabs() {
         tabs.forEach(function (tab) {
             var pane = form.querySelector('[data-feature-pane="' + tab.getAttribute('data-feature-tab') + '"]');
             tab.classList.toggle('exm-feature-tab-changed', !!(pane && pane.querySelector('tr.exm-feature-changed')));
+        });
+        form.querySelectorAll('tbody[data-feature-group]').forEach(function (body) {
+            var head = body.querySelector('[data-feature-group-head]');
+            if (head) { head.classList.toggle('exm-feature-group-changed', !!body.querySelector('tr.exm-feature-changed')); }
+        });
+        markOff();
+    }
+    // a feature not used: dimmed, following its switch
+    function markOff() {
+        form.querySelectorAll('tr[data-feature-row]').forEach(function (row) {
+            var sw = row.querySelector('[data-feature-switch]');
+            if (sw) { row.classList.toggle('exm-feature-off', !sw.checked); }
+        });
+    }
+
+    // the groups of a tab: a heading folds its group; the groups folded are kept for this browser
+    // exm-feature-groups:begin
+    function readFolded(text) {
+        var list;
+        try { list = JSON.parse(text || '[]'); } catch (e) { return []; }
+        return Array.isArray(list) ? list.filter(function (id) { return typeof id === 'string' && id !== ''; }) : [];
+    }
+    function toggleFolded(list, id) {
+        var rest = list.filter(function (other) { return other !== id; });
+        if (rest.length === list.length) { rest.push(id); }
+        return rest;
+    }
+    // the count of a group: while searching, its rows found (the heading hidden with none); else all of them
+    function groupCount(total, rows, searching) {
+        if (!searching) { return { count: total, hide: false }; }
+        var count = 0;
+        for (var i = 0; i < rows.length; i++) {
+            if (!rows[i].hidden) { count++; }
+        }
+        return { count: count, hide: count === 0 };
+    }
+    // exm-feature-groups:end
+    var foldKey = 'exment.feature.folded';
+    var folded = [];
+    try { folded = readFolded(localStorage.getItem(foldKey)); } catch (e) { folded = []; }
+    function showFolded() {
+        form.querySelectorAll('tbody[data-feature-group]').forEach(function (body) {
+            var on = folded.indexOf(body.getAttribute('data-feature-group')) >= 0;
+            body.toggleAttribute('data-feature-collapsed', on);
+            var button = body.querySelector('[data-feature-group-toggle]');
+            if (button) { button.setAttribute('aria-expanded', on ? 'false' : 'true'); }
+        });
+    }
+    form.addEventListener('click', function (e) {
+        var button = e.target.closest('[data-feature-group-toggle]');
+        if (!button) { return; }
+        var body = button.closest('tbody[data-feature-group]');
+        if (!body) { return; }
+        folded = toggleFolded(folded, body.getAttribute('data-feature-group'));
+        try { localStorage.setItem(foldKey, JSON.stringify(folded)); } catch (err) {}
+        showFolded();
+    });
+    showFolded();
+    function countGroups(searching) {
+        form.querySelectorAll('tbody[data-feature-group]').forEach(function (body) {
+            var badge = body.querySelector('[data-feature-group-count]');
+            var head = body.querySelector('[data-feature-group-head]');
+            var total = badge ? parseInt(badge.getAttribute('data-feature-group-count'), 10) || 0 : 0;
+            var result = groupCount(total, body.querySelectorAll('tr[data-feature-row]'), searching);
+            if (badge) { badge.textContent = String(result.count); }
+            if (head) { head.hidden = result.hide; }
         });
     }
     form.addEventListener('change', function () { setTimeout(markTabs, 0); });
@@ -377,6 +476,9 @@
             }
             pane.hidden = !!current && pane.getAttribute('data-feature-pane') !== current.getAttribute('data-feature-tab');
         });
+        // while searching, the groups folded are open (what is found is in sight)
+        form.classList.toggle('exm-feature-searching', searching);
+        countGroups(searching);
         countTabs(searching);
     }
     // the count of a tab: while searching, the rows found in it; without a search, the full count again.

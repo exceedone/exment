@@ -438,7 +438,10 @@ class FeatureController extends AdminControllerBase
             'has_menu' => count(Features::menusOf($definition)) > 0,
             'menu_exists' => count(Features::menusOf($definition)) > 0 && collect(Features::menusOf($definition))->every(fn ($menu) => in_array($menu, $this->systemMenuNames(), true)),
             'note' => $key === Features::STUDIO ? exmtrans('feature.studio_note') : (isset($definition['pack']) ? $this->packNote($key) : null),
-            'manual_url' => Features::manualUrl($key),
+            // a feature of Exment without a page of its own in the manual: the page of Feature management
+            'manual_url' => Features::manualUrl($key) ?? (isset($definition['plugin']) ? null : getManualUrl('feature')),
+            // the heading it is under in its tab (Features::GROUPS; null: under its plugin)
+            'group' => Features::group($key),
             // a feature that installs tables, menus... (FeaturePacks)
             'pack' => isset($definition['pack']),
             // a pack the site has that lacks something (an update), and its last update (an undo)

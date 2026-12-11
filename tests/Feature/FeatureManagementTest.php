@@ -373,7 +373,8 @@ class FeatureManagementTest extends FeatureTestBase
             // Exment's own: a page of the manual
             $this->assertSame(getManualUrl('studio'), Features::manualUrl(Features::STUDIO));
             $this->assertSame(getManualUrl('file_server'), Features::manualUrl(Features::FILE_SERVER));
-            $this->assertNull(Features::manualUrl(Features::MCP), 'a feature without a manual');
+            $this->assertSame(getManualUrl('mcp'), Features::manualUrl(Features::MCP));
+            $this->assertNull(Features::manualUrl(\Exceedone\Exment\Services\Automation\Automations::FEATURE), 'a feature without a manual');
 
             // a plugin's: its own URL, or a page; anything else is dropped
             Features::register('exment_test.own', ['label' => 'Own', 'endpoints' => ['plugins/exment_test/own'], 'manual' => 'https://example.com/manual/own']);
