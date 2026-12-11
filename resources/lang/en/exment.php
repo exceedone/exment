@@ -4848,7 +4848,7 @@ If it was not you, change your password and tell the administrators.",
         'menu_name' => 'Menu Name',
         'title' => 'Menu View Name',
         'visible_role_groups' => 'Role groups that see it',
-        'visible_role_groups_help' => 'Show this group of the menu, with the menus in it, only to the members of the chosen role groups. Empty shows it to everyone, as before (the permissions of the menus inside still apply). System administrators always see it.',
+        'visible_role_groups_help' => 'Show this group of the menu, with the menus in it, only to the members of the chosen role groups. Empty shows it to everyone, as before (the permissions of the menus inside still apply). System administrators always see it. Others still see the menus of the tables they have a permission on.',
         // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
         'admin_groups' => [
             'data' => 'Admin: Data',

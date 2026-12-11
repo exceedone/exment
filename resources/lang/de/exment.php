@@ -4826,7 +4826,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'menu_name' => 'Menüname (alphanumerisch)',
         'title' => 'Anzeigename des Menüs',
         'visible_role_groups' => 'Sichtbar für Rollengruppen',
-        'visible_role_groups_help' => 'Zeigt diese Menügruppe mit den darin enthaltenen Menüs nur den Mitgliedern der gewählten Rollengruppen an. Leer bedeutet wie bisher: für alle sichtbar (die Berechtigungen der enthaltenen Menüs gelten weiterhin). Systemadministratoren sehen sie immer.',
+        'visible_role_groups_help' => 'Zeigt diese Menügruppe mit den darin enthaltenen Menüs nur den Mitgliedern der gewählten Rollengruppen an. Leer bedeutet wie bisher: für alle sichtbar (die Berechtigungen der enthaltenen Menüs gelten weiterhin). Systemadministratoren sehen sie immer. Andere sehen weiterhin die Menüs der Tabellen, für die sie eine Berechtigung haben.',
         // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
         'admin_groups' => [
             'data' => 'Verwaltung: Daten',
