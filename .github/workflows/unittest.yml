@@ -46,6 +46,9 @@ env:
   EXMENT_BOILERPLATE_REPOSITORY: exceedone/exment-boilerplate
   # the parts the feature tests are run in, side by side
   FEATURE_PARTS: 3
+  # the shards the conversion tests of the hybrid storage are run in, side by side (about 40 files at
+  # 75-90 s each did not fit in 90 minutes on one job)
+  STORAGE_PARTS: 2
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
@@ -87,6 +90,7 @@ jobs:
           import json, os, sys
           default = sys.argv[1]
           parts = int(os.environ['FEATURE_PARTS'])
+          storage_parts = int(os.environ['STORAGE_PARTS'])
           full = os.environ['FULL'] == 'true'
           tests = ['unit'] + [f'feature-{i}' for i in range(1, parts + 1)] + ['browser']
           jobs = []
@@ -96,9 +100,11 @@ jobs:
               for test in tests:
                   add('default', default, db, test)
           # storage: the tests of the hybrid storage that convert real tables (tests/Support/run-storage-tests.sh);
-          # they are not transactional, so they run apart from the unit and feature parts, on a database of their own
+          # they are not transactional, so they run apart from the unit and feature parts, on a database of their own,
+          # in STORAGE_PARTS shards (storage-1, storage-2, ...)
           for db in (['mysql', 'mariadb'] if full else ['mysql']):
-              add('default', default, db, 'storage')
+              for i in range(1, storage_parts + 1):
+                  add('default', default, db, f'storage-{i}')
           add('default', default, 'mysql', 'skeleton')
           if full:
               more = [v for v in os.environ['MORE_PHP'].split() if v]
@@ -293,25 +299,33 @@ jobs:
       # other jobs' data. The root account and the app user come from the environment of the database
       # container, so no password is written here.
       - name: Create the database of the conversion tests
-        if: matrix.test == 'storage'
+        if: startsWith(matrix.test, 'storage-')
         working-directory: docker-exment
         run: |
           docker compose -f docker-compose.yml -f docker-compose.${{ matrix.db }}.yml exec -T ${{ matrix.db }} sh -c '${{ matrix.db }} -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS exment_test; GRANT ALL PRIVILEGES ON exment_test.* TO \"$MYSQL_USER\"@\"%\"; FLUSH PRIVILEGES;"'
 
       # One file per process, each on a freshly initialised database; fails when the guards do not pass
       # (every test would skip itself) and when a file ends without its PHPUnit summary. The database
-      # host is the docker service (mysql, mariadb), which the guard accepts when it is named.
+      # host is the docker service (mysql, mariadb), which the guard accepts when it is named. Each job runs
+      # one shard of STORAGE_PARTS (the script deals the files out in turn).
       - name: PHPUnit Test (the conversion of the hybrid storage)
-        if: matrix.test == 'storage'
-        # about 45 files at 75-90 s each (a fresh database per file): 53 min on MySQL, over 60 on MariaDB (2026-12-11)
-        timeout-minutes: 90
+        if: startsWith(matrix.test, 'storage-')
+        # about 40 files at 75-90 s each (a fresh database per file) went over 90 min on MySQL in one job
+        # (2026-12-11): about 30 min a shard
+        timeout-minutes: 60
         working-directory: docker-exment
         run: |
           set -o pipefail
+          part="${{ matrix.test }}"; part="${part#storage-}"
           docker compose -f docker-compose.yml exec -T \
             -e EXMENT_TEST_CONVERSION_DATABASE=exment_test \
             -e EXMENT_TEST_CONVERSION_HOSTS=${{ matrix.db }} \
-            php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh 2>&1 | tee "$RUNNER_TEMP/storage.log"
+            php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh "$part" "$STORAGE_PARTS" 2>&1 | tee "$RUNNER_TEMP/storage.log"
+          # the script ends with "files run: n, failed: 0" when every file passed: without that line, it did not
+          if ! grep -qE '^files run: [1-9][0-9]*, failed: 0,' "$RUNNER_TEMP/storage.log"; then
+            echo "::error::the conversion tests ended without their summary line, or with a failure"
+            exit 1
+          fi
 
       - name: PHPUnit Test
         if: matrix.test == 'unit' || matrix.test == 'browser'
