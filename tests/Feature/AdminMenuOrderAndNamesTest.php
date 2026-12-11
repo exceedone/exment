@@ -334,4 +334,160 @@ class AdminMenuOrderAndNamesTest extends FeatureTestBase
         $this->assertSame(0, intval($this->row('system', 'trash')->parent_id ?? -1));
         $this->assertSame($admin, DB::table('admin_menu')->where('parent_id', $this->groupId('admin'))->where('menu_type', 'system')->orderBy('order')->orderBy('id')->pluck('id')->all());
     }
+
+    /**
+     * Puts the menus of a group in this order (ids), numbered from 1.
+     *
+     * @param int[] $ids
+     */
+    protected function putInOrder(array $ids): void
+    {
+        $order = 1;
+        foreach ($ids as $id) {
+            DB::table('admin_menu')->where('id', $id)->update(['order' => $order++]);
+        }
+    }
+
+    /**
+     * @return int[] the ids of the menus of the group, in their order
+     */
+    protected function childIds(int $parent): array
+    {
+        return DB::table('admin_menu')->where('parent_id', $parent)->orderBy('order')->orderBy('id')->pluck('id')->map(function ($id) {
+            return intval($id);
+        })->all();
+    }
+
+    /**
+     * The safety check right after its settings in "Admin Setting" (as on ex1task).
+     */
+    protected function putSafetyCheckNextToItsSettings(int $admin): int
+    {
+        $safety = intval($this->row('custom', 'safety_check')->id ?? 0);
+        $setting = intval($this->systemRow('safety_check_setting')->id);
+        $ids = [];
+        foreach ($this->childIds($admin) as $id) {
+            if ($id === $safety) {
+                continue;
+            }
+            $ids[] = $id;
+            if ($id === $setting) {
+                $ids[] = $safety;
+            }
+        }
+        $this->putInOrder($ids);
+        return $safety;
+    }
+
+    public function testTheSafetyCheckNextToItsSettingsStays(): void
+    {
+        $this->makeSiteBefore800();
+        $admin = intval($this->groupId('admin'));
+        $safety = $this->putSafetyCheckNextToItsSettings($admin);
+        $children = $this->childIds($admin);
+
+        $this->migrate();
+
+        $this->assertSame($admin, intval($this->row('custom', 'safety_check')->parent_id ?? 0));
+        // and "Admin Setting" keeps the order they gave (the two side by side)
+        $this->assertSame($children, $this->childIds($admin));
+        $ids = $this->childIds($admin);
+        $position = array_search(intval($this->systemRow('safety_check_setting')->id), $ids, true);
+        $this->assertIsInt($position);
+        $this->assertSame($safety, $ids[$position + 1] ?? null);
+
+        // again: nothing more
+        $after = $this->snapshot();
+        $this->migrate();
+        $this->assertEquals($after, $this->snapshot());
+    }
+
+    public function testTheSafetyCheckFirstInTheGroupStays(): void
+    {
+        $this->makeSiteBefore800();
+        $admin = intval($this->groupId('admin'));
+        $safety = intval($this->row('custom', 'safety_check')->id ?? 0);
+        $this->putInOrder(array_merge([$safety], array_values(array_diff($this->childIds($admin), [$safety]))));
+
+        $this->migrate();
+
+        $this->assertSame($admin, intval($this->row('custom', 'safety_check')->parent_id ?? 0));
+    }
+
+    /**
+     * A safety check without a menu_name (made again by hand, as on ex1task): found by its page.
+     */
+    public function testASafetyCheckWithoutAMenuName(): void
+    {
+        $this->makeSiteBefore800();
+        $admin = intval($this->groupId('admin'));
+        $safety = $this->putSafetyCheckNextToItsSettings($admin);
+        DB::table('admin_menu')->where('id', $safety)->update(['menu_name' => null, 'title' => '安否確認', 'uri' => 'safety_check']);
+        $children = $this->childIds($admin);
+
+        // next to its settings: it stays, and so does the order of the group
+        $this->migrate();
+        $this->assertSame($admin, intval(DB::table('admin_menu')->where('id', $safety)->value('parent_id')));
+        $this->assertSame($children, $this->childIds($admin));
+
+        // at the end, where Exment puts it: it goes to the top
+        $this->putInOrder(array_merge(array_values(array_diff($this->childIds($admin), [$safety])), [$safety]));
+        $this->migrate();
+        $this->assertSame(0, intval(DB::table('admin_menu')->where('id', $safety)->value('parent_id')));
+        $this->assertSame(SafetyCheckInstaller::TOP_ORDER, intval(DB::table('admin_menu')->where('id', $safety)->value('order')));
+    }
+
+    public function testTheTrashInDataAndScreensArrangedByHandStays(): void
+    {
+        // "Appearance" (of "Admin Setting" in the layout) put in "Data & screens" with the trash (as on ex1task)
+        $this->makeSiteBefore800();
+        $data = intval($this->groupId('admin_data'));
+        DB::table('admin_menu')->where('id', $this->systemRow('appearance')->id)->update(['parent_id' => $data, 'order' => 40]);
+        $children = $this->childIds($data);
+
+        $this->migrate();
+
+        $this->assertSame($data, intval($this->row('system', 'trash')->parent_id ?? 0));
+        $this->assertSame($children, $this->childIds($data));
+        $after = $this->snapshot();
+        $this->migrate();
+        $this->assertEquals($after, $this->snapshot());
+    }
+
+    public function testTheTrashPutBeforeTheMenusOfTheGroupStays(): void
+    {
+        $this->makeSiteBefore800();
+        $data = intval($this->groupId('admin_data'));
+        $trash = intval($this->systemRow('trash')->id);
+        $this->putInOrder(array_merge([$trash], array_values(array_diff($this->childIds($data), [$trash]))));
+
+        $this->migrate();
+
+        $this->assertSame($data, intval($this->row('system', 'trash')->parent_id ?? 0));
+    }
+
+    public function testAdminSettingInAnOrderOfTheirOwnStays(): void
+    {
+        // only menus of Exment, but two of them (not among the first six) swapped
+        $this->makeSiteBefore800();
+        $admin = intval($this->groupId('admin'));
+        $meili = intval($this->systemRow('meili_setting')->id);
+        $setting = intval($this->systemRow('safety_check_setting')->id);
+        $ids = $this->childIds($admin);
+        $i = array_search($meili, $ids, true);
+        $j = array_search($setting, $ids, true);
+        $this->assertIsInt($i);
+        $this->assertIsInt($j);
+        [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]];
+        $this->putInOrder($ids);
+        $children = array_values(array_diff($this->childIds($admin), [intval($this->row('custom', 'safety_check')->id ?? 0)]));
+
+        $this->migrate();
+
+        $this->assertSame($children, $this->childIds($admin));
+        // what Exment left as it was still changes
+        $this->assertSame(0, intval($this->row('system', 'trash')->parent_id ?? -1));
+        $this->assertSame(0, intval($this->row('custom', 'safety_check')->parent_id ?? -1));
+        $this->assertSame('全文検索の設定', $this->row('system', 'meili_setting')->title ?? null);
+    }
 }
