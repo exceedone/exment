@@ -16,6 +16,10 @@
 /* the rows kept low: the text of a feature in two lines (a click shows it all), the manual by the name */
 .exm-feature .exm-feature-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
 .exm-feature .exm-feature-desc.exm-feature-open { display: block; -webkit-line-clamp: unset; }
+/* the menu column: the note and the link to the menu screen each on its own line, wrapped as text
+   (inline, the link went past the cell and its first letter was cut, as a "x" over the note) */
+.exm-feature .exm-feature-menu-note, .exm-feature .exm-feature-menu-link { display: block; max-width: 100%; white-space: normal; overflow-wrap: break-word; word-break: normal; line-break: auto; }
+.exm-feature .exm-feature-menu-link { margin-top: 2px; opacity: 1; }
 .exm-feature .exm-feature-manual { font-size: .85em; margin-left: 6px; white-space: nowrap; }
 .exm-feature .exm-feature-who { max-width: 260px; }
 .exm-feature th .exm-feature-help { font-weight: normal; }
@@ -130,7 +134,7 @@
                 <table class="table table-condensed">
                     <thead><tr>
                         <th>{{ exmtrans('feature.name') }}</th><th class="exm-feature-col" style="width:130px">{{ exmtrans('feature.status') }}</th>
-                        <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_admin_help') }}</div></th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
+                        <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_admin_help') }}</div></th><th class="exm-feature-col" style="width:170px">{{ exmtrans('feature.menu') }}</th>
                     </tr></thead>
                     {{-- the rows by their group (Features::GROUPS), each group a tbody under its heading, which
                          folds it (kept for this browser). A tab where no feature has a group: no headings --}}
@@ -172,7 +176,7 @@
             <table class="table table-condensed">
                 <thead><tr>
                     <th>{{ exmtrans('feature.name') }}</th><th class="exm-feature-col" style="width:130px">{{ exmtrans('feature.status') }}</th>
-                    <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_child_help') }}</div></th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
+                    <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_child_help') }}</div></th><th class="exm-feature-col" style="width:170px">{{ exmtrans('feature.menu') }}</th>
                 </tr></thead>
                 <tbody>
                     @foreach ($plugins as $p)
