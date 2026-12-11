@@ -5010,6 +5010,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'plugins_carried' => 'Plugins der Vorlage',
         'plugins_left_out' => 'Nicht installierte Plugins',
         'plugins_none' => 'Diese Vorlage enthält keine Plugins.',
+        'plugins_confirm' => 'Die folgenden Plugins werden ebenfalls auf dieser Seite installiert. Fortfahren?',
         'plugin_name' => 'Plugin',
         'plugin_version' => 'Version',
         'plugin_signed' => 'Signiert (offiziell)',
@@ -5022,7 +5023,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'plugin_reasons' => [
             'feature_off' => 'die Funktion „Plugins in Vorlagen“ ist aus',
             'not_signed' => 'nicht signiert, und „Auch die Plugins installieren“ wurde nicht gewählt',
-            'not_admin' => 'nur ein Systemadministrator darf nicht signierte Plugins installieren',
+            'not_chosen' => '„Auch die Plugins installieren“ wurde nicht gewählt (auch signierte offizielle Plugins werden nur dann installiert)',
+            'not_admin' => 'nur ein Systemadministrator darf Plugins installieren',
             'upload_disabled' => 'auf dieser Seite dürfen keine Plugins installiert werden',
             'not_newer' => 'dieselbe oder eine neuere Version ist installiert',
             'same_name' => 'ein anderes Plugin mit demselben Namen ist installiert',
@@ -5033,7 +5035,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
         'plugin_help' => [
             'target_plugins' => 'Die Plugins, die in die Vorlage kommen (mit „Plugins“ im Exportziel). Keines gewählt: die Plugins, deren Zieltabellen unter den exportierten Tabellen sind.',
-            'with_plugins' => 'Eine Vorlage kann Plugins enthalten, Programme, die auf dieser Seite laufen. Offizielle Plugins mit gültiger Signatur werden installiert. Die anderen nur, wenn dies angehakt ist: nur bei einer Vorlage, der Sie vertrauen.',
+            'with_plugins' => 'Eine Vorlage kann Plugins enthalten, Programme, die auf dieser Seite laufen. Sie werden nur installiert, wenn dies angehakt ist (auch offizielle Plugins mit gültiger Signatur). Nicht signierte Plugins nur aus einer Vorlage installieren, der Sie vertrauen. Die enthaltenen Plugins werden unten aufgelistet, sobald eine Datei gewählt ist.',
         ],
         'export_target_options' => [
             'table' => 'Tabelle',
@@ -6113,7 +6115,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'ai_agent' => 'BYO AI: KI-Agenten',
             'ai_agent_help' => 'Eine KI erledigt einen Teil der Arbeit eines Workflow-Schritts (oder eines Plugins): Sie liest die Daten und die gewählten Tabellen und schreibt einen Entwurf (eine Antwort, eine Notiz) in die gewählten Spalten. Personen prüfen ihn, korrigieren ihn und führen die Arbeit weiter. Die Daten der gewählten Tabellen werden an den Dienst der KI gesendet. Für Systemadministratoren.',
             'template_plugins' => 'Plugins in Vorlagen',
-            'template_plugins_help' => 'Eine exportierte Vorlage enthält die Plugins, die ihre Tabellen brauchen (etwa ein Ereignis-Plugin), damit sie auf der anderen Seite mit installiert werden. Ein Plugin ist ein Programm, das auf der Seite läuft: Ein enthaltenes Plugin wird nur installiert, wenn es ein offizielles Plugin mit gültiger Signatur ist oder wenn ein Systemadministrator beim Import „Auch die Plugins installieren“ wählt. Die anderen werden ausgelassen, und der Import nennt sie. Was installiert wird, wird im Betriebsprotokoll festgehalten.',
+            'template_plugins_help' => 'Eine exportierte Vorlage enthält die Plugins, die ihre Tabellen brauchen (etwa ein Ereignis-Plugin), damit sie auf der anderen Seite mit installiert werden. Ein Plugin ist ein Programm, das auf der Seite läuft: Ein enthaltenes Plugin wird nur installiert, wenn ein Systemadministrator beim Import die Liste sieht und „Auch die Plugins installieren“ wählt, mit denselben Prüfungen wie ein hochgeladenes Plugin. Auf einer Seite, auf der das Hochladen von Plugins abgeschaltet ist, und über eine gleiche oder neuere Version wird nichts installiert. Der Import nennt, was ausgelassen wurde, und was installiert wird, wird im Betriebsprotokoll festgehalten.',
             'safety_check' => 'Sicherheitsabfrage',
             'data_maintenance' => 'Datenpflege',
             'data_maintenance_help' => 'Die Administratoren einer Tabelle bereinigen deren Daten auf einmal (derzeit: Anhänge auf einmal löschen). Gelöschte Dateien können nicht wiederhergestellt werden. Benutzer, die die Tabelle ändern dürfen, können die Funktion verwenden.',

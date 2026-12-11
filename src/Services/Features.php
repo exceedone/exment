@@ -271,8 +271,8 @@ class Features
             'who' => false,
         ]);
         // the plugins a template carries (TemplatePlugins): a plugin is PHP that runs on the site,
-        // so off until a system administrator turns it on; then a carried plugin is installed only
-        // when it is signed, or when a system administrator chooses so on the import
+        // so off until a system administrator turns it on; then a carried plugin (signed or not) is
+        // installed only when a system administrator chooses so on the import, and uploads are allowed
         $core[\Exceedone\Exment\Services\TemplateImportExport\TemplatePlugins::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.template_plugins',
             'description' => 'exment::exment.feature.features.template_plugins_help',

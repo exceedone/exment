@@ -123,8 +123,8 @@ class TemplateImporter
         }
     }
     /**
-     * Install the unsigned plugins the template carries too (only a system administrator,
-     * or the console, may: TemplatePlugins::install()).
+     * Install the plugins the template carries too, signed or not (only a system
+     * administrator, or the console, may: TemplatePlugins::install()).
      *
      * @return $this
      */
