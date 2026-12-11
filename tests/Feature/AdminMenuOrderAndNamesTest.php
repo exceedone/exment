@@ -179,6 +179,15 @@ class AdminMenuOrderAndNamesTest extends FeatureTestBase
         foreach (MenuArranger::ADMIN_GROUPS as $name => [$icon]) {
             $icons[$icon][] = 'group:' . $name;
         }
+        // the tables of the install with a menu: the menu shows the icon of the table
+        foreach (static::templateTableIcons() as $name => $icon) {
+            $icons[$icon][] = 'table:' . $name;
+        }
+        // the safety check (the page of every day; its settings have another icon)
+        $icons[SafetyCheckInstaller::ICON][] = 'custom:safety_check';
+        foreach (['document_issuer' => 'table:base_info', 'menu' => 'table:organization', 'safety_check_setting' => 'custom:safety_check'] as $name => $other) {
+            $this->assertNotContains($other, $icons[Define::MENU_SYSTEM_DEFINITION[$name]['icon']], $name);
+        }
         foreach ($icons as $icon => $names) {
             $names = array_values(array_filter($names, function ($name) use ($named, $names) {
                 $group = str_starts_with($name, 'group:') ? substr($name, 6) : null;
@@ -191,6 +200,27 @@ class AdminMenuOrderAndNamesTest extends FeatureTestBase
             $names = array_values(array_diff($names, ['notify']));
             $this->assertLessThanOrEqual(1, count($names), $icon . ': ' . implode(', ', $names));
         }
+    }
+
+    /**
+     * The icons of the tables of system_template that have a menu there.
+     *
+     * @return array<string, string> table_name => icon
+     */
+    public static function templateTableIcons(): array
+    {
+        $json = json_decode(strval(file_get_contents(exment_package_path('system_template/config.json'))), true);
+        $tables = [];
+        foreach ($json['custom_tables'] ?? [] as $table) {
+            $tables[$table['table_name']] = $table['options']['icon'] ?? null;
+        }
+        $icons = [];
+        foreach ($json['admin_menu'] ?? [] as $menu) {
+            if (($menu['menu_type'] ?? null) === 'table' && isset($tables[$menu['menu_name']])) {
+                $icons[$menu['menu_name']] = strval($tables[$menu['menu_name']]);
+            }
+        }
+        return $icons;
     }
 
     public function testTheNamesInEveryLanguage(): void

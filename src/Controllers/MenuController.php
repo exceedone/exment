@@ -30,7 +30,7 @@ class MenuController extends AdminControllerBase
 
     public function __construct()
     {
-        $this->setPageInfo(trans('admin.menu'), trans('admin.menu'), exmtrans('menu.description'), 'fa-sitemap');
+        $this->setPageInfo(trans('admin.menu'), trans('admin.menu'), exmtrans('menu.description'), 'fa-bars');
     }
 
     /**
