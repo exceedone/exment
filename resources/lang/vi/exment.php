@@ -5971,6 +5971,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'show' => 'Hiển thị',
         'no_role_groups' => 'Không có nhóm vai trò nào.',
         'no_plugins' => 'Không có plugin nào.',
+        'plugin_not_found' => 'Không tìm thấy plugin (chưa cài đặt hoặc tên khác). Không thể dùng chức năng này cho đến khi cài đặt plugin.',
         'plugin_everyone_type' => 'Mọi người đều có thể sử dụng plugin loại này.',
         'plugin_everyone_option' => 'Plugin đang được cài đặt là "tất cả người dùng đều có thể sử dụng".',
         'message_not_used' => 'Tính năng này không được sử dụng trên trang này.',
