@@ -95,6 +95,10 @@ jobs:
           for db in (['mysql', 'mariadb'] if full else ['mysql']):
               for test in tests:
                   add('default', default, db, test)
+          # storage: the tests of the hybrid storage that convert real tables (tests/Support/run-storage-tests.sh);
+          # they are not transactional, so they run apart from the unit and feature parts, on a database of their own
+          for db in (['mysql', 'mariadb'] if full else ['mysql']):
+              add('default', default, db, 'storage')
           add('default', default, 'mysql', 'skeleton')
           if full:
               more = [v for v in os.environ['MORE_PHP'].split() if v]
@@ -283,6 +287,31 @@ jobs:
           echo "::error::the database did not accept the app user in 120 seconds"
           docker compose -f docker-compose.yml -f docker-compose.${{ matrix.db }}.yml logs ${{ matrix.db }} | tail -50
           exit 1
+
+      # The conversion tests wipe their database and leave tables behind: they get a database of their
+      # own, named with "test" (a guard of IsolatedConversionExecutionProvider), never the one of the
+      # other jobs' data. The root account and the app user come from the environment of the database
+      # container, so no password is written here.
+      - name: Create the database of the conversion tests
+        if: matrix.test == 'storage'
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.${{ matrix.db }}.yml exec -T ${{ matrix.db }} sh -c '${{ matrix.db }} -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS exment_test; GRANT ALL PRIVILEGES ON exment_test.* TO \"$MYSQL_USER\"@\"%\"; FLUSH PRIVILEGES;"'
+
+      # One file per process, each on a freshly initialised database; fails when the guards do not pass
+      # (every test would skip itself) and when a file ends without its PHPUnit summary. The database
+      # host is the docker service (mysql, mariadb), which the guard accepts when it is named.
+      - name: PHPUnit Test (the conversion of the hybrid storage)
+        if: matrix.test == 'storage'
+        # about 45 files at 75-90 s each (a fresh database per file): 53 min on MySQL, over 60 on MariaDB (2026-12-11)
+        timeout-minutes: 90
+        working-directory: docker-exment
+        run: |
+          set -o pipefail
+          docker compose -f docker-compose.yml exec -T \
+            -e EXMENT_TEST_CONVERSION_DATABASE=exment_test \
+            -e EXMENT_TEST_CONVERSION_HOSTS=${{ matrix.db }} \
+            php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh 2>&1 | tee "$RUNNER_TEMP/storage.log"
 
       - name: PHPUnit Test
         if: matrix.test == 'unit' || matrix.test == 'browser'

@@ -60,6 +60,68 @@ class TemplateImporter
         $this->diskService = new TemplateDiskService();
     }
 
+    /** @var string|null storage mode of the tables this import creates ('physical' or null/'json'); see storageModeOfImport() */
+    protected $storageMode = null;
+
+    /** @var array<string, string> notes for the administrator about the storage of the tables created, by table name */
+    protected $storageNotes = [];
+
+    /**
+     * Notes for the administrator about the storage of the tables the last import created (NewTableStorage).
+     *
+     * @return array<string, string>
+     */
+    public function storageNotes(): array
+    {
+        return $this->storageNotes;
+    }
+
+    /**
+     * The storage mode for the tables this import creates (02 §16). Existing tables keep their mode.
+     */
+    public function setStorageMode(?string $mode): self
+    {
+        $this->storageMode = $mode;
+        return $this;
+    }
+
+    /**
+     * The mode of the tables this import creates: the explicit setter, else the submitted form field,
+     * else EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage: every way into import() - the screen, the console,
+     * the packs, MCP, the templates of plugins - follows the same setting).
+     */
+    protected function storageModeOfImport(): string
+    {
+        return \Exceedone\Exment\Services\Storage\NewTableStorage::resolve($this->storageMode ?? request()->input('storage_mode_request'));
+    }
+
+    /**
+     * Initialize the tables this import CREATED as physical, once their columns exist (schema only; the
+     * data of a template is loaded afterwards by the caller). A failure throws so that no data is loaded
+     * into a table whose schema is not ready; the table stays initializing and is resumed on the conversion screen.
+     *
+     * @param array<int, string> $table_names
+     */
+    protected function initializeCreatedAsPhysical(array $table_names): void
+    {
+        if (empty($table_names) || $this->storageModeOfImport() !== \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
+            return;
+        }
+        if (!app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
+            throw new \Exceedone\Exment\Exceptions\StorageConversionException(exmtrans('custom_table.storage_mode_unavailable'), []);
+        }
+        foreach ($table_names as $table_name) {
+            $table = CustomTable::getEloquent($table_name);
+            if (!($table instanceof CustomTable)) {
+                continue;
+            }
+            // R6: system tables stay JSON (NewTableStorage::apply)
+            $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
+            if (isset($note)) {
+                $this->storageNotes[$table_name] = $note;
+            }
+        }
+    }
     /**
      * Install the unsigned plugins the template carries too (only a system administrator,
      * or the console, may: TemplatePlugins::install()).
@@ -821,7 +883,8 @@ class TemplateImporter
         System::clearCache();
         TemplateSuuids::reset();
 
-        \ExmentDB::transaction(function () use ($json, $system_flg, $is_update, $fromExcel) {
+        $createdTableNames = [];
+        \ExmentDB::transaction(function () use ($json, $system_flg, $is_update, $fromExcel, &$createdTableNames) {
             // tables for default form and views
             $createDefaultTables = [];
 
@@ -838,6 +901,10 @@ class TemplateImporter
                 $obj_table = CustomTable::importTemplate($table, $is_update, [
                     'system_flg' => $system_flg
                 ]);
+
+                if ($obj_table->wasRecentlyCreated) {
+                    $createdTableNames[] = (string)$obj_table->table_name;
+                }
 
                 // if call from excel and created first, append list
                 if ($fromExcel && $obj_table->wasRecentlyCreated) {
@@ -997,6 +1064,9 @@ class TemplateImporter
 
         TemplateSuuids::reset();
         System::clearCache();
+
+        // tables created as physical: the schema is complete here, before any data of the template is loaded
+        $this->initializeCreatedAsPhysical($createdTableNames);
     }
 
     // @phpstan-ignore-next-line

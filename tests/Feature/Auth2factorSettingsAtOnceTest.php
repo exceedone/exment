@@ -101,6 +101,20 @@ class Auth2factorSettingsAtOnceTest extends FeatureTestBase
         $this->get(admin_url('auth/setting'))->assertRedirect(admin_url('auth-2factor'));
     }
 
+    /**
+     * A value of a setting as the cache of this server keeps it (System::cache()).
+     */
+    private function keepInTheCacheOfThisServer(string $name, mixed $value): void
+    {
+        $call = function (string $method, ...$args) {
+            $ref = new \ReflectionMethod(System::class, $method);
+            $ref->setAccessible(true);
+            return $ref->invoke(null, ...$args);
+        };
+        $storeKey = $call('storeKey', $call('getConfigKey', $name));
+        $call('store')->put($storeKey, System::toCacheValue($value), Define::CACHE_CLEAR_MINUTE);
+    }
+
     public function testTheNextPageIsAskedWhenTheCacheHasTheValuesOfBefore(): void
     {
         config(['cache.default' => 'array', 'exment.use_cache' => true]);
@@ -110,8 +124,11 @@ class Auth2factorSettingsAtOnceTest extends FeatureTestBase
         // logged in, 2-step off: the values kept in the cache
         $this->get(admin_url('auth/setting'))->assertOk();
 
-        // turned on; the cache of this server still has the values of before (a new request)
+        // turned on; the cache of this server still has the values of before (a new request). They were kept
+        // by a request outside a transaction: this test runs in one, where what is read is not kept in the
+        // cache (System::writeStore), so the value of before is put there as that request kept it
         $this->turnedOnElsewhere(Carbon::now());
+        $this->keepInTheCacheOfThisServer('login_use_2factor', false);
         System::clearRequestSession();
         $this->assertFalse(System::login_use_2factor());
 

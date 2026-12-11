@@ -1,0 +1,128 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\StorageMode;
+use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Exceptions\StorageConversionException;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Storage\ConversionAvailability;
+use Exceedone\Exment\Services\Storage\EnabledConversion;
+use Exceedone\Exment\Services\Storage\NewTableStorage;
+use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Services\Storage\UnavailableConversion;
+use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\TestDefine;
+
+/**
+ * The storage of new tables is decided in one place (NewTableStorage, ISS00064 M1) by one setting,
+ * EXMENT_STORAGE_NEW_TABLE_MODE = json | column (json by default), and only while the typed columns are
+ * offered. No DDL here: the creation itself is in StorageNewTableModeCreationTest (isolated database).
+ */
+class StorageNewTableModeTest extends FeatureTestBase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        if (!TableStorage::installed()) {
+            $this->markTestSkipped('the storage columns are not migrated');
+        }
+    }
+
+    private function offered(bool $offered): void
+    {
+        $this->app->instance(ConversionAvailability::class, $offered ? new EnabledConversion() : new UnavailableConversion());
+    }
+
+    private function importMode(TemplateImporter $importer): string
+    {
+        $method = new \ReflectionMethod($importer, 'storageModeOfImport');
+        $method->setAccessible(true);
+        return strval($method->invoke($importer));
+    }
+
+    public function testFreshDefaultIsJson(): void
+    {
+        $this->assertSame('json', config('exment.storage_new_table_mode'), 'the default of EXMENT_STORAGE_NEW_TABLE_MODE');
+        $this->offered(true);
+        $this->assertSame(NewTableStorage::MODE_JSON, NewTableStorage::configuredMode());
+        $this->assertSame(StorageMode::JSON, NewTableStorage::defaultMode());
+        $this->assertSame(StorageMode::JSON, NewTableStorage::resolve(null));
+        $this->assertSame(StorageMode::JSON, NewTableStorage::resolve(''));
+        $this->assertSame(StorageMode::JSON, $this->importMode(new TemplateImporter()));
+    }
+
+    public function testColumnMakesNewTablesPhysicalWhileOffered(): void
+    {
+        $this->offered(true);
+        foreach (['column', 'COLUMN', 'physical'] as $value) {
+            config(['exment.storage_new_table_mode' => $value]);
+            $this->assertSame(NewTableStorage::MODE_COLUMN, NewTableStorage::configuredMode(), $value);
+            $this->assertSame(StorageMode::PHYSICAL, NewTableStorage::defaultMode(), $value);
+            $this->assertSame(StorageMode::PHYSICAL, NewTableStorage::resolve(null), $value);
+        }
+        // what was chosen on the screen wins
+        $this->assertSame(StorageMode::JSON, NewTableStorage::resolve(StorageMode::JSON));
+        // an unknown value is "not chosen"
+        $this->assertSame(StorageMode::PHYSICAL, NewTableStorage::resolve('something'));
+        config(['exment.storage_new_table_mode' => 'something']);
+        $this->assertSame(NewTableStorage::MODE_JSON, NewTableStorage::configuredMode());
+    }
+
+    public function testColumnIsIgnoredWhileTheSwitchesAreOff(): void
+    {
+        config(['exment.storage_new_table_mode' => 'column']);
+        $this->offered(false);
+        $this->assertSame(StorageMode::JSON, NewTableStorage::defaultMode());
+        $this->assertSame(StorageMode::JSON, NewTableStorage::resolve(null));
+        $this->assertSame(StorageMode::JSON, $this->importMode(new TemplateImporter()));
+    }
+
+    /**
+     * The template import - and so every caller of import(): the template screen and console, the packs of
+     * Feature management, MCP create_table, the templates of plugins - follows the setting; an explicit mode wins.
+     */
+    public function testTemplateImportFollowsTheSetting(): void
+    {
+        config(['exment.storage_new_table_mode' => 'column']);
+        $this->offered(true);
+        $this->assertSame(StorageMode::PHYSICAL, $this->importMode(new TemplateImporter()));
+        $this->assertSame(StorageMode::JSON, $this->importMode((new TemplateImporter())->setStorageMode(StorageMode::JSON)));
+        request()->merge(['storage_mode_request' => StorageMode::JSON]);
+        $this->assertSame(StorageMode::JSON, $this->importMode(new TemplateImporter()), 'the choice of the import screen');
+        request()->offsetUnset('storage_mode_request');
+
+        config(['exment.storage_new_table_mode' => 'json']);
+        $this->assertSame(StorageMode::JSON, $this->importMode(new TemplateImporter()));
+        $this->assertSame(StorageMode::PHYSICAL, $this->importMode((new TemplateImporter())->setStorageMode(StorageMode::PHYSICAL)));
+    }
+
+    public function testApplyLeavesJsonAndSystemTablesAlone(): void
+    {
+        $this->offered(true);
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT);
+        $this->assertNull(NewTableStorage::apply($table, StorageMode::JSON));
+        $this->assertTrue(TableStorage::fresh($table)->isJson());
+
+        $system = CustomTable::getEloquent(SystemTableName::USER);
+        $this->assertNull(NewTableStorage::apply($system, StorageMode::PHYSICAL), 'R6: a system table stays JSON');
+        $this->assertTrue(TableStorage::fresh($system)->isJson());
+    }
+
+    public function testPhysicalAskedWhereNotOfferedIsRefused(): void
+    {
+        $this->offered(false);
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT);
+        try {
+            NewTableStorage::apply($table, StorageMode::PHYSICAL);
+            $this->fail('physical must be refused while the typed columns are off');
+        } catch (StorageConversionException $ex) {
+            $this->assertSame(exmtrans('custom_table.storage_mode_unavailable'), $ex->getMessage());
+        }
+        $this->assertTrue(TableStorage::fresh($table)->isJson());
+    }
+}

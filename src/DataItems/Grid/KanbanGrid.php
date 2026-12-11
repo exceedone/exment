@@ -1462,8 +1462,11 @@ class KanbanGrid extends GridBase
             } catch (\Throwable $e) {
                 $columns = [];
             }
+            // Not the staging columns of the hybrid storage either (pcol_<suuid>, value_original): a card takes its values from
+            // value, and a row read without them gives the JSON shadow, which is the public value (PublicValueResolver). So a
+            // converted table is read as cheaply as a JSON one, and this list is the same before and after a conversion.
             static::$stored_columns[$table] = array_values(array_filter($columns, function ($column) {
-                return strpos($column, 'column_') !== 0;
+                return strpos($column, 'column_') !== 0 && !\Exceedone\Exment\Services\Storage\PhysicalNaming::isInternalAttribute($column);
             }));
         }
         $stored = static::$stored_columns[$table];
@@ -1681,7 +1684,7 @@ class KanbanGrid extends GridBase
         $expr = $grammar->wrap($this->columnKey($lane_column));
 
         if ($lane === static::EMPTY_KEY) {
-            $query->whereRaw('(' . $expr . ' is null or ' . $expr . " = '')");
+            $query->whereRaw('(' . $this->sqlBlank($expr, $lane_column) . ')');
             return;
         }
 
@@ -1819,7 +1822,7 @@ class KanbanGrid extends GridBase
                 $query->whereRaw('1 = 0');
             } else {
                 $due = $grammar->wrap($this->columnKey($limit_column));
-                $query->whereRaw('(' . $due . ' is not null and ' . $due . " <> '' and " . $due . ' < ' . $this->sqlNow() . ')');
+                $query->whereRaw('(' . $this->sqlFilled($due, $limit_column) . ' and ' . $due . ' < ' . $this->sqlNow() . ')');
                 $done = $this->getDoneKeys($group_column, $workflow, $context['statuses']);
                 if (!empty($done)) {
                     $this->applyBoardKeys($query, $group_column, $workflow, $done, true);
@@ -1833,7 +1836,7 @@ class KanbanGrid extends GridBase
                 $query->whereRaw('1 = 0');
             } else {
                 $who = $grammar->wrap($this->columnKey($assignee_column));
-                $query->whereRaw('(' . $who . ' is null or ' . $who . " = '' or " . $who . " = '[]')");
+                $query->whereRaw('(' . $this->sqlBlank($who, $assignee_column, true) . ')');
             }
         }
 
@@ -2073,11 +2076,58 @@ class KanbanGrid extends GridBase
      * name is ambiguous and the board fails as a whole.
      *
      * @param CustomColumn $custom_column
+     * @param string $purpose CustomColumn::QUERY_PURPOSE_*: CAST for a value summed through
+     *     sqlNumeric(), GENERAL for everything else the board reads
      * @return string
      */
-    protected function columnKey($custom_column): string
+    protected function columnKey($custom_column, string $purpose = CustomColumn::QUERY_PURPOSE_GENERAL): string
     {
-        return getDBTableName($this->custom_table) . '.' . $custom_column->getQueryKey();
+        return getDBTableName($this->custom_table) . '.' . $custom_column->getQueryKeyFor($purpose);
+    }
+
+    /**
+     * Whether the key of the column (columnKey() with the default purpose) is its typed column of a table that reads
+     * physical. A typed date, datetime, time or number column holds a value or NULL: comparing it with '' is not an
+     * "empty" check there, it is an error on MySQL and MariaDB in strict mode (1525 Incorrect DATE value), and on
+     * SQL Server (a conversion). The JSON text of a column can be '' for a cell left blank.
+     *
+     * @param CustomColumn $custom_column
+     * @return bool
+     */
+    protected function readsTypedColumn($custom_column): bool
+    {
+        return \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::keyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) !== null;
+    }
+
+    /**
+     * SQL that is true when the (wrapped) key of the column holds no value; not in parentheses (a caller that needs them adds them).
+     *
+     * @param string $expr the wrapped key, columnKey() through the grammar
+     * @param CustomColumn $custom_column
+     * @param bool $emptyList a stored empty list ([]) is blank too
+     * @return string
+     */
+    protected function sqlBlank(string $expr, $custom_column, bool $emptyList = false): string
+    {
+        if ($this->readsTypedColumn($custom_column)) {
+            return "$expr is null";
+        }
+        return "$expr is null or $expr = ''" . ($emptyList ? " or $expr = '[]'" : '');
+    }
+
+    /**
+     * SQL that is true when the (wrapped) key of the column holds a value (the opposite of sqlBlank()).
+     *
+     * @param string $expr the wrapped key
+     * @param CustomColumn $custom_column
+     * @return string
+     */
+    protected function sqlFilled(string $expr, $custom_column): string
+    {
+        if ($this->readsTypedColumn($custom_column)) {
+            return "$expr is not null";
+        }
+        return "$expr is not null and $expr <> ''";
     }
 
     /**
@@ -2295,21 +2345,21 @@ class KanbanGrid extends GridBase
             \DB::raw('sum(' . $this->sqlSecondsSince($entered_expr) . ') as kb_seconds'),
         ];
         if (isset($sum_column)) {
-            $selects[] = \DB::raw('sum(' . $this->sqlNumeric($grammar->wrap($this->columnKey($sum_column))) . ') as kb_sum');
+            $selects[] = \DB::raw('sum(' . $this->sqlNumeric($grammar->wrap($this->columnKey($sum_column, CustomColumn::QUERY_PURPOSE_CAST))) . ') as kb_sum');
         }
         if (isset($wip_column)) {
-            $selects[] = \DB::raw('sum(' . $this->sqlNumeric($grammar->wrap($this->columnKey($wip_column))) . ') as kb_load');
+            $selects[] = \DB::raw('sum(' . $this->sqlNumeric($grammar->wrap($this->columnKey($wip_column, CustomColumn::QUERY_PURPOSE_CAST))) . ') as kb_load');
         }
         // the KPI row is counted here as well: it sits right above these column
         // heads, so it has to be reading the same table, not the page
         if (isset($assignee_column)) {
             $who = $grammar->wrap($this->columnKey($assignee_column));
-            $selects[] = \DB::raw("sum(case when $who is null or $who = '' then 1 else 0 end) as kb_unassigned");
+            $selects[] = \DB::raw('sum(case when ' . $this->sqlBlank($who, $assignee_column) . ' then 1 else 0 end) as kb_unassigned');
         }
         if (isset($limit_column)) {
             $due = $grammar->wrap($this->columnKey($limit_column));
             $now = $this->sqlNow();
-            $selects[] = \DB::raw("sum(case when $due is not null and $due <> '' and $due < $now then 1 else 0 end) as kb_breach");
+            $selects[] = \DB::raw('sum(case when ' . $this->sqlFilled($due, $limit_column) . " and $due < $now then 1 else 0 end) as kb_breach");
         }
         if (isset($age_column)) {
             $since = $grammar->wrap($this->columnKey($age_column));
@@ -2318,8 +2368,9 @@ class KanbanGrid extends GridBase
             // begun to age. Averaged in, it counted as negative days and could
             // drag the figure below zero. The blank check stays first so the
             // date arithmetic only ever sees a date.
-            $selects[] = \DB::raw("sum(case when $since is null or $since = '' then 0 when $elapsed < 0 then 0 else $elapsed end) as kb_agesum");
-            $selects[] = \DB::raw("sum(case when $since is null or $since = '' then 0 when $elapsed < 0 then 0 else 1 end) as kb_agen");
+            $sinceBlank = $this->sqlBlank($since, $age_column);
+            $selects[] = \DB::raw("sum(case when $sinceBlank then 0 when $elapsed < 0 then 0 else $elapsed end) as kb_agesum");
+            $selects[] = \DB::raw("sum(case when $sinceBlank then 0 when $elapsed < 0 then 0 else 1 end) as kb_agen");
         }
 
         // one more grouping level: the swimlane the view was set up with
@@ -2592,7 +2643,14 @@ class KanbanGrid extends GridBase
                     continue;
                 }
 
-                $q->orWhere($expr, 'LIKE', $like);
+                if (\DB::connection()->getDriverName() === 'sqlsrv') {
+                    // SQL Server has no default escape character: without ESCAPE the backslashes above are searched for,
+                    // and a keyword with an underscore or a percent sign found nothing
+                    // @phpstan-ignore argument.type (the SQL text is made of the grammar's quoted names and fixed words; every value is bound)
+                    $q->orWhereRaw($grammar->wrap($this->columnKey($custom_column)) . " LIKE ? ESCAPE '\\'", [$like]);
+                } else {
+                    $q->orWhere($expr, 'LIKE', $like);
+                }
                 $applied++;
             }
         });
@@ -3933,7 +3991,7 @@ class KanbanGrid extends GridBase
         // column of one person and a column of several alike.
         $db_table = getDBTableName($target);
         $query = $target->getValueModel()->query();
-        $query->whereInArrayString($db_table . '.' . $user_column->getQueryKey(), strval($user_id));
+        $query->whereInArrayString($db_table . '.' . $user_column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_CONTAINS), strval($user_id));
 
         // the ids alone, read as plain rows: the scopes still apply, but no
         // model is built for a value nobody looks at

@@ -47,6 +47,22 @@ class SummaryCache
         if (!static::enabled() || is_null($id = static::tableId($table))) {
             return;
         }
+        // After the commit when the save is inside a transaction (the one of a table that is converting, or
+        // of an import): a version changed before it holds the rows as they were, and a load that
+        // came between the two kept them under the new version until they expired (ISS00064 H-03).
+        // Outside a transaction it runs at once.
+        try {
+            \DB::afterCommit(function () use ($id) {
+                static::bump($id);
+            });
+        } catch (\Throwable $ex) {
+            // a connection without a transactions manager (none is set outside the framework)
+            static::bump($id);
+        }
+    }
+
+    protected static function bump(string $id): void
+    {
         try {
             Cache::forever(static::KEY_VERSION . $id, uniqid('', true));
         } catch (\Throwable $ex) {

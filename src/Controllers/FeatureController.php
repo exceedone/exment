@@ -199,6 +199,8 @@ class FeatureController extends AdminControllerBase
             FeaturePacks::turnOn($key);
             FeaturePacks::install($key);
             admin_toastr(exmtrans('feature.pack_updated', ['name' => Features::label($key)]));
+            // tables of the pack created as JSON because they cannot have typed columns (M3)
+            \Exceedone\Exment\Services\Storage\NewTableStorage::flashNotes();
         } catch (\Throwable $e) {
             \Log::error('[Exment] the update of the pack of ' . $key . ': ' . $e->getMessage());
             admin_toastr(exmtrans('feature.pack_update_failed', ['name' => Features::label($key)]), 'error');
@@ -393,6 +395,8 @@ class FeatureController extends AdminControllerBase
             }
         }
 
+        // tables of the packs created as JSON because they cannot have typed columns (M3)
+        \Exceedone\Exment\Services\Storage\NewTableStorage::flashNotes();
         admin_toastr($changed > 0 ? exmtrans('feature.message_saved_count', ['count' => $changed]) : exmtrans('feature.message_saved'));
         return redirect(admin_url('feature'));
     }

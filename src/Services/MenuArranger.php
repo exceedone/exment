@@ -40,7 +40,7 @@ class MenuArranger
         ['master', [['table', 'base_info'], ['table', 'organization'], ['table', 'user'], ['table', 'information']]],
         ['admin_data', [['system', 'custom_table'], ['system', 'studio'], ['system', 'menu'], ['system', 'workflow'], ['table', 'mail_template'], ['system', 'notify'], ['system', 'cell_style_preset'], ['system', 'template'], ['system', 'trash']]],
         ['admin_user', [['system', 'loginuser'], ['system', 'role_group'], ['system', 'login_setting'], ['system', 'api_setting'], ['system', 'operation_log']]],
-        ['admin', [['system', 'system'], ['system', 'safety_check_setting'], ['system', 'meili_setting'], ['system', 'feature'], ['system', 'plugin'], ['system', 'backup'], ['system', 'version_thinning'], ['system', 'tuning'], ['system', 'security_check'], ['system', 'scheduled_jobs'], ['system', 'sync'], ['system', 'guests'], ['system', 'account_inactivity'], ['system', 'access_reviews'], ['system', 'log_management'], ['system', 'storage_usage'], ['system', 'mail_queue'], ['system', 'automations'], ['system', 'insights'], ['system', 'maintenance']]],
+        ['admin', [['system', 'system'], ['system', 'safety_check_setting'], ['system', 'meili_setting'], ['system', 'feature'], ['system', 'plugin'], ['system', 'backup'], ['system', 'version_thinning'], ['system', 'tuning'], ['system', 'security_check'], ['system', 'scheduled_jobs'], ['system', 'sync'], ['system', 'guests'], ['system', 'account_inactivity'], ['system', 'access_reviews'], ['system', 'log_management'], ['system', 'storage_usage'], ['system', 'mail_queue'], ['system', 'automations'], ['system', 'insights'], ['system', 'maintenance'], ['system', 'storage_conversion']]],
     ];
 
     /** The settings, after the groups of the feature map (master is 90). */
@@ -60,7 +60,7 @@ class MenuArranger
         ['admin_automation', [['system', 'workflow'], ['system', 'automations'], ['system', 'scheduled_jobs'], ['system', 'sync']]],
         ['admin_appearance', [['system', 'appearance'], ['system', 'menu']]],
         ['admin_plugins', [['system', 'plugin']]],
-        ['admin', [['system', 'system'], ['system', 'feature'], ['system', 'safety_check_setting'], ['system', 'tuning'], ['system', 'maintenance']]],
+        ['admin', [['system', 'system'], ['system', 'feature'], ['system', 'safety_check_setting'], ['system', 'tuning'], ['system', 'maintenance'], ['system', 'storage_conversion']]],
         ['admin_logs', [['system', 'log_management'], ['system', 'operation_log'], ['system', 'log_alerts'], ['system', 'log_integrity'], ['system', 'insights'], ['system', 'security_check']]],
         ['admin_tools', [['system', 'backup'], ['system', 'version_thinning'], ['system', 'storage_usage'], ['system', 'mail_queue'], ['system', 'trash']]],
     ];

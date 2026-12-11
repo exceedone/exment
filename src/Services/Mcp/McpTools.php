@@ -463,7 +463,13 @@ class McpTools
                         throw new ToolError('The confirmation is not the one of this request: call plan_table with the same request, show the plan to the person, and use its confirmation.');
                     }
                     $table = TableBuilder::create($plan, $this->user);
-                    return $this->answer(['made' => ['table' => $table->table_name, 'label' => $table->table_view_name, 'url' => admin_urls('data', $table->table_name)]]);
+                    $made = ['table' => $table->table_name, 'label' => $table->table_view_name, 'url' => admin_urls('data', $table->table_name)];
+                    // made as JSON because it cannot have typed columns (NewTableStorage, M3): said to the person
+                    $notes = \Exceedone\Exment\Services\Storage\NewTableStorage::takeNotes();
+                    if (count($notes) > 0) {
+                        $made['storage_note'] = implode(' ', $notes);
+                    }
+                    return $this->answer(['made' => $made]);
                 case 'plan_columns':
                     $this->needBuild();
                     $plan = TableBuilder::planColumns($this->table($args), $args);
