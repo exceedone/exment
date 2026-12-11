@@ -344,6 +344,38 @@ return [
             'admin_route_prefix' => '留空时，“:url”即为 Exment 的 URL。填写“admin”时为“:url/admin”（旧版本的默认值）。只能使用字母、数字、“-”和“_”。之后可以通过 .env 中的 ADMIN_ROUTE_PREFIX 更改。',
             'install_success' => '安装完成！',
         ],
+        // the prefixes of the three layers (ISS03105)
+        'route_prefix' => [
+            'label' => [
+                'public' => '公开站点的 URL 前缀（登录前）',
+                'app' => '业务画面的 URL 前缀（登录后）',
+                'manage' => '管理画面的 URL 前缀',
+                'api' => 'API 的 URL 前缀',
+            ],
+            'help' => [
+                'public' => '留空则不添加。例：p → :url/p/contact。之后可以通过 .env 中的 EXMENT_PUBLIC_ROUTE_PREFIX 更改。',
+                'app' => '留空则不添加。例：app → :url/app。之后可以通过 .env 中的 ADMIN_ROUTE_PREFIX 更改。',
+                'manage' => '留空时为“业务画面的前缀/manage”。例：manage → :url/manage/system。最多两级，如“admin/manage”。之后可以通过 .env 中的 EXMENT_MANAGE_ROUTE_PREFIX 更改。',
+                'manage_later' => '目前管理画面位于业务画面之中。“管理区域”功能可用后，将移至此 URL。',
+                'rule' => '只能使用小写字母、数字、“-”和“_”。',
+            ],
+            'preview' => '生成的 URL',
+            'preview_items' => [
+                'public' => '公开站点',
+                'app' => '业务画面',
+                'manage' => '管理画面',
+            ],
+            'error' => [
+                'format' => ':label 只能使用小写字母、数字、“-”和“_”（管理画面最多两级，如“admin/manage”）。对应 .env 中的 :key。',
+                'reserved' => ':label 不能使用 Exment 已使用的词（api、files、publicform 等）。对应 .env 中的 :key。',
+                'same' => ':label 与其他前缀相同。对应 .env 中的 :key。',
+                'nested' => ':label 为两级时，第一级必须是业务画面的前缀（例：admin/manage）。对应 .env 中的 :key。',
+                'used' => ':label 与业务画面的 URL（data、table 等）冲突。对应 .env 中的 :key。',
+            ],
+            'notice_subject' => 'URL 前缀的设置',
+            'notice' => '.env 中的 URL 前缀相互冲突。站点仍按现状运行，请修改 .env。',
+        ],
+
         'error' => [
             'admin_route_prefix' => 'URL 前缀只能使用字母、数字、“-”和“_”（留空则不添加）。',
             'cannot_write_env' => '写入设置文件失败。请检查是否具有写入权限，或文件是否已被打开。',

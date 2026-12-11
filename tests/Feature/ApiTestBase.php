@@ -67,7 +67,7 @@ abstract class ApiTestBase extends FeatureTestBase
             $scope = ApiScope::arrays();
         }
 
-        return $this->post(admin_urls('oauth', 'token'), [
+        return $this->post(exment_api_urls('oauth', 'token'), [
             "grant_type" => "password",
             "client_id" => $client_id,
             "client_secret" =>  $client_secret,
@@ -91,7 +91,7 @@ abstract class ApiTestBase extends FeatureTestBase
             $scope = ApiScope::arrays();
         }
 
-        return $this->post(admin_urls('oauth', 'token'), [
+        return $this->post(exment_api_urls('oauth', 'token'), [
             "grant_type" => "api_key",
             "client_id" => $client_id,
             "client_secret" =>  $client_secret,

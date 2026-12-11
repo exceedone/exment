@@ -724,6 +724,18 @@ class DashboardController extends AdminControllerBase
                         . '<br><a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.item.data_key_read.label')) . '</a>' . $only)
                 );
             }
+            // the prefixes of the URLs in .env collide (ISS03105): the site goes on as it is
+            $problems = \Exceedone\Exment\Services\Site\RoutePrefixes::problems();
+            if (count($problems) > 0) {
+                $lines = [];
+                foreach ($problems as $layer => $error) {
+                    $lines[] = e(\Exceedone\Exment\Services\Site\RoutePrefixMessages::message($layer, $error));
+                }
+                admin_warning(
+                    exmtrans('install.route_prefix.notice_subject'),
+                    admin_html_message(e(exmtrans('install.route_prefix.notice')) . '<br>' . implode('<br>', $lines) . $only)
+                );
+            }
             $features = \Exceedone\Exment\Services\PluginDistribution\AdminNotices::newFeatures();
             if (count($features) > 0) {
                 admin_info(exmtrans('plugin_distribution.notice_features_subject'), admin_html_message(e(exmtrans('plugin_distribution.notice_features', ['names' => implode(', ', $features)])) . '<br>' . $link . $only . static::noticesKnownScript()));

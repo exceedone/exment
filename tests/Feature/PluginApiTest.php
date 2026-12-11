@@ -15,7 +15,7 @@ class PluginApiTest extends ApiTestBase
 
         $result = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'plugins', 'sampleapi', 'column')
+        ])->get(exment_api_urls('api', 'plugins', 'sampleapi', 'column')
             . '?table=all_columns_table_fortest&column=select_table_multiple');
 
         $result->assertStatus(200)
@@ -34,7 +34,7 @@ class PluginApiTest extends ApiTestBase
 
         $result = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'plugins', 'sampleapi', 'tablecolumn', 'all_columns_table_fortest', 'select_table_multiple'));
+        ])->get(exment_api_urls('api', 'plugins', 'sampleapi', 'tablecolumn', 'all_columns_table_fortest', 'select_table_multiple'));
 
         $result->assertStatus(200)
             ->assertJsonFragment([

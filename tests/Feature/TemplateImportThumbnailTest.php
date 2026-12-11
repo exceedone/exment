@@ -157,7 +157,7 @@ class TemplateImportThumbnailTest extends FeatureTestBase
      */
     public function testSearchTemplate_withNoTemplates_returns200(): void
     {
-        $response = $this->post(admin_urls('api', 'template', 'search'), [
+        $response = $this->post(exment_api_urls('api', 'template', 'search'), [
             'name'   => 'template',
             'column' => 'template',
         ]);
@@ -173,7 +173,7 @@ class TemplateImportThumbnailTest extends FeatureTestBase
     {
         $this->uploadTemplateZip(self::TEMPLATE_NAME, false);
 
-        $response = $this->post(admin_urls('api', 'template', 'search'), [
+        $response = $this->post(exment_api_urls('api', 'template', 'search'), [
             'name'   => 'template',
             'column' => 'template',
         ]);
@@ -194,7 +194,7 @@ class TemplateImportThumbnailTest extends FeatureTestBase
     {
         $this->uploadTemplateZip(self::TEMPLATE_NAME, true, 'png');
 
-        $response = $this->post(admin_urls('api', 'template', 'search'), [
+        $response = $this->post(exment_api_urls('api', 'template', 'search'), [
             'name'   => 'template',
             'column' => 'template',
         ]);
@@ -212,7 +212,7 @@ class TemplateImportThumbnailTest extends FeatureTestBase
     {
         $this->uploadTemplateZip(self::TEMPLATE_NAME, true, 'jpg');
 
-        $response = $this->post(admin_urls('api', 'template', 'search'), [
+        $response = $this->post(exment_api_urls('api', 'template', 'search'), [
             'name'   => 'template',
             'column' => 'template',
         ]);
@@ -238,7 +238,7 @@ class TemplateImportThumbnailTest extends FeatureTestBase
     {
         $this->uploadTemplateZip(self::TEMPLATE_NAME, true, 'png');
 
-        $response = $this->post(admin_urls('api', 'template', 'search'), [
+        $response = $this->post(exment_api_urls('api', 'template', 'search'), [
             'name'   => 'template',
             'column' => 'template',
         ]);

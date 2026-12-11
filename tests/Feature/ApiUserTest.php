@@ -19,7 +19,7 @@ class ApiUserTest extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'me'))
+        ])->get(exment_api_urls('api', 'me'))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -35,7 +35,7 @@ class ApiUserTest extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'me'))
+        ])->get(exment_api_urls('api', 'me'))
             ->assertStatus(200)
             ->assertJsonFragment([
                 'value' => [
@@ -63,7 +63,7 @@ class ApiUserTest extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'me'))
+        ])->get(exment_api_urls('api', 'me'))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -79,7 +79,7 @@ class ApiUserTest extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'me'))
+        ])->get(exment_api_urls('api', 'me'))
             ->assertStatus(200)
             ->assertJsonFragment([
                 'value' => [
@@ -111,7 +111,7 @@ class ApiUserTest extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'avatar'))
+        ])->get(exment_api_urls('api', 'avatar'))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -179,7 +179,7 @@ class ApiUserTest extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'avatar'));
+        ])->get(exment_api_urls('api', 'avatar'));
 
         $content = $response->streamedContent();
         $this->assertMatch(base64_encode($content), TestDefine::FILE_USER_BASE64);
@@ -227,7 +227,7 @@ class ApiUserTest extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'avatar'));
+        ])->get(exment_api_urls('api', 'avatar'));
 
         // Response is not file.
         $this->assertTrue($response->baseResponse instanceof \Illuminate\Http\Response);

@@ -1887,7 +1887,7 @@ abstract class CustomValue extends ModelBase
 
         // if this table is document, create target blank link
         if ($this->custom_table->table_name == SystemTableName::DOCUMENT) {
-            $url = admin_urls(($options['asApi'] ? 'api' : null), 'files', $this->getValue('file_uuid', true));
+            $url = $options['asApi'] ? exment_api_urls('api', 'files', $this->getValue('file_uuid', true)) : admin_urls('files', $this->getValue('file_uuid', true));
             $file = File::where('uuid', $this->getValue('file_uuid', true))->first();
             $document_name = $file ? $file->filename : $this->getValue('document_name');
 

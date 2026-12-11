@@ -974,7 +974,7 @@ class Plugin extends ModelBase
         if ($plugin_type == PluginType::PAGE || $plugin_type == PluginType::CRUD) {
             return admin_urls($this->getRouteUri());
         } elseif ($plugin_type == PluginType::API) {
-            return admin_urls('api', $this->getRouteUri());
+            return exment_api_urls('api', $this->getRouteUri());
         }
         return '';
     }

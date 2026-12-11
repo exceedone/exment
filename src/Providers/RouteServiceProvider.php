@@ -247,6 +247,13 @@ class RouteServiceProvider extends ServiceProvider
                         ->namespace($namespace)
                         ->get('/', 'Exceedone\Exment\Controllers\DashboardController@home');
                 });
+            } elseif (\Exceedone\Exment\Services\Site\RoutePrefixes::layersChosen()) {
+                // the three layers (ISS03105): a site whose screens have a prefix and that took the
+                // layers (a new install, "/app") sends "/" on to them, after the welcome route of
+                // routes/web.php as above. A site of today (no EXMENT_MANAGE_ROUTE_PREFIX) keeps its "/".
+                app()->booted(function () {
+                    Route::get('/', [\Exceedone\Exment\Controllers\TopController::class, 'home']);
+                });
             }
             $router->get('dashboardbox/html/{suuid}', 'DashboardBoxController@getHtml');
             $router->post('dashboardbox/chart_state/{suuid}', 'DashboardBoxController@chartState');
@@ -1012,7 +1019,7 @@ class RouteServiceProvider extends ServiceProvider
             if (System::api_available()) {
                 $routes[] = [
                     'type' => 'api',
-                    'prefix' => url_join(config('admin.route.prefix'), 'api'),
+                    'prefix' => url_join(\Exceedone\Exment\Services\Site\RoutePrefixes::apiPrefix(), 'api'),
                     // the Content-Type checked strictly when it is set (ISS02915 #5)
                     'middleware' => ['api', 'adminapi', 'exment.api-content-type'],
                     'addScope' => true,
@@ -1183,7 +1190,7 @@ class RouteServiceProvider extends ServiceProvider
         // define adminapi(for webapi), api(for web)
         $routes = [
             ['prefix' => url_join(config('admin.route.prefix'), 'webapi'), 'middleware' => ['adminweb', 'adminapi_anonymous']],
-            ['prefix' => url_join(config('admin.route.prefix'), 'api'), 'middleware' => ['api', 'adminapi_anonymous']],
+            ['prefix' => url_join(\Exceedone\Exment\Services\Site\RoutePrefixes::apiPrefix(), 'api'), 'middleware' => ['api', 'adminapi_anonymous']],
         ];
 
         foreach ($routes as $route) {

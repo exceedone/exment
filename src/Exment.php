@@ -1364,8 +1364,10 @@ class Exment
     public function isApiEndpoint()
     {
         $basePath = ltrim(admin_base_path(), '/');
+        // the API under its own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105; the app prefix when not set)
+        $apiPath = ltrim(\Exceedone\Exment\Services\Site\RoutePrefixes::apiBasePath('api'), '/');
         $route = config('exment.publicformapi_route_prefix', 'publicformapi');
-        return request()->is($basePath . '/api/*') || request()->is($basePath . '/webapi/*') || request()->is("{$route}/*");
+        return request()->is($apiPath . '/*') || request()->is($basePath . '/webapi/*') || request()->is("{$route}/*");
     }
 
     /**

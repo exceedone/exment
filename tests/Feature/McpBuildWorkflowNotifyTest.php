@@ -112,7 +112,7 @@ class McpBuildWorkflowNotifyTest extends FeatureTestBase
     protected function tool(string $bearer, string $name, array $arguments = []): array
     {
         \Auth::forgetGuards();
-        $response = $this->call('POST', admin_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
+        $response = $this->call('POST', exment_api_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
             'Authorization' => "Bearer $bearer",
             'Content-Type' => 'application/json',
             'Accept' => 'application/json, text/event-stream',

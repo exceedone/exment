@@ -94,7 +94,7 @@ class OAuthAuthorizationCodeTest extends ApiTestBase
         $this->exchange($code)->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
 
         // the refresh token of this token gives a new one
-        $refreshed = $this->post(admin_urls('oauth', 'token'), [
+        $refreshed = $this->post(exment_api_urls('oauth', 'token'), [
             'grant_type' => 'refresh_token',
             'client_id' => $this->client->getKey(),
             'client_secret' => $this->client->plainSecret,
@@ -330,7 +330,7 @@ class OAuthAuthorizationCodeTest extends ApiTestBase
      */
     private function exchange(string $code, array $parameters = []): TestResponse
     {
-        return $this->post(admin_urls('oauth', 'token'), $parameters + [
+        return $this->post(exment_api_urls('oauth', 'token'), $parameters + [
             'grant_type' => 'authorization_code',
             'client_id' => $this->client->getKey(),
             'client_secret' => $this->client->plainSecret,
@@ -359,7 +359,7 @@ class OAuthAuthorizationCodeTest extends ApiTestBase
     private function assertMe(string $accessToken, string $userCode): void
     {
         $this->withHeaders(['Authorization' => "Bearer {$accessToken}"])
-            ->get(admin_urls('api', 'me'))
+            ->get(exment_api_urls('api', 'me'))
             ->assertOk()
             ->assertJsonPath('value.user_code', $userCode);
         // the next request of the test is not the API user's

@@ -57,7 +57,7 @@ class ApiMemberTest extends ApiTestBase
         // the user of the token: the guards keep the user of the request before
         $this->app['auth']->forgetGuards();
         System::clearRequestSession();
-        return $this->withHeaders(['Authorization' => "Bearer $token"])->json($method, admin_urls('api', $path), $data);
+        return $this->withHeaders(['Authorization' => "Bearer $token"])->json($method, exment_api_urls('api', $path), $data);
     }
 
     protected function userId(string $loginId): int

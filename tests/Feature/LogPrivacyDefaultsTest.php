@@ -164,9 +164,9 @@ class LogPrivacyDefaultsTest extends ApiTestBase
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ, ApiScope::VALUE_WRITE]);
         $before = OperationLog::query()->count();
         $this->withHeaders(['Authorization' => "Bearer $token"])->get(admin_urls_query('api', 'data', 'user', $this->values()));
-        $this->withHeaders(['Authorization' => "Bearer $token"])->postJson(admin_urls('api', 'data', 'user'), ['value' => $this->values()]);
+        $this->withHeaders(['Authorization' => "Bearer $token"])->postJson(exment_api_urls('api', 'data', 'user'), ['value' => $this->values()]);
         // a key that is not one
-        $this->withHeaders(['Authorization' => 'Bearer ' . static::API_KEY])->get(admin_urls('api', 'data', 'user'));
+        $this->withHeaders(['Authorization' => 'Bearer ' . static::API_KEY])->get(exment_api_urls('api', 'data', 'user'));
         $this->assertGreaterThan($before, OperationLog::query()->count(), 'the calls are logged');
         $this->assertNowhere('the API');
     }
@@ -186,7 +186,7 @@ class LogPrivacyDefaultsTest extends ApiTestBase
         $key = UserApiKeys::create((int) $user->base_user_id, 'privacy test', UserApiKeys::readOnlyScopes(), null)[1];
 
         \Auth::forgetGuards();
-        $this->call('POST', admin_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
+        $this->call('POST', exment_api_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
             'Authorization' => "Bearer $key",
             'Content-Type' => 'application/json',
             'Accept' => 'application/json, text/event-stream',

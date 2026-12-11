@@ -344,6 +344,38 @@ return [
             'admin_route_prefix' => 'Si se deja vacío, ":url" es la URL de Exment. Con "admin" es ":url/admin" (el valor predeterminado de versiones anteriores). Solo letras, dígitos, "-" y "_". Puede cambiarlo más adelante con ADMIN_ROUTE_PREFIX en .env.',
             'install_success' => '¡Instalación completada!',
         ],
+        // the prefixes of the three layers (ISS03105)
+        'route_prefix' => [
+            'label' => [
+                'public' => 'Prefijo del sitio público (antes de iniciar sesión)',
+                'app' => 'Prefijo de las pantallas de trabajo (después de iniciar sesión)',
+                'manage' => 'Prefijo de las pantallas de administración',
+                'api' => 'Prefijo de la API',
+            ],
+            'help' => [
+                'public' => 'Vacío: ninguno. Ejemplo: p → :url/p/contact. Puede cambiarlo más adelante con EXMENT_PUBLIC_ROUTE_PREFIX en .env.',
+                'app' => 'Vacío: ninguno. Ejemplo: app → :url/app. Puede cambiarlo más adelante con ADMIN_ROUTE_PREFIX en .env.',
+                'manage' => 'Vacío: "prefijo de las pantallas de trabajo/manage". Ejemplo: manage → :url/manage/system. Hasta dos segmentos, como "admin/manage". Puede cambiarlo más adelante con EXMENT_MANAGE_ROUTE_PREFIX en .env.',
+                'manage_later' => 'Por ahora las pantallas de administración están entre las pantallas de trabajo. Cuando se pueda usar la función "Área de administración", pasarán a esta URL.',
+                'rule' => 'Solo letras minúsculas, dígitos, "-" y "_".',
+            ],
+            'preview' => 'Las URL',
+            'preview_items' => [
+                'public' => 'Sitio público',
+                'app' => 'Pantallas de trabajo',
+                'manage' => 'Pantallas de administración',
+            ],
+            'error' => [
+                'format' => 'Utilice solo letras minúsculas, dígitos, "-" y "_" para :label (administración: hasta dos segmentos, como "admin/manage"). En .env es :key.',
+                'reserved' => ':label no puede ser una palabra que Exment usa (api, files, publicform, ...). En .env es :key.',
+                'same' => ':label es igual a otro prefijo. En .env es :key.',
+                'nested' => 'Con dos segmentos, el primero de :label debe ser el prefijo de las pantallas de trabajo (como admin/manage). En .env es :key.',
+                'used' => ':label coincide con las URL de las pantallas de trabajo (data, table, ...). En .env es :key.',
+            ],
+            'notice_subject' => 'Prefijos de las URL',
+            'notice' => 'Los prefijos de las URL en .env coinciden entre sí. El sitio sigue funcionando como está; corrija .env.',
+        ],
+
         'error' => [
             'admin_route_prefix' => 'Utilice solo letras, dígitos, "-" y "_" para el valor que se antepone a las URL (déjelo vacío para no usar ninguno).',
             'cannot_write_env' => 'No se pudo escribir el archivo de configuración. Compruebe que tiene permiso de escritura y que el archivo no está abierto.',

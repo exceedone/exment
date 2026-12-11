@@ -71,7 +71,7 @@ class Api2Test extends ApiTestBase
      */
     public function testErrorNoToken()
     {
-        $this->get(admin_urls('api', 'version'))
+        $this->get(exment_api_urls('api', 'version'))
             ->assertStatus(401);
     }
 
@@ -84,7 +84,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'version'))
+        ])->get(exment_api_urls('api', 'version'))
             ->assertStatus(200)
             ->assertJson([
                 'version' => \Exment::getExmentCurrentVersion()
@@ -100,7 +100,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'version'))
+        ])->get(exment_api_urls('api', 'version'))
             ->assertStatus(200)
             ->assertJson([
                 'version' => \Exment::getExmentCurrentVersion()
@@ -116,7 +116,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table'))
+        ])->get(exment_api_urls('api', 'table'))
             ->assertStatus(200)
             ->assertJsonFragment([
                 'table_name' => 'information',
@@ -133,7 +133,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table').'?count=3')
+        ])->get(exment_api_urls('api', 'table').'?count=3')
             ->assertStatus(200)
             ->assertJsonCount(3, 'data');
     }
@@ -151,7 +151,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table').'?id=' . $id)
+        ])->get(exment_api_urls('api', 'table').'?id=' . $id)
             ->assertStatus(200)
             ->assertJsonCount(1, 'data')
             ->assertJsonFragment([
@@ -177,7 +177,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table').'?id=' . $ids)
+        ])->get(exment_api_urls('api', 'table').'?id=' . $ids)
             ->assertStatus(200)
             ->assertJsonCount(3, 'data');
     }
@@ -194,7 +194,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table').'?id=' . $id . '&expands=columns')
+        ])->get(exment_api_urls('api', 'table').'?id=' . $id . '&expands=columns')
             ->assertStatus(200)
             ->assertJsonFragment([
                 'column_name' => 'parent_organization',
@@ -224,7 +224,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table'))
+        ])->get(exment_api_urls('api', 'table'))
             ->assertStatus(200);
 
         // @phpstan-ignore-next-line
@@ -255,7 +255,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table').'?id=999999')
+        ])->get(exment_api_urls('api', 'table').'?id=999999')
             ->assertStatus(200)
             ->assertJsonCount(0, 'data');
     }
@@ -269,7 +269,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table'))
+        ])->get(exment_api_urls('api', 'table'))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -285,7 +285,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table', 'custom_value_edit'))
+        ])->get(exment_api_urls('api', 'table', 'custom_value_edit'))
             ->assertStatus(200);
     }
 
@@ -298,7 +298,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table', '2'))
+        ])->get(exment_api_urls('api', 'table', '2'))
             ->assertStatus(200);
     }
 
@@ -311,7 +311,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table', 'custom_value_edit'))
+        ])->get(exment_api_urls('api', 'table', 'custom_value_edit'))
             ->assertStatus(200);
     }
 
@@ -324,7 +324,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table', 'no_permission'))
+        ])->get(exment_api_urls('api', 'table', 'no_permission'))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::PERMISSION_DENY
@@ -340,7 +340,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table', 'fufhiuviveju'))
+        ])->get(exment_api_urls('api', 'table', 'fufhiuviveju'))
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::DATA_NOT_FOUND
@@ -356,7 +356,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table', 'information'))
+        ])->get(exment_api_urls('api', 'table', 'information'))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -372,7 +372,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table', 'information', 'columns'))
+        ])->get(exment_api_urls('api', 'table', 'information', 'columns'))
             ->assertStatus(200)
             ->assertJsonCount(5)
             ->assertJsonFragment([
@@ -399,7 +399,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table', 'notable', 'columns'))
+        ])->get(exment_api_urls('api', 'table', 'notable', 'columns'))
             ->assertStatus(404);
     }
 
@@ -412,7 +412,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table', 'no_permission', 'columns'))
+        ])->get(exment_api_urls('api', 'table', 'no_permission', 'columns'))
             ->assertStatus(403);
     }
 
@@ -426,7 +426,7 @@ class Api2Test extends ApiTestBase
         $column = CustomColumn::getEloquent('user', 'mail_send_log');
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'column', $column->id))
+        ])->get(exment_api_urls('api', 'column', $column->id))
             ->assertStatus(200)
             ->assertJsonFragment([
                 'column_name' => 'user',
@@ -449,7 +449,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'column', 999999999))
+        ])->get(exment_api_urls('api', 'column', 999999999))
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::DATA_NOT_FOUND
@@ -465,7 +465,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'column', 5))
+        ])->get(exment_api_urls('api', 'column', 5))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -484,7 +484,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'column', $column->id))
+        ])->get(exment_api_urls('api', 'column', $column->id))
             ->assertStatus(403);
     }
 
@@ -498,7 +498,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table', 'information', 'column', 'title'))
+        ])->get(exment_api_urls('api', 'table', 'information', 'column', 'title'))
             ->assertStatus(200)
             ->assertJsonFragment([
                 'column_name' => 'title',
@@ -516,7 +516,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-            ])->get(admin_urls('api', 'table', 'information', 'column', 'foobar'))
+            ])->get(exment_api_urls('api', 'table', 'information', 'column', 'foobar'))
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::DATA_NOT_FOUND
@@ -532,7 +532,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table', 'information', 'column', 'title'))
+        ])->get(exment_api_urls('api', 'table', 'information', 'column', 'title'))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -549,7 +549,7 @@ class Api2Test extends ApiTestBase
         // get no_permission table's column.
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'table', 'no_permission', 'column', 'text'))
+        ])->get(exment_api_urls('api', 'table', 'no_permission', 'column', 'text'))
             ->assertStatus(403);
     }
 
@@ -568,7 +568,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit'))
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit'))
             ->assertStatus(200);
     }
 
@@ -581,7 +581,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all').'?page=3')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all').'?page=3')
             ->assertStatus(200)
             ->assertJsonCount(20, 'data');
     }
@@ -595,7 +595,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all').'?count=3')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all').'?count=3')
             ->assertStatus(200)
             ->assertJsonCount(3, 'data');
     }
@@ -609,7 +609,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all').'?orderby=user%20desc,id%20asc')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all').'?orderby=user%20desc,id%20asc')
             ->assertStatus(200);
 
         // @phpstan-ignore-next-line
@@ -629,7 +629,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit').'?id=1,2,4')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit').'?id=1,2,4')
             ->assertStatus(200)
             ->assertJsonCount(3, 'data');
     }
@@ -646,7 +646,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE).'?children=1&count=5')
+        ])->get(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE).'?children=1&count=5')
             ->assertStatus(200)
             ->assertJsonCount(5, 'data');
 
@@ -673,7 +673,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
            'Authorization' => "Bearer $token",
-       ])->get(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE_MANY_TO_MANY).'?children=1&count=5')
+       ])->get(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE_MANY_TO_MANY).'?children=1&count=5')
            ->assertStatus(200)
            ->assertJsonCount(5, 'data');
 
@@ -700,7 +700,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE).'?parents=1&count=5')
+        ])->get(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE).'?parents=1&count=5')
             ->assertStatus(200)
             ->assertJsonCount(5, 'data');
 
@@ -727,7 +727,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE_MANY_TO_MANY).'?parents=1&count=5&page=2')
+        ])->get(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE_MANY_TO_MANY).'?parents=1&count=5&page=2')
             ->assertStatus(200)
             ->assertJsonCount(5, 'data');
 
@@ -751,7 +751,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit'))
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit'))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -767,7 +767,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all').'?orderby=id%20besc')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all').'?orderby=id%20besc')
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::INVALID_PARAMS
@@ -783,7 +783,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all').'?orderby=text')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all').'?orderby=text')
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::NOT_INDEX_ENABLED
@@ -801,7 +801,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit').'?count=1000')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit').'?count=1000')
             ->assertStatus(200);
         // @phpstan-ignore-next-line
         $json = json_decode_ex($response->baseResponse->getContent(), true);
@@ -824,7 +824,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'afkheiufu'))
+        ])->get(exment_api_urls('api', 'data', 'afkheiufu'))
             ->assertStatus(404);
     }
 
@@ -837,7 +837,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'information', 1))
+        ])->get(exment_api_urls('api', 'data', 'information', 1))
             ->assertStatus(200)
             ->assertJsonFragment([
                 'id' => 1
@@ -856,7 +856,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE, '1?children=1'))
+        ])->get(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE, '1?children=1'))
             ->assertStatus(200)
             ->assertJsonFragment([
                 'id' => 1
@@ -881,7 +881,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE_MANY_TO_MANY, '1?children=1'))
+        ])->get(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE_MANY_TO_MANY, '1?children=1'))
             ->assertStatus(200)
             ->assertJsonFragment([
                 'id' => 1
@@ -906,7 +906,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE, '1?parents=1'))
+        ])->get(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE, '1?parents=1'))
             ->assertStatus(200)
             ->assertJsonFragment([
                 'id' => 1
@@ -931,7 +931,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE_MANY_TO_MANY, '2?parents=1'))
+        ])->get(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE_MANY_TO_MANY, '2?parents=1'))
             ->assertStatus(200)
             ->assertJsonFragment([
                 'id' => 2
@@ -953,7 +953,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'information', 1))
+        ])->get(exment_api_urls('api', 'data', 'information', 1))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -969,7 +969,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'afkheiufu', 1))
+        ])->get(exment_api_urls('api', 'data', 'afkheiufu', 1))
             ->assertStatus(404);
     }
 
@@ -982,7 +982,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'information', 99999))
+        ])->get(exment_api_urls('api', 'data', 'information', 99999))
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::DATA_NOT_FOUND
@@ -1006,7 +1006,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid))
+        ])->get(exment_api_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid))
             ->assertStatus(200);
 
         // @phpstan-ignore-next-line
@@ -1033,7 +1033,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid).'?page=3')
+        ])->get(exment_api_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid).'?page=3')
             ->assertStatus(200)
             ->assertJsonCount(20, 'data');
     }
@@ -1049,7 +1049,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid).'?count=3')
+        ])->get(exment_api_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid).'?count=3')
             ->assertStatus(200)
             ->assertJsonCount(3, 'data');
     }
@@ -1065,7 +1065,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid).'?valuetype=text')
+        ])->get(exment_api_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid).'?valuetype=text')
             ->assertStatus(200);
 
         // @phpstan-ignore-next-line
@@ -1094,7 +1094,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, $custom_view->suuid))
+        ])->get(exment_api_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, $custom_view->suuid))
             ->assertStatus(200);
 
         $check_data = $custom_view->getQueryData();
@@ -1125,7 +1125,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid, 3))
+        ])->get(exment_api_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid, 3))
             ->assertStatus(200);
 
         // @phpstan-ignore-next-line
@@ -1152,7 +1152,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid))
+        ])->get(exment_api_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -1168,7 +1168,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, 'afkheiufu', 1))
+        ])->get(exment_api_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, 'afkheiufu', 1))
             ->assertStatus(400);
     }
 
@@ -1183,7 +1183,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid, 99999))
+        ])->get(exment_api_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid, 99999))
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::DATA_NOT_FOUND
@@ -1205,7 +1205,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'custom_value_edit'), [
+        ])->post(exment_api_urls('api', 'data', 'custom_value_edit'), [
             'value' => [
                 'text' => $text,
                 'user' => 2
@@ -1232,7 +1232,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'child_table'), [
+        ])->post(exment_api_urls('api', 'data', 'child_table'), [
             'parent_id' => 5,
             'parent_type' => 'parent_table',
             'value' => [
@@ -1264,7 +1264,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'child_table'), [
+        ])->post(exment_api_urls('api', 'data', 'child_table'), [
             'parent_id' => 999,
             'parent_type' => 'parent_table',
             'value' => [
@@ -1291,7 +1291,7 @@ class Api2Test extends ApiTestBase
         }
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'custom_value_edit'), ['value' => $values])
+        ])->post(exment_api_urls('api', 'data', 'custom_value_edit'), ['value' => $values])
             ->assertStatus(200);
         $count = CustomTable::getEloquent('custom_value_edit')->getValueModel()->count();
         $this->assertMatch(($pre_count + 3), $count);
@@ -1315,7 +1315,7 @@ class Api2Test extends ApiTestBase
         }
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'child_table'), ['value' => $values])
+        ])->post(exment_api_urls('api', 'data', 'child_table'), ['value' => $values])
             ->assertStatus(200);
         $count = getModelName('parent_table')::find(4)
             ->getChildrenValues('child_table')->count();
@@ -1338,7 +1338,7 @@ class Api2Test extends ApiTestBase
         }
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'child_table'), ['value' => $values])
+        ])->post(exment_api_urls('api', 'data', 'child_table'), ['value' => $values])
         ->assertStatus(400)
         ->assertJsonFragment([
             'code' => ErrorCode::VALIDATION_ERROR
@@ -1368,7 +1368,7 @@ class Api2Test extends ApiTestBase
         }
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'child_table'), ['data' => $data])
+        ])->post(exment_api_urls('api', 'data', 'child_table'), ['data' => $data])
             ->assertStatus(200);
         $parents = getModelName('parent_table')::find([1,2,3]);
         $count = $parents->sum(function ($parent) {
@@ -1387,7 +1387,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'custom_value_edit'), [
+        ])->post(exment_api_urls('api', 'data', 'custom_value_edit'), [
             'value' => [
                 'text' => $text,
                 'user' => 'user3'
@@ -1417,7 +1417,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'custom_value_edit'), [
+        ])->post(exment_api_urls('api', 'data', 'custom_value_edit'), [
             'novalue' => [
                 'text' => $text
             ]
@@ -1440,7 +1440,7 @@ class Api2Test extends ApiTestBase
         }
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'custom_value_edit'), ['value' => $values])
+        ])->post(exment_api_urls('api', 'data', 'custom_value_edit'), ['value' => $values])
             ->assertStatus(400);
     }
 
@@ -1454,7 +1454,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'custom_value_edit'), [
+        ])->post(exment_api_urls('api', 'data', 'custom_value_edit'), [
             'value' => [
                 'text' => $text
             ]
@@ -1475,7 +1475,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'custom_value_edit'), [
+        ])->post(exment_api_urls('api', 'data', 'custom_value_edit'), [
             'value' => [
                 'text' => $text,
                 'user' => 'user3'
@@ -1497,7 +1497,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'custom_value_edit'), [
+        ])->post(exment_api_urls('api', 'data', 'custom_value_edit'), [
             'value' => [
                 'text' => $text,
                 'user' => 'bjlfjadflvjlav'
@@ -1519,7 +1519,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'custom_value_edit'), [
+        ])->post(exment_api_urls('api', 'data', 'custom_value_edit'), [
             'value' => [
                 'user' => 3
             ]
@@ -1546,7 +1546,7 @@ class Api2Test extends ApiTestBase
 
         $response =$this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->put(admin_urls('api', 'data', 'custom_value_edit', $data->id), [
+        ])->put(exment_api_urls('api', 'data', 'custom_value_edit', $data->id), [
             'value' => [
                 'text' => $text,
                 'user' => 3,
@@ -1580,7 +1580,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->put(admin_urls('api', 'data', 'custom_value_edit', $data->id), [
+        ])->put(exment_api_urls('api', 'data', 'custom_value_edit', $data->id), [
             'value' => [
                 'user' => 'dev1-userD',
             ],
@@ -1614,7 +1614,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis') . '_update';
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->put(admin_urls('api', 'data', 'child_table', $data->id), [
+        ])->put(exment_api_urls('api', 'data', 'child_table', $data->id), [
             'parent_id' => 6,
             'value' => [
                 'text' => $text,
@@ -1645,7 +1645,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->put(admin_urls('api', 'data', 'child_table', $data->id), [
+        ])->put(exment_api_urls('api', 'data', 'child_table', $data->id), [
             'value' => [
                 'parent_id' => 8,
                 'parent_type' => 'parent_table',
@@ -1676,7 +1676,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->put(admin_urls('api', 'data', 'child_table', $data->id), [
+        ])->put(exment_api_urls('api', 'data', 'child_table', $data->id), [
             'value' => [
                 'parent_id' => 7,
                 'parent_type' => 'parent_table',
@@ -1706,7 +1706,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->put(admin_urls('api', 'data', 'custom_value_edit', '99999'), [
+        ])->put(exment_api_urls('api', 'data', 'custom_value_edit', '99999'), [
             'value' => [
                 'text' => $text,
             ]
@@ -1731,7 +1731,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->put(admin_urls('api', 'data', 'custom_value_edit', $data->id), [
+        ])->put(exment_api_urls('api', 'data', 'custom_value_edit', $data->id), [
             'value' => [
                 'text' => 'test' . date('YmdHis') . '_update',
             ]
@@ -1758,7 +1758,7 @@ class Api2Test extends ApiTestBase
 
         $response =$this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->put(admin_urls('api', 'data', 'custom_value_edit', $data->id), [
+        ])->put(exment_api_urls('api', 'data', 'custom_value_edit', $data->id), [
             'value' => [
                 'init_text' => $text,
             ]
@@ -1845,7 +1845,7 @@ class Api2Test extends ApiTestBase
         }
         $this->assertTrue(isset($data));
 
-        $url = $appendForceQuery ? admin_urls_query('api', 'data', 'custom_value_edit', $id, ['force' => 1]) : admin_urls('api', 'data', 'custom_value_edit', $id);
+        $url = $appendForceQuery ? admin_urls_query('api', 'data', 'custom_value_edit', $id, ['force' => 1]) : exment_api_urls('api', 'data', 'custom_value_edit', $id);
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
@@ -1872,7 +1872,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->delete(admin_urls('api', 'data', 'custom_value_edit', '99999'))
+        ])->delete(exment_api_urls('api', 'data', 'custom_value_edit', '99999'))
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::DATA_NOT_FOUND
@@ -1894,7 +1894,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->delete(admin_urls('api', 'data', 'custom_value_edit', $data->id))
+        ])->delete(exment_api_urls('api', 'data', 'custom_value_edit', $data->id))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::PERMISSION_DENY
@@ -1912,7 +1912,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all', 'query').'?q=index_002')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all', 'query').'?q=index_002')
             ->assertStatus(200)
             ->assertJsonCount(10, 'data');
     }
@@ -1926,7 +1926,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all', 'query').'?q=index&page=3')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all', 'query').'?q=index&page=3')
             ->assertStatus(200)
             ->assertJsonCount(20, 'data');
     }
@@ -1940,7 +1940,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all', 'query').'?q=index_001&count=5')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all', 'query').'?q=index_001&count=5')
             ->assertStatus(200)
             ->assertJsonCount(5, 'data');
     }
@@ -1954,7 +1954,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all', 'query'))
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all', 'query'))
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::VALIDATION_ERROR
@@ -1970,7 +1970,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'no_permission', 'query').'?q=index_003')
+        ])->get(exment_api_urls('api', 'data', 'no_permission', 'query').'?q=index_003')
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::PERMISSION_DENY
@@ -1987,7 +1987,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit', 'query').'?q=index_001&count=100')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit', 'query').'?q=index_001&count=100')
             ->assertStatus(200);
         // @phpstan-ignore-next-line
         $json = json_decode_ex($response->baseResponse->getContent(), true);
@@ -2014,7 +2014,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit_all', 'query-column').'?q=index_text%20ne%20index_002_001,id%20gte%20100,id%20lte%201000')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit_all', 'query-column').'?q=index_text%20ne%20index_002_001,id%20gte%20100,id%20lte%201000')
             ->assertStatus(200)
             ->assertJsonCount(2, 'data');
     }
@@ -2028,7 +2028,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit_all', 'query-column').'?q=id%20lt%2050&page=2')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit_all', 'query-column').'?q=id%20lt%2050&page=2')
             ->assertStatus(200)
             ->assertJsonCount(20, 'data');
     }
@@ -2042,7 +2042,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit_all', 'query-column').'?q=created_user_id%20eq%202&count=4')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit_all', 'query-column').'?q=created_user_id%20eq%202&count=4')
             ->assertStatus(200)
             ->assertJsonCount(4, 'data');
     }
@@ -2059,7 +2059,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit', 'query-column').'?q=odd_even%20eq%20odd&count=1000')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit', 'query-column').'?q=odd_even%20eq%20odd&count=1000')
             ->assertStatus(200);
         // @phpstan-ignore-next-line
         $json = json_decode_ex($response->baseResponse->getContent(), true);
@@ -2084,7 +2084,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all', 'query-column').'?q=index_text%20eq%20index_002_001,created_user_id%20ne%202')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all', 'query-column').'?q=index_text%20eq%20index_002_001,created_user_id%20ne%202')
             ->assertStatus(200)
             ->assertJsonCount(0, 'data');
     }
@@ -2098,7 +2098,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all', 'query-column'))
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all', 'query-column'))
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::VALIDATION_ERROR
@@ -2114,7 +2114,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all', 'query-column').'?q=no_column%20eq%20123')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all', 'query-column').'?q=no_column%20eq%20123')
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::INVALID_PARAMS
@@ -2130,7 +2130,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all', 'query-column').'?q=id%20in%20123')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all', 'query-column').'?q=id%20in%20123')
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::INVALID_PARAMS
@@ -2146,7 +2146,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_access_all', 'query-column').'?q=text%20eq%20123')
+        ])->get(exment_api_urls('api', 'data', 'custom_value_access_all', 'query-column').'?q=text%20eq%20123')
             ->assertStatus(400)
             ->assertJsonFragment([
                 'code' => ErrorCode::NOT_INDEX_ENABLED
@@ -2162,7 +2162,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'no_permission', 'query-column').'?q=index_text%20eq%20index_002_001')
+        ])->get(exment_api_urls('api', 'data', 'no_permission', 'query-column').'?q=index_text%20eq%20index_002_001')
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::PERMISSION_DENY
@@ -2210,7 +2210,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'notify').'?count=4')
+        ])->get(exment_api_urls('api', 'notify').'?count=4')
             ->assertStatus(200)
             ->assertJsonCount(4, 'data');
     }
@@ -2225,7 +2225,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'notify'))
+        ])->get(exment_api_urls('api', 'notify'))
             ->assertStatus(200)
             ->assertJsonCount(0, 'data');
     }
@@ -2239,7 +2239,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'notify'))
+        ])->get(exment_api_urls('api', 'notify'))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -2262,7 +2262,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'custom_value_edit'), [
+        ])->post(exment_api_urls('api', 'data', 'custom_value_edit'), [
             'value' => [
                 'text' => $text,
                 'user' => 2,
@@ -2295,7 +2295,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->put(admin_urls('api', 'data', 'custom_value_edit', 1), [
+        ])->put(exment_api_urls('api', 'data', 'custom_value_edit', 1), [
             'value' => [
                 'file' => [
                     'name' => 'test.txt',
@@ -2318,7 +2318,7 @@ class Api2Test extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST), [
+        ])->post(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST), [
             'value' => [
                 'text' => $text,
                 'user' => 2,
@@ -2366,7 +2366,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->put(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, $custom_value->id), [
+        ])->put(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, $custom_value->id), [
             'value' => [
                 'file_multiple' => [
                     [
@@ -2404,7 +2404,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->put(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, $custom_value->id), [
+        ])->put(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, $custom_value->id), [
             'value' => [
                 'file_multiple' => [
                     [
@@ -2421,7 +2421,7 @@ class Api2Test extends ApiTestBase
         // Append file ----------------------------------------------------
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->put(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, $custom_value->id), [
+        ])->put(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, $custom_value->id), [
             'value' => [
                 'file_multiple' => [
                     [
@@ -2445,7 +2445,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'document', 'custom_value_edit', 1), [
+        ])->post(exment_api_urls('api', 'document', 'custom_value_edit', 1), [
             'name' => 'test1.txt',
             'base64' => TestDefine::FILE_BASE64, //"test" text file.
         ])
@@ -2475,7 +2475,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'document', 'custom_value_edit', 1))
+        ])->get(exment_api_urls('api', 'document', 'custom_value_edit', 1))
         ->assertStatus(200);
 
         // @phpstan-ignore-next-line
@@ -2527,7 +2527,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'files', $document->file_uuid))
+        ])->get(exment_api_urls('api', 'files', $document->file_uuid))
         ->assertStatus(200);
 
         $file = $this->getDownloadedContent($response);
@@ -2546,7 +2546,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'files', $document->file_uuid . '?base64=1'))
+        ])->get(exment_api_urls('api', 'files', $document->file_uuid . '?base64=1'))
         ->assertStatus(200);
 
         // @phpstan-ignore-next-line
@@ -2568,7 +2568,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'document', 'custom_value_edit', 1))
+        ])->get(exment_api_urls('api', 'document', 'custom_value_edit', 1))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::PERMISSION_DENY
@@ -2585,7 +2585,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'document', 'custom_value_edit', 1))
+        ])->get(exment_api_urls('api', 'document', 'custom_value_edit', 1))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::PERMISSION_DENY
@@ -2642,7 +2642,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'document', 'custom_value_edit', 1), [
+        ])->post(exment_api_urls('api', 'document', 'custom_value_edit', 1), [
             'name' => 'test1.txt',
             'base64' => TestDefine::FILE_BASE64, //"test" text file.
         ])
@@ -2662,7 +2662,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'document', 'custom_value_edit', 1))
+        ])->get(exment_api_urls('api', 'document', 'custom_value_edit', 1))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -2743,7 +2743,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'notify'), [
+        ])->post(exment_api_urls('api', 'notify'), [
             'target_users' => 10,
             'notify_subject' => $subject,
             'notify_body' => $body
@@ -2765,7 +2765,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'notify'), [
+        ])->post(exment_api_urls('api', 'notify'), [
             'target_users' => '4,6,8',
             'notify_subject' => $subject,
             'notify_body' => $body
@@ -2786,7 +2786,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'notify'), [
+        ])->post(exment_api_urls('api', 'notify'), [
             'target_users' => 1,
             'notify_subject' => $subject
         ])
@@ -2808,7 +2808,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'notify'), [
+        ])->post(exment_api_urls('api', 'notify'), [
             'target_users' => [4,6,999],
             'notify_subject' => $subject,
             'notify_body' => $body
@@ -2831,7 +2831,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'notify'), [
+        ])->post(exment_api_urls('api', 'notify'), [
             'target_users' => 3,
             'notify_subject' => $subject,
             'notify_body' => $body
@@ -2876,7 +2876,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'log'))
+        ])->get(exment_api_urls('api', 'log'))
             ->assertStatus(200)
             ->assertJsonCount(20, 'data')
             ->assertJsonStructure([
@@ -2907,7 +2907,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'log').'?count=3')
+        ])->get(exment_api_urls('api', 'log').'?count=3')
             ->assertStatus(200)
             ->assertJsonCount(3, 'data');
     }
@@ -2925,7 +2925,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'log', $data->id))
+        ])->get(exment_api_urls('api', 'log', $data->id))
             ->assertStatus(200)
             ->assertJsonFragment([
                 'id' => $data->id,
@@ -3037,7 +3037,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'log'))
+        ])->get(exment_api_urls('api', 'log'))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::WRONG_SCOPE
@@ -3053,7 +3053,7 @@ class Api2Test extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'log'))
+        ])->get(exment_api_urls('api', 'log'))
             ->assertStatus(403)
             ->assertJsonFragment([
                 'code' => ErrorCode::PERMISSION_DENY
@@ -3134,7 +3134,7 @@ class Api2Test extends ApiTestBase
         // get file url as uuid
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit', $id . '?valuetype=text'))
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit', $id . '?valuetype=text'))
         ->assertStatus(200);
         // @phpstan-ignore-next-line
         $json = json_decode_ex($response->baseResponse->getContent(), true);
@@ -3154,7 +3154,7 @@ class Api2Test extends ApiTestBase
         // get file url as tableKey and filename
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit', $id))
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit', $id))
         ->assertStatus(200);
         // @phpstan-ignore-next-line
         $json = json_decode_ex($response->baseResponse->getContent(), true);
@@ -3164,7 +3164,7 @@ class Api2Test extends ApiTestBase
 
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'files', str_replace("\\", "/", $path)));
+        ])->get(exment_api_urls('api', 'files', str_replace("\\", "/", $path)));
 
         $file = $this->getDownloadedContent($response);
 
@@ -3187,7 +3187,7 @@ class Api2Test extends ApiTestBase
         // get file url as uuid
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, $id . '?valuetype=text'))
+        ])->get(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, $id . '?valuetype=text'))
         ->assertStatus(200);
         // @phpstan-ignore-next-line
         $json = json_decode_ex($response->baseResponse->getContent(), true);
@@ -3210,7 +3210,7 @@ class Api2Test extends ApiTestBase
         // get file url as tableKey and filename
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, $id))
+        ])->get(exment_api_urls('api', 'data', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, $id))
         ->assertStatus(200);
         // @phpstan-ignore-next-line
         $json = json_decode_ex($response->baseResponse->getContent(), true);
@@ -3222,7 +3222,7 @@ class Api2Test extends ApiTestBase
         foreach ($paths as $index => $path) {
             $response = $this->withHeaders([
                 'Authorization' => "Bearer $token",
-            ])->get(admin_urls('api', 'files', str_replace("\\", "/", $path)));
+            ])->get(exment_api_urls('api', 'files', str_replace("\\", "/", $path)));
 
             $file = $this->getDownloadedContent($response);
 

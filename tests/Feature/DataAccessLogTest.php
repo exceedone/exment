@@ -102,8 +102,8 @@ class DataAccessLogTest extends ApiTestBase
         $this->get(admin_urls('data', $table))->assertOk();
 
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
-        $this->withHeaders(['Authorization' => "Bearer $token"])->get(admin_urls('api', 'data', $table, $id))->assertOk();
-        $this->withHeaders(['Authorization' => "Bearer $token"])->get(admin_urls('api', 'data', $table))->assertOk();
+        $this->withHeaders(['Authorization' => "Bearer $token"])->get(exment_api_urls('api', 'data', $table, $id))->assertOk();
+        $this->withHeaders(['Authorization' => "Bearer $token"])->get(exment_api_urls('api', 'data', $table))->assertOk();
 
         $this->assertSame([
             [DataAccessLog::KIND_READ, DataAccessLog::VIA_PAGE, $id],

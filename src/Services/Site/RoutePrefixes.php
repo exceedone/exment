@@ -16,15 +16,23 @@ use Illuminate\Support\Facades\Route;
  *   rule without writing .env: "admin" -> "admin/manage", none -> "manage",
  *   any other X -> "X/manage".
  *
- * Only the values are decided here: no route uses the public and the manage
- * prefixes yet. The checks (validate()) are the same for the setup page, the
- * update and the tests.
+ * - api: the API, OAuth, MCP and the API of the plugins ("<api>/api/...",
+ *   "<api>/oauth/..."). EXMENT_API_ROUTE_PREFIX, not shown on the screens; when it
+ *   is not in .env at all, the app prefix (a site of today keeps its API where it is).
+ *   A new install writes it empty: the API is at /api while the screens are at /app.
+ *
+ * No route uses the public and the manage prefixes yet. The checks (validate()) are
+ * the same for the setup page, the update, the boot and the tests.
  */
 class RoutePrefixes
 {
     public const PUBLIC = 'public';
     public const APP = 'app';
     public const MANAGE = 'manage';
+    public const API = 'api';
+
+    /** The first segments under the API prefix (the rest of the screens stay under the app prefix). */
+    public const API_SEGMENTS = ['api', 'oauth'];
 
     /** The segment added to the app prefix when the manage prefix is not set. */
     public const MANAGE_SEGMENT = 'manage';
@@ -72,6 +80,153 @@ class RoutePrefixes
             return $manage;
         }
         return static::computedManagePrefix(static::appPrefix());
+    }
+
+    /**
+     * The prefix of the API and OAuth ("" for none): EXMENT_API_ROUTE_PREFIX; when the key is
+     * not in .env (null), the app prefix as before. Empty in .env ("EXMENT_API_ROUTE_PREFIX=")
+     * is none: /api, /oauth.
+     */
+    public static function apiPrefix(): string
+    {
+        $value = config('exment.api_route_prefix');
+        if ($value === null) {
+            return static::appPrefix();
+        }
+        return static::clean($value);
+    }
+
+    /**
+     * Whether the API is somewhere else than under the app prefix (a new install).
+     */
+    public static function apiSeparated(): bool
+    {
+        return strtolower(static::apiPrefix()) !== strtolower(static::appPrefix());
+    }
+
+    /**
+     * The path of the API or OAuth (as admin_base_path()): apiBasePath('api/mcp') is "/api/mcp"
+     * or "/admin/api/mcp".
+     */
+    public static function apiBasePath(string $path = ''): string
+    {
+        return static::join(static::apiPrefix(), $path);
+    }
+
+    /**
+     * The path of $path (after a prefix) with the prefix of its layer: the API ("api/...",
+     * "oauth/...") under the API prefix, the rest under the app prefix.
+     */
+    public static function basePathFor(string $path): string
+    {
+        $path = trim($path, '/');
+        if (in_array(strtolower(static::firstSegment($path)), static::API_SEGMENTS, true)) {
+            return static::apiBasePath($path);
+        }
+        return static::join(static::appPrefix(), $path);
+    }
+
+    /**
+     * The paths a pattern after a prefix may be at (the app prefix, and the API prefix for
+     * "api/..." and "oauth/..." when it is another one), without the first "/".
+     *
+     * @return string[]
+     */
+    public static function requestPatterns(string $path): array
+    {
+        $patterns = [ltrim(static::join(static::appPrefix(), trim($path, '/')), '/')];
+        $patterns[] = ltrim(static::basePathFor($path), '/');
+        return array_values(array_unique($patterns));
+    }
+
+    /**
+     * The path of a request after its prefix: "api/data/x" for the API (under the API prefix),
+     * "data/x" for a screen (under the app prefix); null when it is under neither.
+     */
+    public static function relativePath(string $path): ?string
+    {
+        $path = trim($path, '/');
+        if (static::apiSeparated()) {
+            $rest = static::after(static::apiPrefix(), $path);
+            if ($rest !== null && in_array(strtolower(static::firstSegment($rest)), static::API_SEGMENTS, true)) {
+                return $rest;
+            }
+        }
+        $rest = static::after(static::appPrefix(), $path);
+        if ($rest === null) {
+            return null;
+        }
+        // "/app/api/..." of a site whose API is elsewhere is not the API
+        if (static::apiSeparated() && in_array(strtolower(static::firstSegment($rest)), static::API_SEGMENTS, true)) {
+            return null;
+        }
+        return $rest;
+    }
+
+    /**
+     * Whether the path of a request is in the API ("<api>/api/..."; with $oauth, "<api>/oauth/..."
+     * too).
+     */
+    public static function isApiPath(string $path, bool $oauth = false): bool
+    {
+        $rest = static::relativePath($path);
+        if ($rest === null) {
+            return false;
+        }
+        $first = strtolower(static::firstSegment($rest));
+        return $first === 'api' || ($oauth && $first === 'oauth');
+    }
+
+    /**
+     * Whether the site took the three layers (a new install writes EXMENT_MANAGE_ROUTE_PREFIX):
+     * then "/" goes to the app prefix (TopController). A site of today has not the key, and
+     * keeps its "/" as it is.
+     */
+    public static function layersChosen(): bool
+    {
+        return static::clean(config('exment.manage_route_prefix')) !== '';
+    }
+
+    /**
+     * The problems of the prefixes of this site (validate() of the values in use), as
+     * layer => ERROR_*. Empty when all is right.
+     *
+     * @return array<string, string>
+     */
+    public static function problems(): array
+    {
+        $api = config('exment.api_route_prefix');
+        $manage = config('exment.manage_route_prefix');
+        return static::validate([
+            static::PUBLIC => strval(config('exment.public_route_prefix')),
+            static::APP => strval(config('admin.route.prefix')),
+            static::MANAGE => $manage === null ? null : strval($manage),
+            static::API => $api === null ? null : strval($api),
+        ]);
+    }
+
+    /**
+     * At the boot: when the prefixes are wrong (.env written by hand), the site goes on as it
+     * is and it is written to the log (once an hour); the system administrators see it on the
+     * dashboard (DashboardController).
+     */
+    public static function warnIfWrong(): void
+    {
+        try {
+            $problems = static::problems();
+            if (count($problems) === 0) {
+                return;
+            }
+            if (!\Illuminate\Support\Facades\Cache::add('exment_route_prefixes_warned', 1, 3600)) {
+                return;
+            }
+            \Log::warning('[Exment] the prefixes of the URLs (.env) are not right; the site goes on as it is', [
+                'prefixes' => static::all() + ['api' => static::apiPrefix()],
+                'problems' => $problems,
+            ]);
+        } catch (\Throwable $e) {
+            // before the install (no cache yet): nothing to tell
+        }
     }
 
     /**
@@ -130,8 +285,10 @@ class RoutePrefixes
      * - a manage prefix of two segments is inside the app prefix ("admin/manage").
      * - a segment that is right after the app prefix ("" when it has none) is not one that
      *   the screens of the app use (data, table, ...).
+     * - api (optional; null: the app prefix): one segment or none, not a reserved word other
+     *   than its own place, not the same as the public or the manage prefix.
      *
-     * @param array<string, string|null> $prefixes public, app, manage (manage null: computed)
+     * @param array<string, string|null> $prefixes public, app, manage (manage null: computed), api (null: as app)
      * @return array<string, string> the layer => the error (ERROR_*); empty when all is right
      */
     public static function validate(array $prefixes): array
@@ -152,6 +309,12 @@ class RoutePrefixes
         }
         if (!isset($manage) || $manage === '' || ($manageGiven && preg_match('/[A-Z]/', $manage) === 1)) {
             $errors[static::MANAGE] = static::ERROR_FORMAT;
+        }
+        $apiValue = $prefixes[static::API] ?? null;
+        $api = $apiValue === null ? $app : static::normalize($apiValue, 1);
+        // (null: it follows the app prefix, whose own error is told)
+        if ($apiValue !== null && !isset($api)) {
+            $errors[static::API] = static::ERROR_FORMAT;
         }
         if (count($errors) > 0) {
             return $errors;
@@ -180,6 +343,17 @@ class RoutePrefixes
         $used = static::appSegments();
         if (count($manageSegments) === 2 && in_array($manageSegments[1], $used, true)) {
             $errors[static::MANAGE] ??= static::ERROR_USED;
+        }
+        // the API somewhere else than under the app prefix
+        $lowerApi = strtolower(strval($api));
+        if ($lowerApi !== $lower[static::APP]) {
+            if ($lowerApi !== '' && in_array(static::firstSegment($lowerApi), static::RESERVED, true)) {
+                $errors[static::API] = static::ERROR_RESERVED;
+            } elseif ($lowerApi !== '' && ($lowerApi === $lower[static::PUBLIC] || $lowerApi === static::firstSegment($lower[static::MANAGE]))) {
+                $errors[static::API] = static::ERROR_SAME;
+            } elseif ($lower[static::APP] === '' && $lowerApi !== '' && in_array($lowerApi, $used, true)) {
+                $errors[static::API] = static::ERROR_USED;
+            }
         }
         if ($lower[static::APP] === '') {
             if (count($manageSegments) === 1 && in_array($manageSegments[0], $used, true)) {
@@ -271,6 +445,39 @@ class RoutePrefixes
         $path = trim($path, '/');
         $position = strpos($path, '/');
         return $position === false ? $path : substr($path, 0, $position);
+    }
+
+    /**
+     * The path after a prefix ("" for the prefix itself), or null when it is not under it.
+     */
+    protected static function after(string $prefix, string $path): ?string
+    {
+        $prefix = trim($prefix, '/');
+        $path = trim($path, '/');
+        if ($prefix === '') {
+            return $path;
+        }
+        if (strcasecmp($path, $prefix) === 0) {
+            return '';
+        }
+        if (strncasecmp($path, $prefix . '/', strlen($prefix) + 1) === 0) {
+            return substr($path, strlen($prefix) + 1);
+        }
+        return null;
+    }
+
+    /**
+     * "/" + prefix + path, as admin_base_path().
+     */
+    protected static function join(string $prefix, string $path): string
+    {
+        $prefix = trim($prefix, '/');
+        $path = trim($path, '/');
+        $base = $prefix === '' ? '' : '/' . $prefix;
+        if ($path === '') {
+            return $base === '' ? '/' : $base;
+        }
+        return $base . '/' . $path;
     }
 
     protected static function clean(mixed $value): string

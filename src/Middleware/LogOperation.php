@@ -96,7 +96,8 @@ class LogOperation extends BaseLogOperation
             return true;
         }
         // the MCP server logs each tool call itself, marked "MCP" (Services\Mcp\McpServer)
-        if ($request->is(ltrim(admin_base_path('api/mcp'), '/'))) {
+        // (under the API's own prefix: EXMENT_API_ROUTE_PREFIX, ISS03105)
+        if ($request->is(ltrim(\Exceedone\Exment\Services\Site\RoutePrefixes::apiBasePath('api/mcp'), '/'))) {
             return true;
         }
 
@@ -298,8 +299,12 @@ class LogOperation extends BaseLogOperation
     {
         $columns = static::getHideColumns();
         foreach (static::getHideColumnsByUri() as $pattern => $keys) {
-            if (Str::is(ltrim(admin_base_path($pattern), '/'), trim($path, '/'))) {
-                $columns = array_merge($columns, (array)$keys);
+            // "oauth/*" also under the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105)
+            foreach (\Exceedone\Exment\Services\Site\RoutePrefixes::requestPatterns($pattern) as $full) {
+                if (Str::is($full, trim($path, '/'))) {
+                    $columns = array_merge($columns, (array)$keys);
+                    break;
+                }
             }
         }
         return $columns;
@@ -347,23 +352,25 @@ class LogOperation extends BaseLogOperation
     public static function hidePathParams(string $path): string
     {
         foreach (static::getHidePathPrefixes() as $prefix => $keepIdPrefix) {
-            $base = ltrim(admin_base_path($prefix), '/');
-            $path = preg_replace_callback(
-                '#^(' . preg_quote($base, '#') . '/)([^/]+)#',
-                function ($m) use ($keepIdPrefix) {
-                    // fixed route words are not record ids; already-masked segments stay as-is
-                    if (in_array($m[2], ['create'], true) || Str::endsWith($m[2], '***')) {
-                        return $m[0];
-                    }
-                    // keep a short prefix for traceability - but only for record ids
-                    // long enough (uuid etc.) that the prefix does not give them away
-                    if ($keepIdPrefix && strlen($m[2]) > 12) {
-                        return $m[1] . substr($m[2], 0, 8) . '***';
-                    }
-                    return $m[1] . '***';
-                },
-                $path
-            );
+            // "oauth/clients" also under the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105)
+            foreach (\Exceedone\Exment\Services\Site\RoutePrefixes::requestPatterns($prefix) as $base) {
+                $path = preg_replace_callback(
+                    '#^(' . preg_quote($base, '#') . '/)([^/]+)#',
+                    function ($m) use ($keepIdPrefix) {
+                        // fixed route words are not record ids; already-masked segments stay as-is
+                        if (in_array($m[2], ['create'], true) || Str::endsWith($m[2], '***')) {
+                            return $m[0];
+                        }
+                        // keep a short prefix for traceability - but only for record ids
+                        // long enough (uuid etc.) that the prefix does not give them away
+                        if ($keepIdPrefix && strlen($m[2]) > 12) {
+                            return $m[1] . substr($m[2], 0, 8) . '***';
+                        }
+                        return $m[1] . '***';
+                    },
+                    $path
+                );
+            }
         }
         return $path;
     }

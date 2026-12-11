@@ -113,7 +113,7 @@ class LegacyAdminRedirectTest extends FeatureTestBase
     {
         $html = view('exment::install.installing')->with('errors', new ViewErrorBag())->render();
         $this->assertStringContainsString('name="ADMIN_ROUTE_PREFIX"', $html);
-        $this->assertStringContainsString(exmtrans('install.installing.admin_route_prefix'), $html);
+        $this->assertStringContainsString(e(exmtrans('install.route_prefix.label.app')), $html);
     }
 
     public function testABadPrefixIsRefusedBeforeAnythingIsWritten(): void

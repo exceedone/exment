@@ -344,6 +344,38 @@ return [
             'admin_route_prefix' => '비워 두면 ":url"이 Exment의 URL이 됩니다. "admin"을 입력하면 ":url/admin"이 됩니다(이전 버전의 기본값). 영문자, 숫자, "-", "_"만 사용할 수 있습니다. 나중에 .env의 ADMIN_ROUTE_PREFIX로 변경할 수 있습니다.',
             'install_success' => '설치가 완료되었습니다!',
         ],
+        // the prefixes of the three layers (ISS03105)
+        'route_prefix' => [
+            'label' => [
+                'public' => '공개 사이트 URL 앞에 붙는 값(로그인 전)',
+                'app' => '업무 화면 URL 앞에 붙는 값(로그인 후)',
+                'manage' => '관리 화면 URL 앞에 붙는 값',
+                'api' => 'API URL 앞에 붙는 값',
+            ],
+            'help' => [
+                'public' => '비워 두면 붙이지 않습니다. 예: p → :url/p/contact. 나중에 .env의 EXMENT_PUBLIC_ROUTE_PREFIX로 변경할 수 있습니다.',
+                'app' => '비워 두면 붙이지 않습니다. 예: app → :url/app. 나중에 .env의 ADMIN_ROUTE_PREFIX로 변경할 수 있습니다.',
+                'manage' => '비워 두면 "업무 화면의 값/manage"가 됩니다. 예: manage → :url/manage/system. "admin/manage"처럼 2단까지 사용할 수 있습니다. 나중에 .env의 EXMENT_MANAGE_ROUTE_PREFIX로 변경할 수 있습니다.',
+                'manage_later' => '지금은 관리 화면이 업무 화면 안에 있습니다. "관리 영역" 기능을 사용할 수 있게 되면 이 URL로 이동합니다.',
+                'rule' => '영문 소문자, 숫자, "-", "_"만 사용할 수 있습니다.',
+            ],
+            'preview' => '완성되는 URL',
+            'preview_items' => [
+                'public' => '공개 사이트',
+                'app' => '업무 화면',
+                'manage' => '관리 화면',
+            ],
+            'error' => [
+                'format' => ':label은(는) 영문 소문자, 숫자, "-", "_"로 입력하십시오(관리 화면은 "admin/manage"처럼 2단까지). .env의 :key입니다.',
+                'reserved' => ':label에는 Exment가 사용하는 단어(api, files, publicform 등)를 사용할 수 없습니다. .env의 :key입니다.',
+                'same' => ':label이(가) 다른 URL 앞에 붙는 값과 같습니다. .env의 :key입니다.',
+                'nested' => ':label을(를) 2단으로 할 때는 첫 단을 업무 화면의 값으로 하십시오(예: admin/manage). .env의 :key입니다.',
+                'used' => ':label이(가) 업무 화면의 URL(data, table 등)과 겹칩니다. .env의 :key입니다.',
+            ],
+            'notice_subject' => 'URL 앞에 붙는 값 설정',
+            'notice' => '.env의 URL 앞에 붙는 값이 서로 겹칩니다. 사이트는 그대로 동작합니다. .env를 수정하십시오.',
+        ],
+
         'error' => [
             'admin_route_prefix' => 'URL 앞에 붙는 값은 영문자, 숫자, "-", "_"만으로 입력하십시오(붙이지 않으려면 비워 두십시오).',
             'cannot_write_env' => '설정 파일을 쓰지 못했습니다. 쓰기 권한이 있는지, 파일이 열려 있지 않은지 확인하십시오.',

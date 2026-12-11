@@ -382,6 +382,9 @@ class ExmentServiceProvider extends ServiceProvider
         // again: a provider registered after Exment (an application) may have added its file
         Services\OperatorConfig::apply();
 
+        // the prefixes of the URLs (.env) that collide: the site goes on, the log tells it (ISS03105)
+        Services\Site\RoutePrefixes::warnIfWrong();
+
         // the pages of the packs (contracts, sales, assets, people, expenses, general affairs): open to every user; each page
         // answers 404 while its feature is off and reads only the tables and rows the user may read
         foreach (['contracts', 'sales_board', 'asset_board', 'hr_board', 'expense_board', 'general_board'] as $endpoint) {

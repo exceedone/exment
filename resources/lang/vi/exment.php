@@ -344,6 +344,38 @@ return [
             'admin_route_prefix' => 'Để trống: ":url" sẽ là URL của Exment. Nếu nhập "admin" thì là ":url/admin" (mặc định của các phiên bản trước). Chỉ dùng chữ cái, chữ số, "-" và "_". Có thể thay đổi sau bằng ADMIN_ROUTE_PREFIX trong .env.',
             'install_success' => 'Cài đặt hoàn tất!',
         ],
+        // the prefixes of the three layers (ISS03105)
+        'route_prefix' => [
+            'label' => [
+                'public' => 'Tiền tố URL của trang công khai (trước khi đăng nhập)',
+                'app' => 'Tiền tố URL của màn hình nghiệp vụ (sau khi đăng nhập)',
+                'manage' => 'Tiền tố URL của màn hình quản trị',
+                'api' => 'Tiền tố URL của API',
+            ],
+            'help' => [
+                'public' => 'Để trống: không dùng. Ví dụ: p → :url/p/contact. Có thể thay đổi sau bằng EXMENT_PUBLIC_ROUTE_PREFIX trong .env.',
+                'app' => 'Để trống: không dùng. Ví dụ: app → :url/app. Có thể thay đổi sau bằng ADMIN_ROUTE_PREFIX trong .env.',
+                'manage' => 'Để trống: "tiền tố màn hình nghiệp vụ/manage". Ví dụ: manage → :url/manage/system. Tối đa hai cấp, như "admin/manage". Có thể thay đổi sau bằng EXMENT_MANAGE_ROUTE_PREFIX trong .env.',
+                'manage_later' => 'Hiện tại màn hình quản trị nằm trong màn hình nghiệp vụ. Khi có thể dùng chức năng "Khu vực quản trị", chúng sẽ chuyển sang URL này.',
+                'rule' => 'Chỉ dùng chữ thường, chữ số, "-" và "_".',
+            ],
+            'preview' => 'URL sẽ là',
+            'preview_items' => [
+                'public' => 'Trang công khai',
+                'app' => 'Màn hình nghiệp vụ',
+                'manage' => 'Màn hình quản trị',
+            ],
+            'error' => [
+                'format' => 'Vui lòng nhập :label bằng chữ thường, chữ số, "-" và "_" (màn hình quản trị: tối đa hai cấp, như "admin/manage"). Trong .env là :key.',
+                'reserved' => ':label không được là từ mà Exment đang dùng (api, files, publicform, ...). Trong .env là :key.',
+                'same' => ':label trùng với một tiền tố khác. Trong .env là :key.',
+                'nested' => 'Khi dùng hai cấp, cấp đầu của :label phải là tiền tố của màn hình nghiệp vụ (ví dụ: admin/manage). Trong .env là :key.',
+                'used' => ':label trùng với URL của màn hình nghiệp vụ (data, table, ...). Trong .env là :key.',
+            ],
+            'notice_subject' => 'Tiền tố URL',
+            'notice' => 'Các tiền tố URL trong .env bị trùng nhau. Trang vẫn hoạt động như hiện tại; vui lòng sửa .env.',
+        ],
+
         'error' => [
             'admin_route_prefix' => 'Vui lòng chỉ dùng chữ cái, chữ số, "-" và "_" cho tiền tố URL (để trống nếu không dùng).',
             'cannot_write_env' => 'Ghi tệp cài đặt thất bại. Vui lòng kiểm tra quyền ghi hoặc xem tệp có đang được mở không.',

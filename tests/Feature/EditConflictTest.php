@@ -191,7 +191,7 @@ class EditConflictTest extends ApiTestBase
         $table = $this->table();
         $id = intval($table->getValueModel()->query()->orderBy('id')->value('id'));
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ, ApiScope::VALUE_WRITE]);
-        $url = admin_urls('api', 'data', $table->table_name, $id);
+        $url = exment_api_urls('api', 'data', $table->table_name, $id);
 
         $etag = strval($this->withHeaders(['Authorization' => "Bearer $token"])->get($url)->assertOk()->headers->get('ETag'));
         $this->assertStringStartsWith('W/"', $etag);

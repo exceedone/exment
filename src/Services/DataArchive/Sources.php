@@ -24,8 +24,8 @@ class Sources
      */
     public static function all(): array
     {
-        $prefix = trim(strval(config('admin.route.prefix')), '/');
-        $api = ($prefix === '' ? '' : $prefix . '/') . 'api/%';
+        // the API under its own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105; the app prefix when not set)
+        $api = ltrim(\Exceedone\Exment\Services\Site\RoutePrefixes::apiBasePath('api'), '/') . '/%';
         return [
             'revisions' => [
                 'table' => 'revisions', 'log' => false, 'date' => 'created_at',

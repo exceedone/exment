@@ -355,6 +355,38 @@ return [
             'install_success' => 'Installation completed!',
         ],
 
+        // the prefixes of the three layers (ISS03105)
+        'route_prefix' => [
+            'label' => [
+                'public' => 'Prefix of the public site (before the login)',
+                'app' => 'Prefix of the screens (after the login)',
+                'manage' => 'Prefix of the admin screens',
+                'api' => 'Prefix of the API',
+            ],
+            'help' => [
+                'public' => 'Empty: none. Example: p → :url/p/contact. You can change it later with EXMENT_PUBLIC_ROUTE_PREFIX in .env.',
+                'app' => 'Empty: none. Example: app → :url/app. You can change it later with ADMIN_ROUTE_PREFIX in .env.',
+                'manage' => 'Empty: "prefix of the screens/manage". Example: manage → :url/manage/system. Up to two segments, as "admin/manage". You can change it later with EXMENT_MANAGE_ROUTE_PREFIX in .env.',
+                'manage_later' => 'For now the admin screens are among the screens. When the feature "Admin area" can be used, they move to this URL.',
+                'rule' => 'Small letters, digits, "-" and "_" only.',
+            ],
+            'preview' => 'The URLs',
+            'preview_items' => [
+                'public' => 'Public site',
+                'app' => 'Screens',
+                'manage' => 'Admin screens',
+            ],
+            'error' => [
+                'format' => 'Use small letters, digits, "-" and "_" for :label (the admin screens: up to two segments, as "admin/manage"). It is :key in .env.',
+                'reserved' => ':label cannot be a word Exment uses (api, files, publicform, ...). It is :key in .env.',
+                'same' => ':label is the same as another prefix. It is :key in .env.',
+                'nested' => 'With two segments, the first one of :label must be the prefix of the screens (as admin/manage). It is :key in .env.',
+                'used' => ':label collides with the URLs of the screens (data, table, ...). It is :key in .env.',
+            ],
+            'notice_subject' => 'Prefixes of the URLs',
+            'notice' => 'The prefixes of the URLs in .env collide. The site goes on as it is; please fix .env.',
+        ],
+
         'error' => [
             'admin_route_prefix' => 'Use only letters, digits, "-" and "_" for the value in front of the URLs (leave it empty for none).',
             'cannot_write_env' => 'Failed to write the setting file. Please check if you have write permission or if the file is not open.',
