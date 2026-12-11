@@ -88,3 +88,19 @@ test('the page has what the script needs', () => {
     assert.ok(head, 'the heading of a group');
     assert.doesNotMatch(head[0], /data-feature-row/);
 });
+
+test('the filter chosen is kept for this browser ("new" and anything else: all)', () => {
+    const match = blade.match(/\/\/ exm-feature-filter-kept:begin([\s\S]*?)\/\/ exm-feature-filter-kept:end/);
+    assert.ok(match, 'the script has the part of the filter kept');
+    const context = {};
+    vm.createContext(context);
+    vm.runInContext(match[1] + '\nthis.keptFilter = keptFilter;', context, { filename: file });
+    assert.equal(context.keptFilter('on'), 'on');
+    assert.equal(context.keptFilter('off'), 'off');
+    assert.equal(context.keptFilter('new'), 'all');
+    assert.equal(context.keptFilter(null), 'all');
+    assert.equal(context.keptFilter('<x>'), 'all');
+    const js = script();
+    assert.match(js, /localStorage\.setItem\(filterKey, keptFilter\(filter\)\)/);
+    assert.match(js, /var filterKey = 'exment\.feature\.filter';/);
+});
