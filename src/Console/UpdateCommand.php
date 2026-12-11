@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Console;
 
 use Illuminate\Console\Command;
+use Exceedone\Exment\Services\Installer\ComposerJsonUpgrade;
 use Exceedone\Exment\Services\Installer\SkeletonMigrationReconciler;
 use Exceedone\Exment\Services\SystemRequire\Tuning\AutoTuning;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
@@ -91,6 +92,10 @@ class UpdateCommand extends Command
             return 1;
         }
 
+        // the site's composer.json after the update from 7.3 (what exment:prepare-74 of 7.3 did):
+        // nothing when it is ready
+        $this->upgradeComposerJson();
+
         // a site that had a config cache gets it again at the end (ISS02831)
         $configCached = $this->configCached();
 
@@ -159,6 +164,25 @@ class UpdateCommand extends Command
         $this->restoreConfigCache($configCached);
 
         return 0;
+    }
+
+    /**
+     * The composer.json of the site made ready for 8.0 when it is not (ComposerJsonUpgrade): each
+     * change is shown and written to the log.
+     */
+    protected function upgradeComposerJson(): void
+    {
+        foreach (ComposerJsonUpgrade::run() as [$level, $text]) {
+            if ($level === 'warn') {
+                $this->warn($text);
+            } else {
+                $this->info($text);
+            }
+            try {
+                \Log::log($level === 'warn' ? 'warning' : 'info', 'exment:update ' . $text);
+            } catch (\Throwable $e) {
+            }
+        }
     }
 
     /**
