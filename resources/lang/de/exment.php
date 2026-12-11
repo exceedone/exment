@@ -1753,7 +1753,7 @@ return [
             'restore_import_failed' => 'Der Import von :file wurde nicht abgeschlossen (Exit-Code :code). :detail',
             'restore_zip_empty' => 'Die Sicherungsdatei ist leer: Sie enthält keine Dateien.',
             'restore_newer_version' => 'Diese Sicherung wurde mit Exment :backup erstellt, das neuer ist als das laufende Exment :current. Eine Wiederherstellung in eine ältere Version kann die Datenbank beschädigen. Aktualisieren Sie Exment zuerst auf :backup oder neuer und stellen Sie dann wieder her.',
-            'restore_version_older' => 'Die Exment-Version dieser Sicherung (7.3.9 oder älter) kann nicht verglichen werden. Sie kann trotzdem wiederhergestellt werden.',
+            'restore_version_older' => 'Die Exment-Version dieser Sicherung (7.3.x oder älter) kann nicht verglichen werden. Sie kann trotzdem wiederhergestellt werden.',
             'restore_version_not_compared' => 'Die Exment-Version dieser Sicherung (:backup) kann nicht mit dem laufenden Exment (:current) verglichen werden. Sie kann trotzdem wiederhergestellt werden.',
             'restore_backup_empty' => 'Die Sicherung enthält nichts zum Wiederherstellen.',
             'restore_no_definition' => 'Die Sicherung enthält Daten der Datenbank, aber nicht :file (die Definition der Tabellen).',
