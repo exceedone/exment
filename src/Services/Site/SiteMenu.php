@@ -35,6 +35,62 @@ class SiteMenu
         return AreaMap::current() === AreaMap::ADMIN ? AreaMap::ADMIN : AreaMap::SITE;
     }
 
+    /** The response header pjax compares with the page it is on (jquery.pjax "X-PJAX-Version"). */
+    public const PJAX_VERSION_HEADER = 'X-PJAX-Version';
+
+    /**
+     * The "version" of the page for pjax: the area of its menu, while the menu is split (null:
+     * not split). pjax swaps only the content, not the left menu: when a link goes to a page of
+     * the other area (e.g. "Back to the site" on the settings), the versions differ and pjax loads
+     * the whole page, so the menu of that area is drawn (vendor/exment/js/site-menu.js).
+     */
+    public static function pjaxVersion(): ?string
+    {
+        if (!static::enabled()) {
+            return null;
+        }
+        return 'exment-' . static::currentArea();
+    }
+
+    /** The folders of the settings Exment makes: on the site they keep only their items of every day. */
+    public const SETTINGS_FOLDERS = ['admin_data', 'admin_user', 'admin'];
+
+    /**
+     * The menu of the site with, at the end of each folder of the settings, the link "More
+     * settings in the admin screens": on the site such a folder keeps only its items of every day
+     * (e.g. the mail templates and the trash), and the rest of it is in the menu of the settings.
+     * The link goes to the first item of the folder there, so only a user who sees one gets it.
+     * It loads the whole page (nopjax), as the menu changes.
+     *
+     * @param array<int, mixed> $site the menu of the site (filter($tree, AreaMap::SITE))
+     * @param array<int, mixed> $tree the whole menu of the user (Exment::menu())
+     * @return array<int, mixed>
+     */
+    public static function withLinksToTheSettings(array $site, array $tree): array
+    {
+        $admin = static::filter($tree, AreaMap::ADMIN);
+        foreach ($site as $index => $item) {
+            if (!is_array($item) || !is_array($item['children'] ?? null)
+                || !in_array(strval($item['menu_name'] ?? ''), static::SETTINGS_FOLDERS, true)) {
+                continue;
+            }
+            $folder = collect($admin)->first(fn ($other) => is_array($other) && strval($other['id'] ?? '') === strval($item['id'] ?? '') && is_array($other['children'] ?? null));
+            $first = is_array($folder) ? static::firstLeaf($folder['children']) : null;
+            if (is_null($first)) {
+                continue;
+            }
+            // the item itself (the user sees it), with another title: not a favorite (no id)
+            $site[$index]['children'][] = array_merge($first, [
+                'id' => '',
+                'title' => strval(exmtrans('feature.features.site_theme_more_settings')),
+                'icon' => 'fa-cogs',
+                'nopjax' => true,
+                'site_more_settings' => true,
+            ]);
+        }
+        return $site;
+    }
+
     /**
      * The items of the tree in the area.
      *
