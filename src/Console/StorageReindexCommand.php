@@ -84,7 +84,7 @@ class StorageReindexCommand extends Command
                 foreach ($indexer->dropLowCardinalityMismatches($table) as $index => $outcome) {
                     $this->line("  {$outcome}: {$index}");
                 }
-                $this->line('    (' . static::seconds($started) . ')');
+                $this->line('    (' . self::seconds($started) . ')');
             }
             // at most one index per call; the engine limit bounds the chain
             $i = 0;
@@ -97,7 +97,7 @@ class StorageReindexCommand extends Command
                 if ($last['outcome'] === 'created') {
                     $this->line("  created: {$last['index_name']}");
                 }
-                $this->line("    step " . ($i + 1) . ": {$last['outcome']}" . ($last['reason'] !== null ? " ({$last['reason']})" : '') . ', ' . static::seconds($started)
+                $this->line("    step " . ($i + 1) . ": {$last['outcome']}" . ($last['reason'] !== null ? " ({$last['reason']})" : '') . ', ' . self::seconds($started)
                     . ($last['outcome'] === 'created' ? ", {$last['remaining']} left" : ''));
                 $i++;
             } while ($last['outcome'] === 'created' && $i < 70);
