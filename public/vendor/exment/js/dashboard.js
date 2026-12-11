@@ -130,8 +130,27 @@
             var v = JSON.stringify({ header: data.header || '', body: data.body || '', footer: data.footer || '' });
             if (v.length > SNAP_MAX) { window.sessionStorage.removeItem(key); return; }
             window.sessionStorage.setItem(key, v);
-        } catch (e) { /* storage full or blocked: the box just has no copy */ }
+        } catch (e) {
+            // storage full or blocked: the box just has no copy (an older one is not left behind)
+            try { window.sessionStorage.removeItem(key); } catch (e2) { /* blocked */ }
+        }
     }
+
+    // drop the copies of this tab, all of them or all but those of the key `keep` (the user and
+    // the language of this page): after a logout, or when another user signs in in this tab,
+    // nothing the user before was shown stays in the storage
+    function purgeSnaps(keep) {
+        try {
+            var s = window.sessionStorage, mine = keep ? SNAP_PREFIX + keep + ':' : null, drop = [];
+            for (var i = 0; i < s.length; i++) {
+                var k = s.key(i);
+                if (k && k.indexOf(SNAP_PREFIX) === 0 && (!mine || k.indexOf(mine) !== 0)) { drop.push(k); }
+            }
+            $.each(drop, function (i, k) { s.removeItem(k); });
+        } catch (e) { /* storage blocked: there is nothing kept either */ }
+    }
+    // dashboard.js is on every admin page (Middleware\Bootstrap): a click on a logout link drops them
+    $(document).off('click.exdashsnap').on('click.exdashsnap', 'a[href*="/auth/logout"], a[href*="/auth-2factor/logout"]', function () { purgeSnaps(null); });
 
     // paint the kept copy of a box, if there is one (startFirstLoad, before any request)
     function paintSnap(suuid) {
@@ -170,7 +189,9 @@
         // little faded, until the fresh body replaces it: no blank box and no spinner
         var kept = !force && $box.hasClass('exment-kept');
         if (kept) {
+            // inert until then: a form or a link of the copy may carry a token or a state from before
             $body.css('opacity', 0.75);
+            $box.find('.box-body-inneritem').css('pointer-events', 'none');
         } else {
             $body.css('height', $body.height());
             $box.find('.box-body-inneritem').html('');
@@ -198,6 +219,7 @@
                 if (data.body) { $box.find('.box-body-inner-body').html(data.body); }
                 if (data.footer) { $box.find('.box-body-inner-footer').html(data.footer); }
                 $body.css({ height: '', opacity: '' });
+                $box.find('.box-body-inneritem').css('pointer-events', '');
                 $box.removeClass('exment-kept');
                 $box.find('.overlay').hide();
                 writeSnap(key, data);
@@ -222,6 +244,8 @@
                 $box.find('.overlay').hide();
                 $box.removeClass('loading exment-kept');
                 $body.css({ height: '', opacity: '' });
+                $box.find('.box-body-inneritem').css('pointer-events', '');
+                if (key) { try { window.sessionStorage.removeItem(key); } catch (e) { /* blocked */ } } // a box this user can no longer read
                 $box.find('.box-body-inner-body').html(esc(L.error));
                 flushPending($box, suuid);
             }
@@ -1120,6 +1144,7 @@
             // the key of the user and the language the box URLs already carry (Middleware\Bootstrap):
             // without it, no copies are kept or painted
             snap = window.exmentBoxCacheKey || '';
+            purgeSnaps(snap); // the copies of another user or language in this tab
             pagePath = window.location.pathname;
             alignEntry();     // before any box reads the selection off the URL
             closeColorMenu(); // a menu left open on <body> across a pjax render
