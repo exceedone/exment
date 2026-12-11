@@ -31,6 +31,9 @@
 .exm-feature .exm-feature-tabs button[aria-selected="true"] { opacity: 1; font-weight: 600; background: var(--exm-ui-bg, #fff); border-color: rgba(0, 0, 0, .125); }
 .exm-feature .exm-feature-tabs button:focus-visible { outline: 2px solid var(--exm-ui-accent, #3c8dbc); outline-offset: 2px; }
 .exm-feature .exm-feature-tab-count { font-size: .8em; opacity: .7; margin-left: 4px; }
+/* while searching: a tab where nothing is found is dimmed (it can still be chosen) */
+.exm-feature .exm-feature-tabs button.exm-feature-tab-none { opacity: .4; }
+.exm-feature .exm-feature-tabs button.exm-feature-tab-none[aria-selected="true"] { opacity: .6; }
 /* a tab with a change not saved yet */
 .exm-feature .exm-feature-tab-changed::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #c77700; margin-left: 6px; vertical-align: middle; }
 .exm-feature [data-feature-pane][hidden] { display: none; }
@@ -86,7 +89,8 @@
         @endif
     </div>
 
-    {{-- the categories (Features::CATEGORIES) as tabs; a category with no feature has no tab (the plugins always) --}}
+    {{-- the categories (Features::CATEGORIES) as tabs; a category with no feature has no tab (the plugins always).
+         data-feature-count: the full count, shown again when the search is cleared (the script counts the rows found) --}}
     @php
         $exmFeatureTabs = [];
         foreach ($categories as $exmCategory => $exmRows) {
@@ -99,7 +103,7 @@
     @endphp
     <div class="exm-feature-tabs" role="tablist" aria-label="{{ exmtrans('feature.categories_label') }}">
         @foreach ($exmFeatureTabs as $exmCategory => $exmCount)
-            <button type="button" role="tab" id="exm-feature-tab-{{ $exmCategory }}" aria-controls="exm-feature-pane-{{ $exmCategory }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" data-feature-tab="{{ $exmCategory }}">{{ exmtrans('feature.categories.' . $exmCategory) }}<span class="exm-feature-tab-count">{{ $exmCount }}</span></button>
+            <button type="button" role="tab" id="exm-feature-tab-{{ $exmCategory }}" aria-controls="exm-feature-pane-{{ $exmCategory }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" data-feature-tab="{{ $exmCategory }}">{{ exmtrans('feature.categories.' . $exmCategory) }}<span class="exm-feature-tab-count" data-feature-count="{{ $exmCount }}">{{ $exmCount }}</span></button>
         @endforeach
     </div>
 
@@ -372,6 +376,32 @@
                 return;
             }
             pane.hidden = !!current && pane.getAttribute('data-feature-pane') !== current.getAttribute('data-feature-tab');
+        });
+        countTabs(searching);
+    }
+    // the count of a tab: while searching, the rows found in it; without a search, the full count again.
+    // The tab of the plugins counts its plugins, the others their features (as the server counts them).
+    // exm-feature-tab-count:begin
+    function tabCount(total, rows, searching) {
+        if (!searching) { return { count: total, none: false }; }
+        var count = 0;
+        for (var i = 0; i < rows.length; i++) {
+            if (!rows[i].hidden) { count++; }
+        }
+        return { count: count, none: count === 0 };
+    }
+    // exm-feature-tab-count:end
+    var pluginTab = @json(\Exceedone\Exment\Services\Features::CATEGORY_PLUGIN);
+    function countTabs(searching) {
+        tabs.forEach(function (tab) {
+            var name = tab.getAttribute('data-feature-tab');
+            var badge = tab.querySelector('[data-feature-count]');
+            var pane = form.querySelector('[data-feature-pane="' + name + '"]');
+            if (!badge || !pane) { return; }
+            var rows = pane.querySelectorAll(name === pluginTab ? 'tr[data-feature-plugin]' : 'tr[data-feature-row]');
+            var result = tabCount(parseInt(badge.getAttribute('data-feature-count'), 10) || 0, rows, searching);
+            badge.textContent = String(result.count);
+            tab.classList.toggle('exm-feature-tab-none', result.none);
         });
     }
     if (search) {
