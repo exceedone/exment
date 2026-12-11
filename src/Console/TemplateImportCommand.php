@@ -9,8 +9,8 @@ use Illuminate\Http\UploadedFile;
 
 /**
  * Import a template zip from the console. The plugins it carries are installed as on
- * the import page (TemplatePlugins): only while the feature "template_plugins" is on,
- * the signed official ones, and the others only with --with-plugins.
+ * the import page (TemplatePlugins): only while the feature "template_plugins" is on
+ * and plugin uploads are allowed, and only with --with-plugins (signed official ones too).
  */
 class TemplateImportCommand extends Command
 {
@@ -18,7 +18,7 @@ class TemplateImportCommand extends Command
 
     protected $signature = 'exment:template-import
         {file : The template zip}
-        {--with-plugins : Install the plugins of the template that are not signed too (PHP that runs on this site: only for a template you trust)}';
+        {--with-plugins : Install the plugins the template carries too, signed or not (PHP that runs on this site: unsigned ones only from a template you trust)}';
 
     protected $description = 'Import a template zip (and the plugins it carries, as the rules of the feature "Plugins in templates" say)';
 
