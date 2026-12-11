@@ -301,12 +301,20 @@ return new class extends Migration
         if (!isset($known['system']) || intval($children[0]->id) !== intval($known['system']->id)) {
             return;
         }
-        $current = array_values(array_filter(array_keys($known), function ($name) {
-            return in_array($name, MenuArranger::ADMIN_ORDER_BEFORE_800, true);
-        }));
-        $expected = array_values(array_filter(MenuArranger::ADMIN_ORDER_BEFORE_800, function ($name) use ($known) {
-            return isset($known[$name]);
-        }));
+        /** @var string[] $before */
+        $before = MenuArranger::ADMIN_ORDER_BEFORE_800;
+        $current = [];
+        foreach (array_keys($known) as $name) {
+            if (in_array(strval($name), $before, true)) {
+                $current[] = strval($name);
+            }
+        }
+        $expected = [];
+        foreach ($before as $name) {
+            if (isset($known[$name])) {
+                $expected[] = $name;
+            }
+        }
         if ($current !== $expected) {
             return;
         }
