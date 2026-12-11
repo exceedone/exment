@@ -41,7 +41,21 @@ class Bootstrap
         // which early-returns for those. See setSwitchFoucStyle().
         $this->setSwitchFoucStyle();
 
-        return $next($request);
+        $response = $next($request);
+
+        // the menu split into the settings and the site (ISS03011): the area of the page, so pjax
+        // loads the whole page when a link goes to the other area (Services\Site\SiteMenu::pjaxVersion())
+        if ($response instanceof \Symfony\Component\HttpFoundation\Response) {
+            try {
+                $version = \Exceedone\Exment\Services\Site\SiteMenu::pjaxVersion();
+            } catch (\Throwable $e) {
+                $version = null;
+            }
+            if (!is_null($version)) {
+                $response->headers->set(\Exceedone\Exment\Services\Site\SiteMenu::PJAX_VERSION_HEADER, $version);
+            }
+        }
+        return $response;
     }
 
     /**
@@ -212,6 +226,8 @@ class Bootstrap
             'vendor/exment/jstree/jstree.min.js',
             'vendor/exment/js/common_all.js',
             'vendor/exment/js/menu-flyout.js',
+            // the menu split into the settings and the site (ISS03011): the whole page when the area changes
+            'vendor/exment/js/site-menu.js',
             'vendor/exment/js/menu-favorites.js',
             'vendor/exment/js/common.js',
             'vendor/exment/js/confirm_submit.js',
