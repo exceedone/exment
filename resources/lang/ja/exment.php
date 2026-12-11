@@ -1006,8 +1006,18 @@ return [
             ],
             'data_key_backup' => [
                 'label' => '暗号化の鍵の控え',
-                'explain' => '暗号化した列の鍵（DATA_ENCRYPTION_KEYS）の控えが、サーバーの外にあるか。鍵をなくすと、暗号化した値は二度と読めません。Exment のバックアップには鍵は入りません。',
+                'explain' => '暗号化した列の鍵（DATA_ENCRYPTION_KEYS）の控えが、サーバーの外にあるか。鍵をなくすと、暗号化した値は二度と読めません。Exment のバックアップには鍵は入りません。 大事なデータを扱うサイトでは、鍵を鍵のサービス（AWS KMS・Secrets Manager・Vault）に置くことをおすすめします。鍵の保管と控えはサービスが行います。',
                 'warning' => '鍵の控えを作った記録がありません。php artisan exment:data-key export でパスフレーズつきの控えを作り、サーバーとそのバックアップの外に保存してください。鍵を AWS KMS・Secrets Manager・Vault などの鍵のサービスに置くと、控えはサービスが持ちます。',
+                'warning_new_key' => '最後の鍵の控えには、そのあとで足した鍵 :keys が入っていません。php artisan exment:data-key export で控えを作り直し、サーバーの外に保存してください。',
+            ],
+            'data_key_read' => [
+                'label' => '暗号化した値が読めるか',
+                'explain' => '暗号化した値（暗号化した列・設定の秘密の値）が使う鍵がすべて今の鍵にあるか、鍵ごとにいくつかの値を復号して確かめます。記録するのは鍵の ID と件数だけで、鍵や値は記録しません。',
+                'warning' => '今の鍵では読めない暗号化した値があります。',
+                'missing' => '暗号化した値が使う鍵 :keys が、今の鍵にありません（かっこの中は値の件数）。鍵の控えから DATA_ENCRYPTION_KEYS の今の鍵のあとに戻してください（php artisan exment:data-key import）。',
+                'failed' => '鍵 :keys の値を復号できませんでした（かっこの中は件数）。その ID の鍵が、暗号化したときの鍵と違う可能性があります。',
+                'notice_subject' => '暗号化した値が読めません',
+                'notice' => '最後の暗号化の鍵の確認（:at）で、鍵がない、または鍵で読めない暗号化した値が見つかりました：:keys。くわしくはサーバーで php artisan exment:data-key check を実行してください。',
             ],
             'queue_worker' => [
                 'label' => 'キューのワーカー',
@@ -7683,6 +7693,7 @@ IPアドレス: :ip
             'automation_schedule' => '業務の自動化：指定した時刻の自動化を実行する',
             'postal_import' => '郵便番号：日本郵便のデータをインポートする',
             'secret_ages' => '秘密の値：変わった日を記録する',
+            'data_key_check' => '暗号化の鍵：暗号化した値が読めるかを確かめる',
             'audit_report' => 'IT 監査のレポート：月・四半期のレポートを作成する',
             'batch' => 'プラグインのバッチ：:name',
         ],
