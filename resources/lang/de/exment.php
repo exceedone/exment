@@ -5681,6 +5681,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'show' => 'Anzeigen',
         'no_role_groups' => 'Keine Rollengruppen.',
         'no_plugins' => 'Keine Plugins.',
+        'plugin_not_found' => 'Plugin nicht gefunden (nicht installiert oder ein anderer Name). Die Funktion kann erst verwendet werden, wenn das Plugin installiert ist.',
         'plugin_everyone_type' => 'Ein Plugin dieses Typs kann von allen genutzt werden.',
         'plugin_everyone_option' => 'Das Plugin ist auf „Alle Benutzer dürfen es nutzen“ eingestellt.',
         'message_not_used' => 'Diese Funktion wird auf dieser Website nicht verwendet.',
