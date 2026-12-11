@@ -6,11 +6,13 @@ use Exceedone\Exment\Exceptions\RestoreFailedException;
 use Exceedone\Exment\Exment;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Services\BackupRestore\Restore;
+use Exceedone\Exment\Services\BackupRestore\RunProgress;
 
 /**
  * A backup made by a newer Exment than the one running is not restored
  * (Restore::refuseNewerBackup()): its tables have the migrations and columns of that version.
- * A backup that does not say its version is restored all the same, with a warning.
+ * A backup that does not say its version is restored all the same: with a note when it is of an
+ * older line of Exment (7.3 or before), with a warning otherwise.
  */
 class RestoreNewerVersionTest extends UnitTestBase
 {
@@ -108,16 +110,67 @@ class RestoreNewerVersionTest extends UnitTestBase
     {
         $this->runningVersion('v7.3.0');
         $log = \Log::spy();
+        $lines = $this->printedLines();
 
-        // no version file (a backup made before it was recorded)
-        $this->refuseNewerBackup();
-        // a version file without the version of Exment
+        // a version file without the version of Exment, of the same Laravel: it cannot be told
         $this->writeVersionFile(['laravel' => app()->version()]);
         $this->refuseNewerBackup();
 
         $log->shouldHaveReceived('warning')->withArgs(function ($message) {
             return is_string($message) && str_contains($message, 'could not be compared');
-        })->twice();
+        })->once();
+        // in the language of the user, not the English of the log
+        $this->assertCount(1, $lines->getArrayCopy());
+        $this->assertStringContainsString(strval(exmtrans('backup.message.restore_version_not_compared', [
+            'backup' => '-',
+            'current' => 'v7.3.0',
+        ])), $lines[0]);
+        $this->assertStringContainsString(strval(exmtrans('backup.run.warning')), $lines[0]);
+    }
+
+    public function testABackupOfAnOlderLineIsRestoredWithANoteNotAWarning(): void
+    {
+        $older = strval(intval(app()->version()) - 1) . '.0.0';
+        foreach ([
+            // no version file: a backup made before it was recorded (before 7.3.2)
+            [],
+            // the version of Exment not there, the Laravel of an older line (7.3 on Laravel 12)
+            ['laravel' => $older],
+            // a backup of 7.3.9 on a development build of the next line
+            ['exment' => 'v7.3.9', 'laravel' => $older],
+        ] as $versions) {
+            \File::delete(path_join($this->restore->diskService()->tmpDiskItem()->dirFullPath(), Define::BACKUP_VERSION_FILE));
+            if (count($versions) > 0) {
+                $this->writeVersionFile($versions);
+            }
+            $this->runningVersion('8.0.x-dev');
+            $log = \Log::spy();
+            $lines = $this->printedLines();
+
+            $this->refuseNewerBackup();
+
+            $log->shouldNotHaveReceived('warning');
+            $log->shouldHaveReceived('info')->withArgs(function ($message) {
+                return is_string($message) && str_contains($message, 'older line');
+            })->once();
+            $this->assertCount(1, $lines->getArrayCopy(), strval(json_encode($versions)));
+            $this->assertStringContainsString(strval(exmtrans('backup.message.restore_version_older')), $lines[0]);
+            $this->assertStringNotContainsString(strval(exmtrans('backup.run.warning')), $lines[0]);
+        }
+    }
+
+    /**
+     * The lines the restore prints (the output of the command).
+     *
+     * @return \ArrayObject<int, string>
+     */
+    private function printedLines(): \ArrayObject
+    {
+        $lines = new \ArrayObject();
+        $this->restore->setProgress(new RunProgress(null, function ($line) use ($lines) {
+            $lines[] = strval($line);
+        }));
+        return $lines;
     }
 
     public function testAZipOfANewerVersionIsRefusedBeforeItIsExtracted(): void

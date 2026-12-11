@@ -1753,6 +1753,8 @@ return [
             'restore_import_failed' => ':file 가져오기가 완료되지 않았습니다(종료 코드 :code). :detail',
             'restore_zip_empty' => '백업 파일이 비어 있습니다. 파일이 없습니다.',
             'restore_newer_version' => '이 백업은 Exment :backup 에서 만들어졌으며, 현재 실행 중인 Exment :current 보다 새로운 버전입니다. 이전 버전에 복원하면 데이터베이스가 손상될 수 있습니다. 먼저 Exment 를 :backup 이상으로 업데이트한 후 복원하십시오.',
+            'restore_version_older' => '이 백업(7.3.9 이하)은 Exment 버전을 비교할 수 없습니다. 복원은 할 수 있습니다.',
+            'restore_version_not_compared' => '이 백업의 Exment 버전(:backup)을 현재 Exment(:current)와 비교할 수 없습니다. 복원은 할 수 있습니다.',
             'restore_backup_empty' => '백업에 복원할 것이 없습니다.',
             'restore_no_definition' => '백업에 데이터베이스 데이터는 있지만 :file(테이블 정의)이 없습니다.',
             'restore_local_infile_off' => 'MySQL 서버가 LOAD DATA LOCAL INFILE 을 허용하지 않습니다(local_infile 이 OFF). 복원은 사용자 정의 테이블의 데이터에 이것을 사용합니다.',
