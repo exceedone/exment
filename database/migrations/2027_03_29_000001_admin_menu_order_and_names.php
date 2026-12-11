@@ -301,8 +301,7 @@ return new class extends Migration
         if (!isset($known['system']) || intval($children[0]->id) !== intval($known['system']->id)) {
             return;
         }
-        /** @var string[] $before */
-        $before = MenuArranger::ADMIN_ORDER_BEFORE_800;
+        $before = $this->orderBefore800();
         $current = [];
         foreach (array_keys($known) as $name) {
             if (in_array(strval($name), $before, true)) {
@@ -329,6 +328,16 @@ return new class extends Migration
         foreach ($others as $row) {
             DB::table($table)->where('id', $row->id)->update(['order' => $order++]);
         }
+    }
+
+    /**
+     * The order of "Admin Setting" Exment gave before 8.0.0.
+     *
+     * @return string[]
+     */
+    protected function orderBefore800(): array
+    {
+        return MenuArranger::ADMIN_ORDER_BEFORE_800;
     }
 
     /**
