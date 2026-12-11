@@ -7,7 +7,7 @@ use Illuminate\Testing\PendingCommand;
 
 /**
  * exment:prepare-74: the composer.json of a site of 7.3 (Laravel 12 fixed in it) changed for
- * 7.4 (Laravel 13), only with --write, a copy of it kept; nothing changed on an old PHP.
+ * 8.0 (Laravel 13; first called 7.4), only with --write, a copy of it kept; nothing changed on an old PHP.
  */
 class Prepare74Test extends UnitTestBase
 {
@@ -59,7 +59,7 @@ class Prepare74Test extends UnitTestBase
         ];
     }
 
-    public function testThePlanIsTheRequiresOfExment74(): void
+    public function testThePlanIsTheRequiresOfExment80(): void
     {
         $plan = Prepare74::plan($this->boilerplate73());
         $to = [];
@@ -69,7 +69,7 @@ class Prepare74Test extends UnitTestBase
         $this->assertSame([
             'require php' => '^8.3',
             'require elibyy/tcpdf-laravel' => '^13.0',
-            'require exceedone/exment' => '^7.4',
+            'require exceedone/exment' => '^8.0',
             'require exceedone/exment-admin-core' => '^3.0',
             'require illuminate/support' => '^13.0',
             'require laravel/framework' => '^13.0',
@@ -88,7 +88,7 @@ class Prepare74Test extends UnitTestBase
         $json = Prepare74::apply($this->boilerplate73(), $plan);
         $this->assertSame('^13.0', $json['require']['laravel/framework']);
         $this->assertArrayNotHasKey('dms/phpunit-arraysubset-asserts', $json['require']);
-        $this->assertSame('^1.6', $json['require-dev']['mockery/mockery'], 'what is not about 7.4 stays');
+        $this->assertSame('^1.6', $json['require-dev']['mockery/mockery'], 'what is not about 8.0 stays');
         $this->assertSame('^3.0', $json['require']['directorytree/ldaprecord-laravel']);
         $this->assertSame([], Prepare74::plan($json)['changes'], 'run again: nothing more to change');
     }
@@ -97,7 +97,7 @@ class Prepare74Test extends UnitTestBase
     {
         $lines = Prepare74::commands(Prepare74::plan($this->boilerplate73()));
         $this->assertSame('composer remove --no-update dms/phpunit-arraysubset-asserts', $lines[0]);
-        $this->assertStringStartsWith('composer require --no-update "elibyy/tcpdf-laravel:^13.0" "exceedone/exment:^7.4" "exceedone/exment-admin-core:^3.0"', $lines[1]);
+        $this->assertStringStartsWith('composer require --no-update "elibyy/tcpdf-laravel:^13.0" "exceedone/exment:^8.0" "exceedone/exment-admin-core:^3.0"', $lines[1]);
         $this->assertStringContainsString('"symfony/dom-crawler:^7.0|^8.0"', $lines[1]);
         $this->assertSame('composer require --dev --no-update "phpunit/phpunit:^12.5"', $lines[2]);
         $this->assertSame(['composer update -W', 'php artisan exment:update'], array_slice($lines, -2));
@@ -221,8 +221,8 @@ class Prepare74Test extends UnitTestBase
             ->run();
         $json = json_decode(strval(file_get_contents($path)), true);
         $this->assertSame('^13.0', $json['require']['laravel/framework']);
-        $this->assertSame('^7.4', $json['require']['exceedone/exment']);
-        $copies = glob($path . '.before-7.4-*') ?: [];
+        $this->assertSame('^8.0', $json['require']['exceedone/exment']);
+        $copies = glob($path . '.before-8.0-*') ?: [];
         $this->assertCount(1, $copies);
         $this->assertSame($before, file_get_contents($copies[0]), 'the copy is the composer.json before');
 
@@ -231,12 +231,31 @@ class Prepare74Test extends UnitTestBase
             ->expectsOutputToContain('nothing to change')
             ->assertExitCode(0)
             ->run();
-        $this->assertCount(1, glob($path . '.before-7.4-*') ?: []);
+        $this->assertCount(1, glob($path . '.before-8.0-*') ?: []);
+    }
+
+    public function testTheNameOf80WorksToo(): void
+    {
+        $commands = \Illuminate\Support\Facades\Artisan::all();
+        $this->assertArrayHasKey('exment:prepare-74', $commands);
+        $this->assertArrayHasKey('exment:prepare-80', $commands);
+        $this->assertSame(get_class($commands['exment:prepare-74']), get_class($commands['exment:prepare-80']));
+    }
+
+    public function testAComposerJsonWrittenFor74GetsTo80(): void
+    {
+        // 7.3.9 wrote "^7.4" (the next major version is released as 8.0): set to "^8.0" again
+        $json = Prepare74::apply($this->boilerplate73(), Prepare74::plan($this->boilerplate73()));
+        $json['require']['exceedone/exment'] = '^7.4';
+        $plan = Prepare74::plan($json);
+        $this->assertSame([['section' => 'require', 'package' => 'exceedone/exment', 'from' => '^7.4', 'to' => '^8.0']], $plan['changes']);
+        $this->assertSame([], $plan['removes']);
+        $this->assertSame('^8.0', Prepare74::apply($json, $plan)['require']['exceedone/exment']);
     }
 
     public function testSamlGetsPhpSaml4(): void
     {
-        // exment-boilerplate 7.3 has aacotroneo/laravel-saml2 (php-saml 3); 7.4 has onelogin/php-saml ^4.3
+        // exment-boilerplate 7.3 has aacotroneo/laravel-saml2 (php-saml 3); 8.0 has onelogin/php-saml ^4.3
         $json73 = $this->boilerplate73();
         $json73['require']['aacotroneo/laravel-saml2'] = '2.1';
         $plan = Prepare74::plan($json73);
