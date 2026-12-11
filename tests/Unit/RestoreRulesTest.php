@@ -6,6 +6,7 @@ use Exceedone\Exment\Enums\BackupTarget;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Services\BackupRestore\Restore;
 use Exceedone\Exment\Services\CoreExtensions;
+use Exceedone\Exment\Tests\KeepsRegistrations;
 
 /**
  * The rules an application adds to a restore (CoreExtensions::addRestoreRule): the keys of the
@@ -13,6 +14,8 @@ use Exceedone\Exment\Services\CoreExtensions;
  */
 class RestoreRulesTest extends UnitTestBase
 {
+    use KeepsRegistrations;
+
     /**
      * @var Restore
      */
@@ -25,6 +28,7 @@ class RestoreRulesTest extends UnitTestBase
     {
         parent::setUp();
 
+        $this->registrations = $this->rememberRegistrations([CoreExtensions::class => null]);
         CoreExtensions::reset();
         $this->restore = (new Restore())->initBackupRestore('restore_rules_test');
         \File::ensureDirectoryExists($this->restore->diskService()->tmpDiskItem()->dirFullPath());
@@ -32,7 +36,7 @@ class RestoreRulesTest extends UnitTestBase
 
     protected function tearDown(): void
     {
-        CoreExtensions::reset();
+        $this->putBackRegistrations($this->registrations);
         $this->restore->diskService()->deleteTmpDirectory();
         foreach ($this->madeDirs as $dir) {
             \Storage::disk(Define::DISKNAME_PLUGIN_SYNC)->deleteDirectory($dir);

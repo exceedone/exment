@@ -9,6 +9,7 @@ use Exceedone\Exment\Services\CoreExtensions;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\StorageUsage;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\KeepsRegistrations;
 use Exceedone\Exment\Tests\TestDefine;
 use ExmentAdminCore\Admin\Auth\Database\OperationLog;
 use Illuminate\Support\Facades\Storage;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
 class StorageUsageTest extends FeatureTestBase
 {
     use DatabaseTransactions;
+    use KeepsRegistrations;
 
     protected const AJAX = ['X-Requested-With' => 'XMLHttpRequest'];
 
@@ -62,7 +64,9 @@ class StorageUsageTest extends FeatureTestBase
         StorageUsage::$busy = false;
         StorageUsage::$remoteDisks = [];
         StorageUsage::forget();
-        CoreExtensions::reset();
+        // the sections this test adds are taken away after it; what the application built on
+        // Exment registered (its system settings ...) stays
+        $this->registrations = $this->rememberRegistrations([CoreExtensions::class => null]);
     }
 
     protected function tearDown(): void
@@ -73,7 +77,7 @@ class StorageUsageTest extends FeatureTestBase
         }
         StorageUsage::forget();
         StorageUsage::reset();
-        CoreExtensions::reset();
+        $this->putBackRegistrations($this->registrations);
         $this->turn(false);
         $this->removeTree(dirname($this->root));
         parent::tearDown();
