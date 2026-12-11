@@ -9938,4 +9938,16 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'deleted_partial' => 'Đã xóa :count tệp tạm (:size). Chưa xong trong thời gian cho phép nên vẫn còn một số tệp. Hãy chạy lại.',
         ],
     ],
+    'admin_bar' => [
+        'label' => 'Thanh quản trị',
+        'layers' => 'Chuyển màn hình',
+        'layer_public' => 'Site công khai',
+        'layer_app' => 'Nghiệp vụ',
+        'layer_manage' => 'Quản trị',
+        'new' => 'Mới',
+        'new_label' => 'Tạo mới',
+        'new_table' => 'Bảng',
+        'edit_page' => 'Sửa trang này',
+        'user_menu' => 'Menu người dùng',
+    ],
 ];

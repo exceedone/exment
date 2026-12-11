@@ -9938,4 +9938,16 @@ ${document_summary}
             'deleted_partial' => '임시 파일 :count 개(:size)를 삭제했습니다. 시간 안에 끝나지 않아 아직 남아 있습니다. 다시 실행하십시오.',
         ],
     ],
+    'admin_bar' => [
+        'label' => '관리 바',
+        'layers' => '화면 전환',
+        'layer_public' => '공개 사이트',
+        'layer_app' => '업무',
+        'layer_manage' => '관리',
+        'new' => '신규',
+        'new_label' => '새로 만들기',
+        'new_table' => '테이블',
+        'edit_page' => '이 페이지 편집',
+        'user_menu' => '사용자 메뉴',
+    ],
 ];

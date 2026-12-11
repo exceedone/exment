@@ -9964,4 +9964,16 @@ ${document_summary}
             'deleted_partial' => '一時ファイルを :count 件（:size）削除しました。時間内に終わらなかったため、まだ残っています。もう一度実行してください。',
         ],
     ],
+    'admin_bar' => [
+        'label' => '上の帯',
+        'layers' => '画面の切り替え',
+        'layer_public' => '公開サイト',
+        'layer_app' => '業務',
+        'layer_manage' => '管理',
+        'new' => '新規',
+        'new_label' => '新しく作る',
+        'new_table' => 'テーブル',
+        'edit_page' => 'このページを編集',
+        'user_menu' => 'ユーザーのメニュー',
+    ],
 ];

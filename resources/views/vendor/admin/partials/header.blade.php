@@ -1,3 +1,5 @@
+{{-- the bar at the very top (feature "admin_bar"): nothing while it is off --}}
+{!! \Exceedone\Exment\Services\Site\AdminBar::render() !!}
 <!-- Main Header -->
 <header class="main-header">
 

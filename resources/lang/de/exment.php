@@ -9938,4 +9938,16 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'deleted_partial' => ':count temporäre Dateien (:size) wurden gelöscht. Der Vorgang wurde nicht rechtzeitig fertig, es sind noch Dateien übrig. Führen Sie ihn erneut aus.',
         ],
     ],
+    'admin_bar' => [
+        'label' => 'Verwaltungsleiste',
+        'layers' => 'Bereiche wechseln',
+        'layer_public' => 'Öffentliche Site',
+        'layer_app' => 'App',
+        'layer_manage' => 'Verwaltung',
+        'new' => 'Neu',
+        'new_label' => 'Neu anlegen',
+        'new_table' => 'Tabelle',
+        'edit_page' => 'Diese Seite bearbeiten',
+        'user_menu' => 'Benutzermenü',
+    ],
 ];
