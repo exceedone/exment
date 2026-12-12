@@ -15,15 +15,19 @@ use Illuminate\Support\Facades\Schema;
  * - The icons: an icon that is still the one Exment gave takes the new one (no two menus with the
  *   same icon: the folded menu shows only the icons).
  * - The trash, a page of every day: from the group of the settings Exment put it in to the top,
- *   just before "Master".
+ *   just before "Master". Only while that group is still as Exment made it: no menu that Exment
+ *   puts in another group is in it, and the trash is still after the menus of Exment there.
  * - The safety check (the sending and the answers), a page of every day: from "Admin Setting" to
- *   the group "hr" when the site has it, else to the top.
+ *   the group "hr" when the site has it, else to the top. Not when the administrator put it
+ *   right next to "Safety check settings", or first in the group (Exment put it at the end).
  * - "Admin Setting" of a site with the three groups of the settings before 8.0.0: the menus used
  *   most first (system settings, features, plugins, appearance, backup), in the order of
- *   MenuArranger::LAYOUT. Only while "System Setting" is still its first menu, the menus it had
- *   from the first (system, feature, plugin, backup, tuning, maintenance) are still in the order
- *   Exment gave them, and no menu of the site is among the ones of Exment. A site with the groups
- *   of 8.0.0 already has that order.
+ *   MenuArranger::LAYOUT. Only while "System Setting" is still its first menu, all the menus of
+ *   Exment in it are still in the order Exment gave them (MenuArranger::ADMIN_ORDER_BEFORE_800),
+ *   no menu of the site is among the ones of Exment, and the safety check is not left in it
+ *   (the administrator put it there). A site with the groups of 8.0.0 already has that order.
+ *
+ * Running it again changes nothing more.
  */
 return new class extends Migration
 {
@@ -75,9 +79,6 @@ return new class extends Migration
             'admin_user' => ['fa-users', 'fa-user-circle'],
         ],
     ];
-
-    /** The menus "Admin Setting" had from the first, in the order Exment gave them (the arranger and the updates alike). */
-    public const FIRST_ADMIN_MENUS = ['system', 'feature', 'plugin', 'backup', 'tuning', 'maintenance'];
 
     /** The menus of Exment in "Admin Setting" that are not in MenuArranger::LAYOUT: they may be among the others. */
     public const OTHER_EXMENT_MENUS = ['table|system_logs', 'custom|safety_check'];
@@ -143,18 +144,99 @@ return new class extends Migration
         if (!isset($from) || intval($from->id) !== intval($trash->parent_id)) {
             return;
         }
+        if ($this->groupArrangedByHand($table, $from, $trash, $grouped ? MenuArranger::GROUPED_LAYOUT : MenuArranger::LAYOUT)) {
+            return;
+        }
         DB::table($table)->where('id', $trash->id)->update(['parent_id' => 0, 'order' => MenuArranger::TOP_ORDERS['trash'], 'updated_at' => now()]);
     }
 
     /**
-     * The safety check out of "Admin Setting", where its installer and the migration 2026_11_20 put it.
+     * Whether an administrator arranged the group the trash is in (then the trash stays): it has a
+     * system menu that Exment puts in another group (e.g. "Appearance" in "Data & screens"), or a
+     * menu Exment puts in this group comes after the trash (Exment added the trash at the end).
+     *
+     * @param array<int, array{0: ?string, 1: array<int, array{0: string, 1: string}>}> $layout
+     */
+    protected function groupArrangedByHand(string $table, \stdClass $group, \stdClass $trash, array $layout): bool
+    {
+        // "Admin Setting" of a site without "Data & screens" has every menu of the settings: nothing to tell
+        if ($group->menu_name === 'admin') {
+            return false;
+        }
+        $own = [];
+        $elsewhere = [];
+        foreach ($layout as [$name, $items]) {
+            foreach ($items as [$type, $menu]) {
+                if ($name === $group->menu_name) {
+                    $own[] = $type . '|' . $menu;
+                } elseif ($type === 'system' && $menu !== 'trash') {
+                    $elsewhere[] = $menu;
+                }
+            }
+        }
+        $children = DB::table($table)->where('parent_id', $group->id)->orderBy('order')->orderBy('id')->get()->all();
+        $after = false;
+        foreach ($children as $row) {
+            if (intval($row->id) === intval($trash->id)) {
+                $after = true;
+                continue;
+            }
+            $key = $row->menu_type . '|' . $row->menu_name;
+            if ($row->menu_type === 'system' && in_array($row->menu_name, $elsewhere, true) && !in_array($key, $own, true)) {
+                return true;
+            }
+            if ($after && in_array($key, $own, true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The menu of the sending and the answers of the safety check: the one its installer made
+     * (menu_name safety_check), else a menu of its own page (an administrator may have made it
+     * again, without a menu_name).
+     */
+    protected function safetyCheckMenu(string $table): ?\stdClass
+    {
+        $menu = DB::table($table)->where('menu_type', 'custom')->where('menu_name', 'safety_check')->orderBy('id')->first();
+        if ($menu instanceof \stdClass) {
+            return $menu;
+        }
+        foreach (DB::table($table)->where('menu_type', 'custom')->where('uri', 'like', '%safety_check%')->orderBy('id')->get() as $row) {
+            $uri = trim(strval(parse_url(strval($row->uri), PHP_URL_PATH)), '/');
+            if ($uri === 'safety_check' || str_ends_with($uri, '/safety_check')) {
+                return $row;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The safety check out of "Admin Setting", where its installer and the migration 2026_11_20 put
+     * it (at the end). Not when the administrator put it right next to "Safety check settings" or
+     * first in the group.
      */
     protected function moveSafetyCheck(string $table): void
     {
-        $menu = DB::table($table)->where('menu_type', 'custom')->where('menu_name', 'safety_check')->orderBy('id')->first();
+        $menu = $this->safetyCheckMenu($table);
         $admin = $this->group($table, 'admin');
         if (!isset($menu) || !isset($admin) || intval($menu->parent_id) !== intval($admin->id)) {
             return;
+        }
+        $children = DB::table($table)->where('parent_id', $admin->id)->orderBy('order')->orderBy('id')->get()->values()->all();
+        foreach ($children as $index => $row) {
+            if (intval($row->id) !== intval($menu->id)) {
+                continue;
+            }
+            if ($index === 0) {
+                return;
+            }
+            foreach ([$index - 1, $index + 1] as $next) {
+                if (isset($children[$next]) && $children[$next]->menu_type === 'system' && $children[$next]->menu_name === 'safety_check_setting') {
+                    return;
+                }
+            }
         }
         $hr = $this->group($table, 'hr');
         if (isset($hr)) {
@@ -176,6 +258,12 @@ return new class extends Migration
         }
         $admin = $this->group($table, 'admin');
         if (!isset($admin)) {
+            return;
+        }
+        // the safety check still here: the administrator put it there (moveSafetyCheck() takes it
+        // out from where Exment put it), so the group is in an order of their own
+        $safety = $this->safetyCheckMenu($table);
+        if (isset($safety) && intval($safety->parent_id) === intval($admin->id)) {
             return;
         }
         $layout = [];
@@ -208,17 +296,25 @@ return new class extends Migration
             $site = $site || ($row->menu_type !== 'system' && !in_array($row->menu_type . '|' . $row->menu_name, static::OTHER_EXMENT_MENUS, true));
         }
 
-        // "System Setting" first, and the menus of the first in the order Exment gave them
+        // "System Setting" first, and all the menus of Exment in the order Exment gave them: any
+        // change of the administrator keeps the order they gave
         if (!isset($known['system']) || intval($children[0]->id) !== intval($known['system']->id)) {
             return;
         }
-        $first = array_values(array_filter(array_keys($known), function ($name) {
-            return in_array($name, static::FIRST_ADMIN_MENUS, true);
-        }));
-        $expected = array_values(array_filter(static::FIRST_ADMIN_MENUS, function ($name) use ($known) {
-            return isset($known[$name]);
-        }));
-        if ($first !== $expected) {
+        $before = $this->orderBefore800();
+        $current = [];
+        foreach (array_keys($known) as $name) {
+            if (in_array(strval($name), $before, true)) {
+                $current[] = strval($name);
+            }
+        }
+        $expected = [];
+        foreach ($before as $name) {
+            if (isset($known[$name])) {
+                $expected[] = $name;
+            }
+        }
+        if ($current !== $expected) {
             return;
         }
 
@@ -232,6 +328,16 @@ return new class extends Migration
         foreach ($others as $row) {
             DB::table($table)->where('id', $row->id)->update(['order' => $order++]);
         }
+    }
+
+    /**
+     * The order of "Admin Setting" Exment gave before 8.0.0.
+     *
+     * @return string[]
+     */
+    protected function orderBefore800(): array
+    {
+        return MenuArranger::ADMIN_ORDER_BEFORE_800;
     }
 
     /**
