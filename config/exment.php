@@ -540,6 +540,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | SAML Response Max Bytes
+    |--------------------------------------------------------------------------
+    |
+    | The largest SAML response (decoded, in bytes) the ACS accepts. A larger one is refused before
+    | it is processed.
+    |
+    */
+    'saml_response_max_bytes' => env('EXMENT_SAML_RESPONSE_MAX_BYTES', 524288),
+
+    /*
+    |--------------------------------------------------------------------------
     | Login Decay Minutes
     |--------------------------------------------------------------------------
     |

@@ -163,6 +163,13 @@ class SamlAuth
      */
     public function acs(): ?array
     {
+        // a short check of the response before onelogin processes it (SamlResponseCheck)
+        $reason = SamlResponseCheck::check($_POST['SAMLResponse'] ?? request()->input('SAMLResponse'));
+        if (!is_null($reason)) {
+            \Log::warning('SAML: the response was refused before it was processed (' . $reason . ').');
+            return ['error' => 'invalid_response', 'last_error_reason' => 'The SAML response was refused before it was processed (' . $reason . ').'];
+        }
+
         $this->auth->processResponse();
 
         $errors = $this->auth->getErrors();
