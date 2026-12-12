@@ -10042,6 +10042,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'insufficient_credits' => 'Not enough credits (insufficient_credits).',
             'rate_limited' => 'Too many requests in a short time. Try again later (rate_limited).',
             'expired' => 'The time to wait for the result has passed (expired).',
+            'not_found' => 'The result cannot be found (not_found).',
             'unreachable' => 'The exments.com AI cannot be reached. Try again later.',
             'not_configured' => 'The host or the token is not set.',
             'bad_response' => 'The exments.com AI gave an unexpected answer. Check the host.',

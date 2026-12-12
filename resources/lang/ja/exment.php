@@ -10041,6 +10041,7 @@ ${document_summary}
             'insufficient_credits' => 'クレジットが足りません（insufficient_credits）。',
             'rate_limited' => '短い時間に依頼が多すぎます。しばらくして、もう一度ためしてください（rate_limited）。',
             'expired' => '結果を待つ時間が過ぎました（expired）。',
+            'not_found' => '結果が見つかりません（not_found）。',
             'unreachable' => 'exments.com の AI につながりません。しばらくして、もう一度ためしてください。',
             'not_configured' => '接続先かトークンが設定されていません。',
             'bad_response' => 'exments.com の AI から、思っていない答えが返りました。接続先を確かめてください。',

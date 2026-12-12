@@ -10015,6 +10015,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'insufficient_credits' => 'Không đủ tín dụng (insufficient_credits).',
             'rate_limited' => 'Quá nhiều yêu cầu trong thời gian ngắn. Hãy thử lại sau (rate_limited).',
             'expired' => 'Đã quá thời gian chờ kết quả (expired).',
+            'not_found' => 'Không tìm thấy kết quả (not_found).',
             'unreachable' => 'Không thể kết nối với AI của exments.com. Hãy thử lại sau.',
             'not_configured' => 'Chưa đặt máy chủ hoặc token.',
             'bad_response' => 'AI của exments.com trả lời không như mong đợi. Hãy kiểm tra máy chủ.',

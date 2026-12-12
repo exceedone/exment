@@ -10015,6 +10015,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'insufficient_credits' => 'Nicht genügend Guthaben (insufficient_credits).',
             'rate_limited' => 'Zu viele Anfragen in kurzer Zeit. Versuchen Sie es später erneut (rate_limited).',
             'expired' => 'Die Wartezeit auf das Ergebnis ist abgelaufen (expired).',
+            'not_found' => 'Das Ergebnis wurde nicht gefunden (not_found).',
             'unreachable' => 'Die exments.com-KI ist nicht erreichbar. Versuchen Sie es später erneut.',
             'not_configured' => 'Host oder Token ist nicht festgelegt.',
             'bad_response' => 'Die exments.com-KI hat unerwartet geantwortet. Prüfen Sie den Host.',

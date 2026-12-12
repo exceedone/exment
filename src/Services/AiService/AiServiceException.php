@@ -19,6 +19,8 @@ class AiServiceException extends \RuntimeException
     public const INSUFFICIENT_CREDITS = 'insufficient_credits';
     public const RATE_LIMITED = 'rate_limited';
     public const EXPIRED = 'expired';
+    /** 404: a request the service does not know (or of another site); kept 24 hours, then expired */
+    public const NOT_FOUND = 'not_found';
 
     /** The codes of the site. */
     public const UNREACHABLE = 'unreachable';
@@ -27,12 +29,12 @@ class AiServiceException extends \RuntimeException
 
     public const SERVICE_CODES = [
         self::INVALID_TOKEN, self::MISSING_ABILITY, self::NO_SUBSCRIPTION, self::FEATURE_NOT_IN_PLAN, self::SITE_INACTIVE,
-        self::INSUFFICIENT_CREDITS, self::RATE_LIMITED, self::EXPIRED,
+        self::INSUFFICIENT_CREDITS, self::RATE_LIMITED, self::EXPIRED, self::NOT_FOUND,
     ];
 
     public const CODES = [
         self::INVALID_TOKEN, self::MISSING_ABILITY, self::NO_SUBSCRIPTION, self::FEATURE_NOT_IN_PLAN, self::SITE_INACTIVE,
-        self::INSUFFICIENT_CREDITS, self::RATE_LIMITED, self::EXPIRED,
+        self::INSUFFICIENT_CREDITS, self::RATE_LIMITED, self::EXPIRED, self::NOT_FOUND,
         self::UNREACHABLE, self::NOT_CONFIGURED, self::BAD_RESPONSE,
     ];
 

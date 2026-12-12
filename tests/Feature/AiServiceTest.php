@@ -333,6 +333,16 @@ class AiServiceTest extends FeatureTestBase
                 }
             }
         }
+        // a 404 with not_found: a request the service does not know (or of another site)
+        $answer = Http::response(['message' => 'x', 'error_code' => 'not_found'], 404);
+        try {
+            $client->request('req-other-site');
+            $this->fail('no exception');
+        } catch (AiServiceException $e) {
+            $this->assertSame(AiServiceException::NOT_FOUND, $e->errorCode);
+            $this->assertFalse($e->retryable());
+            $this->assertNotSame(AiServiceException::textOf(AiServiceException::EXPIRED), $e->text());
+        }
         // a 404 of a request: expired (kept 24 hours by the service); of the site: not the service
         $answer = Http::response(['message' => 'not found'], 404);
         try {
@@ -415,6 +425,22 @@ class AiServiceTest extends FeatureTestBase
         $this->assertSame(AiServiceRequest::PENDING, $row->status);
         $this->assertSame(AiServiceException::UNREACHABLE, $row->error_code);
 
+        // pending while the service works (as the market answers): still waiting, asked again later
+        Carbon::setTestNow(Carbon::parse('2027-04-01 10:01:30'));
+        $answer = Http::response(['request_id' => 'req-poll-1', 'status' => 'pending'], 200);
+        AiServiceRequests::poll($row);
+        $row->refresh();
+        $this->assertSame(AiServiceRequest::PENDING, $row->status);
+        $this->assertSame('2027-04-01 10:02:10', $row->next_poll_at?->format('Y-m-d H:i:s'), 'the back-off goes on');
+
+        // 429 with Retry-After: 5 (as the market answers): the back-off is longer, it is kept
+        Carbon::setTestNow(Carbon::parse('2027-04-01 10:01:40'));
+        $answer = Http::response(['message' => 'slow down', 'error_code' => 'rate_limited'], 429, ['Retry-After' => '5']);
+        AiServiceRequests::poll($row);
+        $row->refresh();
+        $this->assertSame(AiServiceRequest::PENDING, $row->status);
+        $this->assertSame('2027-04-01 10:02:40', $row->next_poll_at?->format('Y-m-d H:i:s'));
+
         // processing
         Carbon::setTestNow(Carbon::parse('2027-04-01 10:02:00'));
         $answer = Http::response(['request_id' => 'req-poll-1', 'status' => 'processing'], 200);
@@ -452,7 +478,7 @@ class AiServiceTest extends FeatureTestBase
 
         // the codes that end a request
         foreach ([
-            [403, 'no_subscription'], [403, 'feature_not_in_plan'], [403, 'site_inactive'], [429, 'insufficient_credits'], [404, 'expired'],
+            [403, 'no_subscription'], [403, 'feature_not_in_plan'], [403, 'site_inactive'], [429, 'insufficient_credits'], [404, 'expired'], [404, 'not_found'],
         ] as $i => [$status, $code]) {
             $failed = AiServiceRequests::track('req-fatal-' . $i);
             $answer = Http::response(['message' => 'x', 'error_code' => $code], $status);

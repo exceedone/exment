@@ -10015,6 +10015,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'insufficient_credits' => 'No hay créditos suficientes (insufficient_credits).',
             'rate_limited' => 'Demasiadas solicitudes en poco tiempo. Inténtelo más tarde (rate_limited).',
             'expired' => 'Ha pasado el tiempo de espera del resultado (expired).',
+            'not_found' => 'No se encuentra el resultado (not_found).',
             'unreachable' => 'No se puede conectar con la IA de exments.com. Inténtelo más tarde.',
             'not_configured' => 'No se ha configurado el host o el token.',
             'bad_response' => 'La IA de exments.com dio una respuesta inesperada. Compruebe el host.',

@@ -10015,6 +10015,7 @@ ${document_summary}
             'insufficient_credits' => '点数不足（insufficient_credits）。',
             'rate_limited' => '短时间内请求过多。请稍后再试（rate_limited）。',
             'expired' => '等待结果的时间已过（expired）。',
+            'not_found' => '找不到结果（not_found）。',
             'unreachable' => '无法连接到 exments.com AI。请稍后再试。',
             'not_configured' => '未设置连接地址或令牌。',
             'bad_response' => 'exments.com AI 返回了意外的响应。请检查连接地址。',

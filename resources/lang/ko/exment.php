@@ -10015,6 +10015,7 @@ ${document_summary}
             'insufficient_credits' => '크레딧이 부족합니다(insufficient_credits).',
             'rate_limited' => '짧은 시간에 요청이 너무 많습니다. 잠시 후 다시 시도하세요(rate_limited).',
             'expired' => '결과를 기다리는 시간이 지났습니다(expired).',
+            'not_found' => '결과를 찾을 수 없습니다(not_found).',
             'unreachable' => 'exments.com AI에 연결할 수 없습니다. 잠시 후 다시 시도하세요.',
             'not_configured' => '연결 대상 또는 토큰이 설정되지 않았습니다.',
             'bad_response' => 'exments.com AI에서 예상하지 못한 응답이 왔습니다. 연결 대상을 확인하세요.',
