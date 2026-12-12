@@ -76,6 +76,7 @@ class PluginAndPackNameLocalesTest extends FeatureTestBase
     /**
      * The name the plugin answers now (read anew each time: the language of the page changes).
      *
+     * @phpstan-impure
      * @return mixed
      */
     protected function nameOf(Plugin $plugin)
