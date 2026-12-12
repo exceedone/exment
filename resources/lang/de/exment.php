@@ -6058,6 +6058,18 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'filter_on' => 'In Verwendung',
         'filter_off' => 'Nicht in Verwendung',
         'filter_new' => 'Neu',
+        // the groups of the features in a tab (Features::GROUPS)
+        'groups' => [
+            'apps' => 'Geschäftsanwendungen',
+            'packs' => 'Pakete und Dokumente',
+            'data' => 'Daten und Dateien',
+            'screens' => 'Bildschirme und Bedienung',
+            'security' => 'Sicherheit und Protokolle',
+            'operation' => 'Betrieb und Wartung',
+            'notify' => 'Benachrichtigungen',
+            'api' => 'API und Integrationen',
+            'other' => 'Sonstiges',
+        ],
         'shown' => ':shown von :total',
         'who_child_help' => 'Von denen, die das Plugin nutzen dürfen, die hier ausgewählten Benutzer. Systemadministratoren können es jederzeit nutzen.',
         'menu_missing' => 'Nicht im Menü. Beim Speichern wird es am Ende von „Einstellungen: System“ hinzugefügt.',

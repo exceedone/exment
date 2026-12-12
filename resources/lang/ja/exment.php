@@ -6082,6 +6082,18 @@ IPアドレス: :ip
         'filter_on' => '使っている',
         'filter_off' => '使っていない',
         'filter_new' => '新しい',
+        // the groups of the features in a tab (Features::GROUPS)
+        'groups' => [
+            'apps' => '業務アプリ',
+            'packs' => 'パックと帳票',
+            'data' => 'データとファイル',
+            'screens' => '画面と使いやすさ',
+            'security' => 'セキュリティとログ',
+            'operation' => '運用と保守',
+            'notify' => '通知',
+            'api' => 'API と連携',
+            'other' => 'その他',
+        ],
         'shown' => ':total 件のうち :shown 件',
         'who_child_help' => 'プラグインを使える人のうち、ここで選んだ人が使えます。システム管理者はいつでも使えます。',
         'menu_missing' => 'メニューにありません。保存すると、「設定：システム」の最後に追加します。',

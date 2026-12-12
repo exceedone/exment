@@ -186,6 +186,7 @@ class Features
             'label' => 'exment::exment.feature.features.api_keys',
             'category' => static::CATEGORY_INTEGRATION,
             'description' => 'exment::exment.feature.features.api_keys_help',
+            'manual' => 'api_key',
             'endpoints' => ['auth/api_keys'],
         ]);
         // the API of the members (Controllers\ApiMemberController, ISS00335): the users of an
@@ -214,6 +215,7 @@ class Features
             'label' => 'exment::exment.feature.features.mcp',
             'category' => static::CATEGORY_AI,
             'description' => 'exment::exment.feature.features.mcp_help',
+            'manual' => 'mcp',
             'api' => ['mcp'],
             // an AI (a client of MCP) reads and writes the data
             'ai' => true,
@@ -238,6 +240,7 @@ class Features
             'label' => 'exment::exment.feature.features.ai_agent',
             'category' => static::CATEGORY_AI,
             'description' => 'exment::exment.feature.features.ai_agent_help',
+            'manual' => 'byo_ai',
             'endpoints' => ['ai_agents', 'ai_agent_runs', 'ai_guard', 'ai_usage'],
             'who' => false,
             // the data of the tables chosen goes to the service of the AI
@@ -332,6 +335,7 @@ class Features
         $core[Trash::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.trash',
             'description' => 'exment::exment.feature.features.trash_help',
+            'manual' => 'trash',
             'endpoints' => ['trash'],
             'menu' => 'trash',
             'who' => false,
@@ -540,6 +544,7 @@ class Features
         $core[static::SALES] = static::definition([
             'label' => 'exment::exment.feature.features.sales',
             'description' => 'exment::exment.feature.features.sales_help',
+            'manual' => 'feature_sales',
             'pack' => 'sales_pack',
             'who' => false,
         ]);
@@ -555,6 +560,7 @@ class Features
             $core[$packKey] = static::definition([
                 'label' => 'exment::exment.feature.features.' . $packKey,
                 'description' => 'exment::exment.feature.features.' . $packKey . '_help',
+                'manual' => 'pack_' . $packKey,
                 'pack' => $pack,
                 'who' => false,
             ]);
@@ -579,6 +585,7 @@ class Features
         $core[static::GENERAL_AFFAIRS] = static::definition([
             'label' => 'exment::exment.feature.features.general_affairs',
             'description' => 'exment::exment.feature.features.general_affairs_help',
+            'manual' => 'pack_general',
             'pack' => 'general_pack',
             'who' => false,
         ]);
@@ -587,6 +594,7 @@ class Features
         $core[Sales\InvoiceSchedules::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.invoice_schedule',
             'description' => 'exment::exment.feature.features.invoice_schedule_help',
+            'manual' => 'sales_documents_flow',
             'who' => false,
         ]);
         // the postal code to the address (Services\Lookup): the option of a text column, the data of
@@ -629,6 +637,7 @@ class Features
         $core[Document\DocumentDeliveries::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.document_delivery',
             'description' => 'exment::exment.feature.features.document_delivery_help',
+            'manual' => 'sales_documents_send',
             'who' => false,
         ]);
         // the advice is about the server (php.ini, .env): a SaaS keeps it from the tenants
@@ -692,12 +701,14 @@ class Features
         $core[static::PUBLIC_SITE] = static::definition([
             'label' => 'exment::exment.feature.features.public_site',
             'description' => 'exment::exment.feature.features.public_site_help',
+            'manual' => 'publicform',
             'who' => false,
         ]);
         // maintenance mode (Services\MaintenanceMode): the system administrators only
         $core[MaintenanceMode::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.maintenance_mode',
             'description' => 'exment::exment.feature.features.maintenance_mode_help',
+            'manual' => 'maintenance',
             'endpoints' => ['maintenance'],
             'menu' => 'maintenance',
             'who' => false,
@@ -717,6 +728,7 @@ class Features
         $core[MailQueue\FailedMails::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.mail_queue',
             'description' => 'exment::exment.feature.features.mail_queue_help',
+            'manual' => 'mail_queue',
             'endpoints' => ['mail_queue'],
             'menu' => 'mail_queue',
             'who' => false,
@@ -735,6 +747,7 @@ class Features
         $core[Insights\Insights::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.insights',
             'description' => 'exment::exment.feature.features.insights_help',
+            'manual' => 'insights',
             'endpoints' => ['insights'],
             'menu' => 'insights',
             'who' => false,
@@ -744,6 +757,7 @@ class Features
         $core[Insights\Insights::MY_FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.my_insights',
             'description' => 'exment::exment.feature.features.my_insights_help',
+            'manual' => 'insights',
             'endpoints' => ['auth/insights'],
         ]);
         // temporary raises of the API rate limit (ApiRateRaises, ISS00442): the system
@@ -906,6 +920,82 @@ class Features
     public const CATEGORIES = [self::CATEGORY_CORE, self::CATEGORY_INTEGRATION, self::CATEGORY_AI, self::CATEGORY_PLUGIN];
 
     /**
+     * The groups in a tab of Feature management, in their order: headings over the rows of a long
+     * tab (the tab of Exment's own features has more than fifty). Only for the page: what a feature
+     * does and where its settings are do not change. "other": a feature that names none (as one of
+     * the site registered by a plugin); a tab where no feature has a group has no headings.
+     */
+    public const GROUP_APPS = 'apps';
+    public const GROUP_PACKS = 'packs';
+    public const GROUP_DATA = 'data';
+    public const GROUP_SCREENS = 'screens';
+    public const GROUP_SECURITY = 'security';
+    public const GROUP_OPERATION = 'operation';
+    public const GROUP_NOTIFY = 'notify';
+    public const GROUP_API = 'api';
+    public const GROUP_OTHER = 'other';
+    public const GROUPS = [
+        self::GROUP_APPS, self::GROUP_PACKS, self::GROUP_DATA, self::GROUP_SCREENS, self::GROUP_SECURITY,
+        self::GROUP_OPERATION, self::GROUP_NOTIFY, self::GROUP_API, self::GROUP_OTHER,
+    ];
+
+    /**
+     * The group of each feature of Exment (a definition may name its own: "group").
+     *
+     * @var array<string, string>
+     */
+    protected const GROUP_OF = [
+        // the applications of every day
+        'general_app' => self::GROUP_APPS, 'expense_app' => self::GROUP_APPS, 'hr_app' => self::GROUP_APPS,
+        'asset_app' => self::GROUP_APPS, 'sales_app' => self::GROUP_APPS, 'contract_app' => self::GROUP_APPS,
+        'safety_check' => self::GROUP_APPS,
+        // the packs (tables, menus... installed) and the documents
+        'sales' => self::GROUP_PACKS, 'asset' => self::GROUP_PACKS, 'hr' => self::GROUP_PACKS, 'request' => self::GROUP_PACKS,
+        'contract' => self::GROUP_PACKS, 'general_affairs' => self::GROUP_PACKS, 'record_templates' => self::GROUP_PACKS,
+        'invoice_schedule' => self::GROUP_PACKS, 'document_layout' => self::GROUP_PACKS, 'document_delivery' => self::GROUP_PACKS,
+        // the data and the files
+        'file_server' => self::GROUP_DATA, 'file_server_dav' => self::GROUP_DATA, 'trash' => self::GROUP_DATA,
+        'data_maintenance' => self::GROUP_DATA, 'data_archive' => self::GROUP_DATA, 'version_thinning' => self::GROUP_DATA,
+        'storage_usage' => self::GROUP_DATA, 'encrypted_columns' => self::GROUP_DATA, 'storage_conversion' => self::GROUP_DATA,
+        'postal_lookup' => self::GROUP_DATA, 'corporate_lookup' => self::GROUP_DATA, 'invoice_check' => self::GROUP_DATA,
+        'template_plugins' => self::GROUP_DATA, 'plugin_column_types' => self::GROUP_DATA,
+        // the screens
+        'studio' => self::GROUP_SCREENS, 'mobile_layout' => self::GROUP_SCREENS, 'menu_favorites' => self::GROUP_SCREENS,
+        'dark_mode' => self::GROUP_SCREENS, 'icon_set' => self::GROUP_SCREENS, 'site_theme' => self::GROUP_SCREENS,
+        'public_site' => self::GROUP_SCREENS,
+        // the security and the logs
+        'guest' => self::GROUP_SECURITY, 'account_inactivity' => self::GROUP_SECURITY, 'access_review' => self::GROUP_SECURITY,
+        'country_filter' => self::GROUP_SECURITY, 'log_alerts' => self::GROUP_SECURITY, 'log_integrity' => self::GROUP_SECURITY,
+        'browser_log' => self::GROUP_SECURITY, 'insights' => self::GROUP_SECURITY, 'my_insights' => self::GROUP_SECURITY,
+        // the running of the site
+        'tuning' => self::GROUP_OPERATION, 'tuning_advice' => self::GROUP_OPERATION, 'db_maintenance' => self::GROUP_OPERATION,
+        'maintenance_mode' => self::GROUP_OPERATION, 'scheduled_jobs' => self::GROUP_OPERATION, 'mail_queue' => self::GROUP_OPERATION,
+        'automations' => self::GROUP_OPERATION, 'site_spec' => self::GROUP_OPERATION,
+        // the tab of the integrations
+        'teams_notify' => self::GROUP_NOTIFY, 'webhook_notify' => self::GROUP_NOTIFY, 'lineworks_notify' => self::GROUP_NOTIFY,
+        'chatwork_notify' => self::GROUP_NOTIFY,
+        'api_keys' => self::GROUP_API, 'api_members' => self::GROUP_API, 'api_rate_raise' => self::GROUP_API,
+        'data_sync' => self::GROUP_API, 'mail_oauth' => self::GROUP_API,
+    ];
+
+    /**
+     * The group of a feature in its tab (GROUPS): the one its definition names, else the one of
+     * GROUP_OF, else "other". A feature of a plugin is under its plugin: null.
+     */
+    public static function group(string $key): ?string
+    {
+        $definition = static::definitions()[$key] ?? null;
+        if (!is_array($definition) || ($definition['category'] ?? null) === static::CATEGORY_PLUGIN) {
+            return null;
+        }
+        $group = $definition['group'] ?? null;
+        if (is_string($group) && in_array($group, static::GROUPS, true)) {
+            return $group;
+        }
+        return static::GROUP_OF[$key] ?? static::GROUP_OTHER;
+    }
+
+    /**
      * Whether the site has the AI (config exment.ai_enable, EXMENT_AI_ENABLE; on by default).
      * Off, the features of the category "ai" (MCP, the log of MCP, the AI of the SaaS) are kept
      * off as locked (locked()) and are not on Feature management, nor is their tab; what was set
@@ -971,6 +1061,8 @@ class Features
             'ai' => is_null(array_get($definition, 'ai')) ? null : boolval(array_get($definition, 'ai')),
             // the tab of Feature management (a feature of a plugin is with its plugin)
             'category' => static::categoryOf(array_get($definition, 'category'), array_get($definition, 'plugin')),
+            // the group in its tab (GROUPS); null: the one of GROUP_OF, else "other" (group())
+            'group' => in_array(array_get($definition, 'group'), static::GROUPS, true) ? array_get($definition, 'group') : null,
         ];
     }
 
