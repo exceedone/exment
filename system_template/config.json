@@ -1508,7 +1508,7 @@
             "title": "Settings: Users & Permissions",
             "parent_name": null,
             "menu_target_name": null,
-            "icon": "fa-users",
+            "icon": "fa-user-circle",
             "uri": null
         },
         {
