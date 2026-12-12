@@ -45,7 +45,8 @@
         "elibyy/tcpdf-laravel": "^11.1"
     },
     "suggest": {
-        "onelogin/php-saml": "Required to use the SAML login (^4.6, with robrichards/xmlseclibs 4). Install with: composer require onelogin/php-saml:^4.6"
+        "onelogin/php-saml": "Required to use the SAML login (^4.6, with robrichards/xmlseclibs 4). Install with: composer require onelogin/php-saml:^4.6",
+        "league/flysystem-sftp-v3": "Required to use the SFTP storage (phpseclib/phpseclib 3). Install with: composer require league/flysystem-sftp-v3:~3.0"
     },
     "conflict": {
         "onelogin/php-saml": "<4.6.0",
