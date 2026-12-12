@@ -341,12 +341,12 @@ class PluginMenuNameLocalesTest extends FeatureTestBase
         \App::setLocale('en');
         // the export page has the names as stored
         $this->assertSame('テストのプラグイン', $plugin->plugin_view_name);
-        $this->assertSame('Test plugin' . $tail, TemplatePlugins::options()[$plugin->id] ?? null);
+        $this->assertSame('Test plugin' . $tail, array_get(TemplatePlugins::options(), strval($plugin->id)));
 
         \App::setLocale('vi');
-        $this->assertSame('テストのプラグイン' . $tail, TemplatePlugins::options()[$plugin->id] ?? null);
+        $this->assertSame('テストのプラグイン' . $tail, array_get(TemplatePlugins::options(), strval($plugin->id)));
 
         \App::setLocale('ja');
-        $this->assertSame('テストのプラグイン' . $tail, TemplatePlugins::options()[$plugin->id] ?? null);
+        $this->assertSame('テストのプラグイン' . $tail, array_get(TemplatePlugins::options(), strval($plugin->id)));
     }
 }

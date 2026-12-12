@@ -241,7 +241,7 @@ class PluginMenuNames
     public static function ensure(Plugin $plugin, string $menuName, array $names, array $menu = []): ?int
     {
         $names = array_filter($names, function ($name, $locale) {
-            return is_string($name) && trim($name) !== '' && preg_match(static::LOCALE_PATTERN, strval($locale)) === 1;
+            return trim(strval($name)) !== '' && preg_match(static::LOCALE_PATTERN, strval($locale)) === 1;
         }, ARRAY_FILTER_USE_BOTH);
         if (count($names) === 0 || $menuName === '' || !Schema::hasTable('admin_menu')) {
             return null;
@@ -304,10 +304,10 @@ class PluginMenuNames
      */
     protected static function giveNames($menu, array $names): bool
     {
-        if (!static::isPluginTitle($names, $menu->title ?? null)) {
+        if (!static::isPluginTitle($names, data_get($menu, 'title'))) {
             return false;
         }
-        $options = json_decode(strval($menu->options ?? ''), true);
+        $options = json_decode(strval(data_get($menu, 'options') ?? ''), true);
         $options = is_array($options) ? $options : [];
         $new = $options;
         foreach ($names as $locale => $name) {
@@ -319,7 +319,7 @@ class PluginMenuNames
         if ($new === $options) {
             return false;
         }
-        DB::table('admin_menu')->where('id', $menu->id)->update(['options' => json_encode($new, JSON_UNESCAPED_UNICODE), 'updated_at' => now()]);
+        DB::table('admin_menu')->where('id', data_get($menu, 'id'))->update(['options' => json_encode($new, JSON_UNESCAPED_UNICODE), 'updated_at' => now()]);
         return true;
     }
 }
