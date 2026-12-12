@@ -37,6 +37,10 @@
                 {{-- a feature of AI: the AI data policy, agreed to the first time it is turned on (ISS00136) --}}
                 <p class="exm-feature-help" data-feature-ai>
                     <a href="{{ $f['ai_policy_url'] }}" target="_blank" rel="noopener noreferrer"><i class="fa fa-shield" aria-hidden="true"></i> {{ exmtrans('feature.ai_policy') }}</a>
+                    @if (!empty($f['ai_sends']))
+                        {{-- what is sent to the AI, feature by feature (the AI of exments.com) --}}
+                        <br><span data-feature-ai-sends style="white-space:pre-line">{{ $f['ai_sends'] }}</span>
+                    @endif
                     @if (!empty($f['ai_consent']))
                         <br>{{ exmtrans('feature.ai_consented', ['at' => $f['ai_consent']['at']]) }}
                     @else

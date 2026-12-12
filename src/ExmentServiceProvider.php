@@ -139,6 +139,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\InsightsCommand::class,
         \Exceedone\Exment\Console\QueueCronCommand::class,
         \Exceedone\Exment\Console\AutomationScheduleCommand::class,
+        \Exceedone\Exment\Console\AiServicePollCommand::class,
         \Exceedone\Exment\Console\DataKeyCommand::class,
         \Exceedone\Exment\Console\SyncCommand::class,
         \Exceedone\Exment\Console\EncryptColumnCommand::class,
@@ -982,6 +983,11 @@ class ExmentServiceProvider extends ServiceProvider
         // again when it changed, while the feature is used with the data on the server
         $schedule->command('exment:postal-import --scheduled')->monthlyOn(3, '05:20')->withoutOverlapping(120)->when(function () {
             return \Exceedone\Exment\Console\PostalImportCommand::scheduled();
+        });
+
+        // the requests to the AI of exments.com waiting for their result (ISS03119): only while one waits
+        $schedule->command('exment:ai-service-poll')->everyMinute()->withoutOverlapping(5)->when(function () {
+            return \Exceedone\Exment\Services\AiService\AiService::enabled() && \Exceedone\Exment\Services\AiService\AiServiceRequests::hasOpen();
         });
 
         // maintenance mode: the planned start and end (never skipped in a maintenance)

@@ -1,0 +1,273 @@
+<?php
+
+namespace Exceedone\Exment\Controllers;
+
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\AiService\AiService;
+use Exceedone\Exment\Services\AiService\AiServiceClient;
+use Exceedone\Exment\Services\AiService\AiServiceException;
+use Exceedone\Exment\Services\DemoMode;
+use Exceedone\Exment\Services\Features;
+use ExmentAdminCore\Admin\Layout\Content;
+use ExmentAdminCore\Admin\Widgets\Form as WidgetForm;
+use Illuminate\Http\Request;
+
+/**
+ * The page "exments.com AI" (ISS03119): the host of the AI service, the token of the site (kept
+ * encrypted, only its last 4 characters shown), the search of the attachments, and the connection
+ * test (the site, the plan and the credits of exments.com). What .env sets is shown, not changed.
+ *
+ * Only the system administrators (Auth\Permission), and only while the feature is on (else not
+ * found, Features).
+ */
+class AiServiceController extends SystemSettingPageControllerBase
+{
+    /** The session key of the result of the last connection test. */
+    public const TEST_SESSION = 'exment_ai_service_test';
+
+    /** The features of the service the page names (GET /api/ai/site: features). */
+    public const FEATURES = ['chatbot', 'rag', 'ocr', 'assistant'];
+
+    public function __construct()
+    {
+        $this->setPageInfo(exmtrans('ai_service.header'), exmtrans('ai_service.header'), exmtrans('ai_service.description'), 'fa-cloud');
+    }
+
+    protected function uri(): string
+    {
+        return 'ai_service';
+    }
+
+    protected function group(): string
+    {
+        return 'ai_service';
+    }
+
+    protected function title(): string
+    {
+        return strval(exmtrans('ai_service.header'));
+    }
+
+    /**
+     * @return Content|\Symfony\Component\HttpFoundation\Response
+     */
+    public function index(Request $request, Content $content)
+    {
+        if (!AiService::enabled()) {
+            return Features::deny(AiService::FEATURE, $request);
+        }
+        return parent::index($request, $content);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function values(): array
+    {
+        return [
+            'ai_service_host' => strval(System::ai_service_host() ?? ''),
+            'ai_service_rag' => AiService::rag() ? '1' : '0',
+        ];
+    }
+
+    protected function setFields(WidgetForm $form): void
+    {
+        $form->descriptionHtml(esc_html(exmtrans('ai_service.description')));
+
+        // the connection: the result of the last test, or the site kept from the last 5 minutes
+        $form->exmheader(exmtrans('ai_service.status_header'))->hr();
+        $form->descriptionHtml($this->statusHtml());
+
+        $form->exmheader(exmtrans('ai_service.setting_header'))->hr();
+        if (AiService::hostSource() === AiService::SOURCE_SERVER) {
+            $form->display('ai_service_host_server', exmtrans('ai_service.host'))
+                ->default(AiService::host() !== '' ? AiService::host() : exmtrans('ai_service.host_invalid'))
+                ->help(exmtrans('ai_service.from_env', ['name' => 'EXMENT_AI_SERVICE_HOST']));
+        } else {
+            $form->text('ai_service_host', exmtrans('ai_service.host'))
+                ->rules(['nullable', 'max:200'])
+                ->attribute(['placeholder' => AiService::DEFAULT_HOST])
+                ->help(exmtrans('ai_service.help.host', ['default' => AiService::DEFAULT_HOST]));
+        }
+
+        $last4 = AiService::keyLast4();
+        $state = is_null($last4) ? exmtrans('ai_service.key_unset') : exmtrans('ai_service.key_set', ['last4' => $last4]);
+        if (AiService::keySource() === AiService::SOURCE_SERVER) {
+            $form->display('ai_service_key_state', exmtrans('ai_service.key'))
+                ->default($state)
+                ->help(exmtrans('ai_service.from_env', ['name' => 'EXMENT_AI_SERVICE_KEY']));
+        } else {
+            $form->display('ai_service_key_state', exmtrans('ai_service.key'))->default($state);
+            $form->password('ai_service_key_new', exmtrans('ai_service.key_new'))
+                ->default('')
+                ->rules(['nullable', 'max:500'])
+                ->attribute(['autocomplete' => 'new-password'])
+                ->help(exmtrans('ai_service.help.key'));
+            if (!is_null($last4)) {
+                $form->switchbool('ai_service_key_clear', exmtrans('ai_service.key_clear'))->default(false);
+            }
+        }
+
+        $form->display('ai_service_callback', exmtrans('ai_service.callback'))
+            ->default(exmtrans('ai_service.callback_options.' . AiService::callback()))
+            ->help(exmtrans('ai_service.help.callback'));
+
+        if (AiService::ragSource() === AiService::SOURCE_SERVER) {
+            $form->display('ai_service_rag_server', exmtrans('ai_service.rag'))
+                ->default(AiService::rag() ? exmtrans('common.yes') : exmtrans('common.no'))
+                ->help(exmtrans('ai_service.from_env', ['name' => 'EXMENT_AI_SERVICE_RAG']));
+        } else {
+            $form->switchbool('ai_service_rag', exmtrans('ai_service.rag'))
+                ->help(exmtrans('ai_service.help.rag'));
+        }
+    }
+
+    /**
+     * The connection: the result of the last test (or the site kept), and the button of the test.
+     */
+    protected function statusHtml(): string
+    {
+        $html = '';
+        $test = session(static::TEST_SESSION);
+        $site = null;
+        if (is_array($test) && !boolval($test['ok'] ?? false)) {
+            $html .= '<p class="text-danger" data-ai-service-error="' . esc_html(strval($test['code'] ?? '')) . '"><i class="fa fa-exclamation-triangle"></i> '
+                . esc_html(AiServiceException::textOf(strval($test['code'] ?? ''))) . '</p>';
+            $buyUrl = AiServiceClient::safeUrl($test['buy_url'] ?? null);
+            if (!is_null($buyUrl)) {
+                $html .= '<p><a href="' . esc_html($buyUrl) . '" target="_blank" rel="noopener noreferrer">' . esc_html(exmtrans('ai_service.buy')) . '</a></p>';
+            }
+        } else {
+            try {
+                $site = AiServiceClient::make()->cachedSite();
+            } catch (\Throwable $e) {
+                $site = null;
+            }
+        }
+        if (is_array($site)) {
+            $html .= $this->siteHtml($site);
+        } elseif (!is_array($test)) {
+            $html .= '<p class="text-muted">' . esc_html(exmtrans(AiService::configured() ? 'ai_service.not_tested' : 'ai_service.not_configured')) . '</p>';
+        }
+        $html .= '<p><button type="submit" class="btn btn-sm btn-default" formaction="' . esc_html(admin_url('ai_service/test')) . '" formmethod="post" formnovalidate data-ai-service-test>'
+            . '<i class="fa fa-plug"></i> ' . esc_html(exmtrans('ai_service.test')) . '</button> '
+            . '<span class="text-muted small">' . esc_html(exmtrans('ai_service.help.test')) . '</span></p>';
+        return $html;
+    }
+
+    /**
+     * @param array<string, mixed> $site the answer of GET /api/ai/site (AiServiceClient::normalizeSite)
+     */
+    protected function siteHtml(array $site): string
+    {
+        $rows = [];
+        $name = strval(array_get($site, 'site.name'));
+        $kind = strval(array_get($site, 'site.kind'));
+        $rows[strval(exmtrans('ai_service.site'))] = esc_html($name . ($kind !== '' ? ' (' . $kind . ')' : ''));
+        $active = boolval(array_get($site, 'subscription.active'));
+        $plan = strval(array_get($site, 'subscription.plan'));
+        $periodEnd = strval(array_get($site, 'subscription.period_end'));
+        $rows[strval(exmtrans('ai_service.plan'))] = $active
+            ? esc_html($plan . ($periodEnd !== '' ? ' / ' . exmtrans('ai_service.period_end', ['date' => $periodEnd]) : ''))
+            : '<span class="text-warning">' . esc_html(exmtrans('ai_service.subscription_inactive')) . '</span>';
+        $features = [];
+        foreach ((array)array_get($site, 'features', []) as $feature => $on) {
+            if ($on) {
+                $features[] = esc_html(in_array($feature, static::FEATURES, true) ? strval(exmtrans('ai_service.features.' . $feature)) : strval($feature));
+            }
+        }
+        $rows[strval(exmtrans('ai_service.features_header'))] = count($features) > 0 ? implode(', ', $features) : '-';
+        $available = array_get($site, 'credits.available');
+        $credits = is_null($available) ? '-' : esc_html(number_format(intval($available)));
+        if (boolval(array_get($site, 'credits.low'))) {
+            $credits = '<span class="text-warning" data-ai-service-low-credits><i class="fa fa-exclamation-triangle"></i> ' . $credits . ' ' . esc_html(exmtrans('ai_service.credits_low')) . '</span>';
+            $buyUrl = AiServiceClient::safeUrl(array_get($site, 'credits.buy_url'));
+            if (!is_null($buyUrl)) {
+                $credits .= ' <a href="' . esc_html($buyUrl) . '" target="_blank" rel="noopener noreferrer" data-ai-service-buy>' . esc_html(exmtrans('ai_service.buy')) . '</a>';
+            }
+        }
+        $rows[strval(exmtrans('ai_service.credits'))] = $credits;
+        $tokenLast4 = strval(array_get($site, 'token.last4'));
+        $expires = strval(array_get($site, 'token.expires_at'));
+        if ($tokenLast4 !== '' || $expires !== '') {
+            $rows[strval(exmtrans('ai_service.token'))] = esc_html(($tokenLast4 !== '' ? '****' . $tokenLast4 : '') . ($expires !== '' ? ' / ' . exmtrans('ai_service.token_expires', ['date' => $expires]) : ''));
+        }
+        $html = '<table class="table table-condensed" data-ai-service-site style="max-width:640px"><tbody>';
+        foreach ($rows as $label => $value) {
+            $html .= '<tr><th style="width:30%">' . esc_html(strval($label)) . '</th><td>' . $value . '</td></tr>';
+        }
+        return $html . '</tbody></table>';
+    }
+
+    /**
+     * Save the host, the search and the token (a new one, or cleared, or kept).
+     *
+     * @return \Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector|\Symfony\Component\HttpFoundation\Response
+     */
+    public function post(Request $request)
+    {
+        if (!AiService::enabled()) {
+            return Features::deny(AiService::FEATURE, $request);
+        }
+        if (DemoMode::enabled()) {
+            admin_toastr(exmtrans('demo_mode.message_system_setting'), 'error');
+            return redirect(admin_url($this->uri()));
+        }
+        if (AiService::hostSource() === AiService::SOURCE_SCREEN) {
+            $host = trim(strval($request->input('ai_service_host')));
+            if ($host !== '' && is_null(AiService::normalizeHost($host))) {
+                return back()->withInput($request->except(['ai_service_key_new']))->withErrors(['ai_service_host' => exmtrans('ai_service.host_invalid')]);
+            }
+            System::ai_service_host($host === '' ? null : AiService::normalizeHost($host));
+        }
+        if (AiService::ragSource() === AiService::SOURCE_SCREEN) {
+            System::ai_service_rag(boolval($request->input('ai_service_rag')));
+        }
+        if (AiService::keySource() !== AiService::SOURCE_SERVER) {
+            $new = trim(strval($request->input('ai_service_key_new')));
+            if (mb_strlen($new) > 500) {
+                return back()->withErrors(['ai_service_key_new' => exmtrans('ai_service.key_invalid')]);
+            }
+            if ($new !== '') {
+                AiService::saveScreenKey($new);
+            } elseif (boolval($request->input('ai_service_key_clear'))) {
+                AiService::saveScreenKey(null);
+            }
+        }
+        AiServiceClient::forgetSite();
+        System::clearCache();
+        session()->forget(static::TEST_SESSION);
+        admin_toastr(trans('admin.save_succeeded'));
+        return redirect(admin_url($this->uri()));
+    }
+
+    /**
+     * The connection test: GET /api/ai/site now. JSON for a request that asks it, else back to the
+     * page with the result.
+     *
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector|\Symfony\Component\HttpFoundation\Response
+     */
+    public function test(Request $request)
+    {
+        if (!AiService::enabled()) {
+            return Features::deny(AiService::FEATURE, $request);
+        }
+        try {
+            $site = AiServiceClient::make()->site(true);
+            $result = ['ok' => true, 'site' => $site];
+            session()->forget(static::TEST_SESSION);
+        } catch (AiServiceException $e) {
+            $result = ['ok' => false, 'code' => $e->errorCode, 'message' => $e->text(), 'buy_url' => $e->buyUrl];
+            session()->flash(static::TEST_SESSION, $result);
+        }
+        if ($request->expectsJson()) {
+            return response()->json($result, $result['ok'] ? 200 : 422);
+        }
+        if ($result['ok']) {
+            admin_toastr(exmtrans('ai_service.test_ok'));
+        } else {
+            admin_toastr(strval($result['message']), 'error');
+        }
+        return redirect(admin_url($this->uri()));
+    }
+}

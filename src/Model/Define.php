@@ -277,6 +277,13 @@ class Define
         // the key of the AI agents entered on the screen (ISS03067, Ai\AiProviders): kept encrypted, never
         // shown again; the key of the server (.env, ServerSecrets) comes first
         'ai_agent_anthropic_api_key' => ['type' => 'password', 'group' => 'ai_agent_secret', 'data_key' => true],
+        // the AI of exments.com (ISS03119, Services\AiService\AiService): the host and the search of the
+        // attachments; the token of the site kept encrypted, only its last 4 characters shown again
+        // (.env first); when the administrators were told last that the token is not taken
+        'ai_service_host' => ['group' => 'ai_service'],
+        'ai_service_rag' => ['type' => 'boolean', 'default' => '0', 'group' => 'ai_service'],
+        'ai_service_key' => ['type' => 'password', 'group' => 'ai_service_secret', 'data_key' => true],
+        'ai_service_token_notice_at' => ['type' => 'datetime', 'group' => 'ai_service_state'],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
 
         // the postal code, the corporate number and the invoice number (Services\Lookup): its page

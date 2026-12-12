@@ -1840,6 +1840,35 @@ return [
     ],
 
     /*
+    |--------------------------------------------------------------------------
+    | The AI of exments.com (ISS03119)
+    |--------------------------------------------------------------------------
+    |
+    | A site with a contract calls the AI service of exments.com with the token of the site (not
+    | BYO AI, the AI of the users themselves). Off until the feature "exments.com AI" is turned on
+    | in Feature management. Each setting here comes first; when it is not set, the value entered on
+    | the page "exments.com AI" is used (the token kept encrypted, only its last 4 characters shown).
+    |
+    | host: the AI API of exments.com, https only (not set: https://api.exments.com)
+    | key: the token of the site (also EXMENT_AI_SERVICE_KEY in the secrets service of
+    |   EXMENT_SECRETS_PROVIDER)
+    | callback: poll (the site asks for the results; the default, and the only way of a site on its
+    |   own server in 8.0) or push (the service calls the site back: with callback_secret only)
+    | callback_secret: the secret the service signs its callbacks with (not the token)
+    | rag: the attachments are given to the search of the service (true/false; not set: the page)
+    | timeout, connect_timeout: the seconds of a call
+    */
+    'ai_service' => [
+        'host' => env('EXMENT_AI_SERVICE_HOST'),
+        'key' => env('EXMENT_AI_SERVICE_KEY'),
+        'callback' => env('EXMENT_AI_SERVICE_CALLBACK'),
+        'callback_secret' => env('EXMENT_AI_SERVICE_CALLBACK_SECRET'),
+        'rag' => env('EXMENT_AI_SERVICE_RAG'),
+        'timeout' => env('EXMENT_AI_SERVICE_TIMEOUT', 30),
+        'connect_timeout' => env('EXMENT_AI_SERVICE_CONNECT_TIMEOUT', 10),
+    ],
+
+    /*
     | The Content-Type of the API checked strictly (ISS02915 #5): a POST, PUT or PATCH to api/* and
     | api/mcp is application/json, or multipart/form-data on the paths below (below the prefix of
     | the API); else 415 (code 114). Off by default.
