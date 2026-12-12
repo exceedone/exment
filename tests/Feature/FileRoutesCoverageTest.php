@@ -364,4 +364,41 @@ class FileRoutesCoverageTest extends FeatureTestBase
 
         return (string) $response->streamedContent();
     }
+
+    /**
+     * With no image set (no setting, or a setting cleared to null or ''), the favicon and the
+     * images of the login page answer 404 instead of 500. The pages link to them only when
+     * an image is set, so a 404 does not show anywhere.
+     */
+    public function testLoginPageImagesAndFaviconWithoutAFileAnswer404(): void
+    {
+        foreach ([
+            'site_favicon' => 'favicon',
+            'login_page_image' => 'auth/file/background',
+            'site_logo' => 'auth/file/header',
+        ] as $system_name => $uri) {
+            // no setting at all, then a setting saved as null, then as ''. Set directly: the
+            // setter would delete the file a setting may point at (the disk is outside the
+            // transaction).
+            foreach (['no setting', null, ''] as $value) {
+                System::where('system_name', $system_name)->delete();
+                if ($value !== 'no setting') {
+                    $system = new System();
+                    $system->system_name = $system_name;
+                    $system->system_value = $value;
+                    $system->save();
+                }
+                System::clearCache();
+
+                $this->get(admin_url($uri))->assertStatus(404);
+            }
+        }
+    }
+
+    public function testGetDataOfNullOrEmptyIsNull(): void
+    {
+        $this->assertNull(ExmentFile::getData(null));
+        $this->assertNull(ExmentFile::getData(''));
+        $this->assertNull(ExmentFile::getData([null, '']));
+    }
 }
