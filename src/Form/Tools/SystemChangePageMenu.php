@@ -98,7 +98,7 @@ class SystemChangePageMenu extends ModalTileMenuButton
             // once on the detail page of the system settings (#2157)
             [
                 'href' => admin_url('safety_check_setting'),
-                'icon' => 'fa-heartbeat',
+                'icon' => 'fa-sliders',
                 'header' => exmtrans('system.safety_check'),
                 'description' => exmtrans('system.safety_check_description'),
                 'permission' => \Exment::user()->hasPermission(Permission::SYSTEM),
