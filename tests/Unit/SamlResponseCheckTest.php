@@ -171,11 +171,11 @@ class SamlResponseCheckTest extends UnitTestBase
         $message = SamlLibrary::outdatedMessage();
         $this->assertStringContainsString('onelogin/php-saml 3.11.1', $message);
         $this->assertStringContainsString('robrichards/xmlseclibs 3.1.5', $message);
-        $this->assertStringContainsString('<code>composer remove --no-update aacotroneo/laravel-saml2 &amp;&amp; composer require -W onelogin/php-saml:^4.3</code>', $message);
+        $this->assertStringContainsString('<code>composer remove --no-update aacotroneo/laravel-saml2 &amp;&amp; composer require -W onelogin/php-saml:^4.6</code>', $message);
 
         SamlLibrary::$versionsForTest = [SamlLibrary::PACKAGE => '3.8.0', SamlLibrary::XMLSECLIBS => '3.1.1'];
         $this->assertSame(SamlLibrary::updateCommand(false), SamlLibrary::updateCommand());
-        $this->assertStringContainsString('<code>composer require -W onelogin/php-saml:^4.3</code>', SamlLibrary::outdatedMessage());
+        $this->assertStringContainsString('<code>composer require -W onelogin/php-saml:^4.6</code>', SamlLibrary::outdatedMessage());
     }
 
     /**
