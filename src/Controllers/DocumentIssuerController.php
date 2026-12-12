@@ -38,7 +38,7 @@ class DocumentIssuerController extends AdminControllerBase
 
     public function __construct()
     {
-        $this->setPageInfo(exmtrans('document_layout.issuer.header'), exmtrans('document_layout.issuer.header'), exmtrans('document_layout.issuer.description'), 'fa-building');
+        $this->setPageInfo(exmtrans('document_layout.issuer.header'), exmtrans('document_layout.issuer.header'), exmtrans('document_layout.issuer.description'), 'fa-address-card');
     }
 
     /**

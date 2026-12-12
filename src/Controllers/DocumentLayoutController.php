@@ -31,7 +31,7 @@ class DocumentLayoutController extends AdminControllerBase
 
     public function __construct()
     {
-        $this->setPageInfo(exmtrans('document_layout.manage.header'), exmtrans('document_layout.manage.header'), exmtrans('document_layout.manage.description'), 'fa-file-pdf-o');
+        $this->setPageInfo(exmtrans('document_layout.manage.header'), exmtrans('document_layout.manage.header'), exmtrans('document_layout.manage.description'), 'fa-columns');
     }
 
     /**

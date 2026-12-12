@@ -537,7 +537,8 @@ class Define
     /**
      * The menus of the system. Each has an icon no other menu or group has (ISS03068; a group may
      * share it with the page it is named after, e.g. "Plugins" and "Plugin"): the menu folded
-     * shows only the icons. The icons before 8.0.0 are in the migration 2027_03_29_000001.
+     * shows only the icons. The icons before 8.0.0 are in the migrations 2027_03_29_000001 and
+     * 2027_03_30_000001.
      */
     public const MENU_SYSTEM_DEFINITION = [
         'home' => [
@@ -551,7 +552,8 @@ class Define
         // the settings once on the detail page of the system settings (#2157)
         'safety_check_setting' => [
             'uri' => 'safety_check_setting',
-            'icon' => 'fa-heartbeat',
+            // not fa-heartbeat: the safety check itself (the page of every day) has it
+            'icon' => 'fa-sliders',
         ],
         'meili_setting' => [
             'uri' => 'meili_setting',
@@ -663,7 +665,8 @@ class Define
         ],
         'menu' => [
             'uri' => 'auth/menu',
-            'icon' => 'fa-sitemap',
+            // not fa-sitemap: the table "organization" has it
+            'icon' => 'fa-bars',
         ],
         'template' => [
             'uri' => 'template',
@@ -681,11 +684,13 @@ class Define
         // the layouts of the documents and their issuer (Document\DocumentLayouts)
         'document_layout' => [
             'uri' => 'document_layout',
-            'icon' => 'fa-file-pdf-o',
+            // not fa-file-pdf-o: in Lucide it is the picture of fa-file-text (the contracts)
+            'icon' => 'fa-columns',
         ],
         'document_issuer' => [
             'uri' => 'document_issuer',
-            'icon' => 'fa-building',
+            // not fa-building: the table "base_info" has it
+            'icon' => 'fa-address-card',
         ],
         // the deleted rows of all the tables (ISS00334)
         'trash' => [
