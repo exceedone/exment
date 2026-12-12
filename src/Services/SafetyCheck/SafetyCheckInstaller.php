@@ -194,6 +194,9 @@ class SafetyCheckInstaller
     /** The order of the menu at the top, on a site without the group "hr" (50): right after it. */
     public const TOP_ORDER = 51;
 
+    /** The icon of the menu (its settings have another one: the menu folded shows only the icons). */
+    public const ICON = 'fa-heartbeat';
+
     public static function ensureMenu(): void
     {
         if (Menu::where('menu_type', MenuType::CUSTOM)->where('menu_name', 'safety_check')->exists()) {
@@ -210,9 +213,53 @@ class SafetyCheckInstaller
         $menu->menu_name   = 'safety_check';
         $menu->menu_target = 'safety_check';
         $menu->title       = exmtrans('safety.menu_title');
-        $menu->icon        = 'fa-heartbeat';
+        $menu->icon        = static::ICON;
         $menu->uri         = 'safety_check';
         $menu->save();
+    }
+
+    /**
+     * The menu into the group "hr" (HR & General affairs) when the site got that group after the
+     * menu was made (e.g. the HR pack imported later, ISS03068). Only while the menu is still where
+     * Exment put it on a site without the group: at the top, in its order, with its name and its
+     * icon. A menu an administrator moved, ordered, renamed or gave another icon stays.
+     *
+     * @return bool whether it moved
+     */
+    public static function placeMenuInGroup(): bool
+    {
+        $menu = Menu::where('menu_type', MenuType::CUSTOM)->where('menu_name', 'safety_check')->orderBy('id')->first();
+        $group = Menu::where('menu_type', MenuType::PARENT_NODE)->where('menu_name', 'hr')->orderBy('id')->first();
+        if (!isset($menu) || !isset($group)) {
+            return false;
+        }
+        if (intval($menu->parent_id) !== 0 || intval($menu->order) !== static::TOP_ORDER || strval($menu->icon) !== static::ICON) {
+            return false;
+        }
+        if (!in_array(strval($menu->title), static::defaultTitles(), true)) {
+            return false;
+        }
+        $menu->parent_id = $group->id;
+        $menu->order = intval(Menu::where('parent_id', $group->id)->max('order')) + 1;
+        $menu->save();
+        return true;
+    }
+
+    /**
+     * The names Exment gives the menu, in every language.
+     *
+     * @return string[]
+     */
+    protected static function defaultTitles(): array
+    {
+        $titles = [];
+        foreach (\Exceedone\Exment\Services\MenuTitle::locales() as $locale) {
+            $title = trans('exment::exment.safety.menu_title', [], $locale);
+            if (is_string($title) && $title !== '' && !str_starts_with($title, 'exment::')) {
+                $titles[] = $title;
+            }
+        }
+        return array_values(array_unique($titles));
     }
 
     public static function removeMenu(): void
