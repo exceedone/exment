@@ -73,9 +73,11 @@ jobs:
           # composer reads the version of the path package ./exment from its git branch (the boilerplate requires dev-master)
           git -C exment-boilerplate/exment checkout -B master
           docker compose -f docker-compose.yml exec -T php git config --global --add safe.directory '*'
+          # Laravel 10 and other locked packages have security advisories; the update must not stop on them (they stay as locked)
+          docker compose -f docker-compose.yml exec -T php composer config policy.advisories.block false
           docker compose -f docker-compose.yml exec -T php composer remove --no-update aacotroneo/laravel-saml2 league/flysystem-sftp
           docker compose -f docker-compose.yml exec -T php composer require --no-update "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" "phpseclib/phpseclib:^3.0.57"
-          docker compose -f docker-compose.yml exec -T php composer update --no-interaction --with-all-dependencies aacotroneo/laravel-saml2 league/flysystem-sftp onelogin/php-saml robrichards/xmlseclibs phpseclib/phpseclib exceedone/laravel-admin maatwebsite/excel phpoffice/phpspreadsheet
+          docker compose -f docker-compose.yml exec -T php composer update --no-interaction --with-dependencies aacotroneo/laravel-saml2 league/flysystem-sftp onelogin/php-saml robrichards/xmlseclibs phpseclib/phpseclib exceedone/laravel-admin maatwebsite/excel phpoffice/phpspreadsheet
           docker compose -f docker-compose.yml exec -T php composer show onelogin/php-saml robrichards/xmlseclibs phpseclib/phpseclib exceedone/laravel-admin
 
       # composer.dev.lock of that boilerplate commit has exceedone/laravel-admin v4.0.0;
