@@ -114,7 +114,7 @@ class AuthSamlController extends \ExmentAdminCore\Admin\Controllers\AuthControll
                 // the NameID and the SessionIndex of the response, for the logout: kept by the
                 // object that processed it (SamlService::loginCallback). Another one made here
                 // has seen no response, and gives null.
-                session([Define::SYSTEM_KEY_SESSION_SAML_SESSION => \Exceedone\Exment\Services\Login\Saml\SamlAuthOnce::keptSession(request())]);
+                session([Define::SYSTEM_KEY_SESSION_SAML_SESSION => \Exceedone\Exment\Services\Login\Saml\SamlAuth::keptSession(request())]);
 
                 // @phpstan-ignore-next-line
                 return $this->sendLoginResponse($request);

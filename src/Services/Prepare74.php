@@ -52,7 +52,7 @@ class Prepare74
         'symfony/css-selector' => '^7.0|^8.0',
         'symfony/dom-crawler' => '^7.0|^8.0',
         'phpunit/phpunit' => '^12.5',
-        'onelogin/php-saml' => '^4.3',
+        'onelogin/php-saml' => '^4.6',
     ];
 
     /** the packages taken out (8.0 does not use them; they do not install with Laravel 13) */
@@ -149,7 +149,7 @@ class Prepare74
                 }
             }
         }
-        // SAML: aacotroneo/laravel-saml2 is taken out (above), onelogin/php-saml ^4.3 added
+        // SAML: aacotroneo/laravel-saml2 is taken out (above), onelogin/php-saml ^4.6 added
         $hasSamlOld = isset($json['require'][static::SAML_OLD]) || isset($json['require-dev'][static::SAML_OLD]);
         $hasSaml = isset($json['require'][static::SAML]) || isset($json['require-dev'][static::SAML]);
         if ($hasSamlOld && !$hasSaml) {

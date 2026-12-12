@@ -2085,7 +2085,8 @@ If it was not you, change your password and tell the administrators.",
 
         'message' => [
             'not_install_library' => '*The library to execute :name is not set. <a href=":url" target="_blank">Follow the steps below<i class="fa fa-external-link"></i></a> to install.',
-            'saml_library_outdated' => '*The SAML library (onelogin/php-saml :version) is old. To update it to :min_version or later, run composer update onelogin/php-saml robrichards/xmlseclibs on the server.',
+            'saml_library_missing' => 'The SAML login needs the library onelogin/php-saml, which is not installed. On the server, in the folder of Exment, run: composer require :package',
+            'saml_library_outdated' => '*The SAML library is old (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version). To update it to onelogin/php-saml 4.6, on the server, in the folder of Exment, run: :command',
             'login_provider_caution' => '*First, additional settings for OAuth login are required. <a href=":url" target="_blank">Follow the steps below<i class="fa fa-external-link"></i></a> to install.',
             'login_test_description' => 'Test the login with the set login information.<br />We recommend performing a login test before activating the login settings. <br>*If the setting value has been changed, save it first and then perform the test.',
             'not_match_mapping' => 'The :mappingKey specified in the Exment field :key was not included in the field from the provider.',
