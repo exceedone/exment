@@ -56,6 +56,17 @@ class MailSendJob extends Notification implements ShouldQueue
     }
 
     /**
+     * The user who sent the mail (null: a mail of the system). Kept in the job, so the send log
+     * written by a queue worker has the user too (#2906).
+     *
+     * @return string|int|null
+     */
+    public function getSenderUserId()
+    {
+        return $this->userId;
+    }
+
+    /**
      * Get the notification's delivery channels.
      *
      * @param  mixed  $notifiable
@@ -155,7 +166,7 @@ class MailSendJob extends Notification implements ShouldQueue
             return;
         }
         $mailMessage = $this->toMail(null);
-        $log = (new MailChannel())->saveHistory($mailMessage, MailChannel::RESULT_FAILED, static::errorReason($exception));
+        $log = (new MailChannel())->saveHistory($mailMessage, MailChannel::RESULT_FAILED, static::errorReason($exception), $this->userId);
 
         // the mail itself, to be sent again from the page "Failed mails and queue" (while it is used)
         try {

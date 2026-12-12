@@ -31,7 +31,7 @@ class MailChannel
         $mailMessage = $notification->toMail($notifiable);
         $this->sendMail($mailMessage);
 
-        $this->saveHistory($mailMessage);
+        $this->saveHistory($mailMessage, self::RESULT_SENT, null, $notification instanceof MailSendJob ? $notification->getSenderUserId() : null);
     }
 
 
@@ -130,9 +130,10 @@ class MailChannel
      * @param MailMessage $mailMessage
      * @param string $result RESULT_SENT or RESULT_FAILED (ISS00161)
      * @param string|null $error the short reason of a failure
+     * @param string|int|null $senderUserId the user who sent the mail (the user of MailSendJob); null: sent by the system
      * @return \Exceedone\Exment\Model\CustomValue|null the row of the send log
      */
-    public function saveHistory(MailMessage $mailMessage, string $result = self::RESULT_SENT, ?string $error = null)
+    public function saveHistory(MailMessage $mailMessage, string $result = self::RESULT_SENT, ?string $error = null, $senderUserId = null)
     {
         if (!$mailMessage->isSetHistory()) {
             return null;
@@ -177,6 +178,14 @@ class MailChannel
         $model->setValue('send_result', $result);
         if (!is_nullorempty($error)) {
             $model->setValue('send_error', $error);
+        }
+
+        // the user who sent the mail as the created and updated user (#2906): a queue worker has no
+        // login user, so ModelBase::setUser() leaves them empty. A mail of the system (no user) stays
+        // empty. The column "user" (the user who receives the mail) is not changed.
+        if (!is_nullorempty($senderUserId)) {
+            $model->created_user_id = $senderUserId;
+            $model->updated_user_id = $senderUserId;
         }
 
         $model->save();
