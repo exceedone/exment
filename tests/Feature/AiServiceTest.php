@@ -326,7 +326,7 @@ class AiServiceTest extends FeatureTestBase
                 $this->assertSame(in_array($code, [AiServiceException::RATE_LIMITED, AiServiceException::UNREACHABLE], true), $e->retryable(), $code);
                 $this->assertStringNotContainsString($this->token, $e->getMessage());
                 if ($code === AiServiceException::RATE_LIMITED) {
-                    $this->assertSame(30, $e->retryAfter);
+                    $this->assertSame(isset($headers['Retry-After']) ? 30 : null, $e->retryAfter);
                 }
                 if ($code === AiServiceException::INSUFFICIENT_CREDITS) {
                     $this->assertSame('https://manage.exments.com/credits', $e->buyUrl);
