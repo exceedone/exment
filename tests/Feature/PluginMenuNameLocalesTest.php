@@ -261,6 +261,45 @@ class PluginMenuNameLocalesTest extends FeatureTestBase
         $this->assertSame('Mine', $this->menuOptions($made)[NameLocales::key('en')]);
     }
 
+    public function testAPluginMakesItsEntryWithTheTitlesOfTheLanguages(): void
+    {
+        $plugin = $this->install();
+        $names = ['ja' => '新しいアプリ', 'en' => 'New app', 'vi' => 'Ứng dụng mới', 'x y' => 'not a language'];
+        DB::table('admin_menu')->where('menu_type', MenuType::PLUGIN)->where('menu_name', 'test_menu_new')->delete();
+
+        $id = PluginMenuNames::ensure($plugin, 'test_menu_new', $names, ['group' => 'hr', 'icon' => 'fa-users']);
+        $this->assertNotNull($id);
+        $row = DB::table('admin_menu')->where('id', $id)->first();
+        $this->assertNotNull($row);
+        $this->assertSame(UserLocale::siteDefault() === 'en' ? 'New app' : ($names[UserLocale::siteDefault()] ?? 'New app'), $row->title);
+        $this->assertSame(strval($plugin->id), strval($row->menu_target));
+        $this->assertSame(\Exceedone\Exment\Model\Menu::groupParentId('hr'), intval($row->parent_id));
+        $options = $this->menuOptions($id);
+        $this->assertSame('New app', $options[NameLocales::key('en')] ?? null);
+        $this->assertSame('Ứng dụng mới', $options[NameLocales::key('vi')] ?? null);
+        $this->assertArrayNotHasKey(NameLocales::key('x y'), $options);
+        // kept in the plugin too, with the titles of its language files
+        $this->assertSame('New app', $this->pluginOptions($plugin)[NameLocales::fieldKey('menu_title', 'en')] ?? null);
+
+        // again: the same entry, nothing written
+        $before = DB::table('admin_menu')->where('id', $id)->value('updated_at');
+        $this->assertSame($id, PluginMenuNames::ensure($plugin, 'test_menu_new', $names));
+        $this->assertSame(1, DB::table('admin_menu')->where('menu_type', MenuType::PLUGIN)->where('menu_name', 'test_menu_new')->count());
+        $this->assertSame($before, DB::table('admin_menu')->where('id', $id)->value('updated_at'));
+
+        // an entry the site renamed keeps its title in every language
+        DB::table('admin_menu')->where('id', $id)->update(['title' => 'Our app', 'options' => null]);
+        PluginMenuNames::ensure($plugin, 'test_menu_new', $names);
+        $this->assertSame([], $this->menuOptions($id));
+        System::clearCache();
+        System::clearRequestSession();
+        $row = (array) DB::table('admin_menu')->where('id', $id)->first();
+        $row['options'] = [];
+        $this->assertSame('Our app', MenuTitle::localizeRows([$row], 'en')[0]['title']);
+        $row['title'] = '新しいアプリ';
+        $this->assertSame('New app', MenuTitle::localizeRows([$row], 'en')[0]['title']);
+    }
+
     protected function namedPlugin(): Plugin
     {
         $id = DB::table('plugins')->insertGetId([

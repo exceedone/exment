@@ -209,27 +209,117 @@ class PluginMenuNames
         $menus = DB::table('admin_menu')->where('menu_type', MenuType::PLUGIN)
             ->where('menu_target', strval($plugin->id))->get(['id', 'title', 'options']);
         foreach ($menus as $menu) {
-            if (!static::isPluginTitle($names, $menu->title)) {
-                continue;
+            if (static::giveNames($menu, $names)) {
+                $count++;
             }
-            $options = json_decode(strval($menu->options ?? ''), true);
-            $options = is_array($options) ? $options : [];
-            $new = $options;
-            foreach ($names as $locale => $name) {
-                $key = NameLocales::key(strval($locale));
-                if (!isset($new[$key]) || !is_string($new[$key]) || trim($new[$key]) === '') {
-                    $new[$key] = $name;
-                }
-            }
-            if ($new === $options) {
-                continue;
-            }
-            DB::table('admin_menu')->where('id', $menu->id)->update(['options' => json_encode($new, JSON_UNESCAPED_UNICODE), 'updated_at' => now()]);
-            $count++;
         }
         if ($count > 0) {
             System::clearCache();
         }
         return $count;
+    }
+
+    /**
+     * For a plugin that makes its own entry in the menu (its Menu.php): make it, or give the one it
+     * made before its names, with the title in each language. The title of a new entry is the one of
+     * the language of the site (else English, else the first); every language gets
+     * name_locale_<locale>. An entry that is there keeps its title and its place; while its title is
+     * still one of $names it gets the names of the languages it has none in (a title the site changed
+     * and a name the site gave stay). The titles are kept in the options of the plugin too
+     * (menu_title_locale_<locale>), so MenuTitle shows them. It may run on every request: it writes
+     * only what changed.
+     *
+     *     \Exceedone\Exment\Services\Plugin\PluginMenuNames::ensure($plugin, 'exment_assets', [
+     *         'ja' => '資産のアプリ', 'en' => 'Assets app',
+     *     ], ['group' => 'asset', 'icon' => 'fa-cubes', 'order' => 1]);
+     *
+     * @param string $menuName menu_name of the entry (one name for each entry of the plugin)
+     * @param array<string, string> $names locale => title
+     * @param array<string, mixed> $menu for a new entry: group (a group of the menu, Menu::groupParentId), icon, order
+     * @return int|null the id of the entry, null when there is no title or no menu
+     */
+    public static function ensure(Plugin $plugin, string $menuName, array $names, array $menu = []): ?int
+    {
+        $names = array_filter($names, function ($name, $locale) {
+            return is_string($name) && trim($name) !== '' && preg_match(static::LOCALE_PATTERN, strval($locale)) === 1;
+        }, ARRAY_FILTER_USE_BOTH);
+        if (count($names) === 0 || $menuName === '' || !Schema::hasTable('admin_menu')) {
+            return null;
+        }
+        ksort($names);
+
+        // the titles in the options of the plugin (MenuTitle reads them there)
+        $kept = static::of($plugin);
+        $merged = array_merge($kept, $names);
+        ksort($merged);
+        if ($merged !== $kept) {
+            $options = $plugin->options;
+            $options = array_filter(static::options(is_array($options) ? $options : [], $merged), function ($v) {
+                return $v !== null;
+            });
+            DB::table('plugins')->where('id', $plugin->id)->update(['options' => json_encode($options, JSON_UNESCAPED_UNICODE)]);
+            $plugin->options = $options;
+            System::clearCache();
+        }
+
+        $row = DB::table('admin_menu')->where('menu_type', MenuType::PLUGIN)->where('menu_name', $menuName)->first(['id', 'title', 'options']);
+        if (isset($row)) {
+            if (static::giveNames($row, $names)) {
+                System::clearCache();
+            }
+            return intval($row->id);
+        }
+
+        $site = \Exceedone\Exment\Services\UserLocale::siteDefault();
+        $title = $names[$site] ?? $names['en'] ?? reset($names);
+        $group = array_get($menu, 'group');
+        $parentId = is_string($group) && $group !== '' ? \Exceedone\Exment\Model\Menu::groupParentId($group) : null;
+        $options = [];
+        foreach ($names as $locale => $name) {
+            $options[NameLocales::key(strval($locale))] = $name;
+        }
+        $id = DB::table('admin_menu')->insertGetId([
+            'parent_id' => $parentId ?? 0,
+            'order' => intval(array_get($menu, 'order', isset($parentId) ? 1 : 30)),
+            'title' => $title,
+            'icon' => strval(array_get($menu, 'icon', 'fa-cube')),
+            'uri' => '',
+            'menu_type' => MenuType::PLUGIN,
+            'menu_name' => $menuName,
+            'menu_target' => strval($plugin->id),
+            'options' => json_encode($options, JSON_UNESCAPED_UNICODE),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        System::clearCache();
+        return intval($id);
+    }
+
+    /**
+     * One entry: the names of the languages it has none in, while its title is one of $names.
+     *
+     * @param object $menu a row of admin_menu (id, title, options)
+     * @param array<string, string> $names
+     * @return bool whether it got names
+     */
+    protected static function giveNames($menu, array $names): bool
+    {
+        if (!static::isPluginTitle($names, $menu->title ?? null)) {
+            return false;
+        }
+        $options = json_decode(strval($menu->options ?? ''), true);
+        $options = is_array($options) ? $options : [];
+        $new = $options;
+        foreach ($names as $locale => $name) {
+            $key = NameLocales::key(strval($locale));
+            if (!isset($new[$key]) || !is_string($new[$key]) || trim($new[$key]) === '') {
+                $new[$key] = $name;
+            }
+        }
+        if ($new === $options) {
+            return false;
+        }
+        DB::table('admin_menu')->where('id', $menu->id)->update(['options' => json_encode($new, JSON_UNESCAPED_UNICODE), 'updated_at' => now()]);
+        return true;
     }
 }
