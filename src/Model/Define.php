@@ -684,7 +684,8 @@ class Define
         // the layouts of the documents and their issuer (Document\DocumentLayouts)
         'document_layout' => [
             'uri' => 'document_layout',
-            'icon' => 'fa-file-pdf-o',
+            // not fa-file-pdf-o: in Lucide it is the picture of fa-file-text (the contracts)
+            'icon' => 'fa-columns',
         ],
         'document_issuer' => [
             'uri' => 'document_issuer',

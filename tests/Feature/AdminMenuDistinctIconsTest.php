@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\Menu;
+use Exceedone\Exment\Services\MenuArranger;
 use Exceedone\Exment\Services\MenuTitle;
 use Exceedone\Exment\Services\SafetyCheck\SafetyCheckInstaller;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
@@ -14,8 +15,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * ISS03068, after the order and the names of the menu:
  * - the menus of Exment that had the icon of another menu (the settings of the safety check, the
- *   menu, the issuer of the documents) have one of their own: on a new site, and on a site made
- *   before through the migration 2027_03_30_000001 while the icon is still the one Exment gave;
+ *   menu, the issuer and the layouts of the documents) have one of their own: on a new site, and
+ *   on a site made before through the migration 2027_03_30_000001 while the icon is still the one
+ *   Exment gave;
  * - the safety check, at the top on a site without the group "hr", goes into that group when the
  *   HR pack brings it later, while it is still where Exment put it.
  */
@@ -31,6 +33,7 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
         'safety_check_setting' => ['fa-heartbeat', 'fa-sliders'],
         'menu' => ['fa-sitemap', 'fa-bars'],
         'document_issuer' => ['fa-building', 'fa-address-card'],
+        'document_layout' => ['fa-file-pdf-o', 'fa-columns'],
     ];
 
     protected function setUp(): void
@@ -106,6 +109,7 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
 
         $this->assertSame('fa-sliders', $this->row('system', 'safety_check_setting')->icon ?? null);
         $this->assertSame('fa-address-card', $this->row('system', 'document_issuer')->icon ?? null);
+        $this->assertSame('fa-columns', $this->row('system', 'document_layout')->icon ?? null);
         $this->assertSame('fa-star', $this->row('system', 'menu')->icon ?? null);
 
         // again: nothing more
@@ -116,28 +120,10 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
 
     /** table_name => [the icon before, the new one] (templates/sales_pack) */
     protected const TABLE_ICONS = [
-        'sales_activity' => ['fa-comments', 'fa-history'],
+        'sales_activity' => ['fa-comments', 'fa-address-book'],
+        'sales_quote' => ['fa-file-text-o', 'fa-calculator'],
         'sales_invoice' => ['fa-file-text', 'fa-money'],
     ];
-
-    /**
-     * The Lucide image of each Font Awesome name icons-lucide.css knows (two names may share one).
-     *
-     * @return array<string, string> icon => image
-     */
-    protected function lucideImages(): array
-    {
-        $css = strval(file_get_contents(exment_package_path('public/vendor/exment/css/icons-lucide.css')));
-        preg_match_all('/((?:\.exm-icons-lucide \.fa-[a-z0-9-]+::before[,\s]*)+)\{ --exm-lu: url\("([^"]+)"/', $css, $matches, PREG_SET_ORDER);
-        $images = [];
-        foreach ($matches as $match) {
-            preg_match_all('/\.fa-([a-z0-9-]+)::before/', $match[1], $names);
-            foreach ($names[1] as $name) {
-                $images['fa-' . $name] = $match[2];
-            }
-        }
-        return $images;
-    }
 
     public function testTheSalesPackHasTheIcons(): void
     {
@@ -158,25 +144,41 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
         // no two menus of the pack with the same icon
         $icons = array_filter($menus);
         $this->assertSame(count($icons), count(array_unique($icons)), implode(', ', array_keys(array_diff_key($icons, array_unique($icons)))));
-        // the activities not with the icon of the group "Groupware" (the chat)
+        // the activities not with the icon of the group "Groupware" (the chat) nor of "Logs" (fa-history)
         $this->assertNotSame(Define::MENU_GROUP_DEFINITION['groupware']['icon'], $menus['sales_activity']);
+        $this->assertNotSame(MenuArranger::ADMIN_GROUPS['admin_logs'][0], $menus['sales_activity']);
 
-        // the invoices with a Lucide image no other menu of the pack, of Exment or of its tables has
-        $images = $this->lucideImages();
-        $invoice = $menus['sales_invoice'];
-        $this->assertArrayHasKey($invoice, $images);
-        $others = array_values(array_diff_key($menus, ['sales_invoice' => true]));
-        foreach (Define::MENU_SYSTEM_DEFINITION as $define) {
-            $others[] = $define['icon'];
+        // the activities, the quotes and the invoices each with a Lucide picture no other menu of
+        // the pack, of Exment or of its tables has (in Lucide fa-file-text-o, fa-file-text and
+        // fa-file-pdf-o are one picture: the quotes, the contracts and the layouts of the documents)
+        $images = AdminMenuOrderAndNamesTest::lucideImages();
+        $exment = [];
+        foreach (Define::MENU_SYSTEM_DEFINITION as $name => $define) {
+            $exment['system:' . $name] = $define['icon'];
         }
-        foreach (Define::MENU_GROUP_DEFINITION as $define) {
-            $others[] = $define['icon'];
+        foreach (Define::MENU_GROUP_DEFINITION as $name => $define) {
+            $exment['group:' . $name] = $define['icon'];
         }
-        $others = array_merge($others, array_values(AdminMenuOrderAndNamesTest::templateTableIcons()));
-        foreach ($others as $other) {
-            $this->assertNotSame($invoice, $other);
-            if (isset($other, $images[$other])) {
-                $this->assertNotSame($images[$invoice], $images[$other], $other);
+        foreach (MenuArranger::ADMIN_GROUPS as $name => [$icon]) {
+            $exment['group:' . $name] = $icon;
+        }
+        foreach (AdminMenuOrderAndNamesTest::templateTableIcons() as $name => $icon) {
+            $exment['table:' . $name] = $icon;
+        }
+        foreach (array_keys(static::TABLE_ICONS) as $name) {
+            $icon = $menus[$name];
+            $this->assertArrayHasKey($icon, $images, $name);
+            $others = $exment;
+            foreach ($menus as $menu => $other) {
+                if ($menu !== $name) {
+                    $others['sales_pack:' . $menu] = $other;
+                }
+            }
+            foreach ($others as $label => $other) {
+                $this->assertNotSame($icon, $other, $name . ' / ' . $label);
+                if (isset($other, $images[$other])) {
+                    $this->assertNotSame($images[$icon], $images[$other], $name . ' / ' . $label);
+                }
             }
         }
     }
@@ -218,12 +220,14 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
         $icon = function (string $name) use ($options): ?string {
             return $options($name)['icon'] ?? null;
         };
-        $activityOptions = array_merge($options('sales_activity'), ['icon' => 'fa-history']);
+        $activityOptions = array_merge($options('sales_activity'), ['icon' => 'fa-address-book']);
 
         $this->migrate();
 
-        $this->assertSame('fa-history', $icon('sales_activity'));
-        $this->assertSame('fa-history', $this->row('table', 'sales_activity')->icon ?? null);
+        $this->assertSame('fa-address-book', $icon('sales_activity'));
+        $this->assertSame('fa-address-book', $this->row('table', 'sales_activity')->icon ?? null);
+        $this->assertSame('fa-calculator', $icon('sales_quote'));
+        $this->assertSame('fa-calculator', $this->row('table', 'sales_quote')->icon ?? null);
         $this->assertEquals($activityOptions, $options('sales_activity'), 'the other options stay');
         $this->assertSame('fa-jpy', $icon('sales_invoice'));
         $this->assertSame('fa-jpy', $this->row('table', 'sales_invoice')->icon ?? null);
