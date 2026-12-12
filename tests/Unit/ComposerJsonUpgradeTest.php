@@ -113,7 +113,7 @@ JSON;
             ['script', 'scripts', 'pre-package-uninstall', 'Exceedone\\Exment\\Removed\\ComposerHooks::prePackageUninstall', null],
             ['remove', 'require', 'aacotroneo/laravel-saml2', '2.1', null],
             ['remove', 'require', 'dms/phpunit-arraysubset-asserts', '^0.5.0', null],
-            ['require', 'require', 'onelogin/php-saml', '^3.11', '^4.3'],
+            ['require', 'require', 'onelogin/php-saml', '^3.11', '^4.6'],
             ['platform', 'config', 'platform.php', '8.2.0', '8.3.0'],
         ], $short);
     }
@@ -127,7 +127,7 @@ JSON;
 
         $this->assertArrayNotHasKey('aacotroneo/laravel-saml2', $json['require']);
         $this->assertArrayNotHasKey('dms/phpunit-arraysubset-asserts', $json['require']);
-        $this->assertSame('^4.3', $json['require']['onelogin/php-saml']);
+        $this->assertSame('^4.6', $json['require']['onelogin/php-saml']);
         $this->assertSame('8.3.0', $json['config']['platform']['php']);
         $this->assertTrue($json['config']['optimize-autoloader']);
         // the hook of Laravel (its class is there) stays, the one of a class that is gone does not
@@ -215,7 +215,10 @@ JSON;
     {
         $this->assertFalse(ComposerJsonUpgrade::allowsPhpSaml4('^3.11'));
         $this->assertFalse(ComposerJsonUpgrade::allowsPhpSaml4('3.*'));
+        $this->assertFalse(ComposerJsonUpgrade::allowsPhpSaml4('~4.3.0'));
+        $this->assertFalse(ComposerJsonUpgrade::allowsPhpSaml4('4.5.*'));
         $this->assertTrue(ComposerJsonUpgrade::allowsPhpSaml4('^4.3'));
+        $this->assertTrue(ComposerJsonUpgrade::allowsPhpSaml4('^4.6'));
         $this->assertTrue(ComposerJsonUpgrade::allowsPhpSaml4('^3.11|^4.3'));
         $this->assertTrue(ComposerJsonUpgrade::allowsPhpSaml4('*'));
 
@@ -224,9 +227,9 @@ JSON;
         $this->assertFalse(ComposerJsonUpgrade::platformPhpTooOld('8.3'));
         $this->assertFalse(ComposerJsonUpgrade::platformPhpTooOld('8.4.1'));
 
-        // aacotroneo/laravel-saml2 without onelogin/php-saml in composer.json: php-saml 4 is added
+        // aacotroneo/laravel-saml2 without onelogin/php-saml in composer.json: php-saml 4.6 is added
         $plan = ComposerJsonUpgrade::plan(['require' => ['aacotroneo/laravel-saml2' => '2.1']]);
-        $this->assertContains(['kind' => 'require', 'section' => 'require', 'name' => 'onelogin/php-saml', 'from' => '', 'to' => '^4.3'], $plan);
+        $this->assertContains(['kind' => 'require', 'section' => 'require', 'name' => 'onelogin/php-saml', 'from' => '', 'to' => '^4.6'], $plan);
         // no SAML: nothing about it
         $this->assertSame([], ComposerJsonUpgrade::plan(['require' => ['exceedone/exment' => '^8.0']]));
     }

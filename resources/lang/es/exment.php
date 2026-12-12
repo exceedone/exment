@@ -2175,7 +2175,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'message' => [
             'not_install_library' => '*No se ha configurado la biblioteca necesaria para ejecutar :name. Realice la instalación siguiendo <a href=":url" target="_blank">estos pasos<i class="fa fa-external-link"></i></a>.',
             'saml_library_missing' => 'El inicio de sesión SAML necesita la biblioteca onelogin/php-saml, que no está instalada. En el servidor, en la carpeta de Exment, ejecute: composer require :package',
-            'saml_library_outdated' => '*La biblioteca SAML está desactualizada (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version). Para actualizarla a onelogin/php-saml 4, en el servidor, en la carpeta de Exment, ejecute: :command',
+            'saml_library_outdated' => '*La biblioteca SAML está desactualizada (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version). Para actualizarla a onelogin/php-saml 4.6, en el servidor, en la carpeta de Exment, ejecute: :command',
             'login_provider_caution' => '*Primero se requiere una configuración adicional para el inicio de sesión con OAuth. Realice la instalación siguiendo <a href=":url" target="_blank">estos pasos<i class="fa fa-external-link"></i></a>.',
             'login_test_description' => 'Pruebe el inicio de sesión con la información de inicio de sesión configurada.<br />Se recomienda realizar una prueba de inicio de sesión antes de activar la configuración de inicio de sesión. <br>*Si ha cambiado algún valor de configuración, guárdelo primero y después realice la prueba.',
             'not_match_mapping' => 'El :mappingKey especificado en el campo :key de Exment no está incluido en los campos del proveedor.',

@@ -47,13 +47,14 @@
         "directorytree/ldaprecord": "Required to use the LDAP login. Install with: composer require directorytree/ldaprecord",
         "google/recaptcha": "Required to use Google reCAPTCHA (v2 or v3) on public forms. Install with: composer require google/recaptcha",
         "meilisearch/meilisearch-php": "Enable Meilisearch-powered global search (config('meilisearch.global_search')). Requires a guzzlehttp/guzzle compatible HTTP client.",
-        "onelogin/php-saml": "Needed for SAML login (^4.3)"
+        "onelogin/php-saml": "Required to use the SAML login (^4.6, with robrichards/xmlseclibs 4). Install with: composer require onelogin/php-saml:^4.6"
     },
     "replace": {
         "simplesoftwareio/simple-qrcode": "*"
     },
     "conflict": {
-        "onelogin/php-saml": "<3.9.0"
+        "onelogin/php-saml": "<4.6.0",
+        "robrichards/xmlseclibs": "<4.0.2"
     },
     "require-dev": {
         "laravel/browser-kit-testing": "^7.2.7",

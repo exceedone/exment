@@ -16,7 +16,7 @@ use Composer\Semver\VersionParser;
  * - scripts.pre-package-uninstall entries whose class or method is not there (composer runs them
  *   on every package it takes out, and shows an error each time): taken out;
  * - the packages that 8.0 does not use (aacotroneo/laravel-saml2, dms/phpunit-arraysubset-asserts):
- *   taken out of composer.json; onelogin/php-saml set to ^4.3 when it is below 4 or came with
+ *   taken out of composer.json; onelogin/php-saml set to ^4.6 when it does not take 4.6 or came with
  *   aacotroneo/laravel-saml2;
  * - config.platform.php below 8.3.0: set to 8.3.0.
  * The changes of the packages take effect at the next "composer update" (8.0 runs without them).
@@ -32,7 +32,7 @@ class ComposerJsonUpgrade
 
     public const SAML_OLD = 'aacotroneo/laravel-saml2';
     public const PHP_SAML = 'onelogin/php-saml';
-    public const PHP_SAML_CONSTRAINT = '^4.3';
+    public const PHP_SAML_CONSTRAINT = '^4.6';
 
     public const PLATFORM_PHP = '8.3.0';
 
@@ -95,7 +95,7 @@ class ComposerJsonUpgrade
                 }
             }
         }
-        // the SAML of 7.3 (aacotroneo/laravel-saml2 brought onelogin/php-saml 3): php-saml 4 instead
+        // the SAML of 7.3 (aacotroneo/laravel-saml2 brought onelogin/php-saml 3): php-saml 4.6 instead
         if ($hasSamlOld && is_null($samlSection)) {
             $changes[] = ['kind' => 'require', 'section' => 'require', 'name' => static::PHP_SAML, 'from' => '', 'to' => static::PHP_SAML_CONSTRAINT];
         }
@@ -130,14 +130,15 @@ class ComposerJsonUpgrade
     }
 
     /**
-     * Whether the constraint of onelogin/php-saml takes a version 4 ("^3.11": no; "^4.3", "*": yes;
+     * Whether the constraint of onelogin/php-saml takes 4.6 or later, which uses robrichards/xmlseclibs
+     * 4 ("^3.11", "~4.3.0": no; "^4.3", "^4.6", "*": yes;
      * one that cannot be read: yes, it is left as it is).
      */
     public static function allowsPhpSaml4(string $constraint): bool
     {
         try {
             $parser = new VersionParser();
-            return Intervals::haveIntersections($parser->parseConstraints($constraint), $parser->parseConstraints('>=4.0'));
+            return Intervals::haveIntersections($parser->parseConstraints($constraint), $parser->parseConstraints('>=4.6.0'));
         } catch (\Throwable $e) {
             return true;
         }
@@ -234,7 +235,7 @@ class ComposerJsonUpgrade
         return match ($change['kind']) {
             'script' => "composer.json: scripts.{$change['name']} \"{$change['from']}\" taken out (its class or method is not there; composer showed an error for it on each package it took out)",
             'remove' => "composer.json: {$change['section']} {$change['name']} taken out (Exment 8.0 does not use it)",
-            'require' => "composer.json: {$change['section']} {$change['name']} " . ($change['from'] === '' ? '' : "{$change['from']} -> ") . strval($change['to']) . ' (Exment 8.0 uses php-saml 4)',
+            'require' => "composer.json: {$change['section']} {$change['name']} " . ($change['from'] === '' ? '' : "{$change['from']} -> ") . strval($change['to']) . ' (Exment 8.0 uses php-saml 4.6)',
             'platform' => "composer.json: config.platform.php {$change['from']} -> {$change['to']} (Exment 8.0 needs PHP 8.3)",
             default => "composer.json: {$change['name']}",
         };

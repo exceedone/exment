@@ -65,7 +65,7 @@ class SamlLibraryMissingTest extends FeatureTestBase
         $this->assertTrue(SamlAuth::missingForSettings());
         $item = new SamlLibrarySecurity();
         $this->assertSame(SystemRequireResult::WARNING, $item->checkResult());
-        $this->assertSame('composer require onelogin/php-saml:^4.3', $item->getFixText());
+        $this->assertSame('composer require onelogin/php-saml:^4.6', $item->getFixText());
         $this->assertStringContainsString('onelogin/php-saml', strval($item->getMessage()));
 
         // installed: nothing to tell
@@ -82,7 +82,7 @@ class SamlLibraryMissingTest extends FeatureTestBase
             LoginSetting::getSamlAuth('saml-library-test');
             $this->fail('no exception');
         } catch (\Exception $e) {
-            $this->assertStringContainsString('composer require onelogin/php-saml:^4.3', $e->getMessage());
+            $this->assertStringContainsString('composer require onelogin/php-saml:^4.6', $e->getMessage());
         }
     }
 }
