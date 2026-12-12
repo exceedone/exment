@@ -20,7 +20,7 @@ class GuestController extends AdminControllerBase
 {
     public function __construct()
     {
-        $this->setPageInfo(exmtrans('guest.header'), exmtrans('guest.header'), exmtrans('guest.description'), 'fa-id-card-o');
+        $this->setPageInfo(exmtrans('guest.header'), exmtrans('guest.header'), exmtrans('guest.description'), 'fa-street-view');
     }
 
     protected static function guard(): void

@@ -624,7 +624,7 @@ class Define
         // the guests (ISS02980)
         'guests' => [
             'uri' => 'guests',
-            'icon' => 'fa-id-card-o',
+            'icon' => 'fa-street-view',
         ],
         // the accounts not used and stopped (ISS00151)
         'account_inactivity' => [

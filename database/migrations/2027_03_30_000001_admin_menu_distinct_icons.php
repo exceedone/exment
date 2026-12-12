@@ -20,6 +20,13 @@ use Illuminate\Support\Facades\Schema;
  * - the quotes (sales_quote): fa-file-text-o, in Lucide the picture of the contracts -> fa-calculator
  * - the invoices (sales_invoice): fa-file-text, as the contracts (sales_contract) -> fa-money
  *
+ * And two for the Lucide icons (Feature management -> "Icon set"):
+ *
+ * - the guests: fa-id-card-o, in Lucide the picture of fa-id-card (the employees of the HR pack,
+ *   hr_employee) -> fa-street-view (a person from outside)
+ * - the performance log (templates/system_logs): "fa-brands fa-blogger", no icon in Font Awesome 4
+ *   nor in Lucide -> fa-area-chart
+ *
  * Only an icon that is still the one Exment gave changes; an icon an administrator chose stays.
  * Running it again changes nothing.
  */
@@ -32,6 +39,10 @@ return new class extends Migration
             'menu' => ['fa-sitemap', 'fa-bars'],
             'document_issuer' => ['fa-building', 'fa-address-card'],
             'document_layout' => ['fa-file-pdf-o', 'fa-columns'],
+            'guests' => ['fa-id-card-o', 'fa-street-view'],
+        ],
+        'table' => [
+            'system_logs' => ['fa-brands fa-blogger', 'fa-area-chart'],
         ],
     ];
 

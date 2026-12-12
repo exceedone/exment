@@ -151,7 +151,7 @@ class AdminMenuOrderAndNamesTest extends FeatureTestBase
         $this->assertSame(['system', 'feature', 'safety_check_setting', 'tuning', 'maintenance'], array_values(array_intersect($this->children('admin'), ['system', 'feature', 'safety_check_setting', 'tuning', 'maintenance'])));
 
         // the icons of the system menus
-        foreach (['guests' => 'fa-id-card-o', 'access_reviews' => 'fa-calendar-check-o', 'log_management' => 'fa-list-alt', 'log_alerts' => 'fa-exclamation-triangle', 'maintenance' => 'fa-pause', 'cell_style_preset' => 'fa-eyedropper', 'backup' => 'fa-floppy-o'] as $name => $icon) {
+        foreach (['guests' => 'fa-street-view', 'access_reviews' => 'fa-calendar-check-o', 'log_management' => 'fa-list-alt', 'log_alerts' => 'fa-exclamation-triangle', 'maintenance' => 'fa-pause', 'cell_style_preset' => 'fa-eyedropper', 'backup' => 'fa-floppy-o'] as $name => $icon) {
             $this->assertSame($icon, Define::MENU_SYSTEM_DEFINITION[$name]['icon'], $name);
             $row = $this->row('system', $name);
             $this->assertNotNull($row, $name);
