@@ -8,7 +8,9 @@ use Exceedone\Exment\Services\AiService\AiServiceClient;
 use Exceedone\Exment\Services\AiService\AiServiceException;
 use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Form\Tools;
 use ExmentAdminCore\Admin\Layout\Content;
+use ExmentAdminCore\Admin\Widgets\Box;
 use ExmentAdminCore\Admin\Widgets\Form as WidgetForm;
 use Illuminate\Http\Request;
 
@@ -56,7 +58,14 @@ class AiServiceController extends SystemSettingPageControllerBase
         if (!AiService::enabled()) {
             return Features::deny(AiService::FEATURE, $request);
         }
-        return parent::index($request, $content);
+        $this->AdminContent($content);
+        // the connection, in a box of its own (its HTML, its links and the button of the test are
+        // not those of a field of the form)
+        $content->row(new Box(strval(exmtrans('ai_service.status_header')), $this->statusHtml()));
+        $box = new Box($this->title(), $this->form());
+        $box->tools(new Tools\SystemChangePageMenu());
+        $content->row($box);
+        return $content;
     }
 
     /**
@@ -74,11 +83,6 @@ class AiServiceController extends SystemSettingPageControllerBase
     {
         $form->descriptionHtml(esc_html(exmtrans('ai_service.description')));
 
-        // the connection: the result of the last test, or the site kept from the last 5 minutes
-        $form->exmheader(exmtrans('ai_service.status_header'))->hr();
-        $form->descriptionHtml($this->statusHtml());
-
-        $form->exmheader(exmtrans('ai_service.setting_header'))->hr();
         if (AiService::hostSource() === AiService::SOURCE_SERVER) {
             $form->display('ai_service_host_server', exmtrans('ai_service.host'))
                 ->default(AiService::host() !== '' ? AiService::host() : exmtrans('ai_service.host_invalid'))
@@ -149,9 +153,10 @@ class AiServiceController extends SystemSettingPageControllerBase
         } elseif (!is_array($test)) {
             $html .= '<p class="text-muted">' . esc_html(exmtrans(AiService::configured() ? 'ai_service.not_tested' : 'ai_service.not_configured')) . '</p>';
         }
-        $html .= '<p><button type="submit" class="btn btn-sm btn-default" formaction="' . esc_html(admin_url('ai_service/test')) . '" formmethod="post" formnovalidate data-ai-service-test>'
-            . '<i class="fa fa-plug"></i> ' . esc_html(exmtrans('ai_service.test')) . '</button> '
-            . '<span class="text-muted small">' . esc_html(exmtrans('ai_service.help.test')) . '</span></p>';
+        $html .= '<form method="post" action="' . esc_html(admin_url('ai_service/test')) . '" data-ai-service-test>'
+            . '<input type="hidden" name="_token" value="' . esc_html(csrf_token()) . '">'
+            . '<button type="submit" class="btn btn-sm btn-default"><i class="fa fa-plug"></i> ' . esc_html(exmtrans('ai_service.test')) . '</button> '
+            . '<span class="text-muted small">' . esc_html(exmtrans('ai_service.help.test')) . '</span></form>';
         return $html;
     }
 
