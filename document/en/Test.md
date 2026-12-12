@@ -98,7 +98,7 @@ composer require --dev larastan/larastan=^3.0
 # for Exment related libraries
 composer require pragmarx/google2fa
 # laravel/socialite and simplesoftwareio/simple-qrcode are already required by Exment v7, so you do not need to install them.
-composer require aacotroneo/laravel-saml2
+composer require onelogin/php-saml:^4.6
 composer require league/flysystem-ftp ~3.0
 composer require phpseclib/phpseclib ^3.0
 composer require league/flysystem-sftp ~3.0
