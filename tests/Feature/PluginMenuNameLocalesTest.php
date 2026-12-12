@@ -332,6 +332,17 @@ class PluginMenuNameLocalesTest extends FeatureTestBase
         $this->assertStringNotContainsString('テストのプラグイン', $html);
     }
 
+    /**
+     * The label of the plugin on the export of a template now (read anew: the language changes).
+     *
+     * @phpstan-impure
+     * @return mixed
+     */
+    protected function exportLabel(Plugin $plugin)
+    {
+        return array_get(TemplatePlugins::options(), strval($plugin->id));
+    }
+
     public function testThePluginsToChooseOnTheExportOfATemplateAreInTheLanguage(): void
     {
         $plugin = $this->namedPlugin();
@@ -341,12 +352,12 @@ class PluginMenuNameLocalesTest extends FeatureTestBase
         \App::setLocale('en');
         // the export page has the names as stored
         $this->assertSame('テストのプラグイン', $plugin->plugin_view_name);
-        $this->assertSame('Test plugin' . $tail, array_get(TemplatePlugins::options(), strval($plugin->id)));
+        $this->assertSame('Test plugin' . $tail, $this->exportLabel($plugin));
 
         \App::setLocale('vi');
-        $this->assertSame('テストのプラグイン' . $tail, array_get(TemplatePlugins::options(), strval($plugin->id)));
+        $this->assertSame('テストのプラグイン' . $tail, $this->exportLabel($plugin));
 
         \App::setLocale('ja');
-        $this->assertSame('テストのプラグイン' . $tail, array_get(TemplatePlugins::options(), strval($plugin->id)));
+        $this->assertSame('テストのプラグイン' . $tail, $this->exportLabel($plugin));
     }
 }
