@@ -64,6 +64,22 @@ jobs:
         run: |
           make ${{ matrix.db }}-init
 
+      # composer.dev.lock of that boilerplate commit has onelogin/php-saml 3.6.1 (with aacotroneo/laravel-saml2)
+      # and robrichards/xmlseclibs 3.1.1; Exment 6.2 needs onelogin/php-saml 4.6 and robrichards/xmlseclibs 4.0.2,
+      # which needs phpseclib/phpseclib 3: the SFTP storage is league/flysystem-sftp-v3 (league/flysystem-sftp 3, of phpseclib 2, is taken out)
+      - name: Update onelogin/php-saml, robrichards/xmlseclibs and the SFTP adapter
+        working-directory: docker-exment
+        run: |
+          # composer reads the version of the path package ./exment from its git branch (the boilerplate requires dev-master)
+          git -C exment-boilerplate/exment checkout -B master
+          docker compose -f docker-compose.yml exec -T php git config --global --add safe.directory '*'
+          # Laravel 10 and other locked packages have security advisories; the update must not stop on them (they stay as locked)
+          docker compose -f docker-compose.yml exec -T php composer config policy.advisories.block false
+          docker compose -f docker-compose.yml exec -T php composer remove --no-update aacotroneo/laravel-saml2 league/flysystem-sftp
+          docker compose -f docker-compose.yml exec -T php composer require --no-update "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" "phpseclib/phpseclib:^3.0.57" "league/flysystem-sftp-v3:^3.0"
+          docker compose -f docker-compose.yml exec -T php composer update --no-interaction --with-dependencies aacotroneo/laravel-saml2 league/flysystem-sftp onelogin/php-saml robrichards/xmlseclibs phpseclib/phpseclib league/flysystem-sftp-v3 exceedone/laravel-admin maatwebsite/excel phpoffice/phpspreadsheet
+          docker compose -f docker-compose.yml exec -T php sh -c "composer show | grep -E '^(onelogin/php-saml|robrichards/xmlseclibs|phpseclib/phpseclib|league/flysystem-sftp-v3|exceedone/laravel-admin) '"
+
       # composer.dev.lock of that boilerplate commit has exceedone/laravel-admin v4.0.0;
       # Exment 6.2 needs ^4.2.3 (the security fixes of v6.2.17)
       - name: Update exceedone/laravel-admin

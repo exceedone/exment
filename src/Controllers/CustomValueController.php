@@ -1401,9 +1401,7 @@ class CustomValueController extends AdminControllerTableBase
             // 一時ファイルの名前を生成する
             $fileName = '2D-barcode_' . Carbon::now()->format('YmdHis') . '.pdf';
             $tmpPath = getFullpath($fileName, Define::DISKNAME_ADMIN_TMP);
-            /** @phpstan-ignore-next-line Instantiated class Elibyy\TCPDF\Facades\TCPDF not found. */
             $pdf = new TCPDF;
-            // @phpstan-ignore-next-line
             $pdf::setAutoPageBreak(true, 0);
             // @phpstan-ignore-next-line
             $pdf::AddPage('P', 'mm', array(210, 297), true, 'UTF-8', false);
@@ -1414,7 +1412,6 @@ class CustomValueController extends AdminControllerTableBase
                 if (($checkWidth + 1) * $_img_width <= (210 - $margin_left * 2 - ($col_per_page - 1) * $col_spacing)) {
                     $pos_x = ($margin_left + ($_img_width + $col_spacing) * $checkWidth);
                     $pos_y = ($margin_top + ($_img_height  + $row_spacing) * $count);
-                    // @phpstan-ignore-next-line
                     $pdf::Image($img, $pos_x, $pos_y, $_img_width, $_img_height);
                     $checkWidth++;
                 } else {
@@ -1427,11 +1424,9 @@ class CustomValueController extends AdminControllerTableBase
                     }
                     $pos_x = $margin_left;
                     $pos_y = ($margin_top + ($_img_height  + $row_spacing) * $count);
-                    // @phpstan-ignore-next-line
                     $pdf::Image($img, $pos_x, $pos_y, $_img_width, $_img_height);
                 }
             }
-            // @phpstan-ignore-next-line
             $pdf::Output($tmpPath, 'F');
 
             foreach ($img_arr as $value) {
