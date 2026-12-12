@@ -70,6 +70,8 @@ jobs:
       - name: Update onelogin/php-saml and robrichards/xmlseclibs
         working-directory: docker-exment
         run: |
+          # composer reads the version of the path package ./exment from its git branch (the boilerplate requires dev-master)
+          git -C exment-boilerplate/exment checkout -B master
           docker compose -f docker-compose.yml exec -T php git config --global --add safe.directory '*'
           docker compose -f docker-compose.yml exec -T php composer remove --no-update aacotroneo/laravel-saml2 league/flysystem-sftp
           docker compose -f docker-compose.yml exec -T php composer require --no-update "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" "phpseclib/phpseclib:^3.0.57"
