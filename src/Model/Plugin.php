@@ -91,6 +91,20 @@ class Plugin extends ModelBase
     }
 
     /**
+     * The name of the plugin in a language (the language of the page when null), also on the pages
+     * where the names are as stored (NameLocales::OFF_PATHS: the export of a template lists the
+     * plugins to choose by it). For a label only: what is saved, searched or sent keeps the stored
+     * name. The stored name when the language has none.
+     */
+    public function viewNameIn(?string $locale = null): string
+    {
+        $options = $this->options;
+        $key = \Exceedone\Exment\Services\NameLocales::key($locale ?? strval(app()->getLocale()));
+        $name = is_array($options) ? ($options[$key] ?? null) : null;
+        return is_string($name) && trim($name) !== '' ? $name : $this->storedViewName();
+    }
+
+    /**
      * The name as stored (the language of config.json), whatever the language of the page.
      */
     public function storedViewName(): string
