@@ -1189,7 +1189,7 @@
         },
         {
             "suuid": "99120fd4b360e15993d2",
-            "view_view_name": "Infomation list",
+            "view_view_name": "Information list",
 			"view_kind_type": 0,
             "custom_view_columns": [
                 {
@@ -1252,7 +1252,7 @@
                 {
                     "row_no": "1",
                     "column_no": "1",
-                    "dashboard_box_view_name": "Infomation list",
+                    "dashboard_box_view_name": "Information list",
                     "dashboard_box_type": "list",
                     "options": {
                         "target_table_name": "information",
@@ -1515,7 +1515,7 @@
             "order": "1",
             "menu_type": "system",
             "menu_name": "loginuser",
-            "title": "LoginUser",
+            "title": "Login user",
             "parent_name": "admin_user",
             "menu_target_name": "loginuser"
         },
@@ -1523,7 +1523,7 @@
             "order": "2",
             "menu_type": "system",
             "menu_name": "role_group",
-            "title": "Role Group",
+            "title": "Role group",
             "parent_name": "admin_user",
             "menu_target_name": "role_group"
         },
@@ -1675,7 +1675,7 @@
             "order": "1",
             "menu_type": "system",
             "menu_name": "system",
-            "title": "System Setting",
+            "title": "System settings",
             "parent_name": "admin",
             "menu_target_name": "system"
         },
@@ -1683,7 +1683,7 @@
             "order": "2",
             "menu_type": "system",
             "menu_name": "feature",
-            "title": "Feature Management",
+            "title": "Feature management",
             "parent_name": "admin",
             "menu_target_name": "feature"
         },

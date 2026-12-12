@@ -165,6 +165,6 @@ class NameLocalesPhase2Test extends FeatureTestBase
         $this->assertSame('Default dashboard', array_get($dashboard, 'options.' . NameLocales::key('en')));
         $box = $dashboard['dashboard_boxes'][0] ?? null;
         $this->assertIsArray($box);
-        $this->assertSame('Infomation list', array_get($box, 'options.' . NameLocales::key('en')));
+        $this->assertSame('Information list', array_get($box, 'options.' . NameLocales::key('en')));
     }
 }

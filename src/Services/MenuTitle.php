@@ -46,6 +46,17 @@ class MenuTitle
         MenuType::CUSTOM . '|safety_check' => 'safety.menu_title',
     ];
 
+    /**
+     * The titles menu.system_definitions gave a page of the system before (the wording of 8.0.0):
+     * a menu that still has one of them is called as the page, in the language of the user.
+     */
+    public const RENAMED = [
+        'system' => ['System Setting'],
+        'feature' => ['Feature Management'],
+        'loginuser' => ['LoginUser'],
+        'role_group' => ['Role Group'],
+    ];
+
     /** the types of the menus the language files (menu.system_definitions) name */
     protected const LANG_TYPES = [MenuType::SYSTEM, MenuType::PARENT_NODE, MenuType::TABLE, MenuType::CUSTOM];
 
@@ -159,7 +170,7 @@ class MenuTitle
                 continue;
             }
             // a menu named by a key of its own also knows the titles of the versions before
-            $aliases = $source === 'keys' ? (array) array_get($titles, 'aliases', []) : [];
+            $aliases = $source === 'keys' ? (array) array_get($titles, 'aliases', []) : ($source === 'lang' ? (array) array_get($titles, 'lang_aliases', []) : []);
             if (!in_array($text, $byLocale, true) && !in_array($text, $aliases, true)) {
                 continue;
             }
@@ -261,6 +272,11 @@ class MenuTitle
                     $known[$type . '|' . $name]['lang'][$locale] = trim($title);
                 }
             }
+        }
+
+        // the titles the language files gave the pages of the system before (RENAMED)
+        foreach (static::RENAMED as $name => $before) {
+            $known[MenuType::SYSTEM . '|' . $name]['lang_aliases'] = $before;
         }
 
         // the menus named by a key of their own: the groups MenuArranger renames, LINE and the safety check
@@ -365,6 +381,7 @@ class MenuTitle
         }
         $stamp[] = md5(strval(json_encode(static::definitions())));
         $stamp[] = md5(strval(json_encode(static::keyedTitles())));
+        $stamp[] = md5(strval(json_encode(static::RENAMED)));
         return md5(implode('|', $stamp));
     }
 

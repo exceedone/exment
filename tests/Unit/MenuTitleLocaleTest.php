@@ -241,6 +241,26 @@ class MenuTitleLocaleTest extends UnitTestBase
         }
     }
 
+    /**
+     * A menu that still has a title of the wording before 8.0.0 ("LoginUser", "System Setting", the
+     * group "マスタ") is read in the language of the user as before.
+     */
+    public function testATitleOfTheWordingBeforeIsStillRead(): void
+    {
+        $this->assertNotEmpty(MenuTitle::RENAMED);
+        foreach (MenuTitle::RENAMED as $name => $before) {
+            foreach ($before as $stored) {
+                foreach (static::LOCALES as $reader) {
+                    $expected = trans('exment::exment.menu.system_definitions.' . $name, [], $reader);
+                    $this->assertNotSame($stored, $expected, "$name: the title of $reader is not the one of before");
+                    $this->assertSame($expected, MenuTitle::localize($this->row(MenuType::SYSTEM, $name, $stored), $reader), "$name ($stored) read in $reader");
+                }
+            }
+        }
+        $this->assertSame(trans('exment::exment.menu.arrange.title_master', [], 'en'), MenuTitle::localize($this->row(MenuType::PARENT_NODE, 'master', 'マスタ'), 'en'));
+        $this->assertSame('マスター', MenuTitle::localize($this->row(MenuType::PARENT_NODE, 'master', 'マスタ'), 'ja'));
+    }
+
     public function testATitleSomebodyChangedStays(): void
     {
         foreach (static::LOCALES as $locale) {
