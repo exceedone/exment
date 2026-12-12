@@ -165,7 +165,7 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
         foreach (AdminMenuOrderAndNamesTest::templateTableIcons() as $name => $icon) {
             $exment['table:' . $name] = $icon;
         }
-        foreach (array_keys(static::TABLE_ICONS) as $name) {
+        foreach (array_map('strval', array_keys(static::TABLE_ICONS)) as $name) {
             $icon = $menus[$name];
             $this->assertArrayHasKey($icon, $images, $name);
             $others = $exment;
