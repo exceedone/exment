@@ -23,7 +23,7 @@ return new class extends Migration
         }
         foreach (DB::table('plugins')->get(['id', 'options']) as $row) {
             try {
-                $plugin = Plugin::find($row->id);
+                $plugin = Plugin::query()->where('id', $row->id)->first();
                 if (!isset($plugin)) {
                     continue;
                 }

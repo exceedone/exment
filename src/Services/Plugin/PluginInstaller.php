@@ -500,7 +500,7 @@ class PluginInstaller
         }
 
         // the name and the description in the other languages config.json gives
-        $options = static::localeOptions(is_array($json) ? $json : [], is_array($options) ? $options : []);
+        $options = static::localeOptions($json, is_array($options) ? $options : []);
 
         $plugin->options = $options;
 

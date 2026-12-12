@@ -118,7 +118,9 @@ class PluginAndPackNameLocalesTest extends FeatureTestBase
 
         // where the names are as stored (the API, raw())
         \App::setLocale('en');
-        $this->assertSame('テストのプラグイン', NameLocales::raw(fn () => $plugin->plugin_view_name));
+        $this->assertSame('テストのプラグイン', NameLocales::raw(function () use ($plugin): string {
+            return strval($plugin->plugin_view_name);
+        }));
         $this->onPage('api/plugin');
         $this->assertSame('テストのプラグイン', $plugin->plugin_view_name);
     }
