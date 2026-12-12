@@ -73,6 +73,16 @@ class PluginAndPackNameLocalesTest extends FeatureTestBase
         return Plugin::query()->findOrFail($id);
     }
 
+    /**
+     * The name the plugin answers now (read anew each time: the language of the page changes).
+     *
+     * @return mixed
+     */
+    protected function nameOf(Plugin $plugin)
+    {
+        return $plugin->getAttribute('plugin_view_name');
+    }
+
     public function testTheInstallKeepsTheNamesOfTheLanguagesOfConfigJson(): void
     {
         $options = PluginInstaller::localeOptions([
@@ -103,26 +113,26 @@ class PluginAndPackNameLocalesTest extends FeatureTestBase
         $plugin = $this->plugin();
 
         \App::setLocale('en');
-        $this->assertSame('Test plugin', $plugin->plugin_view_name);
+        $this->assertSame('Test plugin', $this->nameOf($plugin));
         $this->assertSame('The test description', $plugin->description);
         $this->assertSame('テストのプラグイン', $plugin->storedViewName());
         $this->assertSame('Test plugin', Plugin::getEloquent($plugin->id)->plugin_view_name);
 
         \App::setLocale('vi');
-        $this->assertSame('Plugin thử', $plugin->plugin_view_name);
+        $this->assertSame('Plugin thử', $this->nameOf($plugin));
         // a language config.json does not give: the stored text
         $this->assertSame('テストの説明', $plugin->description);
 
         \App::setLocale('ja');
-        $this->assertSame('テストのプラグイン', $plugin->plugin_view_name);
+        $this->assertSame('テストのプラグイン', $this->nameOf($plugin));
 
         // where the names are as stored (the API, raw())
         \App::setLocale('en');
         NameLocales::off();
-        $this->assertSame('テストのプラグイン', $plugin->plugin_view_name);
+        $this->assertSame('テストのプラグイン', $this->nameOf($plugin));
         NameLocales::reset();
         $this->onPage('api/plugin');
-        $this->assertSame('テストのプラグイン', $plugin->plugin_view_name);
+        $this->assertSame('テストのプラグイン', $this->nameOf($plugin));
     }
 
     public function testTheMenuOfAPluginFollowsTheNameOfThePlugin(): void
