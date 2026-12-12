@@ -31,7 +31,7 @@ class MailChannel
         $mailMessage = $notification->toMail($notifiable);
         $this->sendMail($mailMessage);
 
-        $this->saveHistory($mailMessage, self::RESULT_SENT, null, $notification instanceof MailSendJob ? $notification->getSenderUserId() : null);
+        $this->saveHistory($mailMessage, self::RESULT_SENT, null, $notification->getSenderUserId());
     }
 
 
