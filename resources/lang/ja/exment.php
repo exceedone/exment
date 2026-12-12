@@ -1800,6 +1800,8 @@ return [
             'restore_import_failed' => ':file の読み込みが完了しませんでした（終了コード :code）。:detail',
             'restore_zip_empty' => 'バックアップのファイルが空です。中にファイルがありません。',
             'restore_newer_version' => 'このバックアップは Exment :backup で取得したもので、現在の Exment :current より新しいバージョンです。古いバージョンにリストアすると、データベースが破損する場合があります。先に Exment を :backup 以上に更新してから、リストアしてください。',
+            'restore_version_older' => 'このバックアップ（7.3 系以前）では Exment の版を比べられません。戻すことはできます。',
+            'restore_version_not_compared' => 'このバックアップの Exment の版（:backup）と、いまの Exment の版（:current）を比べられません。戻すことはできます。',
             'restore_backup_empty' => 'バックアップに、リストアするものがありません。',
             'restore_no_definition' => 'バックアップにデータベースのデータはありますが、:file（テーブルの定義）がありません。',
             'restore_local_infile_off' => 'MySQL のサーバーで LOAD DATA LOCAL INFILE が許されていません（local_infile が OFF）。リストアは、カスタムテーブルのデータにこれを使います。',

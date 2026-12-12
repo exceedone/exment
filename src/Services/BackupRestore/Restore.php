@@ -1179,9 +1179,37 @@ class Restore
         }
         if ($newer === null) {
             $context = ['backup' => $backup ?? '(not recorded)', 'current' => $current ?? '(unknown)'];
+            if ($this->isOlderLineBackup()) {
+                // a backup of 7.3 or before on this Exment: expected, not a warning
+                \Log::info('Restore: the Exment version of the backup could not be compared with the running one; the backup is of an older line of Exment. It is restored.', $context);
+                $this->progress()->notice(strval(exmtrans('backup.message.restore_version_older')), $context);
+                return;
+            }
             \Log::warning('Restore: the Exment version of the backup could not be compared with the running one. The backup is restored all the same.', $context);
-            $this->progress()->warn('the Exment version of the backup could not be compared', $context);
+            $this->progress()->warn(strval(exmtrans('backup.message.restore_version_not_compared', [
+                'backup' => $backup ?? '-',
+                'current' => $current ?? '-',
+            ])), $context);
         }
+    }
+
+    /**
+     * Whether a backup whose Exment version could not be compared is clearly of an older line of
+     * Exment than this one: it has no version file (backups before 7.3.2 did not write it), or the
+     * Laravel version it records is of an older major version than the running one (7.3 runs on
+     * Laravel 12, 8.0 on Laravel 13).
+     */
+    protected function isOlderLineBackup(): bool
+    {
+        $file = path_join($this->diskService->tmpDiskItem()->dirFullPath(), Define::BACKUP_VERSION_FILE);
+        if (!\File::exists($file)) {
+            return true;
+        }
+        $laravel = $this->getBackupLaravelVersion();
+        $backupMajor = is_null($laravel) ? null : $this->getMajorVersion($laravel);
+        $currentMajor = $this->getMajorVersion(app()->version());
+
+        return !is_null($backupMajor) && !is_null($currentMajor) && $backupMajor < $currentMajor;
     }
 
     /**
@@ -1245,20 +1273,77 @@ class Restore
     /**
      * Whether a backup made by Exment $backup is newer than the running Exment $current. Compared
      * as Exment::classifyVersion() does (version_compare, without the leading "v"): a pre-release
-     * is older than its release (7.3.0-rc2 < 7.3.0). Null when they cannot be compared: a version
-     * that is not known, or a development build (dev-*, *-dev).
+     * is older than its release (7.3.0-rc2 < 7.3.0).
+     *
+     * A development build (installed from a branch: composer records "dev-develop/7.3.3", or the
+     * alias "7.3.x-dev") has no version of its own, only the line of Exment it is on: it is
+     * compared by that line (major.minor). A backup of another line is older or newer than it; a
+     * release of the same line is not newer than the development branch of that line (the branch
+     * carries every release of its line; develop/7.3.3 is the 7.3 line, of 7.3.10 and after).
+     *
+     * Null when they cannot be compared: a version that is not known, a development build whose
+     * line is not in its name (dev-master, dev-fix/...), or a development build of the same line
+     * as a release or another development build.
      */
     public static function isNewerExmentVersion(?string $backup, ?string $current): ?bool
     {
         $backup = ltrim(trim(strval($backup)), 'vV');
         $current = ltrim(trim(strval($current)), 'vV');
-        foreach ([$backup, $current] as $version) {
-            if ($version === '' || \Exment::isDevVersion($version) || preg_match('/^\d+\.\d+/', $version) !== 1) {
+        $released = [];
+        $lines = [];
+        foreach (['backup' => $backup, 'current' => $current] as $key => $version) {
+            if ($version === '') {
+                return null;
+            }
+            $released[$key] = !\Exment::isDevVersion($version) && !static::isLineBranch($version)
+                && preg_match('/^\d+\.\d+/', $version) === 1;
+            $lines[$key] = static::lineOfVersion($version);
+            if (!$released[$key] && is_null($lines[$key])) {
                 return null;
             }
         }
 
-        return version_compare($backup, $current, '>');
+        if ($released['backup'] && $released['current']) {
+            return version_compare($backup, $current, '>');
+        }
+
+        $byLine = version_compare(strval($lines['backup']), strval($lines['current']));
+        if ($byLine !== 0) {
+            return $byLine > 0;
+        }
+        // the same line: a release is not newer than the development branch of its line
+        if ($released['backup'] && static::isLineBranch($current)) {
+            return false;
+        }
+
+        return null;
+    }
+
+    /**
+     * The line of Exment (major.minor, "7.3") of a version: of a release ("v7.3.9", "7.3.0-rc2"),
+     * of the development branch of a line ("dev-develop/7.3.3", "dev-release/7.3.10") or of its
+     * alias ("7.3.x-dev", "7.3.x", "7.3.9999999.9999999-dev"). Null when it is not in the name.
+     */
+    protected static function lineOfVersion(string $version): ?string
+    {
+        $version = ltrim(trim($version), 'vV');
+        if (preg_match('/^dev-(?:develop|release)\/v?(\d+)\.(\d+)(?:\.\d+)?$/i', $version, $matches) === 1
+            || preg_match('/^(\d+)\.(\d+)(?:\.|-|$)/', $version, $matches) === 1) {
+            return $matches[1] . '.' . $matches[2];
+        }
+        return null;
+    }
+
+    /**
+     * Whether a development build is of the development branch of a whole line ("dev-develop/7.3.3",
+     * "7.3.x-dev"), which carries every release of that line. A release branch (dev-release/7.3.10)
+     * is of one version still being made, not of the line.
+     */
+    protected static function isLineBranch(string $version): bool
+    {
+        $version = ltrim(trim($version), 'vV');
+        return preg_match('/^dev-develop\/v?\d+\.\d+(?:\.\d+)?$/i', $version) === 1
+            || preg_match('/^\d+\.\d+\.(?:x|9999999(?:\.9999999)?)(?:-dev)?$/i', $version) === 1;
     }
 
     protected static function newerBackupException(string $backup, string $current): RestoreFailedException
