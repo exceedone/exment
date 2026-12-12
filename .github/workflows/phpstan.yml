@@ -75,6 +75,13 @@ jobs:
           docker compose -f docker-compose.yml exec -T php composer update --no-interaction --with-dependencies aacotroneo/laravel-saml2 league/flysystem-sftp onelogin/php-saml robrichards/xmlseclibs phpseclib/phpseclib league/flysystem-sftp-v3 exceedone/laravel-admin maatwebsite/excel phpoffice/phpspreadsheet
           docker compose -f docker-compose.yml exec -T php sh -c "composer show | grep -E '^(onelogin/php-saml|robrichards/xmlseclibs|phpseclib/phpseclib|league/flysystem-sftp-v3|exceedone/laravel-admin) '"
 
+      # the update above takes exceedone/laravel-admin v4.2.3 (required by Exment 6.2); phpstan of 6.2 has been
+      # run with v4.0.0 of the lock, whose types its ignores and findings are written for
+      - name: Keep exceedone/laravel-admin of the lock for phpstan
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php sh -c 'rm -rf vendor/exceedone/laravel-admin && git clone -q --depth 1 -b v4.0.0 https://github.com/exceedone/laravel-admin.git vendor/exceedone/laravel-admin && composer dump-autoload -q'
+
       - name: setup phpstan
         working-directory: docker-exment
         run: |
