@@ -1401,9 +1401,9 @@ class CustomValueController extends AdminControllerTableBase
             // 一時ファイルの名前を生成する
             $fileName = '2D-barcode_' . Carbon::now()->format('YmdHis') . '.pdf';
             $tmpPath = getFullpath($fileName, Define::DISKNAME_ADMIN_TMP);
-            /** @phpstan-ignore-next-line Instantiated class Elibyy\TCPDF\Facades\TCPDF not found. */
             $pdf = new TCPDF;
             $pdf::setAutoPageBreak(true, 0);
+            // @phpstan-ignore-next-line
             $pdf::AddPage('P', 'mm', array(210, 297), true, 'UTF-8', false);
 
             $count = 0;
