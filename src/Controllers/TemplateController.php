@@ -245,6 +245,26 @@ class TemplateController extends AdminControllerBase
                 ->options(TemplateImportExport\TemplatePlugins::options())
                 ->help(exmtrans('template.plugin_help.target_plugins'))
                 ->settings(['nonSelectedListLabel' => exmtrans('common.bootstrap_duallistbox_container.nonSelectedListLabel'), 'selectedListLabel' => exmtrans('common.bootstrap_duallistbox_container.selectedListLabel')]);
+
+            // a plugin chosen: the target "plugins" is checked too (the plugins were left out of
+            // the zip when only the list was chosen)
+            $pluginTarget = json_encode(TemplateExportTarget::PLUGIN);
+            \Admin::script(<<<EOT
+    $(document).off('change.templateExportPlugins').on('change.templateExportPlugins', 'select[name="target_plugins[]"]', function(){
+        if ($(this).find('option:selected').filter(function(){ return $(this).val() !== ''; }).length === 0) {
+            return;
+        }
+        var target = $('input[name="export_target[]"]').filter(function(){ return $(this).val() === $pluginTarget; });
+        if (target.length === 0 || target.prop('checked')) {
+            return;
+        }
+        target.prop('checked', true);
+        if ($.fn.iCheck) {
+            target.iCheck('update');
+        }
+        target.trigger('change');
+    });
+EOT);
         }
 
         $form->hidden('_token')->default(csrf_token());
@@ -301,8 +321,8 @@ class TemplateController extends AdminControllerBase
             $request->input('description'),
             $request->file('thumbnail'),
             [
-                'export_target' => array_filter($request->input('export_target')),
-                'target_tables' => array_filter($request->input('target_tables')),
+                'export_target' => array_filter((array)$request->input('export_target', [])),
+                'target_tables' => array_filter((array)$request->input('target_tables', [])),
                 'target_plugins' => array_filter((array)$request->input('target_plugins', [])),
             ]
         );
