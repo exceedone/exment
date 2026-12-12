@@ -285,11 +285,12 @@ class ExmentServiceProvider extends ServiceProvider
             'admin.initialize',
             'admin.session',
         ],
-        // Exment plugin's css and js.
+        // Exment plugin's css and js. Not admin.bootstrap2: it readies a page (the theme, the css and
+        // js of the page, the menu's layout, the dark mode) with queries of its own, and a file has no
+        // page (ISS03038). Who may read a file is decided as before (admin.auth, admin.auth-2factor).
         'admin_plugin_public' => [
             'admin.auth',
             'admin.auth-2factor',
-            'admin.bootstrap2',
         ],
         // Exment Web page. custom verify
         'adminweb' => [
