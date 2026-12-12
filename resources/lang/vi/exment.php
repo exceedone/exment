@@ -4873,7 +4873,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'menu_name' => 'Tên menu (chữ và số)',
         'title' => 'Tên hiển thị menu',
         'visible_role_groups' => 'Nhóm vai trò được xem',
-        'visible_role_groups_help' => 'Chỉ hiển thị nhóm menu này cùng các menu bên trong cho thành viên của các nhóm vai trò đã chọn. Nếu để trống, menu hiển thị cho tất cả mọi người như trước (quyền của các menu bên trong vẫn được áp dụng như cũ). Quản trị viên hệ thống luôn nhìn thấy menu này.',
+        'visible_role_groups_help' => 'Chỉ hiển thị nhóm menu này cùng các menu bên trong cho thành viên của các nhóm vai trò đã chọn. Nếu để trống, menu hiển thị cho tất cả mọi người như trước (quyền của các menu bên trong vẫn được áp dụng như cũ). Quản trị viên hệ thống luôn nhìn thấy menu này. Người khác vẫn thấy menu của các bảng mà họ có quyền.',
         // the groups of the admin screens in the menu of a new site (8.0.0, ISS03082)
         'admin_groups' => [
             'data' => 'Quản trị: Dữ liệu',
