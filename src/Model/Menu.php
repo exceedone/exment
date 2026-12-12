@@ -233,10 +233,12 @@ class Menu extends AdminMenu implements Interfaces\TemplateImporterInterface
      *       $parentId = Menu::groupParentId('project');
      *   }
      *
-     * A name that is not a group returns null (and makes nothing).
+     * A name that is not a group returns null (and makes nothing). Another name of a group
+     * (Define::MENU_GROUP_ALIASES: "ga") answers the group.
      */
     public static function groupParentId(string $name): ?int
     {
+        $name = Define::MENU_GROUP_ALIASES[$name] ?? $name;
         $define = array_get(Define::MENU_GROUP_DEFINITION, $name);
         if (!is_array($define)) {
             return null;

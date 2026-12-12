@@ -87,9 +87,40 @@ class MenuTitle
             $table = static::tableTitle($row, $locale);
             if ($table !== null) {
                 $rows[$index]['title'] = $table;
+                continue;
+            }
+            // a menu of a plugin still called as its plugin: the name of the plugin in the language
+            $plugin = static::pluginTitle($row, $locale);
+            if ($plugin !== null) {
+                $rows[$index]['title'] = $plugin;
             }
         }
         return $rows;
+    }
+
+    /**
+     * The name of the plugin in a language (Plugin::getPluginViewNameAttribute), for a menu of a
+     * plugin whose title is still the stored name of the plugin, or null.
+     *
+     * @param array<string, mixed> $row
+     */
+    protected static function pluginTitle(array $row, ?string $locale): ?string
+    {
+        if (strval(array_get($row, 'menu_type')) !== MenuType::PLUGIN || !NameLocales::active()) {
+            return null;
+        }
+        $target = array_get($row, 'menu_target');
+        $plugin = is_nullorempty($target) ? null : \Exceedone\Exment\Model\Plugin::getEloquent($target);
+        if (!isset($plugin)) {
+            return null;
+        }
+        $stored = $plugin->storedViewName();
+        if ($stored === '' || trim(strval(array_get($row, 'title'))) !== trim($stored)) {
+            return null;
+        }
+        $options = $plugin->options;
+        $title = NameLocales::pick(is_array($options) ? $options : null, null, $locale ?? strval(app()->getLocale()));
+        return is_string($title) ? $title : null;
     }
 
     /**
@@ -182,6 +213,18 @@ class MenuTitle
         $type = strval(array_get($row, 'menu_type'));
         return in_array($type, static::LANG_TYPES, true)
             && !is_nullorempty(array_get($row, 'menu_name'));
+    }
+
+    /**
+     * Whether the title of a menu is answered here in each language (a menu of the install
+     * templates or of the language files: "sales", "admin"...). A template gives its other menus
+     * their names in the languages (TemplateImporter::addNameLocales, TemplateNames::applyMenus).
+     *
+     * @param array<string, mixed> $row menu_type, menu_name
+     */
+    public static function knows(array $row): bool
+    {
+        return static::isTarget($row) && array_key_exists(static::key($row), static::known());
     }
 
     /**

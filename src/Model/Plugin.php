@@ -63,6 +63,42 @@ class Plugin extends ModelBase
     }
 
     /**
+     * The name of the plugin in the language of the page. config.json may give it in each language
+     * (plugin_view_name_en, plugin_view_name_vi...): the install keeps those in the options as
+     * name_locale_<locale> (PluginInstaller::localeOptions). The stored name when the language has
+     * none, and always where the names are as stored (NameLocales::active(): the API, raw()).
+     *
+     * @param mixed $value the stored name
+     * @return mixed
+     */
+    public function getPluginViewNameAttribute($value)
+    {
+        $options = $this->options;
+        return \Exceedone\Exment\Services\NameLocales::pick(is_array($options) ? $options : null, $value);
+    }
+
+    /**
+     * The description of the plugin in the language of the page (description_<locale> of
+     * config.json, kept as description_locale_<locale>), as the name.
+     *
+     * @param mixed $value the stored description
+     * @return mixed
+     */
+    public function getDescriptionAttribute($value)
+    {
+        $options = $this->options;
+        return \Exceedone\Exment\Services\NameLocales::pickField(is_array($options) ? $options : null, 'description', $value);
+    }
+
+    /**
+     * The name as stored (the language of config.json), whatever the language of the page.
+     */
+    public function storedViewName(): string
+    {
+        return strval($this->getAttributes()['plugin_view_name'] ?? '');
+    }
+
+    /**
      * Whether this model disable delete
      *
      * @return boolean

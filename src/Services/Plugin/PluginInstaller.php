@@ -499,9 +499,44 @@ class PluginInstaller
             $options['uri'] = snake_case(array_get($json, 'plugin_name'));
         }
 
+        // the name and the description in the other languages config.json gives
+        $options = static::localeOptions(is_array($json) ? $json : [], is_array($options) ? $options : []);
+
         $plugin->options = $options;
 
         return $plugin;
+    }
+
+    /**
+     * The name and the description of a plugin in each language config.json gives them
+     * (plugin_view_name_en, description_vi, plugin_view_name_zh_CN...), as the options keep them:
+     * name_locale_<locale> and description_locale_<locale> (NameLocales; Plugin shows them in the
+     * language of the page). The ones of a version before that this one no longer gives go (null:
+     * the saving of the options would put a key left out back).
+     *
+     * @param array<string, mixed> $json config.json
+     * @param array<string, mixed> $options the options of the plugin
+     * @return array<string, mixed>
+     */
+    public static function localeOptions(array $json, array $options): array
+    {
+        $namePrefix = \Exceedone\Exment\Services\NameLocales::PREFIX;
+        $descriptionPrefix = \Exceedone\Exment\Services\NameLocales::fieldKey('description', '');
+        foreach (array_keys($options) as $key) {
+            if (str_starts_with(strval($key), $namePrefix) || str_starts_with(strval($key), $descriptionPrefix)) {
+                $options[$key] = null;
+            }
+        }
+        foreach ($json as $key => $value) {
+            if (!is_string($value) || trim($value) === ''
+                || preg_match('/\A(plugin_view_name|description)_([a-z]{2,3}(?:_[A-Za-z]{2,4})?)\z/', strval($key), $m) !== 1) {
+                continue;
+            }
+            $options[$m[1] === 'plugin_view_name'
+                ? \Exceedone\Exment\Services\NameLocales::key($m[2])
+                : \Exceedone\Exment\Services\NameLocales::fieldKey('description', $m[2])] = $value;
+        }
+        return $options;
     }
 
     /**
