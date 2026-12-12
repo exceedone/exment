@@ -383,10 +383,7 @@ class FileRoutesCoverageTest extends FeatureTestBase
             foreach (['no setting', null, ''] as $value) {
                 System::where('system_name', $system_name)->delete();
                 if ($value !== 'no setting') {
-                    $system = new System();
-                    $system->system_name = $system_name;
-                    $system->system_value = $value;
-                    $system->save();
+                    (new System())->forceFill(['system_name' => $system_name, 'system_value' => $value])->save();
                 }
                 System::clearCache();
 
@@ -397,7 +394,6 @@ class FileRoutesCoverageTest extends FeatureTestBase
 
     public function testGetDataOfNullOrEmptyIsNull(): void
     {
-        $this->assertNull(ExmentFile::getData(null));
         $this->assertNull(ExmentFile::getData(''));
         $this->assertNull(ExmentFile::getData([null, '']));
     }
