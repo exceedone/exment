@@ -1637,6 +1637,8 @@ return [
             'restore_import_failed' => ':file 的导入未完成（退出代码 :code）。:detail',
             'restore_zip_empty' => '备份文件为空：其中没有文件。',
             'restore_newer_version' => '此备份由 Exment :backup 创建，比当前运行的 Exment :current 更新。还原到旧版本可能会损坏数据库。请先将 Exment 更新到 :backup 或更高版本，然后再还原。',
+            'restore_version_older' => '无法比较此备份（7.3.x 及更早版本）的 Exment 版本。仍可以还原。',
+            'restore_version_not_compared' => '无法将此备份的 Exment 版本（:backup）与当前运行的 Exment（:current）进行比较。仍可以还原。',
             'restore_backup_empty' => '备份中没有可还原的内容。',
             'restore_no_definition' => '备份中有数据库的数据，但没有 :file（表的定义）。',
             'restore_local_infile_off' => 'MySQL 服务器不允许 LOAD DATA LOCAL INFILE（local_infile 为 OFF），还原时自定义表的数据需要使用它。',
