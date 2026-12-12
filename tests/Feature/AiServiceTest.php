@@ -302,6 +302,9 @@ class AiServiceTest extends FeatureTestBase
         $cases = [
             [401, ['message' => 'bad', 'error_code' => 'invalid_token'], [], AiServiceException::INVALID_TOKEN],
             [401, [], [], AiServiceException::INVALID_TOKEN],
+            [403, ['message' => 'the token cannot call the AI', 'error_code' => 'missing_ability'], [], AiServiceException::MISSING_ABILITY],
+            // an error_code of the contract in the body wins over the status
+            [500, ['message' => 'x', 'error_code' => 'rate_limited'], [], AiServiceException::RATE_LIMITED],
             [403, ['message' => 'x', 'error_code' => 'no_subscription'], [], AiServiceException::NO_SUBSCRIPTION],
             [403, ['message' => 'x', 'error_code' => 'feature_not_in_plan'], [], AiServiceException::FEATURE_NOT_IN_PLAN],
             [403, ['message' => 'x', 'error_code' => 'site_inactive'], [], AiServiceException::SITE_INACTIVE],
@@ -474,7 +477,10 @@ class AiServiceTest extends FeatureTestBase
         Carbon::setTestNow(Carbon::parse('2027-04-02 09:00:00'));
         System::ai_service_token_notice_at(null);
         System::clearCache();
-        Http::fake(['*' => Http::response(['message' => 'bad token', 'error_code' => 'invalid_token'], 401)]);
+        $answer = Http::response(['message' => 'bad token', 'error_code' => 'invalid_token'], 401);
+        Http::fake(function () use (&$answer) {
+            return $answer;
+        });
         $subject = strval(exmtrans('ai_service.notice_subject'));
         $notices = fn () => \Exceedone\Exment\Model\NotifyNavbar::withoutGlobalScopes()->where('notify_subject', $subject)->count();
         $admins = count(\Exceedone\Exment\Services\PluginDistribution\AdminNotices::administrators());
@@ -486,6 +492,16 @@ class AiServiceTest extends FeatureTestBase
         $this->assertSame(AiServiceException::INVALID_TOKEN, $first->error_code);
         $this->assertSame($admins, $notices());
         $this->assertNotNull(System::ai_service_token_notice_at());
+
+        // 403 missing_ability: the same (the token without the ability), not told again the same day
+        $answer = Http::response(['message' => 'no ability', 'error_code' => 'missing_ability'], 403);
+        $ability = AiServiceRequests::track('req-token-ability');
+        AiServiceRequests::poll($ability);
+        $ability->refresh();
+        $this->assertSame(AiServiceRequest::FAILED, $ability->status);
+        $this->assertSame(AiServiceException::MISSING_ABILITY, $ability->error_code);
+        $this->assertSame($admins, $notices());
+        $answer = Http::response(['message' => 'bad token', 'error_code' => 'invalid_token'], 401);
 
         // the same day: not told again
         Carbon::setTestNow(Carbon::parse('2027-04-02 20:00:00'));
@@ -499,6 +515,12 @@ class AiServiceTest extends FeatureTestBase
         Carbon::setTestNow(Carbon::parse('2027-04-03 09:00:01'));
         $this->assertTrue(AiServiceRequests::notifyInvalidToken());
         $this->assertSame($admins * 2, $notices());
+
+        // a day later again: missing_ability tells them too
+        Carbon::setTestNow(Carbon::parse('2027-04-04 09:00:02'));
+        $answer = Http::response(['message' => 'no ability', 'error_code' => 'missing_ability'], 403);
+        AiServiceRequests::poll(AiServiceRequests::track('req-token-ability-2'));
+        $this->assertSame($admins * 3, $notices());
     }
 
     // ---------------------------------------------------------------- the callbacks

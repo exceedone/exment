@@ -10008,6 +10008,7 @@ ${document_summary}
         ],
         'errors' => [
             'invalid_token' => '토큰이 올바르지 않거나 만료되었습니다(invalid_token).',
+            'missing_ability' => '키가 올바르지 않거나 취소되었습니다(missing_ability).',
             'no_subscription' => 'AI 계약이 없습니다(no_subscription).',
             'feature_not_in_plan' => '이 기능은 현재 플랜에 포함되어 있지 않습니다(feature_not_in_plan).',
             'site_inactive' => '사이트가 정지되었습니다(site_inactive).',

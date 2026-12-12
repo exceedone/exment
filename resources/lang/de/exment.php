@@ -10008,6 +10008,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         ],
         'errors' => [
             'invalid_token' => 'Das Token ist falsch oder abgelaufen (invalid_token).',
+            'missing_ability' => 'Der Schlüssel ist falsch oder wurde widerrufen (missing_ability).',
             'no_subscription' => 'Die Website hat keinen KI-Vertrag (no_subscription).',
             'feature_not_in_plan' => 'Diese Funktion ist nicht im aktuellen Tarif enthalten (feature_not_in_plan).',
             'site_inactive' => 'Die Website ist gesperrt (site_inactive).',

@@ -10008,6 +10008,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         ],
         'errors' => [
             'invalid_token' => 'El token es incorrecto o ha caducado (invalid_token).',
+            'missing_ability' => 'La clave es incorrecta o fue revocada (missing_ability).',
             'no_subscription' => 'El sitio no tiene contrato de IA (no_subscription).',
             'feature_not_in_plan' => 'Esta función no está en el plan actual (feature_not_in_plan).',
             'site_inactive' => 'El sitio está suspendido (site_inactive).',

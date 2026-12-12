@@ -10034,6 +10034,7 @@ ${document_summary}
         ],
         'errors' => [
             'invalid_token' => 'トークンが正しくないか、期限が切れています（invalid_token）。',
+            'missing_ability' => 'キーが正しくないか、取り消されています（missing_ability）。',
             'no_subscription' => 'AI の契約がありません（no_subscription）。',
             'feature_not_in_plan' => 'この機能は、今のプランに入っていません（feature_not_in_plan）。',
             'site_inactive' => 'サイトが止められています（site_inactive）。',

@@ -11,6 +11,8 @@ class AiServiceException extends \RuntimeException
 {
     /** The codes of the service (the contract of exments.com). */
     public const INVALID_TOKEN = 'invalid_token';
+    /** 403: the token lacks the ability needed (ai:call; access:api on the SaaS): as invalid_token */
+    public const MISSING_ABILITY = 'missing_ability';
     public const NO_SUBSCRIPTION = 'no_subscription';
     public const FEATURE_NOT_IN_PLAN = 'feature_not_in_plan';
     public const SITE_INACTIVE = 'site_inactive';
@@ -24,15 +26,23 @@ class AiServiceException extends \RuntimeException
     public const BAD_RESPONSE = 'bad_response';
 
     public const SERVICE_CODES = [
-        self::INVALID_TOKEN, self::NO_SUBSCRIPTION, self::FEATURE_NOT_IN_PLAN, self::SITE_INACTIVE,
+        self::INVALID_TOKEN, self::MISSING_ABILITY, self::NO_SUBSCRIPTION, self::FEATURE_NOT_IN_PLAN, self::SITE_INACTIVE,
         self::INSUFFICIENT_CREDITS, self::RATE_LIMITED, self::EXPIRED,
     ];
 
     public const CODES = [
-        self::INVALID_TOKEN, self::NO_SUBSCRIPTION, self::FEATURE_NOT_IN_PLAN, self::SITE_INACTIVE,
+        self::INVALID_TOKEN, self::MISSING_ABILITY, self::NO_SUBSCRIPTION, self::FEATURE_NOT_IN_PLAN, self::SITE_INACTIVE,
         self::INSUFFICIENT_CREDITS, self::RATE_LIMITED, self::EXPIRED,
         self::UNREACHABLE, self::NOT_CONFIGURED, self::BAD_RESPONSE,
     ];
+
+    /** The token is not taken (wrong, revoked, or without the ability): the administrators are told. */
+    public const TOKEN_REJECTED = [self::INVALID_TOKEN, self::MISSING_ABILITY];
+
+    public function tokenRejected(): bool
+    {
+        return in_array($this->errorCode, static::TOKEN_REJECTED, true);
+    }
 
     /** Tried again on the next poll: the request stays pending (until it expires). */
     public const RETRYABLE = [self::RATE_LIMITED, self::UNREACHABLE];
@@ -73,12 +83,13 @@ class AiServiceException extends \RuntimeException
      */
     public static function codeOf(int $status, mixed $errorCode, bool $request = false): string
     {
-        if ($status >= 500) {
-            return static::UNREACHABLE;
-        }
+        // an error_code of the contract in the body always wins over the status
         $errorCode = is_string($errorCode) ? $errorCode : '';
         if (in_array($errorCode, static::SERVICE_CODES, true)) {
             return $errorCode;
+        }
+        if ($status >= 500) {
+            return static::UNREACHABLE;
         }
         return match (true) {
             $status === 401 => static::INVALID_TOKEN,

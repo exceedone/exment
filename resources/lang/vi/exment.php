@@ -10008,6 +10008,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         ],
         'errors' => [
             'invalid_token' => 'Token không đúng hoặc đã hết hạn (invalid_token).',
+            'missing_ability' => 'Khóa không đúng hoặc đã bị thu hồi (missing_ability).',
             'no_subscription' => 'Trang không có hợp đồng AI (no_subscription).',
             'feature_not_in_plan' => 'Chức năng này không có trong gói hiện tại (feature_not_in_plan).',
             'site_inactive' => 'Trang đang bị tạm dừng (site_inactive).',

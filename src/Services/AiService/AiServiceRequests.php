@@ -22,7 +22,7 @@ use Exceedone\Exment\Services\QueueWorker;
  *
  * 429 rate_limited and no answer (5xx, unreachable): still pending, asked again on the next poll
  * (not before the Retry-After). insufficient_credits, no_subscription, feature_not_in_plan,
- * site_inactive, expired: failed. 401 invalid_token: failed, and the system administrators are told
+ * site_inactive, expired: failed. 401 invalid_token and 403 missing_ability: failed, and the system administrators are told
  * (once a day at most). A request pending for more than 10 minutes fails as expired.
  */
 class AiServiceRequests
@@ -114,7 +114,7 @@ class AiServiceRequests
             return $row;
         }
         $row = static::finish($row, AiServiceRequest::FAILED, $e->errorCode, $e->getMessage() !== $e->errorCode ? $e->getMessage() : null);
-        if ($e->errorCode === AiServiceException::INVALID_TOKEN) {
+        if ($e->tokenRejected()) {
             static::notifyInvalidToken();
         }
         return $row;
@@ -141,7 +141,7 @@ class AiServiceRequests
             $code = is_string($body['error_code'] ?? null) && $body['error_code'] !== '' ? mb_substr(strval($body['error_code']), 0, 50) : 'failed';
             $error = is_string($body['error'] ?? null) ? strval($body['error']) : (is_string($body['error']['message'] ?? null) ? strval($body['error']['message']) : null);
             $row = static::finish($row, AiServiceRequest::FAILED, $code, $error);
-            if ($code === AiServiceException::INVALID_TOKEN) {
+            if (in_array($code, AiServiceException::TOKEN_REJECTED, true)) {
                 static::notifyInvalidToken();
             }
             return $row;

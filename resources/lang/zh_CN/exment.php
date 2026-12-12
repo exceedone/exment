@@ -10008,6 +10008,7 @@ ${document_summary}
         ],
         'errors' => [
             'invalid_token' => '令牌不正确或已过期（invalid_token）。',
+            'missing_ability' => '密钥不正确或已被撤销（missing_ability）。',
             'no_subscription' => '站点没有 AI 合同（no_subscription）。',
             'feature_not_in_plan' => '当前套餐不包含此功能（feature_not_in_plan）。',
             'site_inactive' => '站点已被停用（site_inactive）。',

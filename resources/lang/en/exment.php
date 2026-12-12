@@ -10035,6 +10035,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
         ],
         'errors' => [
             'invalid_token' => 'The token is wrong or has expired (invalid_token).',
+            'missing_ability' => 'The key is wrong or was revoked (missing_ability).',
             'no_subscription' => 'The site has no AI contract (no_subscription).',
             'feature_not_in_plan' => 'This feature is not in the current plan (feature_not_in_plan).',
             'site_inactive' => 'The site is suspended (site_inactive).',
