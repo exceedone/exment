@@ -101,7 +101,7 @@ class MenuArranger
     /** Titles that change while they are still the ones Exment gave: menu_name => [titles of Exment, lang key of the new one] */
     public const TITLES = [
         'home' => [['HOME', 'Home'], 'menu.arrange.title_home'],
-        'master' => [['マスター管理', 'Manage Master', 'Master'], 'menu.arrange.title_master'],
+        'master' => [['マスター管理', 'Manage Master', 'Master', 'マスタ'], 'menu.arrange.title_master'],
         'admin' => [['管理者設定', 'Admin Setting'], 'menu.system_definitions.admin_system'],
     ];
 
