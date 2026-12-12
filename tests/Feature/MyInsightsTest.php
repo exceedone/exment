@@ -257,6 +257,35 @@ class MyInsightsTest extends FeatureTestBase
         $this->assertNull($mine->sessions(), 'sessions in files are not listed');
     }
 
+    /**
+     * The files I opened most (#2904): file_nodes has trashed_at, not deleted_at. A file in the
+     * trash is not listed; the card is shown without an SQL error.
+     */
+    public function testMyFilesSkipsTheTrash(): void
+    {
+        $user1 = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $now = Carbon::now();
+        $workspace = \DB::table('file_workspaces')->insertGetId([
+            'suuid' => 'mi2904ws0000000000', 'name' => 'My insights 2904', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $node = function (string $suuid, string $name, ?Carbon $trashed) use ($workspace, $now) {
+            return \DB::table('file_nodes')->insertGetId([
+                'suuid' => $suuid, 'workspace_id' => $workspace, 'node_type' => 'file', 'name' => $name,
+                'trashed_at' => $trashed, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+        };
+        $kept = $node('mi2904kept00000000', 'kept-2904.txt', null);
+        $trashed = $node('mi2904trash0000000', 'trashed-2904.txt', $now);
+        $day = Carbon::today()->subDay()->format('Y-m-d');
+        foreach ([$kept => 3, $trashed => 5] as $id => $count) {
+            InsightDaily::query()->insert(['date' => $day, 'metric' => 'user_file', 'key' => $user1->base_user_id . '|' . $id, 'value' => $count]);
+        }
+
+        $files = (new MyInsights($user1, Carbon::today()->subDays(6), Carbon::today()))->files();
+        $this->assertIsArray($files);
+        $this->assertSame([['name' => 'kept-2904.txt', 'count' => 3, 'url' => admin_urls('file_server', $workspace, 'nodes', $kept)]], $files['top']);
+    }
+
     public function testTheCardsOfWhatTheSiteDoesNotHave(): void
     {
         $user1 = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
