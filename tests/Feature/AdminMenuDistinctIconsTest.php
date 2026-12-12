@@ -34,6 +34,7 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
         'menu' => ['fa-sitemap', 'fa-bars'],
         'document_issuer' => ['fa-building', 'fa-address-card'],
         'document_layout' => ['fa-file-pdf-o', 'fa-columns'],
+        'guests' => ['fa-id-card-o', 'fa-street-view'],
     ];
 
     protected function setUp(): void
@@ -110,6 +111,7 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
         $this->assertSame('fa-sliders', $this->row('system', 'safety_check_setting')->icon ?? null);
         $this->assertSame('fa-address-card', $this->row('system', 'document_issuer')->icon ?? null);
         $this->assertSame('fa-columns', $this->row('system', 'document_layout')->icon ?? null);
+        $this->assertSame('fa-street-view', $this->row('system', 'guests')->icon ?? null);
         $this->assertSame('fa-star', $this->row('system', 'menu')->icon ?? null);
 
         // again: nothing more
@@ -238,6 +240,119 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
         $this->migrate();
         $this->assertEquals($after, $this->snapshot());
         $this->assertEquals($tables, DB::table('custom_tables')->orderBy('id')->pluck('options', 'id')->all());
+    }
+
+    /**
+     * The icons of the menus of Exment, of its groups and of the tables and the menus of
+     * system_template and of every template in templates/.
+     *
+     * @return array<string, string> label => icon
+     */
+    protected function allIcons(): array
+    {
+        $icons = [];
+        foreach (Define::MENU_SYSTEM_DEFINITION as $name => $define) {
+            $icons['system:' . $name] = $define['icon'];
+        }
+        foreach (Define::MENU_GROUP_DEFINITION as $name => $define) {
+            $icons['group:' . $name] = $define['icon'];
+        }
+        foreach (MenuArranger::ADMIN_GROUPS as $name => [$icon]) {
+            $icons['admin_group:' . $name] = $icon;
+        }
+        $icons['custom:safety_check'] = SafetyCheckInstaller::ICON;
+
+        $files = array_merge([exment_package_path('system_template/config.json')], glob(exment_package_path('templates/*/config.json')) ?: []);
+        $this->assertGreaterThan(5, count($files));
+        foreach ($files as $file) {
+            $template = basename(dirname($file));
+            $json = json_decode(strval(file_get_contents($file)), true);
+            $this->assertIsArray($json, $file);
+            foreach ($json['custom_tables'] ?? [] as $table) {
+                if (!empty($table['options']['icon'])) {
+                    $icons[$template . ':table:' . $table['table_name']] = strval($table['options']['icon']);
+                }
+            }
+            foreach ($json['admin_menu'] ?? [] as $menu) {
+                if (!empty($menu['icon'])) {
+                    $icons[$template . ':menu:' . ($menu['menu_type'] ?? '') . ':' . ($menu['menu_name'] ?? '')] = strval($menu['icon']);
+                }
+            }
+        }
+        return array_map('strval', $icons);
+    }
+
+    /**
+     * With the Lucide icons on (Feature management -> "Icon set") no Font Awesome picture among
+     * the Lucide ones: every icon of a menu, a group, a table or a menu of a template has its Lucide
+     * picture (fa-scissors, fa-hdd-o, fa-random, ... had none).
+     */
+    public function testEveryIconHasALucidePicture(): void
+    {
+        $images = AdminMenuOrderAndNamesTest::lucideImages();
+        $missing = [];
+        foreach ($this->allIcons() as $label => $icon) {
+            if (!isset($images[$icon])) {
+                $missing[] = $label . ' (' . $icon . ')';
+            }
+        }
+        $this->assertSame([], $missing);
+        foreach (['fa-scissors', 'fa-hdd-o', 'fa-random', 'fa-street-view', 'fa-flickr', 'fa-product-hunt'] as $icon) {
+            $this->assertArrayHasKey($icon, $images, $icon);
+        }
+    }
+
+    /**
+     * The guests (fa-id-card-o) drew in Lucide the picture of the employees of the HR pack
+     * (fa-id-card): now an icon whose Lucide picture no other menu, group or table has.
+     */
+    public function testTheGuestsHaveAPictureOfTheirOwn(): void
+    {
+        $images = AdminMenuOrderAndNamesTest::lucideImages();
+        $guests = Define::MENU_SYSTEM_DEFINITION['guests']['icon'];
+        $this->assertSame('fa-street-view', $guests);
+        $this->assertArrayHasKey($guests, $images);
+        $icons = $this->allIcons();
+        $this->assertSame('fa-id-card', $icons['hr_pack:table:hr_employee'] ?? null);
+        foreach ($icons as $label => $icon) {
+            if ($label === 'system:guests') {
+                continue;
+            }
+            $this->assertNotSame($guests, $icon, $label);
+            if (isset($images[$icon])) {
+                $this->assertNotSame($images[$guests], $images[$icon], $label);
+            }
+        }
+    }
+
+    /**
+     * The menu of the performance log (templates/system_logs) had "fa-brands fa-blogger", no icon
+     * in Font Awesome 4 nor in Lucide: fa-area-chart, on a site made before while it is still that one.
+     */
+    public function testTheMigrationGivesThePerformanceLogItsIcon(): void
+    {
+        $json = json_decode(strval(file_get_contents(exment_package_path('templates/system_logs/config.json'))), true);
+        $this->assertSame('fa-area-chart', $json['admin_menu'][0]['icon'] ?? null);
+
+        $insert = function (string $icon): int {
+            DB::table('admin_menu')->where('menu_type', 'table')->where('menu_name', 'system_logs')->delete();
+            return DB::table('admin_menu')->insertGetId([
+                'parent_id' => 0, 'order' => 99, 'title' => 'System Performance Log', 'icon' => $icon, 'uri' => 'system_logs',
+                'menu_type' => 'table', 'menu_name' => 'system_logs', 'menu_target' => null, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        };
+
+        $id = $insert('fa-brands fa-blogger');
+        $this->migrate();
+        $this->assertSame('fa-area-chart', DB::table('admin_menu')->where('id', $id)->value('icon'));
+        $after = $this->snapshot();
+        $this->migrate();
+        $this->assertEquals($after, $this->snapshot());
+
+        // an icon the administrator chose
+        $id = $insert('fa-star');
+        $this->migrate();
+        $this->assertSame('fa-star', DB::table('admin_menu')->where('id', $id)->value('icon'));
     }
 
     /**
