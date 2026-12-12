@@ -90,7 +90,8 @@ class Prepare74Command extends Command
 
         $rows = [];
         foreach ($plan['changes'] as $change) {
-            $rows[] = [$change['section'], $change['package'], $change['from'] === '' ? '(none)' : $change['from'], $change['to']];
+            $to = $change['section'] === 'config.audit.ignore' ? '(ignored)' : $change['to'];
+            $rows[] = [$change['section'], $change['package'], $change['from'] === '' ? '(none)' : $change['from'], $to];
         }
         foreach ($plan['removes'] as $remove) {
             $rows[] = [$remove['section'], $remove['package'], strval($json[$remove['section']][$remove['package']] ?? ''), '(removed)'];
@@ -103,6 +104,9 @@ class Prepare74Command extends Command
         foreach ($plan['changes'] as $change) {
             if ($change['section'] === 'config.platform') {
                 $this->warn("composer.json has \"config\": {\"platform\": {\"php\": \"{$change['from']}\"}}: composer takes the PHP as {$change['from']} and stops on the packages of 8.0, so it is set to {$change['to']}. / composer.json の config.platform.php が {$change['from']} のため、composer が PHP を {$change['from']} とみなして止まります。{$change['to']} にします。");
+            }
+            if ($change['section'] === 'config.audit.ignore') {
+                $this->warn('Composer 2.9 or later does not install the PDF library tecnickcom/tcpdf 6 that Exment uses (advisory ' . Prepare74::AUDIT_IGNORE . ': Exment does not use the feature it is about), so it is added to config.audit.ignore. / Composer 2.9 以上は、Exment が使う PDF のライブラリー tecnickcom/tcpdf 6 を入れません（' . Prepare74::AUDIT_IGNORE . '。Exment はこの機能を使いません）。config.audit.ignore に足します。');
             }
         }
 

@@ -80,6 +80,7 @@ class Prepare74Test extends UnitTestBase
             'require symfony/css-selector' => '^7.0|^8.0',
             'require symfony/dom-crawler' => '^7.0|^8.0',
             'require-dev phpunit/phpunit' => '^12.5',
+            'config.audit.ignore PKSA-2q83-1815-s24b' => Prepare74::AUDIT_IGNORE_REASON,
         ], $to);
         $this->assertSame([['section' => 'require', 'package' => 'dms/phpunit-arraysubset-asserts']], $plan['removes']);
         // a package the site added is told (it may not support Laravel 13); ext-* and the ones of the boilerplate not
@@ -160,6 +161,74 @@ class Prepare74Test extends UnitTestBase
         $written = json_decode(strval(file_get_contents($path)), true);
         $this->assertSame('8.3.0', $written['config']['platform']['php']);
         $this->assertSame('^8.3', $written['require']['php']);
+    }
+
+    public function testTheAuditIgnoreOfTcpdf(): void
+    {
+        // none: added as id => reason (the way of exment-boilerplate), the rest of config stays
+        $before = $this->boilerplate73();
+        $before['config'] = ['optimize-autoloader' => true];
+        $plan = Prepare74::plan($before);
+        $audit = array_values(array_filter($plan['changes'], fn ($c) => $c['section'] === 'config.audit.ignore'));
+        $this->assertSame([['section' => 'config.audit.ignore', 'package' => 'PKSA-2q83-1815-s24b', 'from' => '', 'to' => Prepare74::AUDIT_IGNORE_REASON]], $audit);
+        $json = Prepare74::apply($before, $plan);
+        $this->assertSame(['PKSA-2q83-1815-s24b' => Prepare74::AUDIT_IGNORE_REASON], $json['config']['audit']['ignore']);
+        $this->assertTrue($json['config']['optimize-autoloader']);
+        $this->assertArrayNotHasKey('config.audit.ignore', $json);
+        $this->assertSame([], Prepare74::plan($json)['changes'], 'run again: nothing more to change');
+        $lines = Prepare74::commands($plan);
+        $this->assertContains('composer config audit.ignore PKSA-2q83-1815-s24b', $lines);
+        $this->assertLessThan(array_search('composer update -W', $lines), array_search('composer config audit.ignore PKSA-2q83-1815-s24b', $lines));
+
+        // a list of the site: the id is added to it, the line keeps the ones there
+        $before = $this->boilerplate73();
+        $before['config'] = ['audit' => ['ignore' => ['PKSA-aaaa-bbbb-cccc'], 'abandoned' => 'report']];
+        $plan = Prepare74::plan($before);
+        $json = Prepare74::apply($before, $plan);
+        $this->assertSame(['PKSA-aaaa-bbbb-cccc', 'PKSA-2q83-1815-s24b'], $json['config']['audit']['ignore']);
+        $this->assertSame('report', $json['config']['audit']['abandoned']);
+        $this->assertContains('composer config audit.ignore PKSA-aaaa-bbbb-cccc PKSA-2q83-1815-s24b', Prepare74::commands($plan));
+        $this->assertSame([], Prepare74::plan($json)['changes']);
+
+        // an object of the site: added to it
+        $before = $this->boilerplate73();
+        $before['config'] = ['audit' => ['ignore' => ['CVE-2099-0001' => 'not used']]];
+        $json = Prepare74::apply($before, Prepare74::plan($before));
+        $this->assertSame(['CVE-2099-0001' => 'not used', 'PKSA-2q83-1815-s24b' => Prepare74::AUDIT_IGNORE_REASON], $json['config']['audit']['ignore']);
+
+        // there already (exment-boilerplate since the fix, a list or an object): nothing about it
+        foreach ([['PKSA-2q83-1815-s24b'], ['PKSA-2q83-1815-s24b' => 'x']] as $ignore) {
+            $before = $this->boilerplate73();
+            $before['config'] = ['audit' => ['ignore' => $ignore]];
+            $plan = Prepare74::plan($before);
+            $this->assertNotContains('config.audit.ignore', array_column($plan['changes'], 'section'));
+            $this->assertSame($ignore, Prepare74::apply($before, $plan)['config']['audit']['ignore']);
+        }
+    }
+
+    public function testTheCommandWritesTheAuditIgnore(): void
+    {
+        if (!Prepare74::phpOk()) {
+            $this->markTestSkipped('this PHP is older than 8.3');
+        }
+        $path = $this->dir . '/composer.json';
+        $before = Prepare74::encode($this->boilerplate73());
+        file_put_contents($path, $before);
+
+        $this->pending('exment:prepare-80', ['--path' => $path])
+            ->expectsOutputToContain('composer config audit.ignore PKSA-2q83-1815-s24b')
+            ->assertExitCode(0)
+            ->run();
+        $this->assertSame($before, file_get_contents($path), 'the dry run changes nothing');
+
+        $this->pending('exment:prepare-80', ['--path' => $path, '--write' => true])
+            ->assertExitCode(0)
+            ->run();
+        $json = json_decode(strval(file_get_contents($path)), true);
+        $this->assertSame(Prepare74::AUDIT_IGNORE_REASON, $json['config']['audit']['ignore']['PKSA-2q83-1815-s24b']);
+        $copies = glob($path . '.before-8.0-*') ?: [];
+        $this->assertCount(1, $copies);
+        $this->assertSame($before, file_get_contents($copies[0]), 'the copy is the composer.json before');
     }
 
     public function testThePhp(): void
