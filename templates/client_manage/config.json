@@ -1,5 +1,6 @@
 {
     "template_name": "client_manage",
+    "locale": "ja",
     "version": "dev-future-develop",
     "template_view_name": "顧客管理",
     "description": "シンプルな顧客管理です。対象の顧客の大分類と小分類を登録しておくことで、分類別に顧客を検索することができます。",
