@@ -1,5 +1,6 @@
 {
     "template_name": "hr_pack",
+    "locale": "ja",
     "version": "8.0.0",
     "template_view_name": "人事・総務パック",
     "description": "社員名簿・入退社の手続き（やることの明細）と、人事・総務と社員の役割グループ、「人事・総務」のメニューのセットです。",

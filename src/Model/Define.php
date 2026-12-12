@@ -535,6 +535,15 @@ class Define
     ];
 
     /**
+     * Other names of the groups of the left menu (Menu::groupParentId()): the name a plugin asks
+     * for => the group. "ga": the group the app ExmentGA (総務) asks for, which Exment never had;
+     * its menu goes into 「人事・総務」 (hr), as MenuArranger::PLUGIN_GROUPS puts it.
+     */
+    public const MENU_GROUP_ALIASES = [
+        'ga' => 'hr',
+    ];
+
+    /**
      * The menus of the system. Each has an icon no other menu or group has (ISS03068; a group may
      * share it with the page it is named after, e.g. "Plugins" and "Plugin"): the menu folded
      * shows only the icons. The icons before 8.0.0 are in the migrations 2027_03_29_000001,
