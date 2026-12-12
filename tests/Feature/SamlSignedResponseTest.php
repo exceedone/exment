@@ -54,16 +54,16 @@ class SamlSignedResponseTest extends FeatureTestBase
      */
     private static function keyAndCert(string $name): array
     {
-        if (!isset(static::$keys[$name])) {
+        if (!isset(self::$keys[$name])) {
             $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
             $csr = $key !== false ? openssl_csr_new(['commonName' => $name], $key, ['digest_alg' => 'sha256']) : false;
             $x509 = $key !== false && $csr instanceof \OpenSSLCertificateSigningRequest ? openssl_csr_sign($csr, null, $key, 1, ['digest_alg' => 'sha256']) : false;
             if ($key === false || $x509 === false || !openssl_pkey_export($key, $pem) || !openssl_x509_export($x509, $cert)) {
                 throw new \RuntimeException('The key of the test could not be made: ' . openssl_error_string());
             }
-            static::$keys[$name] = [$pem, $cert];
+            self::$keys[$name] = [$pem, $cert];
         }
-        return static::$keys[$name];
+        return self::$keys[$name];
     }
 
     private function createSamlSetting(): LoginSetting
@@ -73,11 +73,11 @@ class SamlSignedResponseTest extends FeatureTestBase
             'login_type' => LoginType::SAML,
             'active_flg' => 1,
             'options' => [
-                'saml_name' => static::PROVIDER,
-                'saml_idp_entityid' => static::IDP,
+                'saml_name' => self::PROVIDER,
+                'saml_idp_entityid' => self::IDP,
                 'saml_idp_sso_url' => 'https://idp.example.com/sso',
-                'saml_idp_x509' => static::keyAndCert('idp')[1],
-                'saml_sp_entityid' => static::SP,
+                'saml_idp_x509' => self::keyAndCert('idp')[1],
+                'saml_sp_entityid' => self::SP,
                 'saml_sp_name_id_format' => 'NAMEID_EMAIL_ADDRESS',
                 'mapping_user_column' => 'email',
             ],
@@ -124,16 +124,16 @@ class SamlSignedResponseTest extends FeatureTestBase
         $after = gmdate('Y-m-d\TH:i:s\Z', time() + 300);
         return '<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"'
             . ' ID="' . $this->id() . '" Version="2.0" IssueInstant="' . $now . '">'
-            . '<saml:Issuer>' . static::IDP . '</saml:Issuer>'
+            . '<saml:Issuer>' . self::IDP . '</saml:Issuer>'
             . '<samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status>'
             . '<saml:Assertion ID="' . $this->id() . '" Version="2.0" IssueInstant="' . $now . '">'
-            . '<saml:Issuer>' . static::IDP . '</saml:Issuer>'
+            . '<saml:Issuer>' . self::IDP . '</saml:Issuer>'
             . '<saml:Subject>'
             . '<saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">alice@example.com</saml:NameID>'
             . '<saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData NotOnOrAfter="' . $after . '"/></saml:SubjectConfirmation>'
             . '</saml:Subject>'
             . '<saml:Conditions NotBefore="' . $before . '" NotOnOrAfter="' . $after . '">'
-            . '<saml:AudienceRestriction><saml:Audience>' . static::SP . '</saml:Audience></saml:AudienceRestriction>'
+            . '<saml:AudienceRestriction><saml:Audience>' . self::SP . '</saml:Audience></saml:AudienceRestriction>'
             . '</saml:Conditions>'
             . '<saml:AuthnStatement AuthnInstant="' . $now . '" SessionIndex="_session-1">'
             . '<saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:Password</saml:AuthnContextClassRef></saml:AuthnContext>'
@@ -147,7 +147,7 @@ class SamlSignedResponseTest extends FeatureTestBase
 
     private function signed(string $xml, string $by = 'idp'): string
     {
-        [$key, $cert] = static::keyAndCert($by);
+        [$key, $cert] = self::keyAndCert($by);
         return Utils::addSign($xml, $key, $cert);
     }
 
@@ -166,12 +166,12 @@ class SamlSignedResponseTest extends FeatureTestBase
     {
         $auth = $this->samlAuth();
         $metadata = $auth->getMetadata();
-        $this->assertStringContainsString('entityID="' . static::SP . '"', $metadata);
+        $this->assertStringContainsString('entityID="' . self::SP . '"', $metadata);
         $this->assertStringContainsString('urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress', $metadata);
 
         $settings = $auth->oneLogin()->getSettings();
         $this->assertTrue($settings->isStrict());
-        $this->assertSame(static::IDP, $settings->getIdPData()['entityId']);
+        $this->assertSame(self::IDP, $settings->getIdPData()['entityId']);
     }
 
     public function testAResponseSignedByTheIdpIsAccepted(): void
@@ -225,7 +225,7 @@ class SamlSignedResponseTest extends FeatureTestBase
         $signed = $this->signed($this->response());
         $this->assertNull($this->acs($this->samlAuth(), $signed));
 
-        $auth = LoginSetting::getSamlAuth(static::PROVIDER);
+        $auth = LoginSetting::getSamlAuth(self::PROVIDER);
         $this->assertInstanceOf(SamlAuth::class, $auth);
         $errors = $this->acs($auth, $signed);
         $this->assertIsArray($errors);
