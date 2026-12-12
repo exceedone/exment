@@ -22,7 +22,7 @@ class SamlAuth
     }
 
     /** The package to install for SAML (composer require ...). */
-    public const PACKAGE = 'onelogin/php-saml:^4.3';
+    public const PACKAGE = 'onelogin/php-saml:^4.6';
 
     /** @var bool|null for tests: whether the library is taken as installed */
     public static $availableForTest = null;
