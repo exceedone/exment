@@ -196,7 +196,32 @@ class ComposerJsonUpgrade
         }
 
         $result = $manipulator->getContents();
+        if (count($removedScripts) > 0) {
+            $result = static::multiline($result, static::HOOK);
+        }
         return is_array(json_decode($result, true)) ? $result : null;
+    }
+
+    /**
+     * The list of scripts.{$key} written one item a line, as composer itself writes composer.json
+     * (JsonFile's pretty print): composer's editor writes a list it sets on one line ["a", "b"].
+     * The items are kept as the editor wrote them; the indent is the one of the file.
+     */
+    public static function multiline(string $contents, string $key): string
+    {
+        $string = '"(?:[^"\\\\]|\\\\.)*"';
+        $pattern = '/^([ \t]*)("' . preg_quote($key, '/') . '"\s*:\s*)\[[ \t]*(' . $string . '(?:[ \t]*,[ \t]*' . $string . ')*)[ \t]*\]/mu';
+        if (preg_match('/^([ \t]+)"/mu', $contents, $m) !== 1) {
+            return $contents;
+        }
+        $indent = $m[1];
+        $newline = str_contains($contents, "\r\n") ? "\r\n" : "\n";
+        $result = preg_replace_callback($pattern, function ($m) use ($indent, $newline, $string) {
+            preg_match_all('/' . $string . '/u', $m[3], $items);
+            $inner = $newline . $m[1] . $indent;
+            return $m[1] . $m[2] . '[' . $inner . implode(',' . $inner, $items[0]) . $newline . $m[1] . ']';
+        }, $contents, 1);
+        return is_string($result) ? $result : $contents;
     }
 
     /**
