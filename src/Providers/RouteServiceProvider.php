@@ -1199,8 +1199,10 @@ class RouteServiceProvider extends ServiceProvider
                 'namespace'     => $this->namespace,
                 'middleware'    => array_get($route, 'middleware'),
             ], function (Router $router) {
-                $router->post('template/search', 'TemplateController@searchTemplate');
-                $router->delete('template/delete', 'TemplateController@delete');
+                // the names of the templates (lang/<locale>/lang.json) and the messages in the language of the
+                // user: these groups have no exment.user-locale (else the language of the site, ja)
+                $router->post('template/search', 'TemplateController@searchTemplate')->middleware('exment.user-locale');
+                $router->delete('template/delete', 'TemplateController@delete')->middleware('exment.user-locale');
             });
         }
     }
