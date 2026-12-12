@@ -126,7 +126,7 @@ class AiServiceTest extends FeatureTestBase
         // the callback too, even signed
         config(['exment.ai_service.callback' => 'push', 'exment.ai_service.callback_secret' => 'cb-secret']);
         $body = (string)json_encode(['request_id' => 'req-off', 'status' => 'completed']);
-        $this->callback($body, CallbackSignature::sign($body, 'cb-secret', Carbon::now()->getTimestamp()))->assertNotFound();
+        $this->postCallback($body, CallbackSignature::sign($body, 'cb-secret', Carbon::now()->getTimestamp()))->assertNotFound();
 
         // the schedule does nothing
         $this->assertSame(0, AiServiceRequests::pollDue());
@@ -242,11 +242,12 @@ class AiServiceTest extends FeatureTestBase
         }
 
         // poll only on a site on its own server; push only with the secret of the callbacks
-        $this->assertSame(AiService::CALLBACK_POLL, AiService::callback());
+        $modes = [AiService::callback()];
         config(['exment.ai_service.callback' => 'push']);
-        $this->assertSame(AiService::CALLBACK_POLL, AiService::callback());
+        $modes[] = AiService::callback();
         config(['exment.ai_service.callback_secret' => 'cb-secret']);
-        $this->assertSame(AiService::CALLBACK_PUSH, AiService::callback());
+        $modes[] = AiService::callback();
+        $this->assertSame([AiService::CALLBACK_POLL, AiService::CALLBACK_POLL, AiService::CALLBACK_PUSH], $modes);
     }
 
     // ---------------------------------------------------------------- the connection
@@ -290,6 +291,7 @@ class AiServiceTest extends FeatureTestBase
 
     public function testTheErrorsOfTheService(): void
     {
+        /** @var mixed $answer the answer of the fake service, or what it throws */
         $answer = null;
         Http::fake(function () use (&$answer) {
             if ($answer instanceof \Throwable) {
@@ -504,7 +506,7 @@ class AiServiceTest extends FeatureTestBase
     /**
      * @return \Illuminate\Testing\TestResponse<\Symfony\Component\HttpFoundation\Response>
      */
-    protected function callback(string $body, ?string $signature)
+    protected function postCallback(string $body, ?string $signature)
     {
         $server = ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'];
         if (!is_null($signature)) {
@@ -522,32 +524,32 @@ class AiServiceTest extends FeatureTestBase
         $now = Carbon::now()->getTimestamp();
 
         // a site that polls has no callback
-        $this->callback($body, CallbackSignature::sign($body, $secret, $now))->assertNotFound();
+        $this->postCallback($body, CallbackSignature::sign($body, $secret, $now))->assertNotFound();
 
         config(['exment.ai_service.callback' => 'push', 'exment.ai_service.callback_secret' => $secret]);
         // no signature, a wrong one, another secret, another body
-        $this->callback($body, null)->assertStatus(401);
-        $this->callback($body, 't=' . $now . ',v1=' . str_repeat('0', 64))->assertStatus(401)->assertJson(['message' => CallbackSignature::BAD]);
-        $this->callback($body, CallbackSignature::sign($body, 'another-secret', $now))->assertStatus(401);
-        $this->callback($body . ' ', CallbackSignature::sign($body, $secret, $now))->assertStatus(401);
+        $this->postCallback($body, null)->assertStatus(401);
+        $this->postCallback($body, 't=' . $now . ',v1=' . str_repeat('0', 64))->assertStatus(401)->assertJson(['message' => CallbackSignature::BAD]);
+        $this->postCallback($body, CallbackSignature::sign($body, 'another-secret', $now))->assertStatus(401);
+        $this->postCallback($body . ' ', CallbackSignature::sign($body, $secret, $now))->assertStatus(401);
         // older than 5 minutes
-        $this->callback($body, CallbackSignature::sign($body, $secret, $now - 301))->assertStatus(401)->assertJson(['message' => CallbackSignature::EXPIRED]);
+        $this->postCallback($body, CallbackSignature::sign($body, $secret, $now - 301))->assertStatus(401)->assertJson(['message' => CallbackSignature::EXPIRED]);
         $this->assertSame(AiServiceRequest::PENDING, AiServiceRequest::query()->where('request_id', $requestId)->value('status'));
 
         // good: the same handler as the polling
         $signature = CallbackSignature::sign($body, $secret, $now);
-        $this->callback($body, $signature)->assertOk()->assertJson(['result' => true, 'status' => 'completed']);
+        $this->postCallback($body, $signature)->assertOk()->assertJson(['result' => true, 'status' => 'completed']);
         /** @var AiServiceRequest $row */
         $row = AiServiceRequest::query()->where('request_id', $requestId)->firstOrFail();
         $this->assertSame(AiServiceRequest::COMPLETED, $row->status);
         $this->assertSame(['text' => 'done'], $row->output());
 
         // the same again within the 5 minutes: a replay
-        $this->callback($body, $signature)->assertStatus(409)->assertJson(['message' => CallbackSignature::REPLAY]);
+        $this->postCallback($body, $signature)->assertStatus(409)->assertJson(['message' => CallbackSignature::REPLAY]);
 
         // a request the site does not know
         $other = (string)json_encode(['request_id' => 'req-unknown', 'status' => 'completed']);
-        $this->callback($other, CallbackSignature::sign($other, $secret, $now))->assertNotFound();
+        $this->postCallback($other, CallbackSignature::sign($other, $secret, $now))->assertNotFound();
 
         // the signature itself
         $this->assertSame(CallbackSignature::OK, CallbackSignature::verify(CallbackSignature::sign('{}', 's', 1000), '{}', 's', 1100));

@@ -206,10 +206,6 @@ class AiService
 
     protected static function screenValue(string $name): mixed
     {
-        try {
-            return System::{$name}();
-        } catch (\Throwable $e) {
-            return null;
-        }
+        return System::{$name}();
     }
 }
