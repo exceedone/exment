@@ -6010,6 +6010,18 @@ IP 地址: :ip
         'filter_on' => '使用中',
         'filter_off' => '未使用',
         'filter_new' => '新功能',
+        // the groups of the features in a tab (Features::GROUPS)
+        'groups' => [
+            'apps' => '业务应用',
+            'packs' => '套件与单据',
+            'data' => '数据与文件',
+            'screens' => '界面与易用性',
+            'security' => '安全与日志',
+            'operation' => '运维',
+            'notify' => '通知',
+            'api' => 'API 与集成',
+            'other' => '其他',
+        ],
         'shown' => ':total 项中的 :shown 项',
         'who_child_help' => '在可使用该插件的人中，此处选择的用户可以使用。系统管理员始终可以使用。',
         'menu_missing' => '不在菜单中。保存后将添加到“设置：系统”的末尾。',

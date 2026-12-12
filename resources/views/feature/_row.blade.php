@@ -6,7 +6,8 @@
     $disabled = $f['locked'];
 @endphp
 {{-- data-feature-text / -new / -locked: what the search and the filter above the tables look at --}}
-<tr data-feature-row class="{{ $child ? 'exm-feature-child' : '' }} {{ $muted ? 'exm-feature-muted' : '' }}"
+{{-- exm-feature-off: not used (dimmed; the script follows the switch) --}}
+<tr data-feature-row class="{{ $child ? 'exm-feature-child' : '' }} {{ $muted ? 'exm-feature-muted' : '' }} {{ ($disabled || !$s['enabled']) ? 'exm-feature-off' : '' }}"
     data-feature-text="{{ mb_strtolower($f['label'] . ' ' . $f['description'] . ' ' . $key) }}" @if ($f['new']) data-feature-new @endif @if ($disabled) data-feature-locked @endif>
     <td>@if ($child)<i class="fa fa-level-up fa-rotate-90" aria-hidden="true"></i> @endif<strong>{{ $f['label'] }}</strong>
         @if ($f['new'])<span class="exm-feature-badge exm-feature-new">{{ exmtrans('feature.new') }}</span>@endif
@@ -74,9 +75,9 @@
         @else
             <input type="hidden" name="features[{{ $key }}][menu]" value="1">
             @if (!empty($f['pack']))
-                <span class="exm-feature-help">{{ exmtrans('feature.menu_pack') }} <a href="{{ $menu_url }}">{{ exmtrans('feature.menu_pack_link') }}</a></span>
+                <span class="exm-feature-help exm-feature-menu-note">{{ exmtrans('feature.menu_pack') }}</span><a class="exm-feature-help exm-feature-menu-link" href="{{ $menu_url }}">{{ exmtrans('feature.menu_pack_link') }}</a>
             @else
-                <span class="exm-feature-help">{{ exmtrans('feature.menu_none') }} <a href="{{ $menu_url }}">{{ exmtrans('feature.menu_link') }}</a></span>
+                <span class="exm-feature-help exm-feature-menu-note">{{ exmtrans('feature.menu_none') }}</span><a class="exm-feature-help exm-feature-menu-link" href="{{ $menu_url }}">{{ exmtrans('feature.menu_link') }}</a>
             @endif
         @endif
     </td>

@@ -6010,6 +6010,18 @@ IP 주소: :ip
         'filter_on' => '사용 중',
         'filter_off' => '사용 안 함',
         'filter_new' => '새 기능',
+        // the groups of the features in a tab (Features::GROUPS)
+        'groups' => [
+            'apps' => '업무 앱',
+            'packs' => '팩과 장표',
+            'data' => '데이터와 파일',
+            'screens' => '화면과 사용성',
+            'security' => '보안과 로그',
+            'operation' => '운영과 유지보수',
+            'notify' => '알림',
+            'api' => 'API와 연동',
+            'other' => '기타',
+        ],
         'shown' => ':total개 중 :shown개',
         'who_child_help' => '플러그인을 사용할 수 있는 사람 중 여기에서 선택한 사용자가 사용할 수 있습니다. 시스템 관리자는 언제든지 사용할 수 있습니다.',
         'menu_missing' => '메뉴에 없습니다. 저장하면 "설정: 시스템"의 마지막에 추가됩니다.',
