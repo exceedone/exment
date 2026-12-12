@@ -1508,7 +1508,7 @@
             "title": "Admin: Users & Permissions",
             "parent_name": null,
             "menu_target_name": null,
-            "icon": "fa-users",
+            "icon": "fa-user-circle",
             "uri": null
         },
         {
@@ -1531,7 +1531,7 @@
             "order": "3",
             "menu_type": "system",
             "menu_name": "login_setting",
-            "title": "Login Setting",
+            "title": "Login Settings",
             "parent_name": "admin_user",
             "menu_target_name": "login_setting"
         },
@@ -1563,7 +1563,7 @@
             "order": "7",
             "menu_type": "system",
             "menu_name": "api_setting",
-            "title": "API Setting",
+            "title": "API App Settings",
             "parent_name": "admin_user",
             "menu_target_name": "api_setting"
         },
@@ -1799,7 +1799,7 @@
             "order": "2",
             "menu_type": "system",
             "menu_name": "version_thinning",
-            "title": "Thinning of versions",
+            "title": "Thinning of older file versions",
             "parent_name": "admin_tools",
             "menu_target_name": "version_thinning"
         },
@@ -1820,11 +1820,11 @@
             "menu_target_name": "mail_queue"
         },
         {
-            "order": "5",
+            "order": "89",
             "menu_type": "system",
             "menu_name": "trash",
             "title": "Trash",
-            "parent_name": "admin_tools",
+            "parent_name": null,
             "menu_target_name": "trash"
         }
     ],

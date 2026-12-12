@@ -64,9 +64,12 @@ class AreaMap
         'safety', 'safety_check', 'search', 'trash', 'view', 'workflow_task',
     ];
 
-    /** The first parts of the path of the pages before the login (public, ISS03105). */
+    /**
+     * The first parts of the path of the pages before the login (public, ISS03105). "forms" is
+     * the new place of the public forms when the public prefix is empty (PublicFormPaths).
+     */
     public const PUBLIC_PATHS = [
-        'publicform', 'receive', 'share',
+        'forms', 'publicform', 'receive', 'share',
     ];
 
     /** The first parts of the path that are not a screen of either (none). */
@@ -85,6 +88,10 @@ class AreaMap
      */
     public static function areaOfPath(string $path): ?string
     {
+        // the public forms, at the old place or under the public prefix ("p/forms/{form_key}")
+        if (PublicFormPaths::isFormPath($path)) {
+            return static::PUBLIC;
+        }
         $first = static::firstPart($path);
         $two = static::firstParts($path, 2);
         if (array_key_exists($two, static::SUB_PATHS)) {

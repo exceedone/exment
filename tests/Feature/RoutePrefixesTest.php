@@ -183,6 +183,14 @@ class RoutePrefixesTest extends FeatureTestBase
         foreach ([Features::ADMIN_AREA, Features::ADMIN_BAR, Features::PUBLIC_SITE] as $key) {
             $this->assertTrue(Features::exists($key), $key);
             $definition = Features::definitions()[$key];
+            // the public site is on Feature management since the public forms use it (PublicFormRoutesTest)
+            if ($key === Features::PUBLIC_SITE) {
+                $this->assertFalse($definition['hidden'], $key);
+                $this->assertFalse($definition['who'], $key);
+                $this->assertFalse($definition['default'], $key);
+                $this->assertFalse(Features::setting($key)['enabled'], $key);
+                continue;
+            }
             $this->assertTrue($definition['hidden'], $key);
             $this->assertFalse($definition['who'], $key);
             $this->assertFalse($definition['default'], $key);
@@ -201,7 +209,7 @@ class RoutePrefixesTest extends FeatureTestBase
         $html = strval($this->get(admin_url('feature'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->getContent());
         $this->assertStringNotContainsString('name="features[admin_area]', $html);
         $this->assertStringNotContainsString('name="features[admin_bar]', $html);
-        $this->assertStringNotContainsString('name="features[public_site]', $html);
+        $this->assertStringContainsString('name="features[public_site]', $html);
         $this->assertStringContainsString('name="features[studio]', $html);
     }
 }

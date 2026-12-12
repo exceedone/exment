@@ -563,7 +563,7 @@
         {
             "menu_type": "system",
             "menu_name": "api_setting",
-            "title": "API 设置"
+            "title": "API 应用设置"
         },
         {
             "menu_type": "system",
@@ -703,7 +703,7 @@
         {
             "menu_type": "system",
             "menu_name": "version_thinning",
-            "title": "版本精简"
+            "title": "精简文件的旧版本"
         },
         {
             "menu_type": "system",

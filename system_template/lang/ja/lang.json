@@ -523,7 +523,7 @@
         {
             "menu_type": "system",
             "menu_name": "meili_setting",
-            "title": "全文検索設定"
+            "title": "全文検索の設定"
         },
         {
             "menu_type": "parent_node",
@@ -543,7 +543,7 @@
         {
             "menu_type": "system",
             "menu_name": "login_setting",
-            "title": "ログイン設定"
+            "title": "ログインの設定"
         },
         {
             "menu_type": "system",
@@ -563,7 +563,7 @@
         {
             "menu_type": "system",
             "menu_name": "api_setting",
-            "title": "APIアプリ設定"
+            "title": "API アプリの設定"
         },
         {
             "menu_type": "system",
@@ -638,7 +638,7 @@
         {
             "menu_type": "system",
             "menu_name": "safety_check_setting",
-            "title": "安否確認設定"
+            "title": "安否確認の設定"
         },
         {
             "menu_type": "system",
@@ -703,7 +703,7 @@
         {
             "menu_type": "system",
             "menu_name": "version_thinning",
-            "title": "バージョンの間引き"
+            "title": "ファイルの古い版の間引き"
         },
         {
             "menu_type": "system",

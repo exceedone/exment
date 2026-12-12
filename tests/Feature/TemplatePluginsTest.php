@@ -24,7 +24,8 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * The plugins a template carries (TemplatePlugins): off at first; on import a plugin is
- * installed only when it is signed, or when a system administrator chose so.
+ * installed only when a system administrator chose so (signed or not), and plugin uploads
+ * are allowed on the site.
  */
 class TemplatePluginsTest extends FeatureTestBase
 {
@@ -423,12 +424,120 @@ class TemplatePluginsTest extends FeatureTestBase
         $this->assertSame('1.2.0', strval(Plugin::getPluginByUUID(static::UUID)->version ?? null));
     }
 
-    public function testASignedOfficialPluginIsInstalledWithoutTheChoice(): void
+    public function testASignedOfficialPluginNeedsTheChoiceToo(): void
     {
         $this->turn(true);
         [$record, $releaseZip] = $this->makeRelease('1.0.0');
+        $zipPath = $this->signedTemplate($record, $releaseZip);
 
-        $zipPath = $this->dir . '/signed-template.zip';
+        $preview = TemplatePlugins::preview($zipPath);
+        $this->assertTrue($preview[0]['signed'] ?? null);
+
+        // not chosen: not installed, even signed (a template uploaded on another page installs no plugin)
+        $results = $this->import($zipPath, false);
+        $this->assertFalse($results[0]['installed']);
+        $this->assertTrue($results[0]['signed']);
+        $this->assertSame(TemplatePlugins::REASON_NOT_CHOSEN, $results[0]['reason']);
+        $this->assertNull(Plugin::getPluginByUUID(static::SIGNED_UUID));
+        [, $leftOut] = TemplatePlugins::messages($results);
+        $this->assertStringContainsString(static::SIGNED_NAME, $leftOut[0]);
+
+        // chosen by a system administrator: installed
+        $results = $this->import($zipPath, true);
+        $this->assertTrue($results[0]['installed'], strval($results[0]['reason'] . ' ' . $results[0]['detail']));
+        $this->assertTrue($results[0]['signed']);
+        $this->assertSame('1.0.0', strval(Plugin::getPluginByUUID(static::SIGNED_UUID)->version ?? null));
+
+        // a record that does not match its zip: not signed
+        $broken = $this->dir . '/broken-template.zip';
+        copy($zipPath, $broken);
+        $zip = new \ZipArchive();
+        $zip->open($broken);
+        $record['version'] = '1.0.1';
+        $zip->addFromString('plugins/' . static::SIGNED_NAME . TemplatePlugins::RELEASE_JSON, strval(json_encode($record)));
+        $zip->close();
+        $this->assertFalse(TemplatePlugins::preview($broken)[0]['signed'] ?? null);
+    }
+
+    public function testANonAdministratorCannotInstallASignedOne(): void
+    {
+        $this->turn(true);
+        [$record, $releaseZip] = $this->makeRelease('1.0.0');
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
+        $results = $this->import($this->signedTemplate($record, $releaseZip), true);
+        $this->assertSame(TemplatePlugins::REASON_NOT_ADMIN, $results[0]['reason']);
+        $this->assertNull(Plugin::getPluginByUUID(static::SIGNED_UUID));
+    }
+
+    /**
+     * Plugin uploads turned off on the site (a shared site): no plugin of a template is
+     * installed, signed or not, and the import tells it.
+     */
+    public function testPluginUploadsTurnedOff(): void
+    {
+        $this->turn(true);
+        config(['exment.plugin_upload_enabled' => false]);
+        [$record, $releaseZip] = $this->makeRelease('1.0.0');
+
+        $results = $this->import($this->template(), true);
+        $this->assertSame(TemplatePlugins::REASON_UPLOAD_DISABLED, $results[0]['reason']);
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID));
+
+        $results = $this->import($this->signedTemplate($record, $releaseZip), true);
+        $this->assertSame(TemplatePlugins::REASON_UPLOAD_DISABLED, $results[0]['reason']);
+        $this->assertNull(Plugin::getPluginByUUID(static::SIGNED_UUID));
+
+        [, $leftOut] = TemplatePlugins::messages($results);
+        $this->assertStringContainsString(strval(exmtrans('template.plugin_reasons.upload_disabled')), $leftOut[0]);
+
+        // the page: the import goes on and tells it
+        $path = $this->template();
+        $this->post(admin_url('template/import'), ['upload_template' => new UploadedFile($path, basename($path), 'application/zip', null, true), 'with_plugins' => ['', '1']])->assertRedirect();
+        System::clearRequestSession();
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID));
+        $this->assertNotNull(session('warning'));
+    }
+
+    /**
+     * A plugin in the template that is not a plugin: left out (no uuid), or refused by the
+     * checks of an uploaded plugin (a plugin type that does not exist).
+     */
+    public function testAnInvalidPluginIsRejected(): void
+    {
+        $this->turn(true);
+        $files = $this->pluginFiles('1.0.0');
+
+        // no uuid in its config.json
+        $config = json_decode($files['config.json'], true);
+        unset($config['uuid']);
+        $results = $this->import($this->template('1.0.0', [
+            TemplatePlugins::DIR . '/' . static::NAME . '/config.json' => strval(json_encode($config)),
+            TemplatePlugins::DIR . '/' . static::NAME . '/Plugin.php' => $files['Plugin.php'],
+        ], false), true);
+        $this->assertFalse($results[0]['installed']);
+        $this->assertSame(TemplatePlugins::REASON_INVALID, $results[0]['reason']);
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID));
+
+        // a plugin type that does not exist: refused by PluginInstaller::uploadPlugin
+        $config = json_decode($files['config.json'], true);
+        $config['plugin_type'] = 'no_such_plugin_type';
+        $results = $this->import($this->template('1.0.0', [
+            TemplatePlugins::DIR . '/' . static::NAME . '/config.json' => strval(json_encode($config)),
+            TemplatePlugins::DIR . '/' . static::NAME . '/Plugin.php' => $files['Plugin.php'],
+        ], false), true);
+        $this->assertFalse($results[0]['installed']);
+        $this->assertSame(TemplatePlugins::REASON_ERROR, $results[0]['reason']);
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID));
+    }
+
+    /**
+     * A template zip carrying the signed release of the sample plugin.
+     *
+     * @param array<string, mixed> $record
+     */
+    protected function signedTemplate(array $record, string $releaseZip): string
+    {
+        $zipPath = $this->dir . '/signed-template-' . uniqid() . '.zip';
         $zip = new \ZipArchive();
         $zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
         $zip->addFromString('config.json', strval(json_encode([
@@ -439,24 +548,7 @@ class TemplatePluginsTest extends FeatureTestBase
         $zip->addFile($releaseZip, 'plugins/' . static::SIGNED_NAME . TemplatePlugins::RELEASE_ZIP);
         $zip->addFromString('plugins/' . static::SIGNED_NAME . TemplatePlugins::RELEASE_JSON, strval(json_encode($record)));
         $zip->close();
-
-        $preview = TemplatePlugins::preview($zipPath);
-        $this->assertTrue($preview[0]['signed'] ?? null);
-
-        $results = $this->import($zipPath, false);
-        $this->assertTrue($results[0]['installed'], strval($results[0]['reason'] . ' ' . $results[0]['detail']));
-        $this->assertTrue($results[0]['signed']);
-        $this->assertSame('1.0.0', strval(Plugin::getPluginByUUID(static::SIGNED_UUID)->version ?? null));
-
-        // a record that does not match its zip: not signed, and not installed without the choice
-        $broken = $this->dir . '/broken-template.zip';
-        copy($zipPath, $broken);
-        $zip = new \ZipArchive();
-        $zip->open($broken);
-        $record['version'] = '1.0.1';
-        $zip->addFromString('plugins/' . static::SIGNED_NAME . TemplatePlugins::RELEASE_JSON, strval(json_encode($record)));
-        $zip->close();
-        $this->assertFalse(TemplatePlugins::preview($broken)[0]['signed'] ?? null);
+        return $zipPath;
     }
 
     /**

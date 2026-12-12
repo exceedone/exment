@@ -503,6 +503,21 @@ if (!function_exists('public_form_url')) {
     }
 }
 
+if (!function_exists('public_form_urls')) {
+    /**
+     * The URLs of every place a public form answers at: the old one ("publicform") and,
+     * when it is another path, the one under the public prefix (ISS03105).
+     *
+     * @return string[]
+     */
+    function public_form_urls(): array
+    {
+        return array_map(function ($base) {
+            return asset($base);
+        }, \Exceedone\Exment\Services\Site\PublicFormPaths::bases());
+    }
+}
+
 if (!function_exists('namespace_join')) {
     /**
      * Join NameSpace.

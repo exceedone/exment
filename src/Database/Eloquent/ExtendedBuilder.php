@@ -180,10 +180,31 @@ class ExtendedBuilder extends Builder
         // toRawSql() quotes every string with the connection's escaping and leaves only int/float unquoted,
         // so a string value such as '01' stays a string. Inlining it as the number 01 made
         // FIND_IN_SET(01, '01') fail and emptied the later pages (#1718).
-        $query = $_query->select($table . '.id as sid')->forPage($page, $perPage)->limit($limit ?? $perPage)->toBase()->toRawSql();
+        $inner = $_query->select($table . '.id as sid')->forPage($page, $perPage)->limit($limit ?? $perPage)->toBase();
+        $this->hintThePage($inner);
+        $query = $inner->toRawSql();
         return $this->join(\DB::raw('(' . $query . ') s'), function ($join) use ($table) {
             $join->whereRaw($table . '.id in (s.sid)');
         })->get($columns);
+    }
+
+    /**
+     * The ids of a page of a converted table on MariaDB do not read the index of deleted_at alone
+     * (StorageListIndexHint, ISS00064). Any trouble: the query as it is.
+     */
+    protected function hintThePage(\Illuminate\Database\Query\Builder $inner): void
+    {
+        if (!($this->model instanceof \Exceedone\Exment\Model\CustomValue)) {
+            return;
+        }
+        try {
+            $table = $this->model->custom_table;
+            if ($table instanceof \Exceedone\Exment\Model\CustomTable) {
+                \Exceedone\Exment\Services\Storage\StorageListIndexHint::apply($inner, $table);
+            }
+        } catch (\Throwable $e) {
+            // no hint
+        }
     }
 
     /**

@@ -271,8 +271,8 @@ class Features
             'who' => false,
         ]);
         // the plugins a template carries (TemplatePlugins): a plugin is PHP that runs on the site,
-        // so off until a system administrator turns it on; then a carried plugin is installed only
-        // when it is signed, or when a system administrator chooses so on the import
+        // so off until a system administrator turns it on; then a carried plugin (signed or not) is
+        // installed only when a system administrator chooses so on the import, and uploads are allowed
         $core[\Exceedone\Exment\Services\TemplateImportExport\TemplatePlugins::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.template_plugins',
             'description' => 'exment::exment.feature.features.template_plugins_help',
@@ -670,7 +670,8 @@ class Features
         // ("hidden": not on Feature management, not told as new) until a screen uses them. Their
         // URLs answer "not found" while they are off: the settings in their own place under the
         // app prefix ("<app>/manage" when EXMENT_MANAGE_ROUTE_PREFIX is not set), the bar from webapi.
-        // The public pages are outside the app prefix: their routes will ask allowed() themselves
+        // The public pages are outside the app prefix: their routes ask it themselves
+        // ("admin.feature:public_site", Site\PublicFormPaths)
         $core[static::ADMIN_AREA] = static::definition([
             'label' => 'exment::exment.feature.features.admin_area',
             'description' => 'exment::exment.feature.features.admin_area_help',
@@ -686,11 +687,12 @@ class Features
             'who' => false,
             'hidden' => true,
         ]);
+        // the public site: on Feature management since the public forms use it (they open under
+        // the public prefix too, "<public>/forms/{key}"; the old "/publicform/{key}" stays). Off
         $core[static::PUBLIC_SITE] = static::definition([
             'label' => 'exment::exment.feature.features.public_site',
             'description' => 'exment::exment.feature.features.public_site_help',
             'who' => false,
-            'hidden' => true,
         ]);
         // maintenance mode (Services\MaintenanceMode): the system administrators only
         $core[MaintenanceMode::FEATURE] = static::definition([

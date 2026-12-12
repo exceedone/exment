@@ -33,7 +33,7 @@ class LogManagementController extends AdminControllerBase
 
     public function __construct()
     {
-        $this->setPageInfo(exmtrans('log_management.header'), exmtrans('log_management.header'), exmtrans('log_management.description'), 'fa-archive');
+        $this->setPageInfo(exmtrans('log_management.header'), exmtrans('log_management.header'), exmtrans('log_management.description'), 'fa-list-alt');
     }
 
     protected static function denyUnlessAudit(): void

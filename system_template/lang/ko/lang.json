@@ -563,7 +563,7 @@
         {
             "menu_type": "system",
             "menu_name": "api_setting",
-            "title": "API 설정"
+            "title": "API 앱 설정"
         },
         {
             "menu_type": "system",
@@ -703,7 +703,7 @@
         {
             "menu_type": "system",
             "menu_name": "version_thinning",
-            "title": "버전 정리"
+            "title": "파일 이전 버전 정리"
         },
         {
             "menu_type": "system",

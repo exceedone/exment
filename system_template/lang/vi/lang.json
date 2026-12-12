@@ -563,7 +563,7 @@
         {
             "menu_type": "system",
             "menu_name": "api_setting",
-            "title": "Cài đặt API"
+            "title": "Cài đặt ứng dụng API"
         },
         {
             "menu_type": "system",
@@ -703,7 +703,7 @@
         {
             "menu_type": "system",
             "menu_name": "version_thinning",
-            "title": "Tinh giản phiên bản"
+            "title": "Tinh giản các phiên bản cũ của tệp"
         },
         {
             "menu_type": "system",

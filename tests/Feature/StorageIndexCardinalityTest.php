@@ -415,15 +415,18 @@ class StorageIndexCardinalityTest extends FeatureTestBase
 
         $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-reindex', ['table' => $table->table_name, '--dry-run' => true]));
         $output = \Illuminate\Support\Facades\Artisan::output();
-        $this->assertStringContainsString("$statusIndex (status: $status) to rebuild as ($status, deleted_at, id)", $output);
-        $this->assertStringContainsString("-> rebuild as ($amount, deleted_at, id)", $output);
+        // one wording for the typed and the generated index columns: index (column: its columns now) to ... as (...)
+        $this->assertStringContainsString("$statusIndex (status: $status, id) to rebuild as ($status, deleted_at, id)", $output);
+        $this->assertStringContainsString("$amountIndex (amount: $amount) to rebuild as ($amount, deleted_at, id)", $output);
+        $this->assertStringNotContainsString('->', $output);
         $this->assertSame($old, $this->indexes($table), 'a dry run changes nothing');
 
         $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-reindex', ['table' => $table->table_name]));
         $output = \Illuminate\Support\Facades\Artisan::output();
         $this->assertStringContainsString("rebuilt: $amountIndex", $output);
         $this->assertStringContainsString("upgraded: $statusIndex", $output);
-        $this->assertMatchesRegularExpression('/step 1: \w+.*\d+\.\d s/', $output, 'each step with its time');
+        $this->assertMatchesRegularExpression('/step 1: no index left to make; generated index columns rebuilt: 1, statistics refreshed, \d+\.\d s/', $output, 'each step with what it did and its time');
+        $this->assertStringNotContainsString('skipped (nothing_to_create)', $output);
         $indexes = $this->indexes($table);
         $this->assertSame([$status, 'deleted_at', 'id'], $indexes[$statusIndex] ?? null);
         $this->assertSame([$amount, 'deleted_at', 'id'], $indexes[$amountIndex] ?? null);
@@ -431,8 +434,10 @@ class StorageIndexCardinalityTest extends FeatureTestBase
 
         $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-reindex', ['table' => $table->table_name]));
         $output = \Illuminate\Support\Facades\Artisan::output();
-        $this->assertStringNotContainsString('rebuil', $output, 'run again: nothing to rebuild');
+        $this->assertStringNotContainsString('to rebuild', $output, 'run again: nothing to rebuild');
+        $this->assertStringNotContainsString('rebuilt: ' . $amountIndex, $output);
         $this->assertStringNotContainsString('upgraded', $output);
+        $this->assertStringContainsString('step 1: no index left to make; generated index columns rebuilt: 0, statistics refreshed', $output);
         $this->assertSame($indexes, $this->indexes($table));
     }
 
@@ -495,6 +500,119 @@ class StorageIndexCardinalityTest extends FeatureTestBase
             DB::table($name)->where($status, 'a')->whereNull('deleted_at')->count(),
             intval(DB::selectOne($plans['count'])->c)
         );
+    }
+
+    /**
+     * ISS00064 (MariaDB 10.11.19, 1,000,000 rows, 2026-12-12): with three conditions (status, owner, amount) the page
+     * was still an index_merge (intersect) of the index of deleted_at alone and (column_<status>, deleted_at, id),
+     * 0.78 s. On MariaDB the ids of a page of a converted table ignore that index (StorageListIndexHint): EXPLAIN of
+     * the page shows neither the index nor an intersection with it, the page has the same rows as without the hint,
+     * and the count, the trash and MySQL are left as they are.
+     */
+    public function testThePageOfAConvertedTableDoesNotIntersectTheDeletedAtIndex(): void
+    {
+        $converted = $this->convertedWithStatus('hyb_hint_', 30);
+        if ($converted === null) {
+            $this->markTestSkipped('MySQL 8+ / MariaDB 10.5+ only');
+        }
+        [$table, $status] = $converted;
+        $name = getDBTableName($table);
+        $amount = PhysicalNaming::stagingColumn(CustomColumn::getEloquent('amount', $table));
+        $grammar = DB::connection()->getQueryGrammar();
+        $wrapped = $grammar->wrapTable($name);
+        $copy = [];
+        foreach (Schema::getColumns($name) as $c) {
+            if ($c['name'] !== 'id' && empty($c['generation'])) {
+                $copy[] = $grammar->wrap((string)$c['name']);
+            }
+        }
+        $list = implode(', ', $copy);
+        for ($i = 0; $i < 5; $i++) {
+            DB::statement("INSERT INTO $wrapped ($list) SELECT $list FROM $wrapped");
+        }
+        DB::table($name)->whereRaw('MOD(id, 7) = 0')->update(['deleted_at' => now()]);
+        $this->assertSame('analyzed', StorageStatistics::refresh($table, 'test'));
+        \Exceedone\Exment\Services\Storage\StorageListIndexHint::forget();
+        $deletedAt = \Exceedone\Exment\Services\Storage\StorageListIndexHint::deletedAtIndex($name);
+        $mariadb = PhysicalSchemaManager::driverFamily() === 'mariadb';
+
+        // three conditions, as the measured filter
+        $filter = function ($query) use ($status, $amount) {
+            return $query->where($status, 'a')->where($amount, '>', 3)->where($amount, '<', 28);
+        };
+        $queries = function (callable $run): array {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            try {
+                $run();
+            } finally {
+                DB::disableQueryLog();
+            }
+            return array_map(function ($q) {
+                return strval($q['query']);
+            }, DB::getQueryLog());
+        };
+        $page = null;
+        $log = $queries(function () use ($table, $filter, &$page) {
+            $page = $filter(CustomTable::getEloquent($table->id)->getValueQuery())->paginate(20);
+        });
+        $inner = null;
+        $counts = [];
+        foreach ($log as $sql) {
+            if (preg_match('/join \((select .+?)\) s on/is', $sql, $m)) {
+                $inner = $m[1];
+            } elseif (stripos($sql, 'count(') !== false) {
+                $counts[] = $sql;
+            }
+        }
+        $this->assertNotNull($inner, implode("\n", $log));
+        foreach ($counts as $sql) {
+            $this->assertStringNotContainsStringIgnoringCase('ignore index', $sql, 'the count is left to the optimizer');
+        }
+        $expected = array_map('intval', $filter(DB::table($name))->whereNull('deleted_at')->orderBy('id')->limit(20)->pluck('id')->all());
+        $this->assertSame($expected, array_map(function ($item): int {
+            return intval(data_get($item, 'id'));
+        }, (array)$page->items()), 'the same rows');
+        $this->assertSame($filter(DB::table($name))->whereNull('deleted_at')->count(), $page->total());
+
+        if (!$mariadb || $deletedAt === null) {
+            $this->assertStringNotContainsStringIgnoringCase('ignore index', $inner, 'MySQL: the page as before');
+        } else {
+            $this->assertStringContainsStringIgnoringCase("ignore index ($deletedAt)", $inner);
+            $rows = array_map(function ($r) {
+                return array_change_key_case((array)$r, CASE_LOWER);
+            }, DB::select('EXPLAIN ' . $inner));
+            foreach ($rows as $plan) {
+                $message = (string)json_encode($plan);
+                $this->assertStringNotContainsString($deletedAt, (string)($plan['key'] ?? ''), $message);
+                $this->assertStringNotContainsString($deletedAt, (string)($plan['possible_keys'] ?? ''), $message);
+                $this->assertStringNotContainsString($deletedAt, (string)($plan['extra'] ?? ''), $message);
+            }
+        }
+
+        // the trash keeps the index of deleted_at
+        $log = $queries(function () use ($table, $filter) {
+            $model = CustomTable::getEloquent($table->id)->getValueModel();
+            $this->assertNotNull($model);
+            $filter($model->onlyTrashed())->paginate(20);
+        });
+        foreach ($log as $sql) {
+            $this->assertStringNotContainsStringIgnoringCase('ignore index', $sql, 'the trash');
+        }
+
+        // when it applies
+        $hint = \Exceedone\Exment\Services\Storage\StorageListIndexHint::class;
+        $this->assertFalse($hint::readsLiveRowsWithAFilter(DB::table($name)->whereNull("$name.deleted_at"), $name), 'no filter: the page reads the primary key anyway');
+        $this->assertTrue($hint::readsLiveRowsWithAFilter(DB::table($name)->whereNull("$name.deleted_at")->where($status, 'a'), $name));
+        $this->assertTrue($hint::readsLiveRowsWithAFilter(DB::table($name)->where(function ($q) use ($status) {
+            $q->where($status, 'a')->orWhere($status, 'b');
+        })->whereNull('deleted_at'), $name));
+        $this->assertFalse($hint::readsLiveRowsWithAFilter(DB::table($name)->where($status, 'a'), $name), 'deleted rows too');
+        $this->assertFalse($hint::readsLiveRowsWithAFilter(DB::table($name)->whereNotNull('deleted_at')->where($status, 'a'), $name), 'the trash');
+        $this->assertFalse($hint::readsLiveRowsWithAFilter(DB::table($name)->whereNull('deleted_at')->where(function ($q) use ($status) {
+            $q->where($status, 'a')->orWhereNotNull('deleted_at');
+        }), $name), 'another condition on deleted_at');
+        $this->assertFalse($hint::readsLiveRowsWithAFilter(DB::table($name)->whereNull('deleted_at')->whereRaw('deleted_at < now()'), $name));
     }
 
     /**
