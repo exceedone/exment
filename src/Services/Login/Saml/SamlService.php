@@ -91,6 +91,11 @@ class SamlService implements LoginServiceInterface
             return;
         }
 
+        if (SamlLibrary::isOutdated()) {
+            $form->descriptionHtml('<span class="red">' . SamlLibrary::outdatedMessage() . '</span>')
+                ->attribute(['data-filter' => json_encode(['key' => 'login_type', 'parent' => 1, 'value' => [LoginType::SAML]])]);
+        }
+
         if (!isset($login_setting)) {
             $form->text('saml_name', exmtrans('login.saml_name'))
             ->help(sprintf(exmtrans('common.help.max_length'), 30) . exmtrans('common.help_code'))
@@ -225,8 +230,12 @@ class SamlService implements LoginServiceInterface
 
             $errors = $saml2Auth->acs();
             if (!empty($errors)) {
+                // the user sees a general message; the reason is the admin message, logged by
+                // AuthSamlController::acs and shown by the login test of the settings
+                $reason = array_get($errors, 'last_error_reason') ?: array_get($errors, 'error');
+                $reason = is_array($reason) ? implode(', ', array_map('strval', $reason)) : strval($reason);
                 // @phpstan-ignore-next-line
-                return LoginService::getLoginResult(SsoLoginErrorType::PROVIDER_ERROR, array_get($errors, 'last_error_reason', array_get($errors, 'error')));
+                return LoginService::getLoginResult(SsoLoginErrorType::PROVIDER_ERROR, exmtrans('login.saml_login_failed'), $reason);
             }
 
             $custom_login_user = SamlUser::with($login_setting->provider_name, $saml2Auth->getSaml2User(), true);
