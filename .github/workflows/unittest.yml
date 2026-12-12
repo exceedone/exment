@@ -64,6 +64,18 @@ jobs:
         run: |
           make ${{ matrix.db }}-init
 
+      # composer.dev.lock of that boilerplate commit has onelogin/php-saml 3.6.1 (with aacotroneo/laravel-saml2)
+      # and robrichards/xmlseclibs 3.1.1; Exment 6.2 needs onelogin/php-saml 4.6 and robrichards/xmlseclibs 4.0.2,
+      # which needs phpseclib/phpseclib 3 (league/flysystem-sftp 3, the SFTP adapter of phpseclib 2, is taken out here)
+      - name: Update onelogin/php-saml and robrichards/xmlseclibs
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php git config --global --add safe.directory '*'
+          docker compose -f docker-compose.yml exec -T php composer remove --no-update aacotroneo/laravel-saml2 league/flysystem-sftp
+          docker compose -f docker-compose.yml exec -T php composer require --no-update "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" "phpseclib/phpseclib:^3.0.57"
+          docker compose -f docker-compose.yml exec -T php composer update --no-interaction --with-dependencies aacotroneo/laravel-saml2 league/flysystem-sftp onelogin/php-saml robrichards/xmlseclibs phpseclib/phpseclib
+          docker compose -f docker-compose.yml exec -T php composer show onelogin/php-saml robrichards/xmlseclibs phpseclib/phpseclib
+
       # composer.dev.lock of that boilerplate commit has exceedone/laravel-admin v4.0.0;
       # Exment 6.2 needs ^4.2.3 (the security fixes of v6.2.17)
       - name: Update exceedone/laravel-admin
@@ -72,20 +84,6 @@ jobs:
           # composer update cannot resolve the path repository of exment here, so the package is replaced by the tag
           docker compose -f docker-compose.yml exec -T php sh -c 'rm -rf vendor/exceedone/laravel-admin && git clone -q --depth 1 -b v4.2.3 https://github.com/exceedone/laravel-admin.git vendor/exceedone/laravel-admin && composer dump-autoload -q'
           docker compose -f docker-compose.yml exec -T php grep -c '@json' vendor/exceedone/laravel-admin/resources/views/partials/toastr.blade.php
-
-      # composer.dev.lock of that boilerplate commit has onelogin/php-saml 3.6.1 (with aacotroneo/laravel-saml2)
-      # and robrichards/xmlseclibs 3.1.1; Exment 6.2 needs onelogin/php-saml 4.6 and robrichards/xmlseclibs 4.0.2,
-      # which needs phpseclib/phpseclib 3 (league/flysystem-sftp 3, the SFTP adapter of phpseclib 2, is taken out here)
-      - name: Update onelogin/php-saml and robrichards/xmlseclibs
-        working-directory: docker-exment
-        run: |
-          # composer reads the version of the path package ./exment from its git branch (the boilerplate requires dev-master)
-          git -C exment-boilerplate/exment checkout -B master
-          docker compose -f docker-compose.yml exec -T php git config --global --add safe.directory '*'
-          docker compose -f docker-compose.yml exec -T php composer remove --no-update aacotroneo/laravel-saml2 league/flysystem-sftp
-          docker compose -f docker-compose.yml exec -T php composer require --no-update "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" "phpseclib/phpseclib:^3.0.57" "exceedone/laravel-admin:^4.2.3"
-          docker compose -f docker-compose.yml exec -T php composer update --no-interaction --with-dependencies aacotroneo/laravel-saml2 league/flysystem-sftp onelogin/php-saml robrichards/xmlseclibs phpseclib/phpseclib exceedone/laravel-admin exceedone/exment
-          docker compose -f docker-compose.yml exec -T php composer show onelogin/php-saml robrichards/xmlseclibs phpseclib/phpseclib exceedone/laravel-admin
 
       - name: PHPUnit Test
         working-directory: docker-exment
