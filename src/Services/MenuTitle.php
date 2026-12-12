@@ -110,8 +110,11 @@ class MenuTitle
     }
 
     /**
-     * The name of the plugin in a language (Plugin::getPluginViewNameAttribute), for a menu of a
-     * plugin whose title is still the stored name of the plugin, or null.
+     * The title of a menu of a plugin in a language, or null: the title the plugin gives the entry it
+     * made (PluginMenuNames: menu_title of its language files) while the title is still one of
+     * them, or the name of the plugin (Plugin::getPluginViewNameAttribute) while the title is still
+     * the stored name of the plugin. Before this, the names the entry has itself
+     * (name_locale_<locale>, ownTitle()).
      *
      * @param array<string, mixed> $row
      */
@@ -124,6 +127,13 @@ class MenuTitle
         $plugin = is_nullorempty($target) ? null : \Exceedone\Exment\Model\Plugin::getEloquent($target);
         if (!isset($plugin)) {
             return null;
+        }
+        // the entry an app made with its title (「資産のアプリ」 of ExmentAssets): the title the
+        // plugin gives it in the language (an entry without name_locale_<locale> of its own, as
+        // one the plugin made after its install)
+        $own = \Exceedone\Exment\Services\Plugin\PluginMenuNames::title($plugin, array_get($row, 'title'), $locale ?? strval(app()->getLocale()));
+        if ($own !== null) {
+            return $own;
         }
         $stored = $plugin->storedViewName();
         if ($stored === '' || trim(strval(array_get($row, 'title'))) !== trim($stored)) {
