@@ -1508,7 +1508,8 @@ return [
         ],
         'message' => [
             'not_install_library' => '*Chưa thiết lập thư viện để thực thi :name. Vui lòng cài đặt theo <a href=":url" target="_blank">các bước tại đây<i class="fa fa-external-link"></i></a>.',
-            'saml_library_outdated' => '*Thư viện SAML (onelogin/php-saml :version) đã cũ. Để cập nhật lên :min_version trở lên, hãy chạy composer update onelogin/php-saml robrichards/xmlseclibs trên máy chủ.',
+            'saml_library_missing' => 'Đăng nhập SAML cần thư viện onelogin/php-saml nhưng thư viện này chưa được cài đặt. Trên máy chủ, trong thư mục Exment, hãy chạy: composer require :package',
+            'saml_library_outdated' => '*Thư viện SAML đã cũ (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version). Để cập nhật lên onelogin/php-saml 4.6, trên máy chủ, trong thư mục Exment, hãy chạy: :command',
             'login_provider_caution' => '*Trước tiên, cần có thiết lập bổ sung để đăng nhập bằng OAuth. Vui lòng cài đặt theo <a href=":url" target="_blank">các bước tại đây<i class="fa fa-external-link"></i></a>.',
             'login_test_description' => 'Kiểm tra đăng nhập bằng thông tin đăng nhập đã thiết lập.<br />Khuyến nghị thực hiện kiểm tra đăng nhập trước khi kích hoạt cài đặt đăng nhập.<br>*Nếu đã thay đổi giá trị thiết lập, vui lòng lưu trước rồi mới thực hiện kiểm tra.',
             'not_match_mapping' => ':mappingKey được chỉ định trong trường :key của Exment không có trong các trường từ nhà cung cấp.',

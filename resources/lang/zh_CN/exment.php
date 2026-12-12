@@ -1508,7 +1508,8 @@ return [
         ],
         'message' => [
             'not_install_library' => '※尚未设置执行 :name 所需的库。请按照<a href=":url" target="_blank">此处<i class="fa fa-external-link"></i></a>的步骤进行安装。',
-            'saml_library_outdated' => '※SAML 库（onelogin/php-saml :version）版本过旧。要更新到 :min_version 或更高版本，请在服务器上运行 composer update onelogin/php-saml robrichards/xmlseclibs。',
+            'saml_library_missing' => 'SAML 登录需要库 onelogin/php-saml，但尚未安装。请在服务器的 Exment 文件夹中运行：composer require :package',
+            'saml_library_outdated' => '※SAML 库版本过旧（onelogin/php-saml :version，robrichards/xmlseclibs :xmlseclibs_version）。要更新到 onelogin/php-saml 4.6，请在服务器的 Exment 文件夹中运行：:command',
             'login_provider_caution' => '※首先，需要进行 OAuth 登录的附加设置。请按照<a href=":url" target="_blank">此处<i class="fa fa-external-link"></i></a>的步骤进行安装。',
             'login_test_description' => '使用已设置的登录信息进行登录测试。<br />建议在启用登录设置之前先进行登录测试。<br>※如果更改了设置值，请先保存再进行测试。',
             'not_match_mapping' => 'Exment 字段 :key 中指定的 :mappingKey 未包含在提供方返回的字段中。',

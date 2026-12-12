@@ -92,10 +92,7 @@ class SamlService implements LoginServiceInterface
         }
 
         if (SamlLibrary::isOutdated()) {
-            $form->descriptionHtml('<span class="red">' . exmtrans('login.message.saml_library_outdated', [
-                'version' => esc_html(SamlLibrary::installedVersion()),
-                'min_version' => SamlLibrary::MIN_VERSION,
-            ]) . '</span>')
+            $form->descriptionHtml('<span class="red">' . SamlLibrary::outdatedMessage() . '</span>')
                 ->attribute(['data-filter' => json_encode(['key' => 'login_type', 'parent' => 1, 'value' => [LoginType::SAML]])]);
         }
 

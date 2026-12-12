@@ -26,8 +26,8 @@ class SamlAcsResponseCheckTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
-        if (!class_exists('\\Aacotroneo\\Saml2\\Saml2Auth')) {
-            $this->markTestSkipped('aacotroneo/laravel-saml2 is not installed.');
+        if (!class_exists(\OneLogin\Saml2\Auth::class)) {
+            $this->markTestSkipped('onelogin/php-saml is not installed.');
         }
         $this->initAllTest();
     }
