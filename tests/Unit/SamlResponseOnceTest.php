@@ -2,7 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Unit;
 
-use Exceedone\Exment\Services\Login\Saml\SamlAuthOnce;
+use Exceedone\Exment\Services\Login\Saml\SamlAuth;
 use Exceedone\Exment\Services\Login\Saml\SamlResponseOnce;
 use OneLogin\Saml2\Auth;
 
@@ -15,8 +15,8 @@ class SamlResponseOnceTest extends UnitTestBase
     protected function setUp(): void
     {
         parent::setUp();
-        if (!class_exists(Auth::class) || !class_exists('\\Aacotroneo\\Saml2\\Saml2Auth')) {
-            $this->markTestSkipped('onelogin/php-saml or aacotroneo/laravel-saml2 is not installed.');
+        if (!class_exists(Auth::class)) {
+            $this->markTestSkipped('onelogin/php-saml is not installed.');
         }
     }
 
@@ -95,6 +95,6 @@ class SamlResponseOnceTest extends UnitTestBase
      */
     protected function acs(string $message, string $assertion): ?array
     {
-        return (new SamlAuthOnce($this->auth($message, $assertion)))->acs();
+        return (new SamlAuth($this->auth($message, $assertion)))->acs();
     }
 }
