@@ -2,7 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Unit;
 
-use Exceedone\Exment\Services\Login\Saml\SamlAuthOnce;
+use Exceedone\Exment\Services\Login\Saml\SamlAuth;
 use Illuminate\Http\Request;
 use OneLogin\Saml2\Auth;
 
@@ -16,8 +16,8 @@ class SamlLogoutSessionTest extends UnitTestBase
     protected function setUp(): void
     {
         parent::setUp();
-        if (!class_exists(Auth::class) || !class_exists('\\Aacotroneo\\Saml2\\Saml2Auth')) {
-            $this->markTestSkipped('aacotroneo/laravel-saml2 is not installed.');
+        if (!class_exists(Auth::class)) {
+            $this->markTestSkipped('onelogin/php-saml is not installed.');
         }
     }
 
@@ -41,13 +41,13 @@ class SamlLogoutSessionTest extends UnitTestBase
     public function testTheLogoutUsesTheNameIdAndTheSessionIndexOfTheProcessedResponse(): void
     {
         $request = Request::create('/admin/saml/login/test/callback', 'POST');
-        $this->assertNull(SamlAuthOnce::keptSession($request), 'no response processed yet');
+        $this->assertNull(SamlAuth::keptSession($request), 'no response processed yet');
 
         // the login: the response is processed, and its session kept in the request
-        $login = new SamlAuthOnce($this->processed('alice@example.com', '_session-1', 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress'));
+        $login = new SamlAuth($this->processed('alice@example.com', '_session-1', 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress'));
         $this->assertNull($login->acs());
         $login->keepSession($request);
-        $kept = SamlAuthOnce::keptSession($request);
+        $kept = SamlAuth::keptSession($request);
         $this->assertSame(['sessionIndex' => '_session-1', 'nameId' => 'alice@example.com', 'nameIdFormat' => 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress'], $kept);
 
         // the logout, by another object: the LogoutRequest names that session
@@ -55,13 +55,13 @@ class SamlLogoutSessionTest extends UnitTestBase
         $auth->expects($this->once())->method('logout')
             ->with('https://sp.example/admin/saml/logout', [], 'alice@example.com', '_session-1', true, 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress', null)
             ->willReturn('https://idp.example/slo');
-        $this->assertSame('https://idp.example/slo', (new SamlAuthOnce($auth))->logoutSession('https://sp.example/admin/saml/logout', $kept, 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', true));
+        $this->assertSame('https://idp.example/slo', (new SamlAuth($auth))->logoutSession('https://sp.example/admin/saml/logout', $kept, 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', true));
     }
 
     public function testAnObjectThatProcessedNoResponseHasNoSession(): void
     {
         // what the controller read before: an Auth that has seen no response
-        $session = (new SamlAuthOnce($this->processed(null, null, null)))->sessionOfResponse();
+        $session = (new SamlAuth($this->processed(null, null, null)))->sessionOfResponse();
         $this->assertSame(['sessionIndex' => null, 'nameId' => null, 'nameIdFormat' => null], $session);
     }
 
@@ -71,7 +71,7 @@ class SamlLogoutSessionTest extends UnitTestBase
         $auth->expects($this->once())->method('logout')
             ->with('https://sp.example/admin/saml/logout', [], 'alice', '_session-2', true, 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', null)
             ->willReturn(null);
-        (new SamlAuthOnce($auth))->logoutSession('https://sp.example/admin/saml/logout', ['sessionIndex' => '_session-2', 'nameId' => 'alice'], 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', true);
+        (new SamlAuth($auth))->logoutSession('https://sp.example/admin/saml/logout', ['sessionIndex' => '_session-2', 'nameId' => 'alice'], 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', true);
     }
 
     public function testASessionWithoutNameIdSendsNone(): void
@@ -81,6 +81,6 @@ class SamlLogoutSessionTest extends UnitTestBase
         $auth->expects($this->once())->method('logout')
             ->with('https://sp.example/admin/saml/logout', [], null, null, true, 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', null)
             ->willReturn(null);
-        (new SamlAuthOnce($auth))->logoutSession('https://sp.example/admin/saml/logout', null, 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', true);
+        (new SamlAuth($auth))->logoutSession('https://sp.example/admin/saml/logout', null, 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', true);
     }
 }
