@@ -312,7 +312,7 @@
     "admin_menu": [
         {
             "title": "System Performance Log",
-            "icon": "fa-brands fa-blogger",
+            "icon": "fa-area-chart",
             "uri": "system_logs",
             "options": [],
             "menu_type": "table",
