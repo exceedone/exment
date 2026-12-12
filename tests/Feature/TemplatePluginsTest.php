@@ -219,6 +219,72 @@ class TemplatePluginsTest extends FeatureTestBase
         $this->assertNotContains(static::NAME, array_column($json[TemplatePlugins::CONFIG_KEY] ?? [], 'name'));
     }
 
+    public function testPluginsChosenWithoutTheTargetAreCarried(): void
+    {
+        $plugin = $this->installByHand('1.0.0');
+        $this->turn(true);
+        $this->be($this->admin());
+
+        // the plugin chosen in the list, the target "plugins" not checked: carried all the same
+        [$json, $names] = $this->exportedConfig([TemplateExportTarget::TABLE], ['custom_value_edit_all'], [$plugin->id]);
+        $this->assertSame([['name' => static::NAME, 'version' => '1.0.0', 'uuid' => static::UUID, 'signed' => false]], $json[TemplatePlugins::CONFIG_KEY] ?? null);
+        $this->assertContains('plugins/' . static::NAME . '/Plugin.php', $names);
+
+        // nothing chosen and the target not checked: no plugins (the tables' plugins are not added)
+        [$json, $names] = $this->exportedConfig([TemplateExportTarget::TABLE], ['custom_value_edit_all'], []);
+        $this->assertArrayNotHasKey(TemplatePlugins::CONFIG_KEY, $json);
+        $this->assertEmpty(array_filter($names, fn ($name) => str_starts_with($name, 'plugins/')));
+        // an empty value of the list (the form sends one) is not a choice
+        [$json] = $this->exportedConfig([TemplateExportTarget::TABLE], ['custom_value_edit_all'], ['']);
+        $this->assertArrayNotHasKey(TemplatePlugins::CONFIG_KEY, $json);
+
+        // the feature off: nothing carried, even when chosen
+        $this->turn(false);
+        [$json] = $this->exportedConfig([TemplateExportTarget::TABLE], ['custom_value_edit_all'], [$plugin->id]);
+        $this->assertArrayNotHasKey(TemplatePlugins::CONFIG_KEY, $json);
+    }
+
+    public function testTheExportFormCarriesPluginsChosenWithoutTheTarget(): void
+    {
+        $plugin = $this->installByHand('1.0.0');
+        $this->turn(true);
+        $this->be($this->admin());
+
+        // as the form sends it: the target "plugins" not checked, a plugin chosen in the list
+        $response = $this->post(admin_url('template/export'), [
+            'template_name' => static::TEMPLATE,
+            'template_view_name' => 'Test',
+            'export_target' => ['', TemplateExportTarget::TABLE],
+            'target_tables' => ['', 'custom_value_edit_all'],
+            'target_plugins' => ['', strval($plugin->id)],
+        ])->assertOk();
+        $download = $response->baseResponse;
+        $this->assertInstanceOf(\Symfony\Component\HttpFoundation\BinaryFileResponse::class, $download);
+        $path = $download->getFile()->getPathname();
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($path) === true);
+        $config = json_decode(strval($zip->getFromName('config.json')), true);
+        $hasPlugin = $zip->locateName('plugins/' . static::NAME . '/Plugin.php') !== false;
+        $zip->close();
+        @unlink($path);
+        $this->assertSame([static::NAME], array_column($config[TemplatePlugins::CONFIG_KEY] ?? [], 'name'));
+        $this->assertTrue($hasPlugin);
+    }
+
+    public function testTheExportPageChecksTheTargetWhenAPluginIsChosen(): void
+    {
+        $this->turn(true);
+        \ExmentAdminCore\Admin\Admin::$script = [];
+        $controller = app(\Exceedone\Exment\Controllers\TemplateController::class);
+        (new \ReflectionMethod($controller, 'exportBoxForm'))->invoke($controller);
+        $script = implode("\n", \ExmentAdminCore\Admin\Admin::$script);
+        \ExmentAdminCore\Admin\Admin::$script = [];
+        $this->assertStringContainsString('select[name="target_plugins[]"]', $script);
+        $this->assertStringContainsString('input[name="export_target[]"]', $script);
+        $this->assertStringContainsString('"' . TemplateExportTarget::PLUGIN . '"', $script);
+        $this->assertStringContainsString("prop('checked', true)", $script);
+    }
+
     /**
      * @param array<int, string> $targets
      * @param array<int, string> $tables
