@@ -1189,7 +1189,7 @@
         },
         {
             "suuid": "99120fd4b360e15993d2",
-            "view_view_name": "Infomation list",
+            "view_view_name": "Information list",
 			"view_kind_type": 0,
             "custom_view_columns": [
                 {
@@ -1252,7 +1252,7 @@
                 {
                     "row_no": "1",
                     "column_no": "1",
-                    "dashboard_box_view_name": "Infomation list",
+                    "dashboard_box_view_name": "Information list",
                     "dashboard_box_type": "list",
                     "options": {
                         "target_table_name": "information",

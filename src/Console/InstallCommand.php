@@ -73,7 +73,8 @@ class InstallCommand extends AdminInstallCommand
     /**
      * The work in the background (notifications, mails, the search index) waits in the queue until
      * something runs it. With a queue other than "sync" and nothing running it, it only piles up:
-     * say how to run it, the worker or cron (the system setting queue_by_cron).
+     * say how to run it: a worker that keeps running, or one cron starts every minute (as the
+     * tuning page says, QueueTuning). 7.3 has no setting "queue_by_cron" (8.0 has).
      */
     protected function tellAboutTheQueue(): void
     {
@@ -85,7 +86,7 @@ class InstallCommand extends AdminInstallCommand
         $this->line('');
         $this->info("The queue of this site is \"{$connection}\": notifications and mails wait in it until something runs them. One of:");
         $this->line("  - a worker that keeps running (supervisor, systemd): php {$base}" . DIRECTORY_SEPARATOR . 'artisan queue:work --tries=3');
-        $this->line("  - a server where nothing may keep running: cron every minute, * * * * * php {$base}" . DIRECTORY_SEPARATOR . 'artisan schedule:run, and turn on "' . strval(exmtrans('system.queue_by_cron')) . '" in the settings of the search (or QUEUE_CONNECTION=sync in .env: the work is done while the page saves)');
+        $this->line("  - a server where nothing may keep running: cron every minute, * * * * * cd {$base} && php artisan queue:work --stop-when-empty --max-time=50 --tries=3 (or QUEUE_CONNECTION=sync in .env: the work is done while the page saves)");
     }
 
     /**
