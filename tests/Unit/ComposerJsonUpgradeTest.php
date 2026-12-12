@@ -140,6 +140,42 @@ JSON;
         $this->assertSame([], ComposerJsonUpgrade::plan($json), 'nothing more to change');
     }
 
+    public function testTheHookThatStaysIsWrittenOneItemALine(): void
+    {
+        $before = $this->updatedFrom73();
+        $after = ComposerJsonUpgrade::apply($before, ComposerJsonUpgrade::plan((array) json_decode($before, true)));
+        $this->assertNotNull($after);
+        // as composer itself writes composer.json, not ["..."] on one line
+        $this->assertStringContainsString(
+            "        \"pre-package-uninstall\": [\n"
+            . "            \"Illuminate\\\\Foundation\\\\ComposerScripts::prePackageUninstall\"\n"
+            . "        ]\n",
+            $after
+        );
+        $this->assertStringNotContainsString('": ["', $after);
+        // the lists that were not changed stay as they were
+        $this->assertStringContainsString(
+            "        \"post-autoload-dump\": [\n"
+            . "            \"Illuminate\\\\Foundation\\\\ComposerScripts::postAutoloadDump\",\n"
+            . "            \"@php artisan package:discover --ansi\"\n"
+            . "        ],\n",
+            $after
+        );
+    }
+
+    public function testMultilineKeepsTheIndentAndTheNewlineOfTheFile(): void
+    {
+        $contents = "{\r\n  \"scripts\": {\r\n    \"pre-package-uninstall\": [\"A\\\\B::c\", \"x [y], \\\"z\\\"\"],\r\n    \"other\": [\"d\"]\r\n  }\r\n}\r\n";
+        $result = ComposerJsonUpgrade::multiline($contents, 'pre-package-uninstall');
+        $this->assertSame(
+            "{\r\n  \"scripts\": {\r\n    \"pre-package-uninstall\": [\r\n      \"A\\\\B::c\",\r\n      \"x [y], \\\"z\\\"\"\r\n    ],\r\n    \"other\": [\"d\"]\r\n  }\r\n}\r\n",
+            $result
+        );
+        $this->assertSame(json_decode($contents, true), json_decode($result, true));
+        // already one item a line: nothing to do
+        $this->assertSame($result, ComposerJsonUpgrade::multiline($result, 'pre-package-uninstall'));
+    }
+
     public function testAHookWithOnlyMissingClassesIsTakenOut(): void
     {
         $contents = <<<'JSON'

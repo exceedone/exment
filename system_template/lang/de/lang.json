@@ -563,7 +563,7 @@
         {
             "menu_type": "system",
             "menu_name": "api_setting",
-            "title": "API-Einstellungen"
+            "title": "Einstellungen der API-Apps"
         },
         {
             "menu_type": "system",
@@ -698,7 +698,7 @@
         {
             "menu_type": "system",
             "menu_name": "version_thinning",
-            "title": "Ausdünnen der Versionen"
+            "title": "Ausdünnen älterer Dateiversionen"
         },
         {
             "menu_type": "system",
