@@ -1,11 +1,11 @@
 {
     "template_view_name": "システムパフォーマンスログ",
-    "description": "実行URL、ユーザ、時間、SQLクエリを含むシステムパフォーマンスログを記録するためのテンプレートです。",
+    "description": "実行URL、ユーザー、時間、SQLクエリを含むシステムパフォーマンスログを記録するためのテンプレートです。",
     "custom_tables": [
         {
             "table_name": "system_logs",
             "table_view_name": "システムパフォーマンスログ",
-            "description": "実行SQLクエリ、実行URL、ユーザ、時間などのシステムパフォーマンスログを記録します。",
+            "description": "実行SQLクエリ、実行URL、ユーザー、時間などのシステムパフォーマンスログを記録します。",
             "custom_columns": [
                 {
                     "column_name": "url",
@@ -13,7 +13,7 @@
                 },
                 {
                     "column_name": "email",
-                    "column_view_name": "実行ユーザ"
+                    "column_view_name": "実行ユーザー"
                 },
                 {
                     "column_name": "create_at",
