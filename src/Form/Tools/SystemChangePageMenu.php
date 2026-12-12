@@ -129,7 +129,7 @@ class SystemChangePageMenu extends ModalTileMenuButton
             // the layouts of the documents, while they are used
             [
                 'href' => admin_url('document_layout'),
-                'icon' => 'fa-file-pdf-o',
+                'icon' => 'fa-columns',
                 'header' => exmtrans('document_layout.manage.header'),
                 'description' => exmtrans('document_layout.manage.description'),
                 'permission' => \Exceedone\Exment\Services\Document\DocumentLayouts::enabled() && \Exment::user()->hasPermission(Permission::SYSTEM),

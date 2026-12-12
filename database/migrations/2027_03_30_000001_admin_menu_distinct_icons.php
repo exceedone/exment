@@ -6,15 +6,18 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * No two menus of Exment with the same icon (ISS03068, after 2027_03_29_000001): the menu folded
- * shows only the icons. Three pages of the settings had the icon of another menu:
+ * shows only the icons. Four pages of the settings had the icon of another menu:
  *
  * - the settings of the safety check: fa-heartbeat, as the safety check itself (the page of every day)
  * - the menu: fa-sitemap, as the table "organization"
  * - the issuer of the documents: fa-building, as the table "base_info"
+ * - the layouts of the documents: fa-file-pdf-o, in Lucide the picture of fa-file-text and
+ *   fa-file-text-o (the contracts, the quotes) -> fa-columns
  *
- * And two tables of the sales pack (templates/sales_pack), the table and its menu:
+ * And three tables of the sales pack (templates/sales_pack), the table and its menu:
  *
- * - the activities (sales_activity): fa-comments, as the group "Groupware" -> fa-history
+ * - the activities (sales_activity): fa-comments, as the group "Groupware" -> fa-address-book
+ * - the quotes (sales_quote): fa-file-text-o, in Lucide the picture of the contracts -> fa-calculator
  * - the invoices (sales_invoice): fa-file-text, as the contracts (sales_contract) -> fa-money
  *
  * Only an icon that is still the one Exment gave changes; an icon an administrator chose stays.
@@ -28,12 +31,14 @@ return new class extends Migration
             'safety_check_setting' => ['fa-heartbeat', 'fa-sliders'],
             'menu' => ['fa-sitemap', 'fa-bars'],
             'document_issuer' => ['fa-building', 'fa-address-card'],
+            'document_layout' => ['fa-file-pdf-o', 'fa-columns'],
         ],
     ];
 
     /** The tables of the packs: table_name => [the icon Exment gave, the new one] (the table and its menu) */
     public const TABLE_ICONS = [
-        'sales_activity' => ['fa-comments', 'fa-history'],
+        'sales_activity' => ['fa-comments', 'fa-address-book'],
+        'sales_quote' => ['fa-file-text-o', 'fa-calculator'],
         'sales_invoice' => ['fa-file-text', 'fa-money'],
     ];
 

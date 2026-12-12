@@ -744,7 +744,7 @@
             "showlist_flg": "1",
             "order": "0",
             "options": {
-                "icon": "fa-file-text-o",
+                "icon": "fa-calculator",
                 "comment_flg": "1",
                 "revision_flg": "1",
                 "attachment_flg": "1",
@@ -1408,7 +1408,7 @@
             "showlist_flg": "1",
             "order": "0",
             "options": {
-                "icon": "fa-history",
+                "icon": "fa-address-book",
                 "comment_flg": "1",
                 "revision_flg": "1",
                 "attachment_flg": "1",
@@ -7639,7 +7639,7 @@
         {
             "order": "4",
             "title": "見積",
-            "icon": "fa-file-text-o",
+            "icon": "fa-calculator",
             "uri": "sales_quote",
             "options": null,
             "menu_type": "table",
@@ -7661,7 +7661,7 @@
         {
             "order": "10",
             "title": "活動の記録",
-            "icon": "fa-history",
+            "icon": "fa-address-book",
             "uri": "sales_activity",
             "options": null,
             "menu_type": "table",
