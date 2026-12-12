@@ -327,7 +327,8 @@ class LoginSettingController extends AdminControllerBase
             $errors[] = LoginType::OAUTH();
         }
 
-        if (!class_exists('\\Aacotroneo\\Saml2\\Saml2Auth')) {
+        // onelogin/php-saml (no more aacotroneo/laravel-saml2)
+        if (!\Exceedone\Exment\Services\Login\Saml\SamlAuth::available()) {
             $errors[] = LoginType::SAML();
         }
 
