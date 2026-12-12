@@ -31,6 +31,16 @@ class Prepare74
      */
     public const PLATFORM_PHP = '8.3.0';
 
+    /**
+     * The advisory of tecnickcom/tcpdf < 7 (SSRF when TCPDF loads a remote resource): Composer 2.9
+     * or later does not install tcpdf 6.x with it, and elibyy/tcpdf-laravel (also ^13.0) needs
+     * tcpdf 6, so "composer update -W" stops. Exment gives TCPDF only escaped text, local files and
+     * inline image data, never a URL. Added to "config.audit.ignore" as exment-boilerplate does;
+     * to be taken out with the move to TCPDF 7.
+     */
+    public const AUDIT_IGNORE = 'PKSA-2q83-1815-s24b';
+    public const AUDIT_IGNORE_REASON = 'tecnickcom/tcpdf 6.x (required by elibyy/tcpdf-laravel): Exment gives TCPDF only escaped text, local files and inline image data, never a URL. To be removed with the move to TCPDF 7.';
+
     /** the version of Exment the composer.json is set to */
     public const EXMENT = '^8.0';
 
@@ -167,6 +177,12 @@ class Prepare74
         if ($platform !== null && static::platformPhpTooOld($platform)) {
             $changes[] = ['section' => 'config.platform', 'package' => 'php', 'from' => $platform, 'to' => static::PLATFORM_PHP];
         }
+        // "config": {"audit": {"ignore": ...}}: Composer 2.9 or later stops on tcpdf 6 without it
+        // ("from" is the advisories the site ignores already)
+        $ignored = static::auditIgnored($json);
+        if (!in_array(static::AUDIT_IGNORE, $ignored, true)) {
+            $changes[] = ['section' => 'config.audit.ignore', 'package' => static::AUDIT_IGNORE, 'from' => implode(' ', $ignored), 'to' => static::AUDIT_IGNORE_REASON];
+        }
 
         $added = [];
         foreach (array_keys(is_array($json['require'] ?? null) ? $json['require'] : []) as $package) {
@@ -190,6 +206,21 @@ class Prepare74
         $platform = is_array($config['platform'] ?? null) ? $config['platform'] : [];
         $php = $platform['php'] ?? null;
         return is_string($php) && $php !== '' ? $php : null;
+    }
+
+    /**
+     * The advisories in "config.audit.ignore": a list of ids, or an object of id => reason.
+     *
+     * @param array<string, mixed> $json
+     * @return string[]
+     */
+    public static function auditIgnored(array $json): array
+    {
+        $config = is_array($json['config'] ?? null) ? $json['config'] : [];
+        $audit = is_array($config['audit'] ?? null) ? $config['audit'] : [];
+        $ignore = is_array($audit['ignore'] ?? null) ? $audit['ignore'] : [];
+        $ids = array_is_list($ignore) ? $ignore : array_keys($ignore);
+        return array_values(array_map('strval', array_filter($ids, 'is_scalar')));
     }
 
     /**
@@ -224,6 +255,23 @@ class Prepare74
                     $json['config']['platform'] = [];
                 }
                 $json['config']['platform'][$change['package']] = $change['to'];
+                continue;
+            }
+            if ($change['section'] === 'config.audit.ignore') {
+                if (!is_array($json['config'] ?? null)) {
+                    $json['config'] = [];
+                }
+                if (!is_array($json['config']['audit'] ?? null)) {
+                    $json['config']['audit'] = [];
+                }
+                $ignore = is_array($json['config']['audit']['ignore'] ?? null) ? $json['config']['audit']['ignore'] : [];
+                // a list stays a list; else id => reason (the way of exment-boilerplate)
+                if (count($ignore) > 0 && array_is_list($ignore)) {
+                    $ignore[] = $change['package'];
+                } else {
+                    $ignore[$change['package']] = $change['to'];
+                }
+                $json['config']['audit']['ignore'] = $ignore;
                 continue;
             }
             if (!is_array($json[$change['section']] ?? null)) {
@@ -276,6 +324,10 @@ class Prepare74
         foreach ($plan['changes'] as $change) {
             if ($change['section'] === 'config.platform') {
                 $lines[] = 'composer config platform.' . $change['package'] . ' ' . $change['to'];
+            }
+            if ($change['section'] === 'config.audit.ignore') {
+                // "composer config audit.ignore" sets the whole list: the ones there already too
+                $lines[] = 'composer config audit.ignore ' . trim($change['from'] . ' ' . $change['package']);
             }
         }
         $lines[] = 'composer update -W';
