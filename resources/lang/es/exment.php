@@ -4826,7 +4826,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'menu_name' => 'Nombre del menú',
         'title' => 'Nombre visible del menú',
         'visible_role_groups' => 'Grupos de roles que lo ven',
-        'visible_role_groups_help' => 'Muestra este grupo del menú, con los menús que contiene, solo a los miembros de los grupos de roles elegidos. Si se deja vacío, se muestra a todos, como antes (los permisos de los menús que contiene siguen aplicándose). Los administradores del sistema siempre lo ven.',
+        'visible_role_groups_help' => 'Muestra este grupo del menú, con los menús que contiene, solo a los miembros de los grupos de roles elegidos. Si se deja vacío, se muestra a todos, como antes (los permisos de los menús que contiene siguen aplicándose). Los administradores del sistema siempre lo ven. Los demás siguen viendo los menús de las tablas sobre las que tienen permiso.',
         // the groups of the admin screens in the menu of a new site (7.4.0, ISS03082)
         'admin_groups' => [
             'data' => 'Administración: Datos',

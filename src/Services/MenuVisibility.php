@@ -23,8 +23,9 @@ use Exceedone\Exment\Model\System;
  *    it refuses, also from the editing.
  * 3. The user (isVisible(), tree()): the permissions, the organizations not
  *    used, a group only for some role groups (a system administrator always
- *    sees it), a group of the feature map with nothing in it; a group shows
- *    when one of its children shows. The answers are kept for the request,
+ *    sees it; anyone else sees in it only the menus of the tables they have
+ *    a permission on), a group of the feature map with nothing in it; a group
+ *    shows when one of its children shows. The answers are kept for the request,
  *    for each user apart (cleared with System::clearRequestSession()).
  *
  * For the left menu: tree(). For the editing of the menus:
@@ -241,15 +242,15 @@ class MenuVisibility
      * @param array<int, string> $targetTables
      * @return array<int, array<string, mixed>>
      */
-    protected function filterTree(array $nodes, array $targetTables = []): array
+    protected function filterTree(array $nodes, array $targetTables = [], bool $tablesOnly = false): array
     {
         $results = [];
         foreach ($nodes as $node) {
-            if (!$this->isVisible($node, $targetTables)) {
+            if (!$this->isVisibleIn($node, $targetTables, $tablesOnly)) {
                 continue;
             }
             if (isset($node['children']) && is_array($node['children'])) {
-                $node['children'] = $this->filterTree($node['children'], $targetTables);
+                $node['children'] = $this->filterTree($node['children'], $targetTables, $tablesOnly || $this->outsideGroup($node));
             }
             $results[] = $node;
         }
@@ -265,6 +266,19 @@ class MenuVisibility
      */
     public function isVisible($item, array $targetTables = []): bool
     {
+        return $this->isVisibleIn($item, $targetTables, false);
+    }
+
+    /**
+     * isVisible(), inside a group only for some role groups the user is not
+     * in ($tablesOnly): there only the menus of the tables the user has a
+     * permission on show.
+     *
+     * @param mixed $item
+     * @param array<int, string> $targetTables
+     */
+    protected function isVisibleIn($item, array $targetTables, bool $tablesOnly): bool
+    {
         if (is_string($item)) {
             $item = ['uri' => $item];
         } elseif (is_object($item) && method_exists($item, 'toArray')) {
@@ -279,14 +293,14 @@ class MenuVisibility
 
         $memoKey = $this->memoKey();
         if (!isset($memoKey)) {
-            return $this->compute($item, $targetTables);
+            return $this->compute($item, $targetTables, $tablesOnly);
         }
-        $key = md5(strval(json_encode([static::signature($item), array_values($targetTables)])));
+        $key = md5(strval(json_encode([static::signature($item), array_values($targetTables), $tablesOnly])));
         $memo = System::requestSession($memoKey);
         if (is_array($memo) && array_key_exists($key, $memo)) {
             return boolval($memo[$key]);
         }
-        $result = $this->compute($item, $targetTables);
+        $result = $this->compute($item, $targetTables, $tablesOnly);
         $memo = System::requestSession($memoKey);
         $memo = is_array($memo) ? $memo : [];
         $memo[$key] = $result;
@@ -351,7 +365,7 @@ class MenuVisibility
      * @param array<string, mixed> $item
      * @param array<int, string> $targetTables
      */
-    protected function compute(array $item, array $targetTables): bool
+    protected function compute(array $item, array $targetTables, bool $tablesOnly = false): bool
     {
         /** @var LoginUser $user */
         $user = $this->user;
@@ -369,10 +383,13 @@ class MenuVisibility
             return false;
         }
 
-        // a parent menu (a group of the menu) with role groups: only for the
-        // members of one of them (the system administrators always see it)
-        if (array_get($item, 'menu_type') == MenuType::PARENT_NODE && !$this->canSeeGroup($item)) {
-            return false;
+        // a parent menu (a group of the menu) with role groups: for the
+        // members of one of them (the system administrators always see it).
+        // Anyone else sees in it only the menus of the tables they have a
+        // permission on (e.g. a pack's group for its role groups, and a user
+        // given the tables by another role group), and the group with them.
+        if ($this->outsideGroup($item)) {
+            $tablesOnly = true;
         }
 
         // a group of the feature map (Define::MENU_GROUP_DEFINITION) with nothing
@@ -392,10 +409,15 @@ class MenuVisibility
         // if children have true result, return true;
         if (array_key_exists('children', $item)) {
             foreach (static::children($item) as $child) {
-                if ($this->isVisible($child, $targetTables)) {
+                if ($this->isVisibleIn($child, $targetTables, $tablesOnly)) {
                     return true;
                 }
             }
+            return false;
+        }
+
+        // in a group the user is not one of the role groups of: only a table
+        if ($tablesOnly && array_get($item, 'menu_type') != MenuType::TABLE) {
             return false;
         }
 
@@ -418,6 +440,17 @@ class MenuVisibility
             return false;
         }
         return true;
+    }
+
+    /**
+     * A parent menu with role groups the user is not in (and not a system
+     * administrator): only the menus of their tables show in it.
+     *
+     * @param mixed $item
+     */
+    protected function outsideGroup($item): bool
+    {
+        return is_array($item) && array_get($item, 'menu_type') == MenuType::PARENT_NODE && !$this->canSeeGroup($item);
     }
 
     /**
