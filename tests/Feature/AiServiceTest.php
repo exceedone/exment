@@ -325,13 +325,18 @@ class AiServiceTest extends FeatureTestBase
                 $this->assertSame($status, $e->status);
                 $this->assertSame(in_array($code, [AiServiceException::RATE_LIMITED, AiServiceException::UNREACHABLE], true), $e->retryable(), $code);
                 $this->assertStringNotContainsString($this->token, $e->getMessage());
-                if ($code === AiServiceException::RATE_LIMITED) {
-                    $this->assertSame($status === 429 ? 30 : null, $e->retryAfter);
-                }
                 if ($code === AiServiceException::INSUFFICIENT_CREDITS) {
                     $this->assertSame('https://manage.exments.com/credits', $e->buyUrl);
                 }
             }
+        }
+        // the seconds of Retry-After
+        $answer = Http::response(['message' => 'x', 'error_code' => 'rate_limited'], 429, ['Retry-After' => '30']);
+        try {
+            $client->site(true);
+            $this->fail('no exception');
+        } catch (AiServiceException $e) {
+            $this->assertSame(30, $e->retryAfter);
         }
         // a 404 with not_found: a request the service does not know (or of another site)
         $answer = Http::response(['message' => 'x', 'error_code' => 'not_found'], 404);
