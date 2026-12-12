@@ -99,7 +99,7 @@ composer require --dev nunomaduro/larastan=~2.6
 composer require pragmarx/google2fa
 composer require simplesoftwareio/simple-qrcode=^2.0.0
 composer require laravel/socialite=~5.1
-composer require aacotroneo/laravel-saml2
+composer require onelogin/php-saml:^4.6
 composer require league/flysystem-ftp ~3.0
 composer require phpseclib/phpseclib ^2.0
 composer require league/flysystem-sftp ~3.0

@@ -91,6 +91,11 @@ class SamlService implements LoginServiceInterface
             return;
         }
 
+        if (SamlLibrary::isOutdated()) {
+            $form->descriptionHtml('<span class="red">' . SamlLibrary::outdatedMessage() . '</span>')
+                ->attribute(['data-filter' => json_encode(['key' => 'login_type', 'parent' => 1, 'value' => [LoginType::SAML]])]);
+        }
+
         if (!isset($login_setting)) {
             $form->text('saml_name', exmtrans('login.saml_name'))
             ->help(sprintf(exmtrans('common.help.max_length'), 30) . exmtrans('common.help_code'))
