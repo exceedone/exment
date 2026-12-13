@@ -218,18 +218,19 @@ JSON;
 
     public function testTheConstraints(): void
     {
-        // the 7.2 line: ~7.2.15 (>=7.2.15 <7.3.0)
-        $this->assertSame('~7.2.15', SiteUpgrade::EXMENT);
-        $this->assertTrue(SiteUpgrade::needsConstraint('v7.2.14', '~7.2.15'));
-        $this->assertTrue(SiteUpgrade::needsConstraint('7.2.13', '~7.2.15'));
-        $this->assertTrue(SiteUpgrade::needsConstraint('^7.0', '~7.2.15'));
-        $this->assertTrue(SiteUpgrade::needsConstraint('^7.2', '~7.2.15'));
-        $this->assertTrue(SiteUpgrade::needsConstraint('~7.2', '~7.2.15'));
-        $this->assertTrue(SiteUpgrade::needsConstraint('~7.2.14', '~7.2.15'));
-        $this->assertTrue(SiteUpgrade::needsConstraint('*', '~7.2.15'));
-        $this->assertFalse(SiteUpgrade::needsConstraint('~7.2.15', '~7.2.15'));
-        $this->assertFalse(SiteUpgrade::needsConstraint('~7.2.16', '~7.2.15'));
-        $this->assertFalse(SiteUpgrade::needsConstraint('dev-develop/7.2.12', '~7.2.15'));
+        // the 7.2 line: ~7.2.16 (>=7.2.16 <7.3.0; 7.2.15 was taken off Packagist)
+        $this->assertSame('~7.2.16', SiteUpgrade::EXMENT);
+        $this->assertTrue(SiteUpgrade::needsConstraint('v7.2.14', '~7.2.16'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('7.2.13', '~7.2.16'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('^7.0', '~7.2.16'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('^7.2', '~7.2.16'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('~7.2', '~7.2.16'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('~7.2.14', '~7.2.16'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('~7.2.15', '~7.2.16'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('*', '~7.2.16'));
+        $this->assertFalse(SiteUpgrade::needsConstraint('~7.2.16', '~7.2.16'));
+        $this->assertFalse(SiteUpgrade::needsConstraint('~7.2.17', '~7.2.16'));
+        $this->assertFalse(SiteUpgrade::needsConstraint('dev-develop/7.2.12', '~7.2.16'));
         // what is set never takes 7.3 (it needs the steps of its manual)
         $parser = new \Composer\Semver\VersionParser();
         $this->assertTrue($parser->parseConstraints(SiteUpgrade::EXMENT)->matches(new \Composer\Semver\Constraint\Constraint('==', $parser->normalize('7.2.99'))));
