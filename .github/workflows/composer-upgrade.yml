@@ -27,26 +27,26 @@ jobs:
       matrix:
         include:
           # aacotroneo/laravel-saml2 2.1 (onelogin/php-saml 3 through it)
-          - { site: boilerplate-7.3.0, composer: '2.8.12', expect: '7.3.11' }
+          - { site: boilerplate-7.3.0, composer: '2.8.12', expect: new }
           # also onelogin/php-saml ^3.11 in the site's own "require"
-          - { site: boilerplate-7.3.9, composer: '2.8.12', expect: '7.3.11' }
+          - { site: boilerplate-7.3.9, composer: '2.8.12', expect: new }
           # the zip of exment.net (no SAML packages)
-          - { site: zip-7.3.9, composer: '2.8.12', expect: '7.3.11' }
+          - { site: zip-7.3.9, composer: '2.8.12', expect: new }
           # Composer 2.9 and later (v2: the latest) block the packages with a security advisory by default: shown
           # (whatever the version of Exment), not fixed by Exment
           - { site: boilerplate-7.3.0, composer: 'v2', expect: blocked }
           - { site: zip-7.3.9, composer: 'v2', expect: blocked }
           # php artisan exment:update: composer.json fixed first (SiteUpgrade), then composer update
-          - { site: boilerplate-7.3.0, composer: '2.8.12', expect: '7.3.11', fix: 1 }
-          - { site: boilerplate-7.3.0, composer: '2.11', expect: '7.3.11', fix: 1 }
-          - { site: boilerplate-7.3.9, composer: '2.11', expect: '7.3.11', fix: 1 }
-          - { site: zip-7.3.9, composer: '2.8.12', expect: '7.3.11', fix: 1 }
-          - { site: zip-7.3.9, composer: '2.11', expect: '7.3.11', fix: 1 }
-          - { site: zip-7.3.9-pinned, composer: '2.11', expect: '7.3.11', fix: 1 }
-          # a site on 7.3.11 (taken off Packagist): composer update moves it up to 7.3.12, not down
-          - { site: zip-7.3.9, composer: '2.8.12', old: '7.3.11', new: '7.3.12', expect: '7.3.12', fix: 1, from_checkout: 1 }
-          - { site: zip-7.3.9, composer: '2.11', old: '7.3.11', new: '7.3.12', expect: '7.3.12', fix: 1, from_checkout: 1 }
-          - { site: boilerplate-7.3.9, composer: '2.11', old: '7.3.11', new: '7.3.12', expect: '7.3.12', fix: 1, from_checkout: 1 }
+          - { site: boilerplate-7.3.0, composer: '2.8.12', expect: new, fix: 1 }
+          - { site: boilerplate-7.3.0, composer: '2.11', expect: new, fix: 1 }
+          - { site: boilerplate-7.3.9, composer: '2.11', expect: new, fix: 1 }
+          - { site: zip-7.3.9, composer: '2.8.12', expect: new, fix: 1 }
+          - { site: zip-7.3.9, composer: '2.11', expect: new, fix: 1 }
+          - { site: zip-7.3.9-pinned, composer: '2.11', expect: new, fix: 1 }
+          # a site on 7.3.11 (taken off Packagist): composer update moves it up to the next version, not down
+          - { site: zip-7.3.9, composer: '2.8.12', old: '7.3.11', expect: new, fix: 1, from_checkout: 1 }
+          - { site: zip-7.3.9, composer: '2.11', old: '7.3.11', expect: new, fix: 1, from_checkout: 1 }
+          - { site: boilerplate-7.3.9, composer: '2.11', old: '7.3.11', expect: new, fix: 1, from_checkout: 1 }
     steps:
       - uses: actions/checkout@v4
 
@@ -61,5 +61,5 @@ jobs:
           FIX: ${{ matrix.fix || 0 }}
           OLD_FROM_CHECKOUT: ${{ matrix.from_checkout || 0 }}
           OLD_VERSION: ${{ matrix.old || '7.3.9' }}
-          NEW_VERSION: ${{ matrix.new || '7.3.11' }}
+          NEW_VERSION: ${{ matrix.new || '' }}
         run: bash tests/composer-upgrade/check.sh "tests/composer-upgrade/${{ matrix.site }}.json" "${{ matrix.expect }}"
