@@ -593,6 +593,7 @@ return [
         'version_needs_manual' => ':version は composer update だけではアップデートできません。手順のページをご確認ください。',
         'version_prepare_command' => '準備には :command を使えます。',
         'version_needs_manual_link' => '手順のページ',
+        'version_upgrade_command' => ':line の最新版へは、サーバーのサイトのフォルダーで（SSH）次の 1 行でアップデートできます: :command',
         'current_version' => '現在のバージョン：',
         'password_policy' => 'パスワードポリシー',
         'complex_password' => '複雑なパスワード',

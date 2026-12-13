@@ -813,6 +813,13 @@ class DashboardController extends AdminControllerBase
             } else {
                 $content = '<a href="'. esc_html(\Exment::versionUpdateUrl()).'">'.esc_html(exmtrans("system.update_guide")).'</a>';
             }
+            // the one line on the server (SSH); composer is never run from the screens
+            if (\Exceedone\Exment\Services\Update\SiteUpgrade::enabled()) {
+                $content .= '<br>' . esc_html(exmtrans('system.version_upgrade_command', [
+                    'line' => \Exceedone\Exment\Services\Update\SiteUpgrade::LINE,
+                    'command' => 'php artisan exment:upgrade',
+                ]));
+            }
             admin_info($title, admin_html_message($content . static::adminOnlyNote()));
         }
     }

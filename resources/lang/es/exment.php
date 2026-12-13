@@ -578,6 +578,7 @@ return [
         'version_needs_manual' => ':version no se puede instalar solo con composer update. Consulte los pasos en la página del manual.',
         'version_prepare_command' => 'Para preparar este sitio, ejecute :command.',
         'version_needs_manual_link' => 'Los pasos en el manual',
+        'version_upgrade_command' => 'Para actualizar a la versión más reciente de :line en un solo paso, ejecute en la carpeta del sitio en el servidor (SSH): :command',
         'current_version' => 'Versión actual: ',
         'password_policy' => 'Política de contraseñas',
         'complex_password' => 'Contraseña compleja',

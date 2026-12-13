@@ -26,6 +26,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | php artisan exment:upgrade
+    |--------------------------------------------------------------------------
+    |
+    | The command that updates the site to the newest version of its line in one
+    | step (composer.json, composer update, exment:update). true: on, false: off.
+    | Not set: on, except on a server whose updates are done by its operator (the
+    | update button off, EXMENT_TUNING_SERVER_ACTIONS=false or the tuning locked,
+    | e.g. a SaaS). composer is never run from the screens.
+    |
+    */
+    'upgrade_command' => env('EXMENT_UPGRADE_COMMAND'),
+
+    /*
+    |--------------------------------------------------------------------------
     | setup token of the web installer
     |--------------------------------------------------------------------------
     |
