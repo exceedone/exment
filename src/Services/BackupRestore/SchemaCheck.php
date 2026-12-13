@@ -17,6 +17,22 @@ use Exceedone\Exment\Enums\SystemTableName;
 class SchemaCheck
 {
     /**
+     * Forget what this process knows of the schema: the database was replaced (a restore) or is
+     * about to be migrated. Some answers are kept for the whole process because the columns are
+     * never dropped while it runs (TableStorage::installed()); a restore of an older backup does
+     * drop them, and a migration of that older schema (2026_06_29_000001_create_line_flex_template_table
+     * on a backup of 6.2) would then read the columns of the hybrid storage before the migration
+     * that adds them ("Unknown column custom_tables.storage_mode").
+     */
+    public static function forgetProcessCaches(): void
+    {
+        \Exceedone\Exment\Services\Storage\TableStorage::forgetInstalled();
+        \Exceedone\Exment\Services\AccountSuspensions::forgetColumns();
+        \Exceedone\Exment\Services\AiVia::reset();
+        \Exceedone\Exment\Model\System::clearCache();
+    }
+
+    /**
      * The tables each migration of Exment makes in up(), less the tables a migration drops or
      * renames in up() (they are not expected to be there).
      *

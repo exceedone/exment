@@ -28,6 +28,15 @@ class AccountSuspensions
     /** @var bool|null whether login_users has the columns (the migration ran) */
     protected static $columns = null;
 
+    /**
+     * Forget whether the columns are there: the database was replaced (a restore) or is being
+     * migrated in this process.
+     */
+    public static function forgetColumns(): void
+    {
+        static::$columns = null;
+    }
+
     public static function columnsExist(): bool
     {
         if (static::$columns === null) {

@@ -125,22 +125,24 @@ class SafetyCheckInstaller
     public static function ensureEventTable(): void
     {
         $existing = CustomTable::getEloquent(SafetyCheckDefine::TABLE_EVENT);
-        if ($existing) {
+        // a table an install stopped in the middle of left behind: the install goes on with it
+        if ($existing && !LineInstaller::isUnfinishedTable($existing, static::OWNED_MARKERS[SafetyCheckDefine::TABLE_EVENT])) {
             LineInstaller::assertOwnedTable($existing, static::OWNED_MARKERS[SafetyCheckDefine::TABLE_EVENT]);
             static::ensureColumns($existing, static::eventColumns());
             static::markSystem($existing);
             LineInstaller::markSystemColumns($existing, static::OWNED_MARKERS[SafetyCheckDefine::TABLE_EVENT]);
             return;
         }
-        $table = CustomTable::create([
+        $table = $existing ?? CustomTable::create([
             'table_name'      => SafetyCheckDefine::TABLE_EVENT,
             'table_view_name' => exmtrans('safety.event_table_view_name'),
             'options'         => ['search_enabled' => 1],
         ]);
         $table->createTable();
         static::ensureColumns($table, static::eventColumns());
-        $titleColumn = CustomColumn::getEloquent('title', $table);
-        if ($titleColumn) {
+        $titleColumn = CustomColumn::query()->where('custom_table_id', $table->id)->where('column_name', 'title')->first();
+        $labelled = CustomColumnMulti::query()->where('custom_table_id', $table->id)->where('multisetting_type', MultisettingType::TABLE_LABELS)->exists();
+        if ($titleColumn && !$labelled) {
             CustomColumnMulti::create([
                 'custom_table_id'   => $table->id,
                 'multisetting_type' => MultisettingType::TABLE_LABELS,
@@ -172,7 +174,8 @@ class SafetyCheckInstaller
     public static function ensureAnswerTable(): void
     {
         $existing = CustomTable::getEloquent(SafetyCheckDefine::TABLE_ANSWER);
-        if ($existing) {
+        // a table an install stopped in the middle of left behind: the install goes on with it
+        if ($existing && !LineInstaller::isUnfinishedTable($existing, static::OWNED_MARKERS[SafetyCheckDefine::TABLE_ANSWER])) {
             LineInstaller::assertOwnedTable($existing, static::OWNED_MARKERS[SafetyCheckDefine::TABLE_ANSWER]);
             static::ensureColumns($existing, static::answerColumns());
             static::markSystem($existing);
@@ -180,7 +183,7 @@ class SafetyCheckInstaller
             return;
         }
 
-        $table = CustomTable::create([
+        $table = $existing ?? CustomTable::create([
             'table_name'      => SafetyCheckDefine::TABLE_ANSWER,
             'table_view_name' => exmtrans('safety.answer_table_view_name'),
             'options'         => ['search_enabled' => 1],
@@ -385,7 +388,8 @@ class SafetyCheckInstaller
     protected static function ensureColumns(CustomTable $table, array $columns): void
     {
         foreach ($columns as $order => [$name, $view, $type, $options]) {
-            if (CustomColumn::getEloquent($name, $table)) {
+            // from the database: the cache of the columns may not have the ones just made
+            if (CustomColumn::query()->where('custom_table_id', $table->id)->where('column_name', $name)->exists()) {
                 continue;
             }
             CustomColumn::create([

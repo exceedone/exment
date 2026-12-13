@@ -62,6 +62,98 @@ class LineInstaller
     }
 
     /**
+     * A table of the feature that an install stopped in the middle of left behind (a migration that
+     * failed after the table was made, before its columns were all made and it was marked as a
+     * system table): not a system table, only columns of the feature (some missing), no rows. The
+     * install goes on with it instead of refusing it as a table of the user.
+     *
+     * @param array<int, string> $featureColumns every column the feature's table has
+     */
+    public static function isUnfinishedTable(CustomTable $table, array $featureColumns): bool
+    {
+        if (boolval($table->system_flg) || static::isOwnedTable($table, $featureColumns)) {
+            return false;
+        }
+        // the name the install gave it (in one of the languages): a table of the user of the same
+        // name is not taken
+        if (!static::hasInstallViewName($table)) {
+            return false;
+        }
+        $names = CustomColumn::query()->where('custom_table_id', $table->id)->pluck('column_name')
+            ->map(fn ($name) => strval($name))->all();
+        if (count(array_diff($names, $featureColumns)) > 0) {
+            return false;
+        }
+        $valueTable = 'exm__' . strval($table->suuid);
+        try {
+            if (\Schema::hasTable($valueTable) && \DB::table($valueTable)->exists()) {
+                return false;
+            }
+        } catch (\Throwable $e) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * The keys of the names the install gives the tables of the features (UserLocale::siteText).
+     */
+    public const VIEW_NAME_KEYS = [
+        'line_flex_template' => 'line.tables.flex_template',
+        'line_send_log' => 'line.tables.send_log',
+        'safety_check_event' => 'safety.event_table_view_name',
+        'safety_check_answer' => 'safety.answer_table_view_name',
+    ];
+
+    /**
+     * Whether the table has the name the install gives it, in one of the installed languages.
+     */
+    protected static function hasInstallViewName(CustomTable $table): bool
+    {
+        $key = static::VIEW_NAME_KEYS[strval($table->table_name)] ?? null;
+        if (!isset($key)) {
+            return false;
+        }
+        $name = strval($table->table_view_name);
+        $locales = array_unique(array_merge(\Exceedone\Exment\Services\UserLocale::installed(), [strval(config('app.locale')), 'ja', 'en']));
+        foreach ($locales as $locale) {
+            if (strval(trans('exment::exment.' . $key, [], $locale)) === $name) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether the feature's column is made in the table (read from the database: the cache of the
+     * columns may not have the ones just made).
+     */
+    protected static function hasFeatureColumn(CustomTable $table, string $name): bool
+    {
+        return CustomColumn::query()->where('custom_table_id', $table->id)->where('column_name', $name)->exists();
+    }
+
+    /**
+     * The label of the table (its column $name), when it has none.
+     */
+    protected static function ensureTableLabel(CustomTable $table, string $name): void
+    {
+        if (CustomColumnMulti::query()->where('custom_table_id', $table->id)->where('multisetting_type', MultisettingType::TABLE_LABELS)->exists()) {
+            return;
+        }
+        $column = CustomColumn::query()->where('custom_table_id', $table->id)->where('column_name', $name)->first();
+        if (!$column) {
+            return;
+        }
+        CustomColumnMulti::create([
+            'custom_table_id'   => $table->id,
+            'multisetting_type' => MultisettingType::TABLE_LABELS,
+            'priority'          => 1,
+            'options'           => ['table_label_id' => $column->id],
+        ]);
+    }
+
+    /**
      * @param array<int, string> $featureColumns every column the feature's table has
      * @throws \RuntimeException
      */
@@ -131,7 +223,8 @@ class LineInstaller
     public static function ensureFlexTemplateTable(): void
     {
         $existing = CustomTable::getEloquent('line_flex_template');
-        if ($existing) {
+        // a table an install stopped in the middle of left behind: the install goes on with it
+        if ($existing && !static::isUnfinishedTable($existing, static::OWNED_MARKERS['line_flex_template'])) {
             static::assertOwnedTable($existing, static::OWNED_MARKERS['line_flex_template']);
             static::markSystem($existing);
             static::markSystemColumns($existing, static::OWNED_MARKERS['line_flex_template']);
@@ -146,7 +239,7 @@ class LineInstaller
             ['description', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.description'),           ColumnType::TEXTAREA, []],
         ];
 
-        $table = CustomTable::create([
+        $table = $existing ?? CustomTable::create([
             'table_name'      => 'line_flex_template',
             'table_view_name' => \Exceedone\Exment\Services\UserLocale::siteText('line.tables.flex_template'),
             'options'         => ['search_enabled' => 1],
@@ -154,6 +247,9 @@ class LineInstaller
         $table->createTable();
 
         foreach ($columns as $order => [$name, $view, $type, $extraOptions]) {
+            if (static::hasFeatureColumn($table, $name)) {
+                continue;
+            }
             CustomColumn::create([
                 'custom_table_id'  => $table->id,
                 'column_name'      => $name,
@@ -164,15 +260,7 @@ class LineInstaller
             ]);
         }
 
-        $nameColumn = CustomColumn::getEloquent('template_name', $table);
-        if ($nameColumn) {
-            CustomColumnMulti::create([
-                'custom_table_id'   => $table->id,
-                'multisetting_type' => MultisettingType::TABLE_LABELS,
-                'priority'          => 1,
-                'options'           => ['table_label_id' => $nameColumn->id],
-            ]);
-        }
+        static::ensureTableLabel($table, 'template_name');
 
         static::markSystem($table);
         static::markSystemColumns($table, static::OWNED_MARKERS['line_flex_template']);
@@ -181,7 +269,8 @@ class LineInstaller
     public static function ensureSendLogTable(): void
     {
         $existing = CustomTable::getEloquent('line_send_log');
-        if ($existing) {
+        // a table an install stopped in the middle of left behind: the install goes on with it
+        if ($existing && !static::isUnfinishedTable($existing, static::OWNED_MARKERS['line_send_log'])) {
             static::assertOwnedTable($existing, static::OWNED_MARKERS['line_send_log']);
             static::markSystem($existing);
             static::markSystemColumns($existing, static::OWNED_MARKERS['line_send_log']);
@@ -202,7 +291,7 @@ class LineInstaller
             ['error_message', \Exceedone\Exment\Services\UserLocale::siteText('line.tables.error_message'),           ColumnType::TEXTAREA,     []],
         ];
 
-        $table = CustomTable::create([
+        $table = $existing ?? CustomTable::create([
             'table_name'      => 'line_send_log',
             'table_view_name' => \Exceedone\Exment\Services\UserLocale::siteText('line.tables.send_log'),
             'options'         => ['search_enabled' => 1],
@@ -210,6 +299,9 @@ class LineInstaller
         $table->createTable();
 
         foreach ($columns as $order => [$name, $view, $type, $options]) {
+            if (static::hasFeatureColumn($table, $name)) {
+                continue;
+            }
             CustomColumn::create([
                 'custom_table_id'  => $table->id,
                 'column_name'      => $name,
