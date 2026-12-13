@@ -525,6 +525,23 @@ JSON;
     }
 
     /**
+     * A site on v7.3.11 (taken off Packagist), composer.json ready: exment:update runs no composer and
+     * every migration is run (v7.3.11 had none of its own).
+     */
+    public function testExmentUpdateOnTheVersionTakenOff(): void
+    {
+        $this->site($this->ready(), $this->lock('v7.3.11', false));
+
+        $this->update()->doesntExpectOutputToContain('To fix / ')->assertExitCode(0)->run();
+
+        $this->assertSame([], $this->runner->calls);
+        /** @var \Illuminate\Database\Migrations\Migrator $migrator */
+        $migrator = app('migrator');
+        $files = $migrator->getMigrationFiles(array_merge([database_path('migrations')], $migrator->paths()));
+        $this->assertSame([], array_values(array_diff(array_keys($files), $migrator->getRepository()->getRan())));
+    }
+
+    /**
      * EXMENT_UPDATE_RUNS_COMPOSER=false, --no-composer, a server whose updates are done by its
      * operator: composer.json as it was, what to fix said, the update of the database done.
      */

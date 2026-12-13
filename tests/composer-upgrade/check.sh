@@ -11,6 +11,10 @@
 # 3. The versions of exment and of the SAML packages, before and after. The run fails when exment
 #    is not the expected version ("old": it stays at OLD_VERSION).
 #
+# OLD_FROM_CHECKOUT=1: the site's lock has OLD_VERSION from this checkout (a version taken off
+# Packagist, e.g. 7.3.11 / 7.2.15); then this checkout is offered as NEW_VERSION only, and
+# composer update must move exceedone/exment up to it.
+#
 # FIX=1: before "composer update", composer.json is fixed as "php artisan exment:update" fixes it
 # when it runs composer (fix.php: SiteUpgrade::changes() of this checkout), and composer runs with
 # its default (no COMPOSER_NO_SECURITY_BLOCKING): exment is expected to move, with the SAML
@@ -50,8 +54,21 @@ versions() {
 
 # the site as it was (made before Composer blocked the packages with an advisory)
 echo "::group::the site at exment $OLD_VERSION ($(basename "$SITE_JSON"))"
-COMPOSER_NO_SECURITY_BLOCKING=1 composer require --no-update --no-scripts --no-plugins "exceedone/exment:$OLD_VERSION"
-COMPOSER_NO_SECURITY_BLOCKING=1 composer update "${OPTS[@]}"
+if [ "${OLD_FROM_CHECKOUT:-0}" = 1 ]; then
+  # a version taken off Packagist (e.g. 7.3.11, 7.2.15): the site's lock has it from this checkout,
+  # then only the new version is offered (composer must move up, not down)
+  if [ "${FIX:-0}" = 1 ]; then
+    php "$EXMENT_DIR/tests/composer-upgrade/fix.php" "$EXMENT_DIR" composer.json
+    cp composer.json composer.site.json
+  fi
+  composer config repositories.exment "$(printf '{"type":"path","url":"%s","canonical":false,"options":{"symlink":false,"versions":{"exceedone/exment":"%s"}}}' "$EXMENT_DIR" "$OLD_VERSION")"
+  COMPOSER_NO_SECURITY_BLOCKING=1 composer require --no-update --no-scripts --no-plugins "exceedone/exment:$OLD_VERSION"
+  COMPOSER_NO_SECURITY_BLOCKING=1 composer update "${OPTS[@]}"
+  composer config --unset repositories.exment
+else
+  COMPOSER_NO_SECURITY_BLOCKING=1 composer require --no-update --no-scripts --no-plugins "exceedone/exment:$OLD_VERSION"
+  COMPOSER_NO_SECURITY_BLOCKING=1 composer update "${OPTS[@]}"
+fi
 cp composer.site.json composer.json
 echo "::endgroup::"
 echo "before:"
