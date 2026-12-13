@@ -218,6 +218,43 @@ class Backup
         ];
 
         $this->diskService->upload($uploadPaths);
+        // a disk that cannot be written (e.g. a folder without the permission to write) does not
+        // throw: Laravel answers false. Without the file there, the backup did not succeed
+        $this->assertStored(intval(@filesize($zipPath)));
+    }
+
+    /**
+     * The backup file is in the folder of the backups, with all its bytes.
+     *
+     * @throws BackupFailedException
+     */
+    protected function assertStored(int $size): void
+    {
+        $item = $this->diskService->diskItem();
+        $stored = null;
+        try {
+            if ($item->disk()->exists($item->filePath())) {
+                $stored = intval($item->disk()->size($item->filePath()));
+            }
+        } catch (\Throwable $e) {
+            $stored = null;
+        }
+        if ($stored !== null && $stored > 0 && $stored === $size) {
+            return;
+        }
+        try {
+            $path = $item->disk()->path($item->filePath());
+        } catch (\Throwable $e) {
+            $path = $item->filePath();
+        }
+        if ($stored !== null) {
+            // a part of the file: not kept
+            try {
+                $item->disk()->delete($item->filePath());
+            } catch (\Throwable $e) {
+            }
+        }
+        throw new BackupFailedException(strval(exmtrans('backup.message.upload_failed', ['path' => $path])), BackupFailedException::NOT_STORED);
     }
 
     /**

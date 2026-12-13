@@ -1309,6 +1309,7 @@ return [
             'dump_failed' => '数据库转储未完成（退出代码 :code）。:detail',
             'dump_empty' => '数据库转储未生成文件（:file）。',
             'zip_failed' => '未生成备份文件。',
+            'upload_failed' => '无法将备份文件保存到备份文件夹（:path）。请确认 Web 服务器和 PHP 的用户能否写入该文件夹（权限），以及磁盘是否有可用空间。',
             'tls_hint' => 'mysqldump/mysql 与数据库服务器的 TLS 设置不一致。请首先指定数据库服务器的 CA：在 .env 中设置 MYSQL_ATTR_SSL_CA（Exment 会自动向 mysqldump/mysql 传递 --ssl-ca=/path/to/ca.pem），或在 EXMENT_DB_DUMP_OPTIONS / EXMENT_DB_RESTORE_OPTIONS 中添加 --ssl-ca=/path/to/ca.pem。仅在万不得已时，才在客户端关闭服务器证书验证：MariaDB 客户端在 my.cnf 的 [client] 中设置 ssl-verify-server-cert=0（或使用 --skip-ssl-verify-server-cert）；MySQL 客户端使用 --ssl-mode=REQUIRED。这样将无法防御中间人攻击。',
             'restore_nothing_restored' => '未进行还原：数据库没有变更。:reason',
             'restore_stopped_midway' => '还原中途停止：数据库可能只还原了一部分。:reason 如果用户已丢失、无法使用页面，请在服务器上用命令还原正确的备份：php artisan exment:restore （备份名称）',
