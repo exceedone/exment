@@ -9,7 +9,12 @@
 </picture>
 </p>
 
-<h3 align="center">Free, open-source, no-code web database</h3>
+<h3 align="center">Free, open-source no-code / low-code web database</h3>
+
+<p align="center">
+Build business apps (tables, forms, workflow, Kanban and Gantt views) without code, extend them with low-code plugins and a REST API, and run them on your own server. <a href="https://exment.net/en/">exment.net</a><br>
+ノーコード・ローコードで業務アプリを作れる、オープンソースの Web データベースです。<a href="https://exment.net/">exment.net</a>
+</p>
 
 <p align="center">
 <a href="https://exment.net/en/">Official site</a> ·
