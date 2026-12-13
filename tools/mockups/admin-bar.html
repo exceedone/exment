@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<!--
+    The pictures of the design of the bar at the very top (feature "admin_bar", ISS03105 / ISS03083),
+    without a server. Open the file in a browser:
+
+      admin-bar.html               light
+      admin-bar.html?mode=dark     dark (body.exm-dark, modern-dark.css)
+      admin-bar.html?open=new      with the menu to add things open (open=user: the user menu)
+
+    The bar is the markup of resources/views/partials/admin_bar.blade.php, written out for a system
+    administrator on the list of a table (the public site shown as if its feature were on), with the
+    stylesheet and the script of the real bar. Change both when one changes. Around it, a rough
+    picture of the page (header, left menu, a box): only to see the bar in place.
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin bar - mockup</title>
+<link rel="stylesheet" href="../../public/vendor/exment/css/modern.css">
+<link rel="stylesheet" href="../../public/vendor/exment/css/modern-dark.css">
+<link rel="stylesheet" href="../../public/vendor/exment/css/icons-lucide.css">
+<link rel="stylesheet" href="../../public/vendor/exment/css/admin-bar.css">
+<style>
+    /* a rough picture of the page of AdminLTE (not the real rules) */
+    html, body { margin: 0; height: 100%; }
+    body { font-family: var(--exm-ui-font); font-size: 14px; color: var(--exm-ui-text); background: var(--exm-ui-bg-sub); }
+    .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+    .fa { display: inline-block; }
+    .wrapper { position: relative; min-height: 100%; overflow: hidden; }
+    .main-header { position: relative; z-index: 1030; display: flex; height: 50px; background: var(--exm-ui-bg); box-shadow: inset 0 -1px 0 var(--exm-ui-line); }
+    .main-header .logo { width: 230px; display: flex; align-items: center; padding: 0 16px; font-weight: 700; background: var(--exm-ui-bg-sub); box-sizing: border-box; }
+    .main-header .navbar { flex: 1; display: flex; align-items: center; gap: 16px; padding: 0 16px; color: var(--exm-ui-text-sub); }
+    .main-header .search { flex: 0 1 320px; height: 32px; border: 1px solid var(--exm-ui-line); border-radius: 6px; display: flex; align-items: center; padding: 0 10px; color: var(--exm-ui-text-faint); background: var(--exm-ui-bg); }
+    .main-header .right { margin-left: auto; display: flex; gap: 18px; align-items: center; }
+    .main-sidebar { position: absolute; top: 0; left: 0; width: 230px; padding-top: 50px; min-height: 100%; background: var(--exm-ui-bg-sub); box-sizing: border-box; border-right: 1px solid var(--exm-ui-line); }
+    .main-sidebar ul { list-style: none; margin: 0; padding: 8px 0; }
+    .main-sidebar li { padding: 9px 18px; color: var(--exm-ui-text-sub); display: flex; gap: 10px; align-items: center; }
+    .main-sidebar li.active { color: var(--exm-ui-accent-strong); background: var(--exm-ui-accent-soft); font-weight: 600; }
+    .content-wrapper { margin-left: 230px; padding: 20px 24px; min-height: 600px; }
+    .content-wrapper h1 { font-size: 22px; margin: 0 0 16px; }
+    .box { background: var(--exm-ui-bg); border: 1px solid var(--exm-ui-line); border-radius: 10px; padding: 16px; }
+    .box table { width: 100%; border-collapse: collapse; }
+    .box th, .box td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--exm-ui-line-soft); }
+    .box th { color: var(--exm-ui-text-sub); font-weight: 600; }
+    body.exm-dark .content-wrapper { background: var(--exm-dark-plate); }
+    @media (max-width: 767px) {
+        .main-header .logo, .main-sidebar { display: none; }
+        .main-header .navbar { padding: 0 8px; gap: 8px; }
+        .main-header .search { flex: 1; }
+        .content-wrapper { margin-left: 0; padding: 16px 12px; }
+        .box td:nth-child(n+3), .box th:nth-child(n+3) { display: none; }
+    }
+</style>
+</head>
+<body class="hold-transition skin-blue-light sidebar-mini exm-icons-lucide exm-admin-bar-on">
+<div class="wrapper">
+
+<!-- the markup of resources/views/partials/admin_bar.blade.php -->
+<nav id="exm-admin-bar" class="exm-admin-bar" aria-label="上の帯">
+    <a href="#" class="exm-ab-home" title="Exment">
+        <i class="fa fa-cube" aria-hidden="true"></i><span class="exm-ab-text">Exment</span>
+    </a>
+
+    <ul class="exm-ab-layers" aria-label="画面の切り替え">
+        <li>
+            <a href="#" class="exm-ab-layer exm-ab-layer-public" title="公開サイト">
+                <i class="fa fa-globe" aria-hidden="true"></i><span class="exm-ab-text">公開サイト</span>
+            </a>
+        </li>
+        <li>
+            <a href="#" class="exm-ab-layer exm-ab-layer-app" title="業務" aria-current="page">
+                <i class="fa fa-th-large" aria-hidden="true"></i><span class="exm-ab-text">業務</span>
+            </a>
+        </li>
+        <li>
+            <a href="#" class="exm-ab-layer exm-ab-layer-manage" title="管理">
+                <i class="fa fa-cogs" aria-hidden="true"></i><span class="exm-ab-text">管理</span>
+            </a>
+        </li>
+    </ul>
+
+    <div class="exm-ab-menu exm-ab-new">
+        <button type="button" class="exm-ab-button" aria-expanded="false" aria-controls="exm-admin-bar-new" title="新しく作る">
+            <i class="fa fa-plus" aria-hidden="true"></i><span class="exm-ab-text">新規</span>
+        </button>
+        <ul id="exm-admin-bar-new" class="exm-ab-dropdown" aria-label="新しく作る" hidden>
+            <li><a href="#"><i class="fa fa-users" aria-hidden="true"></i>顧客</a></li>
+            <li><a href="#"><i class="fa fa-user" aria-hidden="true"></i>ユーザー</a></li>
+            <li><a href="#"><i class="fa fa-table" aria-hidden="true"></i>テーブル</a></li>
+        </ul>
+    </div>
+
+    <a href="#" class="exm-ab-edit" title="このページを編集">
+        <i class="fa fa-pencil" aria-hidden="true"></i><span class="exm-ab-text">このページを編集</span>
+    </a>
+
+    <div class="exm-ab-menu exm-ab-user">
+        <button type="button" class="exm-ab-button" aria-expanded="false" aria-controls="exm-admin-bar-user" title="ユーザーのメニュー">
+            <i class="fa fa-user" aria-hidden="true"></i>
+            <span class="exm-ab-text">管理者</span>
+            <span class="sr-only">ユーザーのメニュー</span>
+        </button>
+        <ul id="exm-admin-bar-user" class="exm-ab-dropdown exm-ab-dropdown-end" aria-label="ユーザーのメニュー" hidden>
+            <li><a href="#"><i class="fa fa-user-circle" aria-hidden="true"></i>設定</a></li>
+            <li><a href="#" data-nopjax><i class="fa fa-sign-out" aria-hidden="true"></i>ログアウト</a></li>
+        </ul>
+    </div>
+</nav>
+<!-- end of the bar -->
+
+<header class="main-header">
+    <div class="logo">Exment</div>
+    <div class="navbar">
+        <i class="fa fa-bars" aria-hidden="true"></i>
+        <div class="search"><i class="fa fa-search" aria-hidden="true"></i>&nbsp; 検索</div>
+        <div class="right"><i class="fa fa-bell" aria-hidden="true"></i><i class="fa fa-user" aria-hidden="true"></i></div>
+    </div>
+</header>
+
+<aside class="main-sidebar">
+    <ul>
+        <li><i class="fa fa-home" aria-hidden="true"></i>ダッシュボード</li>
+        <li class="active"><i class="fa fa-users" aria-hidden="true"></i>顧客</li>
+        <li><i class="fa fa-file-o" aria-hidden="true"></i>案件</li>
+        <li><i class="fa fa-table" aria-hidden="true"></i>商品</li>
+    </ul>
+</aside>
+
+<div class="content-wrapper">
+    <h1>顧客</h1>
+    <div class="box">
+        <table>
+            <thead><tr><th>ID</th><th>顧客名</th><th>担当者</th><th>更新日時</th></tr></thead>
+            <tbody>
+                <tr><td>1</td><td>株式会社サンプル</td><td>山田</td><td>2026-12-10 10:12</td></tr>
+                <tr><td>2</td><td>テスト商事</td><td>佐藤</td><td>2026-12-09 17:40</td></tr>
+                <tr><td>3</td><td>見本工業</td><td>鈴木</td><td>2026-12-08 09:05</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+</div>
+<script src="../../public/vendor/exment/js/admin-bar.js"></script>
+<script>
+    (function () {
+        var params = new URLSearchParams(location.search);
+        if (params.get('mode') === 'dark') {
+            document.body.classList.add('exm-dark');
+        }
+        var open = params.get('open');
+        if (open) {
+            var button = document.querySelector('[aria-controls="exm-admin-bar-' + open + '"]');
+            if (button) {
+                button.click();
+            }
+        }
+    })();
+</script>
+</body>
+</html>

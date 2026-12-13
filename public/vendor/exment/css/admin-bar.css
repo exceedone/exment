@@ -1,0 +1,169 @@
+/*
+ * The bar at the very top of the screens (feature "admin_bar", Services\Site\AdminBar).
+ * Asked for only while the feature is on. Dark in both color modes, like the bar of WordPress:
+ * in the dark mode it sits on the darkest plate with a line below. The accent (the layer you are
+ * in) is the accent of the skin (the variables of modern.css); the classic design has fallbacks.
+ * The same rules make the pictures of the design (tools/mockups/admin-bar.html).
+ */
+
+.exm-admin-bar {
+  --exm-ab-h: 36px;
+  --exm-ab-bg: #1d2327;
+  --exm-ab-fg: #f0f0f1;
+  --exm-ab-fg-sub: #c3c4c7;
+  --exm-ab-hover: #2c3338;
+  --exm-ab-line: transparent;
+  --exm-ab-menu-bg: #2c3338;
+  --exm-ab-accent: #72aee6;
+  --exm-ab-focus: #72aee6;
+
+  position: relative;
+  z-index: 1035;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: var(--exm-ab-h);
+  padding: 0 8px;
+  background: var(--exm-ab-bg);
+  color: var(--exm-ab-fg);
+  border-bottom: 1px solid var(--exm-ab-line);
+  font-family: var(--exm-ui-font, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", Meiryo, sans-serif);
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* the left menu (absolute in .wrapper, from its top) starts below the bar */
+body.exm-admin-bar-on .main-sidebar { top: var(--exm-ab-h, 36px); }
+
+body.exm-dark .exm-admin-bar {
+  --exm-ab-bg: var(--exm-dark-plate, #0f1114);
+  --exm-ab-line: var(--exm-ui-line, #3a414a);
+  --exm-ab-hover: var(--exm-ui-bg-hover, #252a31);
+  --exm-ab-menu-bg: var(--exm-ui-bg-sub, #1d2025);
+  --exm-ab-accent: var(--exm-ui-accent, #60a5fa);
+  --exm-ab-focus: var(--exm-ui-accent, #60a5fa);
+}
+@media (prefers-color-scheme: dark) {
+  body.exm-dark-auto .exm-admin-bar {
+    --exm-ab-bg: var(--exm-dark-plate, #0f1114);
+    --exm-ab-line: var(--exm-ui-line, #3a414a);
+    --exm-ab-hover: var(--exm-ui-bg-hover, #252a31);
+    --exm-ab-menu-bg: var(--exm-ui-bg-sub, #1d2025);
+    --exm-ab-accent: var(--exm-ui-accent, #60a5fa);
+    --exm-ab-focus: var(--exm-ui-accent, #60a5fa);
+  }
+}
+
+.exm-admin-bar,
+.exm-admin-bar *,
+.exm-admin-bar *::before,
+.exm-admin-bar *::after { box-sizing: border-box; }
+.exm-admin-bar ul { list-style: none; margin: 0; padding: 0; }
+
+/* the links start with "body": the dark mode colors every link (body.exm-dark a) */
+body .exm-admin-bar a,
+.exm-admin-bar .exm-ab-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  min-width: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--exm-ab-fg);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+body .exm-admin-bar a:hover,
+.exm-admin-bar .exm-ab-button:hover,
+.exm-admin-bar .exm-ab-button[aria-expanded="true"] {
+  background: var(--exm-ab-hover);
+  color: #fff;
+  text-decoration: none;
+}
+body .exm-admin-bar a:focus-visible,
+.exm-admin-bar .exm-ab-button:focus-visible {
+  outline: 2px solid var(--exm-ab-focus);
+  outline-offset: -2px;
+}
+.exm-admin-bar .fa { width: 16px; text-align: center; color: var(--exm-ab-fg-sub); }
+body .exm-admin-bar a:hover .fa,
+.exm-admin-bar .exm-ab-button:hover .fa { color: #fff; }
+
+.exm-admin-bar .exm-ab-home { font-weight: 600; padding-right: 14px; }
+.exm-admin-bar .exm-ab-home .fa { color: var(--exm-ab-fg); }
+
+/* the layers: a group with a thin line at both sides; the layer you are in is underlined */
+.exm-admin-bar .exm-ab-layers {
+  display: flex;
+  align-items: stretch;
+  margin: 0 6px;
+  padding: 0 4px;
+  border-left: 1px solid rgba(255, 255, 255, .14);
+  border-right: 1px solid rgba(255, 255, 255, .14);
+}
+.exm-admin-bar .exm-ab-layers > li { display: flex; }
+.exm-admin-bar .exm-ab-layer[aria-current="page"] {
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset 0 -3px 0 var(--exm-ab-accent);
+}
+.exm-admin-bar .exm-ab-layer[aria-current="page"] .fa { color: var(--exm-ab-accent); }
+
+.exm-admin-bar .exm-ab-menu { position: relative; display: flex; }
+.exm-admin-bar .exm-ab-user { margin-left: auto; }
+.exm-admin-bar .exm-ab-avatar { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+
+.exm-admin-bar .exm-ab-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1036;
+  min-width: 200px;
+  padding: 4px 0;
+  background: var(--exm-ab-menu-bg);
+  border: 1px solid var(--exm-ab-line);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .3);
+}
+.exm-admin-bar .exm-ab-dropdown[hidden] { display: none; }
+.exm-admin-bar .exm-ab-dropdown-end { left: auto; right: 0; }
+body .exm-admin-bar .exm-ab-dropdown a {
+  display: flex;
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  padding: 8px 14px;
+}
+
+/* phones: one line of icons; the words stay for screen readers */
+@media (max-width: 767px) {
+  .exm-admin-bar { --exm-ab-h: 44px; padding: 0 2px; gap: 0; }
+  .exm-admin-bar .exm-ab-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+  }
+  body .exm-admin-bar a,
+  .exm-admin-bar .exm-ab-button { min-width: 44px; padding: 0 8px; justify-content: center; }
+  .exm-admin-bar .exm-ab-home { padding-right: 8px; }
+  .exm-admin-bar .exm-ab-layers { margin: 0 2px; padding: 0 2px; }
+  /* the menus open across the whole width, below the bar */
+  .exm-admin-bar .exm-ab-menu { position: static; }
+  .exm-admin-bar .exm-ab-dropdown { left: 0; right: 0; min-width: 0; }
+  body .exm-admin-bar .exm-ab-dropdown a { min-height: 44px; justify-content: flex-start; padding: 0 16px; }
+  body.exm-admin-bar-on .main-sidebar { top: 44px; }
+}
+
+@media print {
+  .exm-admin-bar { display: none; }
+  body.exm-admin-bar-on .main-sidebar { top: 0; }
+}
