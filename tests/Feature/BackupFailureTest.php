@@ -127,7 +127,7 @@ class BackupFailureTest extends FeatureTestBase
                 return false;
             }
 
-            public static function connectionError(?string $connection = null): ?string
+            public static function connectionError(?string $connection = null): string
             {
                 return static::ERROR;
             }
