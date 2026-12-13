@@ -138,6 +138,23 @@ class SecurityCheckTest extends UnitTestBase
     }
 
     /**
+     * The archives published later are in the list too, as the check reads it (one of them).
+     */
+    public function testTheListHasTheArchivesPublishedLater(): void
+    {
+        $this->shippedList(null);
+        try {
+            $read = new \ReflectionMethod(Security\AppKeySecurity::class, 'shippedHashes');
+            $read->setAccessible(true);
+            $hashes = $read->invoke(null);
+            $this->assertArrayHasKey('004d47ddae1acdd57120cbfa853ac01bd602f165f7065db365c5a53f4877589b', $hashes);
+            $this->assertGreaterThanOrEqual(414, count($hashes));
+        } finally {
+            $this->shippedList(null);
+        }
+    }
+
+    /**
      * The words of the key of the zip, in every language.
      */
     public function testTheWordsOfTheKeyOfTheZipInEveryLanguage(): void
