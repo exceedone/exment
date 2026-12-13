@@ -252,7 +252,7 @@ class UpdateCommand extends Command
         $new = is_string($contents) && is_array($json) ? SiteUpgrade::apply($contents, $changes) : null;
 
         if (!is_null($off)) {
-            $this->warn("composer is not run by exment:update here ($off): only the update of the database and the files. To fix the above, run these in the folder of the site: / ここでは exment:update は composer を実行しません（{$off}）。データベースとファイルの更新だけを行います。上を直すには、サイトのフォルダーで次を実行してください:");
+            $this->warn("composer is not run by exment:update here ($off): only the update of the database and the files. The steps by hand, in the folder of the site: / ここでは exment:update は composer を実行しません（{$off}）。データベースとファイルの更新だけを行います。手で行うときは、サイトのフォルダーで次を実行してください:");
             foreach (SiteUpgrade::commands($changes) as $line) {
                 $this->warn('  ' . $line);
             }

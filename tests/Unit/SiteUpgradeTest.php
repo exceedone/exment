@@ -456,7 +456,7 @@ JSON;
         $this->runner->lockAfter = $this->lock('v7.3.12', false);
 
         $this->update()
-            ->expectsOutputToContain('To fix')
+            ->expectsOutputToContain('To fix / ')
             ->expectsOutputToContain('aacotroneo/laravel-saml2 taken out')
             ->expectsOutputToContain('composer update -W --no-interaction')
             ->expectsOutputToContain('v7.3.0 -> v7.3.12')
@@ -518,7 +518,7 @@ JSON;
     {
         $this->site($this->ready(), $this->lock('v7.3.12', false));
 
-        $this->update(['--force' => true])->doesntExpectOutputToContain('To fix')->assertExitCode(0)->run();
+        $this->update(['--force' => true])->doesntExpectOutputToContain('To fix / ')->assertExitCode(0)->run();
 
         $this->assertSame([], $this->runner->calls);
         $this->assertSame($this->ready(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
@@ -540,7 +540,7 @@ JSON;
             $this->site($this->boilerplate739(), $this->lock('v7.3.9', true));
 
             $this->update($parameters)
-                ->expectsOutputToContain('To fix')
+                ->expectsOutputToContain('To fix / ')
                 ->expectsOutputToContain($reason)
                 ->expectsOutputToContain('composer remove --no-update aacotroneo/laravel-saml2')
                 ->assertExitCode(0)
@@ -579,7 +579,7 @@ JSON;
         putenv(SiteUpgrade::NESTED_ENV . '=1');
         try {
             $this->assertSame('started by the upgrade', SiteUpgrade::updateComposerOffReason());
-            $this->update()->doesntExpectOutputToContain('To fix')->assertExitCode(0)->run();
+            $this->update()->doesntExpectOutputToContain('To fix / ')->assertExitCode(0)->run();
         } finally {
             putenv(SiteUpgrade::NESTED_ENV);
         }
