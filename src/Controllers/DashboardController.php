@@ -694,6 +694,13 @@ class DashboardController extends AdminControllerBase
                     admin_html_message(e(exmtrans('security_check.item.app_key.shipped_warning')) . '<br>' . e(exmtrans('security_check.item.app_key.shipped_fix'))
                         . '<br><a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
                 );
+            } elseif (\Exceedone\Exment\Services\SystemRequire\Security\AppKeySecurity::onlyPreviousShipped()) {
+                // the key was changed (rotate), but the one of the zip is still read: the steps left
+                admin_error(
+                    exmtrans('security_check.item.app_key.label'),
+                    admin_html_message(e(exmtrans('security_check.item.app_key.previous_shipped_warning')) . '<br>' . e(exmtrans('security_check.item.app_key.previous_shipped_fix'))
+                        . '<br><a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
+                );
             }
             foreach (\Exceedone\Exment\Services\PluginDistribution\AdminNotices::security() as $item) {
                 // a notice (a warning), not an error: nothing is broken, an update is waiting
