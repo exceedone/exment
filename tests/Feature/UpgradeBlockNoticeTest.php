@@ -65,6 +65,10 @@ class UpgradeBlockNoticeTest extends FeatureTestBase
         $html = $this->dashboard(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $this->assertStringContainsString('exment-upgrade-block-command', $html);
         $this->assertStringContainsString(e(UpgradeBlockSecurity::fixCommand()), $html);
+        // php artisan exment:upgrade, and the same with composer folded
+        $this->assertStringContainsString('php artisan exment:upgrade', $html);
+        $this->assertStringContainsString('exment-upgrade-block-fallback', $html);
+        $this->assertStringContainsString(e(UpgradeBlockSecurity::FALLBACK_COMMAND), $html);
         $this->assertStringContainsString(e(exmtrans('security_check.item.upgrade_block.notice_title')), $html);
         $this->assertStringContainsString('v7.2.13', $html);
     }

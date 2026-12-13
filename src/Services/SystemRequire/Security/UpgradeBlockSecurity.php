@@ -31,6 +31,9 @@ class UpgradeBlockSecurity extends SecurityBase
     /** The advisory of TCPDF 6 Exment ignores (TCPDF is given no URL). */
     public const TCPDF_ADVISORY = 'PKSA-2q83-1815-s24b';
 
+    /** The same as php artisan exment:upgrade with composer (a server where it cannot be used). */
+    public const FALLBACK_COMMAND = 'composer config audit.ignore PKSA-2q83-1815-s24b && composer remove --no-update aacotroneo/laravel-saml2 && composer require --no-update "exceedone/exment:^8.0" "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" && composer update -W && php artisan exment:update --force';
+
     /** @var string|null the folder of composer.json (for tests); null: base_path() */
     public static $dir = null;
 
@@ -63,7 +66,14 @@ class UpgradeBlockSecurity extends SecurityBase
 
     public function getFixText(): ?string
     {
-        return count(static::causes()) > 0 ? exmtrans('security_check.item.upgrade_block.fix') . "\n" . static::fixCommand() : null;
+        if (count(static::causes()) === 0) {
+            return null;
+        }
+        $text = exmtrans('security_check.item.upgrade_block.fix') . "\n" . static::fixCommand();
+        if (static::fixCommand() !== static::FALLBACK_COMMAND) {
+            $text .= "\n" . exmtrans('security_check.item.upgrade_block.fallback') . ': ' . static::FALLBACK_COMMAND;
+        }
+        return $text;
     }
 
     public function getSettingUrl(): ?string

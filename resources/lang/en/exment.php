@@ -1098,6 +1098,7 @@ return [
                 'warning' => 'Because of composer.json, composer update does not bring the new version of Exment (no error is shown).',
                 'fix' => 'In the folder of the site on the server, run the command below (make a backup first).',
                 'notice_title' => 'Exment is not updated to the new version',
+                'fallback' => 'When php artisan exment:upgrade cannot be used',
                 'cause_saml2' => 'aacotroneo/laravel-saml2 is still required. It cannot be installed with onelogin/php-saml 4.6, which Exment uses (SAML is available in Exment itself).',
                 'cause_pinned' => 'exceedone/exment is fixed to one version (:value).',
                 'cause_audit' => 'The advisory :value of TCPDF is not in config.audit.ignore: Composer 2.9 or later stops the update.',

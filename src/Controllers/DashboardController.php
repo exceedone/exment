@@ -788,6 +788,11 @@ class DashboardController extends AdminControllerBase
                     . '<ul style="margin:4px 0;">' . $list . '</ul>'
                     . e(exmtrans('security_check.item.upgrade_block.fix'))
                     . ($command !== '' ? '<pre class="exment-upgrade-block-command" style="white-space:pre-wrap;word-break:break-all;margin:4px 0;">' . e($command) . '</pre>' : '')
+                    // the same with composer, folded
+                    . ($command !== \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::FALLBACK_COMMAND
+                        ? '<details class="exment-upgrade-block-fallback" style="margin:4px 0;"><summary>' . e(exmtrans('security_check.item.upgrade_block.fallback')) . '</summary>'
+                            . '<pre style="white-space:pre-wrap;word-break:break-all;margin:4px 0;">' . e(\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::FALLBACK_COMMAND) . '</pre></details>'
+                        : '')
                     . '<a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
             );
         } catch (\Throwable $e) {

@@ -187,12 +187,13 @@ class UpgradeBlockSecurityTest extends UnitTestBase
     {
         $this->assertContains(UpgradeBlockSecurity::class, SecurityCheck::ITEMS);
         $this->assertSame('upgrade_block', (new UpgradeBlockSecurity())->getKey());
-        $this->assertStringContainsString('exment:update', UpgradeBlockSecurity::fixCommand());
+        $this->assertSame('php artisan exment:upgrade', UpgradeBlockSecurity::fixCommand());
+        $this->assertStringContainsString('exment:update', UpgradeBlockSecurity::FALLBACK_COMMAND);
     }
 
     public function testTheWordsInEveryLanguage(): void
     {
-        $keys = ['label', 'explain', 'warning', 'fix', 'notice_title', 'cause_saml2', 'cause_pinned', 'cause_audit'];
+        $keys = ['label', 'explain', 'warning', 'fix', 'notice_title', 'fallback', 'cause_saml2', 'cause_pinned', 'cause_audit'];
         foreach (['de', 'en', 'es', 'ja', 'ko', 'vi', 'zh_CN'] as $locale) {
             foreach ($keys as $key) {
                 $text = trans('exment::exment.security_check.item.upgrade_block.' . $key, ['value' => 'X'], $locale);

@@ -1078,6 +1078,7 @@ return [
                 'warning' => 'Do composer.json, composer update không cài được phiên bản mới của Exment (không có thông báo lỗi).',
                 'fix' => 'Trong thư mục của trang trên máy chủ, hãy chạy lệnh dưới đây (sao lưu trước khi chạy).',
                 'notice_title' => 'Chưa cập nhật được lên phiên bản mới',
+                'fallback' => 'Khi không thể dùng php artisan exment:upgrade',
                 'cause_saml2' => 'Vẫn còn yêu cầu aacotroneo/laravel-saml2. Gói này không cài cùng được với onelogin/php-saml 4.6 mà Exment dùng (SAML có sẵn trong Exment).',
                 'cause_pinned' => 'exceedone/exment bị cố định ở một phiên bản (:value).',
                 'cause_audit' => 'Cảnh báo :value của TCPDF không có trong config.audit.ignore: Composer 2.9 trở lên sẽ dừng việc cập nhật.',

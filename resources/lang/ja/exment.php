@@ -1098,6 +1098,7 @@ return [
                 'warning' => 'composer.json の設定のため、composer update をしても Exment の新しい版に上がれていません（エラーは出ません）。',
                 'fix' => 'サーバーのサイトのフォルダーで、次のコマンドを実行してください（実行の前にバックアップを取ってください）。',
                 'notice_title' => '新しい版に上がれていません',
+                'fallback' => 'php artisan exment:upgrade が使えないとき',
                 'cause_saml2' => 'aacotroneo/laravel-saml2 が残っています。Exment が使う onelogin/php-saml 4.6 と同時には入れられません（SAML は Exment の標準の機能で使えます）。',
                 'cause_pinned' => 'exceedone/exment が決まった版（:value）に固定されています。',
                 'cause_audit' => 'TCPDF の勧告 :value が config.audit.ignore にないため、Composer 2.9 以降では更新が止まります。',
