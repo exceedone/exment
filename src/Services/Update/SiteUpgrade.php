@@ -8,6 +8,7 @@ use Composer\Semver\Intervals;
 use Composer\Semver\VersionParser;
 use Exceedone\Exment\Controllers\TuningController;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity;
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
@@ -100,6 +101,66 @@ class SiteUpgrade
     public static function enabled(): bool
     {
         return is_null(static::disabledReason());
+    }
+
+    /** the variable of the environment set for the "exment:update" started by the upgrade (no composer again) */
+    public const NESTED_ENV = 'EXMENT_UPDATE_FROM_UPGRADE';
+
+    /**
+     * Why "php artisan exment:update" does not run composer here; null when it may. Never from a
+     * screen (a web request, Artisan::call of the update button or of a restore: they give
+     * --no-composer), never in the "exment:update" that the upgrade itself starts, never with
+     * --no-composer. Else EXMENT_UPDATE_RUNS_COMPOSER decides when it is set; when it is not, the
+     * same as exment:upgrade (off on a server whose updates are done by its operator).
+     */
+    public static function updateComposerOffReason(bool $noComposerOption = false): ?string
+    {
+        if (strval(getenv(static::NESTED_ENV)) === '1' || strval($_SERVER[static::NESTED_ENV] ?? '') === '1') {
+            return 'started by the upgrade';
+        }
+        if ($noComposerOption) {
+            return '--no-composer';
+        }
+        if (!app()->runningInConsole()) {
+            return 'not from the command line';
+        }
+        // the tests: only with a folder of the site given (never the composer.json of the checkout)
+        if (app()->runningUnitTests() && is_null(static::$basePathForTest)) {
+            return 'tests';
+        }
+        $flag = config('exment.update_runs_composer');
+        if (!is_null($flag) && $flag !== '') {
+            return boolval($flag) ? null : 'EXMENT_UPDATE_RUNS_COMPOSER=false';
+        }
+        return static::disabledReason();
+    }
+
+    /**
+     * What keeps the site from the newest version of its line, or keeps its SAML login stopped,
+     * in words (UpgradeBlockSecurity: the old SAML libraries, laravel/pint, one version of
+     * exceedone/exment, the advisory of TCPDF not ignored; and aacotroneo/laravel-saml2 in
+     * composer.json). Empty: nothing to fix, "exment:update" does not run composer.
+     *
+     * @return string[]
+     */
+    public static function fixReasons(): array
+    {
+        $reasons = [];
+        try {
+            $causes = UpgradeBlockSecurity::causesIn(static::basePath());
+            $reasons = UpgradeBlockSecurity::causeTexts($causes);
+            $path = static::basePath('composer.json');
+            $json = is_file($path) && is_readable($path) ? json_decode(strval(@file_get_contents($path)), true) : null;
+            if (is_array($json)) {
+                foreach (['require', 'require-dev'] as $section) {
+                    if (is_array($json[$section] ?? null) && array_key_exists('aacotroneo/laravel-saml2', $json[$section]) && !array_key_exists(UpgradeBlockSecurity::CAUSE_SAML_OLD, $causes)) {
+                        $reasons[] = "aacotroneo/laravel-saml2 is in $section of composer.json (it keeps onelogin/php-saml 3).";
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+        return array_values(array_unique(array_map('strval', $reasons)));
     }
 
     /**
@@ -332,7 +393,7 @@ class SiteUpgrade
         $lines[] = 'php artisan down';
         $lines[] = 'php artisan exment:backup';
         $lines[] = 'COMPOSER_MEMORY_LIMIT=-1 composer update -W -n' . ($ignorePlatformReqs ? ' --ignore-platform-reqs' : '');
-        $lines[] = 'php artisan exment:update --force';
+        $lines[] = 'php artisan exment:update';
         $lines[] = 'php artisan up';
         return $lines;
     }
@@ -451,7 +512,7 @@ class SiteUpgrade
         $problems = [];
         if (version_compare($phpVersion, static::PHP_MIN, '<')) {
             $problems[] = ["The PHP of this command is $phpVersion: Exment " . static::LINE . ' needs PHP ' . static::PHP_MIN . ' or later.', [
-                'Run the command with the newer PHP of the server, e.g.: /usr/bin/php8.3 artisan exment:upgrade (Xserver: /usr/bin/php8.x)',
+                'Run the command with the newer PHP of the server, e.g.: /usr/bin/php8.3 artisan exment:update (Xserver: /usr/bin/php8.x)',
                 'The PHP of the web and the one of the command line can differ: check with "php -v".',
             ]];
         }
@@ -468,7 +529,7 @@ class SiteUpgrade
         ];
         if (!static::processAvailable()) {
             $problems[] = ['This PHP cannot start composer: proc_open is not available (disable_functions in php.ini).', [
-                'Allow proc_open in the php.ini of the command line, or run the steps yourself (php artisan exment:upgrade --dry-run shows them).',
+                'Allow proc_open in the php.ini of the command line, or run the steps yourself (php artisan exment:upgrade --dry-run shows them; then php artisan exment:update --no-composer).',
             ]];
         } else {
             $composer = static::composerCommand();

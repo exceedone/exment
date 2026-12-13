@@ -6,10 +6,9 @@ use Exceedone\Exment\Console\UpdateCommand;
 use Illuminate\Testing\PendingCommand;
 
 /**
- * exment:update on a production site: the database is updated only with --force or a
- * "yes" at the question. Without a terminal (a pipe, cron, ssh without a terminal) it
- * stops before it changes anything and says to add --force, instead of ending with
- * "migrate" cancelled and the database not updated.
+ * exment:update asks no question, also on a production site (APP_ENV=production) and without a
+ * terminal (a pipe, cron, ssh without a terminal): running it is the choice. --force is accepted
+ * (older notes and scripts) and changes nothing; "migrate" is given --force inside.
  */
 class UpdateCommandForceTest extends UnitTestBase
 {
@@ -45,21 +44,28 @@ class UpdateCommandForceTest extends UnitTestBase
         $this->assertTrue($command->getDefinition()->hasOption('force'));
     }
 
-    public function testProductionWithoutATerminalStopsAndSaysForce(): void
+    public function testProductionWithoutATerminalAndWithoutForceCompletes(): void
     {
         $this->app['env'] = 'production';
 
         $this->pending('exment:update', ['--no-interaction' => true])
-            ->expectsOutputToContain('--force')
-            ->assertExitCode(1);
+            ->doesntExpectOutputToContain('Update its database now?')
+            ->assertExitCode(0)
+            ->run();
     }
 
-    public function testProductionAnsweredNoStops(): void
+    public function testProductionWithForceCompletesTheSame(): void
     {
         $this->app['env'] = 'production';
 
-        $this->pending('exment:update')
-            ->expectsConfirmation('This site is in production (APP_ENV=production). Update its database now?', 'no')
-            ->assertExitCode(1);
+        $this->pending('exment:update', ['--force' => true, '--no-interaction' => true])
+            ->assertExitCode(0)
+            ->run();
+    }
+
+    public function testTheCommandHasNoComposer(): void
+    {
+        $command = $this->app->make(UpdateCommand::class);
+        $this->assertTrue($command->getDefinition()->hasOption('no-composer'));
     }
 }

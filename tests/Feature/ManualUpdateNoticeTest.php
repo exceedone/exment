@@ -234,12 +234,12 @@ class ManualUpdateNoticeTest extends FeatureTestBase
         config(['exment.disable_latest_version_dashboard' => false, 'exment.upgrade_command' => true]);
 
         $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
-        $this->assertStringContainsString('php artisan exment:upgrade --force', $content);
+        $this->assertStringContainsString(e(\Exceedone\Exment\Services\Update\UpgradeHint::NEW_VERSION), $content);
 
         // off (a SaaS): not shown
         config(['exment.upgrade_command' => false]);
         $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
-        $this->assertStringNotContainsString('php artisan exment:upgrade', $content);
+        $this->assertStringNotContainsString(e(\Exceedone\Exment\Services\Update\UpgradeHint::NEW_VERSION), $content);
     }
 
     public function testTheSystemPageLinksToTheStepsOfTheManual(): void
