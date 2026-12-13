@@ -736,7 +736,8 @@ class DashboardController extends AdminControllerBase
     /**
      * composer.json keeps `composer update` from bringing a new version of Exment, without an
      * error: the causes and the command that fixes them. Not on a server whose items are the
-     * operator's (a SaaS). The old SAML libraries are told by the notice of the SAML login.
+     * operator's (a SaaS). Only the causes that stop the update for sure (the others are in the
+     * security check), and not with the notice of the SAML login (the same command fixes both).
      */
     protected function showUpgradeBlock(string $only): void
     {
@@ -745,7 +746,7 @@ class DashboardController extends AdminControllerBase
                 return;
             }
             $causes = \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::blockingCauses(\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::causes());
-            if (count($causes) === 0) {
+            if (count($causes) === 0 || \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::samlNoticeShown()) {
                 return;
             }
             $list = '';

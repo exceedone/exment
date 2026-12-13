@@ -380,7 +380,7 @@ return [
     | (the same with composer is shown folded, for a server where it cannot be used).
     |
     */
-    'upgrade_block_fix_command' => env('EXMENT_UPGRADE_BLOCK_FIX_COMMAND', 'php artisan exment:upgrade'),
+    'upgrade_block_fix_command' => env('EXMENT_UPGRADE_BLOCK_FIX_COMMAND', 'php artisan exment:upgrade --force'),
 
     /*
     |--------------------------------------------------------------------------
