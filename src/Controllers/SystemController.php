@@ -513,7 +513,10 @@ class SystemController extends AdminControllerBase
             }
             // the one line that updates the site to the newest version of its line (composer is
             // run on the server by the administrator, never from this screen)
-            if (\Exceedone\Exment\Services\Update\SiteUpgrade::enabled()) {
+            // only when the line of the site has a newer version (a newer version of another line
+            // alone is not brought by it)
+            if (\Exceedone\Exment\Services\Update\SiteUpgrade::enabled()
+                && \Exment::hasNewerVersionInLine(\Exceedone\Exment\Services\Update\SiteUpgrade::LINE)) {
                 $manualUrl .= '<br />' . esc_html(exmtrans('system.version_upgrade_command', [
                     'line' => \Exceedone\Exment\Services\Update\SiteUpgrade::LINE,
                     'command' => \Exceedone\Exment\Services\Update\UpgradeHint::COMMAND,

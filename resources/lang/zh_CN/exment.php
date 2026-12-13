@@ -2036,7 +2036,7 @@ IP 地址: :ip
         'message' => [
             'not_install_library' => '※尚未设置执行 :name 所需的库。请按照<a href=":url" target="_blank">此处<i class="fa fa-external-link"></i></a>的步骤进行安装。',
             'saml_library_missing' => 'SAML 登录需要库 onelogin/php-saml，但尚未安装。请在服务器的 Exment 文件夹中运行：:command',
-            'saml_library_outdated' => '※由于 SAML 库版本过旧，SAML 登录已停止（onelogin/php-saml :version，robrichards/xmlseclibs :xmlseclibs_version；需要 4.6 或更高版本）。请在服务器的 Exment 文件夹中运行：:command',
+            'saml_library_outdated' => '※由于 SAML 库版本过旧，SAML 登录已停止（onelogin/php-saml :version，robrichards/xmlseclibs :xmlseclibs_version；需要 php-saml 4.6 或更高版本、xmlseclibs 4.0.2 或更高版本）。请在服务器的 Exment 文件夹中运行：:command',
             'saml_library_stopped' => '目前无法使用 SAML 登录。请联系系统管理员。',
             'saml_library_stopped_title' => 'SAML 登录已停止',
             'saml_library_stopped_admin' => '致管理员：请在服务器上运行 php artisan exment:upgrade --force（可以使用密码登录）。',

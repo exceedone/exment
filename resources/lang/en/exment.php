@@ -2104,7 +2104,7 @@ If it was not you, change your password and tell the administrators.",
         'message' => [
             'not_install_library' => '*The library to execute :name is not set. <a href=":url" target="_blank">Follow the steps below<i class="fa fa-external-link"></i></a> to install.',
             'saml_library_missing' => 'The SAML login needs the library onelogin/php-saml, which is not installed. On the server, in the folder of Exment, run: :command',
-            'saml_library_outdated' => '*The SAML login is stopped until the SAML library is updated (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version; 4.6 or later is needed). On the server, in the folder of Exment, run: :command',
+            'saml_library_outdated' => '*The SAML login is stopped until the SAML library is updated (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version; php-saml 4.6 or later and xmlseclibs 4.0.2 or later are needed). On the server, in the folder of Exment, run: :command',
             'saml_library_stopped' => 'The SAML login cannot be used now. Ask the administrator of the system.',
             'saml_library_stopped_title' => 'The SAML login is stopped',
             'saml_library_stopped_admin' => 'For the administrators: run php artisan exment:upgrade --force on the server (the login with a password can be used).',
