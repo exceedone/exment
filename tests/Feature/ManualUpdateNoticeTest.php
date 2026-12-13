@@ -6,6 +6,7 @@ use Exceedone\Exment\Exment;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Update\SiteUpgrade;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Cache;
@@ -240,13 +241,16 @@ class ManualUpdateNoticeTest extends FeatureTestBase
 
     public function testTheDashboardShowsTheLineOfExmentUpgrade(): void
     {
-        $this->putVersionCache('v7.2.10', 'v7.2.9', ['exceedone/exment-admin-core' => '^1.0.6']);
+        // a newer version of the site's own line (and of a later line)
+        $line = SiteUpgrade::LINE;
+        $this->putVersionCache('v99.0.0', "v{$line}.1", [], [$line => "v{$line}.2", '99.0' => 'v99.0.0']);
         Exment::rootComposerJsonUsing(function () {
             return self::ROOT_72;
         });
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         config(['exment.disable_latest_version_dashboard' => false, 'exment.upgrade_command' => true]);
 
+        $this->assertTrue(\Exment::hasNewerVersionInLine($line));
         $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
         $this->assertStringContainsString('php artisan exment:upgrade --force', $content);
 
@@ -254,6 +258,87 @@ class ManualUpdateNoticeTest extends FeatureTestBase
         config(['exment.upgrade_command' => false]);
         $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
         $this->assertStringNotContainsString('php artisan exment:upgrade', $content);
+    }
+
+    public function testTheLineOfExmentUpgradeIsNotShownWhenOnlyAnotherLineIsNewer(): void
+    {
+        // the site is on the newest version of its line; only a later line is newer
+        $line = SiteUpgrade::LINE;
+        $this->putVersionCache('v99.0.0', "v{$line}.2", [], [$line => "v{$line}.2", '99.0' => 'v99.0.0']);
+        Exment::rootComposerJsonUsing(function () {
+            return self::ROOT_72;
+        });
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        config(['exment.disable_latest_version_dashboard' => false, 'exment.upgrade_command' => true]);
+
+        $this->assertFalse(\Exment::hasNewerVersionInLine($line));
+        $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
+        // the notice of the newer version is still shown, without the line of exment:upgrade
+        $this->assertStringContainsString(esc_html(exmtrans('system.version_old')), $content);
+        $this->assertStringNotContainsString('php artisan exment:upgrade', $content);
+
+        $content = (string) $this->get(admin_url('system'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->getContent();
+        $this->assertStringNotContainsString('php artisan exment:upgrade', $content);
+    }
+
+    public function testTheLineOfExmentUpgradeIsNotShownWhenTheLatestOfTheLineIsNotKnown(): void
+    {
+        // a cache without the latest of each line (from before): not told
+        $line = SiteUpgrade::LINE;
+        $this->putVersionCache('v99.0.0', "v{$line}.1", []);
+        Exment::rootComposerJsonUsing(function () {
+            return self::ROOT_72;
+        });
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        config(['exment.disable_latest_version_dashboard' => false, 'exment.upgrade_command' => true]);
+
+        $this->assertNull(\Exment::getLatestVersionOfLine($line));
+        $this->assertFalse(\Exment::hasNewerVersionInLine($line));
+        $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
+        $this->assertStringNotContainsString('php artisan exment:upgrade', $content);
+    }
+
+    public function testTheSamlNoticeNamesTheMinimumOfBothLibraries(): void
+    {
+        foreach (['de', 'en', 'es', 'ja', 'ko', 'vi', 'zh_CN'] as $locale) {
+            app()->setLocale($locale);
+            $text = (string) exmtrans('login.message.saml_library_outdated', ['version' => 'X', 'xmlseclibs_version' => 'Y', 'command' => 'Z']);
+            $this->assertStringContainsString('php-saml 4.6', $text, $locale);
+            $this->assertStringContainsString('xmlseclibs 4.0.2', $text, $locale);
+        }
+    }
+
+    public function testTheLatestOfEachLine(): void
+    {
+        $exment = new Exment();
+        $this->assertEquals(['7.2' => 'v7.2.15', '7.3' => 'v7.3.11'], $exment->pickLatestStableVersionsByLine([
+            'dev-master' => ['version' => 'dev-master', 'version_normalized' => '9999999-dev'],
+            'v7.3.12-rc1' => ['version' => 'v7.3.12-rc1', 'version_normalized' => '7.3.12.0-RC1'],
+            'v7.3.11' => ['version' => 'v7.3.11', 'version_normalized' => '7.3.11.0'],
+            'v7.3.9' => ['version' => 'v7.3.9', 'version_normalized' => '7.3.9.0'],
+            'v7.2.9' => ['version' => 'v7.2.9', 'version_normalized' => '7.2.9.0'],
+            'v7.2.15' => ['version' => 'v7.2.15', 'version_normalized' => '7.2.15.0'],
+        ]));
+        $this->assertSame([], $exment->pickLatestStableVersionsByLine(null));
+    }
+
+    public function testTheLatestOfEachLineIsKeptInTheCache(): void
+    {
+        $this->fakeInstalledVersion('v7.2.9');
+        System::outside_api(true);
+        System::clearCache();
+
+        Exment::packagistJsonUsing(function () {
+            return $this->packagist('v99.1.0', '^99.0');
+        });
+        Exment::rootComposerJsonUsing(function () {
+            return self::ROOT_72;
+        });
+
+        \Exment::getExmentVersion();
+        $this->assertSame('v99.1.0', \Exment::getLatestVersionOfLine('99.1'));
+        $this->assertSame('v7.2.9', \Exment::getLatestVersionOfLine('7.2'));
+        $this->assertNull(\Exment::getLatestVersionOfLine('7.1'));
     }
 
     public function testTheSystemPageLinksToTheStepsOfTheManual(): void
@@ -277,15 +362,20 @@ class ManualUpdateNoticeTest extends FeatureTestBase
 
     /**
      * @param array<string, string> $latestRequires
+     * @param array<string, string>|null $lineLatests the latest of each line ("7.3" => "v7.3.11"); null: not in the cache
      */
-    private function putVersionCache(string $latest, string $current, array $latestRequires): void
+    private function putVersionCache(string $latest, string $current, array $latestRequires, ?array $lineLatests = null): void
     {
-        Cache::put(Define::SYSTEM_KEY_SESSION_SYSTEM_VERSION, json_encode([
+        $version = [
             'latest' => $latest,
             'current' => $current,
             'latest_requires' => $latestRequires,
             'needs_manual' => false,
-        ]), Define::CACHE_CLEAR_MINUTE);
+        ];
+        if (!is_null($lineLatests)) {
+            $version['line_latests'] = $lineLatests;
+        }
+        Cache::put(Define::SYSTEM_KEY_SESSION_SYSTEM_VERSION, json_encode($version), Define::CACHE_CLEAR_MINUTE);
     }
 
     /**

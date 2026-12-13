@@ -2036,7 +2036,7 @@ IP 주소: :ip
         'message' => [
             'not_install_library' => '※:name을(를) 실행하기 위한 라이브러리가 설정되어 있지 않습니다. <a href=":url" target="_blank">여기<i class="fa fa-external-link"></i></a>의 절차에 따라 설치하십시오.',
             'saml_library_missing' => 'SAML 로그인에는 라이브러리 onelogin/php-saml이(가) 필요하지만 설치되어 있지 않습니다. 서버의 Exment 폴더에서 다음을 실행하십시오: :command',
-            'saml_library_outdated' => '※SAML 라이브러리가 오래되어 SAML 로그인을 중지했습니다(onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version. 4.6 이상이 필요합니다). 서버의 Exment 폴더에서 다음을 실행하십시오: :command',
+            'saml_library_outdated' => '※SAML 라이브러리가 오래되어 SAML 로그인을 중지했습니다(onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version. php-saml 4.6 이상, xmlseclibs 4.0.2 이상이 필요합니다). 서버의 Exment 폴더에서 다음을 실행하십시오: :command',
             'saml_library_stopped' => '지금은 SAML 로그인을 사용할 수 없습니다. 시스템 관리자에게 문의하십시오.',
             'saml_library_stopped_title' => 'SAML 로그인이 중지되었습니다',
             'saml_library_stopped_admin' => '관리자께: 서버에서 php artisan exment:upgrade --force 를 실행하십시오(비밀번호 로그인은 사용할 수 있습니다).',
