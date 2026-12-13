@@ -773,7 +773,8 @@ class DashboardController extends AdminControllerBase
             if (!\Exceedone\Exment\Services\SystemRequire\Security\SecurityCheck::serverItemsShown()) {
                 return;
             }
-            $causes = \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::causes();
+            // only the causes that stop the update for sure (the others are in the security check)
+            $causes = \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::blockingCauses(\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::causes());
             if (count($causes) === 0) {
                 return;
             }

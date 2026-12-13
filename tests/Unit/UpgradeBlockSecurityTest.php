@@ -187,13 +187,31 @@ class UpgradeBlockSecurityTest extends UnitTestBase
     {
         $this->assertContains(UpgradeBlockSecurity::class, SecurityCheck::ITEMS);
         $this->assertSame('upgrade_block', (new UpgradeBlockSecurity())->getKey());
-        $this->assertSame('php artisan exment:upgrade', UpgradeBlockSecurity::fixCommand());
+        $this->assertSame('php artisan exment:upgrade --force', UpgradeBlockSecurity::fixCommand());
+        // one composer line for every notice
+        $this->assertSame(\Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK, UpgradeBlockSecurity::FALLBACK_COMMAND);
+    }
+
+    public function testTheAdvisoryAloneIsACaution(): void
+    {
+        $json = static::clean();
+        unset($json['config']);
+        $causes = $this->causesOf($json);
+        $this->assertSame([UpgradeBlockSecurity::CAUSE_AUDIT], array_keys($causes));
+        $this->assertSame([], UpgradeBlockSecurity::blockingCauses($causes));
+        $this->assertSame(exmtrans('security_check.item.upgrade_block.caution'), (new UpgradeBlockSecurity())->getMessage());
+
+        $json['require']['aacotroneo/laravel-saml2'] = '^2.1';
+        $json['require']['exceedone/exment'] = 'v7.2.13';
+        $causes = $this->causesOf($json);
+        $this->assertSame([UpgradeBlockSecurity::CAUSE_SAML2, UpgradeBlockSecurity::CAUSE_PINNED], array_keys(UpgradeBlockSecurity::blockingCauses($causes)));
+        $this->assertSame(exmtrans('security_check.item.upgrade_block.warning'), (new UpgradeBlockSecurity())->getMessage());
         $this->assertStringContainsString('exment:update', UpgradeBlockSecurity::FALLBACK_COMMAND);
     }
 
     public function testTheWordsInEveryLanguage(): void
     {
-        $keys = ['label', 'explain', 'warning', 'fix', 'notice_title', 'fallback', 'cause_saml2', 'cause_pinned', 'cause_audit'];
+        $keys = ['label', 'explain', 'warning', 'fix', 'notice_title', 'caution', 'fallback', 'cause_saml2', 'cause_pinned', 'cause_audit'];
         foreach (['de', 'en', 'es', 'ja', 'ko', 'vi', 'zh_CN'] as $locale) {
             foreach ($keys as $key) {
                 $text = trans('exment::exment.security_check.item.upgrade_block.' . $key, ['value' => 'X'], $locale);

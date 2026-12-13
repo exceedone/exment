@@ -32,7 +32,7 @@ class UpgradeBlockSecurity extends SecurityBase
     public const TCPDF_ADVISORY = 'PKSA-2q83-1815-s24b';
 
     /** The same as php artisan exment:upgrade with composer (a server where it cannot be used). */
-    public const FALLBACK_COMMAND = 'composer config audit.ignore PKSA-2q83-1815-s24b && composer remove --no-update aacotroneo/laravel-saml2 && composer require --no-update "exceedone/exment:^8.0" "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" && composer update -W && php artisan exment:update --force';
+    public const FALLBACK_COMMAND = \Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK;
 
     /** @var string|null the folder of composer.json (for tests); null: base_path() */
     public static $dir = null;
@@ -61,7 +61,27 @@ class UpgradeBlockSecurity extends SecurityBase
 
     protected function getMessageWarning(): ?string
     {
+        // a caution only: nothing stops the update for sure
+        $causes = static::causes();
+        if (count($causes) > 0 && count(static::blockingCauses($causes)) === 0) {
+            return exmtrans('security_check.item.upgrade_block.caution');
+        }
         return exmtrans('security_check.item.upgrade_block.warning');
+    }
+
+    /**
+     * The causes that keep composer update from bringing a new version for sure, with any
+     * version of Composer (the notice of the dashboard): aacotroneo/laravel-saml2 (the conflict
+     * of Exment with the old SAML libraries) and one version of exceedone/exment fixed. The
+     * advisory stops only Composer 2.9 or later (its version cannot be known here): a caution of
+     * the security check.
+     *
+     * @param array<string, string> $causes
+     * @return array<string, string>
+     */
+    public static function blockingCauses(array $causes): array
+    {
+        return array_intersect_key($causes, [static::CAUSE_SAML2 => true, static::CAUSE_PINNED => true]);
     }
 
     public function getFixText(): ?string

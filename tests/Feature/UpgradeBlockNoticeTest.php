@@ -65,12 +65,22 @@ class UpgradeBlockNoticeTest extends FeatureTestBase
         $html = $this->dashboard(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $this->assertStringContainsString('exment-upgrade-block-command', $html);
         $this->assertStringContainsString(e(UpgradeBlockSecurity::fixCommand()), $html);
-        // php artisan exment:upgrade, and the same with composer folded
-        $this->assertStringContainsString('php artisan exment:upgrade', $html);
+        // php artisan exment:upgrade --force, and the same with composer folded
+        $this->assertStringContainsString('php artisan exment:upgrade --force', $html);
         $this->assertStringContainsString('exment-upgrade-block-fallback', $html);
         $this->assertStringContainsString(e(UpgradeBlockSecurity::FALLBACK_COMMAND), $html);
         $this->assertStringContainsString(e(exmtrans('security_check.item.upgrade_block.notice_title')), $html);
         $this->assertStringContainsString('v7.2.13', $html);
+    }
+
+    public function testTheAdvisoryAloneIsNotOnTheDashboard(): void
+    {
+        // it stops only Composer 2.9 or later: the security check tells it
+        $json = \Exceedone\Exment\Tests\Unit\UpgradeBlockSecurityTest::clean();
+        unset($json['config']);
+        $this->composerJson($json);
+        $this->assertCount(1, UpgradeBlockSecurity::causes());
+        $this->assertStringNotContainsString('exment-upgrade-block-command', $this->dashboard(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
     }
 
     public function testAUserSeesNothing(): void
