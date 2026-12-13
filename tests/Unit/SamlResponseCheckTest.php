@@ -156,7 +156,9 @@ class SamlResponseCheckTest extends UnitTestBase
         $message = SamlLibrary::outdatedMessage();
         $this->assertStringContainsString('3.11.1', $message);
         $this->assertStringContainsString('3.1.5', $message);
-        $this->assertStringContainsString('<code>composer remove --no-update aacotroneo/laravel-saml2 &amp;&amp; composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0</code>', $message);
+        // php artisan exment:upgrade first; the same with composer, folded
+        $this->assertStringContainsString('<code>php artisan exment:upgrade</code>', $message);
+        $this->assertStringContainsString('composer remove --no-update aacotroneo/laravel-saml2 &amp;&amp; composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0 &amp;&amp; php artisan exment:update --force</code></details>', $message);
     }
 
     /**
@@ -178,7 +180,9 @@ class SamlResponseCheckTest extends UnitTestBase
                 $this->assertStringNotContainsString(':command', SamlAuth::missingMessage(), $locale);
 
                 SamlLibrary::$versionsForTest = [SamlLibrary::PACKAGE => '3.8.0', SamlLibrary::XMLSECLIBS => '3.1.1'];
-                $this->assertStringContainsString('<code>' . $command . '</code>', SamlLibrary::outdatedMessage(), $locale);
+                $this->assertStringContainsString('<code>php artisan exment:upgrade</code>', SamlLibrary::outdatedMessage(), $locale);
+                $this->assertStringContainsString($command . ' &amp;&amp; php artisan exment:update --force</code>', SamlLibrary::outdatedMessage(), $locale);
+                $this->assertStringNotContainsString(':command', SamlLibrary::outdatedMessage(), $locale);
             }
         } finally {
             app()->setLocale($before);

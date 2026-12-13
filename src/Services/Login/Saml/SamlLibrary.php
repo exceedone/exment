@@ -31,6 +31,13 @@ class SamlLibrary
     /** The package that Exment used before, which keeps onelogin/php-saml 3. */
     public const LARAVEL_SAML2 = 'aacotroneo/laravel-saml2';
 
+    /**
+     * The command the administrators are told to run: it makes composer.json ready (aacotroneo
+     * taken out, onelogin/php-saml ^4.6 and robrichards/xmlseclibs ^4.0.2 required) and updates
+     * the site. updateCommand() is the same with composer, for a server where it cannot be used.
+     */
+    public const UPGRADE_COMMAND = 'php artisan exment:upgrade';
+
     /** @var array<string, string|null>|null for tests: the installed versions, by package (null: not installed) */
     public static $versionsForTest = null;
 
@@ -104,8 +111,11 @@ class SamlLibrary
         return strval(exmtrans('login.message.saml_library_outdated', [
             'version' => esc_html(static::installedVersion() ?? '-'),
             'xmlseclibs_version' => esc_html(static::installedVersion(static::XMLSECLIBS) ?? '-'),
-            'command' => '<code>' . esc_html(static::updateCommand()) . '</code>',
-        ]));
+            'command' => '<code>' . esc_html(static::UPGRADE_COMMAND) . '</code>',
+        ]))
+            // the same with composer, folded
+            . '<details class="exment-saml-library-fallback" style="margin-top:4px;"><summary>' . esc_html(strval(exmtrans('login.message.saml_library_fallback'))) . '</summary>'
+            . '<code style="white-space:pre-wrap;word-break:break-all;">' . esc_html(static::updateCommand() . ' && php artisan exment:update --force') . '</code></details>';
     }
 
     /**
@@ -120,7 +130,7 @@ class SamlLibrary
             strval(exmtrans('login.message.saml_library_stopped')),
             'The SAML login is stopped: onelogin/php-saml ' . (static::installedVersion() ?? '-')
                 . ', robrichards/xmlseclibs ' . (static::installedVersion(static::XMLSECLIBS) ?? '-')
-                . ' (' . static::MIN_VERSION . ' / ' . static::XMLSECLIBS_MIN_VERSION . ' or later needed). Run: ' . static::updateCommand()
+                . ' (' . static::MIN_VERSION . ' / ' . static::XMLSECLIBS_MIN_VERSION . ' or later needed). Run: ' . static::UPGRADE_COMMAND . ' (or: ' . static::updateCommand() . ' && php artisan exment:update --force)'
         );
     }
 

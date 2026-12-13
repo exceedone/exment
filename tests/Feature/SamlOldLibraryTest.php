@@ -107,6 +107,7 @@ class SamlOldLibraryTest extends FeatureTestBase
             $this->assertSame(strval(exmtrans('login.message.saml_library_stopped')), $ex->getSsoErrorMessage());
             $this->assertTrue($ex->hasAdminError());
             $this->assertStringContainsString('3.11.1', $ex->getSsoAdminErrorMessage());
+            $this->assertStringContainsString('php artisan exment:upgrade', $ex->getSsoAdminErrorMessage());
             $this->assertStringContainsString('composer remove --no-update aacotroneo/laravel-saml2', $ex->getSsoAdminErrorMessage());
         }
 
@@ -152,6 +153,25 @@ class SamlOldLibraryTest extends FeatureTestBase
             ->assertSessionHasErrors(['sso_error' => strval(exmtrans('login.message.saml_library_stopped'))]);
     }
 
+    public function testTheLoginPageTellsTheAdministratorsHowToFixIt(): void
+    {
+        $this->createSamlSetting();
+        SamlLibrary::$versionsForTest = self::OLD;
+        $admin = esc_html(strval(exmtrans('login.message.saml_library_stopped_admin')));
+
+        $this->get(route('exment.saml_login', ['provider' => self::PROVIDER]));
+        $content = (string) $this->get(admin_url('auth/login'))->assertOk()->getContent();
+        $this->assertStringContainsString(esc_html(strval(exmtrans('login.message.saml_library_stopped'))), $content);
+        $this->assertStringContainsString($admin, $content);
+        $this->assertStringContainsString('php artisan exment:upgrade', $content);
+
+        // another error of a login: not shown
+        $content = (string) $this->withSession(['errors' => (new \Illuminate\Support\ViewErrorBag())->put('default', new \Illuminate\Support\MessageBag(['sso_error' => 'another error']))])
+            ->get(admin_url('auth/login'))->assertOk()->getContent();
+        $this->assertStringContainsString('another error', $content);
+        $this->assertStringNotContainsString($admin, $content);
+    }
+
     public function testTheMetadataIsNotGiven(): void
     {
         $this->createSamlSetting();
@@ -172,6 +192,8 @@ class SamlOldLibraryTest extends FeatureTestBase
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
         $this->assertStringContainsString($title, $content);
+        // php artisan exment:upgrade; the same with composer, folded
+        $this->assertStringContainsString('<code>php artisan exment:upgrade</code>', $content);
         $this->assertStringContainsString('composer remove --no-update aacotroneo/laravel-saml2', $content);
 
         // the others: nothing
