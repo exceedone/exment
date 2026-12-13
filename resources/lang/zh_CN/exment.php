@@ -878,7 +878,7 @@ return [
                 'warning' => 'APP_KEY 不存在或仍为示例值。',
                 'fix' => '请在服务器上运行 php artisan key:generate。对于已在使用中的网站，更换密钥后，加密保存的值（邮件服务器的密码等）将无法读取，届时请重新设置。',
                 'shipped_warning' => 'APP_KEY 仍是下载的 zip 中自带的值。',
-                'shipped_fix' => '请在服务器上运行 php artisan key:generate。之后所有用户都会退出登录，需要重新登录。加密保存的值（邮件服务器的密码等）将无法读取，请重新设置。',
+                'shipped_fix' => '请在服务器上更换密钥并保留已保存的数据：先运行 php artisan exment:backup，然后运行 php artisan exment:app-key rotate 和 php artisan exment:app-key migrate。当 php artisan exment:app-key status 显示没有剩余项目后，运行 php artisan exment:app-key forget-previous（在此之前旧密钥仍会被接受）。更换后所有用户都需要重新登录。',
             ],
             'app_env' => [
                 'label' => '运行环境（APP_ENV）',

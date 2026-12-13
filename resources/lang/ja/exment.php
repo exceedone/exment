@@ -898,7 +898,7 @@ return [
                 'warning' => 'APP_KEY が未設定か、サンプルの値のままです。',
                 'fix' => 'サーバーで php artisan key:generate を実行してください。運用中のサイトでキーを変更すると、暗号化して保存した値（メールサーバーのパスワードなど）が読み取れなくなります。その場合は再設定してください。',
                 'shipped_warning' => 'APP_KEY が、ダウンロードした zip に含まれていた値のままです。',
-                'shipped_fix' => 'サーバーで php artisan key:generate を実行してください。キーを変更すると、全員が再ログインする必要があります。暗号化して保存した値（メールサーバーのパスワードなど）は読み取れなくなるため、再設定してください。',
+                'shipped_fix' => 'サーバーで、保存したデータを残したままキーを変更してください。php artisan exment:backup のあと、php artisan exment:app-key rotate と php artisan exment:app-key migrate を実行します。php artisan exment:app-key status で残りがなくなったら、php artisan exment:app-key forget-previous を実行してください（それまでは前のキーも受け付けられます）。変更後は全員が再ログインします。',
             ],
             'app_env' => [
                 'label' => '実行環境（APP_ENV）',

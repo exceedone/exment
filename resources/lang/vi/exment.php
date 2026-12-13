@@ -878,7 +878,7 @@ return [
                 'warning' => 'APP_KEY chưa có hoặc vẫn là giá trị mẫu.',
                 'fix' => 'Vui lòng chạy php artisan key:generate trên máy chủ. Với trang web đang được sử dụng, khóa mới sẽ khiến các giá trị đã lưu ở dạng mã hóa (mật khẩu máy chủ email...) không đọc được: khi đó vui lòng thiết lập lại.',
                 'shipped_warning' => 'APP_KEY vẫn là khóa có sẵn trong tệp zip tải về.',
-                'shipped_fix' => 'Vui lòng chạy php artisan key:generate trên máy chủ. Sau đó mọi người sẽ bị đăng xuất và phải đăng nhập lại. Các giá trị đã lưu ở dạng mã hóa (mật khẩu máy chủ email...) sẽ không đọc được: vui lòng thiết lập lại.',
+                'shipped_fix' => 'Vui lòng đổi khóa trên máy chủ mà vẫn giữ dữ liệu đã lưu: chạy php artisan exment:backup, sau đó php artisan exment:app-key rotate và php artisan exment:app-key migrate. Khi php artisan exment:app-key status không còn mục nào, hãy chạy php artisan exment:app-key forget-previous (trước đó khóa cũ vẫn được chấp nhận). Sau đó mọi người phải đăng nhập lại.',
             ],
             'app_env' => [
                 'label' => 'Môi trường (APP_ENV)',

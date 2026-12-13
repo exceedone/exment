@@ -878,7 +878,7 @@ return [
                 'warning' => 'APP_KEY fehlt oder ist noch ein Beispielwert.',
                 'fix' => 'Führen Sie php artisan key:generate auf dem Server aus. Auf einer bereits genutzten Website macht ein neuer Schlüssel verschlüsselt gespeicherte Werte (Passwort des Mailservers...) unlesbar: Legen Sie diese erneut fest.',
                 'shipped_warning' => 'APP_KEY ist noch der Schlüssel aus dem Download-ZIP.',
-                'shipped_fix' => 'Führen Sie php artisan key:generate auf dem Server aus. Danach werden alle abgemeldet und melden sich erneut an. Verschlüsselt gespeicherte Werte (Passwort des Mailservers...) werden unlesbar: Legen Sie diese erneut fest.',
+                'shipped_fix' => 'Ändern Sie den Schlüssel auf dem Server, ohne die gespeicherten Daten zu verlieren: php artisan exment:backup, danach php artisan exment:app-key rotate und php artisan exment:app-key migrate. Wenn php artisan exment:app-key status nichts mehr anzeigt, führen Sie php artisan exment:app-key forget-previous aus (bis dahin wird der alte Schlüssel noch akzeptiert). Alle melden sich danach erneut an.',
             ],
             'app_env' => [
                 'label' => 'Umgebung (APP_ENV)',
