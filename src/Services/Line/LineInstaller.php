@@ -74,6 +74,11 @@ class LineInstaller
         if (boolval($table->system_flg) || static::isOwnedTable($table, $featureColumns)) {
             return false;
         }
+        // the name the install gave it (in one of the languages): a table of the user of the same
+        // name is not taken
+        if (!static::hasInstallViewName($table)) {
+            return false;
+        }
         $names = CustomColumn::query()->where('custom_table_id', $table->id)->pluck('column_name')
             ->map(fn ($name) => strval($name))->all();
         if (count(array_diff($names, $featureColumns)) > 0) {
@@ -88,6 +93,35 @@ class LineInstaller
             return false;
         }
         return true;
+    }
+
+    /**
+     * The keys of the names the install gives the tables of the features (UserLocale::siteText).
+     */
+    public const VIEW_NAME_KEYS = [
+        'line_flex_template' => 'line.tables.flex_template',
+        'line_send_log' => 'line.tables.send_log',
+        'safety_check_event' => 'safety.event_table_view_name',
+        'safety_check_answer' => 'safety.answer_table_view_name',
+    ];
+
+    /**
+     * Whether the table has the name the install gives it, in one of the installed languages.
+     */
+    protected static function hasInstallViewName(CustomTable $table): bool
+    {
+        $key = static::VIEW_NAME_KEYS[strval($table->table_name)] ?? null;
+        if (!isset($key)) {
+            return false;
+        }
+        $name = strval($table->table_view_name);
+        $locales = array_unique(array_merge(\Exceedone\Exment\Services\UserLocale::installed(), [strval(config('app.locale')), 'ja', 'en']));
+        foreach ($locales as $locale) {
+            if (strval(trans('exment::exment.' . $key, [], $locale)) === $name) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
