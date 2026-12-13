@@ -211,6 +211,8 @@ class RestoreOldBackupsTest extends FeatureTestBase
         $this->assertFalse(app()->isDownForMaintenance());
     }
 
+    protected ?Restore $lastRestore = null;
+
     /** @var array<int, string> the lines the restore printed */
     protected array $printed = [];
 
@@ -219,6 +221,7 @@ class RestoreOldBackupsTest extends FeatureTestBase
     {
         $this->printed = [];
         $restore = new Restore();
+        $this->lastRestore = $restore;
         $restore->setProgress(new \Exceedone\Exment\Services\BackupRestore\RunProgress(null, function (string $line) {
             $this->printed[] = $line;
         }));
@@ -233,9 +236,17 @@ class RestoreOldBackupsTest extends FeatureTestBase
         usort($files, fn ($a, $b) => filemtime($b) <=> filemtime($a));
         if (isset($files[0])) {
             $lines = file($files[0]) ?: [];
-            $log = implode('', array_slice(array_filter($lines, fn ($line) => str_contains($line, '.ERROR') || str_contains($line, 'Restore')), -15));
+            $log = implode('', array_slice(array_filter($lines, fn ($line) => str_contains($line, '.ERROR') || str_contains($line, 'Restore') || str_contains($line, 'estore')), -25));
         }
-        return "\n--- printed:\n" . implode("\n", $this->printed) . "\n--- log:\n" . mb_substr($log, 0, 6000);
+        $migrations = '';
+        try {
+            $rows = DB::table('migrations')->orderBy('id')->pluck('migration')->map(fn ($m) => strval($m))->all();
+            $migrations = count($rows) . ' rows, create_table_define: ' . (in_array('2018_04_27_021034_create_table_define', $rows, true) ? 'yes' : 'no') . ', first: ' . implode(', ', array_slice($rows, 0, 6));
+        } catch (\Throwable $e) {
+            $migrations = get_class($e) . ': ' . $e->getMessage();
+        }
+        $conversions = isset($this->lastRestore) ? strval(json_encode($this->lastRestore->conversions(), JSON_UNESCAPED_UNICODE)) : '';
+        return "\n--- conversions: " . mb_substr($conversions, 0, 3000) . "\n--- printed:\n" . implode("\n", $this->printed) . "\n--- migrations: " . $migrations . "\n--- log:\n" . mb_substr($log, 0, 6000);
     }
 
     /**
