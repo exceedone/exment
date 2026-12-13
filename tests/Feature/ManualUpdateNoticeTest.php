@@ -229,6 +229,24 @@ class ManualUpdateNoticeTest extends FeatureTestBase
         $this->assertStringNotContainsString(esc_html(\Exment::getManualUpdateNotice('v7.2.10')), $content);
     }
 
+    public function testTheDashboardShowsTheLineOfExmentUpgrade(): void
+    {
+        $this->putVersionCache('v7.2.10', 'v7.2.9', ['exceedone/exment-admin-core' => '^1.0.6']);
+        Exment::rootComposerJsonUsing(function () {
+            return self::ROOT_72;
+        });
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        config(['exment.disable_latest_version_dashboard' => false, 'exment.upgrade_command' => true]);
+
+        $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
+        $this->assertStringContainsString('php artisan exment:upgrade --force', $content);
+
+        // off (a SaaS): not shown
+        config(['exment.upgrade_command' => false]);
+        $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
+        $this->assertStringNotContainsString('php artisan exment:upgrade', $content);
+    }
+
     public function testTheSystemPageLinksToTheStepsOfTheManual(): void
     {
         System::outside_api(true);
