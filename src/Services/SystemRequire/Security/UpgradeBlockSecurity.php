@@ -37,7 +37,7 @@ class UpgradeBlockSecurity extends SecurityBase
     public const TCPDF_ADVISORY = 'PKSA-2q83-1815-s24b';
 
     /** The same as php artisan exment:upgrade with composer (a server where it cannot be used). */
-    public const FALLBACK_COMMAND = 'composer config audit.ignore PKSA-2q83-1815-s24b && composer remove --no-update aacotroneo/laravel-saml2 && composer remove --dev --no-update laravel/pint && composer require --no-update "exceedone/exment:^7.3.10" "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" && composer update -W && php artisan exment:update --force';
+    public const FALLBACK_COMMAND = 'composer config audit.ignore PKSA-2q83-1815-s24b && composer remove --no-update aacotroneo/laravel-saml2 && composer remove --dev --no-update laravel/pint && composer require --no-update "exceedone/exment:~7.2.15" "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" && composer update -W && php artisan exment:update --force';
 
     /** The PHP the versions of laravel/pint not blocked need. */
     public const PINT_PHP = '8.3.0';
