@@ -570,17 +570,19 @@ class ZipEntryTraversalFixedTest extends SecurityRegressionTestCase
         );
     }
 
-    public function test_the_windows_password_zip_is_left_alone(): void
+    public function test_the_windows_password_zip_quotes_every_argument(): void
     {
-        // it already quotes all three arguments by hand, and the password is alphanumeric
-        // (make_password(16, ['mark' => false])). Re-quoting it with escapeshellarg would
-        // risk the 7z command line for no gain, so this test records that choice.
+        // as on Linux, every part of the 7z command line goes through escapeshellarg,
+        // the password included (7-Zip expands the "*" itself)
         $content = $this->exmentSource('Services/ZipService.php');
 
         $body = $this->blockAfter($content, 'function execPasswordZipWin', 'function execPasswordZipLinux');
 
-        $this->assertStringContainsString('$dir7zip', $body);
-        $this->assertStringNotContainsString('escapeshellarg', $body);
+        $this->assertStringContainsString('escapeshellarg($dir7zip)', $body);
+        $this->assertStringContainsString('escapeshellarg(\'-p\' . $password)', $body);
+        $this->assertStringContainsString('escapeshellarg($zipFullPath)', $body);
+        $this->assertStringContainsString('escapeshellarg($tmpFolderPath . \'/*\')', $body);
+        $this->assertStringNotContainsString('a -p\' . $password', $body, 'the password is not put in as it is');
     }
 
     public function test_the_exception_keeps_its_own_fallback_response(): void

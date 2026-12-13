@@ -680,14 +680,15 @@ class CustomFormPublicController extends AdminControllerTableBase
      * @param Request $request
      * @param $tableKey
      * @param string|int|null $id If already saved model, set id
-     * @return PublicContent
+     * @return PublicContent|null
      * @throws PublicFormNotFoundException
      */
     // @phpstan-ignore-next-line
     public function preview(Request $request, $tableKey, $id = null)
     {
         if (isset($id) && !$this->validateRowsOfTable(PublicForm::class, $id, Permission::EDIT_CUSTOM_FORM_PUBLIC)) {
-            return;
+            // the error page has already been sent
+            return null;
         }
         $original_public_form = PublicForm::find($id);
         // get this form's info
@@ -845,13 +846,14 @@ class CustomFormPublicController extends AdminControllerTableBase
      * @param Request $request
      * @param $tableKey
      * @param $id
-     * @return \Symfony\Component\HttpFoundation\BinaryFileResponse
+     * @return \Symfony\Component\HttpFoundation\BinaryFileResponse|null
      */
     // @phpstan-ignore-next-line
     public function export(Request $request, $tableKey, $id)
     {
         if (!$this->validateRowsOfTable(PublicForm::class, $id, Permission::EDIT_CUSTOM_FORM_PUBLIC)) {
-            return;
+            // the error page has already been sent
+            return null;
         }
         $public_form = PublicForm::find($id);
 
