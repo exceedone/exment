@@ -4,7 +4,7 @@
 #
 #   tests/composer-upgrade/check.sh <composer.json of the site> <expected exment version|old|blocked>
 #
-# 1. The site as it was: its composer.json with exceedone/exment locked at OLD_VERSION (7.3.9).
+# 1. The site as it was: its composer.json with exceedone/exment locked at OLD_VERSION (7.2.13).
 # 2. This checkout is added as exceedone/exment NEW_VERSION (a path repository next to
 #    Packagist, which keeps the older versions), and "composer update" is run as the site runs it
 #    (only the lock is written: --no-install).
@@ -19,8 +19,8 @@ set -euo pipefail
 SITE_JSON=$(realpath "${1:?composer.json of the site}")
 EXPECT=${2:?expected exment version, old or blocked}
 EXMENT_DIR=$(realpath "${EXMENT_DIR:-$(dirname "$0")/../..}")
-OLD_VERSION=${OLD_VERSION:-7.3.9}
-NEW_VERSION=${NEW_VERSION:-7.3.11}
+OLD_VERSION=${OLD_VERSION:-7.2.13}
+NEW_VERSION=${NEW_VERSION:-7.2.15}
 export COMPOSER_NO_INTERACTION=1
 composer --version
 
@@ -37,7 +37,7 @@ versions() {
     $l = json_decode(file_get_contents("composer.lock"), true);
     $v = [];
     foreach (array_merge($l["packages"], $l["packages-dev"] ?? []) as $p) { $v[$p["name"]] = $p["version"]; }
-    foreach (["exceedone/exment", "aacotroneo/laravel-saml2", "onelogin/php-saml", "robrichards/xmlseclibs", "laravel/socialite", "phpseclib/phpseclib", "tecnickcom/tcpdf", "laravel/pint"] as $n) {
+    foreach (["exceedone/exment", "exceedone/exment-admin-core", "aacotroneo/laravel-saml2", "onelogin/php-saml", "robrichards/xmlseclibs", "laravel/socialite", "phpseclib/phpseclib", "tecnickcom/tcpdf", "laravel/pint"] as $n) {
       printf("  %-26s %s\n", $n, $v[$n] ?? "-");
     }'
 }
