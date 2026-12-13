@@ -71,6 +71,10 @@
                 <div class="is-invalid">
                     @foreach($errors->get('sso_error') as $message)
                         <label class="control-label mt-1 text-danger fw-bold" for="inputError"><i class="fa fa-times-circle-o"></i>{{$message}}</label><br>
+                        {{-- the SAML login is stopped (old libraries): how the administrators fix it --}}
+                        @if($message === strval(exmtrans('login.message.saml_library_stopped')))
+                            <small class="exment-saml-library-stopped-admin d-block text-muted">{{ exmtrans('login.message.saml_library_stopped_admin') }}</small>
+                        @endif
                     @endforeach 
                 </div>
             @endif

@@ -1512,6 +1512,8 @@ return [
             'saml_library_outdated' => '※由于 SAML 库版本过旧，SAML 登录已停止（onelogin/php-saml :version，robrichards/xmlseclibs :xmlseclibs_version；需要 4.6 或更高版本）。请在服务器的 Exment 文件夹中运行：:command',
             'saml_library_stopped' => '目前无法使用 SAML 登录。请联系系统管理员。',
             'saml_library_stopped_title' => 'SAML 登录已停止',
+            'saml_library_stopped_admin' => '致管理员：请在服务器上运行 php artisan exment:upgrade（可以使用密码登录）。',
+            'saml_library_fallback' => '无法使用 php artisan exment:upgrade 时',
             'login_provider_caution' => '※首先，需要进行 OAuth 登录的附加设置。请按照<a href=":url" target="_blank">此处<i class="fa fa-external-link"></i></a>的步骤进行安装。',
             'login_test_description' => '使用已设置的登录信息进行登录测试。<br />建议在启用登录设置之前先进行登录测试。<br>※如果更改了设置值，请先保存再进行测试。',
             'not_match_mapping' => 'Exment 字段 :key 中指定的 :mappingKey 未包含在提供方返回的字段中。',

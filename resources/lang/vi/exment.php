@@ -1512,6 +1512,8 @@ return [
             'saml_library_outdated' => '*Đăng nhập SAML đang bị dừng cho đến khi thư viện SAML được cập nhật (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version; cần 4.6 trở lên). Trên máy chủ, trong thư mục Exment, hãy chạy: :command',
             'saml_library_stopped' => 'Hiện không thể dùng đăng nhập SAML. Vui lòng liên hệ quản trị viên hệ thống.',
             'saml_library_stopped_title' => 'Đăng nhập SAML đang bị dừng',
+            'saml_library_stopped_admin' => 'Gửi quản trị viên: hãy chạy php artisan exment:upgrade trên máy chủ (vẫn có thể đăng nhập bằng mật khẩu).',
+            'saml_library_fallback' => 'Khi không thể dùng php artisan exment:upgrade',
             'login_provider_caution' => '*Trước tiên, cần có thiết lập bổ sung để đăng nhập bằng OAuth. Vui lòng cài đặt theo <a href=":url" target="_blank">các bước tại đây<i class="fa fa-external-link"></i></a>.',
             'login_test_description' => 'Kiểm tra đăng nhập bằng thông tin đăng nhập đã thiết lập.<br />Khuyến nghị thực hiện kiểm tra đăng nhập trước khi kích hoạt cài đặt đăng nhập.<br>*Nếu đã thay đổi giá trị thiết lập, vui lòng lưu trước rồi mới thực hiện kiểm tra.',
             'not_match_mapping' => ':mappingKey được chỉ định trong trường :key của Exment không có trong các trường từ nhà cung cấp.',
