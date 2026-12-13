@@ -489,6 +489,8 @@ class Restore
         try {
             // --force: this runs unattended (queue worker, cron applier, CLI restore), and
             // migrate refuses to touch a production database without it.
+            // the schema of the backup, not the one this process started with
+            SchemaCheck::forgetProcessCaches();
             $before = static::ranMigrations();
             $exitCode = \Artisan::call('migrate', ['--force' => true]);
             $output = \Artisan::output();

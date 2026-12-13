@@ -110,6 +110,23 @@ class MenuTitle
     }
 
     /**
+     * The title of one menu as the menu of the pages shows it to the user (localizeRows()), also
+     * on the menu settings, where the names are as stored (NameLocales::OFF_PATHS): the tree of
+     * the menu settings shows it, the form edits the stored title.
+     *
+     * @param array<string, mixed> $row
+     * @param string|null $locale null: the language of the page
+     * @return mixed the stored title when nothing translates
+     */
+    public static function shownTitle(array $row, ?string $locale = null)
+    {
+        return NameLocales::shown(function () use ($row, $locale) {
+            $rows = static::localizeRows([$row], $locale);
+            return array_get($rows, '0.title');
+        });
+    }
+
+    /**
      * The title of a menu of a plugin in a language, or null: the title the plugin gives the entry it
      * made (PluginMenuNames: menu_title of its language files) while the title is still one of
      * them, or the name of the plugin (Plugin::getPluginViewNameAttribute) while the title is still

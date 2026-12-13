@@ -948,6 +948,8 @@ return [
                 'fix' => '서버에서 php artisan key:generate를 실행하십시오. 이미 사용 중인 사이트에서 키를 변경하면 암호화하여 저장한 값(메일 서버 비밀번호 등)을 읽을 수 없게 됩니다. 이 경우 다시 설정하십시오.',
                 'shipped_warning' => 'APP_KEY가 다운로드한 zip에 포함된 값 그대로입니다.',
                 'shipped_fix' => '저장된 데이터를 유지한 채 서버에서 키를 변경하십시오. php artisan exment:backup 후 php artisan exment:app-key rotate 와 php artisan exment:app-key migrate 를 실행합니다. php artisan exment:app-key status 에서 남은 항목이 없으면 php artisan exment:app-key forget-previous 를 실행하십시오(그 전까지는 이전 키도 계속 허용됩니다). 변경 후 모든 사용자가 다시 로그인해야 합니다.',
+                'previous_shipped_warning' => '다운로드 zip에 포함된 키가 아직 이전 키(APP_PREVIOUS_KEYS)에 남아 있어 계속 허용됩니다.',
+                'previous_shipped_fix' => '서버에서 키 변경을 끝까지 진행하십시오. php artisan exment:app-key migrate 를 실행한 후 php artisan exment:app-key status 를 실행합니다. 남은 항목이 없으면 php artisan exment:app-key forget-previous 를 실행하십시오.',
             ],
             'app_env' => [
                 'label' => '실행 환경(APP_ENV)',
@@ -1073,7 +1075,7 @@ return [
             'saml_library' => [
                 'label' => 'SAML 로그인 라이브러리',
                 'explain' => 'SAML 로그인 설정에는 서버에 라이브러리 onelogin/php-saml이(가) 필요합니다.',
-                'warning' => 'SAML 로그인이 설정되어 있지만 라이브러리 onelogin/php-saml이(가) 설치되어 있지 않아 SAML 로그인이 작동하지 않습니다. 서버에서 composer require onelogin/php-saml을(를) 실행하십시오.',
+                'warning' => 'SAML 로그인이 설정되어 있지만 라이브러리 onelogin/php-saml이(가) 설치되어 있지 않아 SAML 로그인이 작동하지 않습니다. 서버에서 composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0을(를) 실행하십시오.',
             ],
         ],
     ],
@@ -2178,7 +2180,7 @@ IP 주소: :ip
         ],
         'message' => [
             'not_install_library' => '※:name을(를) 실행하기 위한 라이브러리가 설정되어 있지 않습니다. <a href=":url" target="_blank">여기<i class="fa fa-external-link"></i></a>의 절차에 따라 설치하십시오.',
-            'saml_library_missing' => 'SAML 로그인에는 라이브러리 onelogin/php-saml이(가) 필요하지만 설치되어 있지 않습니다. 서버의 Exment 폴더에서 다음을 실행하십시오: composer require :package',
+            'saml_library_missing' => 'SAML 로그인에는 라이브러리 onelogin/php-saml이(가) 필요하지만 설치되어 있지 않습니다. 서버의 Exment 폴더에서 다음을 실행하십시오: :command',
             'saml_library_outdated' => '※SAML 라이브러리가 오래되었습니다(onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version). onelogin/php-saml 4.6으로 업데이트하려면 서버의 Exment 폴더에서 다음을 실행하십시오: :command',
             'login_provider_caution' => '※먼저 OAuth 로그인을 위한 추가 설정이 필요합니다. <a href=":url" target="_blank">여기<i class="fa fa-external-link"></i></a>의 절차에 따라 설치하십시오.',
             'login_test_description' => '설정한 로그인 정보로 로그인 테스트를 수행합니다.<br />로그인 설정을 활성화하기 전에 로그인 테스트를 수행할 것을 권장합니다. <br>※설정값을 변경한 경우 먼저 저장한 후 테스트를 수행하십시오.',

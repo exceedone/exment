@@ -948,6 +948,8 @@ return [
                 'fix' => 'Ejecute php artisan key:generate en el servidor. En un sitio que ya está en uso, una clave nueva hace que los valores guardados cifrados (la contraseña del servidor de correo...) no se puedan leer: vuelva a configurarlos.',
                 'shipped_warning' => 'APP_KEY sigue siendo la clave incluida en el zip de descarga.',
                 'shipped_fix' => 'Cambie la clave en el servidor conservando los datos guardados: php artisan exment:backup y después php artisan exment:app-key rotate y php artisan exment:app-key migrate. Cuando php artisan exment:app-key status no muestre nada pendiente, ejecute php artisan exment:app-key forget-previous (hasta entonces se sigue aceptando la clave anterior). Todos tendrán que volver a iniciar sesión.',
+                'previous_shipped_warning' => 'Una clave incluida en el zip de descarga sigue entre las claves anteriores (APP_PREVIOUS_KEYS) y todavía se acepta.',
+                'previous_shipped_fix' => 'Termine el cambio de clave en el servidor: ejecute php artisan exment:app-key migrate y después php artisan exment:app-key status. Cuando no muestre nada pendiente, ejecute php artisan exment:app-key forget-previous.',
             ],
             'app_env' => [
                 'label' => 'Entorno (APP_ENV)',
@@ -1073,7 +1075,7 @@ return [
             'saml_library' => [
                 'label' => 'Biblioteca para el inicio de sesión SAML',
                 'explain' => 'Una configuración de inicio de sesión SAML necesita la biblioteca onelogin/php-saml en el servidor.',
-                'warning' => 'Hay un inicio de sesión SAML configurado, pero la biblioteca onelogin/php-saml no está instalada: el inicio de sesión SAML no funciona. Ejecute composer require onelogin/php-saml en el servidor.',
+                'warning' => 'Hay un inicio de sesión SAML configurado, pero la biblioteca onelogin/php-saml no está instalada: el inicio de sesión SAML no funciona. Ejecute composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0 en el servidor.',
             ],
         ],
     ],
@@ -2178,7 +2180,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         ],
         'message' => [
             'not_install_library' => '*No se ha configurado la biblioteca necesaria para ejecutar :name. Realice la instalación siguiendo <a href=":url" target="_blank">estos pasos<i class="fa fa-external-link"></i></a>.',
-            'saml_library_missing' => 'El inicio de sesión SAML necesita la biblioteca onelogin/php-saml, que no está instalada. En el servidor, en la carpeta de Exment, ejecute: composer require :package',
+            'saml_library_missing' => 'El inicio de sesión SAML necesita la biblioteca onelogin/php-saml, que no está instalada. En el servidor, en la carpeta de Exment, ejecute: :command',
             'saml_library_outdated' => '*La biblioteca SAML está desactualizada (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version). Para actualizarla a onelogin/php-saml 4.6, en el servidor, en la carpeta de Exment, ejecute: :command',
             'login_provider_caution' => '*Primero se requiere una configuración adicional para el inicio de sesión con OAuth. Realice la instalación siguiendo <a href=":url" target="_blank">estos pasos<i class="fa fa-external-link"></i></a>.',
             'login_test_description' => 'Pruebe el inicio de sesión con la información de inicio de sesión configurada.<br />Se recomienda realizar una prueba de inicio de sesión antes de activar la configuración de inicio de sesión. <br>*Si ha cambiado algún valor de configuración, guárdelo primero y después realice la prueba.',

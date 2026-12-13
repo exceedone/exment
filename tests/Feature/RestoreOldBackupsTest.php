@@ -302,6 +302,19 @@ class RestoreOldBackupsTest extends FeatureTestBase
     {
         $migrationsSql = strval(file_get_contents(RestoreOldBackupFormatsTest::fixture($version, 'migrations.sql')));
         $kept = BackupCompatibility::migrationsIn($migrationsSql);
+        // the migrations of the packages of the site that are not Exment's (exment-admin-core, ...):
+        // a site of that version ran them too, and has their rows (not those of the skeleton of
+        // Laravel 11 before 7.0)
+        $exment = array_map(fn ($file) => basename($file, '.php'), \File::glob(path_join(exment_package_path(), 'database', 'migrations', '*.php')) ?: []);
+        $others = DB::table('migrations')->orderBy('id')->pluck('migration')->map(fn ($m) => strval($m))
+            ->filter(fn ($m) => !in_array($m, $exment, true) && !in_array($m, $kept, true)
+                && !(str_starts_with($m, '0001_01_01_') && (str_starts_with($version, 'v6.') || str_starts_with($version, 'v4.'))))
+            ->values()->all();
+        $names = array_merge($kept, $others);
+        $migrationsSql = "-- MySQL dump (test: the rows of the migrations of Exment {$version})\nLOCK TABLES `migrations` WRITE;\nINSERT INTO `migrations` VALUES "
+            . implode(',', array_map(fn ($i, $name) => '(' . ($i + 1) . ",'" . $name . "',1)", array_keys($names), $names))
+            . ";\nUNLOCK TABLES;\n-- Dump completed\n";
+        $kept = $names;
         // the tables only the later migrations make
         $madeLater = [];
         $madeKept = [];

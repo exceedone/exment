@@ -24,6 +24,15 @@ class SamlAuth
     /** The package to install for SAML (composer require ...). */
     public const PACKAGE = 'onelogin/php-saml:^4.6';
 
+    /**
+     * laravel/socialite installed with it: onelogin/php-saml 4.6 uses robrichards/xmlseclibs 4,
+     * which takes phpseclib/phpseclib 3 only, while laravel/socialite 5.30.1 and later take
+     * phpseclib 4 only. Without it, "composer require" stops on a site that has phpseclib 4
+     * (a new 8.0 site). 5.30.0 is in the constraint of Exment (^5.20); guzzlehttp/guzzle stays
+     * on 7.x with it (Exment works with 7.x and 8.x).
+     */
+    public const SOCIALITE = 'laravel/socialite:5.30.0';
+
     /** @var bool|null for tests: whether the library is taken as installed */
     public static $availableForTest = null;
 
@@ -57,11 +66,19 @@ class SamlAuth
     }
 
     /**
+     * The composer command that installs the library, run in the folder of Exment.
+     */
+    public static function requireCommand(): string
+    {
+        return 'composer require -W ' . static::PACKAGE . ' ' . static::SOCIALITE;
+    }
+
+    /**
      * What to do when the library is not installed.
      */
     public static function missingMessage(): string
     {
-        return strval(exmtrans('login.message.saml_library_missing', ['package' => static::PACKAGE]));
+        return strval(exmtrans('login.message.saml_library_missing', ['command' => static::requireCommand()]));
     }
 
     /**

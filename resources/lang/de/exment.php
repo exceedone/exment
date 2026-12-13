@@ -948,6 +948,8 @@ return [
                 'fix' => 'Führen Sie php artisan key:generate auf dem Server aus. Auf einer bereits genutzten Website macht ein neuer Schlüssel verschlüsselt gespeicherte Werte (Passwort des Mailservers...) unlesbar: Legen Sie diese erneut fest.',
                 'shipped_warning' => 'APP_KEY ist noch der Schlüssel aus dem Download-ZIP.',
                 'shipped_fix' => 'Ändern Sie den Schlüssel auf dem Server, ohne die gespeicherten Daten zu verlieren: php artisan exment:backup, danach php artisan exment:app-key rotate und php artisan exment:app-key migrate. Wenn php artisan exment:app-key status nichts mehr anzeigt, führen Sie php artisan exment:app-key forget-previous aus (bis dahin wird der alte Schlüssel noch akzeptiert). Alle melden sich danach erneut an.',
+                'previous_shipped_warning' => 'Ein im Download-Zip enthaltener Schlüssel ist noch unter den vorherigen Schlüsseln (APP_PREVIOUS_KEYS) und wird noch akzeptiert.',
+                'previous_shipped_fix' => 'Schließen Sie den Schlüsselwechsel auf dem Server ab: Führen Sie php artisan exment:app-key migrate und danach php artisan exment:app-key status aus. Wenn nichts mehr angezeigt wird, führen Sie php artisan exment:app-key forget-previous aus.',
             ],
             'app_env' => [
                 'label' => 'Umgebung (APP_ENV)',
@@ -1073,7 +1075,7 @@ return [
             'saml_library' => [
                 'label' => 'Bibliothek für die SAML-Anmeldung',
                 'explain' => 'Eine SAML-Anmeldeeinstellung benötigt die Bibliothek onelogin/php-saml auf dem Server.',
-                'warning' => 'Eine SAML-Anmeldung ist eingerichtet, aber die Bibliothek onelogin/php-saml ist nicht installiert: Die SAML-Anmeldung funktioniert nicht. Führen Sie auf dem Server composer require onelogin/php-saml aus.',
+                'warning' => 'Eine SAML-Anmeldung ist eingerichtet, aber die Bibliothek onelogin/php-saml ist nicht installiert: Die SAML-Anmeldung funktioniert nicht. Führen Sie auf dem Server composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0 aus.',
             ],
         ],
     ],
@@ -2178,7 +2180,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
         'message' => [
             'not_install_library' => '*Die Bibliothek zum Ausführen von :name ist nicht eingerichtet. Bitte installieren Sie sie gemäß <a href=":url" target="_blank">dieser Anleitung<i class="fa fa-external-link"></i></a>.',
-            'saml_library_missing' => 'Für die SAML-Anmeldung wird die Bibliothek onelogin/php-saml benötigt, die nicht installiert ist. Führen Sie auf dem Server im Exment-Ordner aus: composer require :package',
+            'saml_library_missing' => 'Für die SAML-Anmeldung wird die Bibliothek onelogin/php-saml benötigt, die nicht installiert ist. Führen Sie auf dem Server im Exment-Ordner aus: :command',
             'saml_library_outdated' => '*Die SAML-Bibliothek ist veraltet (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version). Um sie auf onelogin/php-saml 4.6 zu aktualisieren, führen Sie auf dem Server im Exment-Ordner aus: :command',
             'login_provider_caution' => '*Für die OAuth-Anmeldung sind zunächst zusätzliche Einstellungen erforderlich. Bitte installieren Sie diese gemäß <a href=":url" target="_blank">dieser Anleitung<i class="fa fa-external-link"></i></a>.',
             'login_test_description' => 'Testen Sie die Anmeldung mit den eingestellten Anmeldedaten.<br />Wir empfehlen, vor dem Aktivieren der Anmeldeeinstellungen einen Anmeldetest durchzuführen.<br>*Wenn Sie Einstellungswerte geändert haben, speichern Sie diese zuerst und führen Sie dann den Test durch.',

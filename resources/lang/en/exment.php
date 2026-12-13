@@ -968,6 +968,8 @@ return [
                 'fix' => 'Run php artisan key:generate on the server. On a site already in use, a new key makes the values saved encrypted (the password of the mail server...) unreadable: set them again.',
                 'shipped_warning' => 'APP_KEY is the one shipped in the download zip.',
                 'shipped_fix' => 'Change the key on the server, keeping the saved data: php artisan exment:backup, then php artisan exment:app-key rotate and php artisan exment:app-key migrate. When php artisan exment:app-key status shows nothing left, run php artisan exment:app-key forget-previous (until then the old key is still accepted). Everyone signs in again.',
+                'previous_shipped_warning' => 'A key shipped in the download zip is still among the previous keys (APP_PREVIOUS_KEYS) and is still accepted.',
+                'previous_shipped_fix' => 'Finish changing the key on the server: run php artisan exment:app-key migrate, then php artisan exment:app-key status. When it shows nothing left, run php artisan exment:app-key forget-previous.',
             ],
             'app_env' => [
                 'label' => 'Environment (APP_ENV)',
@@ -1093,7 +1095,7 @@ return [
             'saml_library' => [
                 'label' => 'The library for SAML login',
                 'explain' => 'A SAML login setting needs the library onelogin/php-saml on the server.',
-                'warning' => 'A SAML login is set, but the library onelogin/php-saml is not installed: the SAML login does not work. Run composer require onelogin/php-saml on the server.',
+                'warning' => 'A SAML login is set, but the library onelogin/php-saml is not installed: the SAML login does not work. Run composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0 on the server.',
             ],
         ],
     ],
@@ -2246,7 +2248,7 @@ If it was not you, change your password and tell the administrators.",
 
         'message' => [
             'not_install_library' => '*The library to execute :name is not set. <a href=":url" target="_blank">Follow the steps below<i class="fa fa-external-link"></i></a> to install.',
-            'saml_library_missing' => 'The SAML login needs the library onelogin/php-saml, which is not installed. On the server, in the folder of Exment, run: composer require :package',
+            'saml_library_missing' => 'The SAML login needs the library onelogin/php-saml, which is not installed. On the server, in the folder of Exment, run: :command',
             'saml_library_outdated' => '*The SAML library is old (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version). To update it to onelogin/php-saml 4.6, on the server, in the folder of Exment, run: :command',
             'login_provider_caution' => '*First, additional settings for OAuth login are required. <a href=":url" target="_blank">Follow the steps below<i class="fa fa-external-link"></i></a> to install.',
             'login_test_description' => 'Test the login with the set login information.<br />We recommend performing a login test before activating the login settings. <br>*If the setting value has been changed, save it first and then perform the test.',
