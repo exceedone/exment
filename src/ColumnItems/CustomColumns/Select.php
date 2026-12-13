@@ -55,7 +55,7 @@ class Select extends CustomItem
      * a choice such as "AAA[BBB]CCC" or "[東京]★Web" is not a JSON list.
      *
      * @param mixed $v
-     * @param array<mixed> $select_options
+     * @param mixed $select_options the choices (an array, checked here)
      * @return mixed
      */
     protected function decodeSelectList($v, $select_options)
