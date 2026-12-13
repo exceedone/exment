@@ -77,6 +77,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\MeiliReconcileCommand::class,
         \Exceedone\Exment\Console\MeiliSetupCommand::class,
         \Exceedone\Exment\Console\VersionCommand::class,
+        \Exceedone\Exment\Console\UpgradeCommand::class,
         \Exceedone\Exment\Console\InstallCommand::class,
         \Exceedone\Exment\Console\UpdateCommand::class,
         \Exceedone\Exment\Console\CacheClearCommand::class,

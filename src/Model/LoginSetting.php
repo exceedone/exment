@@ -361,6 +361,10 @@ class LoginSetting extends ModelBase
         if (!\Exceedone\Exment\Services\Login\Saml\SamlAuth::available()) {
             throw new \Exception(\Exceedone\Exment\Services\Login\Saml\SamlAuth::missingMessage());
         }
+        // onelogin/php-saml before 4.6 (or robrichards/xmlseclibs before 4.0.2): not used at all
+        if (\Exceedone\Exment\Services\Login\Saml\SamlLibrary::isOutdated()) {
+            throw \Exceedone\Exment\Services\Login\Saml\SamlLibrary::stoppedException();
+        }
 
         if (is_string($login_provider)) {
             $provider_name = $login_provider;

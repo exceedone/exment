@@ -1,0 +1,53 @@
+name: composer-upgrade
+
+# "composer update" on sites made with an older composer.json (exment-boilerplate before
+# onelogin/php-saml 4.6, the zip of exment.net): does exceedone/exment move to this checkout?
+# Only the lock is written (no install, no database).
+on:
+  pull_request:
+    paths:
+      - 'composer.json'
+      - '.github/workflows/composer-upgrade.yml'
+      - 'tests/composer-upgrade/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  composer-upgrade:
+    name: composer-upgrade (${{ matrix.site }}, composer ${{ matrix.composer }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # exceedone/exment ^7.0 with exceedone/exment-admin-core ^1.0, aacotroneo/laravel-saml2 2.1
+          # (onelogin/php-saml 3 through it): 7.2.15, not 7.3 (it needs exment-admin-core 2)
+          - { site: boilerplate-7.2.12, composer: '2.8.12', old: '7.2.13', expect: '7.2.15' }
+          # also onelogin/php-saml ^3.11 in the site's own "require"
+          - { site: boilerplate-7.2.14, composer: '2.8.12', old: '7.2.13', expect: '7.2.15' }
+          # the zip of exment.net: exceedone/exment fixed to "v7.2.14", it stays (php artisan
+          # exment:upgrade or the dashboard says how to change it)
+          - { site: zip-7.2.14, composer: '2.8.12', old: '7.2.14', expect: old }
+          # the same zip after php artisan exment:upgrade (exceedone/exment ~7.2.15, no laravel/pint): 7.2.15,
+          # not 7.3 (this composer.json has no exceedone/exment-admin-core ^1.0 that would keep it off 7.3)
+          - { site: zip-7.2.14-upgraded, composer: '2.8.12', old: '7.2.14', expect: '7.2.15' }
+          # Composer 2.9 and later (v2: the latest) block the packages with a security advisory by default: shown
+          # (whatever the version of Exment), not fixed by Exment
+          - { site: boilerplate-7.2.12, composer: 'v2', old: '7.2.13', expect: blocked }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:${{ matrix.composer }}
+          coverage: none
+
+      - name: composer update on the site
+        env:
+          OLD_VERSION: ${{ matrix.old }}
+          NEW_VERSION: '7.2.15'
+        run: bash tests/composer-upgrade/check.sh "tests/composer-upgrade/${{ matrix.site }}.json" "${{ matrix.expect }}"

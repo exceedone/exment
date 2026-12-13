@@ -81,6 +81,25 @@ if (!function_exists('esc_html')) {
     }
 }
 
+if (!function_exists('admin_html_message')) {
+    /**
+     * A message of admin_info(), admin_success(), admin_warning(), admin_error() that is HTML.
+     * exment-admin-core 1 (Exment 7.2) shows these messages as HTML: the HTML is given as it is.
+     * The same name as in Exment 7.3 (where exment-admin-core 2 needs it), so that the code of
+     * both lines is the same. Escape the variable parts of $html with e() (or esc_html()).
+     *
+     * @param string|\Illuminate\Contracts\Support\Htmlable $html
+     * @return string
+     */
+    function admin_html_message($html)
+    {
+        if ($html instanceof \Illuminate\Contracts\Support\Htmlable) {
+            return $html->toHtml();
+        }
+        return strval($html);
+    }
+}
+
 if (!function_exists('css_clean')) {
     /**
      * Sanitize user-supplied CSS before it is emitted inside a <style> block.

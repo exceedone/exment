@@ -10,8 +10,8 @@ use OneLogin\Saml2\Error;
  * (stopped since 2019). Exment used only its wrapper of \OneLogin\Saml2\Auth; this is that wrapper,
  * with the same methods and the same calls to onelogin.
  *
- * A site needs `onelogin/php-saml` 4.6 or later (robrichards/xmlseclibs 4). The calls work with
- * onelogin/php-saml 3 too, for a site that has not updated its composer.json yet.
+ * A site needs `onelogin/php-saml` 4.6 or later (robrichards/xmlseclibs 4). With older ones the
+ * SAML login is stopped (SamlLibrary, LoginSetting::getSamlAuth).
  */
 class SamlAuth
 {
@@ -24,6 +24,15 @@ class SamlAuth
 
     /** The package to install for SAML (composer require ...). */
     public const PACKAGE = 'onelogin/php-saml:^4.6';
+
+    /**
+     * laravel/socialite installed with it: onelogin/php-saml 4.6 uses robrichards/xmlseclibs 4,
+     * which takes phpseclib/phpseclib 3 only, while laravel/socialite 5.30.1 and later take
+     * phpseclib 4 only. Without it, "composer require" stops on a site that has phpseclib 4
+     * (a site made with socialite 5.33). 5.30.0 is in the constraint of Exment (^5.20) and works
+     * with Laravel 12 and PHP 8.2.
+     */
+    public const SOCIALITE = 'laravel/socialite:5.30.0';
 
     /** @var bool|null for tests: whether the library is taken as installed */
     public static $availableForTest = null;
@@ -62,7 +71,15 @@ class SamlAuth
      */
     public static function missingMessage(): string
     {
-        return strval(exmtrans('login.message.saml_library_missing', ['package' => static::PACKAGE]));
+        return strval(exmtrans('login.message.saml_library_missing', ['command' => static::requireCommand()]));
+    }
+
+    /**
+     * The composer command that installs the library, run in the folder of Exment.
+     */
+    public static function requireCommand(): string
+    {
+        return 'composer require -W ' . static::PACKAGE . ' ' . static::SOCIALITE;
     }
 
     /**

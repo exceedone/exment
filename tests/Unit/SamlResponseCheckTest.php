@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Unit;
 
+use Exceedone\Exment\Services\Login\Saml\SamlAuth;
 use Exceedone\Exment\Services\Login\Saml\SamlLibrary;
 use Exceedone\Exment\Services\Login\Saml\SamlResponseCheck;
 
@@ -148,14 +149,45 @@ class SamlResponseCheckTest extends UnitTestBase
 
     public function testTheCommandTakesOutTheOldPackage(): void
     {
-        $this->assertSame('composer remove --no-update aacotroneo/laravel-saml2 && composer require -W onelogin/php-saml:^4.6', SamlLibrary::updateCommand(true));
-        $this->assertSame('composer require -W onelogin/php-saml:^4.6', SamlLibrary::updateCommand(false));
+        $this->assertSame('composer remove --no-update aacotroneo/laravel-saml2 && composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0', SamlLibrary::updateCommand(true));
+        $this->assertSame('composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0', SamlLibrary::updateCommand(false));
 
         SamlLibrary::$versionsForTest = [SamlLibrary::PACKAGE => '3.11.1', SamlLibrary::XMLSECLIBS => '3.1.5', SamlLibrary::LARAVEL_SAML2 => '2.1.0'];
         $message = SamlLibrary::outdatedMessage();
         $this->assertStringContainsString('3.11.1', $message);
         $this->assertStringContainsString('3.1.5', $message);
-        $this->assertStringContainsString('<code>composer remove --no-update aacotroneo/laravel-saml2 &amp;&amp; composer require -W onelogin/php-saml:^4.6</code>', $message);
+        // php artisan exment:upgrade first; the same with composer, folded
+        $this->assertStringContainsString('<code>php artisan exment:upgrade --force</code>', $message);
+        $this->assertStringContainsString(esc_html(\Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK) . '</code></details>', $message);
+    }
+
+    /**
+     * The command of each message installs laravel/socialite 5.30.0 with onelogin/php-saml 4.6:
+     * php-saml 4.6 (robrichards/xmlseclibs 4) needs phpseclib/phpseclib 3, and laravel/socialite
+     * 5.30.1 and later need phpseclib 4, so "composer require -W onelogin/php-saml:^4.6" alone
+     * stops on a site with socialite 5.33.
+     */
+    public function testEachLanguageGivesTheCommandWithSocialite(): void
+    {
+        $command = 'composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0';
+        $this->assertSame($command, SamlAuth::requireCommand());
+
+        $before = app()->getLocale();
+        try {
+            foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $locale) {
+                app()->setLocale($locale);
+                $this->assertStringContainsString($command, SamlAuth::missingMessage(), $locale);
+                $this->assertStringNotContainsString(':command', SamlAuth::missingMessage(), $locale);
+
+                SamlLibrary::$versionsForTest = [SamlLibrary::PACKAGE => '3.8.0', SamlLibrary::XMLSECLIBS => '3.1.1'];
+                $this->assertStringContainsString('<code>php artisan exment:upgrade --force</code>', SamlLibrary::outdatedMessage(), $locale);
+                $this->assertStringContainsString(esc_html(\Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK) . '</code>', SamlLibrary::outdatedMessage(), $locale);
+                $this->assertStringNotContainsString(':command', SamlLibrary::outdatedMessage(), $locale);
+            }
+        } finally {
+            app()->setLocale($before);
+            SamlLibrary::$versionsForTest = null;
+        }
     }
 
     /**
