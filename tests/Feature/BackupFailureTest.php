@@ -94,8 +94,8 @@ class BackupFailureTest extends FeatureTestBase
     private function assertBackupFailsWithoutAFile(): void
     {
         $this->runArtisan('exment:backup', ['--target' => BackupTarget::PLUGIN])
-            ->expectsOutputToContain(strval(exmtrans('backup.message.backup_error')))
-            ->expectsOutputToContain(Str::before(strval(exmtrans('backup.message.upload_failed', ['path' => '@'])), '@'))
+            // one line: the error of the backup, then why (an expectation is met once per line)
+            ->expectsOutputToContain(strval(exmtrans('backup.message.backup_error')) . ' ' . Str::before(strval(exmtrans('backup.message.upload_failed', ['path' => '@'])), '@'))
             ->assertExitCode(1)
             ->run();
 
