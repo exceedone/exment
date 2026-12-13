@@ -11,7 +11,8 @@ use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
- * GET admin/saml/logout (AuthSamlController::sls, the SAML single logout) exists only while a SAML
+ * admin/saml/logout (AuthSamlController::sls, the SAML single logout; GET for the HTTP-Redirect
+ * binding, POST for the HTTP-POST binding, without a CSRF token) exists only while a SAML
  * login setting is active, so the test creates one and maps the anonymous web routes again, as the
  * application does at boot.
  */
@@ -47,5 +48,23 @@ class SamlLogoutTest extends FeatureTestBase
         $this->get(admin_url('saml/logout'))->assertRedirect(admin_url('auth/login'));
 
         $this->assertGuest('admin');
+    }
+    public function testTheLogoutByPostEndsTheSessionAndOpensTheLoginPage(): void
+    {
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+
+        // the HTTP-POST binding of the IdP: a form of the IdP, no token of this site (not a 405, not a 419)
+        $this->post(admin_url('saml/logout'), ['SAMLResponse' => base64_encode('<samlp:LogoutResponse/>')])
+            ->assertRedirect(admin_url('auth/login'));
+
+        $this->assertGuest('admin');
+    }
+
+    public function testTheLogoutIsNotCheckedForTheCsrfToken(): void
+    {
+        $middleware = new \Exceedone\Exment\Middleware\VerifyCsrfToken($this->app, $this->app['encrypter']);
+        $except = new \ReflectionProperty($middleware, 'except');
+        $except->setAccessible(true);
+        $this->assertContains(admin_base_path('saml/logout'), $except->getValue($middleware));
     }
 }
