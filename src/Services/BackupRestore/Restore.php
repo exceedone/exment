@@ -582,7 +582,7 @@ class Restore
     protected function runUpdate(RunProgress $progress): bool
     {
         try {
-            $exitCode = \Artisan::call('exment:update', ['--force' => true]);
+            $exitCode = \Artisan::call('exment:update', ['--force' => true, '--no-composer' => true]);
         } catch (\Throwable $e) {
             \Log::error('Restore: exment:update threw after restoring the database.', ['exception' => $e]);
             $progress->error(strval(exmtrans('backup.message.restore_update_failed')));

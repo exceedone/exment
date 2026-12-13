@@ -355,22 +355,20 @@ JSON;
         }
     }
 
-    public function testWithoutATerminalItAsksForForce(): void
+    public function testWithoutATerminalItRunsWithoutAQuestion(): void
     {
         file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
-        \Exceedone\Exment\Console\UpgradeCommand::$stdinIsTerminalForTest = false;
-        try {
-            $this->pending([])->expectsOutputToContain('Run again with --force to proceed without the question.')->assertExitCode(1)->run();
-        } finally {
-            \Exceedone\Exment\Console\UpgradeCommand::$stdinIsTerminalForTest = null;
-        }
-        $this->assertSame([], $this->runner->calls);
-        $this->assertSame($this->boilerplate739(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
+
+        $this->pending(['--no-interaction' => true])->expectsOutputToContain('composer update -W --no-interaction')->assertExitCode(0)->run();
+
+        $this->assertSame(['down', 'backup', 'composer', 'update', 'up'], $this->runner->calls);
     }
 
-    public function testTheCommandShownHasForce(): void
+    public function testTheCommandShownIsExmentUpdate(): void
     {
-        $this->assertSame('php artisan exment:upgrade --force', \Exceedone\Exment\Services\Update\UpgradeHint::COMMAND);
+        $this->assertSame('php artisan exment:update', \Exceedone\Exment\Services\Update\UpgradeHint::COMMAND);
+        $this->assertStringEndsWith('composer update && php artisan exment:update', \Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK);
+        $this->assertStringEndsWith('php artisan exment:update', \Exceedone\Exment\Services\Update\UpgradeHint::NEW_VERSION);
         $this->assertStringContainsString('"exceedone/exment:^8.0"', \Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK);
     }
 
@@ -413,9 +411,223 @@ JSON;
         file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
         $this->runner->updateCode = 1;
 
-        $this->pending(['--force' => true])->expectsOutputToContain('exment:update --force')->assertExitCode(1)->run();
+        $this->pending(['--force' => true])->expectsOutputToContain('then run: php artisan exment:update')->assertExitCode(1)->run();
 
         $this->assertSame(['down', 'backup', 'composer', 'update', 'up'], $this->runner->calls);
+    }
+
+    /** the versions of composer.lock (a site before the SAML libraries 4.6, or after) */
+    protected function lock(string $exment, bool $oldSaml): string
+    {
+        $saml = $oldSaml
+            ? '{"name": "onelogin/php-saml", "version": "3.11.1"}, {"name": "robrichards/xmlseclibs", "version": "3.1.5"}, {"name": "aacotroneo/laravel-saml2", "version": "2.1.0"}'
+            : '{"name": "onelogin/php-saml", "version": "4.6.0"}, {"name": "robrichards/xmlseclibs", "version": "4.0.2"}';
+        return '{"packages": [{"name": "exceedone/exment", "version": "' . $exment . '"}, ' . $saml . ', {"name": "tecnickcom/tcpdf", "version": "6.10.0"}]}';
+    }
+
+    protected function site(string $json, string $lock): void
+    {
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $json);
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.lock', $lock);
+        \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::clear();
+    }
+
+    /** a composer.json with nothing to fix */
+    protected function ready(): string
+    {
+        return strval(SiteUpgrade::apply($this->clean73(), SiteUpgrade::changes(json_decode($this->clean73(), true))));
+    }
+
+    /**
+     * @param array<string, mixed> $parameters
+     */
+    private function update(array $parameters = []): PendingCommand
+    {
+        $pending = $this->artisan('exment:update', $parameters + ['--no-interaction' => true]);
+        $this->assertInstanceOf(PendingCommand::class, $pending);
+        return $pending;
+    }
+
+    /**
+     * php artisan exment:update on a site of 7.3 with the composer.json of exment-boilerplate
+     * (aacotroneo/laravel-saml2), the SAML libraries old: the steps of exment:upgrade, no question,
+     * and the rest of the update in a new process told not to run composer again.
+     */
+    public function testExmentUpdateOnTheBoilerplateOf73(): void
+    {
+        $this->site($this->boilerplate739(), $this->lock('v7.3.11', true));
+        $this->runner->lockAfter = $this->lock('v8.0.1', false);
+
+        $this->update()
+            ->expectsOutputToContain('To fix')
+            ->expectsOutputToContain('aacotroneo/laravel-saml2 taken out')
+            ->expectsOutputToContain('composer update -W --no-interaction')
+            ->expectsOutputToContain('v7.3.11 -> v8.0.1')
+            ->assertExitCode(0)
+            ->run();
+
+        $this->assertSame(['down', 'backup', 'composer', 'update', 'up'], $this->runner->calls);
+        // the new process does not run composer again
+        $this->assertSame('1', $this->runner->updateEnv[SiteUpgrade::NESTED_ENV] ?? null);
+        $json = json_decode(strval(file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json')), true);
+        $this->assertArrayNotHasKey('aacotroneo/laravel-saml2', $json['require']);
+        $this->assertSame(SiteUpgrade::EXMENT, $json['require']['exceedone/exment']);
+    }
+
+    /** only the SAML libraries old in composer.lock (onelogin/php-saml ^3.11 in composer.json, no aacotroneo) */
+    public function testExmentUpdateWithOnlyTheSamlLibrariesOld(): void
+    {
+        $json = json_decode($this->ready(), true);
+        $json['require']['onelogin/php-saml'] = '^3.11';
+        $this->site(strval(json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)), str_replace(', {"name": "aacotroneo/laravel-saml2", "version": "2.1.0"}', '', $this->lock('v8.0.0', true)));
+        $this->runner->lockAfter = $this->lock('v8.0.1', false);
+
+        $this->update(['--force' => true])->expectsOutputToContain('onelogin/php-saml ^3.11 -> ^4.6')->assertExitCode(0)->run();
+
+        $this->assertSame(['down', 'backup', 'composer', 'update', 'up'], $this->runner->calls);
+        $json = json_decode(strval(file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json')), true);
+        $this->assertSame('^4.6', $json['require']['onelogin/php-saml']);
+        $this->assertSame([], SiteUpgrade::changes($json));
+    }
+
+    /** the zip of exment.net (laravel/pint, config.platform.php 8.2.0, exceedone/exment 7.3.8), no SAML */
+    public function testExmentUpdateOnTheZip(): void
+    {
+        $this->site($this->zip(), $this->lock('v7.3.8', false));
+
+        $this->update()->expectsOutputToContain('laravel/pint taken out')->assertExitCode(0)->run();
+
+        $this->assertSame(['down', 'backup', 'composer', 'update', 'up'], $this->runner->calls);
+        $json = json_decode(strval(file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json')), true);
+        $this->assertArrayNotHasKey('laravel/pint', $json['require-dev']);
+        $this->assertSame(SiteUpgrade::EXMENT, $json['require']['exceedone/exment']);
+    }
+
+    /** only one version of exceedone/exment written (pinned), no SAML */
+    public function testExmentUpdateOnAPinnedVersion(): void
+    {
+        $json = json_decode($this->ready(), true);
+        $json['require']['exceedone/exment'] = '7.3.9';
+        $this->site(strval(json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)), $this->lock('v7.3.9', false));
+
+        $this->update()->expectsOutputToContain('exceedone/exment 7.3.9 -> ' . SiteUpgrade::EXMENT)->assertExitCode(0)->run();
+
+        $this->assertSame(['down', 'backup', 'composer', 'update', 'up'], $this->runner->calls);
+    }
+
+    /**
+     * Nothing to fix (the way of the manual: composer update, then exment:update): no composer,
+     * composer.json as it was, the update of the database as before.
+     */
+    public function testExmentUpdateWithNothingToFixRunsNoComposer(): void
+    {
+        $this->site($this->ready(), $this->lock('v8.0.1', false));
+
+        $this->update(['--force' => true])->doesntExpectOutputToContain('To fix')->assertExitCode(0)->run();
+
+        $this->assertSame([], $this->runner->calls);
+        $this->assertSame($this->ready(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
+    }
+
+    /**
+     * EXMENT_UPDATE_RUNS_COMPOSER=false, --no-composer, a server whose updates are done by its
+     * operator: composer.json as it was, what to fix said, the update of the database done.
+     */
+    public function testExmentUpdateWithComposerOff(): void
+    {
+        $cases = [
+            'EXMENT_UPDATE_RUNS_COMPOSER=false' => [['exment.update_runs_composer' => false], []],
+            '--no-composer' => [[], ['--no-composer' => true]],
+            'EXMENT_PENDING_UPDATE_BUTTON=false' => [['exment.update_runs_composer' => null, 'exment.upgrade_command' => null, 'exment.pending_update_button' => false], []],
+        ];
+        foreach ($cases as $reason => [$config, $parameters]) {
+            config($config);
+            $this->site($this->boilerplate739(), $this->lock('v7.3.9', true));
+
+            $this->update($parameters)
+                ->expectsOutputToContain('To fix')
+                ->expectsOutputToContain($reason)
+                ->expectsOutputToContain('composer remove --no-update aacotroneo/laravel-saml2')
+                ->assertExitCode(0)
+                ->run();
+
+            $this->assertSame([], $this->runner->calls, $reason);
+            $this->assertSame($this->boilerplate739(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'), $reason);
+            config(['exment.update_runs_composer' => null, 'exment.upgrade_command' => true, 'exment.pending_update_button' => true]);
+        }
+
+        // EXMENT_UPDATE_RUNS_COMPOSER=true: also where exment:upgrade is off
+        config(['exment.update_runs_composer' => true, 'exment.upgrade_command' => false]);
+        $this->assertNull(SiteUpgrade::updateComposerOffReason());
+    }
+
+    /** composer cannot be run here: said, composer.json as it was, the update of the database done (exit 0) */
+    public function testExmentUpdateWhenComposerCannotRun(): void
+    {
+        $this->site($this->boilerplate739(), $this->lock('v7.3.9', true));
+        $this->runner->versionCode = 1;
+
+        $this->update()
+            ->expectsOutputToContain('composer could not be run')
+            ->expectsOutputToContain('composer cannot be run from here')
+            ->assertExitCode(0)
+            ->run();
+
+        $this->assertSame([], $this->runner->calls);
+        $this->assertSame($this->boilerplate739(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
+    }
+
+    /** the exment:update started by the upgrade does not run composer again */
+    public function testNoRecursion(): void
+    {
+        $this->site($this->boilerplate739(), $this->lock('v7.3.9', true));
+        putenv(SiteUpgrade::NESTED_ENV . '=1');
+        try {
+            $this->assertSame('started by the upgrade', SiteUpgrade::updateComposerOffReason());
+            $this->update()->doesntExpectOutputToContain('To fix')->assertExitCode(0)->run();
+        } finally {
+            putenv(SiteUpgrade::NESTED_ENV);
+        }
+
+        $this->assertSame([], $this->runner->calls);
+        $this->assertSame($this->boilerplate739(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
+    }
+
+    /** composer fails: composer.json and composer.lock put back, the site up, exit 1 */
+    public function testExmentUpdateWhenComposerFails(): void
+    {
+        $lock = $this->lock('v7.3.9', true);
+        $this->site($this->boilerplate739(), $lock);
+        $this->runner->composerCode = 2;
+
+        $this->update()->expectsOutputToContain('composer.json and composer.lock were put back')->assertExitCode(1)->run();
+
+        $this->assertSame(['down', 'backup', 'composer', 'up'], $this->runner->calls);
+        $this->assertSame($this->boilerplate739(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
+        $this->assertSame($lock, file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.lock'));
+    }
+
+    /** a production site without a terminal and without --force: no question, the steps run */
+    public function testExmentUpdateOnProductionWithoutATerminal(): void
+    {
+        $env = $this->app['env'];
+        $this->app['env'] = 'production';
+        try {
+            $this->site($this->boilerplate739(), $this->lock('v7.3.9', true));
+            $this->update()->assertExitCode(0)->run();
+        } finally {
+            $this->app['env'] = $env;
+        }
+        $this->assertSame(['down', 'backup', 'composer', 'update', 'up'], $this->runner->calls);
+    }
+
+    /** the update button of the screens and the restore never run composer */
+    public function testTheScreensGiveNoComposer(): void
+    {
+        $this->assertNotNull(SiteUpgrade::updateComposerOffReason(true));
+        foreach (['src/Services/Update/UpdateService.php', 'src/Services/BackupRestore/Restore.php'] as $file) {
+            $this->assertStringContainsString("'--no-composer' => true", strval(file_get_contents(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . $file)), $file);
+        }
     }
 
     /**
@@ -440,6 +652,8 @@ class SiteUpgradeTestRunner extends UpgradeRunner
     public int $composerCode = 0;
     public int $updateCode = 0;
     public bool $backupFails = false;
+    /** @var array<string, string> the environment given to exment:update */
+    public array $updateEnv = [];
 
     public function run(array $command, array $env = [], ?callable $output = null, ?int $timeout = 7200): int
     {
@@ -448,6 +662,7 @@ class SiteUpgradeTestRunner extends UpgradeRunner
         }
         if (in_array('exment:update', $command, true)) {
             $this->calls[] = 'update';
+            $this->updateEnv = $env;
             return $this->updateCode;
         }
         if (in_array('update', $command, true)) {

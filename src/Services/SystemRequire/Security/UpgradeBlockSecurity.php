@@ -31,7 +31,7 @@ class UpgradeBlockSecurity extends SecurityBase
     /** The advisory of TCPDF 6 Exment ignores (TCPDF is given no URL). */
     public const TCPDF_ADVISORY = 'PKSA-2q83-1815-s24b';
 
-    /** The same as php artisan exment:upgrade with composer (a server where it cannot be used). */
+    /** The same as php artisan exment:update with composer (a server where it cannot be used). */
     public const FALLBACK_COMMAND = \Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK;
 
     /** @var string|null the folder of composer.json (for tests); null: base_path() */
@@ -116,8 +116,18 @@ class UpgradeBlockSecurity extends SecurityBase
      */
     public static function causes(): array
     {
+        return static::causesIn(static::$dir ?? base_path());
+    }
+
+    /**
+     * The causes found in the composer.json of this folder (php artisan exment:update).
+     *
+     * @return array<string, string>
+     */
+    public static function causesIn(string $dir): array
+    {
         try {
-            $file = rtrim(static::$dir ?? base_path(), '/\\') . DIRECTORY_SEPARATOR . 'composer.json';
+            $file = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . 'composer.json';
             if (!is_file($file) || !is_readable($file)) {
                 return [];
             }
