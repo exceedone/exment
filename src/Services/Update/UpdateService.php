@@ -102,6 +102,6 @@ class UpdateService
     public static function callPublish(?OutputInterface $output = null): int
     {
         // the administrator chose the update: the database is updated also on a production site
-        return \Artisan::call('exment:update', ['--force' => true], $output);
+        return \Artisan::call('exment:update', ['--force' => true, '--no-composer' => true], $output);
     }
 }
