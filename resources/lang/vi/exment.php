@@ -578,6 +578,7 @@ return [
         'version_needs_manual' => ':version không thể cài đặt chỉ bằng composer update. Hãy xem các bước trên trang hướng dẫn.',
         'version_prepare_command' => 'Để chuẩn bị site này, hãy chạy :command.',
         'version_needs_manual_link' => 'Các bước trong hướng dẫn',
+        'version_upgrade_command' => 'Để cập nhật lên phiên bản mới nhất của :line trong một bước, hãy chạy lệnh sau trong thư mục của site trên máy chủ (SSH): :command',
         'current_version' => 'Phiên bản hiện tại: ',
         'password_policy' => 'Chính sách mật khẩu',
         'complex_password' => 'Mật khẩu phức tạp',
