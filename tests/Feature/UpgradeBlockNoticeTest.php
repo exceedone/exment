@@ -72,10 +72,44 @@ class UpgradeBlockNoticeTest extends FeatureTestBase
         $this->assertStringContainsString(e(UpgradeBlockSecurity::fixCommand()), $html);
         $this->assertStringContainsString(e(exmtrans('security_check.item.upgrade_block.notice_title')), $html);
         $this->assertStringContainsString('v7.2.13', $html);
-        // php artisan exment:upgrade, and the same with composer folded
-        $this->assertStringContainsString('php artisan exment:upgrade', $html);
+        // php artisan exment:upgrade --force, and the same with composer folded
+        $this->assertStringContainsString('php artisan exment:upgrade --force', $html);
         $this->assertStringContainsString('exment-upgrade-block-fallback', $html);
         $this->assertStringContainsString(e(UpgradeBlockSecurity::FALLBACK_COMMAND), $html);
+    }
+
+    public function testOnlyACauseThatIsSure(): void
+    {
+        // laravel/pint with PHP 8.2 and no audit.ignore: only Composer 2.9 or later stops (the security check)
+        $json = \Exceedone\Exment\Tests\Unit\UpgradeBlockSecurityTest::clean();
+        $json['require-dev']['laravel/pint'] = '^1.24';
+        $json['config'] = ['platform' => ['php' => '8.2.0']];
+        $this->composerJson($json);
+        $this->assertCount(2, UpgradeBlockSecurity::causes());
+        $this->assertStringNotContainsString('exment-upgrade-block-command', $this->dashboard(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+    }
+
+    public function testNotWithTheNoticeOfTheSamlLogin(): void
+    {
+        $json = \Exceedone\Exment\Tests\Unit\UpgradeBlockSecurityTest::clean();
+        $json['require']['exceedone/exment'] = 'v7.2.13';
+        $this->composerJson($json);
+        SamlLibrary::$versionsForTest = [SamlLibrary::PACKAGE => '3.11.1', SamlLibrary::XMLSECLIBS => '3.1.5'];
+        $id = \DB::table(\Exceedone\Exment\Enums\SystemTableName::LOGIN_SETTINGS)->insertGetId([
+            'login_view_name' => 'claude upgrade block saml',
+            'login_type' => \Exceedone\Exment\Enums\LoginType::SAML,
+            'active_flg' => 0,
+            'options' => '{}',
+        ]);
+        try {
+            $this->assertTrue(UpgradeBlockSecurity::samlNoticeShown());
+            $this->assertStringNotContainsString('exment-upgrade-block-command', $this->dashboard(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        } finally {
+            \DB::table(\Exceedone\Exment\Enums\SystemTableName::LOGIN_SETTINGS)->where('id', $id)->delete();
+        }
+        // without a SAML login setting: shown
+        $this->assertFalse(UpgradeBlockSecurity::samlNoticeShown());
+        $this->assertStringContainsString('exment-upgrade-block-command', $this->dashboard(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
     }
 
     public function testTheOldSamlLibrariesAloneAreNotInThisNotice(): void

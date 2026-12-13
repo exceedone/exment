@@ -10,7 +10,12 @@ use Exceedone\Exment\Services\Login\Saml\SamlLibrary;
  * does not, composer update ends without an error and the site stays on its version: the
  * dashboard tells the system administrators (DashboardController::showAdminNotices), with the
  * causes and the command that fixes them (config exment.upgrade_block_fix_command, by default
- * php artisan exment:upgrade; FALLBACK_COMMAND does the same with composer).
+ * php artisan exment:upgrade --force; FALLBACK_COMMAND does the same with composer).
+ *
+ * Only a cause that stops the update for sure is told on the dashboard (blockingCauses: one
+ * version of exceedone/exment fixed). The others are a caution of the security check: laravel/pint
+ * and the advisory stop only Composer 2.9 or later (its version cannot be known here), and the old
+ * SAML libraries do not stop the update (the notice of the SAML login tells them).
  *
  * The causes known:
  * - the SAML libraries still old (onelogin/php-saml before 4.6 or robrichards/xmlseclibs before
@@ -37,7 +42,7 @@ class UpgradeBlockSecurity extends SecurityBase
     public const TCPDF_ADVISORY = 'PKSA-2q83-1815-s24b';
 
     /** The same as php artisan exment:upgrade with composer (a server where it cannot be used). */
-    public const FALLBACK_COMMAND = 'composer config audit.ignore PKSA-2q83-1815-s24b && composer remove --no-update aacotroneo/laravel-saml2 && composer remove --dev --no-update laravel/pint && composer require --no-update "exceedone/exment:~7.2.15" "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" && composer update -W && php artisan exment:update --force';
+    public const FALLBACK_COMMAND = \Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK;
 
     /** The PHP the versions of laravel/pint not blocked need. */
     public const PINT_PHP = '8.3.0';
@@ -69,10 +74,14 @@ class UpgradeBlockSecurity extends SecurityBase
 
     protected function getMessageWarning(): ?string
     {
-        // the old SAML libraries alone do not keep the site on its version
+        // a caution only: nothing stops the update for sure
         $causes = static::causes();
         if (count($causes) > 0 && count(static::blockingCauses($causes)) === 0) {
-            return implode(' / ', static::causeTexts($causes));
+            // only the old SAML libraries: what they stop
+            if (array_keys($causes) === [static::CAUSE_SAML_OLD]) {
+                return implode(' / ', static::causeTexts($causes));
+            }
+            return exmtrans('security_check.item.upgrade_block.caution');
         }
         return exmtrans('security_check.item.upgrade_block.warning');
     }
@@ -127,16 +136,35 @@ class UpgradeBlockSecurity extends SecurityBase
     }
 
     /**
-     * The causes that keep composer update from bringing a new version (all but the old SAML
-     * libraries, which the notice of the SAML login tells).
+     * The causes that keep composer update from bringing a new version for sure, with any
+     * version of Composer (the notice of the dashboard): one version of exceedone/exment fixed.
      *
      * @param array<string, string> $causes
      * @return array<string, string>
      */
     public static function blockingCauses(array $causes): array
     {
-        unset($causes[static::CAUSE_SAML_OLD]);
-        return $causes;
+        return array_intersect_key($causes, [static::CAUSE_PINNED => true]);
+    }
+
+    /**
+     * Whether the dashboard shows the notice of the SAML login stopped (old SAML libraries and a
+     * SAML login setting): its command fixes these causes too, the notice of this is not shown
+     * then.
+     */
+    public static function samlNoticeShown(): bool
+    {
+        if (!SamlLibrary::isOutdated()) {
+            return false;
+        }
+        try {
+            return hasTable(\Exceedone\Exment\Enums\SystemTableName::LOGIN_SETTINGS)
+                && \DB::table(\Exceedone\Exment\Enums\SystemTableName::LOGIN_SETTINGS)
+                    ->where('login_type', \Exceedone\Exment\Enums\LoginType::SAML)
+                    ->exists();
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /** Read again (tests). */

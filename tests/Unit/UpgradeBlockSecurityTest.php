@@ -253,13 +253,37 @@ class UpgradeBlockSecurityTest extends UnitTestBase
     {
         $this->assertContains(UpgradeBlockSecurity::class, SecurityCheck::ITEMS);
         $this->assertSame('upgrade_block', (new UpgradeBlockSecurity())->getKey());
-        $this->assertSame('php artisan exment:upgrade', UpgradeBlockSecurity::fixCommand());
-        $this->assertStringContainsString('exment:update', UpgradeBlockSecurity::FALLBACK_COMMAND);
+        $this->assertSame('php artisan exment:upgrade --force', UpgradeBlockSecurity::fixCommand());
+        // one composer line for every notice
+        $this->assertSame(\Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK, UpgradeBlockSecurity::FALLBACK_COMMAND);
+        $this->assertStringContainsString('exment:update --force', UpgradeBlockSecurity::FALLBACK_COMMAND);
+    }
+
+    public function testOnlyAFixedVersionIsSure(): void
+    {
+        // laravel/pint with PHP 8.2 and the advisory: Composer 2.9 or later only, a caution
+        $json = static::clean();
+        unset($json['config']);
+        $json['require-dev']['laravel/pint'] = '^1.24';
+        $json['config'] = ['platform' => ['php' => '8.2.0']];
+        $causes = $this->causesOf($json);
+        $this->assertSame([UpgradeBlockSecurity::CAUSE_PINT, UpgradeBlockSecurity::CAUSE_AUDIT], array_keys($causes));
+        $this->assertSame([], UpgradeBlockSecurity::blockingCauses($causes));
+        $item = new UpgradeBlockSecurity();
+        $this->assertSame(SystemRequireResult::WARNING, $item->checkResult());
+        $this->assertSame(exmtrans('security_check.item.upgrade_block.caution'), $item->getMessage());
+        $this->assertStringContainsString('php artisan exment:upgrade --force', strval($item->getFixText()));
+
+        // one version fixed: sure
+        $json['require']['exceedone/exment'] = 'v7.2.13';
+        $causes = $this->causesOf($json);
+        $this->assertSame([UpgradeBlockSecurity::CAUSE_PINNED], array_keys(UpgradeBlockSecurity::blockingCauses($causes)));
+        $this->assertSame(exmtrans('security_check.item.upgrade_block.warning'), (new UpgradeBlockSecurity())->getMessage());
     }
 
     public function testTheWordsInEveryLanguage(): void
     {
-        $keys = ['label', 'explain', 'warning', 'fix', 'notice_title', 'fallback', 'cause_saml_old', 'cause_pinned', 'cause_pint', 'cause_audit'];
+        $keys = ['label', 'explain', 'warning', 'fix', 'notice_title', 'caution', 'fallback', 'cause_saml_old', 'cause_pinned', 'cause_pint', 'cause_audit'];
         foreach (['de', 'en', 'es', 'ja', 'ko', 'vi', 'zh_CN'] as $locale) {
             foreach ($keys as $key) {
                 $text = trans('exment::exment.security_check.item.upgrade_block.' . $key, ['value' => 'X'], $locale);
