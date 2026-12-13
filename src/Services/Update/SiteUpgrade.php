@@ -116,7 +116,8 @@ class SiteUpgrade
      */
     public static function updateComposerOffReason(bool $noComposerOption = false): ?string
     {
-        if (strval(getenv(static::NESTED_ENV)) === '1' || strval($_SERVER[static::NESTED_ENV] ?? '') === '1') {
+        $nested = getenv(static::NESTED_ENV);
+        if ((is_string($nested) && $nested === '1') || strval($_SERVER[static::NESTED_ENV] ?? '') === '1') {
             return 'started by the upgrade';
         }
         if ($noComposerOption) {
