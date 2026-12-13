@@ -177,7 +177,7 @@ class UpgradeBlockSecurityTest extends UnitTestBase
         // a folder that is not there
         UpgradeBlockSecurity::$dir = $this->dir . DIRECTORY_SEPARATOR . 'missing';
         UpgradeBlockSecurity::clear();
-        $this->assertSame([], UpgradeBlockSecurity::causes());
+        $this->assertCount(0, UpgradeBlockSecurity::causes());
     }
 
     public function testReadOnceForARequest(): void
