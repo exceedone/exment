@@ -52,6 +52,7 @@
         "onelogin/php-saml": "Required to use the SAML login (^4.6, with robrichards/xmlseclibs 4, which needs phpseclib/phpseclib 3: laravel/socialite 5.30.0 with it). Install with: composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0"
     },
     "replace": {
+        "aacotroneo/laravel-saml2": "*",
         "simplesoftwareio/simple-qrcode": "*"
     },
     "conflict": {
