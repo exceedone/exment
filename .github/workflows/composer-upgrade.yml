@@ -1,0 +1,43 @@
+name: composer-upgrade
+
+# "composer update" on sites made with an older composer.json (exment-boilerplate before
+# onelogin/php-saml 4.6, the zip of exment.net): does exceedone/exment move to this checkout?
+# Only the lock is written (no install, no database).
+on:
+  pull_request:
+    paths:
+      - 'composer.json'
+      - '.github/workflows/composer-upgrade.yml'
+      - 'tests/composer-upgrade/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  composer-upgrade:
+    name: composer-upgrade (${{ matrix.site }} ${{ matrix.reorder }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # aacotroneo/laravel-saml2 2.1 (onelogin/php-saml 3 through it)
+          - { site: boilerplate-7.3.0, reorder: '', expect: '7.3.11' }
+          - { site: boilerplate-7.3.0, reorder: reorder, expect: '7.3.11' }
+          # also onelogin/php-saml ^3.11 in the site's own "require"
+          - { site: boilerplate-7.3.9, reorder: '', expect: old }
+          # the zip of exment.net (no SAML packages)
+          - { site: zip-7.3.9, reorder: '', expect: '7.3.11' }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      - name: composer update on the site
+        run: bash tests/composer-upgrade/check.sh "tests/composer-upgrade/${{ matrix.site }}.json" "${{ matrix.expect }}" "${{ matrix.reorder }}"
