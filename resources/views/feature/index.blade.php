@@ -16,6 +16,10 @@
 /* the rows kept low: the text of a feature in two lines (a click shows it all), the manual by the name */
 .exm-feature .exm-feature-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
 .exm-feature .exm-feature-desc.exm-feature-open { display: block; -webkit-line-clamp: unset; }
+/* the menu column: the note and the link to the menu screen each on its own line, wrapped as text
+   (inline, the link went past the cell and its first letter was cut, as a "x" over the note) */
+.exm-feature .exm-feature-menu-note, .exm-feature .exm-feature-menu-link { display: block; max-width: 100%; white-space: normal; overflow-wrap: break-word; word-break: normal; line-break: auto; }
+.exm-feature .exm-feature-menu-link { margin-top: 2px; opacity: 1; }
 .exm-feature .exm-feature-manual { font-size: .85em; margin-left: 6px; white-space: nowrap; }
 .exm-feature .exm-feature-who { max-width: 260px; }
 .exm-feature th .exm-feature-help { font-weight: normal; }
@@ -31,6 +35,9 @@
 .exm-feature .exm-feature-tabs button[aria-selected="true"] { opacity: 1; font-weight: 600; background: var(--exm-ui-bg, #fff); border-color: rgba(0, 0, 0, .125); }
 .exm-feature .exm-feature-tabs button:focus-visible { outline: 2px solid var(--exm-ui-accent, #3c8dbc); outline-offset: 2px; }
 .exm-feature .exm-feature-tab-count { font-size: .8em; opacity: .7; margin-left: 4px; }
+/* while searching: a tab where nothing is found is dimmed (it can still be chosen) */
+.exm-feature .exm-feature-tabs button.exm-feature-tab-none { opacity: .4; }
+.exm-feature .exm-feature-tabs button.exm-feature-tab-none[aria-selected="true"] { opacity: .6; }
 /* a tab with a change not saved yet */
 .exm-feature .exm-feature-tab-changed::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #c77700; margin-left: 6px; vertical-align: middle; }
 .exm-feature [data-feature-pane][hidden] { display: none; }
@@ -86,7 +93,8 @@
         @endif
     </div>
 
-    {{-- the categories (Features::CATEGORIES) as tabs; a category with no feature has no tab (the plugins always) --}}
+    {{-- the categories (Features::CATEGORIES) as tabs; a category with no feature has no tab (the plugins always).
+         data-feature-count: the full count, shown again when the search is cleared (the script counts the rows found) --}}
     @php
         $exmFeatureTabs = [];
         foreach ($categories as $exmCategory => $exmRows) {
@@ -94,11 +102,12 @@
                 $exmFeatureTabs[$exmCategory] = count($exmRows);
             }
         }
-        $exmFeatureTabs[\Exceedone\Exment\Services\Features::CATEGORY_PLUGIN] = count($plugins);
+        $plugins_not_found = $plugins_not_found ?? [];
+        $exmFeatureTabs[\Exceedone\Exment\Services\Features::CATEGORY_PLUGIN] = count($plugins) + count($plugins_not_found);
     @endphp
     <div class="exm-feature-tabs" role="tablist" aria-label="{{ exmtrans('feature.categories_label') }}">
         @foreach ($exmFeatureTabs as $exmCategory => $exmCount)
-            <button type="button" role="tab" id="exm-feature-tab-{{ $exmCategory }}" aria-controls="exm-feature-pane-{{ $exmCategory }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" data-feature-tab="{{ $exmCategory }}">{{ exmtrans('feature.categories.' . $exmCategory) }}<span class="exm-feature-tab-count">{{ $exmCount }}</span></button>
+            <button type="button" role="tab" id="exm-feature-tab-{{ $exmCategory }}" aria-controls="exm-feature-pane-{{ $exmCategory }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" data-feature-tab="{{ $exmCategory }}">{{ exmtrans('feature.categories.' . $exmCategory) }}<span class="exm-feature-tab-count" data-feature-count="{{ $exmCount }}">{{ $exmCount }}</span></button>
         @endforeach
     </div>
 
@@ -111,7 +120,7 @@
                 <table class="table table-condensed">
                     <thead><tr>
                         <th>{{ exmtrans('feature.name') }}</th><th class="exm-feature-col" style="width:130px">{{ exmtrans('feature.status') }}</th>
-                        <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_admin_help') }}</div></th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
+                        <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_admin_help') }}</div></th><th class="exm-feature-col" style="width:170px">{{ exmtrans('feature.menu') }}</th>
                     </tr></thead>
                     <tbody>
                         @foreach ($exmRows as $f)
@@ -127,17 +136,17 @@
     <div role="tabpanel" id="exm-feature-pane-plugin" aria-labelledby="exm-feature-tab-plugin" data-feature-pane="plugin" @if (array_key_first($exmFeatureTabs) !== 'plugin') hidden @endif>
     @include('exment::feature._bundled')
 
-    <div class="box card">
+    <div class="box card" data-feature-plugins-box>
         <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('feature.plugin_header') }}</h3></div>
         <div class="box-body table-responsive">
             <p class="help-block">{{ exmtrans('feature.plugin_help') }} <a href="{{ $role_group_url }}">{{ exmtrans('feature.role_group_link') }}</a></p>
             <table class="table table-condensed">
                 <thead><tr>
                     <th>{{ exmtrans('feature.name') }}</th><th class="exm-feature-col" style="width:130px">{{ exmtrans('feature.status') }}</th>
-                    <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_child_help') }}</div></th><th class="exm-feature-col" style="width:150px">{{ exmtrans('feature.menu') }}</th>
+                    <th class="exm-feature-col" style="width:300px">{{ exmtrans('feature.who') }}<div class="exm-feature-help">{{ exmtrans('feature.who_child_help') }}</div></th><th class="exm-feature-col" style="width:170px">{{ exmtrans('feature.menu') }}</th>
                 </tr></thead>
                 <tbody>
-                    @forelse ($plugins as $p)
+                    @foreach ($plugins as $p)
                         <tr class="{{ $p['enabled'] ? '' : 'exm-feature-muted' }}" data-feature-plugin data-feature-text="{{ mb_strtolower($p['label'] . ' ' . $p['name']) }}">
                             <td><strong>{{ $p['label'] }}</strong> <span class="exm-feature-help">{{ $p['name'] }} {{ $p['version'] }}</span>
                                 <input type="hidden" name="plugins[{{ $p['name'] }}][present]" value="1">
@@ -162,9 +171,19 @@
                         @foreach ($p['features'] as $f)
                             @include('exment::feature._row', ['f' => $f, 'role_groups' => $role_groups, 'menu_url' => $menu_url, 'child' => true, 'muted' => !$p['enabled']])
                         @endforeach
-                    @empty
+                    @endforeach
+                    {{-- the features of a plugin that is not found by the name they give: under that name --}}
+                    @foreach ($plugins_not_found as $p)
+                        <tr class="exm-feature-muted" data-feature-plugin data-feature-plugin-not-found data-feature-text="{{ mb_strtolower($p['name']) }}">
+                            <td colspan="4"><strong>{{ $p['name'] }}</strong> <span class="exm-feature-help">{{ exmtrans('feature.plugin_not_found') }}</span></td>
+                        </tr>
+                        @foreach ($p['features'] as $f)
+                            @include('exment::feature._row', ['f' => $f, 'role_groups' => $role_groups, 'menu_url' => $menu_url, 'child' => true, 'muted' => true])
+                        @endforeach
+                    @endforeach
+                    @if (count($plugins) + count($plugins_not_found) === 0)
                         <tr><td colspan="4" class="exm-feature-help">{{ exmtrans('feature.no_plugins') }}</td></tr>
-                    @endforelse
+                    @endif
                 </tbody>
             </table>
         </div>
@@ -339,9 +358,54 @@
         }
         // a search or a filter looks in every tab; without them, the tab chosen only
         var searching = filter !== 'all' || words.length > 0;
+        // the official plugins to install (not features, not counted): while searching, those that
+        // match the words only; their box and the upload go away when none does, so the rows found
+        // in the plugins are not pushed far down the page under a long list that did not match
+        var bundledShown = 0;
+        form.querySelectorAll('tr[data-feature-bundled]').forEach(function (row) {
+            var text = row.getAttribute('data-feature-text') || '';
+            row.hidden = searching && !(filter === 'all' && words.every(function (w) { return text.indexOf(w) >= 0; }));
+            if (!row.hidden) { bundledShown++; }
+        });
+        form.querySelectorAll('[data-feature-bundled-box]').forEach(function (box) { box.hidden = searching && bundledShown === 0; });
+        form.querySelectorAll('[data-feature-bundled-upload]').forEach(function (box) { box.hidden = searching; });
+        form.querySelectorAll('[data-feature-plugins-box]').forEach(function (box) {
+            box.hidden = searching && !box.querySelector('tr[data-feature-plugin]:not([hidden]), tr[data-feature-row]:not([hidden])');
+        });
         var current = form.querySelector('[data-feature-tab][aria-selected="true"]');
         form.querySelectorAll('[data-feature-pane]').forEach(function (pane) {
-            pane.hidden = !searching && !!current && pane.getAttribute('data-feature-pane') !== current.getAttribute('data-feature-tab');
+            if (searching) {
+                // a tab with nothing found is not shown: what was found is all in sight, one under the other
+                pane.hidden = !pane.querySelector('tr[data-feature-row]:not([hidden]), tr[data-feature-plugin]:not([hidden]), tr[data-feature-bundled]:not([hidden])');
+                return;
+            }
+            pane.hidden = !!current && pane.getAttribute('data-feature-pane') !== current.getAttribute('data-feature-tab');
+        });
+        countTabs(searching);
+    }
+    // the count of a tab: while searching, the rows found in it; without a search, the full count again.
+    // The tab of the plugins counts its plugins, the others their features (as the server counts them).
+    // exm-feature-tab-count:begin
+    function tabCount(total, rows, searching) {
+        if (!searching) { return { count: total, none: false }; }
+        var count = 0;
+        for (var i = 0; i < rows.length; i++) {
+            if (!rows[i].hidden) { count++; }
+        }
+        return { count: count, none: count === 0 };
+    }
+    // exm-feature-tab-count:end
+    var pluginTab = @json(\Exceedone\Exment\Services\Features::CATEGORY_PLUGIN);
+    function countTabs(searching) {
+        tabs.forEach(function (tab) {
+            var name = tab.getAttribute('data-feature-tab');
+            var badge = tab.querySelector('[data-feature-count]');
+            var pane = form.querySelector('[data-feature-pane="' + name + '"]');
+            if (!badge || !pane) { return; }
+            var rows = pane.querySelectorAll(name === pluginTab ? 'tr[data-feature-plugin]' : 'tr[data-feature-row]');
+            var result = tabCount(parseInt(badge.getAttribute('data-feature-count'), 10) || 0, rows, searching);
+            badge.textContent = String(result.count);
+            tab.classList.toggle('exm-feature-tab-none', result.none);
         });
     }
     if (search) {

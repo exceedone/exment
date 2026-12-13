@@ -114,7 +114,12 @@ class Exment
         $area = null;
         if (\Exceedone\Exment\Services\Site\SiteMenu::enabled()) {
             $area = \Exceedone\Exment\Services\Site\SiteMenu::currentArea();
+            $whole = $tree;
             $tree = \Exceedone\Exment\Services\Site\SiteMenu::filter($tree, $area);
+            // the folders of the settings on the site: the link to the rest of them in the admin screens
+            if ($area === \Exceedone\Exment\Services\Site\AreaMap::SITE) {
+                $tree = \Exceedone\Exment\Services\Site\SiteMenu::withLinksToTheSettings($tree, $whole);
+            }
         }
 
         $key = 'exment_sidebar_menu_html_' . md5(strval(json_encode([
@@ -663,8 +668,8 @@ class Exment
     public function getManualUpdateNotice(?string $version): string
     {
         $notice = strval(exmtrans('system.version_needs_manual', ['version' => ltrim((string) $version, 'vV')]));
-        // 7.4 (Laravel 13): the command that changes composer.json for it
-        if (preg_match('/^v?7\.4(\.|$)/i', trim((string) $version)) === 1) {
+        // 8.x (Laravel 13; first called 7.4): the command that changes composer.json for it
+        if (preg_match('/^v?8(\.|$)/i', trim((string) $version)) === 1) {
             $notice .= ' ' . strval(exmtrans('system.version_prepare_command', ['command' => 'php artisan exment:prepare-74']));
         }
         return $notice;
@@ -821,8 +826,19 @@ class Exment
      */
     public function getExmentCurrentVersion()
     {
-        return $this->getExmentVersion(false)[1];
+        // asked twice on each page (the scripts of the page): once for the application
+        if (!$this->currentVersionRead) {
+            $this->currentVersion = $this->getExmentVersion(false)[1];
+            $this->currentVersionRead = true;
+        }
+        return $this->currentVersion;
     }
+
+    /** @var string|null the version of Exment on this server (getExmentCurrentVersion()) */
+    protected $currentVersion;
+
+    /** @var bool whether $currentVersion was read */
+    protected $currentVersionRead = false;
 
 
     /**

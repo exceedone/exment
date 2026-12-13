@@ -270,9 +270,9 @@ class IMenuTest extends ExmentKitTestCase
             });
 
             $this->assertNotNull($node, 'System menu node must appear in allNodes()');
-            // MENU_SYSTEM_DEFINITION['backup'] = ['uri' => 'backup', 'icon' => 'fa-database']
+            // MENU_SYSTEM_DEFINITION['backup'] = ['uri' => 'backup', 'icon' => 'fa-floppy-o']
             $this->assertEquals('backup', array_get($node, 'uri'));
-            $this->assertEquals('fa-database', array_get($node, 'icon'));
+            $this->assertEquals('fa-floppy-o', array_get($node, 'icon'));
         } finally {
             $menu->delete();
         }

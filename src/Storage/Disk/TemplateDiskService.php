@@ -13,7 +13,10 @@ class TemplateDiskService extends DiskServiceBase
     // @phpstan-ignore-next-line
     public function __construct(...$args)
     {
-        $this->now = date('YmdHis');
+        // the folder of this operation in admin_tmp: the time and a unique part. The time alone was
+        // shared by two operations of the same second (a plugin installed while a template is
+        // imported, two uploads), and the first to finish deleted the folder of the other.
+        $this->now = date('YmdHis') . '_' . short_uuid();
         $this->initDiskService(isset($args[0]) ? $args[0] : null);
     }
 
@@ -51,6 +54,17 @@ class TemplateDiskService extends DiskServiceBase
     protected function isDeleteTmpAfterExecute()
     {
         return true;
+    }
+
+    /**
+     * Delete the files of this operation, then its own folder in admin_tmp
+     *
+     * @return void
+     */
+    public function deleteTmpDirectory()
+    {
+        parent::deleteTmpDirectory();
+        $this->deleteOwnTmpFolder($this->now);
     }
 
     /**

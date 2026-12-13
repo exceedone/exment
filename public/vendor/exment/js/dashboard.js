@@ -102,6 +102,68 @@
         return out.length ? '?' + out.join('&') : '';
     }
 
+    // ---- the copy of each box this tab kept (the first paint) ---------------------------------
+    // A dashboard showed empty boxes with a spinner until each box came back from the server.
+    // The body of every box read is now kept in sessionStorage (this tab only, gone when it is
+    // closed), and the next time the page is shown the kept body is painted at once; the fresh
+    // one replaces it when it arrives (loadBox). The key carries the URL of the box (the box, its
+    // filters and sorting) and window.exmentBoxCacheKey, the key of the user and the language
+    // (DashboardBoxCacheKeyTest): another user or language in the same tab never gets a copy back.
+    var SNAP_PREFIX = 'exment.dashbox.v1:';
+    var SNAP_MAX = 200000; // characters: a bigger box is not kept
+    var snap = '';
+
+    function boxUrl(suuid) { return admin_url('dashboardbox/html/' + suuid) + boxQuery(suuid); }
+    function snapKey(url) { return snap ? SNAP_PREFIX + snap + ':' + url : null; }
+
+    function readSnap(key) {
+        if (!key) { return null; }
+        try {
+            var v = window.sessionStorage.getItem(key);
+            return v ? JSON.parse(v) : null;
+        } catch (e) { return null; } // storage blocked, or a broken copy: no first paint
+    }
+
+    function writeSnap(key, data) {
+        if (!key) { return; }
+        try {
+            var v = JSON.stringify({ header: data.header || '', body: data.body || '', footer: data.footer || '' });
+            if (v.length > SNAP_MAX) { window.sessionStorage.removeItem(key); return; }
+            window.sessionStorage.setItem(key, v);
+        } catch (e) {
+            // storage full or blocked: the box just has no copy (an older one is not left behind)
+            try { window.sessionStorage.removeItem(key); } catch (e2) { /* blocked */ }
+        }
+    }
+
+    // drop the copies of this tab, all of them or all but those of the key `keep` (the user and
+    // the language of this page): after a logout, or when another user signs in in this tab,
+    // nothing the user before was shown stays in the storage
+    function purgeSnaps(keep) {
+        try {
+            var s = window.sessionStorage, mine = keep ? SNAP_PREFIX + keep + ':' : null, drop = [];
+            for (var i = 0; i < s.length; i++) {
+                var k = s.key(i);
+                if (k && k.indexOf(SNAP_PREFIX) === 0 && (!mine || k.indexOf(mine) !== 0)) { drop.push(k); }
+            }
+            $.each(drop, function (i, k) { s.removeItem(k); });
+        } catch (e) { /* storage blocked: there is nothing kept either */ }
+    }
+    // dashboard.js is on every admin page (Middleware\Bootstrap): a click on a logout link drops them
+    $(document).off('click.exdashsnap').on('click.exdashsnap', 'a[href*="/auth/logout"], a[href*="/auth-2factor/logout"]', function () { purgeSnaps(null); });
+
+    // paint the kept copy of a box, if there is one (startFirstLoad, before any request)
+    function paintSnap(suuid) {
+        var $box = boxOf(suuid), kept = readSnap(snapKey(boxUrl(suuid)));
+        if (!kept || !$box.length) { return; }
+        if (window.ExmentCharts) { delete window.ExmentCharts[suuid]; }
+        if (kept.header) { $box.find('.box-body-inner-header').html(kept.header); }
+        if (kept.body) { $box.find('.box-body-inner-body').html(kept.body); }
+        if (kept.footer) { $box.find('.box-body-inner-footer').html(kept.footer); }
+        $box.find('.overlay').hide();
+        $box.addClass('exment-kept');
+    }
+
     // ---- box loading ------------------------------------------------------------------
     function loadBox(suuid, url, force, done) {
         done = done || $.noop;
@@ -123,11 +185,21 @@
         var reopen = !!stateOf(suuid).reopen;
         delete stateOf(suuid).reopen;
         var $body = $box.find('.box-body-inner-body');
-        $body.css('height', $body.height());
-        $box.find('.box-body-inneritem').html('');
-        $box.find('.overlay').show();
+        // a box painted from the copy this tab kept (startFirstLoad) stays on the screen, a
+        // little faded, until the fresh body replaces it: no blank box and no spinner
+        var kept = !force && $box.hasClass('exment-kept');
+        if (kept) {
+            // inert until then: a form or a link of the copy may carry a token or a state from before
+            $body.css('opacity', 0.75);
+            $box.find('.box-body-inneritem').css('pointer-events', 'none');
+        } else {
+            $body.css('height', $body.height());
+            $box.find('.box-body-inneritem').html('');
+            $box.find('.overlay').show();
+        }
 
-        url = url || (admin_url('dashboardbox/html/' + suuid) + boxQuery(suuid));
+        url = url || boxUrl(suuid);
+        var key = snapKey(url); // the copy is keyed by the URL without the throwaway _r
         if (force) {
             // the user explicitly asked for fresh content: a throwaway parameter makes the URL
             // differ from the cached one (system boxes are browser-cached, see
@@ -146,8 +218,11 @@
                 if (data.header) { $box.find('.box-body-inner-header').html(data.header); }
                 if (data.body) { $box.find('.box-body-inner-body').html(data.body); }
                 if (data.footer) { $box.find('.box-body-inner-footer').html(data.footer); }
-                $body.css('height', '');
+                $body.css({ height: '', opacity: '' });
+                $box.find('.box-body-inneritem').css('pointer-events', '');
+                $box.removeClass('exment-kept');
                 $box.find('.overlay').hide();
+                writeSnap(key, data);
                 // the server may have dropped chart-filter values the new scope no longer
                 // offers: the rendered popover is the truth, mirror it
                 if ($box.find('.exment-bf-list, .exment-bf-range').length) {
@@ -167,7 +242,10 @@
             error: function () {
                 if (replaced($box)) { return; }
                 $box.find('.overlay').hide();
-                $box.removeClass('loading');
+                $box.removeClass('loading exment-kept');
+                $body.css({ height: '', opacity: '' });
+                $box.find('.box-body-inneritem').css('pointer-events', '');
+                if (key) { try { window.sessionStorage.removeItem(key); } catch (e) { /* blocked */ } } // a box this user can no longer read
                 $box.find('.box-body-inner-body').html(esc(L.error));
                 flushPending($box, suuid);
             }
@@ -205,6 +283,8 @@
         firstLoad = { queue: [], running: 0, page: firstLoad.page + 1, observer: null };
         var order = [];
         $boxes.each(function () { var suuid = $(this).data('suuid'); if (suuid) { order.push(suuid); } });
+        // every box this tab read before is on the screen at once, the fresh bodies follow
+        $.each(order, function (i, suuid) { paintSnap(suuid); });
         if (!('IntersectionObserver' in window)) {
             $.each(order, function (i, suuid) { queueFirstLoad(suuid); });
             return;
@@ -1061,6 +1141,10 @@
         init: function (options) {
             L = (options && options.lang) || {};
             A = (options && options.assets) || {};
+            // the key of the user and the language the box URLs already carry (Middleware\Bootstrap):
+            // without it, no copies are kept or painted
+            snap = window.exmentBoxCacheKey || '';
+            purgeSnaps(snap); // the copies of another user or language in this tab
             pagePath = window.location.pathname;
             alignEntry();     // before any box reads the selection off the URL
             closeColorMenu(); // a menu left open on <body> across a pjax render

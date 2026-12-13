@@ -98,7 +98,9 @@ trait ThrottlesLogins
     protected function throttleKey(Request $request)
     {
         // an IPv6 address counts as its /64 (ISS02909)
-        return Str::lower($request->input($this->username())).'|'.\Exceedone\Exment\Services\IpAddress::limiterKey($request->ip());
+        $username = strval($request->input($this->username()));
+        // + the number of the name once its counts were cleared (LoginLockout)
+        return Str::lower($username).'|'.\Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()).\Exceedone\Exment\Auth\LoginLockout::suffix($username);
     }
 
     /**

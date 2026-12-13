@@ -106,6 +106,36 @@ abstract class DiskServiceBase
     }
 
     /**
+     * Remove the folder of this operation on the temporary disk, after its files.
+     * Only the folder this service named ($expected): never a parent, never the root of the disk.
+     * Nothing is done for an empty name, '.', '..' or a name with a path separator.
+     *
+     * @param string|null $expected the folder name this service gave to its temporary disk item
+     * @return void
+     */
+    protected function deleteOwnTmpFolder(?string $expected)
+    {
+        $item = $this->tmpDiskItem();
+        if (is_null($item) || !is_string($expected)) {
+            return;
+        }
+
+        $dir = $item->dirName();
+        if (!is_string($dir) || $dir !== $expected) {
+            return;
+        }
+        if (trim($dir) === '' || $dir === '.' || $dir === '..' || preg_match('#[/\\\\]#', $dir) || str_contains($dir, '..')) {
+            return;
+        }
+
+        try {
+            $item->disk()->deleteDirectory($dir);
+        } catch (\Throwable $ex) {
+            // the folder is left as it is: it is only a temporary one
+        }
+    }
+
+    /**
      * copy file from disk to tmp disk
      *
      * @return void

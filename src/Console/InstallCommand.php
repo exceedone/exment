@@ -2,6 +2,9 @@
 
 namespace Exceedone\Exment\Console;
 
+use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Services\Installer\AppKey;
+use Exceedone\Exment\Services\Installer\InstalledState;
 use ExmentAdminCore\Admin\Console\InstallCommand as AdminInstallCommand;
 
 class InstallCommand extends AdminInstallCommand
@@ -49,6 +52,8 @@ class InstallCommand extends AdminInstallCommand
      */
     public function handle()
     {
+        $this->renewAppKey();
+
         $this->publishStaticFiles();
 
         $this->createExmentBootstrapFile();
@@ -71,9 +76,42 @@ class InstallCommand extends AdminInstallCommand
     }
 
     /**
+     * A new site (not installed, no table yet) whose APP_KEY is empty or the one of a download zip:
+     * a key of its own, before anything is encrypted with it. As the install screen does
+     * (key:generate); an installed site is never changed here (exment:app-key rotate keeps what
+     * is encrypted).
+     */
+    protected function renewAppKey(): void
+    {
+        if (!AppKey::needsNew() || $this->installedAlready()) {
+            return;
+        }
+        AppKey::make();
+        $this->info('APP_KEY: a new key of this site was written to .env.');
+    }
+
+    /**
+     * Installed, or the table "systems" is there (asked to the database itself: hasTable() keeps
+     * the list it read for the rest of the process, and the tables are made after this). Unknown:
+     * taken as installed.
+     */
+    protected function installedAlready(): bool
+    {
+        if (InstalledState::isInstalled()) {
+            return true;
+        }
+        try {
+            return \Schema::hasTable(SystemTableName::SYSTEM);
+        } catch (\Throwable $e) {
+            return true;
+        }
+    }
+
+    /**
      * The work in the background (notifications, mails, the search index) waits in the queue until
      * something runs it. With a queue other than "sync" and nothing running it, it only piles up:
-     * say how to run it, the worker or cron (the system setting queue_by_cron).
+     * say how to run it: a worker that keeps running, or one cron starts every minute (as the
+     * tuning page says, QueueTuning). 7.3 has no setting "queue_by_cron" (8.0 has).
      */
     protected function tellAboutTheQueue(): void
     {
@@ -85,7 +123,7 @@ class InstallCommand extends AdminInstallCommand
         $this->line('');
         $this->info("The queue of this site is \"{$connection}\": notifications and mails wait in it until something runs them. One of:");
         $this->line("  - a worker that keeps running (supervisor, systemd): php {$base}" . DIRECTORY_SEPARATOR . 'artisan queue:work --tries=3');
-        $this->line("  - a server where nothing may keep running: cron every minute, * * * * * php {$base}" . DIRECTORY_SEPARATOR . 'artisan schedule:run, and turn on "' . strval(exmtrans('system.queue_by_cron')) . '" in the settings of the search (or QUEUE_CONNECTION=sync in .env: the work is done while the page saves)');
+        $this->line("  - a server where nothing may keep running: cron every minute, * * * * * cd {$base} && php artisan queue:work --stop-when-empty --max-time=50 --tries=3 (or QUEUE_CONNECTION=sync in .env: the work is done while the page saves)");
     }
 
     /**

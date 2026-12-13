@@ -30,6 +30,9 @@ class CoreExtensions
     /** @var array<string, string> command => name (scheduled_jobs.jobs.<name>) */
     protected static $scheduledJobNames = [];
 
+    /** @var array<string, \Closure> the key of a job => whether it has nothing to do now */
+    protected static $scheduleIdleChecks = [];
+
     /** @var array<int, string> the files of the operator an application adds (OperatorConfig) */
     protected static $operatorConfigPaths = [];
 
@@ -154,6 +157,24 @@ class CoreExtensions
     }
 
     /**
+     * Whether a job added with addSchedule() has nothing to do now (ScheduledJobs\IdleChecks): then
+     * "php artisan schedule:run" does not start it, and it is not kept as a run, as Exment's own idle
+     * jobs. $key is the job's key (ScheduledJobs::key: the command without "php artisan", e.g.
+     * "exment:my-job"). $idle returns true when there is nothing to do; when it throws, the job runs.
+     *
+     * @param \Closure $idle function (): bool
+     */
+    public static function addScheduleIdleCheck(string $key, \Closure $idle): void
+    {
+        static::$scheduleIdleChecks[$key] = $idle;
+    }
+
+    public static function scheduleIdleCheck(string $key): ?\Closure
+    {
+        return static::$scheduleIdleChecks[$key] ?? null;
+    }
+
+    /**
      * @return array<int, \Closure>
      */
     public static function schedules(): array
@@ -230,6 +251,7 @@ class CoreExtensions
         static::$helpUrls = [];
         static::$schedules = [];
         static::$scheduledJobNames = [];
+        static::$scheduleIdleChecks = [];
         static::$restoreRules = [];
         static::$operatorConfigPaths = [];
     }

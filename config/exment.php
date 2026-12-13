@@ -26,6 +26,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | php artisan exment:upgrade
+    |--------------------------------------------------------------------------
+    |
+    | The command that updates the site to the newest version of its line in one
+    | step (composer.json, composer update, exment:update). true: on, false: off.
+    | Not set: on, except on a server whose updates are done by its operator (the
+    | update button off, EXMENT_TUNING_SERVER_ACTIONS=false or the tuning locked,
+    | e.g. a SaaS). composer is never run from the screens.
+    |
+    */
+    'upgrade_command' => env('EXMENT_UPGRADE_COMMAND'),
+
+    /*
+    |--------------------------------------------------------------------------
     | setup token of the web installer
     |--------------------------------------------------------------------------
     |
@@ -355,6 +369,18 @@ return [
     |
     */
     'disable_latest_version_dashboard' => env('EXMENT_DISABLE_LATEST_VERSION_DASHBOARD', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Upgrade Block Fix Command
+    |--------------------------------------------------------------------------
+    |
+    | When composer.json keeps composer update from bringing a new version of Exment
+    | (UpgradeBlockSecurity), the dashboard shows this command to the system administrators
+    | (the same with composer is shown folded, for a server where it cannot be used).
+    |
+    */
+    'upgrade_block_fix_command' => env('EXMENT_UPGRADE_BLOCK_FIX_COMMAND', 'php artisan exment:upgrade --force'),
 
     /*
     |--------------------------------------------------------------------------
@@ -760,6 +786,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The scheduled jobs with nothing to do
+    |--------------------------------------------------------------------------
+    |
+    | schedule:run does not start a job that has nothing to do now (the planned start and end of a
+    | maintenance when none is planned, the seal of the logs while it is not used, the data sync
+    | before a mapping's time, a batch plugin that says so): each job is a PHP process that boots
+    | Exment. false: every job is started at its time, as before.
+    |
+    */
+    'schedule_skip_idle' => env('EXMENT_SCHEDULE_SKIP_IDLE', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | maintenance mode: the operator's file
     |--------------------------------------------------------------------------
     |
@@ -812,6 +851,17 @@ return [
     |
     */
     'max_attempts' => env('EXMENT_MAX_ATTEMPTS', 5),
+
+    /*
+    |--------------------------------------------------------------------------
+    | SAML Response Max Bytes
+    |--------------------------------------------------------------------------
+    |
+    | The largest SAML response (decoded, in bytes) the ACS accepts. A larger one is refused before
+    | it is processed.
+    |
+    */
+    'saml_response_max_bytes' => env('EXMENT_SAML_RESPONSE_MAX_BYTES', 524288),
 
     /*
     |--------------------------------------------------------------------------

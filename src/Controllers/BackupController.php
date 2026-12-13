@@ -43,7 +43,7 @@ class BackupController extends AdminControllerBase
 
     public function __construct()
     {
-        $this->setPageInfo(exmtrans("backup.header"), exmtrans("backup.header"), exmtrans("backup.description"), 'fa-database');
+        $this->setPageInfo(exmtrans("backup.header"), exmtrans("backup.header"), exmtrans("backup.description"), 'fa-floppy-o');
 
         $this->backup = new BackupRestore\Backup();
         $this->backup->initBackupRestore();

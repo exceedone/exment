@@ -32,9 +32,7 @@ class Select extends CustomItem
         $select_options = $this->custom_column->createSelectOptions();
         // if $value is array
         $multiple = true;
-        if (!is_array($v) && preg_match_ex('/\[.+\]/i', $v)) {
-            $v = json_decode_ex($v);
-        }
+        $v = $this->decodeSelectList($v, $select_options);
         if (!is_array($v)) {
             $val = [$v];
             $multiple = false;
@@ -49,6 +47,31 @@ class Select extends CustomItem
         } else {
             return $returns[0];
         }
+    }
+
+    /**
+     * A value kept as a JSON list ("[\"a\",\"b\"]") is read as that list.
+     * Any other string stays as it is, even with "[" and "]" in it (#2992):
+     * a choice such as "AAA[BBB]CCC" or "[東京]★Web" is not a JSON list.
+     *
+     * @param mixed $v
+     * @param mixed $select_options the choices (an array, checked here)
+     * @return mixed
+     */
+    protected function decodeSelectList($v, $select_options)
+    {
+        if (!is_string($v) || strpos($v, '[') === false || strpos($v, ']') === false) {
+            return $v;
+        }
+        // one of the choices itself
+        if (is_array($select_options) && array_key_exists($v, $select_options)) {
+            return $v;
+        }
+        $decoded = json_decode_ex($v, true);
+        if (is_array($decoded) && !empty($decoded) && is_vector($decoded)) {
+            return $decoded;
+        }
+        return $v;
     }
 
     // @phpstan-ignore-next-line

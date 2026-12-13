@@ -485,6 +485,9 @@ class File extends ModelBase
         };
 
         foreach (toArray($pathOrUuids) as $pathOrUuid) {
+            if (is_nullorempty($pathOrUuid)) {
+                continue;
+            }
             if (strpos($pathOrUuid, '/') !== false) {
                 $val = $funcPath($pathOrUuid) ?: $funcUuid($pathOrUuid) ?: null;
             } else {

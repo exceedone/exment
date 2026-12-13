@@ -3,18 +3,46 @@
 namespace Exceedone\Exment\Services;
 
 /**
- * The changes of the root composer.json for Exment 7.4 (Laravel 13, PHP 8.3), for
+ * The changes of the root composer.json for Exment 8.0 (Laravel 13, PHP 8.3; first called 7.4), for
  * "php artisan exment:prepare-74": a site of 7.3 has the packages of Laravel 12 fixed in its
  * composer.json (laravel/framework ^12.0, laravel/passport ^12.4...), so "composer update" alone
- * cannot reach 7.4. The versions are the ones of exment-boilerplate for 7.4.
+ * cannot reach 8.0. The versions are the ones of exment-boilerplate for 8.0.
  */
 class Prepare74
 {
-    /** the PHP that Exment 7.4 needs */
+    /** the PHP that Exment 8.0 needs */
     public const PHP_MIN = '8.3.0';
 
+    /**
+     * The database that Exment 8.0 needs (its Define::DATABASE_VERSION "min"): 8.0 stops on an
+     * older one, so the site is checked here before composer.json is changed.
+     *
+     * @var array<string, string>
+     */
+    public const DATABASE_MIN = [
+        'mysql' => '8.0',
+        'mariadb' => '10.11',
+        'sqlsrv' => '13.0',
+    ];
+
+    /**
+     * The "config.platform.php" set when the composer.json has an older one: the zip of exment.net
+     * has "8.2.0" there, and composer then takes the PHP as 8.2 and stops on the packages of 8.0.
+     */
+    public const PLATFORM_PHP = '8.3.0';
+
+    /**
+     * The advisory of tecnickcom/tcpdf < 7 (SSRF when TCPDF loads a remote resource): Composer 2.9
+     * or later does not install tcpdf 6.x with it, and elibyy/tcpdf-laravel (also ^13.0) needs
+     * tcpdf 6, so "composer update -W" stops. Exment gives TCPDF only escaped text, local files and
+     * inline image data, never a URL. Added to "config.audit.ignore" as exment-boilerplate does;
+     * to be taken out with the move to TCPDF 7.
+     */
+    public const AUDIT_IGNORE = 'PKSA-2q83-1815-s24b';
+    public const AUDIT_IGNORE_REASON = 'tecnickcom/tcpdf 6.x (required by elibyy/tcpdf-laravel): Exment gives TCPDF only escaped text, local files and inline image data, never a URL. To be removed with the move to TCPDF 7.';
+
     /** the version of Exment the composer.json is set to */
-    public const EXMENT = '^7.4';
+    public const EXMENT = '^8.0';
 
     /**
      * The packages changed when the composer.json has them (in require or require-dev).
@@ -24,19 +52,28 @@ class Prepare74
     public const PACKAGES = [
         'php' => '^8.3',
         'laravel/framework' => '^13.0',
+        'exceedone/exment-admin-core' => '^3.0',
         'illuminate/support' => '^13.0',
         'laravel/passport' => '^13.0',
         'laravel/sanctum' => '^4.3.1',
         'laravel/tinker' => '^3.0',
         'elibyy/tcpdf-laravel' => '^13.0',
-        'phpoffice/phpspreadsheet' => '^2.4.2',
+        'phpoffice/phpspreadsheet' => '^2.4.10',
         'symfony/css-selector' => '^7.0|^8.0',
         'symfony/dom-crawler' => '^7.0|^8.0',
         'phpunit/phpunit' => '^12.5',
+        'onelogin/php-saml' => '^4.6',
     ];
 
-    /** the packages taken out (7.4 does not use them; they do not install with Laravel 13) */
-    public const REMOVED = ['dms/phpunit-arraysubset-asserts'];
+    /** the packages taken out (8.0 does not use them; they do not install with Laravel 13) */
+    public const REMOVED = ['dms/phpunit-arraysubset-asserts', 'aacotroneo/laravel-saml2'];
+
+    /**
+     * SAML: 8.0 uses onelogin/php-saml 4 directly (exment-boilerplate 8.0), not through
+     * aacotroneo/laravel-saml2 (which keeps php-saml 3). A site with it gets this one instead.
+     */
+    public const SAML_OLD = 'aacotroneo/laravel-saml2';
+    public const SAML = 'onelogin/php-saml';
 
     /**
      * The packages of exment-boilerplate 7.3: any other one in "require" was added by the site,
@@ -51,15 +88,50 @@ class Prepare74
         'league/flysystem-aws-s3-v3', 'league/flysystem-azure-blob-storage', 'league/flysystem-ftp',
         'league/flysystem-sftp-v3', 'meilisearch/meilisearch-php', 'mews/purifier', 'myclabs/php-enum',
         'phpoffice/phpspreadsheet', 'phpseclib/phpseclib', 'pragmarx/google2fa', 'spatie/flysystem-dropbox',
-        'symfony/css-selector', 'symfony/dom-crawler', 'webpatser/laravel-uuid',
+        'symfony/css-selector', 'symfony/dom-crawler', 'webpatser/laravel-uuid', 'onelogin/php-saml',
     ];
 
     /**
-     * Whether this PHP can run Exment 7.4.
+     * Whether this PHP can run Exment 8.0.
      */
     public static function phpOk(string $phpVersion = PHP_VERSION): bool
     {
         return version_compare($phpVersion, static::PHP_MIN, '>=');
+    }
+
+    /**
+     * The database of this site, when it can be read: ['type' => mysql|mariadb|sqlsrv, 'version' => ...].
+     *
+     * @return array{type: string, version: string}|null
+     */
+    public static function database(): ?array
+    {
+        return \Exceedone\Exment\Services\SystemRequire\Security\SupportedVersionSecurity::database();
+    }
+
+    /**
+     * The message when the database is older than Exment 8.0 needs; null when it is new enough,
+     * or when it is not known.
+     *
+     * @param array{type: string, version: string}|null $database
+     */
+    public static function databaseTooOld(?array $database): ?string
+    {
+        if (!isset($database)) {
+            return null;
+        }
+        $min = static::DATABASE_MIN[$database['type']] ?? null;
+        if ($min === null) {
+            return null;
+        }
+        // "10.6.21-MariaDB-ubu2204", "5.7.44-log", "15.00.2000": the numbers at the start
+        if (!preg_match('/^\d+(\.\d+)*/', $database['version'], $m) || version_compare($m[0], $min, '>=')) {
+            return null;
+        }
+        $names = ['mysql' => 'MySQL', 'mariadb' => 'MariaDB', 'sqlsrv' => 'SQL Server'];
+        $name = $names[$database['type']] ?? $database['type'];
+        return "This database is $name {$database['version']}: Exment 8.0 needs $name $min or later. Update the database first (with a backup), and check that Exment 7.3 runs on it. Nothing was changed.\n"
+            . "このデータベースは $name {$database['version']} です。Exment 8.0 には $name $min 以上が要ります。先に（バックアップを取ってから）データベースを新しくし、Exment 7.3 が動くことを確かめてください。何も変えていません。";
     }
 
     /**
@@ -87,10 +159,29 @@ class Prepare74
                 }
             }
         }
+        // SAML: aacotroneo/laravel-saml2 is taken out (above), onelogin/php-saml ^4.6 added
+        $hasSamlOld = isset($json['require'][static::SAML_OLD]) || isset($json['require-dev'][static::SAML_OLD]);
+        $hasSaml = isset($json['require'][static::SAML]) || isset($json['require-dev'][static::SAML]);
+        if ($hasSamlOld && !$hasSaml) {
+            $changes[] = ['section' => 'require', 'package' => static::SAML, 'from' => '', 'to' => static::PACKAGES[static::SAML]];
+        }
+
         // a composer.json without exceedone/exment (it comes through another package): set it
         $hasExment = isset($json['require']['exceedone/exment']) || isset($json['require-dev']['exceedone/exment']);
         if (!$hasExment) {
             $changes[] = ['section' => 'require', 'package' => 'exceedone/exment', 'from' => '', 'to' => static::EXMENT];
+        }
+        // "config": {"platform": {"php": "8.2.0"}} (the zip of exment.net): composer takes the PHP
+        // as that one, so "composer update -W" stops ("your php version (8.2.0; overridden via config.platform"
+        $platform = static::platformPhp($json);
+        if ($platform !== null && static::platformPhpTooOld($platform)) {
+            $changes[] = ['section' => 'config.platform', 'package' => 'php', 'from' => $platform, 'to' => static::PLATFORM_PHP];
+        }
+        // "config": {"audit": {"ignore": ...}}: Composer 2.9 or later stops on tcpdf 6 without it
+        // ("from" is the advisories the site ignores already)
+        $ignored = static::auditIgnored($json);
+        if (!in_array(static::AUDIT_IGNORE, $ignored, true)) {
+            $changes[] = ['section' => 'config.audit.ignore', 'package' => static::AUDIT_IGNORE, 'from' => implode(' ', $ignored), 'to' => static::AUDIT_IGNORE_REASON];
         }
 
         $added = [];
@@ -105,6 +196,48 @@ class Prepare74
     }
 
     /**
+     * The "config.platform.php" of the composer.json, when it has one.
+     *
+     * @param array<string, mixed> $json
+     */
+    public static function platformPhp(array $json): ?string
+    {
+        $config = is_array($json['config'] ?? null) ? $json['config'] : [];
+        $platform = is_array($config['platform'] ?? null) ? $config['platform'] : [];
+        $php = $platform['php'] ?? null;
+        return is_string($php) && $php !== '' ? $php : null;
+    }
+
+    /**
+     * The advisories in "config.audit.ignore": a list of ids, or an object of id => reason.
+     *
+     * @param array<string, mixed> $json
+     * @return string[]
+     */
+    public static function auditIgnored(array $json): array
+    {
+        $config = is_array($json['config'] ?? null) ? $json['config'] : [];
+        $audit = is_array($config['audit'] ?? null) ? $config['audit'] : [];
+        $ignore = is_array($audit['ignore'] ?? null) ? $audit['ignore'] : [];
+        $ids = array_is_list($ignore) ? $ignore : array_keys($ignore);
+        return array_values(array_map('strval', array_filter($ids, 'is_scalar')));
+    }
+
+    /**
+     * Whether the "config.platform.php" is older than Exment 8.0 needs ("8.2.0", "8.2"); one that
+     * is not a version is left as it is.
+     */
+    public static function platformPhpTooOld(string $platform): bool
+    {
+        if (!preg_match('/^\d+(\.\d+)*/', $platform, $m)) {
+            return false;
+        }
+        // "8.3" is 8.3.0 (version_compare takes "8.3" as older than "8.3.0")
+        $version = $m[0] . str_repeat('.0', max(0, 2 - substr_count($m[0], '.')));
+        return version_compare($version, static::PLATFORM_PHP, '<');
+    }
+
+    /**
      * The composer.json with the changes.
      *
      * @param array<string, mixed> $json
@@ -114,6 +247,33 @@ class Prepare74
     public static function apply(array $json, array $plan): array
     {
         foreach ($plan['changes'] as $change) {
+            if ($change['section'] === 'config.platform') {
+                if (!is_array($json['config'] ?? null)) {
+                    $json['config'] = [];
+                }
+                if (!is_array($json['config']['platform'] ?? null)) {
+                    $json['config']['platform'] = [];
+                }
+                $json['config']['platform'][$change['package']] = $change['to'];
+                continue;
+            }
+            if ($change['section'] === 'config.audit.ignore') {
+                if (!is_array($json['config'] ?? null)) {
+                    $json['config'] = [];
+                }
+                if (!is_array($json['config']['audit'] ?? null)) {
+                    $json['config']['audit'] = [];
+                }
+                $ignore = is_array($json['config']['audit']['ignore'] ?? null) ? $json['config']['audit']['ignore'] : [];
+                // a list stays a list; else id => reason (the way of exment-boilerplate)
+                if (count($ignore) > 0 && array_is_list($ignore)) {
+                    $ignore[] = $change['package'];
+                } else {
+                    $ignore[$change['package']] = $change['to'];
+                }
+                $json['config']['audit']['ignore'] = $ignore;
+                continue;
+            }
             if (!is_array($json[$change['section']] ?? null)) {
                 $json[$change['section']] = [];
             }
@@ -159,6 +319,15 @@ class Prepare74
             }
             if (count($args) > 0) {
                 $lines[] = 'composer require' . $dev . ' --no-update ' . implode(' ', $args);
+            }
+        }
+        foreach ($plan['changes'] as $change) {
+            if ($change['section'] === 'config.platform') {
+                $lines[] = 'composer config platform.' . $change['package'] . ' ' . $change['to'];
+            }
+            if ($change['section'] === 'config.audit.ignore') {
+                // "composer config audit.ignore" sets the whole list: the ones there already too
+                $lines[] = 'composer config audit.ignore ' . trim($change['from'] . ' ' . $change['package']);
             }
         }
         $lines[] = 'composer update -W';
