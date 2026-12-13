@@ -35,6 +35,8 @@ class SecurityCheck
         SecretAgeSecurity::class,
         QueueWorkerSecurity::class,
         VersionSecurity::class,
+        // composer.json lets composer update bring a new version
+        UpgradeBlockSecurity::class,
         // the logs and personal data (ISS02839)
         LogSecurity::class,
         SupportedVersionSecurity::class,

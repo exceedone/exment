@@ -1072,6 +1072,18 @@ return [
                 'explain' => 'Cookie đăng nhập: JavaScript không đọc được, không gửi kèm yêu cầu từ trang khác, và khi dùng https thì chỉ gửi qua https.',
                 'warning' => 'Có một số cài đặt cookie nên được điều chỉnh.',
             ],
+            'upgrade_block' => [
+                'label' => 'Cập nhật lên phiên bản mới (composer.json)',
+                'explain' => 'Kiểm tra composer update có thể cài phiên bản mới của Exment hay không. Một số cài đặt trong composer.json khiến trang ở lại phiên bản cũ mà không báo lỗi.',
+                'warning' => 'Do composer.json, composer update không cài được phiên bản mới của Exment (không có thông báo lỗi).',
+                'fix' => 'Trong thư mục của trang trên máy chủ, hãy chạy lệnh dưới đây (sao lưu trước khi chạy).',
+                'notice_title' => 'Chưa cập nhật được lên phiên bản mới',
+                'caution' => 'Lưu ý: composer.json có thiết lập làm dừng composer update với Composer 2.9 trở lên (đến Composer 2.8 thì không dừng).',
+                'fallback' => 'Khi không thể dùng php artisan exment:upgrade --force',
+                'cause_saml2' => 'Vẫn còn yêu cầu aacotroneo/laravel-saml2. Gói này không cài cùng được với onelogin/php-saml 4.6 mà Exment dùng (SAML có sẵn trong Exment).',
+                'cause_pinned' => 'exceedone/exment bị cố định ở một phiên bản (:value).',
+                'cause_audit' => 'Cảnh báo :value của TCPDF không có trong config.audit.ignore: Composer 2.9 trở lên sẽ dừng việc cập nhật.',
+            ],
             'saml_library' => [
                 'label' => 'Thư viện cho đăng nhập SAML',
                 'explain' => 'Thiết lập đăng nhập SAML cần thư viện onelogin/php-saml trên máy chủ.',

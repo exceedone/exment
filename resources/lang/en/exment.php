@@ -1092,6 +1092,18 @@ return [
                 'explain' => 'The login cookie: not readable by JavaScript, not sent with requests from other sites, and on https sent only over https.',
                 'warning' => 'Some settings of the cookie should be changed.',
             ],
+            'upgrade_block' => [
+                'label' => 'Updates to a new version (composer.json)',
+                'explain' => 'Whether composer update can bring a new version of Exment. Some settings of composer.json keep the site on its version without an error.',
+                'warning' => 'Because of composer.json, composer update does not bring the new version of Exment (no error is shown).',
+                'fix' => 'In the folder of the site on the server, run the command below (make a backup first).',
+                'notice_title' => 'Exment is not updated to the new version',
+                'caution' => 'Caution: composer.json has settings that stop composer update with Composer 2.9 or later (Composer 2.8 and before are not stopped).',
+                'fallback' => 'When php artisan exment:upgrade --force cannot be used',
+                'cause_saml2' => 'aacotroneo/laravel-saml2 is still required. It cannot be installed with onelogin/php-saml 4.6, which Exment uses (SAML is available in Exment itself).',
+                'cause_pinned' => 'exceedone/exment is fixed to one version (:value).',
+                'cause_audit' => 'The advisory :value of TCPDF is not in config.audit.ignore: Composer 2.9 or later stops the update.',
+            ],
             'saml_library' => [
                 'label' => 'The library for SAML login',
                 'explain' => 'A SAML login setting needs the library onelogin/php-saml on the server.',
