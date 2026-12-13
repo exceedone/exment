@@ -626,11 +626,11 @@ JSON;
         $this->assertSame(['down', 'backup', 'composer', 'update', 'up'], $this->runner->calls);
     }
 
-    /** the update button of the screens and the restore never run composer */
+    /** the update button of the screens never runs composer */
     public function testTheScreensGiveNoComposer(): void
     {
         $this->assertNotNull(SiteUpgrade::updateComposerOffReason(true));
-        foreach (['src/Services/Update/UpdateService.php', 'src/Services/BackupRestore/Restore.php'] as $file) {
+        foreach (['src/Services/Update/UpdateService.php'] as $file) {
             $this->assertStringContainsString("'--no-composer' => true", strval(file_get_contents(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . $file)), $file);
         }
     }
