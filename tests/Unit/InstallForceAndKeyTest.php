@@ -17,7 +17,24 @@ class InstallForceAndKeyTest extends UnitTestBase
     protected function tearDown(): void
     {
         AppKey::$envWriter = null;
+        AppKey::$installed = null;
         parent::tearDown();
+    }
+
+    /**
+     * The key of a download zip: named by the line its .env has (EXMENT_SHIPPED_APP_KEY_SHA256).
+     * A key made here, never a real one.
+     *
+     * @param array<int, array<string, string>> $written what is written to .env
+     */
+    private function zipKey(array &$written): string
+    {
+        $zipKey = 'base64:' . base64_encode(random_bytes(32));
+        config(['app.key' => $zipKey, 'exment.shipped_app_key_sha256' => hash('sha256', $zipKey)]);
+        AppKey::$envWriter = function (array $values) use (&$written) {
+            $written[] = $values;
+        };
+        return $zipKey;
     }
 
     /**
@@ -103,6 +120,97 @@ class InstallForceAndKeyTest extends UnitTestBase
             $this->assertCount(1, $written);
         } finally {
             config(['app.key' => $before]);
+        }
+    }
+    public function testTheKeyOfAZipIsReplacedBeforeTheInstall(): void
+    {
+        $before = [config('app.key'), config('exment.shipped_app_key_sha256')];
+        try {
+            $written = [];
+            $zipKey = $this->zipKey($written);
+            AppKey::$installed = fn () => false;
+            $this->assertTrue(AppKey::needsNew());
+            $this->assertTrue(AppKey::ensure());
+            $this->assertCount(1, $written);
+            $this->assertNotSame($zipKey, $written[0]['APP_KEY']);
+            $this->assertSame($written[0]['APP_KEY'], config('app.key'), 'this request too');
+
+            // the new key is the site's own: nothing more
+            $this->assertFalse(AppKey::needsNew());
+            $this->assertFalse(AppKey::ensure());
+            $this->assertCount(1, $written);
+        } finally {
+            config(['app.key' => $before[0], 'exment.shipped_app_key_sha256' => $before[1]]);
+        }
+    }
+
+    public function testTheKeyOfAZipIsKeptOnAnInstalledSite(): void
+    {
+        $before = [config('app.key'), config('exment.shipped_app_key_sha256')];
+        try {
+            $written = [];
+            $zipKey = $this->zipKey($written);
+            AppKey::$installed = fn () => true;
+            // what is encrypted with it would not be read again: the security check tells (exment:app-key rotate)
+            $this->assertFalse(AppKey::ensure());
+            $this->assertSame([], $written);
+            $this->assertSame($zipKey, config('app.key'));
+        } finally {
+            config(['app.key' => $before[0], 'exment.shipped_app_key_sha256' => $before[1]]);
+        }
+    }
+
+    /**
+     * @param bool $installed whether the site is installed
+     */
+    private function installCommand(bool $installed): InstallCommand
+    {
+        $command = new class ($installed) extends InstallCommand {
+            /** @var bool */
+            public $siteInstalled;
+
+            public function __construct(bool $installed)
+            {
+                parent::__construct();
+                $this->siteInstalled = $installed;
+            }
+
+            protected function installedAlready(): bool
+            {
+                return $this->siteInstalled;
+            }
+
+            public function renew(): void
+            {
+                $this->renewAppKey();
+            }
+        };
+        $command->setLaravel(app());
+        $command->setOutput(new OutputStyle(new ArrayInput([]), new BufferedOutput()));
+        return $command;
+    }
+
+    public function testTheInstallCommandReplacesTheKeyOfAZip(): void
+    {
+        $before = [config('app.key'), config('exment.shipped_app_key_sha256')];
+        try {
+            $written = [];
+            $zipKey = $this->zipKey($written);
+            $this->installCommand(false)->renew();
+            $this->assertCount(1, $written);
+            $this->assertNotSame($zipKey, config('app.key'));
+
+            // a site of its own key, or installed already: not changed
+            $written = [];
+            $this->installCommand(false)->renew();
+            $this->assertSame([], $written);
+
+            $zipKey = $this->zipKey($written);
+            $this->installCommand(true)->renew();
+            $this->assertSame([], $written);
+            $this->assertSame($zipKey, config('app.key'));
+        } finally {
+            config(['app.key' => $before[0], 'exment.shipped_app_key_sha256' => $before[1]]);
         }
     }
 }

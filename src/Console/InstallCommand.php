@@ -2,6 +2,9 @@
 
 namespace Exceedone\Exment\Console;
 
+use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Services\Installer\AppKey;
+use Exceedone\Exment\Services\Installer\InstalledState;
 use ExmentAdminCore\Admin\Console\InstallCommand as AdminInstallCommand;
 
 class InstallCommand extends AdminInstallCommand
@@ -49,6 +52,8 @@ class InstallCommand extends AdminInstallCommand
      */
     public function handle()
     {
+        $this->renewAppKey();
+
         $this->publishStaticFiles();
 
         $this->createExmentBootstrapFile();
@@ -68,6 +73,38 @@ class InstallCommand extends AdminInstallCommand
         $this->makePassportKeys();
         $this->tellAboutTheQueue();
         return 0;
+    }
+
+    /**
+     * A new site (not installed, no table yet) whose APP_KEY is empty or the one of a download zip:
+     * a key of its own, before anything is encrypted with it. As the install screen does
+     * (key:generate); an installed site is never changed here (exment:app-key rotate keeps what
+     * is encrypted).
+     */
+    protected function renewAppKey(): void
+    {
+        if (!AppKey::needsNew() || $this->installedAlready()) {
+            return;
+        }
+        AppKey::make();
+        $this->info('APP_KEY: a new key of this site was written to .env.');
+    }
+
+    /**
+     * Installed, or the table "systems" is there (asked to the database itself: hasTable() keeps
+     * the list it read for the rest of the process, and the tables are made after this). Unknown:
+     * taken as installed.
+     */
+    protected function installedAlready(): bool
+    {
+        if (InstalledState::isInstalled()) {
+            return true;
+        }
+        try {
+            return \Schema::hasTable(SystemTableName::SYSTEM);
+        } catch (\Throwable $e) {
+            return true;
+        }
     }
 
     /**
