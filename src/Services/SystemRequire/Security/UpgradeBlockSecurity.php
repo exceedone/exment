@@ -3,15 +3,20 @@
 namespace Exceedone\Exment\Services\SystemRequire\Security;
 
 use Exceedone\Exment\Enums\SystemRequireResult;
+use Exceedone\Exment\Services\Login\Saml\SamlLibrary;
 
 /**
  * The composer.json of the site lets `composer update` bring a new version of Exment. When it
  * does not, composer update ends without an error and the site stays on its version: the
  * dashboard tells the system administrators (DashboardController::showAdminNotices), with the
- * causes and the command that fixes them (config exment.upgrade_block_fix_command).
+ * causes and the command that fixes them (config exment.upgrade_block_fix_command, by default
+ * php artisan exment:upgrade; FALLBACK_COMMAND does the same with composer).
  *
  * The causes known:
- * - aacotroneo/laravel-saml2 still required (php-saml 3, Exment needs onelogin/php-saml 4.6)
+ * - the SAML libraries still old (onelogin/php-saml before 4.6 or robrichards/xmlseclibs before
+ *   4.0.2 in composer.lock): composer update is not stopped by them, the SAML login is
+ *   (SamlLibrary). An item of the security check only: the dashboard tells it in the notice of
+ *   the SAML login (DashboardController, SamlLibrary::stoppedForSettings), not twice
  * - exceedone/exment of one exact version ("v7.2.13", as the zips of 7.2 have it)
  * - laravel/pint in require-dev with a PHP before 8.3 (config.platform.php): with Composer 2.9 no
  *   version of it can be installed (the old ones are blocked by an advisory)
@@ -23,13 +28,16 @@ use Exceedone\Exment\Enums\SystemRequireResult;
  */
 class UpgradeBlockSecurity extends SecurityBase
 {
-    public const CAUSE_SAML2 = 'saml2';
+    public const CAUSE_SAML_OLD = 'saml_old';
     public const CAUSE_PINNED = 'pinned';
     public const CAUSE_PINT = 'pint';
     public const CAUSE_AUDIT = 'audit';
 
     /** The advisory of TCPDF 6 Exment ignores (TCPDF is given no URL). */
     public const TCPDF_ADVISORY = 'PKSA-2q83-1815-s24b';
+
+    /** The same as php artisan exment:upgrade with composer (a server where it cannot be used). */
+    public const FALLBACK_COMMAND = 'composer config audit.ignore PKSA-2q83-1815-s24b && composer remove --no-update aacotroneo/laravel-saml2 && composer remove --dev --no-update laravel/pint && composer require --no-update "exceedone/exment:^7.3.10" "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" && composer update -W && php artisan exment:update --force';
 
     /** The PHP the versions of laravel/pint not blocked need. */
     public const PINT_PHP = '8.3.0';
@@ -61,12 +69,24 @@ class UpgradeBlockSecurity extends SecurityBase
 
     protected function getMessageWarning(): ?string
     {
+        // the old SAML libraries alone do not keep the site on its version
+        $causes = static::causes();
+        if (count($causes) > 0 && count(static::blockingCauses($causes)) === 0) {
+            return implode(' / ', static::causeTexts($causes));
+        }
         return exmtrans('security_check.item.upgrade_block.warning');
     }
 
     public function getFixText(): ?string
     {
-        return count(static::causes()) > 0 ? exmtrans('security_check.item.upgrade_block.fix') . "\n" . static::fixCommand() : null;
+        if (count(static::causes()) === 0) {
+            return null;
+        }
+        $text = exmtrans('security_check.item.upgrade_block.fix') . "\n" . static::fixCommand();
+        if (static::fixCommand() !== static::FALLBACK_COMMAND) {
+            $text .= "\n" . exmtrans('security_check.item.upgrade_block.fallback') . ': ' . static::FALLBACK_COMMAND;
+        }
+        return $text;
     }
 
     public function getSettingUrl(): ?string
@@ -94,7 +114,9 @@ class UpgradeBlockSecurity extends SecurityBase
             if (!is_file($file) || !is_readable($file)) {
                 return [];
             }
-            $stamp = $file . '|' . strval(@filemtime($file)) . '|' . strval(@filesize($file));
+            $lock = dirname($file) . DIRECTORY_SEPARATOR . 'composer.lock';
+            $stamp = $file . '|' . strval(@filemtime($file)) . '|' . strval(@filesize($file))
+                . '|' . strval(@filemtime($lock)) . '|' . strval(@filesize($lock));
             if (!isset(static::$read[$stamp])) {
                 static::$read[$stamp] = static::read($file);
             }
@@ -102,6 +124,19 @@ class UpgradeBlockSecurity extends SecurityBase
         } catch (\Throwable $e) {
             return [];
         }
+    }
+
+    /**
+     * The causes that keep composer update from bringing a new version (all but the old SAML
+     * libraries, which the notice of the SAML login tells).
+     *
+     * @param array<string, string> $causes
+     * @return array<string, string>
+     */
+    public static function blockingCauses(array $causes): array
+    {
+        unset($causes[static::CAUSE_SAML_OLD]);
+        return $causes;
     }
 
     /** Read again (tests). */
@@ -124,8 +159,9 @@ class UpgradeBlockSecurity extends SecurityBase
         $config = is_array($json['config'] ?? null) ? $json['config'] : [];
         $causes = [];
 
-        if (array_key_exists('aacotroneo/laravel-saml2', $require) || array_key_exists('aacotroneo/laravel-saml2', $dev)) {
-            $causes[static::CAUSE_SAML2] = 'aacotroneo/laravel-saml2';
+        $saml = static::oldSamlLibraries(dirname($file));
+        if (!is_null($saml)) {
+            $causes[static::CAUSE_SAML_OLD] = $saml;
         }
 
         $exment = $require['exceedone/exment'] ?? null;
@@ -168,6 +204,55 @@ class UpgradeBlockSecurity extends SecurityBase
             return false;
         }
         return in_array(static::TCPDF_ADVISORY, $ignore, true) || array_key_exists(static::TCPDF_ADVISORY, $ignore);
+    }
+
+    /**
+     * The SAML libraries when they are old ("onelogin/php-saml 3.11.1, robrichards/xmlseclibs
+     * 3.1.5"), else null: the versions of composer.lock, or the ones installed when there is no
+     * composer.lock.
+     */
+    protected static function oldSamlLibraries(string $dir): ?string
+    {
+        $versions = static::lockedVersions($dir, [SamlLibrary::PACKAGE, SamlLibrary::XMLSECLIBS]);
+        if (is_null($versions)) {
+            $versions = [
+                SamlLibrary::PACKAGE => SamlLibrary::installedVersion(),
+                SamlLibrary::XMLSECLIBS => SamlLibrary::installedVersion(SamlLibrary::XMLSECLIBS),
+            ];
+        }
+        if (!SamlLibrary::isOutdatedVersions($versions[SamlLibrary::PACKAGE], $versions[SamlLibrary::XMLSECLIBS])) {
+            return null;
+        }
+        return SamlLibrary::PACKAGE . ' ' . ($versions[SamlLibrary::PACKAGE] ?? '-') . ', ' . SamlLibrary::XMLSECLIBS . ' ' . ($versions[SamlLibrary::XMLSECLIBS] ?? '-');
+    }
+
+    /**
+     * The versions of these packages in composer.lock (null: not there); null when there is no
+     * composer.lock that can be read.
+     *
+     * @param string[] $packages
+     * @return array<string, string|null>|null
+     */
+    protected static function lockedVersions(string $dir, array $packages): ?array
+    {
+        $lock = $dir . DIRECTORY_SEPARATOR . 'composer.lock';
+        if (!is_file($lock) || !is_readable($lock)) {
+            return null;
+        }
+        $json = json_decode(strval(@file_get_contents($lock)), true);
+        if (!is_array($json)) {
+            return null;
+        }
+        $versions = array_fill_keys($packages, null);
+        foreach (['packages', 'packages-dev'] as $key) {
+            foreach (is_array($json[$key] ?? null) ? $json[$key] : [] as $package) {
+                $name = is_array($package) ? ($package['name'] ?? null) : null;
+                if (is_string($name) && array_key_exists($name, $versions) && is_scalar($package['version'] ?? null)) {
+                    $versions[$name] = strval($package['version']);
+                }
+            }
+        }
+        return $versions;
     }
 
     /**

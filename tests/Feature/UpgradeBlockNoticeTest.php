@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Login\Saml\SamlLibrary;
 use Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity;
 use Exceedone\Exment\Tests\TestDefine;
 
@@ -24,19 +25,23 @@ class UpgradeBlockNoticeTest extends FeatureTestBase
         mkdir($this->dir);
         UpgradeBlockSecurity::$dir = $this->dir;
         UpgradeBlockSecurity::clear();
+        SamlLibrary::$versionsForTest = [];
     }
 
     protected function tearDown(): void
     {
-        $file = $this->dir . DIRECTORY_SEPARATOR . 'composer.json';
-        if (is_file($file)) {
-            unlink($file);
+        foreach (['composer.json', 'composer.lock'] as $name) {
+            $file = $this->dir . DIRECTORY_SEPARATOR . $name;
+            if (is_file($file)) {
+                unlink($file);
+            }
         }
         if ($this->dir !== '' && is_dir($this->dir)) {
             rmdir($this->dir);
         }
         UpgradeBlockSecurity::$dir = null;
         UpgradeBlockSecurity::clear();
+        SamlLibrary::$versionsForTest = null;
         parent::tearDown();
     }
 
@@ -67,12 +72,33 @@ class UpgradeBlockNoticeTest extends FeatureTestBase
         $this->assertStringContainsString(e(UpgradeBlockSecurity::fixCommand()), $html);
         $this->assertStringContainsString(e(exmtrans('security_check.item.upgrade_block.notice_title')), $html);
         $this->assertStringContainsString('v7.2.13', $html);
+        // php artisan exment:upgrade, and the same with composer folded
+        $this->assertStringContainsString('php artisan exment:upgrade', $html);
+        $this->assertStringContainsString('exment-upgrade-block-fallback', $html);
+        $this->assertStringContainsString(e(UpgradeBlockSecurity::FALLBACK_COMMAND), $html);
+    }
+
+    public function testTheOldSamlLibrariesAloneAreNotInThisNotice(): void
+    {
+        // the notice of the SAML login tells it (one notice only)
+        $json = \Exceedone\Exment\Tests\Unit\UpgradeBlockSecurityTest::clean();
+        $json['require']['aacotroneo/laravel-saml2'] = '2.1';
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.lock', json_encode(['packages' => [
+            ['name' => SamlLibrary::PACKAGE, 'version' => '3.11.1'],
+            ['name' => SamlLibrary::XMLSECLIBS, 'version' => '3.1.5'],
+        ]]));
+        $this->composerJson($json);
+        $this->assertArrayHasKey(UpgradeBlockSecurity::CAUSE_SAML_OLD, UpgradeBlockSecurity::causes());
+
+        $html = $this->dashboard(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertStringNotContainsString('exment-upgrade-block-command', $html);
+        $this->assertStringNotContainsString(e(exmtrans('security_check.item.upgrade_block.cause_saml_old', ['value' => UpgradeBlockSecurity::causes()[UpgradeBlockSecurity::CAUSE_SAML_OLD]])), $html);
     }
 
     public function testAUserSeesNothing(): void
     {
         $json = \Exceedone\Exment\Tests\Unit\UpgradeBlockSecurityTest::clean();
-        $json['require']['aacotroneo/laravel-saml2'] = '^2.1';
+        $json['require']['exceedone/exment'] = 'v7.2.13';
         $this->composerJson($json);
 
         $html = $this->dashboard(TestDefine::TESTDATA_USER_LOGINID_USER2);

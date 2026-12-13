@@ -674,7 +674,7 @@ class DashboardController extends AdminControllerBase
     /**
      * composer.json keeps `composer update` from bringing a new version of Exment, without an
      * error: the causes and the command that fixes them. Not on a server whose items are the
-     * operator's (a SaaS).
+     * operator's (a SaaS). The old SAML libraries are told by the notice of the SAML login.
      */
     protected function showUpgradeBlock(string $only): void
     {
@@ -682,7 +682,7 @@ class DashboardController extends AdminControllerBase
             if (!\Exceedone\Exment\Services\SystemRequire\Security\SecurityCheck::serverItemsShown()) {
                 return;
             }
-            $causes = \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::causes();
+            $causes = \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::blockingCauses(\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::causes());
             if (count($causes) === 0) {
                 return;
             }
@@ -697,6 +697,11 @@ class DashboardController extends AdminControllerBase
                     . '<ul style="margin:4px 0;">' . $list . '</ul>'
                     . e(exmtrans('security_check.item.upgrade_block.fix'))
                     . ($command !== '' ? '<pre class="exment-upgrade-block-command" style="white-space:pre-wrap;word-break:break-all;margin:4px 0;">' . e($command) . '</pre>' : '')
+                    // the same with composer, folded
+                    . ($command !== \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::FALLBACK_COMMAND
+                        ? '<details class="exment-upgrade-block-fallback" style="margin:4px 0;"><summary>' . e(exmtrans('security_check.item.upgrade_block.fallback')) . '</summary>'
+                            . '<pre style="white-space:pre-wrap;word-break:break-all;margin:4px 0;">' . e(\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::FALLBACK_COMMAND) . '</pre></details>'
+                        : '')
                     . '<a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
             );
         } catch (\Throwable $e) {

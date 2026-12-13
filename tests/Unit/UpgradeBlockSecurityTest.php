@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Enums\SystemRequireResult;
+use Exceedone\Exment\Services\Login\Saml\SamlLibrary;
 use Exceedone\Exment\Services\SystemRequire\Security\SecurityCheck;
 use Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity;
 
@@ -21,6 +22,8 @@ class UpgradeBlockSecurityTest extends UnitTestBase
         mkdir($this->dir);
         UpgradeBlockSecurity::$dir = $this->dir;
         UpgradeBlockSecurity::clear();
+        // the libraries of the test site are not read (none installed); composer.lock of a test is
+        SamlLibrary::$versionsForTest = [];
     }
 
     protected function tearDown(): void
@@ -35,6 +38,7 @@ class UpgradeBlockSecurityTest extends UnitTestBase
         }
         UpgradeBlockSecurity::$dir = null;
         UpgradeBlockSecurity::clear();
+        SamlLibrary::$versionsForTest = null;
         parent::tearDown();
     }
 
@@ -102,18 +106,69 @@ class UpgradeBlockSecurityTest extends UnitTestBase
         $this->assertSame([], $this->causesOf($json));
     }
 
-    public function testLaravelSaml2(): void
+    /**
+     * @param array<string, string> $versions name => version
+     */
+    protected function lock(array $versions): void
     {
+        $packages = [];
+        foreach ($versions as $name => $version) {
+            $packages[] = ['name' => $name, 'version' => $version];
+        }
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.lock', json_encode(['packages' => $packages], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    }
+
+    public function testAacotroneoAloneBlocksNothing(): void
+    {
+        // composer update is not stopped by it (no "conflict" in Exment): the SAML libraries are what matters
         $json = static::clean();
         $json['require']['aacotroneo/laravel-saml2'] = '^2.1';
+        $this->lock([SamlLibrary::PACKAGE => '4.6.0', SamlLibrary::XMLSECLIBS => '4.0.2']);
+        $this->assertSame([], $this->causesOf($json));
+    }
+
+    public function testOldSamlLibraries(): void
+    {
+        $json = static::clean();
+        $json['require']['aacotroneo/laravel-saml2'] = '2.1';
+        $json['require']['onelogin/php-saml'] = '^3.11';
+        $this->lock(['exceedone/exment' => 'v7.3.11', SamlLibrary::PACKAGE => '3.11.1', SamlLibrary::XMLSECLIBS => '3.1.5']);
         $causes = $this->causesOf($json);
-        $this->assertSame([UpgradeBlockSecurity::CAUSE_SAML2], array_keys($causes));
+        $this->assertSame([UpgradeBlockSecurity::CAUSE_SAML_OLD], array_keys($causes));
+        $this->assertStringContainsString('3.11.1', $causes[UpgradeBlockSecurity::CAUSE_SAML_OLD]);
+        $this->assertStringContainsString('3.1.5', $causes[UpgradeBlockSecurity::CAUSE_SAML_OLD]);
+        // not a cause of the notice of the dashboard (the notice of the SAML login tells it)
+        $this->assertSame([], UpgradeBlockSecurity::blockingCauses($causes));
 
         $item = new UpgradeBlockSecurity();
         $this->assertSame(SystemRequireResult::WARNING, $item->checkResult());
-        $this->assertSame(exmtrans('security_check.item.upgrade_block.warning'), $item->getMessage());
+        $this->assertStringContainsString('3.11.1', strval($item->getMessage()));
+        $this->assertStringContainsString('php artisan exment:upgrade', strval($item->getFixText()));
+        // the same with composer, when exment:upgrade cannot be used
         $this->assertStringContainsString('composer remove --no-update aacotroneo/laravel-saml2', strval($item->getFixText()));
-        $this->assertStringContainsString('aacotroneo/laravel-saml2', strval($item->getResultText()));
+        $this->assertStringContainsString('3.11.1', strval($item->getResultText()));
+
+        // only robrichards/xmlseclibs old
+        $this->lock([SamlLibrary::PACKAGE => '4.6.0', SamlLibrary::XMLSECLIBS => '4.0.1']);
+        $this->assertSame([UpgradeBlockSecurity::CAUSE_SAML_OLD], array_keys($this->causesOf($json)));
+
+        // without composer.lock: the ones installed
+        unlink($this->dir . DIRECTORY_SEPARATOR . 'composer.lock');
+        SamlLibrary::$versionsForTest = [SamlLibrary::PACKAGE => '3.11.1', SamlLibrary::XMLSECLIBS => '3.1.5'];
+        $this->assertSame([UpgradeBlockSecurity::CAUSE_SAML_OLD], array_keys($this->causesOf($json)));
+        SamlLibrary::$versionsForTest = [SamlLibrary::PACKAGE => '4.6.0', SamlLibrary::XMLSECLIBS => '4.0.2'];
+        $this->assertSame([], $this->causesOf($json));
+    }
+
+    public function testComposerUpdateMakesItRead(): void
+    {
+        // composer.json the same, composer.lock new: read again
+        $json = static::clean();
+        $this->lock([SamlLibrary::PACKAGE => '3.11.1', SamlLibrary::XMLSECLIBS => '3.1.5']);
+        $this->assertSame([UpgradeBlockSecurity::CAUSE_SAML_OLD], array_keys($this->causesOf($json)));
+        $this->lock([SamlLibrary::PACKAGE => '4.6.0', SamlLibrary::XMLSECLIBS => '4.0.2', 'tecnickcom/tcpdf' => '6.10.1', 'claude/padding' => '1.0.0']);
+        clearstatcache();
+        $this->assertSame([], UpgradeBlockSecurity::causes());
     }
 
     public function testExmentOfOneVersion(): void
@@ -157,8 +212,9 @@ class UpgradeBlockSecurityTest extends UnitTestBase
             'require-dev' => ['laravel/pint' => '^1.24'],
             'config' => ['platform' => ['php' => '8.2.0']],
         ];
+        $this->lock([SamlLibrary::PACKAGE => '3.11.1', SamlLibrary::XMLSECLIBS => '3.1.5']);
         $this->assertSame(
-            [UpgradeBlockSecurity::CAUSE_SAML2, UpgradeBlockSecurity::CAUSE_PINNED, UpgradeBlockSecurity::CAUSE_PINT, UpgradeBlockSecurity::CAUSE_AUDIT],
+            [UpgradeBlockSecurity::CAUSE_SAML_OLD, UpgradeBlockSecurity::CAUSE_PINNED, UpgradeBlockSecurity::CAUSE_PINT, UpgradeBlockSecurity::CAUSE_AUDIT],
             array_keys($this->causesOf($json))
         );
     }
@@ -197,12 +253,13 @@ class UpgradeBlockSecurityTest extends UnitTestBase
     {
         $this->assertContains(UpgradeBlockSecurity::class, SecurityCheck::ITEMS);
         $this->assertSame('upgrade_block', (new UpgradeBlockSecurity())->getKey());
-        $this->assertStringContainsString('exment:update', UpgradeBlockSecurity::fixCommand());
+        $this->assertSame('php artisan exment:upgrade', UpgradeBlockSecurity::fixCommand());
+        $this->assertStringContainsString('exment:update', UpgradeBlockSecurity::FALLBACK_COMMAND);
     }
 
     public function testTheWordsInEveryLanguage(): void
     {
-        $keys = ['label', 'explain', 'warning', 'fix', 'notice_title', 'cause_saml2', 'cause_pinned', 'cause_pint', 'cause_audit'];
+        $keys = ['label', 'explain', 'warning', 'fix', 'notice_title', 'fallback', 'cause_saml_old', 'cause_pinned', 'cause_pint', 'cause_audit'];
         foreach (['de', 'en', 'es', 'ja', 'ko', 'vi', 'zh_CN'] as $locale) {
             foreach ($keys as $key) {
                 $text = trans('exment::exment.security_check.item.upgrade_block.' . $key, ['value' => 'X'], $locale);
