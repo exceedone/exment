@@ -54,10 +54,6 @@
     "replace": {
         "simplesoftwareio/simple-qrcode": "*"
     },
-    "conflict": {
-        "onelogin/php-saml": "<4.6.0",
-        "robrichards/xmlseclibs": "<4.0.2"
-    },
     "require-dev": {
         "fzaninotto/faker": "~1.4",
         "intervention/image": "~2.3",

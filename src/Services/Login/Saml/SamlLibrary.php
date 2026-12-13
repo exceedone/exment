@@ -4,11 +4,17 @@ namespace Exceedone\Exment\Services\Login\Saml;
 
 /**
  * The versions of the SAML libraries installed (onelogin/php-saml and robrichards/xmlseclibs),
- * for the warning of the login settings.
+ * for the warning of the login settings and of the dashboard.
  *
  * Old: onelogin/php-saml lower than MIN_VERSION, or robrichards/xmlseclibs lower than
  * XMLSECLIBS_MIN_VERSION. onelogin/php-saml 4.6 uses robrichards/xmlseclibs 4 (onelogin/php-saml 3
- * does not take it). The SAML login keeps working with the old ones.
+ * does not take it).
+ *
+ * Exment does not stop composer from keeping the old ones (no "conflict" in its composer.json): a
+ * site whose composer.json still has aacotroneo/laravel-saml2 or onelogin/php-saml 3 then still
+ * gets the new versions of Exment with "composer update". With the old ones the SAML login is
+ * stopped (LoginSetting::getSamlAuth): nothing of onelogin/php-saml is called, and the system
+ * administrators are told the command that updates them.
  */
 class SamlLibrary
 {
@@ -100,6 +106,43 @@ class SamlLibrary
             'xmlseclibs_version' => esc_html(static::installedVersion(static::XMLSECLIBS) ?? '-'),
             'command' => '<code>' . esc_html(static::updateCommand()) . '</code>',
         ]));
+    }
+
+    /**
+     * The SAML login is stopped (the libraries are old): the exception that the login gives. The
+     * user sees a general message; the versions and the command are for the log (the
+     * administrators see them on the dashboard and in the login settings).
+     */
+    public static function stoppedException(): \Exceedone\Exment\Exceptions\SsoLoginErrorException
+    {
+        return new \Exceedone\Exment\Exceptions\SsoLoginErrorException(
+            \Exceedone\Exment\Enums\SsoLoginErrorType::PROVIDER_ERROR,
+            strval(exmtrans('login.message.saml_library_stopped')),
+            'The SAML login is stopped: onelogin/php-saml ' . (static::installedVersion() ?? '-')
+                . ', robrichards/xmlseclibs ' . (static::installedVersion(static::XMLSECLIBS) ?? '-')
+                . ' (' . static::MIN_VERSION . ' / ' . static::XMLSECLIBS_MIN_VERSION . ' or later needed). Run: ' . static::updateCommand()
+        );
+    }
+
+    /**
+     * Whether the dashboard tells the system administrators that the SAML login is stopped: the
+     * libraries are old and the site has a SAML login setting.
+     */
+    public static function stoppedForSettings(): bool
+    {
+        if (!static::isOutdated()) {
+            return false;
+        }
+        try {
+            if (!hasTable(\Exceedone\Exment\Enums\SystemTableName::LOGIN_SETTINGS)) {
+                return false;
+            }
+            return \DB::table(\Exceedone\Exment\Enums\SystemTableName::LOGIN_SETTINGS)
+                ->where('login_type', \Exceedone\Exment\Enums\LoginType::SAML)
+                ->exists();
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**

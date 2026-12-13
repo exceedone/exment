@@ -122,6 +122,11 @@ trait AuthTrait
             /** @phpstan-ignore-next-line */
             return redirect(\URL::route('exment.login'));
         }
+        // the SAML login is stopped (old libraries): the session of this site is ended, the IdP is not asked
+        if (\Exceedone\Exment\Services\Login\Saml\SamlLibrary::isOutdated()) {
+            /** @phpstan-ignore-next-line */
+            return redirect(\URL::route('exment.login'));
+        }
 
         $saml2Auth = LoginSetting::getSamlAuth($provider_name);
 
