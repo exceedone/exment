@@ -37,22 +37,48 @@ class GridColumnPin extends ColumnSelector
     public const PRESETS = [2, 3];
 
     /**
-     * Key the pinned set is stored under, per table: a column list only
-     * means something for the table it came from.
+     * Key of the per-table pin switches (action column, header lock).
+     * The pinned set itself is kept per view under viewStorageKey: a
+     * column list only means something for the view it came from (#3022).
+     * A view without a set of its own takes the one stored under this key
+     * before (the per-table set of earlier versions).
      *
      * @var string
      */
     protected $storageKey;
 
     /**
+     * Key of the per-view part ({table}.u{user}.v{view suuid}, see
+     * DefaultGrid::gridViewStorageKey). Null keeps everything on storageKey.
+     *
+     * @var string|null
+     */
+    protected $viewStorageKey;
+
+    /**
      * @param Grid $grid
      * @param string $storageKey
+     * @param string|null $viewStorageKey
      */
-    public function __construct(Grid $grid, string $storageKey)
+    public function __construct(Grid $grid, string $storageKey, ?string $viewStorageKey = null)
     {
         parent::__construct($grid);
 
         $this->storageKey = $storageKey;
+        $this->viewStorageKey = $viewStorageKey;
+    }
+
+    /**
+     * The data-view-key attribute, or nothing when there is no view key.
+     *
+     * @return string
+     */
+    protected function viewKeyAttribute(): string
+    {
+        if (!isset($this->viewStorageKey) || $this->viewStorageKey === '') {
+            return '';
+        }
+        return ' data-view-key="' . e($this->viewStorageKey) . '"';
     }
 
     /**
@@ -69,6 +95,7 @@ class GridColumnPin extends ColumnSelector
 
         $gridId = e($this->grid->tableID);
         $key = e($this->storageKey);
+        $viewKey = $this->viewKeyAttribute();
         $title = e(exmtrans('common.grid_pin'));
         // Tooltip of the marker the JS puts on a pinned header. Carried on
         // the element because grid_tools.js is a static file - it has no
@@ -125,7 +152,7 @@ HTML;
         }
 
         return <<<HTML
-<div class="btn-group exm-grid-tool exm-grid-pin" data-grid="{$gridId}" data-key="{$key}"
+<div class="btn-group exm-grid-tool exm-grid-pin" data-grid="{$gridId}" data-key="{$key}"{$viewKey}
     data-flag="{$flag}" data-narrow="{$narrow}">
     <button type="button" class="btn btn-sm btn-default dropdown-toggle exm-pin-btn"
         data-bs-toggle="dropdown" aria-expanded="false" title="{$title}">
