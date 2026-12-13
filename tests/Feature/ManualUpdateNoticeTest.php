@@ -248,7 +248,7 @@ class ManualUpdateNoticeTest extends FeatureTestBase
         config(['exment.disable_latest_version_dashboard' => false, 'exment.upgrade_command' => true]);
 
         $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
-        $this->assertStringContainsString('php artisan exment:upgrade', $content);
+        $this->assertStringContainsString('php artisan exment:upgrade --force', $content);
 
         // off (a SaaS): not shown
         config(['exment.upgrade_command' => false]);

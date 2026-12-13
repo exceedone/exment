@@ -516,7 +516,7 @@ class SystemController extends AdminControllerBase
             if (\Exceedone\Exment\Services\Update\SiteUpgrade::enabled()) {
                 $manualUrl .= '<br />' . esc_html(exmtrans('system.version_upgrade_command', [
                     'line' => \Exceedone\Exment\Services\Update\SiteUpgrade::LINE,
-                    'command' => 'php artisan exment:upgrade',
+                    'command' => \Exceedone\Exment\Services\Update\UpgradeHint::COMMAND,
                 ]));
             }
             $form->display(exmtrans('system.call_update_howto'))

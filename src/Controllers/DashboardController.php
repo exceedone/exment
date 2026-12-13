@@ -769,7 +769,7 @@ class DashboardController extends AdminControllerBase
             if (\Exceedone\Exment\Services\Update\SiteUpgrade::enabled()) {
                 $content .= '<br>' . esc_html(exmtrans('system.version_upgrade_command', [
                     'line' => \Exceedone\Exment\Services\Update\SiteUpgrade::LINE,
-                    'command' => 'php artisan exment:upgrade',
+                    'command' => \Exceedone\Exment\Services\Update\UpgradeHint::COMMAND,
                 ]));
             }
             admin_info($title, admin_html_message($content . static::adminOnlyNote()));
