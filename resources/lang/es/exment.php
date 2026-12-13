@@ -972,6 +972,17 @@ return [
                 'explain' => 'La cookie de inicio de sesión: no legible desde JavaScript, no enviada en solicitudes de otros sitios y, con https, enviada solo por https.',
                 'warning' => 'Conviene cambiar algunos ajustes de la cookie.',
             ],
+            'upgrade_block' => [
+                'label' => 'Actualización a una nueva versión (composer.json)',
+                'explain' => 'Si composer update puede instalar una nueva versión de Exment. Algunos ajustes de composer.json mantienen el sitio en su versión sin mostrar ningún error.',
+                'warning' => 'Debido a composer.json, composer update no instala la nueva versión de Exment (no se muestra ningún error).',
+                'fix' => 'En la carpeta del sitio en el servidor, ejecute el siguiente comando (haga antes una copia de seguridad).',
+                'notice_title' => 'Exment no se ha actualizado a la nueva versión',
+                'cause_saml2' => 'aacotroneo/laravel-saml2 sigue requerido. No puede instalarse junto con onelogin/php-saml 4.6, que usa Exment (SAML está disponible en el propio Exment).',
+                'cause_pinned' => 'exceedone/exment está fijado a una versión (:value).',
+                'cause_pint' => 'No se puede instalar ninguna versión de laravel/pint (require-dev) con PHP :value (Composer 2.9 o posterior).',
+                'cause_audit' => 'El aviso :value de TCPDF no está en config.audit.ignore: Composer 2.9 o posterior detiene la actualización.',
+            ],
         ],
     ],
     'tuning' => [

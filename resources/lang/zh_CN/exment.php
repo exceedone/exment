@@ -972,6 +972,17 @@ return [
                 'explain' => '登录用的 cookie：JavaScript 无法读取、来自其他站点的请求不发送、使用 https 时仅通过 https 发送。',
                 'warning' => 'cookie 的部分设置需要修改。',
             ],
+            'upgrade_block' => [
+                'label' => '更新到新版本（composer.json）',
+                'explain' => '检查 composer update 能否安装 Exment 的新版本。composer.json 的某些设置会让站点在不报错的情况下停留在旧版本。',
+                'warning' => '由于 composer.json 的设置，composer update 无法安装 Exment 的新版本（不会显示错误）。',
+                'fix' => '请在服务器上站点的文件夹中执行以下命令（执行前请先备份）。',
+                'notice_title' => '未能更新到新版本',
+                'cause_saml2' => '仍然要求 aacotroneo/laravel-saml2。它无法与 Exment 使用的 onelogin/php-saml 4.6 一起安装（SAML 可使用 Exment 自带的功能）。',
+                'cause_pinned' => 'exceedone/exment 被固定在某个版本（:value）。',
+                'cause_pint' => 'require-dev 中的 laravel/pint 在 PHP :value 下没有可安装的版本（Composer 2.9 及以上）。',
+                'cause_audit' => 'TCPDF 的公告 :value 不在 config.audit.ignore 中，Composer 2.9 及以上会停止更新。',
+            ],
         ],
     ],
     'tuning' => [
