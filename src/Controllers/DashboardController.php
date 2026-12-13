@@ -687,6 +687,14 @@ class DashboardController extends AdminControllerBase
         try {
             $link = '<a href="' . e(admin_url('feature')) . '">' . e(exmtrans('plugin_distribution.open_feature')) . '</a>';
             $only = static::adminOnlyNote();
+            // APP_KEY is still the one of the download zip: others have it too (the security check says how)
+            if (\Exceedone\Exment\Services\SystemRequire\Security\AppKeySecurity::isShipped()) {
+                admin_error(
+                    exmtrans('security_check.item.app_key.label'),
+                    admin_html_message(e(exmtrans('security_check.item.app_key.shipped_warning')) . '<br>' . e(exmtrans('security_check.item.app_key.shipped_fix'))
+                        . '<br><a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
+                );
+            }
             foreach (\Exceedone\Exment\Services\PluginDistribution\AdminNotices::security() as $item) {
                 // a notice (a warning), not an error: nothing is broken, an update is waiting
                 admin_warning(
