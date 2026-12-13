@@ -99,6 +99,11 @@ class UpgradeCommand extends Command
         }
 
         if (!boolval($this->option('force')) && $this->input->isInteractive()) {
+            // no terminal to answer the question (a script, cron, a pipe): say how, change nothing
+            if (!static::stdinIsTerminal()) {
+                $this->error('Run again with --force to proceed without the question. / 質問なしで進めるには --force を付けて実行してください。');
+                return 1;
+            }
             if (!$this->confirm('The site is put in maintenance, backed up and updated with composer. Go on? / メンテナンス中にし、バックアップを取り、composer でアップデートします。進めますか？')) {
                 $this->line('Nothing was changed. / 何も変えていません。');
                 return 1;
@@ -194,6 +199,23 @@ class UpgradeCommand extends Command
             $this->info('Exment was updated' . (is_null($after) ? '' : ': ' . ($before ?? '?') . " -> $after") . '. / アップデートが終わりました。');
         }
         return 0;
+    }
+
+    /** @var bool|null for tests: whether the input is a terminal (null: STDIN is looked at) */
+    public static $stdinIsTerminalForTest = null;
+
+    /**
+     * Whether the standard input is a terminal, where the question can be answered.
+     */
+    protected static function stdinIsTerminal(): bool
+    {
+        if (!is_null(static::$stdinIsTerminalForTest)) {
+            return static::$stdinIsTerminalForTest;
+        }
+        if (!defined('STDIN') || !function_exists('stream_isatty')) {
+            return true;
+        }
+        return @stream_isatty(STDIN);
     }
 
     /**
