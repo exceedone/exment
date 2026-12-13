@@ -252,12 +252,12 @@ class ManualUpdateNoticeTest extends FeatureTestBase
 
         $this->assertTrue(\Exment::hasNewerVersionInLine($line));
         $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
-        $this->assertStringContainsString('php artisan exment:upgrade --force', $content);
+        $this->assertStringContainsString(e(\Exceedone\Exment\Services\Update\UpgradeHint::NEW_VERSION), $content);
 
         // off (a SaaS): not shown
         config(['exment.upgrade_command' => false]);
         $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
-        $this->assertStringNotContainsString('php artisan exment:upgrade', $content);
+        $this->assertStringNotContainsString(e(\Exceedone\Exment\Services\Update\UpgradeHint::NEW_VERSION), $content);
     }
 
     public function testTheLineOfExmentUpgradeIsNotShownWhenOnlyAnotherLineIsNewer(): void
