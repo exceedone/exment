@@ -157,10 +157,10 @@ class SamlOldLibraryTest extends FeatureTestBase
         $this->createSamlSetting();
         SamlLibrary::$versionsForTest = self::OLD;
 
-        $this->get(url('saml/login/' . self::PROVIDER . '/metadata'))->assertStatus(503);
+        $this->get(route('exment.saml_login', ['provider' => self::PROVIDER]) . '/metadata')->assertStatus(503);
 
         SamlLibrary::$versionsForTest = self::NEW;
-        $this->get(url('saml/login/' . self::PROVIDER . '/metadata'))->assertOk();
+        $this->get(route('exment.saml_login', ['provider' => self::PROVIDER]) . '/metadata')->assertOk();
     }
 
     public function testTheDashboardTellsTheSystemAdministrators(): void
