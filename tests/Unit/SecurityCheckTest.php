@@ -145,7 +145,6 @@ class SecurityCheckTest extends UnitTestBase
         $this->shippedList(null);
         try {
             $read = new \ReflectionMethod(Security\AppKeySecurity::class, 'shippedHashes');
-            $read->setAccessible(true);
             $hashes = $read->invoke(null);
             $this->assertArrayHasKey('004d47ddae1acdd57120cbfa853ac01bd602f165f7065db365c5a53f4877589b', $hashes);
             $this->assertGreaterThanOrEqual(414, count($hashes));
