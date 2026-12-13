@@ -227,6 +227,9 @@ class UpdateCommand extends Command
             }
         }
 
+        // the schema as it is now (a restore in this process may have replaced it)
+        \Exceedone\Exment\Services\BackupRestore\SchemaCheck::forgetProcessCaches();
+
         $this->prepareSkeletonMigrations();
 
         // asked once before (confirmMigrations): "migrate" would ask again on a production
