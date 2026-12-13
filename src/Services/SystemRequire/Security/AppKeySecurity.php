@@ -14,6 +14,9 @@ use Exceedone\Exment\Enums\SystemRequireResult;
  * and the dashboard tells its administrators. Known by its SHA-256 only: the list of the zips published
  * (resources/security/shipped_app_key_sha256.txt), and the line EXMENT_SHIPPED_APP_KEY_SHA256 the
  * zip writes in its .env (config exment.shipped_app_key_sha256).
+ *
+ * After exment:app-key rotate the key of the zip is among the previous keys (APP_PREVIOUS_KEYS) and
+ * still read, until exment:app-key forget-previous: told too (previousShipped), with the steps left.
  */
 class AppKeySecurity extends SecurityBase
 {
@@ -33,13 +36,56 @@ class AppKeySecurity extends SecurityBase
 
     public function checkResult(): string
     {
+        return static::ownKey() && !static::previousShipped() ? SystemRequireResult::OK : SystemRequireResult::NG;
+    }
+
+    /**
+     * Whether APP_KEY is a key of this site: not a sample, not the one of a zip, and of 32 bytes.
+     */
+    protected static function ownKey(): bool
+    {
         $key = static::currentKey();
         if (in_array($key, static::SAMPLES, true) || static::isShipped($key)) {
-            return SystemRequireResult::NG;
+            return false;
         }
         // a key of 32 bytes (AES-256): base64 of 32 bytes, or 32 characters
         $raw = strpos($key, 'base64:') === 0 ? base64_decode(substr($key, 7), true) : $key;
-        return is_string($raw) && strlen($raw) >= 32 ? SystemRequireResult::OK : SystemRequireResult::NG;
+        return is_string($raw) && strlen($raw) >= 32;
+    }
+
+    /**
+     * Whether one of the previous keys (APP_PREVIOUS_KEYS, still read) is the one of a download
+     * zip: exment:app-key rotate was run, and migrate / forget-previous are not finished yet.
+     */
+    public static function previousShipped(): bool
+    {
+        foreach (static::previousKeys() as $key) {
+            if (static::isShipped($key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The previous keys: config app.previous_keys (set from APP_PREVIOUS_KEYS), else the line of .env.
+     *
+     * @return array<string>
+     */
+    protected static function previousKeys(): array
+    {
+        $keys = config('app.previous_keys');
+        if (empty($keys)) {
+            $keys = strval(config('exment.app_previous_keys', ''));
+        }
+        if (is_string($keys)) {
+            $keys = explode(',', $keys);
+        }
+        return array_values(array_filter(array_map(function ($key) {
+            return trim(strval($key));
+        }, (array) $keys), function ($key) {
+            return $key !== '';
+        }));
     }
 
     /**
@@ -85,23 +131,39 @@ class AppKeySecurity extends SecurityBase
         return trim(strval(config('app.key')));
     }
 
-    /** The one of a download zip: not a key of this site only. */
+    /** The one of a download zip (now, or still among the previous keys): not a key of this site only. */
     public function isHigh(): bool
     {
-        return static::isShipped();
+        return static::isShipped() || static::onlyPreviousShipped();
+    }
+
+    /**
+     * APP_KEY is a key of this site, but the one of the zip is still among the previous keys.
+     */
+    public static function onlyPreviousShipped(): bool
+    {
+        return static::ownKey() && static::previousShipped();
     }
 
     protected function getMessageNg(): ?string
     {
-        return static::isShipped()
-            ? exmtrans('security_check.item.app_key.shipped_warning')
-            : parent::getMessageNg();
+        if (static::isShipped()) {
+            return exmtrans('security_check.item.app_key.shipped_warning');
+        }
+        if (static::onlyPreviousShipped()) {
+            return exmtrans('security_check.item.app_key.previous_shipped_warning');
+        }
+        return parent::getMessageNg();
     }
 
     public function getFixText(): ?string
     {
-        return static::isShipped()
-            ? exmtrans('security_check.item.app_key.shipped_fix')
-            : exmtrans('security_check.item.app_key.fix');
+        if (static::isShipped()) {
+            return exmtrans('security_check.item.app_key.shipped_fix');
+        }
+        if (static::onlyPreviousShipped()) {
+            return exmtrans('security_check.item.app_key.previous_shipped_fix');
+        }
+        return exmtrans('security_check.item.app_key.fix');
     }
 }

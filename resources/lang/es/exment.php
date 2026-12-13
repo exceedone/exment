@@ -879,6 +879,8 @@ return [
                 'fix' => 'Ejecute php artisan key:generate en el servidor. En un sitio que ya está en uso, una clave nueva hace que los valores guardados cifrados (la contraseña del servidor de correo...) no se puedan leer: vuelva a configurarlos.',
                 'shipped_warning' => 'APP_KEY sigue siendo la clave incluida en el zip de descarga.',
                 'shipped_fix' => 'Cambie la clave en el servidor conservando los datos guardados: php artisan exment:backup y después php artisan exment:app-key rotate y php artisan exment:app-key migrate. Cuando php artisan exment:app-key status no muestre nada pendiente, ejecute php artisan exment:app-key forget-previous (hasta entonces se sigue aceptando la clave anterior). Todos tendrán que volver a iniciar sesión.',
+                'previous_shipped_warning' => 'Una clave incluida en el zip de descarga sigue entre las claves anteriores (APP_PREVIOUS_KEYS) y todavía se acepta.',
+                'previous_shipped_fix' => 'Termine el cambio de clave en el servidor: ejecute php artisan exment:app-key migrate y después php artisan exment:app-key status. Cuando no muestre nada pendiente, ejecute php artisan exment:app-key forget-previous.',
             ],
             'app_env' => [
                 'label' => 'Entorno (APP_ENV)',

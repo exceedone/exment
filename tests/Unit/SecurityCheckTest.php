@@ -112,6 +112,64 @@ class SecurityCheckTest extends UnitTestBase
     }
 
     /**
+     * After exment:app-key rotate: APP_KEY is a key of this site, but the one of the zip is still
+     * among the previous keys (still read) until forget-previous. Told, with the steps left;
+     * other previous keys, or none, are not.
+     */
+    public function testTheKeyOfTheZipAmongThePreviousKeys(): void
+    {
+        $zipKey = 'base64:' . base64_encode(random_bytes(32));
+        $before = [config('app.key'), config('app.previous_keys'), config('exment.app_previous_keys'), config('exment.shipped_app_key_sha256')];
+        try {
+            $this->shippedList([hash('sha256', $zipKey) => true]);
+            config(['app.key' => 'base64:' . base64_encode(random_bytes(32)), 'exment.shipped_app_key_sha256' => null, 'exment.app_previous_keys' => '']);
+
+            // the key of the zip among the previous keys
+            config(['app.previous_keys' => ['base64:' . base64_encode(random_bytes(32)), $zipKey]]);
+            $item = new Security\AppKeySecurity();
+            $this->assertFalse(Security\AppKeySecurity::isShipped());
+            $this->assertTrue(Security\AppKeySecurity::previousShipped());
+            $this->assertTrue(Security\AppKeySecurity::onlyPreviousShipped());
+            $this->assertSame(SystemRequireResult::NG, $item->checkResult());
+            $this->assertTrue($item->isHigh());
+            $this->assertSame(exmtrans('security_check.item.app_key.previous_shipped_warning'), $item->getMessage());
+            $this->assertSame(exmtrans('security_check.item.app_key.previous_shipped_fix'), $item->getFixText());
+            $this->assertFalse($item->canFix());
+
+            // as the line of .env only (APP_PREVIOUS_KEYS, the config not set from it yet)
+            config(['app.previous_keys' => [], 'exment.app_previous_keys' => ' base64:' . base64_encode(random_bytes(32)) . ' , ' . $zipKey . ' ']);
+            $this->assertTrue(Security\AppKeySecurity::previousShipped());
+            $this->assertSame(SystemRequireResult::NG, (new Security\AppKeySecurity())->checkResult());
+
+            // other previous keys: nothing to tell
+            config(['app.previous_keys' => ['base64:' . base64_encode(random_bytes(32))], 'exment.app_previous_keys' => '']);
+            $item = new Security\AppKeySecurity();
+            $this->assertFalse(Security\AppKeySecurity::previousShipped());
+            $this->assertFalse(Security\AppKeySecurity::onlyPreviousShipped());
+            $this->assertSame(SystemRequireResult::OK, $item->checkResult());
+            $this->assertFalse($item->isHigh());
+            $this->assertSame(exmtrans('security_check.item.app_key.fix'), $item->getFixText());
+
+            // no previous keys (after forget-previous)
+            config(['app.previous_keys' => [], 'exment.app_previous_keys' => '']);
+            $item = new Security\AppKeySecurity();
+            $this->assertFalse(Security\AppKeySecurity::previousShipped());
+            $this->assertSame(SystemRequireResult::OK, $item->checkResult());
+            $this->assertFalse($item->isHigh());
+
+            // APP_KEY still the one of the zip: its own words first
+            config(['app.key' => $zipKey, 'app.previous_keys' => [$zipKey]]);
+            $item = new Security\AppKeySecurity();
+            $this->assertFalse(Security\AppKeySecurity::onlyPreviousShipped());
+            $this->assertSame(exmtrans('security_check.item.app_key.shipped_warning'), $item->getMessage());
+            $this->assertSame(exmtrans('security_check.item.app_key.shipped_fix'), $item->getFixText());
+        } finally {
+            config(['app.key' => $before[0], 'app.previous_keys' => $before[1], 'exment.app_previous_keys' => $before[2], 'exment.shipped_app_key_sha256' => $before[3]]);
+            $this->shippedList(null);
+        }
+    }
+
+    /**
      * The list shipped with Exment: SHA-256 only (never a key), and a key of this site is not in it.
      */
     public function testTheListOfTheDownloadZips(): void
@@ -170,6 +228,21 @@ class SecurityCheckTest extends UnitTestBase
             $this->assertStringContainsString('exment:app-key rotate', $fix, $locale);
             $this->assertStringContainsString('exment:app-key forget-previous', $fix, $locale);
             $this->assertStringNotContainsString('key:generate', $fix, $locale);
+
+            // the key of the zip still among the previous keys: the steps left, in their order
+            foreach (['previous_shipped_warning', 'previous_shipped_fix'] as $name) {
+                $text = trans('exment::exment.security_check.item.app_key.' . $name, [], $locale);
+                $this->assertIsString($text);
+                $this->assertStringStartsNotWith('exment::', $text, "$name in $locale");
+            }
+            $fix = trans('exment::exment.security_check.item.app_key.previous_shipped_fix', [], $locale);
+            $migrate = strpos($fix, 'exment:app-key migrate');
+            $status = strpos($fix, 'exment:app-key status');
+            $forget = strpos($fix, 'exment:app-key forget-previous');
+            $this->assertNotFalse($migrate, $locale);
+            $this->assertNotFalse($status, $locale);
+            $this->assertNotFalse($forget, $locale);
+            $this->assertTrue($migrate < $status && $status < $forget, $locale);
         }
     }
 
