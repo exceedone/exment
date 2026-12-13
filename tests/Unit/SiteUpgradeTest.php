@@ -27,7 +27,8 @@ class SiteUpgradeTest extends UnitTestBase
         file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.phar', '');
         SiteUpgrade::$basePathForTest = $this->dir;
         SiteUpgrade::$storagePathForTest = $this->dir . DIRECTORY_SEPARATOR . 'storage';
-        config(['exment.upgrade_command' => true, 'exment.composer_path' => $this->dir . DIRECTORY_SEPARATOR . 'composer.phar']);
+        // EXMENT_UPDATE_RUNS_COMPOSER of the environment (docker-exment sets it false) not used here
+        config(['exment.upgrade_command' => true, 'exment.update_runs_composer' => null, 'exment.composer_path' => $this->dir . DIRECTORY_SEPARATOR . 'composer.phar']);
 
         $this->runner = new SiteUpgradeTestRunner();
         $this->app->instance(UpgradeRunner::class, $this->runner);
