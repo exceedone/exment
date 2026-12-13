@@ -25,7 +25,7 @@ class MenuTreeTitleTest extends FeatureTestBase
 
     protected const STORED = '資産のアプリ（テスト）';
 
-    protected const TITLES = ['en' => 'Assets app (test)', 'vi' => 'Ứng dụng tài sản (test)'];
+    protected const TITLES = ['en' => 'Assets app (test)', 'vi' => 'Ứng dụng tài sản (test)', 'zh_CN' => '资产应用（测试）'];
 
     protected function setUp(): void
     {
@@ -72,7 +72,7 @@ class MenuTreeTitleTest extends FeatureTestBase
         $id = DB::table('admin_menu')->insertGetId([
             'parent_id' => 0, 'order' => 990, 'title' => static::STORED, 'icon' => 'fa-cube', 'uri' => 'https://example.com/assets',
             'menu_type' => MenuType::CUSTOM, 'menu_name' => 'menu_tree_title_test', 'menu_target' => null,
-            'options' => json_encode([NameLocales::key('en') => static::TITLES['en'], NameLocales::key('vi') => static::TITLES['vi']]),
+            'options' => json_encode([NameLocales::key('en') => static::TITLES['en'], NameLocales::key('vi') => static::TITLES['vi'], NameLocales::key('zh_CN') => static::TITLES['zh_CN']]),
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -91,9 +91,14 @@ class MenuTreeTitleTest extends FeatureTestBase
         return [intval($id), $loginuser];
     }
 
-    protected function stored(string $title): string
+    /**
+     * The stored title after the shown one: full-width parentheses in Japanese and Chinese, " (...)" in the other languages.
+     */
+    protected function stored(string $title, bool $fullWidth = false): string
     {
-        return '<small class="text-muted exm-menu-stored-title">（' . e($title) . '）</small>';
+        return $fullWidth
+            ? '<small class="text-muted exm-menu-stored-title">（' . e($title) . '）</small>'
+            : ' <small class="text-muted exm-menu-stored-title">(' . e($title) . ')</small>';
     }
 
     public function testTheTreeShowsTheTitleOfTheLanguageOfTheUser(): void
@@ -102,11 +107,20 @@ class MenuTreeTitleTest extends FeatureTestBase
         foreach (['en', 'vi'] as $locale) {
             $this->beUserOf($locale);
             $html = (string) $this->get(admin_url('auth/menu'))->assertOk()->getContent();
-            $this->assertStringContainsString('<strong>' . e(static::TITLES[$locale]) . '</strong>&nbsp;' . $this->stored(static::STORED), $html, $locale);
+            $this->assertStringContainsString('<strong>' . e(static::TITLES[$locale]) . '</strong>' . $this->stored(static::STORED), $html, $locale);
+            $this->assertStringNotContainsString('（' . e(static::STORED) . '）</small>', $html, "$locale: half-width parentheses");
             $shown = MenuTitle::localize(['menu_type' => MenuType::SYSTEM, 'menu_name' => 'loginuser', 'title' => $loginuser], $locale);
             $this->assertNotSame($loginuser, $shown);
-            $this->assertStringContainsString('<strong>' . e($shown) . '</strong>&nbsp;' . $this->stored($loginuser), $html, "$locale: a page of the system");
+            $this->assertStringContainsString('<strong>' . e($shown) . '</strong>' . $this->stored($loginuser), $html, "$locale: a page of the system");
         }
+    }
+
+    public function testTheTreeOfAChineseUserUsesFullWidthParentheses(): void
+    {
+        $this->makeMenus();
+        $this->beUserOf('zh_CN');
+        $html = (string) $this->get(admin_url('auth/menu'))->assertOk()->getContent();
+        $this->assertStringContainsString('<strong>' . e(static::TITLES['zh_CN']) . '</strong>' . $this->stored(static::STORED, true), $html);
     }
 
     public function testTheTreeOfAJapaneseUserShowsTheStoredTitleOnly(): void

@@ -202,7 +202,10 @@ class MenuController extends AdminControllerBase
                 $shown = is_string($shown) && trim($shown) !== '' ? $shown : $stored;
                 $payload = "<i class='fa {$icon}'></i>&nbsp;<strong>" . esc_html($shown) . "</strong>";
                 if (trim($shown) !== trim($stored)) {
-                    $payload .= "&nbsp;<small class=\"text-muted exm-menu-stored-title\">（" . esc_html($stored) . "）</small>";
+                    // full-width parentheses in Japanese and Chinese, " (...)" in the other languages
+                    $payload .= \Illuminate\Support\Str::startsWith(strval(app()->getLocale()), ['ja', 'zh'])
+                        ? "<small class=\"text-muted exm-menu-stored-title\">（" . esc_html($stored) . "）</small>"
+                        : " <small class=\"text-muted exm-menu-stored-title\">(" . esc_html($stored) . ")</small>";
                 }
                 if (boolval($branch['feature_hidden'] ?? false)) {
                     // a small icon (its words in the tooltip): a badge took the width of the name
