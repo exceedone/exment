@@ -899,6 +899,8 @@ return [
                 'fix' => 'サーバーで php artisan key:generate を実行してください。運用中のサイトでキーを変更すると、暗号化して保存した値（メールサーバーのパスワードなど）が読み取れなくなります。その場合は再設定してください。',
                 'shipped_warning' => 'APP_KEY が、ダウンロードした zip に含まれていた値のままです。',
                 'shipped_fix' => 'サーバーで、保存したデータを残したままキーを変更してください。php artisan exment:backup のあと、php artisan exment:app-key rotate と php artisan exment:app-key migrate を実行します。php artisan exment:app-key status で残りがなくなったら、php artisan exment:app-key forget-previous を実行してください（それまでは前のキーも受け付けられます）。変更後は全員が再ログインします。',
+                'previous_shipped_warning' => 'ダウンロードした zip に入っていたキーが、まだ前のキー（APP_PREVIOUS_KEYS）に残っていて、受け付けられます。',
+                'previous_shipped_fix' => 'サーバーでキーの変更を最後まで行ってください。php artisan exment:app-key migrate を実行し、php artisan exment:app-key status を実行します。残りがなくなったら、php artisan exment:app-key forget-previous を実行してください。',
             ],
             'app_env' => [
                 'label' => '実行環境（APP_ENV）',
