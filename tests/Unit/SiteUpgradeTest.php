@@ -364,7 +364,7 @@ JSON;
 
     public function testWithoutATerminalItAsksForForce(): void
     {
-        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate72());
         \Exceedone\Exment\Console\UpgradeCommand::$stdinIsTerminalForTest = false;
         try {
             $this->pending([])->expectsOutputToContain('Run again with --force to proceed without the question.')->assertExitCode(1)->run();
@@ -372,7 +372,7 @@ JSON;
             \Exceedone\Exment\Console\UpgradeCommand::$stdinIsTerminalForTest = null;
         }
         $this->assertSame([], $this->runner->calls);
-        $this->assertSame($this->boilerplate739(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
+        $this->assertSame($this->boilerplate72(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
     }
 
     public function testTheCommandShownHasForce(): void
