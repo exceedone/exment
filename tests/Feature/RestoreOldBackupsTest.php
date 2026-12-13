@@ -124,10 +124,10 @@ class RestoreOldBackupsTest extends FeatureTestBase
         $before = $this->usersBefore();
         $name = $this->backupAsOf($version);
 
-        $restore = new Restore();
+        $restore = $this->newRestore();
         $result = $restore->execute($name);
 
-        $this->assertSame(0, $result, $version . ': the restore ended with errors');
+        $this->assertSame(0, $result, $version . ': the restore ended with errors' . $this->diagnosis());
         $this->assertSiteWorks($restore, $before, $version);
         $this->assertSame([], $restore->keyWarnings(), $version);
     }
@@ -144,10 +144,10 @@ class RestoreOldBackupsTest extends FeatureTestBase
         $before = $this->usersBefore();
         $name = $this->backupAsOf('v6.2.0');
 
-        $restore = new Restore();
+        $restore = $this->newRestore();
         $result = $restore->execute($name);
 
-        $this->assertSame(0, $result, 'the restore ended with errors');
+        $this->assertSame(0, $result, 'the restore ended with errors' . $this->diagnosis());
         $this->assertSiteWorks($restore, $before, 'v6.2.0');
         $this->assertCount(1, $restore->keyWarnings());
         $this->assertStringContainsString('APP_PREVIOUS_KEYS', $restore->keyWarnings()[0]);
@@ -175,10 +175,10 @@ class RestoreOldBackupsTest extends FeatureTestBase
         $before = $this->usersBefore();
         $name = $this->backupAsOf('v7.2.1', "APP_KEY={$backupKey}\n");
 
-        $restore = new Restore();
+        $restore = $this->newRestore();
         $result = $restore->execute($name);
 
-        $this->assertSame(0, $result, 'the restore ended with errors');
+        $this->assertSame(0, $result, 'the restore ended with errors' . $this->diagnosis());
         // the .env of the backup and the key of this process
         $this->assertStringContainsString("APP_KEY={$backupKey}", strval(file_get_contents(base_path('.env'))));
         $this->assertSame($backupKey, config('app.key'));
@@ -209,6 +209,33 @@ class RestoreOldBackupsTest extends FeatureTestBase
         }
         $this->assertSame($count, DB::table('migrations')->count());
         $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    /** @var array<int, string> the lines the restore printed */
+    protected array $printed = [];
+
+    /** A restore whose lines are kept (told when it fails). */
+    protected function newRestore(): Restore
+    {
+        $this->printed = [];
+        $restore = new Restore();
+        $restore->setProgress(new \Exceedone\Exment\Services\BackupRestore\RunProgress(null, function (string $line) {
+            $this->printed[] = $line;
+        }));
+        return $restore;
+    }
+
+    /** What the restore printed, and the end of the log of Laravel. */
+    protected function diagnosis(): string
+    {
+        $log = '';
+        $files = glob(storage_path('logs/*.log')) ?: [];
+        usort($files, fn ($a, $b) => filemtime($b) <=> filemtime($a));
+        if (isset($files[0])) {
+            $lines = file($files[0]) ?: [];
+            $log = implode('', array_slice(array_filter($lines, fn ($line) => str_contains($line, '.ERROR') || str_contains($line, 'Restore')), -15));
+        }
+        return "\n--- printed:\n" . implode("\n", $this->printed) . "\n--- log:\n" . mb_substr($log, 0, 6000);
     }
 
     /**
