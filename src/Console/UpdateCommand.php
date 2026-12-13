@@ -4,6 +4,8 @@ namespace Exceedone\Exment\Console;
 
 use Illuminate\Console\Command;
 use Exceedone\Exment\Services\Installer\SkeletonMigrationReconciler;
+use Exceedone\Exment\Services\Update\SiteUpgrade;
+use Exceedone\Exment\Services\Update\UpgradeRunner;
 use Exceedone\Exment\Services\SystemRequire\Tuning\AutoTuning;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 
@@ -11,6 +13,7 @@ class UpdateCommand extends Command
 {
     use CommandTrait;
     use InstallUpdateTrait;
+    use ComposerUpgradeTrait;
 
     /**
      * The console command name.
@@ -18,7 +21,8 @@ class UpdateCommand extends Command
      * @var string
      */
     protected $signature = 'exment:update
-        {--force : On a production site, update the database without asking (a pipe, cron, the update from the screen)}';
+        {--force : Accepted for the older notes and scripts; nothing more (no question is asked)}
+        {--no-composer : Never run composer (the server runs it itself); only the update of the database and the files}';
 
     /**
      * The console command description.
@@ -60,8 +64,13 @@ class UpdateCommand extends Command
      */
     public function handle()
     {
-        if (!$this->confirmMigrations()) {
-            return 1;
+        // no question, also on a production site: running the command is the choice (--force is
+        // accepted and changes nothing). When composer.json or the packages need fixing, and
+        // composer may run here: the same as exment:upgrade (composer, then this command again in
+        // a new process, which does the rest)
+        $upgraded = $this->upgradeWithComposerWhenNeeded();
+        if (!is_null($upgraded)) {
+            return $upgraded;
         }
 
         // a site that had a config cache gets it again at the end (ISS02831)
@@ -156,9 +165,8 @@ class UpdateCommand extends Command
 
         $this->prepareSkeletonMigrations();
 
-        // asked once before (confirmMigrations): "migrate" would ask again on a production
-        // site, and without a terminal its answer is "no", so the update ended with the
-        // database not updated
+        // no question: "migrate" would ask on a production site, and without a terminal its
+        // answer is "no", so the update ended with the database not updated
         $this->migrateExitCode = intval($this->call('migrate', ['--force' => true]));
         if ($this->migrateExitCode !== 0) {
             return;
@@ -177,22 +185,58 @@ class UpdateCommand extends Command
     }
 
     /**
-     * On a production site (APP_ENV=production), the database is updated only when the
-     * person running the command says so: --force, or "yes" at the question. Without a
-     * terminal (a pipe such as "yes | php artisan exment:update", ssh without a terminal,
-     * cron) nothing can be asked: the command stops before it changes anything, and says
-     * to add --force.
+     * When composer.json or the packages need fixing (SiteUpgrade::fixReasons) and composer may run
+     * here: the steps of exment:upgrade (ComposerUpgradeTrait), their exit code. Null: the rest of
+     * the update only, as before (nothing to fix; composer off here or not usable: said in a line).
      */
-    protected function confirmMigrations(): bool
+    protected function upgradeWithComposerWhenNeeded(): ?int
     {
-        if (boolval($this->option('force')) || !$this->laravel->environment('production')) {
-            return true;
+        $reasons = SiteUpgrade::fixReasons();
+        if (count($reasons) === 0) {
+            return null;
         }
-        if (!$this->input->isInteractive()) {
-            $this->error('This site is in production (APP_ENV=production). To update its database without a terminal, run: php artisan exment:update --force');
-            return false;
+        $off = SiteUpgrade::updateComposerOffReason(boolval($this->option('no-composer')));
+        if ($off === 'started by the upgrade') {
+            // the upgrade that started this one tells what is left
+            return null;
         }
-        return $this->confirm('This site is in production (APP_ENV=production). Update its database now?');
+        foreach ($reasons as $reason) {
+            $this->warn('To fix / 直すもの: ' . $reason);
+        }
+
+        $path = SiteUpgrade::basePath('composer.json');
+        $contents = is_file($path) && is_readable($path) ? @file_get_contents($path) : false;
+        $json = is_string($contents) ? json_decode($contents, true) : null;
+        $changes = is_array($json) ? SiteUpgrade::changes($json) : [];
+        $new = is_string($contents) && is_array($json) ? SiteUpgrade::apply($contents, $changes) : null;
+
+        if (!is_null($off)) {
+            $this->warn("composer is not run by exment:update here ($off): only the update of the database and the files. The steps by hand, in the folder of the site: / ここでは exment:update は composer を実行しません（{$off}）。データベースとファイルの更新だけを行います。手で行うときは、サイトのフォルダーで次を実行してください:");
+            foreach (SiteUpgrade::commands($changes) as $line) {
+                $this->warn('  ' . $line);
+            }
+            return null;
+        }
+
+        /** @var UpgradeRunner $runner */
+        $runner = app(UpgradeRunner::class);
+        $problems = SiteUpgrade::checks($runner);
+        if (count($problems) > 0) {
+            foreach ($problems as [$problem, $steps]) {
+                $this->warn($problem);
+                foreach ($steps as $step) {
+                    $this->warn('  ' . $step);
+                }
+            }
+            $this->warn('composer cannot be run from here: only the update of the database and the files is done. composer.json is not changed. / ここからは composer を実行できません。データベースとファイルの更新だけを行います（composer.json は変えていません）。');
+            return null;
+        }
+
+        $this->line('The steps / 実行する手順:');
+        foreach ($this->composerUpgradePlan($changes, true, false) as $line) {
+            $this->line('  - ' . $line);
+        }
+        return $this->runComposerUpgrade($runner, $changes, $new, true, false);
     }
 
     /**

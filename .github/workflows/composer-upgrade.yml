@@ -2,13 +2,16 @@ name: composer-upgrade
 
 # "composer update" on sites made with an older composer.json (exment-boilerplate before
 # onelogin/php-saml 4.6, the zip of exment.net): does exceedone/exment move to this checkout?
-# Only the lock is written (no install, no database).
+# Only the lock is written (no install, no database). fix: 1 is the way of
+# "php artisan exment:update" on such a site: composer.json fixed by SiteUpgrade, then composer
+# update with Composer's default (2.8 and 2.11).
 on:
   pull_request:
     paths:
       - 'composer.json'
       - '.github/workflows/composer-upgrade.yml'
       - 'tests/composer-upgrade/**'
+      - 'src/Services/Update/SiteUpgrade.php'
   workflow_dispatch:
 
 concurrency:
@@ -17,7 +20,7 @@ concurrency:
 
 jobs:
   composer-upgrade:
-    name: composer-upgrade (${{ matrix.site }}, composer ${{ matrix.composer }})
+    name: composer-upgrade (${{ matrix.site }}, composer ${{ matrix.composer }}${{ matrix.fix && ', fixed' || '' }}${{ matrix.from_checkout && format(', from {0}', matrix.old) || '' }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -37,6 +40,16 @@ jobs:
           # Composer 2.9 and later (v2: the latest) block the packages with a security advisory by default: shown
           # (whatever the version of Exment), not fixed by Exment
           - { site: boilerplate-7.2.12, composer: 'v2', old: '7.2.13', expect: blocked }
+          # php artisan exment:update: composer.json fixed first (SiteUpgrade), then composer update
+          - { site: boilerplate-7.2.12, composer: '2.8.12', old: '7.2.13', expect: '7.2.15', fix: 1 }
+          - { site: boilerplate-7.2.12, composer: '2.11', old: '7.2.13', expect: '7.2.15', fix: 1 }
+          - { site: boilerplate-7.2.14, composer: '2.11', old: '7.2.13', expect: '7.2.15', fix: 1 }
+          - { site: zip-7.2.14, composer: '2.8.12', old: '7.2.14', expect: '7.2.15', fix: 1 }
+          - { site: zip-7.2.14, composer: '2.11', old: '7.2.14', expect: '7.2.15', fix: 1 }
+          # a site on 7.2.15 (taken off Packagist): composer update moves it up to 7.2.16, not down
+          - { site: zip-7.2.14, composer: '2.8.12', old: '7.2.15', new: '7.2.16', expect: '7.2.16', fix: 1, from_checkout: 1 }
+          - { site: zip-7.2.14, composer: '2.11', old: '7.2.15', new: '7.2.16', expect: '7.2.16', fix: 1, from_checkout: 1 }
+          - { site: boilerplate-7.2.14, composer: '2.11', old: '7.2.15', new: '7.2.16', expect: '7.2.16', fix: 1, from_checkout: 1 }
     steps:
       - uses: actions/checkout@v4
 
@@ -49,5 +62,7 @@ jobs:
       - name: composer update on the site
         env:
           OLD_VERSION: ${{ matrix.old }}
-          NEW_VERSION: '7.2.15'
+          NEW_VERSION: ${{ matrix.new || '7.2.15' }}
+          FIX: ${{ matrix.fix || 0 }}
+          OLD_FROM_CHECKOUT: ${{ matrix.from_checkout || 0 }}
         run: bash tests/composer-upgrade/check.sh "tests/composer-upgrade/${{ matrix.site }}.json" "${{ matrix.expect }}"

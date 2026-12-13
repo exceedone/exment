@@ -11,6 +11,16 @@
 # 3. The versions of exment and of the SAML packages, before and after. The run fails when exment
 #    is not the expected version ("old": it stays at OLD_VERSION).
 #
+# OLD_FROM_CHECKOUT=1: the site's lock has OLD_VERSION from this checkout (a version taken off
+# Packagist, e.g. 7.3.11 / 7.2.15); then this checkout is offered as NEW_VERSION only, and
+# composer update must move exceedone/exment up to it.
+#
+# FIX=1: before "composer update", composer.json is fixed as "php artisan exment:update" fixes it
+# when it runs composer (fix.php: SiteUpgrade::changes() of this checkout), and composer runs with
+# its default (no COMPOSER_NO_SECURITY_BLOCKING): exment is expected to move, with the SAML
+# libraries 4.6 / 4.0.2, without aacotroneo/laravel-saml2 and laravel/pint. (The database part of
+# exment:update needs an installed site: not run here.)
+#
 # "blocked": Composer 2.9 and later with its default (packages with a security advisory are not
 # installed). "composer update" is expected to stop; the packages it names are shown, then it is
 # run again with the advisory of TCPDF 6 ignored, to show what is left (only shown, not checked).
@@ -44,8 +54,21 @@ versions() {
 
 # the site as it was (made before Composer blocked the packages with an advisory)
 echo "::group::the site at exment $OLD_VERSION ($(basename "$SITE_JSON"))"
-COMPOSER_NO_SECURITY_BLOCKING=1 composer require --no-update --no-scripts --no-plugins "exceedone/exment:$OLD_VERSION"
-COMPOSER_NO_SECURITY_BLOCKING=1 composer update "${OPTS[@]}"
+if [ "${OLD_FROM_CHECKOUT:-0}" = 1 ]; then
+  # a version taken off Packagist (e.g. 7.3.11, 7.2.15): the site's lock has it from this checkout,
+  # then only the new version is offered (composer must move up, not down)
+  if [ "${FIX:-0}" = 1 ]; then
+    php "$EXMENT_DIR/tests/composer-upgrade/fix.php" "$EXMENT_DIR" composer.json
+    cp composer.json composer.site.json
+  fi
+  composer config repositories.exment "$(printf '{"type":"path","url":"%s","canonical":false,"options":{"symlink":false,"versions":{"exceedone/exment":"%s"}}}' "$EXMENT_DIR" "$OLD_VERSION")"
+  COMPOSER_NO_SECURITY_BLOCKING=1 composer require --no-update --no-scripts --no-plugins "exceedone/exment:$OLD_VERSION"
+  COMPOSER_NO_SECURITY_BLOCKING=1 composer update "${OPTS[@]}"
+  composer config --unset repositories.exment
+else
+  COMPOSER_NO_SECURITY_BLOCKING=1 composer require --no-update --no-scripts --no-plugins "exceedone/exment:$OLD_VERSION"
+  COMPOSER_NO_SECURITY_BLOCKING=1 composer update "${OPTS[@]}"
+fi
 cp composer.site.json composer.json
 echo "::endgroup::"
 echo "before:"
@@ -101,9 +124,17 @@ if [ "$EXPECT" = blocked ]; then
   exit 0
 fi
 
-echo "::group::composer update"
-COMPOSER_NO_SECURITY_BLOCKING=1 composer update "${OPTS[@]}" 2>&1 | tee update.log
-echo "::endgroup::"
+if [ "${FIX:-0}" = 1 ]; then
+  echo "composer.json fixed as php artisan exment:update fixes it:"
+  php "$EXMENT_DIR/tests/composer-upgrade/fix.php" "$EXMENT_DIR" composer.json
+  echo "::group::composer update (Composer's default)"
+  composer update -W "${OPTS[@]}" 2>&1 | tee update.log
+  echo "::endgroup::"
+else
+  echo "::group::composer update"
+  COMPOSER_NO_SECURITY_BLOCKING=1 composer update "${OPTS[@]}" 2>&1 | tee update.log
+  echo "::endgroup::"
+fi
 echo "after composer update:"
 versions | tee after.txt
 
@@ -113,5 +144,18 @@ WANT=$EXPECT
 if [ "${GOT#v}" != "$WANT" ]; then
   echo "::error::$(basename "$SITE_JSON"): exceedone/exment is $GOT after composer update, $WANT expected"
   exit 1
+fi
+if [ "${FIX:-0}" = 1 ]; then
+  php -r '
+    $l = json_decode(file_get_contents("composer.lock"), true);
+    $v = [];
+    foreach (array_merge($l["packages"], $l["packages-dev"] ?? []) as $p) { $v[$p["name"]] = ltrim($p["version"], "v"); }
+    $bad = [];
+    foreach (["aacotroneo/laravel-saml2", "laravel/pint"] as $n) { if (isset($v[$n])) { $bad[] = "$n is still there"; } }
+    foreach (["onelogin/php-saml" => "4.6.0", "robrichards/xmlseclibs" => "4.0.2"] as $n => $min) {
+      if (isset($v[$n]) && version_compare($v[$n], $min, "<")) { $bad[] = "$n " . $v[$n] . " (before $min)"; }
+    }
+    foreach ($bad as $b) { echo "::error::$b\n"; }
+    exit(count($bad) > 0 ? 1 : 0);'
 fi
 echo "OK: exceedone/exment $GOT"

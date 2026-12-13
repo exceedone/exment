@@ -143,7 +143,7 @@ class UpgradeBlockSecurityTest extends UnitTestBase
         $item = new UpgradeBlockSecurity();
         $this->assertSame(SystemRequireResult::WARNING, $item->checkResult());
         $this->assertStringContainsString('3.11.1', strval($item->getMessage()));
-        $this->assertStringContainsString('php artisan exment:upgrade', strval($item->getFixText()));
+        $this->assertStringContainsString('php artisan exment:update', strval($item->getFixText()));
         // the same with composer, when exment:upgrade cannot be used
         $this->assertStringContainsString('composer remove --no-update aacotroneo/laravel-saml2', strval($item->getFixText()));
         $this->assertStringContainsString('3.11.1', strval($item->getResultText()));
@@ -253,10 +253,10 @@ class UpgradeBlockSecurityTest extends UnitTestBase
     {
         $this->assertContains(UpgradeBlockSecurity::class, SecurityCheck::ITEMS);
         $this->assertSame('upgrade_block', (new UpgradeBlockSecurity())->getKey());
-        $this->assertSame('php artisan exment:upgrade --force', UpgradeBlockSecurity::fixCommand());
+        $this->assertSame('php artisan exment:update', UpgradeBlockSecurity::fixCommand());
         // one composer line for every notice
         $this->assertSame(\Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK, UpgradeBlockSecurity::FALLBACK_COMMAND);
-        $this->assertStringContainsString('exment:update --force', UpgradeBlockSecurity::FALLBACK_COMMAND);
+        $this->assertStringEndsWith('composer update && php artisan exment:update', UpgradeBlockSecurity::FALLBACK_COMMAND);
     }
 
     public function testOnlyAFixedVersionIsSure(): void
@@ -272,7 +272,7 @@ class UpgradeBlockSecurityTest extends UnitTestBase
         $item = new UpgradeBlockSecurity();
         $this->assertSame(SystemRequireResult::WARNING, $item->checkResult());
         $this->assertSame(exmtrans('security_check.item.upgrade_block.caution'), $item->getMessage());
-        $this->assertStringContainsString('php artisan exment:upgrade --force', strval($item->getFixText()));
+        $this->assertStringContainsString('php artisan exment:update', strval($item->getFixText()));
 
         // one version fixed: sure
         $json['require']['exceedone/exment'] = 'v7.2.13';
