@@ -41,11 +41,11 @@ jobs:
           # (whatever the version of Exment), not fixed by Exment
           - { site: boilerplate-7.2.12, composer: 'v2', old: '7.2.13', expect: blocked }
           # php artisan exment:update: composer.json fixed first (SiteUpgrade), then composer update
-          - { site: boilerplate-7.2.12, composer: '2.8.12', old: '7.2.13', expect: '7.2.15', fix: 1 }
-          - { site: boilerplate-7.2.12, composer: '2.11', old: '7.2.13', expect: '7.2.15', fix: 1 }
-          - { site: boilerplate-7.2.14, composer: '2.11', old: '7.2.13', expect: '7.2.15', fix: 1 }
-          - { site: zip-7.2.14, composer: '2.8.12', old: '7.2.14', expect: '7.2.15', fix: 1 }
-          - { site: zip-7.2.14, composer: '2.11', old: '7.2.14', expect: '7.2.15', fix: 1 }
+          - { site: boilerplate-7.2.12, composer: '2.8.12', old: '7.2.13', new: '7.2.16', expect: '7.2.16', fix: 1 }
+          - { site: boilerplate-7.2.12, composer: '2.11', old: '7.2.13', new: '7.2.16', expect: '7.2.16', fix: 1 }
+          - { site: boilerplate-7.2.14, composer: '2.11', old: '7.2.13', new: '7.2.16', expect: '7.2.16', fix: 1 }
+          - { site: zip-7.2.14, composer: '2.8.12', old: '7.2.14', new: '7.2.16', expect: '7.2.16', fix: 1 }
+          - { site: zip-7.2.14, composer: '2.11', old: '7.2.14', new: '7.2.16', expect: '7.2.16', fix: 1 }
           # a site on 7.2.15 (taken off Packagist): composer update moves it up to 7.2.16, not down
           - { site: zip-7.2.14, composer: '2.8.12', old: '7.2.15', new: '7.2.16', expect: '7.2.16', fix: 1, from_checkout: 1 }
           - { site: zip-7.2.14, composer: '2.11', old: '7.2.15', new: '7.2.16', expect: '7.2.16', fix: 1, from_checkout: 1 }

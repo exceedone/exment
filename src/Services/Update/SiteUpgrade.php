@@ -28,7 +28,7 @@ class SiteUpgrade
      * composer bring 7.3 to a site whose composer.json does not keep exceedone/exment-admin-core at
      * ^1.0 (the zips of 7.2), and 7.3 needs the steps of its manual (update/v7_3_0).
      */
-    public const EXMENT = '~7.2.15';
+    public const EXMENT = '~7.2.16';
 
     /** the PHP that the newest version of the line needs (exceedone/exment's "php") */
     public const PHP_MIN = '8.2.0';
@@ -220,8 +220,8 @@ class SiteUpgrade
     /**
      * Whether the constraint $from is to be set to $to: unless it takes only versions of $to and is
      * open to the newer ones of its line: the major version for "^" ("^4.7" stays for ^4.6), the
-     * minor version for "~X.Y.Z" ("~7.2.15", "~7.2.16" stay for ~7.2.15; "^7.0", "^7.2", "7.2.13",
-     * "v7.2.14", "*" change: with ~7.2.15, composer stops with the reason when it cannot bring the
+     * minor version for "~X.Y.Z" ("~7.2.16", "~7.2.17" stay for ~7.2.16; "~7.2.15", "^7.0", "^7.2", "7.2.13",
+     * "v7.2.14", "*" change: with ~7.2.16, composer stops with the reason when it cannot bring the
      * new version, instead of keeping the old one without an error). A development branch
      * ("dev-...") or one that cannot be read is left as it is.
      */
@@ -234,7 +234,7 @@ class SiteUpgrade
             $parser = new VersionParser();
             $current = $parser->parseConstraints($from);
             $parts = explode('.', ltrim($to, '^~'));
-            // the top of the line: 7.2.99999 for ~7.2.15, 4.99999.0 for ^4.6
+            // the top of the line: 7.2.99999 for ~7.2.16, 4.99999.0 for ^4.6
             $top = str_starts_with($to, '~') && count($parts) >= 3
                 ? new Constraint('==', $parser->normalize(intval($parts[0]) . '.' . intval($parts[1]) . '.99999'))
                 : new Constraint('==', $parser->normalize(intval($parts[0]) . '.99999.0'));
