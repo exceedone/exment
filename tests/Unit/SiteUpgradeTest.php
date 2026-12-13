@@ -351,6 +351,25 @@ JSON;
         $this->assertSame([], SiteUpgrade::changes($json));
     }
 
+    public function testWithoutATerminalItAsksForForce(): void
+    {
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+        \Exceedone\Exment\Console\UpgradeCommand::$stdinIsTerminalForTest = false;
+        try {
+            $this->pending([])->expectsOutputToContain('Run again with --force to proceed without the question.')->assertExitCode(1)->run();
+        } finally {
+            \Exceedone\Exment\Console\UpgradeCommand::$stdinIsTerminalForTest = null;
+        }
+        $this->assertSame([], $this->runner->calls);
+        $this->assertSame($this->boilerplate739(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
+    }
+
+    public function testTheCommandShownHasForce(): void
+    {
+        $this->assertSame('php artisan exment:upgrade --force', \Exceedone\Exment\Services\Update\UpgradeHint::COMMAND);
+        $this->assertStringContainsString('composer update && php artisan exment:update --force', \Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK);
+    }
+
     public function testNoBackup(): void
     {
         file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
