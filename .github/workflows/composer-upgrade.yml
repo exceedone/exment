@@ -2,13 +2,16 @@ name: composer-upgrade
 
 # "composer update" on sites made with an older composer.json (exment-boilerplate before
 # onelogin/php-saml 4.6, the zip of exment.net): does exceedone/exment move to this checkout?
-# Only the lock is written (no install, no database).
+# Only the lock is written (no install, no database). fix: true is the way of
+# "php artisan exment:update" on such a site: composer.json fixed by SiteUpgrade, then composer
+# update with Composer's default (2.8 and 2.11).
 on:
   pull_request:
     paths:
       - 'composer.json'
       - '.github/workflows/composer-upgrade.yml'
       - 'tests/composer-upgrade/**'
+      - 'src/Services/Update/SiteUpgrade.php'
   workflow_dispatch:
 
 concurrency:
@@ -17,7 +20,7 @@ concurrency:
 
 jobs:
   composer-upgrade:
-    name: composer-upgrade (${{ matrix.site }}, composer ${{ matrix.composer }})
+    name: composer-upgrade (${{ matrix.site }}, composer ${{ matrix.composer }}${{ matrix.fix && ', fixed' || '' }}${{ matrix.from_checkout && format(', from {0}', matrix.old) || '' }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -33,6 +36,17 @@ jobs:
           # (whatever the version of Exment), not fixed by Exment
           - { site: boilerplate-7.3.0, composer: 'v2', expect: blocked }
           - { site: zip-7.3.9, composer: 'v2', expect: blocked }
+          # php artisan exment:update: composer.json fixed first (SiteUpgrade), then composer update
+          - { site: boilerplate-7.3.0, composer: '2.8.12', expect: '7.3.11', fix: 1 }
+          - { site: boilerplate-7.3.0, composer: '2.11', expect: '7.3.11', fix: 1 }
+          - { site: boilerplate-7.3.9, composer: '2.11', expect: '7.3.11', fix: 1 }
+          - { site: zip-7.3.9, composer: '2.8.12', expect: '7.3.11', fix: 1 }
+          - { site: zip-7.3.9, composer: '2.11', expect: '7.3.11', fix: 1 }
+          - { site: zip-7.3.9-pinned, composer: '2.11', expect: '7.3.11', fix: 1 }
+          # a site on 7.3.11 (taken off Packagist): composer update moves it up to 7.3.12, not down
+          - { site: zip-7.3.9, composer: '2.8.12', old: '7.3.11', new: '7.3.12', expect: '7.3.12', fix: 1, from_checkout: 1 }
+          - { site: zip-7.3.9, composer: '2.11', old: '7.3.11', new: '7.3.12', expect: '7.3.12', fix: 1, from_checkout: 1 }
+          - { site: boilerplate-7.3.9, composer: '2.11', old: '7.3.11', new: '7.3.12', expect: '7.3.12', fix: 1, from_checkout: 1 }
     steps:
       - uses: actions/checkout@v4
 
@@ -43,4 +57,9 @@ jobs:
           coverage: none
 
       - name: composer update on the site
+        env:
+          FIX: ${{ matrix.fix || 0 }}
+          OLD_FROM_CHECKOUT: ${{ matrix.from_checkout || 0 }}
+          OLD_VERSION: ${{ matrix.old || '7.3.9' }}
+          NEW_VERSION: ${{ matrix.new || '7.3.11' }}
         run: bash tests/composer-upgrade/check.sh "tests/composer-upgrade/${{ matrix.site }}.json" "${{ matrix.expect }}"
