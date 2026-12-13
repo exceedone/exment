@@ -14,9 +14,11 @@ if ($argc < 3) {
 
 $composer = trim(strval(shell_exec('command -v composer')));
 $composer = is_link($composer) ? strval(realpath($composer)) : $composer;
-// a file without the extension .phar is opened under an alias
-\Phar::loadPhar($composer, 'composer-of-the-check.phar');
-require 'phar://composer-of-the-check.phar/vendor/autoload.php';
+// a file without the extension .phar: loaded under its own alias (composer.phar)
+\Phar::loadPhar($composer);
+$autoload = 'phar://composer.phar/vendor/autoload.php';
+/** @phpstan-ignore-next-line the file is in the phar of composer */
+require $autoload;
 
 spl_autoload_register(function ($class) use ($exment) {
     $prefix = 'Exceedone\\Exment\\';
