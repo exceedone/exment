@@ -1342,6 +1342,7 @@ return [
             'dump_failed' => 'The database dump did not complete (exit code :code). :detail',
             'dump_empty' => 'The database dump wrote no file (:file).',
             'zip_failed' => 'The backup file was not created.',
+            'upload_failed' => 'The backup file could not be saved in the folder of the backups (:path). Check that the user of the web server and PHP can write to the folder (its permissions) and that the disk has free space.',
             'tls_hint' => 'mysqldump/mysql and the database server do not agree on TLS. First, give the CA of the database server: set MYSQL_ATTR_SSL_CA in .env (Exment then passes --ssl-ca=/path/to/ca.pem to mysqldump/mysql automatically), or add --ssl-ca=/path/to/ca.pem to EXMENT_DB_DUMP_OPTIONS / EXMENT_DB_RESTORE_OPTIONS. Only as a last resort, turn off the check of the server certificate in the client: for a MariaDB client, ssl-verify-server-cert=0 under [client] in my.cnf (or --skip-ssl-verify-server-cert); for a MySQL client, --ssl-mode=REQUIRED. This removes the protection against a man-in-the-middle.',
             'restore_nothing_restored' => 'Nothing was restored: the database was not changed. :reason',
             'restore_stopped_midway' => 'The restore stopped midway: the database may be partly restored. :reason If the users are gone and the screen cannot be used, restore a good backup on the server with the command: php artisan exment:restore (the name of the backup).',
