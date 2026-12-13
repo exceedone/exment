@@ -132,6 +132,6 @@ class RestoreEnvKeysTest extends UnitTestBase
     private function siteValue(string $key): ?string
     {
         $lines = EnvService::getEnv($key, base_path('.env'));
-        return is_null($lines) ? null : strval($lines[0][1] ?? '');
+        return empty($lines) ? null : strval($lines[0][1] ?? '');
     }
 }
