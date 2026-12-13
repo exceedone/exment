@@ -489,6 +489,7 @@ return [
         'update_guide' => 'Check how to update from here !!',
         'version_needs_manual' => ":version can't be installed with composer update alone. See the steps on the manual page.",
         'version_needs_manual_link' => 'The steps on the manual page',
+        'version_upgrade_command' => 'To update to the newest version of :line in one step, run this in the folder of the site on the server (SSH): :command',
         'current_version' => 'Current version : ',
         'password_policy' => 'Password Policy',
         'complex_password' => 'Complex Password',

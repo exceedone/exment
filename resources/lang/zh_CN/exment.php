@@ -474,6 +474,7 @@ return [
         'update_guide' => '请从此处查看更新方法！',
         'version_needs_manual' => ':version 无法仅通过 composer update 安装。请查看手册页面上的步骤。',
         'version_needs_manual_link' => '手册中的步骤',
+        'version_upgrade_command' => '要一步更新到 :line 的最新版本，请在服务器上站点的文件夹中（SSH）运行: :command',
         'current_version' => '当前版本：',
         'password_policy' => '密码策略',
         'complex_password' => '复杂密码',
