@@ -165,7 +165,11 @@ class SecurityCheckTest extends UnitTestBase
                 $this->assertIsString($text);
                 $this->assertStringStartsNotWith('exment::', $text, "$name in $locale");
             }
-            $this->assertStringContainsString('key:generate', trans('exment::exment.security_check.item.app_key.shipped_fix', [], $locale));
+            // the key changed with the saved data kept (exment:app-key), not key:generate
+            $fix = trans('exment::exment.security_check.item.app_key.shipped_fix', [], $locale);
+            $this->assertStringContainsString('exment:app-key rotate', $fix, $locale);
+            $this->assertStringContainsString('exment:app-key forget-previous', $fix, $locale);
+            $this->assertStringNotContainsString('key:generate', $fix, $locale);
         }
     }
 
