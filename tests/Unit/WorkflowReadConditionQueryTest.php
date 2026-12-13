@@ -304,7 +304,7 @@ class WorkflowReadConditionQueryTest extends UnitTestBase
         // a login outside organization 2 (which action2 already belongs to) that sees two fresh records
         foreach (['3', '6', '7', '10', '2'] as $login) {
             $this->loginAs($login);
-            if (\Exment::user()->base_user->belong_organizations->pluck('id')->map('intval')->contains(2)) {
+            if (\Exment::user()->base_user->belong_organizations->pluck('id')->map(fn ($v) => intval($v))->contains(2)) {
                 continue;
             }
             $candidates = $this->freshIds($table, 60);
