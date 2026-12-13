@@ -696,6 +696,8 @@ class DashboardController extends AdminControllerBase
                         . '<br><a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
                 );
             }
+            // composer.json keeps composer update from bringing a new version (no error is shown there)
+            $this->showUpgradeBlock($only);
             foreach (\Exceedone\Exment\Services\PluginDistribution\AdminNotices::security() as $item) {
                 // a notice (a warning), not an error: nothing is broken, an update is waiting
                 admin_warning(
@@ -728,6 +730,45 @@ class DashboardController extends AdminControllerBase
             }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the notices to the administrators: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * composer.json keeps `composer update` from bringing a new version of Exment, without an
+     * error: the causes and the command that fixes them. Not on a server whose items are the
+     * operator's (a SaaS). Only the causes that stop the update for sure (the others are in the
+     * security check), and not with the notice of the SAML login (the same command fixes both).
+     */
+    protected function showUpgradeBlock(string $only): void
+    {
+        try {
+            if (!\Exceedone\Exment\Services\SystemRequire\Security\SecurityCheck::serverItemsShown()) {
+                return;
+            }
+            $causes = \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::blockingCauses(\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::causes());
+            if (count($causes) === 0 || \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::samlNoticeShown()) {
+                return;
+            }
+            $list = '';
+            foreach (\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::causeTexts($causes) as $text) {
+                $list .= '<li>' . e($text) . '</li>';
+            }
+            $command = \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::fixCommand();
+            admin_warning(
+                exmtrans('security_check.item.upgrade_block.notice_title'),
+                admin_html_message(e(exmtrans('security_check.item.upgrade_block.warning'))
+                    . '<ul style="margin:4px 0;">' . $list . '</ul>'
+                    . e(exmtrans('security_check.item.upgrade_block.fix'))
+                    . ($command !== '' ? '<pre class="exment-upgrade-block-command" style="white-space:pre-wrap;word-break:break-all;margin:4px 0;">' . e($command) . '</pre>' : '')
+                    // the same with composer, folded
+                    . ($command !== \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::FALLBACK_COMMAND
+                        ? '<details class="exment-upgrade-block-fallback" style="margin:4px 0;"><summary>' . e(exmtrans('security_check.item.upgrade_block.fallback')) . '</summary>'
+                            . '<pre style="white-space:pre-wrap;word-break:break-all;margin:4px 0;">' . e(\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::FALLBACK_COMMAND) . '</pre></details>'
+                        : '')
+                    . '<a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('[Exment] the check of composer.json: ' . $e->getMessage());
         }
     }
 

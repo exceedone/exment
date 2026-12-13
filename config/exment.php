@@ -358,6 +358,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Upgrade Block Fix Command
+    |--------------------------------------------------------------------------
+    |
+    | When composer.json keeps composer update from bringing a new version of Exment
+    | (UpgradeBlockSecurity), the dashboard shows this command to the system administrators
+    | (the same with composer is shown folded, for a server where it cannot be used).
+    |
+    */
+    'upgrade_block_fix_command' => env('EXMENT_UPGRADE_BLOCK_FIX_COMMAND', 'php artisan exment:upgrade --force'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Manual Url
     |--------------------------------------------------------------------------
     |
