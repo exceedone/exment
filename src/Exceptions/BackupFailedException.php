@@ -8,4 +8,6 @@ namespace Exceedone\Exment\Exceptions;
  */
 class BackupFailedException extends \Exception
 {
+    /** The code of a backup file that could not be saved in the folder of the backups. */
+    public const NOT_STORED = 1;
 }

@@ -1692,6 +1692,7 @@ return [
             'view_unreadable' => 'The view ":view" cannot be read (its definer :definer is not in the database, or a table it reads is gone). The backup goes on without the views. If you do not need it, remove it from the database.',
             'view_unreadable_exment' => 'The view of Exment ":view" cannot be read (its definer :definer is not in the database). The backup goes on, but the workflow pages may not open. php artisan exment:update makes it again as the current database user.',
             'zip_failed' => 'The backup file was not created.',
+            'upload_failed' => 'The backup file could not be saved in the folder of the backups (:path). Check that the user of the web server and PHP can write to the folder (its permissions) and that the disk has free space.',
             'tls_hint' => 'mysqldump/mysql and the database server do not agree on TLS. First, give the CA of the database server: set MYSQL_ATTR_SSL_CA in .env (Exment then passes --ssl-ca=/path/to/ca.pem to mysqldump/mysql automatically), or add --ssl-ca=/path/to/ca.pem to EXMENT_DB_DUMP_OPTIONS / EXMENT_DB_RESTORE_OPTIONS. Only as a last resort, turn off the check of the server certificate in the client: for a MariaDB client, ssl-verify-server-cert=0 under [client] in my.cnf (or --skip-ssl-verify-server-cert); for a MySQL client, --ssl-mode=REQUIRED. This removes the protection against a man-in-the-middle.',
             'restore_nothing_restored' => 'Nothing was restored: the database was not changed. :reason',
             'restore_stopped_midway' => 'The restore stopped midway: the database may be partly restored. :reason If the users are gone and the screen cannot be used, restore a good backup on the server with the command: php artisan exment:restore (the name of the backup).',
@@ -1862,6 +1863,7 @@ return [
             'remaining' => 'Time left',
             'message' => [
                 'locked' => 'Another backup or restore is running. Run it again when it has finished.',
+                'no_connection' => 'Cannot connect to the database: :detail Check the settings of the database in .env (DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD) and that the database server is running. When the settings are cached (php artisan config:cache), cache them again after changing .env.',
                 'queued' => 'The backup has started. You can follow its progress on this page.',
                 'stalled' => 'There was no progress for :minutes minutes or more, so the run is considered stopped. You can run it again.',
                 'stalled_queued' => 'It waited in the queue for :minutes minutes or more and did not start. Check that the queue worker is running.',

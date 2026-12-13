@@ -1645,6 +1645,7 @@ return [
             'view_unreadable' => '뷰 ":view"를 읽을 수 없습니다(작성자 :definer 가 데이터베이스에 없거나, 참조하는 테이블이 없습니다). 백업은 뷰를 제외하고 계속합니다. 필요 없는 뷰라면 데이터베이스에서 삭제하세요.',
             'view_unreadable_exment' => 'Exment 의 뷰 ":view"를 읽을 수 없습니다(작성자 :definer 가 데이터베이스에 없습니다). 백업은 계속하지만 워크플로 화면이 열리지 않을 수 있습니다. php artisan exment:update 로 현재 데이터베이스 사용자로 다시 만들 수 있습니다.',
             'zip_failed' => '백업 파일이 만들어지지 않았습니다.',
+            'upload_failed' => '백업 파일을 백업 폴더(:path)에 저장할 수 없었습니다. 웹 서버와 PHP 사용자가 그 폴더에 쓸 수 있는지(권한)와 디스크의 여유 공간을 확인해 주세요.',
             'tls_hint' => 'mysqldump/mysql 과 데이터베이스 서버의 TLS 설정이 맞지 않습니다. 먼저 데이터베이스 서버의 CA 를 지정하십시오. .env 에 MYSQL_ATTR_SSL_CA 를 설정하면 Exment 가 mysqldump/mysql 에 --ssl-ca=/path/to/ca.pem 을 자동으로 전달합니다. EXMENT_DB_DUMP_OPTIONS / EXMENT_DB_RESTORE_OPTIONS 에 --ssl-ca=/path/to/ca.pem 을 추가할 수도 있습니다. 최후의 수단으로만 클라이언트에서 서버 인증서 검증을 끄십시오. MariaDB 클라이언트라면 my.cnf 의 [client] 에 ssl-verify-server-cert=0(또는 --skip-ssl-verify-server-cert), MySQL 클라이언트라면 --ssl-mode=REQUIRED 입니다. 이 경우 중간자 공격을 막을 수 없게 됩니다.',
             'restore_nothing_restored' => '복원하지 않았습니다. 데이터베이스는 변경되지 않았습니다. :reason',
             'restore_stopped_midway' => '복원이 도중에 멈췄습니다. 데이터베이스가 일부만 복원되었을 수 있습니다. :reason 사용자가 없어져 화면을 사용할 수 없으면, 서버에서 올바른 백업을 명령으로 복원하십시오: php artisan exment:restore (백업 이름)',
@@ -1815,6 +1816,7 @@ return [
             'remaining' => '남은 시간',
             'message' => [
                 'locked' => '다른 백업 또는 복원이 실행 중입니다. 끝난 뒤에 다시 실행해 주세요.',
+                'no_connection' => '데이터베이스에 연결할 수 없습니다: :detail .env의 데이터베이스 설정(DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD)과 데이터베이스 서버가 실행 중인지 확인해 주세요. 설정을 캐시하고 있는 경우(php artisan config:cache) .env를 바꾼 뒤 캐시를 다시 만들어 주세요.',
                 'queued' => '백업을 시작했습니다. 진행 상황은 이 화면에서 볼 수 있습니다.',
                 'stalled' => ':minutes분 이상 진행이 없어 멈춘 것으로 보았습니다. 다시 실행할 수 있습니다.',
                 'stalled_queued' => ':minutes분 이상 큐에서 기다렸지만 시작되지 않았습니다. 큐 워커가 실행 중인지 확인해 주세요.',

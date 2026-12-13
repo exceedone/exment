@@ -678,6 +678,9 @@ class BackupRuns
         if (str_contains($message, 'no space') || str_contains($message, 'disk full') || str_contains($message, 'disk quota')) {
             return 'disk_full';
         }
+        if ($e instanceof BackupFailedException && $e->getCode() === BackupFailedException::NOT_STORED) {
+            return 'permission';
+        }
         if ($e instanceof BackupRestoreCheckException || $e instanceof BackupFailedException || $e instanceof RestoreFailedException) {
             return 'command';
         }
@@ -766,6 +769,19 @@ class BackupRuns
     }
 
     /**
+     * The error of the connection to the database, without a secret; null when it connects.
+     */
+    public static function connectionError(?string $connection = null): ?string
+    {
+        try {
+            \DB::connection($connection)->getPdo();
+            return null;
+        } catch (\Throwable $e) {
+            return SecretMasker::mask(mb_substr($e->getMessage(), 0, 500));
+        }
+    }
+
+    /**
      * The table of the runs, before a run starts: a site left without it (a restore of a backup
      * that had the record of its migration, not the table) makes it again by its migrations, so
      * that a backup and a restore, the way back, still run. When it cannot be made, the run does
@@ -777,6 +793,12 @@ class BackupRuns
     {
         if (static::tableReady()) {
             return;
+        }
+        // the database cannot be reached (a wrong password, the server stopped): told as it is,
+        // not as a missing table
+        $error = static::connectionError();
+        if ($error !== null) {
+            throw new BackupRunLockedException(strval(exmtrans('backup.run.message.no_connection', ['detail' => $error])));
         }
         try {
             $forgotten = SchemaCheck::forget(SchemaCheck::missing());

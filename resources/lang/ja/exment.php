@@ -1692,6 +1692,7 @@ return [
             'view_unreadable' => 'ビュー「:view」を読み取れません（作成者 :definer がデータベースに存在しないか、参照先のテーブルがありません）。バックアップはビューを含めずに続行します。不要なビューであれば、データベースから削除してください。',
             'view_unreadable_exment' => 'Exment のビュー「:view」を読み取れません（作成者 :definer がデータベースに存在しません）。バックアップは続行しますが、ワークフローの画面が開けない場合があります。php artisan exment:update で、現在のデータベースユーザーで再作成できます。',
             'zip_failed' => 'バックアップのファイルができませんでした。',
+            'upload_failed' => 'バックアップのファイルを、バックアップのフォルダー（:path）に保存できませんでした。Web サーバーと PHP のユーザーがそのフォルダーに書き込めるか（権限）と、ディスクの空きをご確認ください。',
             'tls_hint' => 'mysqldump・mysql とデータベースのサーバーで、TLS の設定が合っていません。まず、データベースのサーバーの CA を指定してください。.env の MYSQL_ATTR_SSL_CA に CA のファイルを書くと、Exment が mysqldump・mysql に --ssl-ca=/path/to/ca.pem を自動で渡します。EXMENT_DB_DUMP_OPTIONS・EXMENT_DB_RESTORE_OPTIONS に --ssl-ca=/path/to/ca.pem を加えることもできます。最後の手段としてだけ、クライアントでサーバーの証明書の検証を無効にしてください。MariaDB のクライアントなら my.cnf の [client] に ssl-verify-server-cert=0（または --skip-ssl-verify-server-cert）、MySQL のクライアントなら --ssl-mode=REQUIRED です。ただし、中間者攻撃を防げなくなります。',
             'restore_nothing_restored' => 'リストアはしていません。データベースは変わっていません。:reason',
             'restore_stopped_midway' => 'リストアが途中で止まりました。データベースは一部だけリストアされているかもしれません。:reason ユーザーが消えて画面が使えないときは、サーバーで正しいバックアップをコマンドでリストアしてください: php artisan exment:restore （バックアップの名前）',
@@ -1862,6 +1863,7 @@ return [
             'remaining' => '残り',
             'message' => [
                 'locked' => 'ほかのバックアップかリストアが動いています。終わってから、もう一度実行してください。',
+                'no_connection' => 'データベースに接続できません：:detail .env のデータベースの設定（DB_HOST・DB_PORT・DB_DATABASE・DB_USERNAME・DB_PASSWORD）と、データベースのサーバーが動いているかをご確認ください。設定をキャッシュしている（php artisan config:cache）ときは、.env を変えたあとにキャッシュを作り直してください。',
                 'queued' => 'バックアップを開始しました。進捗はこの画面で確認できます。',
                 'stalled' => ':minutes 分以上、進みがありませんでした。処理が止まったとみなしました。もう一度実行できます。',
                 'stalled_queued' => ':minutes 分以上、キューで待機したまま開始されませんでした。キューのワーカーが動作しているかご確認ください。',

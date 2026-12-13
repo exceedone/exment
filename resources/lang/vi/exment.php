@@ -1645,6 +1645,7 @@ return [
             'view_unreadable' => 'Không đọc được view ":view" (người tạo :definer không có trong cơ sở dữ liệu, hoặc bảng mà nó đọc đã mất). Sao lưu tiếp tục mà không có các view. Nếu không cần, hãy xóa view đó khỏi cơ sở dữ liệu.',
             'view_unreadable_exment' => 'Không đọc được view ":view" của Exment (người tạo :definer không có trong cơ sở dữ liệu). Sao lưu vẫn tiếp tục, nhưng màn hình quy trình có thể không mở được. php artisan exment:update sẽ tạo lại view bằng người dùng cơ sở dữ liệu hiện tại.',
             'zip_failed' => 'Tệp sao lưu chưa được tạo.',
+            'upload_failed' => 'Không thể lưu tệp sao lưu vào thư mục sao lưu (:path). Hãy kiểm tra người dùng của máy chủ web và PHP có quyền ghi vào thư mục đó không (quyền) và ổ đĩa còn dung lượng trống không.',
             'tls_hint' => 'mysqldump/mysql và máy chủ cơ sở dữ liệu không thống nhất về TLS. Trước hết, hãy chỉ định CA của máy chủ cơ sở dữ liệu: đặt MYSQL_ATTR_SSL_CA trong .env (khi đó Exment tự động truyền --ssl-ca=/path/to/ca.pem cho mysqldump/mysql), hoặc thêm --ssl-ca=/path/to/ca.pem vào EXMENT_DB_DUMP_OPTIONS / EXMENT_DB_RESTORE_OPTIONS. Chỉ khi không còn cách nào khác, hãy tắt việc kiểm tra chứng chỉ máy chủ ở client: với client MariaDB, đặt ssl-verify-server-cert=0 trong [client] của my.cnf (hoặc --skip-ssl-verify-server-cert); với client MySQL, dùng --ssl-mode=REQUIRED. Khi đó sẽ không còn được bảo vệ khỏi tấn công xen giữa (man-in-the-middle).',
             'restore_nothing_restored' => 'Chưa khôi phục gì: cơ sở dữ liệu không thay đổi. :reason',
             'restore_stopped_midway' => 'Việc khôi phục đã dừng giữa chừng: cơ sở dữ liệu có thể chỉ được khôi phục một phần. :reason Nếu người dùng đã mất và không thể dùng màn hình, hãy khôi phục một bản sao lưu tốt trên máy chủ bằng lệnh: php artisan exment:restore (tên bản sao lưu).',
@@ -1815,6 +1816,7 @@ return [
             'remaining' => 'Thời gian còn lại',
             'message' => [
                 'locked' => 'Một bản sao lưu hoặc khôi phục khác đang chạy. Hãy chạy lại sau khi nó kết thúc.',
+                'no_connection' => 'Không thể kết nối cơ sở dữ liệu: :detail Hãy kiểm tra cài đặt cơ sở dữ liệu trong .env (DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD) và máy chủ cơ sở dữ liệu có đang chạy không. Nếu cài đặt đang được lưu đệm (php artisan config:cache), hãy tạo lại bộ đệm sau khi thay đổi .env.',
                 'queued' => 'Đã bắt đầu sao lưu. Bạn có thể theo dõi tiến độ trên màn hình này.',
                 'stalled' => 'Không có tiến triển trong :minutes phút trở lên nên được xem là đã dừng. Bạn có thể chạy lại.',
                 'stalled_queued' => 'Đã chờ trong hàng đợi :minutes phút trở lên mà không bắt đầu. Hãy kiểm tra worker của hàng đợi có đang chạy không.',
