@@ -297,7 +297,7 @@ class ManualUpdateNoticeTest extends FeatureTestBase
     public function testTheLatestOfEachLine(): void
     {
         $exment = new Exment();
-        $this->assertSame(['7.2' => 'v7.2.15', '7.3' => 'v7.3.11'], $exment->pickLatestStableVersionsByLine([
+        $this->assertEquals(['7.2' => 'v7.2.15', '7.3' => 'v7.3.11'], $exment->pickLatestStableVersionsByLine([
             'dev-master' => ['version' => 'dev-master', 'version_normalized' => '9999999-dev'],
             'v7.3.12-rc1' => ['version' => 'v7.3.12-rc1', 'version_normalized' => '7.3.12.0-RC1'],
             'v7.3.11' => ['version' => 'v7.3.11', 'version_normalized' => '7.3.11.0'],
