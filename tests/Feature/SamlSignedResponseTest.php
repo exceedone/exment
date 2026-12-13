@@ -11,8 +11,8 @@ use Exceedone\Exment\Tests\DatabaseTransactions;
 use OneLogin\Saml2\Utils;
 
 /**
- * The SAML login on the onelogin/php-saml installed (4.6 with robrichards/xmlseclibs 4, or 3 on a
- * site that has not updated yet): the settings of a login setting are taken, and a response signed
+ * The SAML login on the onelogin/php-saml installed (4.6 with robrichards/xmlseclibs 4; with 3 it is
+ * stopped, see SamlOldLibraryTest): the settings of a login setting are taken, and a response signed
  * by the IdP is accepted; a changed one, or one signed by another key or not signed, is not.
  */
 class SamlSignedResponseTest extends FeatureTestBase

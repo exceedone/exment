@@ -10,8 +10,8 @@ use OneLogin\Saml2\Error;
  * (stopped since 2019). Exment used only its wrapper of \OneLogin\Saml2\Auth; this is that wrapper,
  * with the same methods and the same calls to onelogin.
  *
- * A site needs `onelogin/php-saml` 4.6 or later (robrichards/xmlseclibs 4). The calls work with
- * onelogin/php-saml 3 too, for a site that has not updated its composer.json yet.
+ * A site needs `onelogin/php-saml` 4.6 or later (robrichards/xmlseclibs 4). With older ones the
+ * SAML login is stopped (SamlLibrary, LoginSetting::getSamlAuth).
  */
 class SamlAuth
 {

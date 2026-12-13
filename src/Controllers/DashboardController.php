@@ -673,6 +673,14 @@ class DashboardController extends AdminControllerBase
         try {
             $link = '<a href="' . e(admin_url('feature')) . '">' . e(exmtrans('plugin_distribution.open_feature')) . '</a>';
             $only = static::adminOnlyNote();
+            // the SAML login is stopped: onelogin/php-saml is old (composer.json of an older site)
+            if (\Exceedone\Exment\Services\Login\Saml\SamlLibrary::stoppedForSettings()) {
+                admin_error(
+                    exmtrans('login.message.saml_library_stopped_title'),
+                    admin_html_message(\Exceedone\Exment\Services\Login\Saml\SamlLibrary::outdatedMessage()
+                        . '<br><a href="' . e(admin_url('login_setting')) . '">' . e(exmtrans('login.header')) . '</a>' . $only)
+                );
+            }
             // APP_KEY is still the one of the download zip: others have it too (the security check says how)
             if (\Exceedone\Exment\Services\SystemRequire\Security\AppKeySecurity::isShipped()) {
                 admin_error(

@@ -35,6 +35,10 @@ class AuthSamlController extends \ExmentAdminCore\Admin\Controllers\AuthControll
     // @phpstan-ignore-next-line
     public function metadata(Request $request, $provider_name)
     {
+        // the SAML login is stopped (old libraries)
+        if (\Exceedone\Exment\Services\Login\Saml\SamlLibrary::isOutdated()) {
+            abort(503, strval(exmtrans('login.message.saml_library_stopped')));
+        }
         $saml2Auth = LoginSetting::getSamlAuth($provider_name);
         if (!isset($saml2Auth)) {
             abort(404);
