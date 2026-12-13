@@ -179,15 +179,16 @@ class InstallForceAndKeyTest extends UnitTestBase
             {
                 return $this->siteInstalled;
             }
-
-            public function renew(): void
-            {
-                $this->renewAppKey();
-            }
         };
         $command->setLaravel(app());
         $command->setOutput(new OutputStyle(new ArrayInput([]), new BufferedOutput()));
         return $command;
+    }
+
+    private function renew(InstallCommand $command): void
+    {
+        $renew = new \ReflectionMethod($command, 'renewAppKey');
+        $renew->invoke($command);
     }
 
     public function testTheInstallCommandReplacesTheKeyOfAZip(): void
@@ -196,17 +197,17 @@ class InstallForceAndKeyTest extends UnitTestBase
         try {
             $written = [];
             $zipKey = $this->zipKey($written);
-            $this->installCommand(false)->renew();
+            $this->renew($this->installCommand(false));
             $this->assertCount(1, $written);
             $this->assertNotSame($zipKey, config('app.key'));
 
             // a site of its own key, or installed already: not changed
             $written = [];
-            $this->installCommand(false)->renew();
+            $this->renew($this->installCommand(false));
             $this->assertSame([], $written);
 
             $zipKey = $this->zipKey($written);
-            $this->installCommand(true)->renew();
+            $this->renew($this->installCommand(true));
             $this->assertSame([], $written);
             $this->assertSame($zipKey, config('app.key'));
         } finally {
