@@ -186,6 +186,10 @@ class UpgradeCommand extends Command
         $after = SiteUpgrade::lockedVersion();
         if (!is_null($after) && $after === $before) {
             $this->info("Exment is $after: it was the newest version of this line already. / すでにこの系の最新版 $after です。");
+            if (count($changes) > 0) {
+                // e.g. the SAML libraries: Exment was new already, composer.json and the packages were not
+                $this->info('composer.json and the packages were updated. / composer.json とパッケージを更新しました。');
+            }
         } else {
             $this->info('Exment was updated' . (is_null($after) ? '' : ': ' . ($before ?? '?') . " -> $after") . '. / アップデートが終わりました。');
         }
