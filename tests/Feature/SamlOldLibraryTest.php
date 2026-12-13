@@ -107,7 +107,7 @@ class SamlOldLibraryTest extends FeatureTestBase
             $this->assertSame(strval(exmtrans('login.message.saml_library_stopped')), $ex->getSsoErrorMessage());
             $this->assertTrue($ex->hasAdminError());
             $this->assertStringContainsString('3.11.1', $ex->getSsoAdminErrorMessage());
-            $this->assertStringContainsString('php artisan exment:upgrade --force', $ex->getSsoAdminErrorMessage());
+            $this->assertStringContainsString('php artisan exment:update', $ex->getSsoAdminErrorMessage());
             $this->assertStringContainsString(\Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK, $ex->getSsoAdminErrorMessage());
         }
 
@@ -163,7 +163,7 @@ class SamlOldLibraryTest extends FeatureTestBase
         $content = (string) $this->get(admin_url('auth/login'))->assertOk()->getContent();
         $this->assertStringContainsString(esc_html(strval(exmtrans('login.message.saml_library_stopped'))), $content);
         $this->assertStringContainsString($admin, $content);
-        $this->assertStringContainsString('php artisan exment:upgrade --force', $content);
+        $this->assertStringContainsString('php artisan exment:update', $content);
 
         // another error of a login: not shown
         $content = (string) $this->withSession(['errors' => (new \Illuminate\Support\ViewErrorBag())->put('default', new \Illuminate\Support\MessageBag(['sso_error' => 'another error']))])
@@ -192,8 +192,8 @@ class SamlOldLibraryTest extends FeatureTestBase
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         $content = (string) $this->get(admin_url(''))->assertOk()->getContent();
         $this->assertStringContainsString($title, $content);
-        // php artisan exment:upgrade; the same with composer, folded
-        $this->assertStringContainsString('<code>php artisan exment:upgrade --force</code>', $content);
+        // php artisan exment:update; the same with composer, folded
+        $this->assertStringContainsString('<code>php artisan exment:update</code>', $content);
         $this->assertStringContainsString(esc_html(\Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK), $content);
 
         // the others: nothing

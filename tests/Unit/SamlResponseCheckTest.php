@@ -156,8 +156,8 @@ class SamlResponseCheckTest extends UnitTestBase
         $message = SamlLibrary::outdatedMessage();
         $this->assertStringContainsString('3.11.1', $message);
         $this->assertStringContainsString('3.1.5', $message);
-        // php artisan exment:upgrade first; the same with composer, folded
-        $this->assertStringContainsString('<code>php artisan exment:upgrade --force</code>', $message);
+        // php artisan exment:update first; the same with composer, folded
+        $this->assertStringContainsString('<code>php artisan exment:update</code>', $message);
         $this->assertStringContainsString(esc_html(\Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK) . '</code></details>', $message);
     }
 
@@ -180,7 +180,7 @@ class SamlResponseCheckTest extends UnitTestBase
                 $this->assertStringNotContainsString(':command', SamlAuth::missingMessage(), $locale);
 
                 SamlLibrary::$versionsForTest = [SamlLibrary::PACKAGE => '3.8.0', SamlLibrary::XMLSECLIBS => '3.1.1'];
-                $this->assertStringContainsString('<code>php artisan exment:upgrade --force</code>', SamlLibrary::outdatedMessage(), $locale);
+                $this->assertStringContainsString('<code>php artisan exment:update</code>', SamlLibrary::outdatedMessage(), $locale);
                 $this->assertStringContainsString(esc_html(\Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK) . '</code>', SamlLibrary::outdatedMessage(), $locale);
                 $this->assertStringNotContainsString(':command', SamlLibrary::outdatedMessage(), $locale);
             }
