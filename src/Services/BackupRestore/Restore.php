@@ -1614,7 +1614,9 @@ class Restore
         // Never import keys that control external binary paths from a restored .env:
         // a crafted backup could point them at attacker payloads (command injection).
         // Mirrors the exclusion list used when creating a backup (Backup::getMatchedEnv).
-        $ignoreKeys = ['EXMENT_COMPOSER_PATH', 'EXMENT_MYSQL_BIN_DIR'];
+        // The options of the mysqldump / mysql client (EXMENT_DB_DUMP_OPTIONS, EXMENT_DB_RESTORE_OPTIONS)
+        // belong to this server too: the site keeps its own values, those of the backup are ignored.
+        $ignoreKeys = ['EXMENT_COMPOSER_PATH', 'EXMENT_MYSQL_BIN_DIR', 'EXMENT_DB_DUMP_OPTIONS', 'EXMENT_DB_RESTORE_OPTIONS'];
 
         foreach ($matchKeys as $item) {
             foreach ($item['keys'] as $key) {
