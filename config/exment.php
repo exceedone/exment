@@ -319,6 +319,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Upgrade Block Fix Command
+    |--------------------------------------------------------------------------
+    |
+    | When composer.json keeps composer update from bringing a new version of Exment
+    | (UpgradeBlockSecurity), the dashboard shows this command to the system administrators.
+    |
+    */
+    'upgrade_block_fix_command' => env('EXMENT_UPGRADE_BLOCK_FIX_COMMAND', 'composer config audit.ignore PKSA-2q83-1815-s24b && composer remove --no-update aacotroneo/laravel-saml2 && composer remove --dev --no-update laravel/pint && composer require --no-update "exceedone/exment:^7.3.10" "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" && composer update && php artisan exment:update'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Manual Url
     |--------------------------------------------------------------------------
     |

@@ -29,6 +29,8 @@ class SecurityCheck
         TwoFactorSecurity::class,
         WebhookSecurity::class,
         VersionSecurity::class,
+        // composer.json lets composer update bring a new version
+        UpgradeBlockSecurity::class,
         SupportedVersionSecurity::class,
         SessionCookieSecurity::class,
     ];
