@@ -289,6 +289,16 @@ class ManualUpdateNoticeTest extends FeatureTestBase
         $this->assertStringNotContainsString('php artisan exment:upgrade', $content);
     }
 
+    public function testTheSamlNoticeNamesTheMinimumOfBothLibraries(): void
+    {
+        foreach (['de', 'en', 'es', 'ja', 'ko', 'vi', 'zh_CN'] as $locale) {
+            app()->setLocale($locale);
+            $text = (string) exmtrans('login.message.saml_library_outdated', ['version' => 'X', 'xmlseclibs_version' => 'Y', 'command' => 'Z']);
+            $this->assertStringContainsString('php-saml 4.6', $text, $locale);
+            $this->assertStringContainsString('xmlseclibs 4.0.2', $text, $locale);
+        }
+    }
+
     public function testTheLatestOfEachLine(): void
     {
         $exment = new Exment();
