@@ -655,6 +655,8 @@ class SiteUpgradeTestRunner extends UpgradeRunner
     public bool $backupFails = false;
     /** @var array<string, string> the environment given to exment:update */
     public array $updateEnv = [];
+    /** composer.lock after composer update (null: exceedone/exment v9.9.9) */
+    public ?string $lockAfter = null;
 
     public function run(array $command, array $env = [], ?callable $output = null, ?int $timeout = 7200): int
     {
@@ -669,7 +671,7 @@ class SiteUpgradeTestRunner extends UpgradeRunner
         if (in_array('update', $command, true)) {
             $this->calls[] = 'composer';
             // composer changes composer.lock (and may stop in the middle)
-            file_put_contents(SiteUpgrade::basePath('composer.lock'), '{"packages": [{"name": "exceedone/exment", "version": "v9.9.9"}]}');
+            file_put_contents(SiteUpgrade::basePath('composer.lock'), $this->lockAfter ?? '{"packages": [{"name": "exceedone/exment", "version": "v9.9.9"}]}');
             return $this->composerCode;
         }
         $this->calls[] = implode(' ', $command);
