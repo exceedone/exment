@@ -948,6 +948,8 @@ return [
                 'fix' => 'Führen Sie php artisan key:generate auf dem Server aus. Auf einer bereits genutzten Website macht ein neuer Schlüssel verschlüsselt gespeicherte Werte (Passwort des Mailservers...) unlesbar: Legen Sie diese erneut fest.',
                 'shipped_warning' => 'APP_KEY ist noch der Schlüssel aus dem Download-ZIP.',
                 'shipped_fix' => 'Ändern Sie den Schlüssel auf dem Server, ohne die gespeicherten Daten zu verlieren: php artisan exment:backup, danach php artisan exment:app-key rotate und php artisan exment:app-key migrate. Wenn php artisan exment:app-key status nichts mehr anzeigt, führen Sie php artisan exment:app-key forget-previous aus (bis dahin wird der alte Schlüssel noch akzeptiert). Alle melden sich danach erneut an.',
+                'previous_shipped_warning' => 'Ein im Download-Zip enthaltener Schlüssel ist noch unter den vorherigen Schlüsseln (APP_PREVIOUS_KEYS) und wird noch akzeptiert.',
+                'previous_shipped_fix' => 'Schließen Sie den Schlüsselwechsel auf dem Server ab: Führen Sie php artisan exment:app-key migrate und danach php artisan exment:app-key status aus. Wenn nichts mehr angezeigt wird, führen Sie php artisan exment:app-key forget-previous aus.',
             ],
             'app_env' => [
                 'label' => 'Umgebung (APP_ENV)',
