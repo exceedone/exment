@@ -43,7 +43,7 @@ class SamlLibraryOutdatedTest extends FeatureTestBase
 
         $html = $this->openCreate();
         $this->assertStringContainsString(SamlLibrary::outdatedMessage(), $html);
-        $this->assertStringContainsString('composer remove --no-update aacotroneo/laravel-saml2 &amp;&amp; composer require -W onelogin/php-saml:^4.6', $html);
+        $this->assertStringContainsString('composer remove --no-update aacotroneo/laravel-saml2 &amp;&amp; composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0', $html);
     }
 
     public function testAnOldPhpSamlIsTold(): void
@@ -52,7 +52,7 @@ class SamlLibraryOutdatedTest extends FeatureTestBase
 
         $html = $this->openCreate();
         $this->assertStringContainsString(SamlLibrary::outdatedMessage(), $html);
-        $this->assertStringContainsString('<code>composer require -W onelogin/php-saml:^4.6</code>', $html);
+        $this->assertStringContainsString('<code>composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0</code>', $html);
     }
 
     public function testAPhpSaml4BelowTheMinimumIsTold(): void
@@ -61,7 +61,7 @@ class SamlLibraryOutdatedTest extends FeatureTestBase
 
         $html = $this->openCreate();
         $this->assertStringContainsString(SamlLibrary::outdatedMessage(), $html);
-        $this->assertStringContainsString('<code>composer require -W onelogin/php-saml:^4.6</code>', $html);
+        $this->assertStringContainsString('<code>composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0</code>', $html);
     }
 
     public function testPhpSaml4IsNotTold(): void
