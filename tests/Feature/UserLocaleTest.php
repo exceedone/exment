@@ -95,4 +95,32 @@ class UserLocaleTest extends FeatureTestBase
             ->assertOk()
             ->assertSee(trans('exment::exment.user.timezone', [], 'en'));
     }
+
+    /**
+     * One click on a language of the user menu: the very next page is in that language, the
+     * header too, and the answers of the bell kept in the browser (localStorage, by the key of
+     * the page) are not the ones of the language before.
+     */
+    public function testOneClickChangesTheNextPage(): void
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $userKey = \Exceedone\Exment\Form\Navbar\NotifyNav::userKey();
+
+        $this->post(admin_url('auth/setting/locale'), ['locale' => 'ja'])->assertRedirect();
+        UserLocale::clearCache();
+        $this->get(admin_url(), ['Accept-Language' => 'en'])
+            ->assertOk()
+            ->assertSee(trans('exment::exment.user.locale', [], 'ja'))
+            ->assertSee('data-user="' . md5($userKey . '|ja') . '"', false);
+
+        // back to the page it was on, and that page in English at once
+        $this->post(admin_url('auth/setting/locale'), ['locale' => 'en'], ['Referer' => admin_url('auth/setting')])
+            ->assertRedirect(admin_url('auth/setting'));
+        UserLocale::clearCache();
+        $this->get(admin_url(), ['Accept-Language' => 'ja'])
+            ->assertOk()
+            ->assertSee(trans('exment::exment.user.locale', [], 'en'))
+            ->assertSee('data-user="' . md5($userKey . '|en') . '"', false)
+            ->assertDontSee('data-user="' . md5($userKey . '|ja') . '"', false);
+    }
 }
