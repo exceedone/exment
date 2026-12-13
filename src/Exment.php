@@ -425,6 +425,8 @@ class Exment
 
                 // pick the latest STABLE version (semantic compare; skip dev / branch-alias / pre-release)
                 $latest = $this->pickLatestStableVersion($packages);
+                // and the latest of each line ("7.3" => "v7.3.11"): the line of exment:upgrade
+                $lineLatests = $this->pickLatestStableVersionsByLine($packages);
 
                 // what the latest version requires, and whether "composer update" can reach it
                 // with the ranges of the site's composer.json
@@ -437,6 +439,7 @@ class Exment
                         'current' => $current,
                         'latest_requires' => $latestRequires,
                         'needs_manual' => $needsManual,
+                        'line_latests' => $lineLatests,
                     ]), Define::CACHE_CLEAR_MINUTE);
                 } catch (\Exception $e) {
                 }
@@ -904,6 +907,74 @@ class Exment
         }
 
         return null;
+    }
+
+    /**
+     * The latest STABLE version of each line (major.minor) in a packagist "package.versions"
+     * map: ["7.2" => "v7.2.15", "7.3" => "v7.3.11"]. Skips what pickLatestStableVersion() skips.
+     *
+     * @param array<string,mixed>|null $packages
+     * @return array<string, string>
+     */
+    public function pickLatestStableVersionsByLine($packages): array
+    {
+        $result = [];
+        $normalizedOf = [];
+        foreach ((array) $packages as $key => $package) {
+            $key = (string) $key;
+            $normalized = (string) array_get($package, 'version_normalized', $key);
+            if ($normalized === ''
+                || strpos($key, 'dev-') === 0
+                || preg_match('/-(dev|alpha|beta|rc)/i', $normalized) === 1) {
+                continue;
+            }
+            if (preg_match('/^v?(\d+)\.(\d+)\./i', $normalized, $match) !== 1) {
+                continue;
+            }
+            $line = intval($match[1]) . '.' . intval($match[2]);
+            if (!isset($result[$line]) || version_compare($normalized, $normalizedOf[$line], '>')) {
+                $result[$line] = $key;
+                $normalizedOf[$line] = $normalized;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * The latest version of the line $line ("7.3") in the cached version information
+     * (getExmentVersion()); null when it is not known.
+     */
+    public function getLatestVersionOfLine(string $line): ?string
+    {
+        try {
+            $version = json_decode_ex(Cache::get(Define::SYSTEM_KEY_SESSION_SYSTEM_VERSION) ?? '', true);
+            $lines = is_array($version) ? ($version['line_latests'] ?? null) : null;
+            if (!is_array($lines) || !isset($lines[$line]) || !is_string($lines[$line]) || $lines[$line] === '') {
+                return null;
+            }
+            return $lines[$line];
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Whether a version newer than the installed one is known in the line $line ("7.3"): what
+     * exment:upgrade brings. False when the latest of the line is not known.
+     */
+    public function hasNewerVersionInLine(string $line): bool
+    {
+        try {
+            // first: it may drop a cache that is no longer valid
+            list(, $current) = $this->getExmentVersion(false);
+            $lineLatest = $this->getLatestVersionOfLine($line);
+            if (is_null($lineLatest)) {
+                return false;
+            }
+            return $this->classifyVersion($lineLatest, $current) === SystemVersion::HAS_NEXT;
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
 
