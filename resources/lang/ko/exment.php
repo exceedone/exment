@@ -972,6 +972,18 @@ return [
                 'explain' => '로그인 cookie를 JavaScript에서 읽을 수 없고, 다른 사이트의 요청으로 전송되지 않으며, https일 때는 https로만 전송되도록 합니다.',
                 'warning' => 'cookie 설정 중 수정하는 것이 좋은 항목이 있습니다.',
             ],
+            'upgrade_block' => [
+                'label' => '새 버전으로 업데이트 (composer.json)',
+                'explain' => 'composer update로 Exment의 새 버전을 설치할 수 있는지 확인합니다. composer.json의 설정에 따라 오류 없이 이전 버전에 머무를 수 있습니다.',
+                'warning' => 'composer.json의 설정 때문에 composer update를 해도 Exment의 새 버전이 설치되지 않습니다(오류는 표시되지 않습니다).',
+                'fix' => '서버의 사이트 폴더에서 다음 명령을 실행하십시오(실행 전에 백업하십시오).',
+                'notice_title' => '새 버전으로 업데이트되지 않았습니다',
+                'cause_saml_old' => 'SAML 라이브러리가 오래되었습니다(:value). 업데이트할 때까지 SAML 로그인은 중지됩니다(Exment 자체는 업데이트됩니다).',
+                'fallback' => 'php artisan exment:upgrade 를 사용할 수 없을 때',
+                'cause_pinned' => 'exceedone/exment가 특정 버전(:value)으로 고정되어 있습니다.',
+                'cause_pint' => 'require-dev의 laravel/pint는 PHP :value에서 설치할 수 있는 버전이 없습니다(Composer 2.9 이상).',
+                'cause_audit' => 'TCPDF의 권고 :value가 config.audit.ignore에 없어 Composer 2.9 이상에서는 업데이트가 중지됩니다.',
+            ],
         ],
     ],
     'tuning' => [

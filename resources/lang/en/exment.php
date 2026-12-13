@@ -992,6 +992,18 @@ return [
                 'explain' => 'The sign-in cookie: not readable by JavaScript, not sent with requests from other sites, and on https sent only over https.',
                 'warning' => 'Some settings of the cookie should be changed.',
             ],
+            'upgrade_block' => [
+                'label' => 'Updates to a new version (composer.json)',
+                'explain' => 'Whether composer update can bring a new version of Exment. Some settings of composer.json keep the site on its version without an error.',
+                'warning' => 'Because of composer.json, composer update does not bring the new version of Exment (no error is shown).',
+                'fix' => 'In the folder of the site on the server, run the command below (make a backup first).',
+                'notice_title' => 'Exment is not updated to the new version',
+                'cause_saml_old' => 'The SAML libraries are old (:value). The SAML login is stopped until they are updated (Exment itself is updated).',
+                'fallback' => 'When php artisan exment:upgrade cannot be used',
+                'cause_pinned' => 'exceedone/exment is fixed to one version (:value).',
+                'cause_pint' => 'No version of laravel/pint (require-dev) can be installed with PHP :value (Composer 2.9 or later).',
+                'cause_audit' => 'The advisory :value of TCPDF is not in config.audit.ignore: Composer 2.9 or later stops the update.',
+            ],
         ],
     ],
 

@@ -992,6 +992,18 @@ return [
                 'explain' => 'ログインの cookie を、JavaScript から読めない・ほかのサイトからのリクエストで送らない・https のときは https だけで送る、の形にします。',
                 'warning' => 'cookie の設定に修正を推奨する箇所があります。',
             ],
+            'upgrade_block' => [
+                'label' => '新しい版への更新（composer.json）',
+                'explain' => 'composer update で Exment の新しい版に上がれるかを確かめます。composer.json の設定によっては、エラーが出ないまま古い版にとどまります。',
+                'warning' => 'composer.json の設定のため、composer update をしても Exment の新しい版に上がれていません（エラーは出ません）。',
+                'fix' => 'サーバーのサイトのフォルダーで、次のコマンドを実行してください（実行の前にバックアップを取ってください）。',
+                'notice_title' => '新しい版に上がれていません',
+                'cause_saml_old' => 'SAML のライブラリが古いままです（:value）。更新するまで SAML ログインは止まります（Exment の版は上がります）。',
+                'fallback' => 'php artisan exment:upgrade が使えないとき',
+                'cause_pinned' => 'exceedone/exment が決まった版（:value）に固定されています。',
+                'cause_pint' => 'require-dev の laravel/pint は、PHP :value では入れられる版がありません（Composer 2.9 以降）。',
+                'cause_audit' => 'TCPDF の勧告 :value が config.audit.ignore にないため、Composer 2.9 以降では更新が止まります。',
+            ],
         ],
     ],
 
