@@ -75,7 +75,7 @@ class JobSyncDriverGuardTest extends TestCase
         $job = new class () {
             public ?SyncJob $job = null;
         };
-        $job->job = $this->createMock(SyncJob::class);
+        $job->job = $this->createStub(SyncJob::class);
 
         (new LogFailureOnSyncDriver())->handle($job, function (): void {
             throw new \RuntimeException('Meilisearch down');
@@ -104,7 +104,7 @@ class JobSyncDriverGuardTest extends TestCase
         $job = new class () {
             public ?SyncJob $job = null;
         };
-        $job->job = $this->createMock(SyncJob::class);
+        $job->job = $this->createStub(SyncJob::class);
 
         $result = (new LogFailureOnSyncDriver())->handle($job, fn () => 'done');
 
