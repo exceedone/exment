@@ -1508,7 +1508,7 @@ return [
         ],
         'message' => [
             'not_install_library' => '*Die Bibliothek zum Ausführen von :name ist nicht eingerichtet. Bitte installieren Sie sie gemäß <a href=":url" target="_blank">dieser Anleitung<i class="fa fa-external-link"></i></a>.',
-            'saml_library_missing' => 'Für die SAML-Anmeldung wird die Bibliothek onelogin/php-saml benötigt, die nicht installiert ist. Führen Sie auf dem Server im Exment-Ordner aus: composer require :package',
+            'saml_library_missing' => 'Für die SAML-Anmeldung wird die Bibliothek onelogin/php-saml benötigt, die nicht installiert ist. Führen Sie auf dem Server im Exment-Ordner aus: :command',
             'saml_library_outdated' => '*Die SAML-Anmeldung ist angehalten, bis die SAML-Bibliothek aktualisiert ist (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version; 4.6 oder neuer ist erforderlich). Führen Sie auf dem Server im Exment-Ordner aus: :command',
             'saml_library_stopped' => 'Die SAML-Anmeldung kann derzeit nicht verwendet werden. Wenden Sie sich an den Systemadministrator.',
             'saml_library_stopped_title' => 'Die SAML-Anmeldung ist angehalten',

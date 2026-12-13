@@ -1508,7 +1508,7 @@ return [
         ],
         'message' => [
             'not_install_library' => '*Chưa thiết lập thư viện để thực thi :name. Vui lòng cài đặt theo <a href=":url" target="_blank">các bước tại đây<i class="fa fa-external-link"></i></a>.',
-            'saml_library_missing' => 'Đăng nhập SAML cần thư viện onelogin/php-saml nhưng thư viện này chưa được cài đặt. Trên máy chủ, trong thư mục Exment, hãy chạy: composer require :package',
+            'saml_library_missing' => 'Đăng nhập SAML cần thư viện onelogin/php-saml nhưng thư viện này chưa được cài đặt. Trên máy chủ, trong thư mục Exment, hãy chạy: :command',
             'saml_library_outdated' => '*Đăng nhập SAML đang bị dừng cho đến khi thư viện SAML được cập nhật (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version; cần 4.6 trở lên). Trên máy chủ, trong thư mục Exment, hãy chạy: :command',
             'saml_library_stopped' => 'Hiện không thể dùng đăng nhập SAML. Vui lòng liên hệ quản trị viên hệ thống.',
             'saml_library_stopped_title' => 'Đăng nhập SAML đang bị dừng',

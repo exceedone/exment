@@ -96,7 +96,7 @@ class SamlLibrary
     public static function updateCommand(?bool $hasLaravelSaml2 = null): string
     {
         $hasLaravelSaml2 = $hasLaravelSaml2 ?? !is_null(static::installedVersion(static::LARAVEL_SAML2));
-        $require = 'composer require -W ' . SamlAuth::PACKAGE;
+        $require = SamlAuth::requireCommand();
         if ($hasLaravelSaml2) {
             return 'composer remove --no-update ' . static::LARAVEL_SAML2 . ' && ' . $require;
         }
