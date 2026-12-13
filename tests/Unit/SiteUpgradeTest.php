@@ -315,6 +315,42 @@ JSON;
         }
     }
 
+    /**
+     * A site that got the new Exment with a plain "composer update" (Exment has no "conflict" on the
+     * SAML libraries): Exment is the newest of the line, composer.json still has
+     * aacotroneo/laravel-saml2 and onelogin/php-saml ^3.11, so the SAML login is stopped. The
+     * command takes aacotroneo out and requires onelogin/php-saml ^4.6 and robrichards/xmlseclibs ^4.0.2.
+     */
+    public function testExmentNewButTheSamlLibrariesOld(): void
+    {
+        $lock = '{"packages": [{"name": "exceedone/exment", "version": "v7.3.11"}, {"name": "onelogin/php-saml", "version": "3.11.1"}, {"name": "robrichards/xmlseclibs", "version": "3.1.5"}, {"name": "aacotroneo/laravel-saml2", "version": "2.1.0"}]}';
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.lock', $lock);
+        $this->runner->lockAfter = '{"packages": [{"name": "exceedone/exment", "version": "v7.3.11"}, {"name": "onelogin/php-saml", "version": "4.6.0"}, {"name": "robrichards/xmlseclibs", "version": "4.0.2"}]}';
+
+        $this->pending(['--dry-run' => true])
+            ->expectsOutputToContain('aacotroneo/laravel-saml2 taken out')
+            ->expectsOutputToContain('onelogin/php-saml ^3.11 -> ^4.6')
+            ->expectsOutputToContain('robrichards/xmlseclibs ^4.0.2')
+            ->assertExitCode(0)
+            ->run();
+        $this->assertSame([], $this->runner->calls);
+
+        $this->pending(['--force' => true])
+            ->expectsOutputToContain('composer.json and the packages were updated')
+            ->assertExitCode(0)
+            ->run();
+
+        $this->assertSame(['down', 'backup', 'composer', 'update', 'up'], $this->runner->calls);
+        $json = json_decode(strval(file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json')), true);
+        $this->assertArrayNotHasKey('aacotroneo/laravel-saml2', $json['require']);
+        $this->assertSame('^4.6', $json['require']['onelogin/php-saml']);
+        $this->assertSame('^4.0.2', $json['require']['robrichards/xmlseclibs']);
+        $this->assertSame(SiteUpgrade::EXMENT, $json['require']['exceedone/exment']);
+        // run again: nothing more to change in composer.json
+        $this->assertSame([], SiteUpgrade::changes($json));
+    }
+
     public function testNoBackup(): void
     {
         file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
@@ -381,6 +417,8 @@ class SiteUpgradeTestRunner extends UpgradeRunner
     public int $composerCode = 0;
     public int $updateCode = 0;
     public bool $backupFails = false;
+    /** composer.lock after composer update (null: exceedone/exment v9.9.9) */
+    public ?string $lockAfter = null;
 
     public function run(array $command, array $env = [], ?callable $output = null, ?int $timeout = 7200): int
     {
@@ -394,7 +432,7 @@ class SiteUpgradeTestRunner extends UpgradeRunner
         if (in_array('update', $command, true)) {
             $this->calls[] = 'composer';
             // composer changes composer.lock (and may stop in the middle)
-            file_put_contents(SiteUpgrade::basePath('composer.lock'), '{"packages": [{"name": "exceedone/exment", "version": "v9.9.9"}]}');
+            file_put_contents(SiteUpgrade::basePath('composer.lock'), $this->lockAfter ?? '{"packages": [{"name": "exceedone/exment", "version": "v9.9.9"}]}');
             return $this->composerCode;
         }
         $this->calls[] = implode(' ', $command);
