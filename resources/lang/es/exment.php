@@ -1524,7 +1524,7 @@ return [
         'message' => [
             'not_install_library' => '*No se ha configurado la biblioteca necesaria para ejecutar :name. Realice la instalación siguiendo <a href=":url" target="_blank">estos pasos<i class="fa fa-external-link"></i></a>.',
             'saml_library_missing' => 'El inicio de sesión SAML necesita la biblioteca onelogin/php-saml, que no está instalada. En el servidor, en la carpeta de Exment, ejecute: :command',
-            'saml_library_outdated' => '*El inicio de sesión SAML está detenido hasta que se actualice la biblioteca SAML (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version; se requiere 4.6 o posterior). En el servidor, en la carpeta de Exment, ejecute: :command',
+            'saml_library_outdated' => '*El inicio de sesión SAML está detenido hasta que se actualice la biblioteca SAML (onelogin/php-saml :version, robrichards/xmlseclibs :xmlseclibs_version; se requieren php-saml 4.6 o posterior y xmlseclibs 4.0.2 o posterior). En el servidor, en la carpeta de Exment, ejecute: :command',
             'saml_library_stopped' => 'El inicio de sesión SAML no se puede usar ahora. Consulte al administrador del sistema.',
             'saml_library_stopped_title' => 'El inicio de sesión SAML está detenido',
             'saml_library_stopped_admin' => 'Para los administradores: ejecute php artisan exment:upgrade --force en el servidor (el inicio de sesión con contraseña se puede usar).',
