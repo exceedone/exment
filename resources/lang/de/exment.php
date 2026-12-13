@@ -638,6 +638,7 @@ return [
         'update_guide' => 'Hier erfahren Sie, wie Sie aktualisieren!',
         'version_needs_manual' => ':version lässt sich nicht allein mit composer update installieren. Sehen Sie sich die Schritte auf der Handbuchseite an.',
         'version_needs_manual_link' => 'Die Schritte im Handbuch',
+        'version_upgrade_command' => 'Um in einem Schritt auf die neueste Version von :line zu aktualisieren, führen Sie im Ordner der Site auf dem Server (SSH) aus: :command',
         'current_version' => 'Aktuelle Version: ',
         'password_policy' => 'Passwortrichtlinie',
         'complex_password' => 'Komplexes Passwort',
