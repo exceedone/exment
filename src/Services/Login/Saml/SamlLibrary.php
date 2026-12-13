@@ -34,9 +34,9 @@ class SamlLibrary
     /**
      * The command the administrators are told to run: it makes composer.json ready (aacotroneo
      * taken out, onelogin/php-saml ^4.6 and robrichards/xmlseclibs ^4.0.2 required) and updates
-     * the site. updateCommand() is the same with composer, for a server where it cannot be used.
+     * the site (UpgradeHint: the same command and the same composer line in every notice).
      */
-    public const UPGRADE_COMMAND = 'php artisan exment:upgrade';
+    public const UPGRADE_COMMAND = \Exceedone\Exment\Services\Update\UpgradeHint::COMMAND;
 
     /** @var array<string, string|null>|null for tests: the installed versions, by package (null: not installed) */
     public static $versionsForTest = null;
@@ -115,7 +115,7 @@ class SamlLibrary
         ]))
             // the same with composer, folded
             . '<details class="exment-saml-library-fallback" style="margin-top:4px;"><summary>' . esc_html(strval(exmtrans('login.message.saml_library_fallback'))) . '</summary>'
-            . '<code style="white-space:pre-wrap;word-break:break-all;">' . esc_html(static::updateCommand() . ' && php artisan exment:update --force') . '</code></details>';
+            . '<code style="white-space:pre-wrap;word-break:break-all;">' . esc_html(\Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK) . '</code></details>';
     }
 
     /**
@@ -130,7 +130,7 @@ class SamlLibrary
             strval(exmtrans('login.message.saml_library_stopped')),
             'The SAML login is stopped: onelogin/php-saml ' . (static::installedVersion() ?? '-')
                 . ', robrichards/xmlseclibs ' . (static::installedVersion(static::XMLSECLIBS) ?? '-')
-                . ' (' . static::MIN_VERSION . ' / ' . static::XMLSECLIBS_MIN_VERSION . ' or later needed). Run: ' . static::UPGRADE_COMMAND . ' (or: ' . static::updateCommand() . ' && php artisan exment:update --force)'
+                . ' (' . static::MIN_VERSION . ' / ' . static::XMLSECLIBS_MIN_VERSION . ' or later needed). Run: ' . static::UPGRADE_COMMAND . ' (or: ' . \Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK . ')'
         );
     }
 
