@@ -330,8 +330,8 @@ class RestoreOldBackupsTest extends FeatureTestBase
     /** The rows of a table as mysqldump writes them (the generated columns left out). */
     protected function insertsOf(\PDO $pdo, string $table): string
     {
-        $columns = array_map(fn ($row) => strval($row->COLUMN_NAME), DB::select(
-            "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND EXTRA NOT LIKE '%GENERATED%' ORDER BY ORDINAL_POSITION",
+        $columns = array_map(fn ($row) => strval(array_values((array) $row)[0]), DB::select(
+            "SELECT COLUMN_NAME AS column_name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND EXTRA NOT LIKE '%GENERATED%' ORDER BY ORDINAL_POSITION",
             [$table]
         ));
         $sql = "-- MySQL dump (test)\n/*!40014 SET FOREIGN_KEY_CHECKS=0 */;\n-- Dumping data for table `{$table}`\n";
