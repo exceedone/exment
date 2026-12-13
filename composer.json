@@ -49,10 +49,6 @@
         "meilisearch/meilisearch-php": "Enable Meilisearch-powered global search (config('meilisearch.global_search')). Requires a guzzlehttp/guzzle compatible HTTP client.",
         "onelogin/php-saml": "Required to use the SAML login (^4.6, with robrichards/xmlseclibs 4). Install with: composer require onelogin/php-saml:^4.6"
     },
-    "conflict": {
-        "onelogin/php-saml": "<4.6.0",
-        "robrichards/xmlseclibs": "<4.0.2"
-    },
     "require-dev": {
         "fzaninotto/faker": "~1.4",
         "intervention/image": "~2.3",
