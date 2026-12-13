@@ -61,6 +61,7 @@ class RestoreOldBackupFormatsTest extends UnitTestBase
     public function testTheBackupsOfV6AndV7CanBeBroughtToThisVersion(): void
     {
         foreach (static::RESTORED as $version => $newest) {
+            $version = strval($version);
             $sql = strval(\File::get(static::fixture($version, 'migrations.sql')));
             $this->assertNull(BackupCompatibility::problem(true, $sql), $version);
             $migrations = BackupCompatibility::migrationsIn($sql);
@@ -77,7 +78,7 @@ class RestoreOldBackupFormatsTest extends UnitTestBase
     {
         $here = array_map(fn ($file) => basename($file, '.php'), \File::glob(path_join(exment_package_path(), 'database', 'migrations', '*.php')) ?: []);
         $this->assertNotEmpty($here);
-        foreach (array_keys(static::RESTORED) as $version) {
+        foreach (array_map('strval', array_keys(static::RESTORED)) as $version) {
             $sql = strval(\File::get(static::fixture($version, 'migrations.sql')));
             $exment = array_filter(BackupCompatibility::migrationsIn($sql), fn ($m) => !preg_match('/^(0001_01_01|2014_10_12|2019_08_19|2019_12_14)_/', $m));
             $gone = array_values(array_diff($exment, $here, static::REPLACED));
@@ -170,7 +171,7 @@ class RestoreOldBackupFormatsTest extends UnitTestBase
      */
     public function testTheFileOfTheVersionsOfEachLine(): void
     {
-        foreach (array_keys(static::RESTORED) as $version) {
+        foreach (array_map('strval', array_keys(static::RESTORED)) as $version) {
             $file = static::fixture($version, Define::BACKUP_VERSION_FILE);
             if (str_starts_with($version, 'v6.')) {
                 $this->assertFileDoesNotExist($file, $version);

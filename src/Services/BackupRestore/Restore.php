@@ -1378,8 +1378,8 @@ class Restore
         try {
             $check = \Exceedone\Exment\Services\Encryption\DataKeyCheck::run();
             if (\Exceedone\Exment\Services\Encryption\DataKeyCheck::hasProblem($check)) {
-                $ids = array_values(array_unique(array_merge(array_keys((array) ($check['missing'] ?? [])), array_keys((array) ($check['failed'] ?? [])))));
-                $progress->info('values of encrypted columns not read with the keys of this site', ['missing' => $check['missing'] ?? [], 'failed' => $check['failed'] ?? []]);
+                $ids = array_values(array_unique(array_merge(array_keys($check['missing']), array_keys($check['failed']))));
+                $progress->info('values of encrypted columns not read with the keys of this site', ['missing' => $check['missing'], 'failed' => $check['failed']]);
                 $this->keyWarnings[] = strval(exmtrans('backup.message.restore_data_keys_missing', ['ids' => implode(', ', array_map('strval', $ids))]));
                 $progress->warn(end($this->keyWarnings));
             }

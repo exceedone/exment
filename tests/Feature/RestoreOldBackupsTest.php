@@ -246,7 +246,7 @@ class RestoreOldBackupsTest extends FeatureTestBase
         $this->assertNotNull($user, $version);
         if (isset($before['code'])) {
             $id = DB::table($before['table'])->whereNull('deleted_at')->orderBy('id')->value('id');
-            $this->assertSame($before['code'], $user->getValueModel()->query()->find($id)?->getValue('user_code'), $version);
+            $this->assertSame($before['code'], $user->getValueModel()->query()->where('id', $id)->first()?->getValue('user_code'), $version);
         }
         // a setting, the login and a page
         $this->assertTrue(boolval(System::initialized()), $version);
@@ -337,12 +337,6 @@ class RestoreOldBackupsTest extends FeatureTestBase
         $sql = "-- MySQL dump (test)\n/*!40014 SET FOREIGN_KEY_CHECKS=0 */;\n-- Dumping data for table `{$table}`\n";
         $list = implode(',', array_map(fn ($c) => '`' . $c . '`', $columns));
         $values = [];
-        $flush = function () use (&$values, &$sql, $table, $list) {
-            if (count($values) > 0) {
-                $sql .= "INSERT INTO `{$table}` ({$list}) VALUES " . implode(',', $values) . ";\n";
-                $values = [];
-            }
-        };
         foreach (DB::table($table)->select($columns)->cursor() as $row) {
             $values[] = '(' . implode(',', array_map(function ($value) use ($pdo) {
                 if (is_null($value)) {
@@ -355,10 +349,13 @@ class RestoreOldBackupsTest extends FeatureTestBase
                 return mb_check_encoding($value, 'UTF-8') ? $pdo->quote($value) : '0x' . bin2hex($value);
             }, array_values((array) $row))) . ')';
             if (count($values) >= 200) {
-                $flush();
+                $sql .= "INSERT INTO `{$table}` ({$list}) VALUES " . implode(',', $values) . ";\n";
+                $values = [];
             }
         }
-        $flush();
+        if (count($values) > 0) {
+            $sql .= "INSERT INTO `{$table}` ({$list}) VALUES " . implode(',', $values) . ";\n";
+        }
         return $sql . "-- Dump completed\n";
     }
 
