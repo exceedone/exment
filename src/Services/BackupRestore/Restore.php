@@ -284,6 +284,11 @@ class Restore
             ],
         ];
 
+        // The paths of the binaries of this server (EXMENT_COMPOSER_PATH, EXMENT_MYSQL_BIN_DIR) are not
+        // taken from the .env of a backup: the site keeps its own values (as when a backup is made,
+        // Backup::getMatchedEnv).
+        $ignoreKeys = ['EXMENT_COMPOSER_PATH', 'EXMENT_MYSQL_BIN_DIR'];
+
         foreach ($matchKeys as $item) {
             foreach ($item['keys'] as $key) {
                 if (is_null($lines = $this->getEnv($key, $file, $item['prefix']))) {
@@ -291,6 +296,9 @@ class Restore
                 }
 
                 foreach ($lines as $line) {
+                    if (in_array($line[0], $ignoreKeys, true)) {
+                        continue;
+                    }
                     $this->setEnv([$line[0] => $line[1]]);
                 }
             }
