@@ -67,7 +67,9 @@ if [ "$SHARD_COUNT" -gt 1 ]; then echo "shard $SHARD_INDEX of $SHARD_COUNT"; fi
 # R3MultiValueWorkflowAuthorityTest needs the fixture table of the first slice (a table with index DDL and a
 # workflow, provisioned outside any transaction): it skips on a database without it, so it runs here, on its own
 # database, with the fixture provisioned and its absence a failure.
-for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$TESTS"/Unit/R3MultiValueWorkflowAuthorityTest.php; do
+# RestoreOldBackupsTest restores backups of the older versions (6.2, 7.x): a restore replaces the whole database,
+# so it runs here, on a database of its own.
+for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$TESTS"/Unit/R3MultiValueWorkflowAuthorityTest.php "$TESTS"/Feature/RestoreOldBackupsTest.php; do
     [ -f "$file" ] || continue
     name=$(basename "$file" .php)
     case " $SKIP " in *" $name "*) echo "skip   $name (STORAGE_TEST_SKIP)"; continue ;; esac
