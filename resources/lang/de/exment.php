@@ -1631,6 +1631,7 @@ return [
             'view_unreadable' => 'Die View ":view" kann nicht gelesen werden (ihr Definer :definer ist nicht in der Datenbank, oder eine Tabelle fehlt). Die Sicherung läuft ohne die Views weiter. Wenn Sie sie nicht brauchen, entfernen Sie sie aus der Datenbank.',
             'view_unreadable_exment' => 'Die View ":view" von Exment kann nicht gelesen werden (ihr Definer :definer ist nicht in der Datenbank). Die Sicherung läuft weiter, aber die Workflow-Seiten öffnen sich eventuell nicht. php artisan exment:update erstellt sie mit dem aktuellen Datenbankbenutzer neu.',
             'zip_failed' => 'Die Sicherungsdatei wurde nicht erstellt.',
+            'upload_failed' => 'Die Sicherungsdatei konnte nicht im Ordner der Sicherungen (:path) gespeichert werden. Prüfen Sie, ob der Benutzer des Webservers und von PHP in den Ordner schreiben darf (Berechtigungen) und ob auf dem Datenträger genug Platz frei ist.',
             'tls_hint' => 'mysqldump/mysql und der Datenbankserver sind sich bei TLS nicht einig. Geben Sie zuerst die CA des Datenbankservers an: Setzen Sie MYSQL_ATTR_SSL_CA in der .env (Exment übergibt dann --ssl-ca=/path/to/ca.pem automatisch an mysqldump/mysql), oder ergänzen Sie --ssl-ca=/path/to/ca.pem in EXMENT_DB_DUMP_OPTIONS / EXMENT_DB_RESTORE_OPTIONS. Nur als letzten Ausweg schalten Sie die Prüfung des Serverzertifikats im Client ab: beim MariaDB-Client ssl-verify-server-cert=0 unter [client] in my.cnf (oder --skip-ssl-verify-server-cert), beim MySQL-Client --ssl-mode=REQUIRED. Damit entfällt der Schutz vor Man-in-the-Middle-Angriffen.',
             'restore_nothing_restored' => 'Es wurde nichts wiederhergestellt: Die Datenbank wurde nicht geändert. :reason',
             'restore_stopped_midway' => 'Die Wiederherstellung wurde mittendrin abgebrochen: Die Datenbank ist möglicherweise nur teilweise wiederhergestellt. :reason Wenn die Benutzer fehlen und die Oberfläche nicht benutzt werden kann, stellen Sie eine gute Sicherung auf dem Server mit dem Befehl wieder her: php artisan exment:restore (der Name der Sicherung).',
@@ -1801,6 +1802,7 @@ return [
             'remaining' => 'Restzeit',
             'message' => [
                 'locked' => 'Eine andere Sicherung oder Wiederherstellung läuft. Führen Sie den Vorgang erneut aus, wenn sie beendet ist.',
+                'no_connection' => 'Keine Verbindung zur Datenbank: :detail Prüfen Sie die Datenbankeinstellungen in .env (DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD) und ob der Datenbankserver läuft. Wenn die Einstellungen zwischengespeichert sind (php artisan config:cache), erstellen Sie den Cache nach der Änderung von .env neu.',
                 'queued' => 'Die Sicherung wurde gestartet. Den Fortschritt sehen Sie auf dieser Seite.',
                 'stalled' => 'Seit :minutes Minuten oder länger gab es keinen Fortschritt; der Vorgang gilt als angehalten. Sie können ihn erneut ausführen.',
                 'stalled_queued' => 'Der Vorgang hat :minutes Minuten oder länger in der Warteschlange gewartet und nicht begonnen. Prüfen Sie, ob der Queue-Worker läuft.',

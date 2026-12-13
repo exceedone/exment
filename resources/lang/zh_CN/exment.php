@@ -1631,6 +1631,7 @@ return [
             'view_unreadable' => '无法读取视图“:view”（其定义者 :definer 不在数据库中，或其读取的表已不存在）。备份将不包含视图继续进行。如不需要，请从数据库中删除该视图。',
             'view_unreadable_exment' => '无法读取 Exment 的视图“:view”（其定义者 :definer 不在数据库中）。备份将继续，但工作流页面可能无法打开。php artisan exment:update 可用当前数据库用户重新创建。',
             'zip_failed' => '未生成备份文件。',
+            'upload_failed' => '无法将备份文件保存到备份文件夹（:path）。请确认 Web 服务器和 PHP 的用户能否写入该文件夹（权限），以及磁盘是否有可用空间。',
             'tls_hint' => 'mysqldump/mysql 与数据库服务器的 TLS 设置不一致。请首先指定数据库服务器的 CA：在 .env 中设置 MYSQL_ATTR_SSL_CA（Exment 会自动向 mysqldump/mysql 传递 --ssl-ca=/path/to/ca.pem），或在 EXMENT_DB_DUMP_OPTIONS / EXMENT_DB_RESTORE_OPTIONS 中添加 --ssl-ca=/path/to/ca.pem。仅在万不得已时，才在客户端关闭服务器证书验证：MariaDB 客户端在 my.cnf 的 [client] 中设置 ssl-verify-server-cert=0（或使用 --skip-ssl-verify-server-cert）；MySQL 客户端使用 --ssl-mode=REQUIRED。这样将无法防御中间人攻击。',
             'restore_nothing_restored' => '未进行还原：数据库没有变更。:reason',
             'restore_stopped_midway' => '还原中途停止：数据库可能只还原了一部分。:reason 如果用户已丢失、无法使用页面，请在服务器上用命令还原正确的备份：php artisan exment:restore （备份名称）',
@@ -1801,6 +1802,7 @@ return [
             'remaining' => '剩余时间',
             'message' => [
                 'locked' => '其他备份或还原正在执行。请在其结束后再执行。',
+                'no_connection' => '无法连接到数据库：:detail 请确认 .env 中的数据库设置（DB_HOST、DB_PORT、DB_DATABASE、DB_USERNAME、DB_PASSWORD）以及数据库服务器是否正在运行。如果设置已缓存（php artisan config:cache），修改 .env 后请重新生成缓存。',
                 'queued' => '备份已开始。可以在此页面查看进度。',
                 'stalled' => '已有 :minutes 分钟以上没有进展，视为已停止。可以再次执行。',
                 'stalled_queued' => '在队列中等待 :minutes 分钟以上仍未开始。请确认队列的 worker 是否在运行。',
