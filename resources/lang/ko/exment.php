@@ -578,6 +578,7 @@ return [
         'version_needs_manual' => ':version 은(는) composer update 만으로는 업데이트할 수 없습니다. 매뉴얼 페이지의 절차를 확인하십시오.',
         'version_prepare_command' => '준비하려면 :command 를 실행하세요.',
         'version_needs_manual_link' => '매뉴얼의 절차',
+        'version_upgrade_command' => ':line 의 최신 버전으로 한 번에 업데이트하려면 서버의 사이트 폴더에서 (SSH) 실행하세요: :command',
         'current_version' => '현재 버전: ',
         'password_policy' => '비밀번호 정책',
         'complex_password' => '복잡한 비밀번호',
