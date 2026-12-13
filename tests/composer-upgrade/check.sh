@@ -76,7 +76,7 @@ if [ "${GOT#v}" != "$WANT" ]; then
   echo "::error::$(basename "$SITE_JSON") $REORDER: exceedone/exment is $GOT after composer update, $WANT expected"
   exit 1
 fi
-if [ "$EXPECT" != old ] && grep -q '^  aacotroneo/laravel-saml2  *[^-]' after.txt; then
+if [ "$EXPECT" != old ] && [ "$(awk '$1 == "aacotroneo/laravel-saml2" {print $2}' after.txt)" != - ]; then
   echo "::error::$(basename "$SITE_JSON") $REORDER: aacotroneo/laravel-saml2 is still installed"
   exit 1
 fi
