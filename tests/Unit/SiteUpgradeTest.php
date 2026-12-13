@@ -54,8 +54,8 @@ class SiteUpgradeTest extends UnitTestBase
         @rmdir($dir);
     }
 
-    /** the composer.json of exment-boilerplate 7.3.9 (aacotroneo/laravel-saml2, laravel/pint ^1.18) */
-    protected function boilerplate739(): string
+    /** the composer.json of exment-boilerplate 7.2 of 2026-12-10 (aacotroneo/laravel-saml2, onelogin/php-saml ^3.11, laravel/pint ^1.18, exceedone/exment ^7.0) */
+    protected function boilerplate72(): string
     {
         return <<<'JSON'
 {
@@ -67,8 +67,8 @@ class SiteUpgradeTest extends UnitTestBase
         "php": "^8.2",
         "aacotroneo/laravel-saml2": "2.1",
         "composer/composer": "^2.7",
-        "exceedone/exment": "^7.3",
-        "exceedone/exment-admin-core": "^2.1.1",
+        "exceedone/exment": "^7.0",
+        "exceedone/exment-admin-core": "^1.0",
         "kylekatarnls/update-helper": "^1.2",
         "laravel/framework": "^12.0",
         "laravel/socialite": "^5.20",
@@ -105,7 +105,7 @@ JSON;
     "type": "project",
     "require": {
         "php": "^8.2",
-        "exceedone/exment": "7.3.8",
+        "exceedone/exment": "v7.2.14",
         "laravel/framework": "^12.0"
     },
     "require-dev": {
@@ -125,14 +125,15 @@ JSON;
 JSON;
     }
 
-    /** a composer.json of 7.3 with nothing that stops the update but the old version of Exment */
-    protected function clean73(): string
+    /** a composer.json of 7.2 with nothing that stops the update but the old version of Exment */
+    protected function clean72(): string
     {
         return <<<'JSON'
 {
     "require": {
         "php": "^8.2",
-        "exceedone/exment": "^7.3",
+        "exceedone/exment": "^7.0",
+        "exceedone/exment-admin-core": "^1.0",
         "onelogin/php-saml": "^4.6",
         "robrichards/xmlseclibs": "^4.0.2"
     },
@@ -166,9 +167,9 @@ JSON;
         return $json;
     }
 
-    public function testTheBoilerplate739(): void
+    public function testTheBoilerplate72(): void
     {
-        $json = $this->upgraded($this->boilerplate739());
+        $json = $this->upgraded($this->boilerplate72());
 
         $this->assertArrayNotHasKey('aacotroneo/laravel-saml2', $json['require']);
         $this->assertArrayNotHasKey('laravel/pint', $json['require-dev']);
@@ -182,7 +183,7 @@ JSON;
         // the rest stays as it is
         $this->assertSame('^5.20', $json['require']['laravel/socialite']);
         $this->assertSame('^10.5', $json['require-dev']['phpunit/phpunit']);
-        $new = SiteUpgrade::apply($this->boilerplate739(), SiteUpgrade::changes(json_decode($this->boilerplate739(), true)));
+        $new = SiteUpgrade::apply($this->boilerplate72(), SiteUpgrade::changes(json_decode($this->boilerplate72(), true)));
         $this->assertStringContainsString('"keywords": ["framework", "laravel"],', strval($new));
     }
 
@@ -198,17 +199,17 @@ JSON;
         $this->assertTrue($json['config']['optimize-autoloader']);
     }
 
-    public function testAClean73(): void
+    public function testAClean72(): void
     {
-        $changes = SiteUpgrade::changes(json_decode($this->clean73(), true));
+        $changes = SiteUpgrade::changes(json_decode($this->clean72(), true));
         $this->assertCount(1, $changes);
         $this->assertSame('exceedone/exment', $changes[0]['name']);
-        $this->upgraded($this->clean73());
+        $this->upgraded($this->clean72());
     }
 
     public function testAnUpgradedOneIsNotChanged(): void
     {
-        $once = SiteUpgrade::apply($this->boilerplate739(), SiteUpgrade::changes(json_decode($this->boilerplate739(), true)));
+        $once = SiteUpgrade::apply($this->boilerplate72(), SiteUpgrade::changes(json_decode($this->boilerplate72(), true)));
         $this->assertIsString($once);
         $this->assertSame([], SiteUpgrade::changes(json_decode($once, true)));
         $this->assertSame($once, SiteUpgrade::apply($once, SiteUpgrade::changes(json_decode($once, true))));
@@ -216,12 +217,22 @@ JSON;
 
     public function testTheConstraints(): void
     {
-        $this->assertTrue(SiteUpgrade::needsConstraint('7.3.9', '^7.3.10'));
-        $this->assertTrue(SiteUpgrade::needsConstraint('^7.3', '^7.3.10'));
-        $this->assertTrue(SiteUpgrade::needsConstraint('*', '^7.3.10'));
-        $this->assertFalse(SiteUpgrade::needsConstraint('^7.3.10', '^7.3.10'));
-        $this->assertFalse(SiteUpgrade::needsConstraint('^7.3.11', '^7.3.10'));
-        $this->assertFalse(SiteUpgrade::needsConstraint('dev-develop/7.3.3', '^7.3.10'));
+        // the 7.2 line: ~7.2.15 (>=7.2.15 <7.3.0)
+        $this->assertSame('~7.2.15', SiteUpgrade::EXMENT);
+        $this->assertTrue(SiteUpgrade::needsConstraint('v7.2.14', '~7.2.15'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('7.2.13', '~7.2.15'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('^7.0', '~7.2.15'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('^7.2', '~7.2.15'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('~7.2', '~7.2.15'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('~7.2.14', '~7.2.15'));
+        $this->assertTrue(SiteUpgrade::needsConstraint('*', '~7.2.15'));
+        $this->assertFalse(SiteUpgrade::needsConstraint('~7.2.15', '~7.2.15'));
+        $this->assertFalse(SiteUpgrade::needsConstraint('~7.2.16', '~7.2.15'));
+        $this->assertFalse(SiteUpgrade::needsConstraint('dev-develop/7.2.12', '~7.2.15'));
+        // what is set never takes 7.3 (it needs the steps of its manual)
+        $parser = new \Composer\Semver\VersionParser();
+        $this->assertTrue($parser->parseConstraints(SiteUpgrade::EXMENT)->matches(new \Composer\Semver\Constraint\Constraint('==', $parser->normalize('7.2.99'))));
+        $this->assertFalse($parser->parseConstraints(SiteUpgrade::EXMENT)->matches(new \Composer\Semver\Constraint\Constraint('==', $parser->normalize('7.3.0'))));
         $this->assertTrue(SiteUpgrade::needsConstraint('^3.11', '^4.6'));
         $this->assertFalse(SiteUpgrade::needsConstraint('^4.7', '^4.6'));
     }
@@ -234,7 +245,7 @@ JSON;
 
     public function testTheChecks(): void
     {
-        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate72());
         $this->assertSame([], SiteUpgrade::checks($this->runner));
 
         $problems = SiteUpgrade::checks($this->runner, '8.1.0');
@@ -260,17 +271,17 @@ JSON;
     public function testTheCommandRefusesWhenOff(): void
     {
         config(['exment.upgrade_command' => false]);
-        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate72());
 
         $this->pending(['--force' => true])->expectsOutputToContain('EXMENT_UPGRADE_COMMAND=false')->assertExitCode(1)->run();
 
         $this->assertSame([], $this->runner->calls);
-        $this->assertSame($this->boilerplate739(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
+        $this->assertSame($this->boilerplate72(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
     }
 
     public function testTheDryRunChangesNothing(): void
     {
-        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate72());
 
         $this->pending(['--dry-run' => true])
             ->expectsOutputToContain('-         "aacotroneo/laravel-saml2": "2.1",')
@@ -279,28 +290,28 @@ JSON;
             ->run();
 
         $this->assertSame([], $this->runner->calls);
-        $this->assertSame($this->boilerplate739(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
+        $this->assertSame($this->boilerplate72(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
         $this->assertDirectoryDoesNotExist(SiteUpgrade::storagePath());
     }
 
     public function testFailedChecksChangeNothing(): void
     {
-        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate72());
         $this->runner->versionCode = 1;
 
         $this->pending(['--force' => true])->expectsOutputToContain('composer could not be run')->assertExitCode(1)->run();
 
         $this->assertSame([], $this->runner->calls);
-        $this->assertSame($this->boilerplate739(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
+        $this->assertSame($this->boilerplate72(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
         $this->assertDirectoryDoesNotExist(SiteUpgrade::storagePath());
     }
 
     public function testTheSteps(): void
     {
-        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
-        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.lock', '{"packages": [{"name": "exceedone/exment", "version": "v7.3.9"}]}');
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate72());
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.lock', '{"packages": [{"name": "exceedone/exment", "version": "v7.2.14"}]}');
 
-        $this->pending(['--force' => true])->expectsOutputToContain('v7.3.9 -> v9.9.9')->assertExitCode(0)->run();
+        $this->pending(['--force' => true])->expectsOutputToContain('v7.2.14 -> v9.9.9')->assertExitCode(0)->run();
 
         $this->assertSame(['down', 'backup', 'composer', 'update', 'up'], $this->runner->calls);
         $json = json_decode(strval(file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json')), true);
@@ -310,7 +321,7 @@ JSON;
         $this->assertCount(2, $copies);
         foreach ($copies as $copy) {
             if (basename($copy) === 'composer.json') {
-                $this->assertSame($this->boilerplate739(), file_get_contents($copy));
+                $this->assertSame($this->boilerplate72(), file_get_contents($copy));
             }
         }
     }
@@ -323,10 +334,10 @@ JSON;
      */
     public function testExmentNewButTheSamlLibrariesOld(): void
     {
-        $lock = '{"packages": [{"name": "exceedone/exment", "version": "v7.3.11"}, {"name": "onelogin/php-saml", "version": "3.11.1"}, {"name": "robrichards/xmlseclibs", "version": "3.1.5"}, {"name": "aacotroneo/laravel-saml2", "version": "2.1.0"}]}';
-        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+        $lock = '{"packages": [{"name": "exceedone/exment", "version": "v7.2.15"}, {"name": "onelogin/php-saml", "version": "3.11.1"}, {"name": "robrichards/xmlseclibs", "version": "3.1.5"}, {"name": "aacotroneo/laravel-saml2", "version": "2.1.0"}]}';
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate72());
         file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.lock', $lock);
-        $this->runner->lockAfter = '{"packages": [{"name": "exceedone/exment", "version": "v7.3.11"}, {"name": "onelogin/php-saml", "version": "4.6.0"}, {"name": "robrichards/xmlseclibs", "version": "4.0.2"}]}';
+        $this->runner->lockAfter = '{"packages": [{"name": "exceedone/exment", "version": "v7.2.15"}, {"name": "onelogin/php-saml", "version": "4.6.0"}, {"name": "robrichards/xmlseclibs", "version": "4.0.2"}]}';
 
         $this->pending(['--dry-run' => true])
             ->expectsOutputToContain('aacotroneo/laravel-saml2 taken out')
@@ -353,7 +364,7 @@ JSON;
 
     public function testNoBackup(): void
     {
-        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate72());
 
         $this->pending(['--force' => true, '--no-backup' => true])->assertExitCode(0)->run();
 
@@ -362,32 +373,32 @@ JSON;
 
     public function testAFailedComposerPutsTheFilesBack(): void
     {
-        $lock = '{"packages": [{"name": "exceedone/exment", "version": "v7.3.9"}]}';
-        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+        $lock = '{"packages": [{"name": "exceedone/exment", "version": "v7.2.14"}]}';
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate72());
         file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.lock', $lock);
         $this->runner->composerCode = 2;
 
         $this->pending(['--force' => true])->expectsOutputToContain('composer install')->assertExitCode(1)->run();
 
         $this->assertSame(['down', 'backup', 'composer', 'up'], $this->runner->calls);
-        $this->assertSame($this->boilerplate739(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
+        $this->assertSame($this->boilerplate72(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
         $this->assertSame($lock, file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.lock'));
     }
 
     public function testAFailedBackupStopsBeforeComposer(): void
     {
-        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate72());
         $this->runner->backupFails = true;
 
         $this->pending(['--force' => true])->assertExitCode(1)->run();
 
         $this->assertSame(['down', 'backup', 'up'], $this->runner->calls);
-        $this->assertSame($this->boilerplate739(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
+        $this->assertSame($this->boilerplate72(), file_get_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json'));
     }
 
     public function testAFailedUpdateIsTold(): void
     {
-        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate72());
         $this->runner->updateCode = 1;
 
         $this->pending(['--force' => true])->expectsOutputToContain('exment:update --force')->assertExitCode(1)->run();
