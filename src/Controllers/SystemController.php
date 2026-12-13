@@ -511,6 +511,14 @@ class SystemController extends AdminControllerBase
             if ($needsManual) {
                 $manualUrl = esc_html(\Exment::getManualUpdateNotice($latest)) . '<br />' . $manualUrl;
             }
+            // the one line that updates the site to the newest version of its line (composer is
+            // run on the server by the administrator, never from this screen)
+            if (\Exceedone\Exment\Services\Update\SiteUpgrade::enabled()) {
+                $manualUrl .= '<br />' . esc_html(exmtrans('system.version_upgrade_command', [
+                    'line' => \Exceedone\Exment\Services\Update\SiteUpgrade::LINE,
+                    'command' => \Exceedone\Exment\Services\Update\UpgradeHint::COMMAND,
+                ]));
+            }
             $form->display(exmtrans('system.call_update_howto'))
                         ->displayText($manualUrl)
                         ->escape(false);
