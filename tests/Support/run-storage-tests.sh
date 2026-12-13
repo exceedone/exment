@@ -68,8 +68,9 @@ if [ "$SHARD_COUNT" -gt 1 ]; then echo "shard $SHARD_INDEX of $SHARD_COUNT"; fi
 # workflow, provisioned outside any transaction): it skips on a database without it, so it runs here, on its own
 # database, with the fixture provisioned and its absence a failure.
 # MigrateFromOldSchemaTest makes the schema of an older version (6.2) out of the database and migrates it to the
-# end: it runs here, on a database of its own.
-for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$TESTS"/Unit/R3MultiValueWorkflowAuthorityTest.php "$TESTS"/Feature/MigrateFromOldSchemaTest.php; do
+# end; RestoreOldBackupsTest restores backups of the older versions (6.2, 7.x), which replaces the whole database:
+# they run here, on a database of their own.
+for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$TESTS"/Unit/R3MultiValueWorkflowAuthorityTest.php "$TESTS"/Feature/MigrateFromOldSchemaTest.php "$TESTS"/Feature/RestoreOldBackupsTest.php; do
     [ -f "$file" ] || continue
     name=$(basename "$file" .php)
     case " $SKIP " in *" $name "*) echo "skip   $name (STORAGE_TEST_SKIP)"; continue ;; esac
