@@ -62,6 +62,8 @@ class ChangePasswordController extends Controller
         $password = $request->get('password');
 
         $this->changePassword($user, $password);
+        // a new password: the failed logins before it are not counted any more
+        \Exceedone\Exment\Auth\LoginLockout::clearUser($user);
 
         $request->session()->forget(Define::SYSTEM_KEY_SESSION_PASSWORD_LIMIT);
         $request->session()->forget(Define::SYSTEM_KEY_SESSION_FIRST_CHANGE_PASSWORD);

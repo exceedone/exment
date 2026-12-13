@@ -108,6 +108,29 @@ class FileRoutesCoverageTest extends FeatureTestBase
     }
 
     /**
+     * An avatar is kept a day (still private, still revalidated after the login is checked);
+     * the other files keep the short time.
+     */
+    public function testAnAvatarIsKeptADay(): void
+    {
+        $this->loginAsAdmin();
+        $avatar = $this->store(FileType::AVATAR, TestDefine::FILE_TESTSTRING, 'avatar', 'cache_avatar.png');
+        $other = $this->store(FileType::CUSTOM_VALUE_DOCUMENT, TestDefine::FILE_TESTSTRING, 'claude_coverage', 'cache_other.txt');
+
+        $sent = $this->get(admin_url("files/{$avatar->uuid}"))->assertOk();
+        $this->assertStringContainsString('max-age=' . \Exceedone\Exment\Controllers\FileController::AVATAR_CACHE_SECONDS, strval($sent->headers->get('Cache-Control')));
+        $this->assertStringContainsString('private', strval($sent->headers->get('Cache-Control')));
+        $this->assertStringContainsString('max-age=' . \Exceedone\Exment\Controllers\FileController::BROWSER_CACHE_SECONDS, strval($this->get(admin_url("files/{$other->uuid}"))->assertOk()->headers->get('Cache-Control')));
+
+        $etag = strval($sent->headers->get('ETag'));
+        $this->get(admin_url("files/{$avatar->uuid}"), ['If-None-Match' => $etag])->assertStatus(304);
+
+        // logged out: no 304
+        auth()->guard('admin')->logout();
+        $this->assertNotSame(304, $this->get(admin_url("files/{$avatar->uuid}"), ['If-None-Match' => $etag])->getStatusCode());
+    }
+
+    /**
      * The time of each step is in the Server-Timing header (the database, the rights, the disk,
      * the storage asked whether the file is there and its type, the sending), and only the
      * steps run: a 304 has the database and the rights. Off by the config.
@@ -340,5 +363,38 @@ class FileRoutesCoverageTest extends FeatureTestBase
         }
 
         return (string) $response->streamedContent();
+    }
+
+    /**
+     * With no image set (no setting, or a setting cleared to null or ''), the favicon and the
+     * images of the login page answer 404 instead of 500. The pages link to them only when
+     * an image is set, so a 404 does not show anywhere.
+     */
+    public function testLoginPageImagesAndFaviconWithoutAFileAnswer404(): void
+    {
+        foreach ([
+            'site_favicon' => 'favicon',
+            'login_page_image' => 'auth/file/background',
+            'site_logo' => 'auth/file/header',
+        ] as $system_name => $uri) {
+            // no setting at all, then a setting saved as null, then as ''. Set directly: the
+            // setter would delete the file a setting may point at (the disk is outside the
+            // transaction).
+            foreach (['no setting', null, ''] as $value) {
+                System::where('system_name', $system_name)->delete();
+                if ($value !== 'no setting') {
+                    (new System())->forceFill(['system_name' => $system_name, 'system_value' => $value])->save();
+                }
+                System::clearCache();
+
+                $this->get(admin_url($uri))->assertStatus(404);
+            }
+        }
+    }
+
+    public function testGetDataOfNullOrEmptyIsNull(): void
+    {
+        $this->assertNull(ExmentFile::getData(''));
+        $this->assertNull(ExmentFile::getData([null, '']));
     }
 }

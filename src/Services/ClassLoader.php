@@ -67,7 +67,9 @@ class ClassLoader
 
         $this->called[$class] = true;
 
-        foreach ($this->dirs as $dir) {
+        // the folder of the plugin of the class first, and no other folder once the class is
+        // there: each look at a file costs, more on a server with open_basedir (no realpath cache)
+        foreach ($this->dirsFor($class) as $dir) {
             // get filepath
             $file = $this->getFilePath($dir['dir'], $dir['baseNamespace'], $class);
             if (!$file) {
@@ -86,7 +88,32 @@ class ClassLoader
                     \Log::error($th);
                 }
             }
+            if (class_exists($class, false) || interface_exists($class, false) || trait_exists($class, false) || enum_exists($class, false)) {
+                return;
+            }
         }
+    }
+
+    /**
+     * The folders to look in for a class: the ones whose namespace the class is in first, then
+     * the others, each in the order registered.
+     *
+     * @param string $class
+     * @return array<array<string, string>>
+     */
+    protected function dirsFor(string $class): array
+    {
+        $own = [];
+        $others = [];
+        foreach ($this->dirs as $dir) {
+            $base = trim($dir['baseNamespace'], '\\');
+            if ($base !== '' && strpos($class, $base . '\\') === 0) {
+                $own[] = $dir;
+            } else {
+                $others[] = $dir;
+            }
+        }
+        return array_merge($own, $others);
     }
 
 
@@ -106,7 +133,8 @@ class ClassLoader
         // removing base namespace class
         $removingClassPath = path_ltrim(str_replace($baseNamespace, '', $class), '')  . '.php';
 
-        foreach ([$defaultClassPath, $removingClassPath] as $path) {
+        // the same path once (a class outside the namespace of the folder gives the same one twice)
+        foreach (array_unique([$defaultClassPath, $removingClassPath]) as $path) {
             $file = path_join_os($dir, $path);
             $file = \Exment::replaceOsSeparator($file);
 

@@ -240,6 +240,18 @@ class RunProgress
     }
 
     /**
+     * A line of the log that is printed too (the output of the command): a step done that the person
+     * who runs it should know, not a warning.
+     *
+     * @param array<string, mixed> $context
+     */
+    public function notice(string $message, array $context = []): void
+    {
+        $this->log('INFO', $message, $context);
+        $this->print('  ' . SecretMasker::mask($message));
+    }
+
+    /**
      * @param array<string, mixed> $context
      */
     public function warn(string $message, array $context = []): void

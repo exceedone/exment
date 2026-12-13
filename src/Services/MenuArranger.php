@@ -37,7 +37,7 @@ class MenuArranger
     ];
 
     /** The settings, after the groups of the feature map (master is 90). */
-    public const SETTINGS = ['admin_data' => ['fa-th-large', 91], 'admin_user' => ['fa-users', 92], 'admin' => ['fa-cogs', 93]];
+    public const SETTINGS = ['admin_data' => ['fa-th-large', 91], 'admin_user' => ['fa-user-circle', 92], 'admin' => ['fa-cogs', 93]];
 
     /** The menus of the official plugins: [plugin_name => group]. */
     public const PLUGIN_GROUPS = ['ExmentPM' => 'project', 'ExmentSupportDesk' => 'it_support', 'ExmentCRM' => 'sales', 'ExmentSales' => 'sales'];

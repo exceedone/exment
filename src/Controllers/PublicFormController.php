@@ -134,8 +134,9 @@ class PublicFormController extends Controller
         try {
             $uri = boolval($this->public_form->getOption('use_confirm')) ? 'confirm' : 'create';
 
+            // the values of the URL (use URL values as defaults) stay in the address it sends to
             $form = $this->public_form->getForm($request)
-                ->setAction(url_join($this->public_form->getUrl(), $uri));
+                ->setAction(url_join($this->public_form->getUrl(), $uri) . $this->public_form->getDefaultQuery());
 
             $content = new PublicContent();
             $this->public_form->setContentOption($content);

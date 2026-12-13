@@ -272,7 +272,7 @@ class DashboardBox extends ModelBase implements Interfaces\TemplateImporterInter
                 // get target table
                 array_set($json, 'options.target_table_id', CustomTable::getEloquent(array_get($json, 'options.target_table_name'))->id ?? null);
                 // get target view using suuid
-                array_set($json, 'options.target_view_id', CustomView::findBySuuid(array_get($json, 'options.target_view_suuid'))->id ?? null);
+                array_set($json, 'options.target_view_id', CustomView::findBySuuid(\Exceedone\Exment\Services\TemplateImportExport\TemplateSuuids::get(CustomView::class, array_get($json, 'options.target_view_suuid')))->id ?? null);
                 break;
         }
 

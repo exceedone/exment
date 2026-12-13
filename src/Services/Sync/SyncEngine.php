@@ -445,6 +445,29 @@ class SyncEngine
     }
 
     /**
+     * Whether "exment:sync" has something to do now (the scheduler asks it before it starts the
+     * command): a mapping whose time has come.
+     */
+    public static function hasWork(): bool
+    {
+        if (!static::enabled()) {
+            return false;
+        }
+        return static::anyDue();
+    }
+
+    /**
+     * Whether a mapping's time has come (as due(), without starting it).
+     */
+    public static function anyDue(): bool
+    {
+        return SyncMapping::query()->where('enabled', true)
+            ->where(function ($query) {
+                $query->whereNull('next_run_at')->orWhere('next_run_at', '<=', Carbon::now());
+            })->exists();
+    }
+
+    /**
      * The mappings whose time has come (the schedule, every 5 minutes): a run each.
      *
      * @return array<int, SyncRun>

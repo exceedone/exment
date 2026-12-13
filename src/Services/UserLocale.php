@@ -25,6 +25,9 @@ class UserLocale
     /** the cookie of the language chosen on the login page */
     public const COOKIE_NAME = 'exment_locale';
 
+    /** @var array<int, string>|null the languages of the folders of resources/lang (installed()) */
+    protected static $folders;
+
     /**
      * A text of exmtrans in the language of the site (APP_LOCALE), for data made once for every
      * user (the tables and columns an installation or an update makes), whatever the language of
@@ -44,14 +47,19 @@ class UserLocale
      */
     public static function installed(): array
     {
-        $locales = [];
-        $dir = __DIR__ . '/../../resources/lang';
-        foreach ((array)glob($dir . '/*', GLOB_ONLYDIR) as $path) {
-            $name = basename((string)$path);
-            if (static::isLocaleName($name) && is_file($path . '/exment.php')) {
-                $locales[] = $name;
+        // the folders of Exment change only with Exment: read once (asked several times a request,
+        // and each look at a file costs more on a server with open_basedir)
+        if (!isset(static::$folders)) {
+            static::$folders = [];
+            $dir = __DIR__ . '/../../resources/lang';
+            foreach ((array)glob($dir . '/*', GLOB_ONLYDIR) as $path) {
+                $name = basename((string)$path);
+                if (static::isLocaleName($name) && is_file($path . '/exment.php')) {
+                    static::$folders[] = $name;
+                }
             }
         }
+        $locales = static::$folders;
 
         $extra = config('exment.system_locale_options');
         if (!is_nullorempty($extra)) {

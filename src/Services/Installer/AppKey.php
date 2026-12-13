@@ -3,32 +3,59 @@
 namespace Exceedone\Exment\Services\Installer;
 
 use Exceedone\Exment\Services\EnvService;
+use Exceedone\Exment\Services\SystemRequire\Security\AppKeySecurity;
 use Illuminate\Encryption\Encrypter;
 
 /**
  * A site not installed yet whose .env has no APP_KEY (an empty key in the zip): the first
  * request would end with a 500 (MissingAppKeyException, from the cookies) before the
  * install screen. The key is made here, before the cookies, and written to .env.
+ *
+ * The same when its APP_KEY is the one of a download zip (AppKeySecurity::isShipped): a key
+ * others have too is not a key of this site. Nothing is encrypted with it yet before the install.
  */
 class AppKey
 {
     /** @var \Closure|null fn(array $values): void, writes .env (tests) */
     public static $envWriter;
 
+    /** @var \Closure|null fn(): bool, whether the site is installed (tests) */
+    public static $installed;
+
     /**
-     * Make the key when it is missing on a site not installed. True when it was made.
+     * Make the key when it is missing (or the one of a download zip) on a site not installed.
+     * True when it was made.
      */
     public static function ensure(): bool
     {
-        if (strval(config('app.key')) !== '') {
-            return false;
-        }
         // an installed site without a key is a broken setting: not changed here
         // (a cached config is an installed site; else .env tells, as the Initialize middleware)
         // @phpstan-ignore larastan.noEnvCallsOutsideOfConfig
         if (app()->configurationIsCached() || boolval(env('EXMENT_INITIALIZE', false))) {
             return false;
         }
+        if (!static::needsNew() || (static::currentKey() !== '' && static::installed())) {
+            return false;
+        }
+        static::make();
+        return true;
+    }
+
+    /**
+     * Whether APP_KEY is empty, or the one of a download zip.
+     */
+    public static function needsNew(): bool
+    {
+        $key = static::currentKey();
+        return $key === '' || AppKeySecurity::isShipped($key);
+    }
+
+    /**
+     * A new key, written to .env and used by this process too. Only for a site where nothing is
+     * encrypted with the key of now (before the install): what was is not read again.
+     */
+    public static function make(): string
+    {
         $key = 'base64:' . base64_encode(Encrypter::generateKey(strval(config('app.cipher', 'AES-256-CBC'))));
         try {
             if (static::$envWriter) {
@@ -42,6 +69,16 @@ class AppKey
         }
         // this request too
         config(['app.key' => $key]);
-        return true;
+        return $key;
+    }
+
+    protected static function currentKey(): string
+    {
+        return trim(strval(config('app.key')));
+    }
+
+    protected static function installed(): bool
+    {
+        return static::$installed ? boolval(call_user_func(static::$installed)) : InstalledState::isInstalled();
     }
 }

@@ -470,6 +470,11 @@ class Define
         'master' => ['icon' => 'fa-database', 'order' => 90],
     ];
 
+    /**
+     * The menus of the system. No two menus of a new site with the same icon (the menu folded
+     * shows only the icons); the icons they had before are in the migration 2027_03_16_000001
+     * (the same new icons as 8.0.0).
+     */
     public const MENU_SYSTEM_DEFINITION = [
         'home' => [
             'uri' => '/',
@@ -482,7 +487,8 @@ class Define
         // the settings once on the detail page of the system settings (#2157)
         'safety_check_setting' => [
             'uri' => 'safety_check_setting',
-            'icon' => 'fa-heartbeat',
+            // not fa-heartbeat: the safety check itself (the page of every day) has it
+            'icon' => 'fa-sliders',
         ],
         'meili_setting' => [
             'uri' => 'meili_setting',
@@ -549,7 +555,8 @@ class Define
         // the guests (ISS02980)
         'guests' => [
             'uri' => 'guests',
-            'icon' => 'fa-user-secret',
+            // not fa-user-secret: the role groups have it
+            'icon' => 'fa-id-card-o',
         ],
         // the accounts not used and stopped (ISS00151)
         'account_inactivity' => [
@@ -585,7 +592,8 @@ class Define
         ],
         'menu' => [
             'uri' => 'auth/menu',
-            'icon' => 'fa-sitemap',
+            // not fa-sitemap: the table "organization" has it
+            'icon' => 'fa-bars',
         ],
         'template' => [
             'uri' => 'template',
@@ -593,7 +601,8 @@ class Define
         ],
         'cell_style_preset' => [
             'uri' => 'cell_style_preset',
-            'icon' => 'fa-paint-brush',
+            // not fa-paint-brush: the appearance has it
+            'icon' => 'fa-eyedropper',
         ],
         // the access by country (ISS00103): the system administrators only
         'country_filter' => [
@@ -624,7 +633,8 @@ class Define
         ],
         'backup' => [
             'uri' => 'backup',
-            'icon' => 'fa-database',
+            // not fa-database: the group "master" has it
+            'icon' => 'fa-floppy-o',
         ],
         'plugin' => [
             'uri' => 'plugin',

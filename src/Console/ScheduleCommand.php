@@ -47,11 +47,27 @@ class ScheduleCommand extends Command
     {
         $this->debugLog('Exment schedule command called.');
         $this->notify();
+        $this->backupRunsStopped();
         $this->backup();
         $this->clearOperationLog();
         $this->pluginBatch();
         $this->adminNotices();
         return 0;
+    }
+
+    /**
+     * The runs of the backup and the restore that stopped: marked stalled, and the working folders
+     * they left behind removed (they fill the disk).
+     */
+    protected function backupRunsStopped(): void
+    {
+        try {
+            if (\Exceedone\Exment\Services\BackupRestore\BackupRuns::tableReady()) {
+                \Exceedone\Exment\Services\BackupRestore\BackupRuns::markStalled();
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('[Exment] the runs of the backup that stopped: ' . $e->getMessage());
+        }
     }
 
     /**

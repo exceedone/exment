@@ -25,7 +25,7 @@ class CellStylePresetSettingController extends AdminControllerBase
 
     public function __construct()
     {
-        $this->setPageInfo(exmtrans('cell_style_preset.header'), exmtrans('cell_style_preset.header'), exmtrans('cell_style_preset.description'), 'fa-paint-brush');
+        $this->setPageInfo(exmtrans('cell_style_preset.header'), exmtrans('cell_style_preset.header'), exmtrans('cell_style_preset.description'), 'fa-eyedropper');
     }
 
     /**

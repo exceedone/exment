@@ -280,13 +280,21 @@ $(function () {
         return '<span class="kb-assignee"><span class="kb-av" style="background:' + avatarColor(text) + '">' +
             esc(String(text).charAt(0)) + '</span>' + esc(text) + '</span>';
     }
+    // a number with its unit: a one-letter or CJK unit sticks to the number (2d, 3h, 2日),
+    // a unit that is a word gets a space (2 ngày, 3 giờ, 3 Std.)
+    function withUnit(n, unit) {
+        unit = String(unit || '');
+        return n + (/^[A-Za-zÀ-ɏḀ-ỿ]{2,}/.test(unit) ? ' ' : '') + unit;
+    }
     function fmtH(h) {
         h = Math.round(h);
         if (h >= 24) {
             var d = Math.floor(h / 24), r = h % 24;
-            return d + L.day + (r ? r + L.hour : '');
+            var dt = withUnit(d, L.day), ht = r ? withUnit(r, L.hour) : '';
+            var spaced = dt !== d + String(L.day) || (ht && ht !== r + String(L.hour));
+            return dt + (ht ? (spaced ? ' ' : '') + ht : '');
         }
-        return h + L.hour;
+        return withUnit(h, L.hour);
     }
     // one number printed the way its own column is printed on the data list:
     // same currency mark, same digits, same thousand separators
@@ -945,7 +953,7 @@ $(function () {
                         esc(fmtNum(sum === null ? 0 : sum, D.sum_format)) + '</span>' : '') +
                     (D.col_age && items.length ? '<span class="kb-col-age" title="' + esc(L.col_age) + '">' +
                         '<i class="fa fa-hourglass-half"></i>' +
-                        (age === null ? '-' : age.toFixed(1) + L.day) + '</span>' : '') +
+                        (age === null ? '-' : withUnit(age.toFixed(1), L.day)) + '</span>' : '') +
                     '</div>';
                 html += '<div class="kb-list" data-col="' + esc(col.key) + '">';
                 if (!items.length) {

@@ -673,6 +673,31 @@ class DashboardController extends AdminControllerBase
         try {
             $link = '<a href="' . e(admin_url('feature')) . '">' . e(exmtrans('plugin_distribution.open_feature')) . '</a>';
             $only = static::adminOnlyNote();
+            // the SAML login is stopped: onelogin/php-saml is old (composer.json of an older site)
+            if (\Exceedone\Exment\Services\Login\Saml\SamlLibrary::stoppedForSettings()) {
+                admin_error(
+                    exmtrans('login.message.saml_library_stopped_title'),
+                    admin_html_message(\Exceedone\Exment\Services\Login\Saml\SamlLibrary::outdatedMessage()
+                        . '<br><a href="' . e(admin_url('login_setting')) . '">' . e(exmtrans('login.header')) . '</a>' . $only)
+                );
+            }
+            // APP_KEY is still the one of the download zip: others have it too (the security check says how)
+            if (\Exceedone\Exment\Services\SystemRequire\Security\AppKeySecurity::isShipped()) {
+                admin_error(
+                    exmtrans('security_check.item.app_key.label'),
+                    admin_html_message(e(exmtrans('security_check.item.app_key.shipped_warning')) . '<br>' . e(exmtrans('security_check.item.app_key.shipped_fix'))
+                        . '<br><a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
+                );
+            } elseif (\Exceedone\Exment\Services\SystemRequire\Security\AppKeySecurity::onlyPreviousShipped()) {
+                // the key was changed (rotate), but the one of the zip is still read: the steps left
+                admin_error(
+                    exmtrans('security_check.item.app_key.label'),
+                    admin_html_message(e(exmtrans('security_check.item.app_key.previous_shipped_warning')) . '<br>' . e(exmtrans('security_check.item.app_key.previous_shipped_fix'))
+                        . '<br><a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
+                );
+            }
+            // composer.json keeps composer update from bringing a new version (no error is shown there)
+            $this->showUpgradeBlock($only);
             foreach (\Exceedone\Exment\Services\PluginDistribution\AdminNotices::security() as $item) {
                 // a notice (a warning), not an error: nothing is broken, an update is waiting
                 admin_warning(
@@ -705,6 +730,45 @@ class DashboardController extends AdminControllerBase
             }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the notices to the administrators: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * composer.json keeps `composer update` from bringing a new version of Exment, without an
+     * error: the causes and the command that fixes them. Not on a server whose items are the
+     * operator's (a SaaS). Only the causes that stop the update for sure (the others are in the
+     * security check), and not with the notice of the SAML login (the same command fixes both).
+     */
+    protected function showUpgradeBlock(string $only): void
+    {
+        try {
+            if (!\Exceedone\Exment\Services\SystemRequire\Security\SecurityCheck::serverItemsShown()) {
+                return;
+            }
+            $causes = \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::blockingCauses(\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::causes());
+            if (count($causes) === 0 || \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::samlNoticeShown()) {
+                return;
+            }
+            $list = '';
+            foreach (\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::causeTexts($causes) as $text) {
+                $list .= '<li>' . e($text) . '</li>';
+            }
+            $command = \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::fixCommand();
+            admin_warning(
+                exmtrans('security_check.item.upgrade_block.notice_title'),
+                admin_html_message(e(exmtrans('security_check.item.upgrade_block.warning'))
+                    . '<ul style="margin:4px 0;">' . $list . '</ul>'
+                    . e(exmtrans('security_check.item.upgrade_block.fix'))
+                    . ($command !== '' ? '<pre class="exment-upgrade-block-command" style="white-space:pre-wrap;word-break:break-all;margin:4px 0;">' . e($command) . '</pre>' : '')
+                    // the same with composer, folded
+                    . ($command !== \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::FALLBACK_COMMAND
+                        ? '<details class="exment-upgrade-block-fallback" style="margin:4px 0;"><summary>' . e(exmtrans('security_check.item.upgrade_block.fallback')) . '</summary>'
+                            . '<pre style="white-space:pre-wrap;word-break:break-all;margin:4px 0;">' . e(\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::FALLBACK_COMMAND) . '</pre></details>'
+                        : '')
+                    . '<a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('[Exment] the check of composer.json: ' . $e->getMessage());
         }
     }
 
@@ -749,6 +813,13 @@ class DashboardController extends AdminControllerBase
                     . esc_html(exmtrans('system.version_needs_manual_link')) . '</a>';
             } else {
                 $content = '<a href="'. esc_html(\Exment::versionUpdateUrl()).'">'.esc_html(exmtrans("system.update_guide")).'</a>';
+            }
+            // the one line on the server (SSH); composer is never run from the screens
+            if (\Exceedone\Exment\Services\Update\SiteUpgrade::enabled()) {
+                $content .= '<br>' . esc_html(exmtrans('system.version_upgrade_command', [
+                    'line' => \Exceedone\Exment\Services\Update\SiteUpgrade::LINE,
+                    'command' => \Exceedone\Exment\Services\Update\UpgradeHint::COMMAND,
+                ]));
             }
             admin_info($title, admin_html_message($content . static::adminOnlyNote()));
         }

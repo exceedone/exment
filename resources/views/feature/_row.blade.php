@@ -57,9 +57,9 @@
         @else
             <input type="hidden" name="features[{{ $key }}][menu]" value="1">
             @if (!empty($f['pack']))
-                <span class="exm-feature-help">{{ exmtrans('feature.menu_pack') }} <a href="{{ $menu_url }}">{{ exmtrans('feature.menu_pack_link') }}</a></span>
+                <span class="exm-feature-help exm-feature-menu-note">{{ exmtrans('feature.menu_pack') }}</span><a class="exm-feature-help exm-feature-menu-link" href="{{ $menu_url }}">{{ exmtrans('feature.menu_pack_link') }}</a>
             @else
-                <span class="exm-feature-help">{{ exmtrans('feature.menu_none') }} <a href="{{ $menu_url }}">{{ exmtrans('feature.menu_link') }}</a></span>
+                <span class="exm-feature-help exm-feature-menu-note">{{ exmtrans('feature.menu_none') }}</span><a class="exm-feature-help exm-feature-menu-link" href="{{ $menu_url }}">{{ exmtrans('feature.menu_link') }}</a>
             @endif
         @endif
     </td>

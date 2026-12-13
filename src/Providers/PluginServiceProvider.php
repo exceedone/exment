@@ -38,6 +38,11 @@ class PluginServiceProvider extends ServiceProvider
             return;
         }
 
+        // exment:update and cache:clear: no plugin is read, so that a broken one cannot stop them
+        if (PluginBootGuard::skipsBoot()) {
+            return;
+        }
+
         // load plugins
         if (!canConnection() || !hasTable(SystemTableName::PLUGIN)) {
             return;

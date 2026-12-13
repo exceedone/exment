@@ -14,7 +14,6 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Guest\GuestPolicy;
 use Exceedone\Exment\Services\Guest\GuestSwitches;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Stopping an account and bringing it back (ISS00151, stage 1). A person is stopped with all their
@@ -33,7 +32,8 @@ class AccountSuspensions
     {
         if (static::$columns === null) {
             try {
-                static::$columns = Schema::hasColumn('login_users', 'suspended_at');
+                // the columns of login_users are read once for the request (GuestPolicy asks too)
+                static::$columns = hasColumn('login_users', 'suspended_at');
             } catch (\Throwable $e) {
                 static::$columns = false;
             }

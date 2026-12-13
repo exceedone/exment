@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Model\Traits;
 
 use Exceedone\Exment\Model;
 use Exceedone\Exment\Enums\TemplateImportResult;
+use Exceedone\Exment\Services\TemplateImportExport\TemplateSuuids;
 
 /**
  * Template logics
@@ -221,6 +222,25 @@ trait TemplateTrait
     }
 
     /**
+     * Whether the record found by the suuid of the template belongs to another table than the one
+     * the template names (only for a form or a view: they have custom_table_id).
+     *
+     * @param \Illuminate\Database\Eloquent\Model $obj
+     * @param array<string, mixed> $json
+     */
+    protected static function importTakesOverOtherTable($obj, array $json): bool
+    {
+        if (!($obj instanceof Model\CustomForm) && !($obj instanceof Model\CustomView)) {
+            return false;
+        }
+        $tableId = array_get($json, 'custom_table_id');
+        if (is_nullorempty($tableId) || is_nullorempty($obj->custom_table_id)) {
+            return false;
+        }
+        return strval($tableId) !== strval($obj->custom_table_id);
+    }
+
+    /**
      * set template Export Items.
      *
      * @return \Illuminate\Database\Eloquent\Model|void template items
@@ -271,7 +291,12 @@ trait TemplateTrait
                     $modelname = $uniqueKeyReplace['uniqueKeyClassName'];
                     $eloquentQuery = $modelname::query();
                     foreach ($replacedKeyValues as $replacedKey => $replacedValue) {
-                        $eloquentQuery->where($replacedKey, array_get($json, $replacedValue));
+                        $value = array_get($json, $replacedValue);
+                        // a form or view given a new suuid on this import (TemplateSuuids)
+                        if ($replacedKey === 'suuid') {
+                            $value = TemplateSuuids::get($modelname, $value);
+                        }
+                        $eloquentQuery->where($replacedKey, $value);
                     }
                     $eloquent = $eloquentQuery->first();
                     // if has $eloquent, replace json value
@@ -317,6 +342,16 @@ trait TemplateTrait
 
         // @phpstan-ignore-next-line
         $obj = static::firstOrNew($obj_keys);
+
+        // A form or view of another table has this suuid (the template came from this site, with
+        // its table renamed): import a new one, not take that one over and add columns to it.
+        if ($obj->exists && $keys === ['suuid'] && static::importTakesOverOtherTable($obj, $json)) {
+            $suuid = short_uuid();
+            TemplateSuuids::set(static::class, strval(array_get($json, 'suuid')), $suuid);
+            $json['suuid'] = $suuid;
+            $obj = new static();
+            $obj->suuid = $suuid;
+        }
 
         // if record is exists already skip process, when update
         if ($is_update && $obj->exists) {

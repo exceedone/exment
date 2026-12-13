@@ -403,6 +403,56 @@ class MenuVisibilityTest extends FeatureTestBase
         $this->assertArrayHasKey('mvis-limited', $this->rows());
     }
 
+    /**
+     * A group only for some role groups (e.g. the group of a pack, for the role groups of the
+     * pack) with tables in it: a user who is not in those role groups but has a permission on a
+     * table of it (given by another role group) sees the group with that table, and nothing else
+     * of it; with no permission on a table of it, not the group.
+     */
+    public function testAGroupForSomeRoleGroupsShowsTheTablesOfTheUser(): void
+    {
+        $this->setFeatures([\Exceedone\Exment\Services\Features::SITE_THEME => ['enabled' => false, 'role_groups' => null, 'menu' => true]]);
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL);
+        $none = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NO_PERMISSION);
+        $pack = $this->insertMenu(['title' => 'mvis-pack', 'menu_type' => 'parent_node', 'menu_name' => 'mvis_pack', 'options' => ['visible_role_groups' => [$this->roleGroupId]]]);
+        $this->insertMenu(['parent_id' => $pack, 'order' => 1, 'title' => 'mvis-pack-table', 'menu_type' => 'table', 'menu_name' => 'mvis_pack_table', 'menu_target' => $table->id]);
+        $this->insertMenu(['parent_id' => $pack, 'order' => 2, 'title' => 'mvis-pack-none', 'menu_type' => 'table', 'menu_name' => 'mvis_pack_none', 'menu_target' => $none->id]);
+        $this->insertMenu(['parent_id' => $pack, 'order' => 3, 'title' => 'mvis-pack-ext', 'menu_type' => 'custom', 'menu_name' => 'mvis_pack_ext', 'uri' => 'https://example.com/pack']);
+        $closed = $this->insertMenu(['title' => 'mvis-closed', 'menu_type' => 'parent_node', 'menu_name' => 'mvis_closed', 'options' => ['visible_role_groups' => [$this->roleGroupId]]]);
+        $this->insertMenu(['parent_id' => $closed, 'title' => 'mvis-closed-none', 'menu_type' => 'table', 'menu_name' => 'mvis_closed_none', 'menu_target' => $none->id]);
+
+        // user2: not in the role group; a permission on the first table only
+        $user2 = $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $tree = $this->treeTitles(MenuVisibility::forUser($user2)->tree());
+        $this->assertContains('mvis-pack', $tree);
+        $this->assertContains('mvis-pack-table', $tree);
+        foreach (['mvis-pack-none', 'mvis-pack-ext', 'mvis-closed', 'mvis-closed-none'] as $title) {
+            $this->assertNotContains($title, $tree, $title);
+        }
+        $this->assertSame($tree, $this->treeTitles(app(\Exceedone\Exment\Exment::class)->menu()), 'the sidebar');
+        $sidebar = $this->sidebar();
+        foreach (['mvis-pack', 'mvis-pack-table'] as $title) {
+            $this->assertStringContainsString('<span>' . $title . '</span>', $sidebar, $title);
+        }
+        foreach (['mvis-pack-none', 'mvis-pack-ext', 'mvis-closed', 'mvis-closed-none'] as $title) {
+            $this->assertStringNotContainsString('<span>' . $title . '</span>', $sidebar, $title);
+        }
+
+        // user1: in the role group, sees all of it the permissions allow
+        $user1 = $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $tree = $this->treeTitles(MenuVisibility::forUser($user1)->tree());
+        foreach (['mvis-pack', 'mvis-pack-table', 'mvis-pack-ext'] as $title) {
+            $this->assertContains($title, $tree, $title);
+        }
+
+        // a system administrator: everything
+        $admin = $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $tree = $this->treeTitles(MenuVisibility::forUser($admin)->tree());
+        foreach (['mvis-pack', 'mvis-pack-table', 'mvis-pack-none', 'mvis-pack-ext', 'mvis-closed', 'mvis-closed-none'] as $title) {
+            $this->assertContains($title, $tree, $title);
+        }
+    }
+
     public function testTheOrganizationsNotUsed(): void
     {
         $admin = $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
