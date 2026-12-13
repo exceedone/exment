@@ -967,7 +967,7 @@ return [
                 'warning' => 'APP_KEY is missing or still a sample value.',
                 'fix' => 'Run php artisan key:generate on the server. On a site already in use, a new key makes the values saved encrypted (the password of the mail server...) unreadable: set them again.',
                 'shipped_warning' => 'APP_KEY is the one shipped in the download zip.',
-                'shipped_fix' => 'Run php artisan key:generate on the server. Everyone is then logged out and logs in again. The values saved encrypted (the password of the mail server...) become unreadable: set them again.',
+                'shipped_fix' => 'Change the key on the server, keeping the saved data: php artisan exment:backup, then php artisan exment:app-key rotate and php artisan exment:app-key migrate. When php artisan exment:app-key status shows nothing left, run php artisan exment:app-key forget-previous (until then the old key is still accepted). Everyone signs in again.',
             ],
             'app_env' => [
                 'label' => 'Environment (APP_ENV)',

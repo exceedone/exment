@@ -947,7 +947,7 @@ return [
                 'warning' => 'APP_KEY가 없거나 샘플 값 그대로입니다.',
                 'fix' => '서버에서 php artisan key:generate를 실행하십시오. 이미 사용 중인 사이트에서 키를 변경하면 암호화하여 저장한 값(메일 서버 비밀번호 등)을 읽을 수 없게 됩니다. 이 경우 다시 설정하십시오.',
                 'shipped_warning' => 'APP_KEY가 다운로드한 zip에 포함된 값 그대로입니다.',
-                'shipped_fix' => '서버에서 php artisan key:generate를 실행하십시오. 그러면 모든 사용자가 로그아웃되어 다시 로그인해야 합니다. 암호화하여 저장한 값(메일 서버 비밀번호 등)은 읽을 수 없게 되므로 다시 설정하십시오.',
+                'shipped_fix' => '저장된 데이터를 유지한 채 서버에서 키를 변경하십시오. php artisan exment:backup 후 php artisan exment:app-key rotate 와 php artisan exment:app-key migrate 를 실행합니다. php artisan exment:app-key status 에서 남은 항목이 없으면 php artisan exment:app-key forget-previous 를 실행하십시오(그 전까지는 이전 키도 계속 허용됩니다). 변경 후 모든 사용자가 다시 로그인해야 합니다.',
             ],
             'app_env' => [
                 'label' => '실행 환경(APP_ENV)',
