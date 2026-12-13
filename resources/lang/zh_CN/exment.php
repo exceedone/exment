@@ -1073,7 +1073,7 @@ return [
             'saml_library' => [
                 'label' => 'SAML 登录所需的库',
                 'explain' => 'SAML 登录设置需要服务器上安装库 onelogin/php-saml。',
-                'warning' => '已设置 SAML 登录，但未安装库 onelogin/php-saml，SAML 登录无法使用。请在服务器上运行 composer require onelogin/php-saml。',
+                'warning' => '已设置 SAML 登录，但未安装库 onelogin/php-saml，SAML 登录无法使用。请在服务器上运行 composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0。',
             ],
         ],
     ],
@@ -2174,7 +2174,7 @@ IP 地址: :ip
         ],
         'message' => [
             'not_install_library' => '※尚未设置执行 :name 所需的库。请按照<a href=":url" target="_blank">此处<i class="fa fa-external-link"></i></a>的步骤进行安装。',
-            'saml_library_missing' => 'SAML 登录需要库 onelogin/php-saml，但尚未安装。请在服务器的 Exment 文件夹中运行：composer require :package',
+            'saml_library_missing' => 'SAML 登录需要库 onelogin/php-saml，但尚未安装。请在服务器的 Exment 文件夹中运行：:command',
             'saml_library_outdated' => '※SAML 库版本过旧（onelogin/php-saml :version，robrichards/xmlseclibs :xmlseclibs_version）。要更新到 onelogin/php-saml 4.6，请在服务器的 Exment 文件夹中运行：:command',
             'login_provider_caution' => '※首先，需要进行 OAuth 登录的附加设置。请按照<a href=":url" target="_blank">此处<i class="fa fa-external-link"></i></a>的步骤进行安装。',
             'login_test_description' => '使用已设置的登录信息进行登录测试。<br />建议在启用登录设置之前先进行登录测试。<br>※如果更改了设置值，请先保存再进行测试。',

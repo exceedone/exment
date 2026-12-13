@@ -358,7 +358,7 @@ class AutomationEngineTest extends UnitTestBase
                     $options['progress'](0, $received, 0, 0);
                 }
             } catch (\Throwable $ex) {
-                return \GuzzleHttp\Promise\Create::rejectionFor(new \GuzzleHttp\Exception\TransferException('aborted by the progress callback', 0, $ex));
+                return \GuzzleHttp\Promise\Create::rejectionFor(new \GuzzleHttp\Exception\ConnectException('aborted by the progress callback', $request, $ex));
             }
             return \GuzzleHttp\Promise\Create::promiseFor($response);
         };

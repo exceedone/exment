@@ -23,6 +23,6 @@ class SamlLibrarySecurity extends SecurityBase
 
     public function getFixText(): ?string
     {
-        return $this->checkResult() === SystemRequireResult::OK ? null : 'composer require ' . SamlAuth::PACKAGE;
+        return $this->checkResult() === SystemRequireResult::OK ? null : SamlAuth::requireCommand();
     }
 }

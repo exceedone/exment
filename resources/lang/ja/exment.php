@@ -1093,7 +1093,7 @@ return [
             'saml_library' => [
                 'label' => 'SAML ログインのライブラリ',
                 'explain' => 'SAML ログインの設定には、サーバーにライブラリ onelogin/php-saml が要ります。',
-                'warning' => 'SAML ログインが設定されていますが、ライブラリ onelogin/php-saml が入っていないため、SAML ログインが動きません。サーバーで composer require onelogin/php-saml を実行してください。',
+                'warning' => 'SAML ログインが設定されていますが、ライブラリ onelogin/php-saml が入っていないため、SAML ログインが動きません。サーバーで composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0 を実行してください。',
             ],
         ],
     ],
@@ -2242,7 +2242,7 @@ IPアドレス: :ip
 
         'message' => [
             'not_install_library' => '※:nameを実行するためのライブラリが設定されていません。 <a href=":url" target="_blank">こちら<i class="fa fa-external-link"></i></a> の手順でインストールを行ってください。',
-            'saml_library_missing' => 'SAML ログインには、ライブラリ onelogin/php-saml が要りますが、入っていません。サーバーの Exment のフォルダーで、次を実行してください: composer require :package',
+            'saml_library_missing' => 'SAML ログインには、ライブラリ onelogin/php-saml が要りますが、入っていません。サーバーの Exment のフォルダーで、次を実行してください: :command',
             'saml_library_outdated' => '※SAML のライブラリが古いです（onelogin/php-saml :version、robrichards/xmlseclibs :xmlseclibs_version）。onelogin/php-saml 4.6 にするため、サーバーの Exment のフォルダーで、次を実行してください: :command',
             'login_provider_caution' => '※はじめに、OAuthのログインを行うための追加設定が必要です。 <a href=":url" target="_blank">こちら<i class="fa fa-external-link"></i></a> の手順でインストールを行ってください。',
             'login_test_description' => '設定したログイン情報で、ログインのテストを行います。<br />ログイン設定を有効化する前に、ログインテストを実施することをおすすめします。<br>※設定値を変更していた場合、先に保存を行ってから、テストを行ってください。',
