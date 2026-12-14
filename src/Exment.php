@@ -121,6 +121,8 @@ class Exment
                 $tree = \Exceedone\Exment\Services\Site\SiteMenu::withLinksToTheSettings($tree, $whole);
             }
         }
+        // a group with one menu the user sees: that menu in its place (only the drawing)
+        $tree = \Exceedone\Exment\Services\MenuVisibility::withoutGroupsOfOne($tree);
 
         $key = 'exment_sidebar_menu_html_' . md5(strval(json_encode([
             $tree,
