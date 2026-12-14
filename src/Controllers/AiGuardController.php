@@ -23,9 +23,14 @@ use Illuminate\Http\Request;
  * The features of AI that use BYO AI (ISS03119): the model of AI-OCR (only the models that read
  * documents, AiVision) and of the chatbot (none by default: off), and what they sent (the send log,
  * never the data).
+ *
+ * The limits of the cost of AI (ISS03119, AiCostFields): the monthly limit of the site and of a
+ * person, the caps of one request, the prices of the models not known, and the use of this month.
  */
 class AiGuardController extends SystemSettingPageControllerBase
 {
+    use AiCostFields;
+
     public function __construct()
     {
         $this->setPageInfo(exmtrans('ai_guard.header'), exmtrans('ai_guard.header'), exmtrans('ai_guard.description'), 'fa-shield');
@@ -64,7 +69,7 @@ class AiGuardController extends SystemSettingPageControllerBase
             'limit_user_rows' => $settings['limits']['user_rows'],
             'byo_ai_ocr_model' => ByoAiOcr::model(),
             'byo_ai_chat_model' => ByoAiChat::model(),
-        ];
+        ] + $this->costValues();
     }
 
     /**
@@ -73,6 +78,8 @@ class AiGuardController extends SystemSettingPageControllerBase
     public function index(Request $request, Content $content)
     {
         $content = parent::index($request, $content);
+        // what AI cost this month (an estimate)
+        $content->row(new Box(strval(exmtrans('ai_guard.cost.usage_header')), static::costUsageHtml()));
         // what the features of AI sent (never the data)
         $content->row(new Box(strval(exmtrans('byo_ai_feature.sent.header')), AiFeatureLog::html()));
         // who may use the features that give data to an AI (Feature management)
@@ -130,6 +137,11 @@ class AiGuardController extends SystemSettingPageControllerBase
     protected function setFields(WidgetForm $form): void
     {
         $form->descriptionHtml(esc_html(exmtrans('ai_guard.description')));
+        // the limit of the cost of the site: reached, near, or the default
+        $banner = static::costBannerHtml();
+        if ($banner !== '') {
+            $form->descriptionHtml($banner);
+        }
 
         $form->exmheader(exmtrans('ai_guard.allow.clients_header'))->hr();
         $form->switchbool('clients_enabled', exmtrans('ai_guard.allow.clients_enabled'))
@@ -178,6 +190,9 @@ class AiGuardController extends SystemSettingPageControllerBase
             ->disableClear()
             ->help(exmtrans('ai_guard.chat.help'));
 
+        // the limits of the cost of AI (all the uses by the server)
+        $this->setCostFields($form);
+
         $form->descriptionHtml('<a href="' . esc_html(admin_url('ai_usage')) . '"><i class="fa fa-bar-chart" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_usage.header')) . '</a>');
         $form->descriptionHtml('<a href="' . esc_html(admin_url('ai_masking')) . '"><i class="fa fa-eye-slash" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_masking.header')) . '</a>');
     }
@@ -187,6 +202,11 @@ class AiGuardController extends SystemSettingPageControllerBase
      */
     public function post(Request $request)
     {
+        // the limits of the cost first: a wrong number saves nothing
+        $errors = $this->saveCost($request);
+        if (!is_null($errors)) {
+            return back()->withInput()->withErrors($errors);
+        }
         $list = fn (string $key) => array_values(array_filter(array_map('strval', (array)$request->get($key, [])), fn ($v) => $v !== ''));
         AiGuard::saveAllowed(
             boolval($request->get('clients_enabled')),

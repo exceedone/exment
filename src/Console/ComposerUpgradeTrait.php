@@ -34,7 +34,7 @@ trait ComposerUpgradeTrait
         if ($backup) {
             $lines[] = 'the backup of Exment (php artisan exment:backup)';
         }
-        $lines[] = 'composer update -W --no-interaction' . ($ignorePlatform ? ' --ignore-platform-reqs' : '');
+        $lines[] = 'composer update -W --no-interaction --optimize-autoloader' . ($ignorePlatform ? ' --ignore-platform-reqs' : '');
         $lines[] = 'php artisan exment:update (the database, with the new code)';
         $lines[] = 'php artisan up';
         return $lines;
@@ -92,7 +92,7 @@ trait ComposerUpgradeTrait
             }
 
             $composer = SiteUpgrade::composerCommand() ?? ['composer'];
-            $arguments = array_merge($composer, ['update', '-W', '--no-interaction']);
+            $arguments = array_merge($composer, ['update', '-W', '--no-interaction', '--optimize-autoloader']);
             if ($ignorePlatform) {
                 $arguments[] = '--ignore-platform-reqs';
             }

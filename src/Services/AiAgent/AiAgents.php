@@ -35,8 +35,8 @@ class AiAgents
     /** The longest instruction of a run (the description of the work). */
     public const INSTRUCTION_LENGTH = 4000;
 
-    /** The reason of a run not queued: the monthly cost limit of the site is reached. */
-    public const MONTHLY_LIMIT = 'monthly_limit';
+    /** The reason of a run not queued: the monthly cost limit of the site is reached (of the person: AiCostLimits::MONTHLY_LIMIT_USER). */
+    public const MONTHLY_LIMIT = \Exceedone\Exment\Services\Ai\AiCostLimits::MONTHLY_LIMIT;
 
     /**
      * Whether the AI agents are used on the site.
@@ -130,8 +130,10 @@ class AiAgents
             return $run;
         }
 
-        if (static::monthlyLimitReached()) {
-            $run->markFailed(static::MONTHLY_LIMIT, 'The monthly cost limit of the AI agents is reached.');
+        // the monthly limits of the cost of AI (of the site, of the person who asked: AiCostLimits)
+        $refusal = \Exceedone\Exment\Services\Ai\AiCostLimits::refusal($requestedUserId);
+        if (!is_null($refusal)) {
+            $run->markFailed($refusal, 'The monthly cost limit of AI is reached.');
             return $run;
         }
 
@@ -163,11 +165,11 @@ class AiAgents
     }
 
     /**
-     * Whether the cost of the runs of this month reached the limit of the site (0: no limit).
+     * Whether the cost of AI of this month (the AI workers, AI-OCR, the chatbot) reached the
+     * monthly limit of the site (AiCostLimits: the screen, .env, else the default; 0: no limit).
      */
     public static function monthlyLimitReached(): bool
     {
-        $limit = floatval(config('exment.ai_agent.monthly_cost_limit', 0));
-        return $limit > 0 && AiAgentRun::costThisMonth() >= $limit;
+        return \Exceedone\Exment\Services\Ai\AiCostLimits::refusal(null) === \Exceedone\Exment\Services\Ai\AiCostLimits::MONTHLY_LIMIT;
     }
 }

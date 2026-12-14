@@ -429,11 +429,10 @@ class MenuVisibilityTest extends FeatureTestBase
             $this->assertNotContains($title, $tree, $title);
         }
         $this->assertSame($tree, $this->treeTitles(app(\Exceedone\Exment\Exment::class)->menu()), 'the sidebar');
+        // the page: the group with one menu for user2 is drawn as that menu (withoutGroupsOfOne)
         $sidebar = $this->sidebar();
-        foreach (['mvis-pack', 'mvis-pack-table'] as $title) {
-            $this->assertStringContainsString('<span>' . $title . '</span>', $sidebar, $title);
-        }
-        foreach (['mvis-pack-none', 'mvis-pack-ext', 'mvis-closed', 'mvis-closed-none'] as $title) {
+        $this->assertStringContainsString('<span>mvis-pack-table</span>', $sidebar);
+        foreach (['mvis-pack', 'mvis-pack-none', 'mvis-pack-ext', 'mvis-closed', 'mvis-closed-none'] as $title) {
             $this->assertStringNotContainsString('<span>' . $title . '</span>', $sidebar, $title);
         }
 
@@ -475,10 +474,11 @@ class MenuVisibilityTest extends FeatureTestBase
 
         $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $sidebar = $this->sidebar();
-        foreach (['mvis-open', 'mvis-table', 'mvis-sys-menu', 'mvis-plugin', 'mvis-limited', 'mvis-admin-role', 'mvis-site', 'mvis-empty-site'] as $title) {
+        // (the groups with one menu, mvis-limited and mvis-admin, are drawn as that menu)
+        foreach (['mvis-open', 'mvis-table', 'mvis-sys-menu', 'mvis-plugin', 'mvis-limited-ext', 'mvis-admin-role', 'mvis-site', 'mvis-empty-site'] as $title) {
             $this->assertStringContainsString('<span>' . $title . '</span>', $sidebar, $title);
         }
-        foreach (['mvis-sys-studio', 'mvis-studio-link', 'mvis-map', 'mvis-empty-map', 'mvis-gone-table', 'mvis-gone-plugin'] as $title) {
+        foreach (['mvis-limited', 'mvis-admin', 'mvis-sys-studio', 'mvis-studio-link', 'mvis-map', 'mvis-empty-map', 'mvis-gone-table', 'mvis-gone-plugin'] as $title) {
             $this->assertStringNotContainsString('<span>' . $title . '</span>', $sidebar, $title);
         }
 
@@ -490,6 +490,125 @@ class MenuVisibilityTest extends FeatureTestBase
         foreach (['mvis-sys-menu', 'mvis-limited', 'mvis-admin', 'mvis-sys-studio', 'mvis-map', 'mvis-empty-map'] as $title) {
             $this->assertStringNotContainsString('<span>' . $title . '</span>', $sidebar, $title);
         }
+    }
+
+    /**
+     * A group with one menu the user sees is drawn as that menu: its icon, title and link, at
+     * the place of the group (a plain item of the menu, not a folder to open). A group with two
+     * menus stays a folder; a group of two with one the user sees is drawn as that one. Only the
+     * drawing: the tree and the rows are as they were.
+     */
+    public function testAGroupWithOneMenuIsDrawnAsThatMenu(): void
+    {
+        $this->setFeatures([\Exceedone\Exment\Services\Features::SITE_THEME => ['enabled' => false, 'role_groups' => null, 'menu' => true]]);
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL);
+        $none = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NO_PERMISSION);
+        $one = $this->insertMenu(['title' => 'mvis-one', 'icon' => 'fa-folder', 'menu_type' => 'parent_node', 'menu_name' => 'mvis_one']);
+        $oneChild = $this->insertMenu(['parent_id' => $one, 'title' => 'mvis-one-child', 'icon' => 'fa-rocket', 'menu_type' => 'table', 'menu_name' => 'mvis_one_child', 'menu_target' => $table->id]);
+        $two = $this->insertMenu(['title' => 'mvis-two', 'icon' => 'fa-folder', 'menu_type' => 'parent_node', 'menu_name' => 'mvis_two']);
+        $twoSeen = $this->insertMenu(['parent_id' => $two, 'order' => 1, 'title' => 'mvis-two-seen', 'icon' => 'fa-anchor', 'menu_type' => 'table', 'menu_name' => 'mvis_two_seen', 'menu_target' => $table->id]);
+        $this->insertMenu(['parent_id' => $two, 'order' => 2, 'title' => 'mvis-two-none', 'icon' => 'fa-ban', 'menu_type' => 'table', 'menu_name' => 'mvis_two_none', 'menu_target' => $none->id]);
+        // a group whose one menu is a group of one
+        $outer = $this->insertMenu(['title' => 'mvis-outer', 'menu_type' => 'parent_node', 'menu_name' => 'mvis_outer']);
+        $inner = $this->insertMenu(['parent_id' => $outer, 'title' => 'mvis-inner', 'menu_type' => 'parent_node', 'menu_name' => 'mvis_inner']);
+        $deep = $this->insertMenu(['parent_id' => $inner, 'title' => 'mvis-deep', 'icon' => 'fa-leaf', 'menu_type' => 'custom', 'menu_name' => 'mvis_deep', 'uri' => 'https://example.com/deep']);
+        System::clearRequestSession();
+        $href = admin_url('data/' . TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL);
+
+        // a system administrator: one menu in mvis-one, two in mvis-two
+        $admin = $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $sidebar = $this->sidebar();
+        // mvis-one: its menu, at its place, with the menu's icon, title and link; no folder
+        $this->assertMatchesRegularExpression('/<li data-menu-id="' . $oneChild . '">\s*<a href="' . preg_quote($href, '/') . '"[^>]*>\s*<i class="fa fa-rocket"><\/i>\s*<span>mvis-one-child<\/span>/', $sidebar);
+        $this->assertStringNotContainsString('<span>mvis-one</span>', $sidebar);
+        $this->assertStringNotContainsString('data-menu-id="' . $one . '"', $sidebar);
+        // the page of that menu: it is an item of the top of the menu (not in a folder), the
+        // one the menu marks "active" on its page as any item at the top (the link is the page)
+        $this->assertSame([], $this->foldersAround($sidebar, 'data-menu-id="' . $oneChild . '"'));
+        // mvis-two: the folder with its two menus, as before
+        $this->assertStringContainsString('<li class="treeview" data-menu-id="' . $two . '">', $sidebar);
+        foreach (['mvis-two', 'mvis-two-seen', 'mvis-two-none'] as $title) {
+            $this->assertStringContainsString('<span>' . $title . '</span>', $sidebar, $title);
+        }
+        $this->assertSame([strval($two)], $this->foldersAround($sidebar, 'data-menu-id="' . $twoSeen . '"'));
+        // a group of one in a group: the menu at the end
+        $this->assertStringContainsString('<span>mvis-deep</span>', $sidebar);
+        $this->assertSame([], $this->foldersAround($sidebar, 'data-menu-id="' . $deep . '"'));
+        foreach (['mvis-outer', 'mvis-inner'] as $title) {
+            $this->assertStringNotContainsString('<span>' . $title . '</span>', $sidebar, $title);
+        }
+        // only the drawing: the tree has the groups
+        $tree = $this->treeTitles(MenuVisibility::forUser($admin)->tree());
+        foreach (['mvis-one', 'mvis-one-child', 'mvis-two', 'mvis-outer', 'mvis-inner', 'mvis-deep'] as $title) {
+            $this->assertContains($title, $tree, $title);
+        }
+
+        // user2: a permission on the table of mvis-two-seen only, mvis-two is drawn as it
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $sidebar = $this->sidebar();
+        $this->assertMatchesRegularExpression('/<li data-menu-id="' . $twoSeen . '">\s*<a href="' . preg_quote($href, '/') . '"[^>]*>\s*<i class="fa fa-anchor"><\/i>\s*<span>mvis-two-seen<\/span>/', $sidebar);
+        $this->assertSame([], $this->foldersAround($sidebar, 'data-menu-id="' . $twoSeen . '"'));
+        foreach (['mvis-two', 'mvis-two-none'] as $title) {
+            $this->assertStringNotContainsString('<span>' . $title . '</span>', $sidebar, $title);
+        }
+        // the rows are as they were
+        $this->assertSame($two, intval(Menu::query()->where('menu_name', 'mvis_two')->value('id')));
+        $this->assertSame($two, intval(Menu::query()->where('menu_name', 'mvis_two_seen')->value('parent_id')));
+    }
+
+    public function testWithoutGroupsOfOne(): void
+    {
+        $tree = [
+            ['id' => 1, 'title' => 'one', 'icon' => 'fa-folder', 'children' => [
+                ['id' => 2, 'title' => 'child', 'icon' => 'fa-rocket', 'uri' => 'data/a'],
+            ]],
+            ['id' => 3, 'title' => 'two', 'children' => [
+                ['id' => 4, 'title' => 'a', 'uri' => 'data/a'],
+                ['id' => 5, 'title' => 'b', 'uri' => 'data/b'],
+            ]],
+            ['id' => 6, 'title' => 'empty', 'children' => []],
+            ['id' => 7, 'title' => 'leaf', 'uri' => 'data/c'],
+            ['id' => 8, 'title' => 'outer', 'children' => [
+                ['id' => 9, 'title' => 'inner', 'children' => [['id' => 10, 'title' => 'deep', 'uri' => 'data/d']]],
+            ]],
+            // a group whose one menu is a group of two: the group of two in its place
+            ['id' => 11, 'title' => 'wrap', 'children' => [
+                ['id' => 12, 'title' => 'pair', 'children' => [['id' => 13, 'title' => 'x', 'uri' => 'x'], ['id' => 14, 'title' => 'y', 'uri' => 'y']]],
+            ]],
+            // the link to the admin screens of the site is not drawn alone
+            ['id' => 15, 'title' => 'more', 'children' => [['id' => '', 'title' => 'more settings', 'uri' => 'table', 'site_more_settings' => true]]],
+        ];
+        $drawn = MenuVisibility::withoutGroupsOfOne($tree);
+        $this->assertSame(['child', 'two', 'empty', 'leaf', 'deep', 'pair', 'more'], array_column($drawn, 'title'));
+        $this->assertSame(['id' => 2, 'title' => 'child', 'icon' => 'fa-rocket', 'uri' => 'data/a'], $drawn[0]);
+        $this->assertSame($tree[1], $drawn[1]);
+        $this->assertSame($tree[2], $drawn[2]);
+        $this->assertSame($tree[3], $drawn[3]);
+        $this->assertSame(['id' => 10, 'title' => 'deep', 'uri' => 'data/d'], $drawn[4]);
+        $this->assertSame($tree[5]['children'][0], $drawn[5]);
+        $this->assertSame($tree[6], $drawn[6]);
+    }
+
+    /**
+     * The ids of the folders (li.treeview) an item of the drawn menu is in, the nearest first.
+     *
+     * @return string[]
+     */
+    protected function foldersAround(string $sidebar, string $needle): array
+    {
+        $at = strpos($sidebar, $needle);
+        $this->assertNotFalse($at, $needle);
+        $before = substr($sidebar, 0, intval($at));
+        preg_match_all('/<li class="treeview" data-menu-id="([^"]*)">|<\/li>|<li\b[^>]*>/', $before, $m, PREG_SET_ORDER);
+        $stack = [];
+        foreach ($m as $tag) {
+            if ($tag[0] === '</li>') {
+                array_pop($stack);
+            } else {
+                $stack[] = isset($tag[1]) && $tag[1] !== '' ? $tag[1] : null;
+            }
+        }
+        return array_values(array_reverse(array_filter($stack, 'is_string')));
     }
 
     // Services\MenuVisibility itself ---------------------------------------------------

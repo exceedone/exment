@@ -20,8 +20,8 @@ class UpgradeHint
      * The update to a newer version of the line (the version notices): composer brings it, then
      * exment:update (which also fixes composer.json first when needed).
      */
-    public const NEW_VERSION = 'composer update -W && php artisan exment:update';
+    public const NEW_VERSION = 'composer update -W -o && php artisan exment:update';
 
     /** The same with composer, for a server where exment:update cannot run composer (shown folded). */
-    public const FALLBACK = 'composer config audit.ignore PKSA-2q83-1815-s24b && composer remove --no-update aacotroneo/laravel-saml2 && composer require --no-update "exceedone/exment:^8.0" "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" && composer update && php artisan exment:update';
+    public const FALLBACK = 'composer config audit.ignore PKSA-2q83-1815-s24b && composer remove --no-update aacotroneo/laravel-saml2 && composer require --no-update "exceedone/exment:^8.0" "onelogin/php-saml:^4.6" "robrichards/xmlseclibs:^4.0.2" && composer update -o && php artisan exment:update';
 }

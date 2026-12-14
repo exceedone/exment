@@ -136,6 +136,21 @@ final class TableStorage
         );
     }
 
+    /**
+     * Whether application data access to the table is refused (02 §16), from the loaded custom_tables
+     * row: the same answer as installed() && fromModel($table)->refusesDataAccess(), without a query of
+     * the schema in the usual case. A row without storage_state (before the migration that adds the
+     * columns, or read before it) is JSON and never refused; only a row in a refused state asks
+     * installed() (a row kept from before a restore of an older schema is not trusted alone).
+     */
+    public static function refusesDataAccessOf(CustomTable $table): bool
+    {
+        if (!static::fromModel($table)->refusesDataAccess()) {
+            return false;
+        }
+        return static::installed();
+    }
+
     /** Application data access (reads and writes of values) is refused in this state: schema being prepared (02 §16). */
     public function refusesDataAccess(): bool
     {

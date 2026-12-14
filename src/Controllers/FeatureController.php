@@ -420,6 +420,10 @@ class FeatureController extends AdminControllerBase
     protected function featureRow(string $key, array $definition): array
     {
         $requires = $definition['requires'];
+        // the button goes to a page of the feature it needs (AI-OCR and the chatbot: the guard of the
+        // AI agents), which answers "not found" while that one is off: a note to turn it on instead
+        $action = Features::action($key);
+        $actionRequires = isset($action, $requires) && Features::exists($requires) && !Features::enabled($requires);
         // a feature of AI: the same features the save asks the agreement for
         $isAi = Features::isAi($key);
         return [
@@ -449,7 +453,8 @@ class FeatureController extends AdminControllerBase
             'pack_undo' => isset($definition['pack']) && !Features::locked($key) && FeaturePacks::lastUpdate($key) !== null,
             // what MCP made last (ISS02962): taken back where no data is, by a person, here
             'mcp_undo' => $key === Features::MCP_BUILD && \Exceedone\Exment\Services\SchemaUpdates::last(\Exceedone\Exment\Services\Mcp\TableBuilder::OWNER) !== null,
-            'action' => Features::action($key),
+            'action' => $actionRequires ? null : $action,
+            'action_requires' => $actionRequires ? Features::label($requires) : null,
             // a feature of AI: the policy and the consent the first time (ISS00136)
             'ai' => $isAi,
             'ai_consent' => $isAi ? Features::aiConsent($key) : null,

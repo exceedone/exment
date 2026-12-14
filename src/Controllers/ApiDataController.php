@@ -265,14 +265,18 @@ class ApiDataController extends AdminControllerTableBase
     // @phpstan-ignore-next-line
     public function dataFind(Request $request, $tableKey, $id)
     {
-        $result = $this->_dataFind($request, $id);
-        // the version of the record (ISS02991): an update may send it back as If-Match
-        if (!($result instanceof Response) && \Exceedone\Exment\Services\EditConflict::enabled() && is_numeric($id)) {
-            // read again, not the model cached in the request: the version as the database has it
-            $custom_value = getModelName($this->custom_table)::query()->find($id);
-            if (isset($custom_value)) {
-                return response()->json($result)->header('ETag', \Exceedone\Exment\Services\EditConflict::etagOf($custom_value));
+        // the version of the record (ISS02991): an update may send it back as If-Match. Of the record
+        // just read from the database by this request (not a model cached in the request), before
+        // it is changed for the answer (masked, the images of the editor, valuetype): reading it
+        // again was one more query for the same row.
+        $etag = null;
+        $result = $this->_dataFind($request, $id, function ($custom_value) use (&$etag, $id) {
+            if (is_numeric($id) && \Exceedone\Exment\Services\EditConflict::enabled()) {
+                $etag = \Exceedone\Exment\Services\EditConflict::etagOf($custom_value);
             }
+        });
+        if (!($result instanceof Response) && isset($etag)) {
+            return response()->json($result)->header('ETag', $etag);
         }
         return $result;
     }
@@ -1061,6 +1065,14 @@ class ApiDataController extends AdminControllerTableBase
                 'errors' => $this->getErrorMessages($validator)
             ], ErrorCode::VALIDATION_ERROR());
         }
+        // The rule above checks only the outer key. A row that is not an
+        // object of columns (a list of strings, "value": null in a row of
+        // "data") would otherwise reach the code below and end in a server error.
+        if (($shapeErrors = $this->validateRootValuesShape($request)) !== null) {
+            return abortJson(400, [
+                'errors' => $shapeErrors
+            ], ErrorCode::VALIDATION_ERROR());
+        }
 
         $is_single = false;
         $rootValues = $this->getRootValuesFromPost($request, $is_single);
@@ -1243,6 +1255,42 @@ class ApiDataController extends AdminControllerTableBase
         }
 
         return null;
+    }
+
+    /**
+     * Check that the body of a create or update holds the columns as an object:
+     * "value" (or "data") an object, or a list of objects. In a list, a row with
+     * a "value" key must hold an object there.
+     * Returns null when the shape is right, otherwise the errors to answer with.
+     *
+     * @param Request $request
+     * @return array<mixed>|null
+     */
+    protected function validateRootValuesShape(Request $request): ?array
+    {
+        $key = $request->has('value') ? 'value' : 'data';
+        $values = $request->get($key);
+
+        if (!is_array($values) || count($values) === 0) {
+            return [$key => trans('validation.required', ['attribute' => $key])];
+        }
+        if (!is_vector($values)) {
+            return null;
+        }
+
+        $errors = [];
+        foreach ($values as $index => $value) {
+            if (is_array($value) && array_key_exists('value', $value)) {
+                $value = $value['value'];
+            }
+            if (!is_array($value)) {
+                $errors[] = [
+                    'line_no' => $index,
+                    'error' => ['value' => trans('validation.array', ['attribute' => 'value'])],
+                ];
+            }
+        }
+        return count($errors) > 0 ? $errors : null;
     }
 
     /**
