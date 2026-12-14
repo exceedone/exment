@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Http;
  * - refusal: the run ends as refused (never asked of another model)
  * - the fallback models only when the service is not available (timeout, not reached, 429, 5xx)
  * - the key only in a header, never in the URL, the log or the record of the run
+ * - the address checked before each call (AiEndpoint), the call pinned to the addresses checked,
+ *   no redirect followed
  */
 abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPdf
 {
@@ -266,8 +268,22 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
      */
     protected function sendOnce(string $url, array $payload, int $timeout): array
     {
+        $endpoint = AiEndpoint::inspect($url);
+        if (!is_null($endpoint['reason'])) {
+            throw new AiProviderException(AiProviderException::BLOCKED_URL, 'The address of the AI may not be used (' . $endpoint['reason'] . '): ' . $endpoint['host']);
+        }
+        $options = [];
+        // the addresses checked are the addresses called (an address that changes after the check)
+        if (count($endpoint['ips']) > 0 && defined('CURLOPT_RESOLVE')) {
+            // an IPv4 address first (a server without IPv6 reaches it)
+            $v4 = array_values(array_filter($endpoint['ips'], fn ($ip) => !str_contains($ip, ':')));
+            $ip = $v4[0] ?? $endpoint['ips'][0];
+            $options['curl'] = [CURLOPT_RESOLVE => [$endpoint['host'] . ':' . $endpoint['port'] . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip)]];
+        }
         try {
             $response = Http::withHeaders($this->headers())
+                ->withOptions($options)
+                ->withoutRedirecting()
                 ->acceptJson()
                 ->asJson()
                 ->timeout($timeout)
@@ -279,6 +295,10 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
             throw new AiProviderException($timedOut ? AiProviderException::TIMEOUT : AiProviderException::CONNECTION, $this->masked(class_basename($e) . ': ' . $message));
         }
         $status = $response->status();
+        if ($status >= 300 && $status < 400) {
+            // a redirect is never followed (it could lead to another host)
+            throw new AiProviderException(AiProviderException::API, 'HTTP ' . $status . ': the service answered with a redirect, not followed.');
+        }
         if ($status >= 400) {
             $json = $response->json();
             $message = is_array($json) ? strval(data_get($json, 'error.message', data_get($json, 'message', ''))) : '';

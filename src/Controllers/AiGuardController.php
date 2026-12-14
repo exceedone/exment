@@ -2,6 +2,8 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Model\OperationLog;
+use Exceedone\Exment\Services\Ai\AiEndpoint;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiModels;
 use Exceedone\Exment\Services\Ai\AiProviders;
@@ -10,6 +12,8 @@ use Exceedone\Exment\Services\Ai\AnthropicProvider;
 use Exceedone\Exment\Services\Ai\GeminiProvider;
 use Exceedone\Exment\Services\Ai\OpenAiProvider;
 use Exceedone\Exment\Services\DemoMode;
+use Exceedone\Exment\Services\LogManagement\LogPrivacy;
+use Exceedone\Exment\Services\LogManagement\LogWriter;
 use Exceedone\Exment\Services\AiFeatures\AiChat;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureLog;
 use Exceedone\Exment\Services\AiFeatures\AiOcr;
@@ -200,6 +204,8 @@ class AiGuardController extends SystemSettingPageControllerBase
                         ->attribute(['placeholder' => OpenAiProvider::DEFAULT_BASE_URL])
                         ->help(exmtrans('ai_provider.help.base_url'));
                 }
+                $form->descriptionHtml('<div class="alert alert-warning" style="margin-bottom:0" data-ai-provider-trust><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> '
+                    . esc_html(exmtrans('ai_provider.trust_note')) . '</div>');
             }
             if ($provider === AnthropicProvider::NAME) {
                 $form->display('ai_anthropic_models', exmtrans('ai_provider.models'))
@@ -278,6 +284,7 @@ class AiGuardController extends SystemSettingPageControllerBase
     protected function saveProviders(Request $request): ?array
     {
         $settings = AiModels::settings();
+        $before = static::providerState();
         if ($request->has('ai_provider') && !AiProviders::providerFromServer()) {
             $provider = strval($request->get('ai_provider'));
             $settings['provider'] = in_array($provider, AiProviders::PROVIDERS, true) ? $provider : AnthropicProvider::NAME;
@@ -288,6 +295,11 @@ class AiGuardController extends SystemSettingPageControllerBase
             $normalized = $url === '' ? '' : AiProviders::normalizeBaseUrl($url);
             if (is_null($normalized)) {
                 return ['ai_openai_base_url' => strval(exmtrans('ai_provider.base_url_invalid'))];
+            }
+            // the address checked now (and again before each call): never the metadata of a cloud, https to a public host
+            $refusal = $normalized === '' ? null : AiEndpoint::refusal($normalized);
+            if (!is_null($refusal)) {
+                return ['ai_openai_base_url' => strval(exmtrans('ai_provider.url_errors.' . $refusal))];
             }
             $openai['base_url'] = $normalized;
         }
@@ -333,7 +345,70 @@ class AiGuardController extends SystemSettingPageControllerBase
                 AiProviders::saveScreenKey(null, $provider);
             }
         }
+        static::recordChanges($before, static::providerState());
         return null;
+    }
+
+    /**
+     * What the operation log keeps of the providers: the provider, the base URL, the models and
+     * where each key comes from (never a key).
+     *
+     * @return array<string, mixed>
+     */
+    public static function providerState(): array
+    {
+        $state = [
+            'provider' => AiProviders::providerName(),
+            'openai_base_url' => AiProviders::baseUrl(OpenAiProvider::NAME),
+        ];
+        foreach (AiModels::SCREEN_PROVIDERS as $provider) {
+            $state[$provider . '_models'] = AiModels::list($provider);
+            $state[$provider . '_model'] = AiProviders::model($provider);
+        }
+        foreach (AiProviders::PROVIDERS as $provider) {
+            $key = AiProviders::key($provider);
+            // a key changed is known by its fingerprint, which is not kept: only "changed"
+            $state[$provider . '_key'] = [AiProviders::keySource($provider), isset($key) ? hash('sha256', $key) : null];
+        }
+        return $state;
+    }
+
+    /**
+     * Keep what changed in the operation log (the keys only as set, changed or removed).
+     *
+     * @param array<string, mixed> $before
+     * @param array<string, mixed> $after
+     */
+    public static function recordChanges(array $before, array $after): void
+    {
+        $changes = [];
+        foreach ($after as $name => $value) {
+            if (($before[$name] ?? null) === $value) {
+                continue;
+            }
+            if (str_ends_with($name, '_key')) {
+                $changes[$name] = is_null($value[1] ?? null) ? 'removed' : (is_null($before[$name][1] ?? null) ? 'set' : 'changed');
+            } elseif (str_ends_with($name, '_models')) {
+                $changes[$name] = array_keys((array)$value);
+            } else {
+                $changes[$name] = ['from' => $before[$name] ?? null, 'to' => $value];
+            }
+        }
+        if (count($changes) === 0) {
+            return;
+        }
+        try {
+            $user = \Exment::user();
+            LogWriter::insert(OperationLog::class, [
+                'user_id' => isset($user) ? $user->id : 0,
+                'path' => 'ai_guard/providers',
+                'method' => 'POST',
+                'ip' => LogPrivacy::ip(request()->getClientIp()),
+                'input' => json_encode(['ai_providers' => $changes], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('[AiGuardController] the record of the providers: ' . get_class($e));
+        }
     }
 
     protected function setFields(WidgetForm $form): void

@@ -216,7 +216,7 @@ class AiFeatureCall
     public static function failureText(?string $code): string
     {
         $code = strval($code);
-        $known = ['not_installed', 'no_key', 'auth', 'timeout', 'connection', 'rate_limit', 'unavailable', 'unknown_provider', self::DAILY_LIMIT, self::EXPIRED, self::NOT_READ];
+        $known = ['not_installed', 'no_key', 'auth', 'timeout', 'connection', 'rate_limit', 'unavailable', 'unknown_provider', 'blocked_url', self::DAILY_LIMIT, self::EXPIRED, self::NOT_READ];
         return strval(exmtrans('ai_feature.errors.' . (in_array($code, $known, true) ? $code : 'api')));
     }
 }
