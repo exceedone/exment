@@ -6174,10 +6174,10 @@ If it was not you, change your password and tell the administrators.",
             'mcp_build_help' => 'An AI makes new tables, adds columns and list views to a table that is there, puts a table in the menu, and makes relations, workflows, notifications and sample rows (rows: by users who may add data to the table, with a key of the scope "Add, update and delete the data"), with MCP: first the plan of what it would make, checked by a person, then as planned. Nothing that is there is changed, and nothing is removed. For the system administrators, with a key of the scope "Make tables". What is made is kept in the operation log.',
             'ai_agent' => 'BYO AI: AI agents',
             'ai_agent_help' => 'An AI does a part of the work of a step of a workflow (or of a plugin): it reads the data and the tables chosen, and writes a draft (a reply, a memo) in the columns chosen. People check it, correct it and move the work on. The data of the tables chosen is sent to the service of the AI. For the system administrators.',
-            'ai_ocr' => 'BYO AI: AI-OCR',
-            'ai_ocr_help' => 'Shows the button "Read with AI-OCR" on the form of a new row: an AI reads a document (an image or a PDF) and puts the values it found in the fields. People check them and save. It uses BYO AI (the AI of your own key: the same provider, key and guard as the AI agents), only when a model that reads images and PDFs is chosen on the page "BYO AI: guard". The document is sent to the service of the AI as it is; the names of the columns and the choices are masked, and the name of the file is not sent.',
-            'ai_chat' => 'BYO AI: Chatbot',
-            'ai_chat_help' => 'Shows the button of the chatbot at the top of the screen, to ask an AI questions. The question and the conversation just before it (up to 10 turns) are masked and sent to the service of the AI. No data of Exment (tables, rows, files) is sent. It uses BYO AI (the AI of your own key: the same provider, key and guard as the AI agents), only when a model is chosen on the page "BYO AI: guard".',
+            'byo_ai_ocr' => 'BYO AI: AI-OCR',
+            'byo_ai_ocr_help' => 'Shows the button "Read with AI-OCR" on the form of a new row: an AI reads a document (an image or a PDF) and puts the values it found in the fields. People check them and save. It uses BYO AI (the AI of your own key: the same provider, key and guard as the AI agents), only when a model that reads images and PDFs is chosen on the page "BYO AI: guard". The document is sent to the service of the AI as it is; the names of the columns and the choices are masked, and the name of the file is not sent.',
+            'byo_ai_chat' => 'BYO AI: Chatbot',
+            'byo_ai_chat_help' => 'Shows the button of the chatbot at the top of the screen, to ask an AI questions. The question and the conversation just before it (up to 10 turns) are masked and sent to the service of the AI. No data of Exment (tables, rows, files) is sent. It uses BYO AI (the AI of your own key: the same provider, key and guard as the AI agents), only when a model is chosen on the page "BYO AI: guard".',
             'template_plugins' => 'Plugins in templates',
             'template_plugins_help' => 'A template exported carries the plugins its tables need (as an event plugin), so that they are installed with it on the other site. A plugin is a program that runs on the site: a plugin carried is installed only when a system administrator sees the list and chooses "Install the plugins too" on the import, with the same checks as a plugin uploaded. Nothing is installed on a site where plugin uploads are turned off, nor over the same or a newer version. The import says what was left out, and what is installed is kept in the operation log.',
             'safety_check' => 'Safety check',
@@ -10017,14 +10017,14 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'deleted_partial' => ':count temporary files (:size) were deleted. It did not finish in time and some remain. Run it again.',
         ],
     ],
-    'ai_ocr' => [
+    'byo_ai_ocr' => [
         'button' => 'Read with AI-OCR',
         'reading' => 'The AI is reading the document. Please wait a moment.',
         'filled' => ':count fields were filled from the document. Check them before you save.',
         'file_invalid' => 'A document is an image (jpg, png, gif, webp) of :image at most, or a PDF of :pdf at most.',
         'no_columns' => 'This table has no columns AI-OCR can read.',
     ],
-    'ai_feature' => [
+    'byo_ai_feature' => [
         'errors' => [
             'not_installed' => 'The package to call the AI (anthropic-ai/sdk) is not installed. Tell a system administrator.',
             'no_key' => 'There is no key of the AI. Tell a system administrator.',
@@ -10062,7 +10062,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'chat' => 'Chatbot',
         ],
     ],
-    'ai_chat' => [
+    'byo_ai_chat' => [
         'header' => 'Chatbot',
         'description' => 'Ask the AI questions. The conversation stays in this tab only; it is not kept on the server.',
         'clear' => 'Clear the conversation',

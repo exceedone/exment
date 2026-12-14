@@ -158,6 +158,18 @@
 <script src="{{ admin_asset("/vendor/open-admin/AdminLTE4/js/adminlte.min.js")}}"></script>
 <script src="{{ admin_asset("/vendor/open-admin/toastr/build/toastr.min.js")}}"></script>
 <script src="{{ admin_asset("/vendor/exment/js/common_all.js")}}"></script>
+<script>
+    // the conversations of the chatbot of BYO AI kept in this tab (ByoAiChatController): never past
+    // the logout (the logout and the end of the session come to the login page), as on a shared PC
+    (function () {
+        try {
+            for (var i = sessionStorage.length - 1; i >= 0; i--) {
+                var key = sessionStorage.key(i);
+                if (key && key.indexOf('exment_byo_ai_chat') === 0) { sessionStorage.removeItem(key); }
+            }
+        } catch (e) {}
+    })();
+</script>
 @if (session('exment_logged_out'))
 <script>
     // after the logout: what this browser kept for the user (the navbar, the Studio app)

@@ -6149,10 +6149,10 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'mcp_build_help' => 'Una IA crea tablas nuevas, añade columnas y vistas de lista a una tabla existente, pone una tabla en el menú y crea relaciones, flujos de trabajo, notificaciones y datos de prueba (datos: usuarios que pueden añadir datos a la tabla, con una clave con el alcance «Añadir, actualizar y eliminar datos»), con MCP: primero el plan, revisado por una persona, luego según el plan. Nada existente se cambia y no se elimina nada. Para los administradores del sistema, con una clave con el alcance «Crear tablas». Lo creado queda en el registro de operaciones.',
             'ai_agent' => 'BYO AI: agentes de IA',
             'ai_agent_help' => 'Una IA hace una parte del trabajo de un paso de un flujo de trabajo (o de un plugin): lee los datos y las tablas elegidas y escribe un borrador (una respuesta, una nota) en las columnas elegidas. Las personas lo revisan, lo corrigen y continúan el trabajo. Los datos de las tablas elegidas se envían al servicio de la IA. Para los administradores del sistema.',
-            'ai_ocr' => 'BYO AI: OCR con IA',
-            'ai_ocr_help' => 'Muestra el botón «Leer con OCR de IA» en el formulario de una fila nueva: una IA lee un documento (una imagen o un PDF) y pone en los campos los valores que encuentra. Las personas los revisan y guardan. Usa BYO AI (la IA de su propia clave: el mismo proveedor, clave y protección que los agentes de IA), solo cuando en la página «BYO AI: protección» se elige un modelo que lee imágenes y PDF. El documento se envía tal cual al servicio de la IA; los nombres de las columnas y las opciones se enmascaran, y el nombre del archivo no se envía.',
-            'ai_chat' => 'BYO AI: Chatbot',
-            'ai_chat_help' => 'Muestra el botón del chatbot en la parte superior de la pantalla para hacer preguntas a una IA. La pregunta y la conversación anterior (hasta 10 turnos) se enmascaran y se envían al servicio de la IA. No se envían datos de Exment (tablas, filas, archivos). Usa BYO AI (la IA de su propia clave: el mismo proveedor, clave y protección que los agentes de IA), solo cuando se elige un modelo en la página «BYO AI: protección».',
+            'byo_ai_ocr' => 'BYO AI: OCR con IA',
+            'byo_ai_ocr_help' => 'Muestra el botón «Leer con OCR de IA» en el formulario de una fila nueva: una IA lee un documento (una imagen o un PDF) y pone en los campos los valores que encuentra. Las personas los revisan y guardan. Usa BYO AI (la IA de su propia clave: el mismo proveedor, clave y protección que los agentes de IA), solo cuando en la página «BYO AI: protección» se elige un modelo que lee imágenes y PDF. El documento se envía tal cual al servicio de la IA; los nombres de las columnas y las opciones se enmascaran, y el nombre del archivo no se envía.',
+            'byo_ai_chat' => 'BYO AI: Chatbot',
+            'byo_ai_chat_help' => 'Muestra el botón del chatbot en la parte superior de la pantalla para hacer preguntas a una IA. La pregunta y la conversación anterior (hasta 10 turnos) se enmascaran y se envían al servicio de la IA. No se envían datos de Exment (tablas, filas, archivos). Usa BYO AI (la IA de su propia clave: el mismo proveedor, clave y protección que los agentes de IA), solo cuando se elige un modelo en la página «BYO AI: protección».',
             'template_plugins' => 'Plugins en plantillas',
             'template_plugins_help' => 'Una plantilla exportada lleva los plugins que necesitan sus tablas (como un plugin de evento), para instalarlos con ella en el otro sitio. Un plugin es un programa que se ejecuta en el sitio: un plugin incluido solo se instala si un administrador del sistema ve la lista y elige «Instalar también los plugins» al importar, con las mismas comprobaciones que un plugin subido. No se instala nada en un sitio donde la subida de plugins está desactivada, ni sobre una versión igual o más nueva. La importación indica lo omitido, y lo instalado queda en el registro de operaciones.',
             'safety_check' => 'Comprobación de seguridad del personal',
@@ -9990,14 +9990,14 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'deleted_partial' => 'Se eliminaron :count archivos temporales (:size). No terminó a tiempo y quedan algunos. Ejecútelo de nuevo.',
         ],
     ],
-    'ai_ocr' => [
+    'byo_ai_ocr' => [
         'button' => 'Leer con OCR de IA',
         'reading' => 'La IA está leyendo el documento. Espere un momento.',
         'filled' => 'Se rellenaron :count campos desde el documento. Revíselos antes de guardar.',
         'file_invalid' => 'Un documento es una imagen (jpg, png, gif, webp) de hasta :image o un PDF de hasta :pdf.',
         'no_columns' => 'Esta tabla no tiene columnas que el OCR con IA pueda leer.',
     ],
-    'ai_feature' => [
+    'byo_ai_feature' => [
         'errors' => [
             'not_installed' => 'El paquete para llamar a la IA (anthropic-ai/sdk) no está instalado. Avise a un administrador del sistema.',
             'no_key' => 'No hay clave de la IA. Avise a un administrador del sistema.',
@@ -10035,7 +10035,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'chat' => 'Chatbot',
         ],
     ],
-    'ai_chat' => [
+    'byo_ai_chat' => [
         'header' => 'Chatbot',
         'description' => 'Haga preguntas a la IA. La conversación solo queda en esta pestaña; no se guarda en el servidor.',
         'clear' => 'Borrar la conversación',

@@ -332,7 +332,7 @@ class Permission
             case "notify_navbar":
             case "workflow_task":
             // the chatbot (ISS03119): every user; the feature (Feature management) decides who may use it
-            case "ai_chat":
+            case "byo_ai_chat":
             case "tmpfiles":
             case "tmpimages":
                 return true;

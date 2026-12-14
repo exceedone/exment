@@ -3,7 +3,7 @@
 namespace Exceedone\Exment\Controllers;
 
 use Exceedone\Exment\Model\AiFeatureRequest;
-use Exceedone\Exment\Services\AiFeatures\AiChat;
+use Exceedone\Exment\Services\AiFeatures\ByoAiChat;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureCall;
 use ExmentAdminCore\Admin\Facades\Admin;
 use ExmentAdminCore\Admin\Layout\Content;
@@ -12,17 +12,17 @@ use Illuminate\Http\Request;
 
 /**
  * The page of the chatbot (ISS03119): a simple panel where a person asks questions; an AI answers
- * (AiChat: at once with a provider that answers at once, else the page asks for the answer until it
+ * (ByoAiChat: at once with a provider that answers at once, else the page asks for the answer until it
  * comes).
  *
- * Not found while the chatbot is off (AiChat::enabled: off by default). An answer only for the
+ * Not found while the chatbot is off (ByoAiChat::enabled: off by default). An answer only for the
  * person who asked, once. The conversation is kept by the page (the browser), not the server.
  */
-class AiChatController extends AdminControllerBase
+class ByoAiChatController extends AdminControllerBase
 {
     public function __construct()
     {
-        $this->setPageInfo(exmtrans('ai_chat.header'), exmtrans('ai_chat.header'), exmtrans('ai_chat.description'), 'fa-comments');
+        $this->setPageInfo(exmtrans('byo_ai_chat.header'), exmtrans('byo_ai_chat.header'), exmtrans('byo_ai_chat.description'), 'fa-comments');
     }
 
     /**
@@ -30,15 +30,15 @@ class AiChatController extends AdminControllerBase
      */
     public function index(Request $request, Content $content)
     {
-        if (!AiChat::enabled()) {
+        if (!ByoAiChat::enabled()) {
             return $this->notFound();
         }
         $this->AdminContent($content);
         static::script();
-        $content->row(view('exment::ai_chat.index', [
-            'url' => admin_url('ai_chat'),
-            'max' => AiChat::MAX_QUESTION,
-            'history' => AiChat::MAX_HISTORY,
+        $content->row(view('exment::byo_ai_chat.index', [
+            'url' => admin_url('byo_ai_chat'),
+            'max' => ByoAiChat::MAX_QUESTION,
+            'history' => ByoAiChat::MAX_HISTORY,
             // the conversation in the tab belongs to this user only (a shared browser, a change of the user)
             'owner' => substr(hash_hmac('sha256', strval(\Exment::getUserId()), strval(config('app.key'))), 0, 16),
         ])->render());
@@ -50,17 +50,17 @@ class AiChatController extends AdminControllerBase
      */
     public function ask(Request $request): JsonResponse
     {
-        if (!AiChat::enabled()) {
+        if (!ByoAiChat::enabled()) {
             return $this->notFound();
         }
         $question = $request->input('question');
-        if (!is_string($question) || trim($question) === '' || mb_strlen(trim($question)) > AiChat::MAX_QUESTION) {
-            return $this->error(strval(exmtrans('ai_chat.question_invalid', ['max' => AiChat::MAX_QUESTION])), 'question_invalid', 422);
+        if (!is_string($question) || trim($question) === '' || mb_strlen(trim($question)) > ByoAiChat::MAX_QUESTION) {
+            return $this->error(strval(exmtrans('byo_ai_chat.question_invalid', ['max' => ByoAiChat::MAX_QUESTION])), 'question_invalid', 422);
         }
         try {
-            $row = AiChat::submit($question, AiChat::history($request->input('history')));
+            $row = ByoAiChat::submit($question, ByoAiChat::history($request->input('history')));
         } catch (\InvalidArgumentException $e) {
-            return $this->error(strval(exmtrans('ai_chat.question_invalid', ['max' => AiChat::MAX_QUESTION])), 'question_invalid', 422);
+            return $this->error(strval(exmtrans('byo_ai_chat.question_invalid', ['max' => ByoAiChat::MAX_QUESTION])), 'question_invalid', 422);
         }
         if ($row->status === AiFeatureRequest::FAILED) {
             // the reason only (the message of the provider is in the send log)
@@ -74,23 +74,23 @@ class AiChatController extends AdminControllerBase
      */
     public function status(Request $request, string $requestId): JsonResponse
     {
-        if (!AiChat::enabled()) {
+        if (!ByoAiChat::enabled()) {
             return $this->notFound();
         }
         /** @var AiFeatureRequest|null $row */
         $row = AiFeatureRequest::query()
             ->where('request_id', $requestId)
-            ->where('feature', AiChat::LOG_FEATURE)
+            ->where('feature', ByoAiChat::LOG_FEATURE)
             ->where('created_user_id', \Exment::getUserId())
             ->first();
         if (is_null($row)) {
             return $this->notFound();
         }
-        $row = AiChat::check($row);
+        $row = ByoAiChat::check($row);
         if ($row->isOpen()) {
             return response()->json(['result' => true, 'status' => AiFeatureRequest::PROCESSING]);
         }
-        $answer = $row->status === AiFeatureRequest::COMPLETED ? AiChat::take($row) : null;
+        $answer = $row->status === AiFeatureRequest::COMPLETED ? ByoAiChat::take($row) : null;
         if (is_null($answer)) {
             return response()->json([
                 'result' => false,
@@ -128,15 +128,15 @@ class AiChatController extends AdminControllerBase
     {
         Admin::script(<<<'EOT'
 (function () {
-    var $panel = $('[data-ai-chat-url]');
-    if (!$panel.length || $panel.data('ai-chat-ready')) {
+    var $panel = $('[data-byo-ai-chat-url]');
+    if (!$panel.length || $panel.data('byo-ai-chat-ready')) {
         return;
     }
-    $panel.data('ai-chat-ready', true);
-    var url = String($panel.data('ai-chat-url'));
-    var maxHistory = parseInt($panel.data('ai-chat-history'), 10) || 10;
-    var storePrefix = 'exment_ai_chat';
-    var storeKey = storePrefix + ':' + String($panel.data('ai-chat-owner') || '');
+    $panel.data('byo-ai-chat-ready', true);
+    var url = String($panel.data('byo-ai-chat-url'));
+    var maxHistory = parseInt($panel.data('byo-ai-chat-history'), 10) || 10;
+    var storePrefix = 'exment_byo_ai_chat';
+    var storeKey = storePrefix + ':' + String($panel.data('byo-ai-chat-owner') || '');
     // the conversations of other users (or of before) are not kept in this tab
     try {
         for (var i = window.sessionStorage.length - 1; i >= 0; i--) {
@@ -147,8 +147,8 @@ class AiChatController extends AdminControllerBase
         }
     } catch (e) {
     }
-    var $log = $panel.find('[data-ai-chat-log]');
-    var $form = $panel.find('[data-ai-chat-form]');
+    var $log = $panel.find('[data-byo-ai-chat-log]');
+    var $form = $panel.find('[data-byo-ai-chat-form]');
     var $input = $form.find('textarea');
     var $send = $form.find('button[type="submit"]');
     var turns = [];
@@ -164,8 +164,8 @@ class AiChatController extends AdminControllerBase
         }
     };
     var bubble = function (role, text, error) {
-        var $item = $('<div class="exm-ai-chat-item">').addClass('exm-ai-chat-' + role);
-        var $text = $('<div class="exm-ai-chat-text">').text(text);
+        var $item = $('<div class="exm-byo-ai-chat-item">').addClass('exm-byo-ai-chat-' + role);
+        var $text = $('<div class="exm-byo-ai-chat-text">').text(text);
         if (error) {
             $text.addClass('text-danger');
         }
@@ -189,7 +189,7 @@ class AiChatController extends AdminControllerBase
         busy(false);
         res = res || {};
         $wait.remove();
-        bubble('answer', res.message || $panel.data('ai-chat-failed'), true);
+        bubble('answer', res.message || $panel.data('byo-ai-chat-failed'), true);
     };
     var poll = function (requestId, question, $wait, started, delay) {
         // answered already by a provider that answers at once; else asked again until the AI answered
@@ -225,7 +225,7 @@ class AiChatController extends AdminControllerBase
         }
         $input.val('');
         bubble('question', question);
-        var $wait = bubble('answer', $panel.data('ai-chat-waiting'));
+        var $wait = bubble('answer', $panel.data('byo-ai-chat-waiting'));
         $wait.addClass('text-muted');
         busy(true);
         var started = Date.now();
@@ -249,7 +249,7 @@ class AiChatController extends AdminControllerBase
             $form.trigger('submit');
         }
     });
-    $panel.find('[data-ai-chat-clear]').on('click', function (ev) {
+    $panel.find('[data-byo-ai-chat-clear]').on('click', function (ev) {
         ev.preventDefault();
         turns = [];
         save();

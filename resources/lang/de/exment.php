@@ -6149,10 +6149,10 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'mcp_build_help' => 'Eine KI legt über MCP neue Tabellen an, fügt einer vorhandenen Tabelle Spalten und Listenansichten hinzu, nimmt eine Tabelle ins Menü auf und legt Beziehungen, Workflows, Benachrichtigungen und Beispieldaten an (Beispieldaten: von Benutzern, die der Tabelle Daten hinzufügen dürfen, mit einem Schlüssel mit dem Bereich „Daten hinzufügen, aktualisieren und löschen“): erst den Plan, von einer Person geprüft, dann wie geplant. Vorhandenes wird nie geändert, und nichts wird entfernt. Für Systemadministratoren mit einem Schlüssel mit dem Bereich „Tabellen anlegen“. Das Angelegte wird im Betriebsprotokoll festgehalten.',
             'ai_agent' => 'BYO AI: KI-Agenten',
             'ai_agent_help' => 'Eine KI erledigt einen Teil der Arbeit eines Workflow-Schritts (oder eines Plugins): Sie liest die Daten und die gewählten Tabellen und schreibt einen Entwurf (eine Antwort, eine Notiz) in die gewählten Spalten. Personen prüfen ihn, korrigieren ihn und führen die Arbeit weiter. Die Daten der gewählten Tabellen werden an den Dienst der KI gesendet. Für Systemadministratoren.',
-            'ai_ocr' => 'BYO AI: KI-OCR',
-            'ai_ocr_help' => 'Zeigt die Schaltfläche „Mit KI-OCR lesen“ im Formular einer neuen Zeile: Eine KI liest ein Dokument (ein Bild oder ein PDF) und trägt die gefundenen Werte in die Felder ein. Personen prüfen sie und speichern. Verwendet BYO AI (die KI Ihres eigenen Schlüssels: derselbe Anbieter, Schlüssel und Schutz wie die KI-Agenten), nur wenn auf der Seite „BYO AI: Schutz“ ein Modell gewählt ist, das Bilder und PDFs liest. Das Dokument wird unverändert an den Dienst der KI gesendet; die Namen der Spalten und die Auswahlwerte werden maskiert, der Dateiname wird nicht gesendet.',
-            'ai_chat' => 'BYO AI: Chatbot',
-            'ai_chat_help' => 'Zeigt oben auf dem Bildschirm die Schaltfläche des Chatbots, um einer KI Fragen zu stellen. Die Frage und das Gespräch davor (bis zu 10 Runden) werden maskiert an den Dienst der KI gesendet. Keine Daten von Exment (Tabellen, Zeilen, Dateien) werden gesendet. Verwendet BYO AI (die KI Ihres eigenen Schlüssels: derselbe Anbieter, Schlüssel und Schutz wie die KI-Agenten), nur wenn auf der Seite „BYO AI: Schutz“ ein Modell gewählt ist.',
+            'byo_ai_ocr' => 'BYO AI: KI-OCR',
+            'byo_ai_ocr_help' => 'Zeigt die Schaltfläche „Mit KI-OCR lesen“ im Formular einer neuen Zeile: Eine KI liest ein Dokument (ein Bild oder ein PDF) und trägt die gefundenen Werte in die Felder ein. Personen prüfen sie und speichern. Verwendet BYO AI (die KI Ihres eigenen Schlüssels: derselbe Anbieter, Schlüssel und Schutz wie die KI-Agenten), nur wenn auf der Seite „BYO AI: Schutz“ ein Modell gewählt ist, das Bilder und PDFs liest. Das Dokument wird unverändert an den Dienst der KI gesendet; die Namen der Spalten und die Auswahlwerte werden maskiert, der Dateiname wird nicht gesendet.',
+            'byo_ai_chat' => 'BYO AI: Chatbot',
+            'byo_ai_chat_help' => 'Zeigt oben auf dem Bildschirm die Schaltfläche des Chatbots, um einer KI Fragen zu stellen. Die Frage und das Gespräch davor (bis zu 10 Runden) werden maskiert an den Dienst der KI gesendet. Keine Daten von Exment (Tabellen, Zeilen, Dateien) werden gesendet. Verwendet BYO AI (die KI Ihres eigenen Schlüssels: derselbe Anbieter, Schlüssel und Schutz wie die KI-Agenten), nur wenn auf der Seite „BYO AI: Schutz“ ein Modell gewählt ist.',
             'template_plugins' => 'Plugins in Vorlagen',
             'template_plugins_help' => 'Eine exportierte Vorlage enthält die Plugins, die ihre Tabellen brauchen (etwa ein Ereignis-Plugin), damit sie auf der anderen Seite mit installiert werden. Ein Plugin ist ein Programm, das auf der Seite läuft: Ein enthaltenes Plugin wird nur installiert, wenn ein Systemadministrator beim Import die Liste sieht und „Auch die Plugins installieren“ wählt, mit denselben Prüfungen wie ein hochgeladenes Plugin. Auf einer Seite, auf der das Hochladen von Plugins abgeschaltet ist, und über eine gleiche oder neuere Version wird nichts installiert. Der Import nennt, was ausgelassen wurde, und was installiert wird, wird im Betriebsprotokoll festgehalten.',
             'safety_check' => 'Sicherheitsabfrage',
@@ -9990,14 +9990,14 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'deleted_partial' => ':count temporäre Dateien (:size) wurden gelöscht. Der Vorgang wurde nicht rechtzeitig fertig, es sind noch Dateien übrig. Führen Sie ihn erneut aus.',
         ],
     ],
-    'ai_ocr' => [
+    'byo_ai_ocr' => [
         'button' => 'Mit KI-OCR lesen',
         'reading' => 'Die KI liest das Dokument. Bitte einen Moment warten.',
         'filled' => ':count Felder wurden aus dem Dokument ausgefüllt. Bitte vor dem Speichern prüfen.',
         'file_invalid' => 'Ein Dokument ist ein Bild (jpg, png, gif, webp) bis :image oder ein PDF bis :pdf.',
         'no_columns' => 'Diese Tabelle hat keine Spalten, die KI-OCR lesen kann.',
     ],
-    'ai_feature' => [
+    'byo_ai_feature' => [
         'errors' => [
             'not_installed' => 'Das Paket zum Aufruf der KI (anthropic-ai/sdk) ist nicht installiert. Bitte einen Systemadministrator informieren.',
             'no_key' => 'Es gibt keinen Schlüssel der KI. Bitte einen Systemadministrator informieren.',
@@ -10035,7 +10035,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'chat' => 'Chatbot',
         ],
     ],
-    'ai_chat' => [
+    'byo_ai_chat' => [
         'header' => 'Chatbot',
         'description' => 'Stellen Sie der KI Fragen. Das Gespräch bleibt nur in diesem Tab und wird nicht auf dem Server gespeichert.',
         'clear' => 'Gespräch löschen',
