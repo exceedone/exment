@@ -9,8 +9,8 @@ use Exceedone\Exment\Enums\SystemRequireResult;
  * a new key makes what was encrypted with the old one (passwords of the mail servers, tokens...)
  * unreadable.
  *
- * The zips of Exment ship a .env with an APP_KEY. The web installer makes a new one; a site set up
- * without it keeps the one of the zip. Known by its SHA-256 only: the list of the zips published
+ * The zips of Exment ship a .env with an APP_KEY. The web installer and exment:install make a new
+ * one before the install (Installer\AppKey); a site set up before that keeps the one of the zip. Known by its SHA-256 only: the list of the zips published
  * (resources/security/shipped_app_key_sha256.txt), and the line EXMENT_SHIPPED_APP_KEY_SHA256 the
  * zip writes in its .env (config exment.shipped_app_key_sha256).
  */
