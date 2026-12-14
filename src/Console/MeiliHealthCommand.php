@@ -58,6 +58,13 @@ class MeiliHealthCommand extends Command
             $this->line('  Index : ' . config('meilisearch.index'));
             $this->line('  Docs  : ' . ($stats['numberOfDocuments'] ?? '?'));
             $this->line('  Indexing: ' . (($stats['isIndexing'] ?? false) ? 'yes' : 'no'));
+            $version = strval($client->version()['pkgVersion'] ?? '');
+            $this->line('  Version: ' . ($version !== '' ? $version : '?'));
+            $message = \Exceedone\Exment\Services\Meili\MeiliVersion::message($version);
+            if ($message !== '') {
+                // too old or old: a warning only (the full-text search is checked above)
+                $this->warn('  ' . $message);
+            }
         } catch (\Throwable $e) {
             $this->error('  Could not read index stats: ' . $e->getMessage());
             $statsFailed = true;

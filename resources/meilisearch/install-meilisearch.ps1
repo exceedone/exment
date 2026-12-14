@@ -6,8 +6,12 @@ Run PowerShell as Administrator, in the folder of Exment:
     powershell -ExecutionPolicy Bypass -File vendor\exceedone\exment\resources\meilisearch\install-meilisearch.ps1
 
 It does, and can be run again (what is there is kept):
-  1. Meilisearch: C:\meilisearch\meilisearch.exe, a new master key in C:\meilisearch\config.toml
-     (Administrators and SYSTEM only), and the task "Meilisearch" (127.0.0.1:7700 only)
+  1. Meilisearch: C:\meilisearch\meilisearch.exe (the download checked against its sha256), a new
+     master key in C:\meilisearch\config.toml (Administrators and SYSTEM only), and the task
+     "Meilisearch" (127.0.0.1:7700 only). Another version of Meilisearch there (an upgrade, e.g.
+     from v1.10.3): its data folder C:\meilisearch\data.ms is moved aside (data.ms.v<old version>.<date>,
+     not deleted) and the index is built again in step 2. The database of a version older than
+     1.12 cannot be upgraded in place, and the index of Exment is made from the data of Exment.
   2. Exment: php artisan exment:meili-setup (.env, tables, system settings, index)
   3. the queue worker as the task "ExmentMeiliWorker"
   4. the scheduler as the task "ExmentScheduler" (php artisan schedule:run every minute)
@@ -19,7 +23,10 @@ Services that an older version of this script made with NSSM are removed first.
 param(
     [string]$ExmentDir = (Get-Location).Path,
     [string]$Php = '',
-    [string]$Version = 'v1.10.3',
+    [string]$Version = 'v1.60.1',
+    # the sha256 of meilisearch-windows-amd64.exe of -Version (from a source you trust); needed for
+    # a version other than the default
+    [string]$Sha256 = '',
     [string]$InstallDir = 'C:\meilisearch',
     [string]$Index = '',
     [switch]$NoScheduler,
@@ -31,6 +38,16 @@ $ErrorActionPreference = 'Stop'
 
 function Say($text) { Write-Host ''; Write-Host "== $text" -ForegroundColor Cyan }
 function Fail($text) { Write-Host "ERROR: $text" -ForegroundColor Red; exit 1 }
+
+# the sha256 of the binary of the default version (from the release of Meilisearch on GitHub):
+# the download is checked against it, and refused when it differs
+$DefaultVersion = 'v1.60.1'
+$DefaultSha256 = '86ce09b09df50a0705bf4872c7c09e554122af1f2b9d0ff3ccbd92370ae6e2b3'
+if (-not $Sha256) {
+    if ($Version -ne $DefaultVersion) { Fail "Meilisearch $Version is not the default ($DefaultVersion): give its sha256 with -Sha256." }
+    $Sha256 = $DefaultSha256
+}
+if ($Sha256 -notmatch '^[0-9a-fA-F]{64}$') { Fail '-Sha256 is not a sha256 (64 hexadecimal characters).' }
 
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Fail 'run PowerShell as Administrator (it registers tasks that run as SYSTEM).' }
@@ -91,6 +108,20 @@ if ($have -match [regex]::Escape($Version.TrimStart('v'))) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $tmp = Join-Path $InstallDir 'meilisearch.download'
     Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/meilisearch/meilisearch/releases/download/$Version/meilisearch-windows-amd64.exe" -OutFile $tmp
+    $got = (Get-FileHash -Algorithm SHA256 $tmp).Hash.ToLowerInvariant()
+    if ($got -ne $Sha256.ToLowerInvariant()) {
+        Remove-Item -Force $tmp
+        Fail "the download of Meilisearch does not have the expected sha256 (got $got): not installed."
+    }
+    Write-Host "sha256 checked: $got"
+    # the data of another version does not open with this one: moved aside, the index is built again
+    $oldData = Join-Path $InstallDir 'data.ms'
+    if ((Test-Path $exe) -and (Test-Path $oldData)) {
+        $oldVersion = if ($have -match '(\d+\.\d+\.\d+)') { $Matches[1] } else { 'old' }
+        $moved = "data.ms.v$oldVersion." + (Get-Date -Format 'yyyyMMddHHmmss')
+        Rename-Item -Path $oldData -NewName $moved
+        Write-Host "upgrade from Meilisearch $oldVersion : its data moved to $(Join-Path $InstallDir $moved) (delete it when the search works)"
+    }
     Move-Item -Force $tmp $exe
     & $exe --version
 }

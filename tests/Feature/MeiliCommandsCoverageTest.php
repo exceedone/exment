@@ -52,6 +52,9 @@ class MeiliCommandsCoverageTest extends FeatureTestBase
         $this->runArtisan('exment:meili-health')
             ->expectsOutputToContain('[Meili] OK - ' . $host)
             ->expectsOutputToContain('Docs  : 7')
+            // the fake answers 1.10.0: works, with the warning about the search by meaning (ISS03137)
+            ->expectsOutputToContain('Version: 1.10.0')
+            ->expectsOutputToContain('Meilisearch 1.10.0 works for the full-text search')
             ->assertExitCode(0)
             ->run();
 

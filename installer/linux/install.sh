@@ -462,7 +462,7 @@ Exment のインストーラー（Linux サーバー用）
   --yes                  「続けますか」を聞きません
   --lock                 Web インストーラーのあとに: .env を 640 に、コードを php-fpm から書けないようにし、
                          セットアップ用のトークンを消します
-  --meilisearch          --lock といっしょに: 全文検索の Meilisearch（v1.10.3、sha256 を確かめる）を
+  --meilisearch          --lock といっしょに: 全文検索の Meilisearch（Exment 8.1 は v1.60.1、sha256 を確かめる）を
                          このサーバーに入れ、Exment をそれに合わせます（キューのワーカーも）
   --help                 この説明
   --version              インストーラーの版
@@ -497,7 +497,7 @@ Options:
   --lock                 after the web installer: .env 640, the code not writable by php-fpm,
                          the setup token deleted
   --meilisearch          with --lock: install Meilisearch for the full-text search on this server
-                         (v1.10.3, its sha256 checked) and set Exment up for it (with the queue worker)
+                         (v1.60.1 with Exment 8.1, its sha256 checked) and set Exment up for it (with the queue worker)
   --help                 this text
   --version              the version of the installer
 EOF

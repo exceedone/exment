@@ -50,7 +50,7 @@ sudo bash install.sh --lock
 
 It makes `.env` 640, takes back the write access of php-fpm to the code, and deletes the token file.
 
-For the full-text search, add `--meilisearch` (needs Exment 7.3.3 or later): before closing the setup, it runs the script of Exment `resources/meilisearch/install-meilisearch.sh`. That installs Meilisearch v1.10.3 (the download checked against its sha256) as the service `meilisearch` on 127.0.0.1:7700 with a new master key, sets Exment up for it (`php artisan exment:meili-setup`), and adds the queue worker `exment-meili-worker`.
+For the full-text search, add `--meilisearch` (needs Exment 7.3.3 or later): before closing the setup, it runs the script of Exment `resources/meilisearch/install-meilisearch.sh`. That installs Meilisearch v1.60.1 with Exment 8.1, v1.10.3 with older versions (the download checked against its sha256) as the service `meilisearch` on 127.0.0.1:7700 with a new master key, sets Exment up for it (`php artisan exment:meili-setup`), and adds the queue worker `exment-meili-worker`.
 
 ```sh
 sudo bash install.sh --lock --meilisearch
@@ -171,7 +171,7 @@ sudo bash install.sh --lock
 
 `.env` を 640 にし、php-fpm からコードに書けないように戻し、トークンのファイルを消します。
 
-全文検索を使うときは `--meilisearch` を足します（Exment 7.3.3 以降）。セットアップを閉じる前に、Exment のスクリプト `resources/meilisearch/install-meilisearch.sh` を動かします。Meilisearch v1.10.3（取ってきたものを sha256 で確かめます）をサービス `meilisearch`（127.0.0.1:7700、新しいマスターキー）として入れ、Exment をそれに合わせ（`php artisan exment:meili-setup`）、キューのワーカー `exment-meili-worker` を足します。
+全文検索を使うときは `--meilisearch` を足します（Exment 7.3.3 以降）。セットアップを閉じる前に、Exment のスクリプト `resources/meilisearch/install-meilisearch.sh` を動かします。Meilisearch（Exment 8.1 は v1.60.1、それより前は v1.10.3。取ってきたものを sha256 で確かめます）をサービス `meilisearch`（127.0.0.1:7700、新しいマスターキー）として入れ、Exment をそれに合わせ（`php artisan exment:meili-setup`）、キューのワーカー `exment-meili-worker` を足します。
 
 ```sh
 sudo bash install.sh --lock --meilisearch

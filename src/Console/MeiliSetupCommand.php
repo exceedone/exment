@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Console;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\EnvService;
 use Exceedone\Exment\Services\Meili\MeiliClientFactory;
+use Exceedone\Exment\Services\Meili\MeiliVersion;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
 
@@ -21,7 +22,7 @@ class MeiliSetupCommand extends Command
     use CommandTrait;
     use MeiliCommandTrait;
 
-    public const MIN_VERSION = '1.10.0';
+    public const MIN_VERSION = MeiliVersion::MIN;
 
     public const REINDEX_QUEUE = 'meili-reindex';
 
@@ -89,11 +90,15 @@ class MeiliSetupCommand extends Command
             $this->line('  Check the master key (MEILI_MASTER_KEY of the Meilisearch server).');
             return self::FAILURE;
         }
-        if ($version !== '' && version_compare($version, static::MIN_VERSION, '<')) {
-            $this->error("Meilisearch {$version} is too old: use " . static::MIN_VERSION . ' or later.');
+        if (MeiliVersion::state($version) === MeiliVersion::TOO_OLD) {
+            $this->error(MeiliVersion::message($version));
             return self::FAILURE;
         }
         $this->line('  OK, version ' . ($version ?: '?'));
+        if (MeiliVersion::state($version) === MeiliVersion::OLD) {
+            // it works for the full-text search: a warning, not a stop
+            $this->warn('  ' . MeiliVersion::message($version));
+        }
         if (!$this->assertIndexOwned($client, $index)) {
             return self::FAILURE;
         }
