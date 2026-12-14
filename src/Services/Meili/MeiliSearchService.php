@@ -569,7 +569,7 @@ class MeiliSearchService
                 if (is_string($attribute)) {
                     $names[] = $attribute;
                 } elseif (is_array($attribute)) {
-                    foreach ((array) ($attribute['attributePatterns'] ?? []) as $pattern) {
+                    foreach ((array) $attribute['attributePatterns'] as $pattern) {
                         $names[] = strval($pattern);
                     }
                 }
