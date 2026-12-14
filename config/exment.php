@@ -508,7 +508,10 @@ return [
         // when it is built with OpenSSL); these options come after them and can change them.
         // MYSQL_ATTR_SSL_VERIFY_SERVER_CERT, when the options have it (true or false), is given as
         // --ssl-verify-server-cert / --skip-ssl-verify-server-cert (MariaDB client) or
-        // --ssl-mode=VERIFY_IDENTITY / --ssl-mode=REQUIRED (MySQL client).
+        // --ssl-mode=VERIFY_IDENTITY / --ssl-mode=REQUIRED (MySQL client). When it is false, the CA
+        // (--ssl-ca / --ssl-capath) is not given: the clients check the chain with it, PDO does not.
+        // Without any TLS option, PDO connects without TLS, but the MariaDB client 11.4 or later uses
+        // TLS by default: it is given --skip-ssl (unless these options have a TLS option, e.g. --ssl).
         'dump_options' => env('EXMENT_DB_DUMP_OPTIONS'),
         'restore_options' => env('EXMENT_DB_RESTORE_OPTIONS'),
         'def_file' => 'table_definition.sql',
