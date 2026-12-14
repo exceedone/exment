@@ -141,7 +141,7 @@ class AiModels
             $model = trim($model);
             if (static::validId($model) && !isset($out[$model])) {
                 $read = in_array($model, $vision, true);
-                $out[$model] = [static::DOCUMENTS => $read, static::PDF => $read, static::TOOLS => true];
+                $out[$model] = ['documents' => $read, 'pdf' => $read, 'tools' => true];
             }
         }
         return $out;
@@ -166,9 +166,9 @@ class AiModels
             }
             $documents = boolval($row[static::DOCUMENTS] ?? false);
             $out[$id] = [
-                static::DOCUMENTS => $documents,
-                static::PDF => $documents && boolval($row[static::PDF] ?? false),
-                static::TOOLS => boolval($row[static::TOOLS] ?? false),
+                'documents' => $documents,
+                'pdf' => $documents && boolval($row[static::PDF] ?? false),
+                'tools' => boolval($row[static::TOOLS] ?? false),
             ];
         }
         return $out;

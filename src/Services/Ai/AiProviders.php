@@ -319,7 +319,7 @@ class AiProviders
             return [$server, static::KEY_SERVER];
         }
         try {
-            $screen = trim(strval(call_user_func([System::class, $setting]) ?? ''));
+            $screen = trim(strval(static::screenKeyOf($provider) ?? ''));
         } catch (\Throwable $e) {
             // the keys of the encrypted columns not reached: as no key (the reason is in the log, not the key)
             \Log::warning('[AiProviders] the key saved on the screen cannot be read: ' . get_class($e));
@@ -338,7 +338,27 @@ class AiProviders
             return;
         }
         $key = is_null($key) ? '' : trim($key);
-        call_user_func([System::class, $setting], $key === '' ? null : $key);
+        $key = $key === '' ? null : $key;
+        if ($provider === OpenAiProvider::NAME) {
+            System::ai_openai_api_key($key);
+        } elseif ($provider === GeminiProvider::NAME) {
+            System::ai_gemini_api_key($key);
+        } else {
+            System::ai_agent_anthropic_api_key($key);
+        }
+    }
+
+    /**
+     * The key of a provider saved on the screen (decrypted).
+     */
+    protected static function screenKeyOf(string $provider): ?string
+    {
+        $key = match ($provider) {
+            OpenAiProvider::NAME => System::ai_openai_api_key(),
+            GeminiProvider::NAME => System::ai_gemini_api_key(),
+            default => System::ai_agent_anthropic_api_key(),
+        };
+        return is_string($key) ? $key : null;
     }
 
     // ---------------------------------------------------------------- the cost
