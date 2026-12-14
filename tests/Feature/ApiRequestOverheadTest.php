@@ -175,6 +175,7 @@ class ApiRequestOverheadTest extends ApiTestBase
             \Auth::forgetGuards();
             [$response, $queries] = $this->queriesOf(fn () => $this->withHeaders(['Authorization' => "Bearer $token"])->get($url));
             $response->assertOk();
+            fwrite(STDERR, sprintf("\n[api overhead] GET %s: %d queries, %d of the schema\n", parse_url($url, PHP_URL_PATH) . (parse_url($url, PHP_URL_QUERY) ? '?' . parse_url($url, PHP_URL_QUERY) : ''), count($queries), count($this->schemaQueries($queries))));
             $this->assertSame([], $this->schemaQueries($queries), "$url asked the schema");
         }
     }
@@ -212,6 +213,7 @@ class ApiRequestOverheadTest extends ApiTestBase
                     $this->assertNull($response->headers->get('ETag'));
                 }
             }
+            fwrite(STDERR, sprintf("\n[api overhead] GET one record%s: %d queries with the ETag, %d without\n", $query, $counts['on'], $counts['off']));
             $this->assertSame($counts['off'], $counts['on'], "the ETag of $url reads nothing more (queries with the lock on / off)");
         }
     }
