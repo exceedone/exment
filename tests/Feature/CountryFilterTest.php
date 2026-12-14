@@ -320,4 +320,64 @@ class CountryFilterTest extends FeatureTestBase
         System::clearCache();
         $this->assertSame($failures, intval(System::country_filter_failures()));
     }
+
+    /**
+     * The countries are shown by their names in the language of the page, as "日本（JP）", also
+     * when PHP has no intl (the names kept in resources/lang/{locale}/countries.php); a code with
+     * no name is shown as it is.
+     */
+    public function testTheCountriesAreShownByTheirNames(): void
+    {
+        $before = app()->getLocale();
+        try {
+            app()->setLocale('ja');
+            $this->assertSame('日本', CountryFilter::name('JP', false));
+            $this->assertSame('日本（JP）', CountryFilter::label('jp', false));
+            $this->assertSame('ロシア（RU）', CountryFilter::label('RU', false));
+            $this->assertSame('QQ', CountryFilter::label('QQ', false));
+            if (class_exists(\Locale::class)) {
+                $this->assertSame('日本（JP）', CountryFilter::label('JP'));
+            }
+            app()->setLocale('en');
+            $this->assertSame('Japan (JP)', CountryFilter::label('JP', false));
+            // sorted by the names; the codes kept as the keys
+            $this->assertSame(['DE' => 'Germany (DE)', 'JP' => 'Japan (JP)', 'QQ' => 'QQ', 'US' => 'United States (US)'],
+                CountryFilter::labels(['US', 'jp', 'DE', 'QQ', 'US'], false));
+            app()->setLocale('vi');
+            $this->assertSame('Nhật Bản (JP)', CountryFilter::label('JP', false));
+        } finally {
+            app()->setLocale($before);
+        }
+    }
+
+    /**
+     * The page: the countries by name to search (select2), "Japan only" and "remove all"; what is
+     * saved are the codes.
+     */
+    public function testThePickerShowsNamesAndSavesCodes(): void
+    {
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        System::clearRequestSession();
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $response = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->get(admin_url('country_filter'))->assertOk();
+        // in the language the page was made in
+        foreach (['JP', 'US', 'DE'] as $code) {
+            $this->assertNotSame($code, CountryFilter::name($code));
+            $response->assertSee('<option value="' . $code . '"', false)->assertSee('>' . e(CountryFilter::label($code)) . '</option>', false);
+        }
+        $response->assertSee('data-countries-only="JP"', false)->assertSee('data-countries-clear="1"', false)
+            ->assertSee('data-placeholder="' . e(exmtrans('country_filter.fields.countries_placeholder')) . '"', false)
+            ->assertSee(e(exmtrans('country_filter.fields.countries_only', ['name' => CountryFilter::name('JP')])), false)
+            ->assertDontSee('JP (JP)', false);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->post(admin_url('country_filter'), [
+            'on' => '1', 'countries' => ['jp', 'DE'], 'scope' => 'all', 'ips' => '',
+        ])->assertRedirect();
+        System::clearCache();
+        $this->assertTrue(CountryFilter::settings()['on']);
+        $this->assertSame(['JP', 'DE'], CountryFilter::settings()['countries']);
+        // chosen again on the page
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->get(admin_url('country_filter'))->assertOk()
+            ->assertSee('<option value="DE"  selected >', false)->assertDontSee('<option value="US"  selected >', false);
+    }
 }

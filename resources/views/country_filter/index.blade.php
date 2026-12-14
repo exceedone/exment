@@ -19,7 +19,7 @@
             <tr><th style="width:40%">{{ exmtrans('country_filter.now') }}</th>
                 <td data-active="{{ $active ? 1 : 0 }}">{{ $active ? exmtrans('country_filter.active') : exmtrans('country_filter.inactive') }}</td></tr>
             <tr><th>{{ exmtrans('country_filter.your_ip') }}</th>
-                <td data-mine="{{ $mine ?? '' }}">{{ $ip }} — {{ $mineName ? $mineName . ' (' . $mine . ')' : exmtrans('country_filter.unknown_country') }}</td></tr>
+                <td data-mine="{{ $mine ?? '' }}">{{ $ip }} — {{ $mineLabel ?? exmtrans('country_filter.unknown_country') }}</td></tr>
             <tr><th>{{ exmtrans('country_filter.data') }}</th>
                 <td>{{ $meta['made_at'] ?? '-' }} ({{ number_format($meta['v4']) }} / {{ number_format($meta['v6']) }})
                     @if($failures > 0)<br><span class="text-danger">{{ exmtrans('country_filter.failures', ['days' => $failures]) }}</span>@endif</td></tr>
@@ -52,12 +52,18 @@
                 <label class="checkbox-inline"><input type="checkbox" name="on" value="1" @if(old('on', $settings['on'])) checked @endif> {{ exmtrans('country_filter.fields.on') }}</label>
             </div></div>
             <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('country_filter.fields.countries') }}</label>
-                <div class="col-sm-9">
-                    <select name="countries[]" multiple class="form-control" style="min-height:160px" data-countries="1">
+                <div class="col-sm-9" id="country-filter-countries">
+                    {{-- searched by the name or the code (select2); the codes are what is saved --}}
+                    <select name="countries[]" multiple class="form-control" style="min-height:160px" data-countries="1"
+                        data-placeholder="{{ exmtrans('country_filter.fields.countries_placeholder') }}" data-no-result="{{ exmtrans('country_filter.fields.countries_no_result') }}">
                         @foreach($countries as $code => $label)
                             <option value="{{ $code }}" @if(in_array($code, (array)old('countries', $settings['countries']), true)) selected @endif>{{ $label }}</option>
                         @endforeach
                     </select>
+                    <div style="margin-top:6px">
+                        <button type="button" class="btn btn-default btn-sm" data-countries-only="JP">{{ exmtrans('country_filter.fields.countries_only', ['name' => $japan]) }}</button>
+                        <button type="button" class="btn btn-default btn-sm" data-countries-clear="1">{{ exmtrans('country_filter.fields.countries_clear') }}</button>
+                    </div>
                     <p class="help-block">{{ exmtrans('country_filter.fields.countries_help') }}</p>
                 </div></div>
             <div class="form-group row"><div class="col-sm-offset-3 col-sm-9">
@@ -102,3 +108,33 @@
         <div class="box-footer"><button type="submit" class="btn btn-primary pull-right">{{ trans('admin.save') }}</button></div>
     </form>
 </div>
+<script>
+(function () {
+  // jQuery (select2) comes at the end of the page: on a full load, after it; by pjax, now
+  var init = function () {
+    var box = document.getElementById('country-filter-countries');
+    if (!box || box.getAttribute('data-ready')) { return; }
+    box.setAttribute('data-ready', '1');
+    var select = box.querySelector('select[data-countries]');
+    var $ = window.jQuery;
+    var select2 = !!($ && $.fn && $.fn.select2);
+    if (select2) {
+        $(select).select2({
+            width: '100%',
+            placeholder: select.getAttribute('data-placeholder'),
+            closeOnSelect: false,
+            language: { noResults: function () { return select.getAttribute('data-no-result'); } }
+        });
+    }
+    var choose = function (codes) {
+        Array.prototype.forEach.call(select.options, function (option) { option.selected = codes.indexOf(option.value) >= 0; });
+        if (select2) { $(select).trigger('change'); } else { select.dispatchEvent(new Event('change')); }
+    };
+    box.querySelectorAll('[data-countries-only]').forEach(function (button) {
+        button.addEventListener('click', function () { choose([button.getAttribute('data-countries-only')]); });
+    });
+    box.querySelector('[data-countries-clear]').addEventListener('click', function () { choose([]); });
+  };
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); } else { init(); }
+})();
+</script>
