@@ -59,6 +59,7 @@ class ScheduledJobs
         'exment:postal-import --scheduled' => 'postal_import',
         'exment:secret-ages' => 'secret_ages',
         'exment:data-key check' => 'data_key_check',
+        'exment:ai-service-poll' => 'ai_service_poll',
     ];
 
     /** The feature a job is for: when it is not used, the job does nothing. */
@@ -77,6 +78,7 @@ class ScheduledJobs
         'exment:data-archive schedule' => \Exceedone\Exment\Services\DataArchive\DataArchiver::FEATURE,
         'exment:db-maintenance scheduled' => \Exceedone\Exment\Services\DbMaintenance\DbMaintenance::FEATURE,
         'exment:automation-schedule' => \Exceedone\Exment\Services\Automation\Automations::FEATURE,
+        'exment:ai-service-poll' => \Exceedone\Exment\Services\AiService\AiService::FEATURE,
     ];
 
     /** A run of "Run now" still running after this many minutes is not waited for. */

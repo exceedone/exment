@@ -232,6 +232,9 @@ class LogOperation extends BaseLogOperation
             // the key of the AI agents (ISS03067): whoever has it uses the AI at the cost of the site
             'ai_agent_anthropic_api_key',
             'ai_agent_anthropic_api_key_new',
+            // the token of the site for the AI of exments.com (ISS03119)
+            'ai_service_key',
+            'ai_service_key_new',
         ];
     }
 
