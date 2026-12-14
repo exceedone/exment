@@ -556,7 +556,7 @@ class ByoAiSecurityTest extends FeatureTestBase
         $this->assertStringContainsString('いっしょに送る列の名前と選択肢だけを伏せ字にします', $ja['byo_ai_security']['consent']['text']);
         $this->assertStringNotContainsString('＝', $ja['byo_ai_security']['consent']['text']);
         // one name: the AI agents (as Feature management names them)
-        foreach (['ai_agent', 'ai_guard', 'ai_usage', 'ai_masking', 'byo_ai_security'] as $key) {
+        foreach (['ai_agent', 'ai_guard', 'ai_usage', 'ai_masking', 'byo_ai_security', 'ai_provider', 'byo_ai_feature', 'byo_ai_ocr', 'byo_ai_chat'] as $key) {
             $this->assertStringNotContainsString('AI 作業者', strval(json_encode($ja[$key], JSON_UNESCAPED_UNICODE)), $key);
         }
         $this->assertSame('使った人', $ja['byo_ai_security']['records']['columns']['user']);
