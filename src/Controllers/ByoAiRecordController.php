@@ -52,7 +52,8 @@ class ByoAiRecordController extends AdminControllerBase
                 return;
             }
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, AiRecords::COLUMNS, ',', '"', '');
+            // the header: the labels of the columns of the page
+            fputcsv($out, array_map(fn ($column) => AiRecords::csvCell(strval(exmtrans('byo_ai_security.records.columns.' . $column))), AiRecords::COLUMNS), ',', '"', '');
             foreach ($rows as $row) {
                 $line = AiRecords::display($row);
                 // a value people wrote (a name of a person, of an AI worker, of a table) never starts a formula
@@ -121,7 +122,7 @@ class ByoAiRecordController extends AdminControllerBase
             . '<label>' . $t('user') . ' ' . static::select('user', $users, strval($query['user'])) . '</label> '
             . '<label>' . $t('status') . ' ' . static::select('status', $statuses, strval($query['status'])) . '</label> '
             . '<button type="submit" class="btn btn-sm btn-primary"><i class="fa fa-search" aria-hidden="true"></i> ' . $t('search') . '</button> '
-            . '<a href="' . esc_html(admin_urls_query('ai_usage', 'records.csv', $query)) . '" class="btn btn-sm btn-default" data-ai-records-csv><i class="fa fa-download" aria-hidden="true"></i> CSV</a>'
+            . '<a href="' . esc_html(admin_urls_query('ai_usage', 'records.csv', $query)) . '" class="btn btn-sm btn-default" data-nopjax download data-ai-records-csv><i class="fa fa-download" aria-hidden="true"></i> CSV</a>'
             . '</form>';
 
         if (count($found['rows']) === 0) {

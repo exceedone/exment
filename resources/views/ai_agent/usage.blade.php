@@ -9,7 +9,7 @@
             <a href="{{ $prev }}" class="btn btn-sm btn-default" aria-label="{{ exmtrans('ai_usage.prev') }}"><i class="fa fa-chevron-left" aria-hidden="true"></i></a>
             <strong style="margin:0 8px">{{ $month }}</strong>
             <a href="{{ $next }}" class="btn btn-sm btn-default" aria-label="{{ exmtrans('ai_usage.next') }}"><i class="fa fa-chevron-right" aria-hidden="true"></i></a>
-            <a href="{{ $csv }}" class="btn btn-sm btn-default pull-right"><i class="fa fa-download" aria-hidden="true"></i> CSV</a>
+            <a href="{{ $csv }}" class="btn btn-sm btn-default pull-right" data-nopjax download data-ai-usage-csv><i class="fa fa-download" aria-hidden="true"></i> CSV</a>
             <a href="{{ admin_url('ai_usage/records') }}" class="btn btn-sm btn-default pull-right" style="margin-right:4px" data-ai-records-link><i class="fa fa-list" aria-hidden="true"></i> {{ exmtrans('byo_ai_security.records.open') }}</a>
         </p>
         <p class="help-block">{{ exmtrans('ai_usage.help') }}</p>
