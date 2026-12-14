@@ -82,7 +82,6 @@ class RouteServiceProvider extends ServiceProvider
         $this->mapExmentAnonymousWebRotes();
         $this->mapExmentFileServerDavRoute();
         $this->mapExmentLineWebhookRoute();
-        $this->mapExmentAiServiceCallbackRoute();
         $this->mapExmentLineLinkRoute();
         $this->mapExmentSafetyCheckRoute();
         $this->mapExmentSafetyAnswerRoute();
@@ -157,23 +156,6 @@ class RouteServiceProvider extends ServiceProvider
             'middleware' => ['exment.maintenance:public'],
         ], function (Router $router) {
             $router->post('line/webhook', 'LineWebhookController@handle')->name('exment.line_webhook');
-        });
-    }
-
-    /**
-     * The callbacks of the AI of exments.com (ISS03119, push): signed by the service, no session.
-     *
-     * @return void
-     */
-    protected function mapExmentAiServiceCallbackRoute()
-    {
-        Route::group([
-            'prefix'    => config('admin.route.prefix'),
-            'namespace' => $this->namespace,
-            // maintenance mode: from outside, as the public forms
-            'middleware' => ['exment.maintenance:public'],
-        ], function (Router $router) {
-            $router->post('ai_service/callback', 'AiServiceCallbackController@handle')->name('exment.ai_service_callback');
         });
     }
 

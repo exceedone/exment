@@ -15,9 +15,9 @@ use Exceedone\Exment\Services\Features;
  * (the key kept encrypted with Encryption\Secrets, only its last 4 characters shown again).
  *
  * - host: https only (default https://api.exments.com)
- * - callback: poll (the site asks the service for the result) or push (the service calls the site
- *   back, signed with the callback secret). In 8.0 a site on its own server polls; push is for the
- *   SaaS (with its secret set on the server).
+ * - callback: poll (the site asks the service for the result). In 8.0 every site polls: the service
+ *   does not call a site back (push) yet, so push is not offered (callback() is always poll, and
+ *   the receiver AiServiceCallbackController is not routed).
  * - rag: whether the attachments are given to the search of the service (used by the features)
  *
  * Off until the feature "exments.com AI" is turned on (Feature management, the AI tab).
@@ -157,15 +157,12 @@ class AiService
     // ---------------------------------------------------------------- the callback and the search
 
     /**
-     * How the site gets the results: push only when the server says so and has the secret of the
-     * callbacks (the SaaS); else poll.
+     * How the site gets the results: poll, in 8.0 always (EXMENT_AI_SERVICE_CALLBACK is not read).
+     * The push of the service (exments.com calling the site back) is not offered yet: the service
+     * does not sign its callbacks as the site checks them (CallbackSignature).
      */
     public static function callback(): string
     {
-        $callback = strtolower(trim(strval(config('exment.ai_service.callback', ''))));
-        if ($callback === static::CALLBACK_PUSH && static::callbackSecret() !== null) {
-            return static::CALLBACK_PUSH;
-        }
         return static::CALLBACK_POLL;
     }
 

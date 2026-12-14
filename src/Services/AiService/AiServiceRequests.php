@@ -17,8 +17,8 @@ use Exceedone\Exment\Services\QueueWorker;
  * - poll: the site asks GET /api/ai/requests/{id}, 5 seconds after the request, then less and less
  *   often (twice as long each time, a minute at most); by the queue when the site has one (a job
  *   for each request), and by the schedule every minute (exment:ai-service-poll) for every site.
- * - push: the service calls the site back (AiServiceCallbackController); the body is the same as the
- *   answer of the polling, and goes to the same handler (apply()).
+ * - push (the service calls the site back) is not offered in 8.0: a site polls (AiService::callback()).
+ *   handleCallback() and AiServiceCallbackController are kept for later, not routed.
  *
  * 429 rate_limited and no answer (5xx, unreachable): still pending, asked again on the next poll
  * (not before the Retry-After). insufficient_credits, no_subscription, feature_not_in_plan,
@@ -36,6 +36,14 @@ class AiServiceRequests
 
     /** The most requests one run of the schedule asks for. */
     public const POLL_LIMIT = 100;
+
+    /**
+     * The class that knows the shape of the results of a feature (its version): action_type => class
+     * with versionSupported(array $body): bool.
+     */
+    public const SHAPES = [
+        AiServiceFeatures::OCR => Ocr\OcrMarketShape::class,
+    ];
 
     /** @var AiServiceClient|null the client (a test sets it) */
     public static ?AiServiceClient $client = null;
@@ -188,13 +196,22 @@ class AiServiceRequests
             return $row;
         }
         $status = strval($body['status'] ?? '');
+        if (in_array($status, [AiServiceRequest::COMPLETED, AiServiceRequest::FAILED], true)) {
+            // what the service counted for it (the credits used, when it says): kept for the send log
+            $row->usage = isset($body['usage']) && is_array($body['usage']) ? mb_substr(strval(json_encode($body['usage'])), 0, 2000) : null;
+            // a result in a shape this site does not read (a newer version of the feature): not used
+            $shape = static::SHAPES[$row->action_type] ?? null;
+            if (!is_null($shape) && !$shape::versionSupported($body)) {
+                return static::finish($row, AiServiceRequest::FAILED, AiServiceException::UNSUPPORTED_VERSION);
+            }
+        }
         if ($status === AiServiceRequest::COMPLETED) {
             $row->setOutput($body['output_data'] ?? null);
-            $row->usage = isset($body['usage']) && is_array($body['usage']) ? strval(json_encode($body['usage'])) : null;
             return static::finish($row, AiServiceRequest::COMPLETED, null);
         }
         if ($status === AiServiceRequest::FAILED) {
-            $code = is_string($body['error_code'] ?? null) && $body['error_code'] !== '' ? mb_substr(strval($body['error_code']), 0, 50) : 'failed';
+            // the code: its error_code, else the code of its "error" ({code, message}, or a code)
+            $code = AiServiceException::resultCode($body);
             $error = is_string($body['error'] ?? null) ? strval($body['error']) : (is_string($body['error']['message'] ?? null) ? strval($body['error']['message']) : null);
             $row = static::finish($row, AiServiceRequest::FAILED, $code, $error);
             if (in_array($code, AiServiceException::TOKEN_REJECTED, true)) {

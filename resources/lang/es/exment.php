@@ -10004,6 +10004,12 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             ],
             'choice' => 'IA para AI-OCR',
             'choice_help' => 'Con «IA de exments.com», el documento se envía tal cual a exments.com (una imagen no se puede enmascarar). Con «Su propia IA (BYO AI)», el documento se envía a la IA de su propia clave (solo si la función «BYO AI: agentes de IA» está activada y se ha elegido un modelo de AI-OCR en la página «BYO AI: protección»). En ambos casos, los nombres y opciones de las columnas se envían enmascarados, no se envía el nombre del archivo y cada envío queda registrado (nunca su contenido).',
+            'failures' => [
+                'processing_failed' => 'La IA no pudo leer el documento. Compruebe que sea legible e inténtelo de nuevo (:code).',
+                'unexpected_result' => 'La IA dio un resultado que no se puede usar. Inténtelo de nuevo (:code).',
+                'input_unavailable' => 'exments.com no pudo recibir el documento. Envíelo de nuevo (:code).',
+                'failed' => 'AI-OCR no pudo leer el documento (:code).',
+            ],
         ],
         'choices' => [
             'service' => 'IA de exments.com',
@@ -10020,6 +10026,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'target' => 'Tabla',
             'size' => 'Tamaño',
             'masked' => 'Enmascarados',
+            'credits' => 'Créditos',
             'status' => 'Estado',
             'statuses' => [
                 'pending' => 'En espera',
@@ -10045,7 +10052,6 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'callback' => 'Cómo se reciben los resultados',
         'callback_options' => [
             'poll' => 'Este sitio los consulta (polling)',
-            'push' => 'exments.com los envía (callback)',
         ],
         'rag' => 'Usar los adjuntos para la búsqueda de la IA',
         'test' => 'Prueba de conexión',
@@ -10092,6 +10098,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'not_configured' => 'No se ha configurado el host o el token.',
             'bad_response' => 'La IA de exments.com dio una respuesta inesperada. Compruebe el host.',
             'disabled' => 'La conexión con la IA de exments.com está desactivada (Gestión de funciones).',
+            'unsupported_version' => 'La IA de exments.com respondió con un formato más nuevo. Actualice Exment (unsupported_version).',
         ],
     ],
 ];

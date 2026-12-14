@@ -10004,6 +10004,12 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             ],
             'choice' => 'KI für AI-OCR',
             'choice_help' => 'Mit „KI von exments.com“ wird das Dokument unverändert an exments.com gesendet (ein Bild kann nicht maskiert werden). Mit „Eigene KI (BYO AI)“ wird das Dokument an die KI mit Ihrem eigenen Schlüssel gesendet (nur wenn die Funktion „BYO AI: KI-Agenten“ aktiv ist und auf der Seite „BYO AI: Schutz“ ein Modell für AI-OCR gewählt ist). In beiden Fällen werden Spaltennamen und Auswahlwerte maskiert gesendet, der Dateiname wird nicht gesendet, und jede Sendung wird protokolliert (nie ihr Inhalt).',
+            'failures' => [
+                'processing_failed' => 'Die KI konnte das Dokument nicht lesen. Prüfen Sie, ob es gut lesbar ist, und versuchen Sie es erneut (:code).',
+                'unexpected_result' => 'Die KI hat ein unbrauchbares Ergebnis geliefert. Versuchen Sie es erneut (:code).',
+                'input_unavailable' => 'exments.com konnte das Dokument nicht annehmen. Senden Sie es erneut (:code).',
+                'failed' => 'AI-OCR konnte das Dokument nicht lesen (:code).',
+            ],
         ],
         'choices' => [
             'service' => 'KI von exments.com',
@@ -10020,6 +10026,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'target' => 'Tabelle',
             'size' => 'Größe',
             'masked' => 'Maskiert',
+            'credits' => 'Credits',
             'status' => 'Status',
             'statuses' => [
                 'pending' => 'Wartet',
@@ -10045,7 +10052,6 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'callback' => 'Empfang der Ergebnisse',
         'callback_options' => [
             'poll' => 'Diese Website fragt nach (Polling)',
-            'push' => 'exments.com sendet sie (Callback)',
         ],
         'rag' => 'Anhänge für die KI-Suche verwenden',
         'test' => 'Verbindungstest',
@@ -10092,6 +10098,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'not_configured' => 'Host oder Token ist nicht festgelegt.',
             'bad_response' => 'Die exments.com-KI hat unerwartet geantwortet. Prüfen Sie den Host.',
             'disabled' => 'Die Verbindung zur exments.com-KI ist ausgeschaltet (Funktionsverwaltung).',
+            'unsupported_version' => 'Die exments.com-KI hat in einem neueren Format geantwortet. Aktualisieren Sie Exment (unsupported_version).',
         ],
     ],
 ];

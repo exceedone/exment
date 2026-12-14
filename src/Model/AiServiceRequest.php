@@ -105,4 +105,23 @@ class AiServiceRequest extends Model
         $usage = json_decode(strval($this->usage), true);
         return is_array($usage) ? $usage : [];
     }
+
+    /**
+     * The credits the service used for the request, from its usage (credits_used, or credits);
+     * null when it does not say.
+     */
+    public function creditsUsed(): ?float
+    {
+        $usage = is_null($this->usage) ? null : json_decode($this->usage, true);
+        if (!is_array($usage)) {
+            return null;
+        }
+        foreach (['credits_used', 'credits'] as $key) {
+            $value = $usage[$key] ?? null;
+            if (is_numeric($value) && floatval($value) >= 0) {
+                return floatval($value);
+            }
+        }
+        return null;
+    }
 }

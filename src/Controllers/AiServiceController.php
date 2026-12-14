@@ -167,7 +167,7 @@ class AiServiceController extends SystemSettingPageControllerBase
         }
         $html = '<p class="text-muted small">' . esc_html(exmtrans('ai_service.sent.help', ['count' => static::SENT_ROWS])) . '</p>'
             . '<table class="table table-condensed" data-ai-service-sent><thead><tr>';
-        foreach (['date', 'feature', 'via', 'user', 'target', 'size', 'masked', 'status'] as $column) {
+        foreach (['date', 'feature', 'via', 'user', 'target', 'size', 'masked', 'credits', 'status'] as $column) {
             $html .= '<th>' . esc_html(exmtrans('ai_service.sent.' . $column)) . '</th>';
         }
         $html .= '</tr></thead><tbody>';
@@ -186,6 +186,7 @@ class AiServiceController extends SystemSettingPageControllerBase
                 . '<td>' . esc_html(static::targetName($row->target)) . '</td>'
                 . '<td>' . esc_html(is_null($row->bytes_sent) ? '-' : bytesToHuman($row->bytes_sent)) . '</td>'
                 . '<td>' . esc_html(is_null($row->masked) ? '-' : strval($row->masked)) . '</td>'
+                . '<td>' . esc_html(is_null($credits = $row->creditsUsed()) ? '-' : strval(round($credits, 2))) . '</td>'
                 . '<td>' . esc_html($status) . '</td>'
                 . '</tr>';
         }

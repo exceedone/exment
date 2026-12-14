@@ -10030,6 +10030,12 @@ ${document_summary}
             ],
             'choice' => 'AI-OCR に使う AI',
             'choice_help' => '「exments.com の AI」にすると、書類はそのまま exments.com に送られます（画像は伏せ字にできません）。「自分のキーの AI（BYO AI）」にすると、書類は自分のキーの AI に送られます（機能「BYO AI：AI エージェント」がオンで、「BYO AI：守り」の画面で AI-OCR のモデルを選んだときだけ）。どちらも、列の名前と選択肢は伏せ字にして送り、ファイルの名前は送らず、送ったことを記録に残します（中身は残しません）。',
+            'failures' => [
+                'processing_failed' => 'AI が書類を読めませんでした。はっきり写っているか確かめて、もう一度お試しください（:code）。',
+                'unexpected_result' => 'AI の結果が使えない形でした。もう一度お試しください（:code）。',
+                'input_unavailable' => 'exments.com が書類を受け取れませんでした。もう一度送ってください（:code）。',
+                'failed' => 'AI-OCR で書類を読めませんでした（:code）。',
+            ],
         ],
         'choices' => [
             'service' => 'exments.com の AI',
@@ -10046,6 +10052,7 @@ ${document_summary}
             'target' => 'テーブル',
             'size' => '大きさ',
             'masked' => '伏せ字',
+            'credits' => 'クレジット',
             'status' => '状態',
             'statuses' => [
                 'pending' => '待ち',
@@ -10071,7 +10078,6 @@ ${document_summary}
         'callback' => '結果の受け取り方',
         'callback_options' => [
             'poll' => 'このサイトから確かめる（ポーリング）',
-            'push' => 'exments.com から知らせる（コールバック）',
         ],
         'rag' => '添付ファイルを AI の検索に使う',
         'test' => '接続テスト',
@@ -10118,6 +10124,7 @@ ${document_summary}
             'not_configured' => '接続先かトークンが設定されていません。',
             'bad_response' => 'exments.com の AI から、思っていない答えが返りました。接続先を確かめてください。',
             'disabled' => 'exments.com の AI の接続がオフになっています（機能の管理）。',
+            'unsupported_version' => 'exments.com の AI が新しい形で答えました。Exment を新しい版にしてください（unsupported_version）。',
         ],
     ],
 ];

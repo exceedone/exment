@@ -14,12 +14,28 @@ namespace Exceedone\Exment\Services\AiService\Ocr;
  *   20 MB at most), "fields" (JSON: [{column_name, value_type, keywords[], default_value, options[]?}]),
  *   "request_id" (a UUID made by the site), "session_id" (optional, a UUID)
  * - answer 202: {request_id, session_id, action_type: "ocr_parse", status: "accepted"}
- * - the result (GET /api/ai/requests/{id}, or the callback): output_data
+ * - the result (GET /api/ai/requests/{id}): output_data
  *   {column_name: {value: string, value_type}} (the default_value when the AI found nothing)
+ * - a failure: status "failed", error {code, message} (error_code may be null): the codes of FAILURES,
+ *   or a code of the contract (insufficient_credits...)
+ * - the version of the shape: "version" sent with the request, and read from the result when the
+ *   market gives it (none: version 1). A result of a newer major version is not used
+ *   (AiServiceException::UNSUPPORTED_VERSION).
  */
 class OcrMarketShape
 {
     public const PATH = 'ocr/parse-bbox';
+
+    /** The version of this shape (sent; a result without one is read as version 1). */
+    public const VERSION = 1;
+
+    /** The codes of a failure of the OCR of the market, and the reason the site tells (ai_service.ocr.failures.*). */
+    public const FAILURES = [
+        'ocr_processing_failed' => 'processing_failed',
+        'ocr_unexpected_result' => 'unexpected_result',
+        'ocr_input_unavailable' => 'input_unavailable',
+        'ocr_input_integrity_failed' => 'input_unavailable',
+    ];
 
     /** What the market reads (it refuses GIF). */
     public const EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf', 'tif', 'tiff', 'bmp', 'webp'];
@@ -59,7 +75,34 @@ class OcrMarketShape
         return [
             'request_id' => $requestId,
             'fields' => strval(json_encode(array_values($fields), JSON_UNESCAPED_UNICODE)),
+            'version' => strval(static::VERSION),
         ];
+    }
+
+    /**
+     * Whether a result is of a version this site reads: none given is version 1; "1", 1 or "1.x"
+     * are read; a newer major version is not.
+     *
+     * @param array<string, mixed> $body
+     */
+    public static function versionSupported(array $body): bool
+    {
+        $version = $body['version'] ?? null;
+        if (is_null($version) || $version === '') {
+            return true;
+        }
+        if (!is_scalar($version) || preg_match('/\A[vV]?(\d{1,4})(\.\d+)*\z/', strval($version), $match) !== 1) {
+            return false;
+        }
+        return intval($match[1]) <= static::VERSION;
+    }
+
+    /**
+     * The reason of a failure the site tells for a code of the market (null: not a code of the OCR).
+     */
+    public static function failureReason(string $code): ?string
+    {
+        return static::FAILURES[$code] ?? null;
     }
 
     /**
