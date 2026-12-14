@@ -4489,68 +4489,8 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/R4ExplicitJsonLookupTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:countSql\(\) has parameter \$conditions with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:countSql\(\) has parameter \$extra with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:isUniqueError\(\) has parameter \$errors with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:isUniqueError\(\) has parameter \$names with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:message\(\) has parameter \$names with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:multiUniques\(\) has parameter \$sets with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:raw\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
-
-		-
 			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
 			identifier: missingType.parameter
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:saving\(\) has parameter \$options with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:saving\(\) has parameter \$values with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\R5UniqueQueryTest\:\:triple\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
 
@@ -4561,44 +4501,8 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/R5UniqueQueryTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:loginUser\(\) has parameter \$settings with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:loginUser\(\) has parameter \$values with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:matching\(\) has parameter \$log with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:matching\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
-
-		-
 			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
 			identifier: missingType.parameter
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:uniqueCounts\(\) has parameter \$log with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadAccessContractTest\:\:uniqueCounts\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/ReadAccessContractTest.php
 
@@ -4617,12 +4521,6 @@ parameters:
 		-
 			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadIndexNameQueryTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
 			identifier: missingType.parameter
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ReadIndexNameQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ReadIndexNameQueryTest\:\:request\(\) has parameter \$params with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/ReadIndexNameQueryTest.php
 
@@ -4693,12 +4591,6 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/SearchServiceOrderByQueryTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\StorageRefusalResponseTest\:\:request\(\) has parameter \$headers with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/StorageRefusalResponseTest.php
-
-		-
 			message: '#^Parameter \#1 \$json of function json_decode expects string, string\|false given\.$#'
 			identifier: argument.type
 			count: 2
@@ -4747,44 +4639,8 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:assertOnly\(\) has parameter \$after with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:assertOnly\(\) has parameter \$before with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:assertOnly\(\) has parameter \$changes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
-
-		-
 			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:rawJsonWrite\(\) has parameter \$id with no type specified\.$#'
 			identifier: missingType.parameter
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:seedKey\(\) has parameter \$set with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:seedKey\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueBulkWriteTest\:\:updatesOf\(\) has parameter \$log with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/ValueBulkWriteTest.php
 
@@ -4795,56 +4651,14 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/ValueWriteLifecycleTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueWriteLifecycleTest\:\:stored\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ValueWriteLifecycleTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ValueWriteLifecycleTest\:\:writes\(\) has parameter \$log with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ValueWriteLifecycleTest.php
-
-		-
 			message: '#^Variable \$log might not be defined\.$#'
 			identifier: variable.undefined
 			count: 3
 			path: vendor/exceedone/exment/tests/Unit/WorkflowDesignFixTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:allBindings\(\) has parameter \$log with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:allBindings\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:bossOracle\(\) has parameter \$executors with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
-
-		-
 			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:bossOracle\(\) should return array\<int, int\> but returns array\<int, list\<\(int\|string\)\>\>\.$#'
 			identifier: return.type
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:freshIds\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:joinedSql\(\) has parameter \$log with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
 
@@ -4861,13 +4675,7 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:visibleIds\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php
-
-		-
-			message: '#^Parameter \#2 \$ids of method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:visibleIds\(\) expects array, int given\.$#'
+			message: '#^Parameter \#2 \$ids of method Exceedone\\Exment\\Tests\\Unit\\WorkflowReadConditionQueryTest\:\:visibleIds\(\) expects array\<mixed\>, int given\.$#'
 			identifier: argument.type
 			count: 4
 			path: vendor/exceedone/exment/tests/Unit/WorkflowReadConditionQueryTest.php

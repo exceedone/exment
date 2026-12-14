@@ -65,6 +65,7 @@ class ValueBulkWriteTest extends UnitTestBase
     }
 
     /**
+     * @param array<mixed> $log
      * @return array<int, array{query: string, bindings: array<mixed>}>
      */
     protected function updatesOf(array $log, string $db): array
@@ -92,7 +93,11 @@ class ValueBulkWriteTest extends UnitTestBase
         \DB::table($db)->where('id', $id)->update(['value' => json_encode($value)]);
     }
 
-    /** Four rows: key set, key explicit null, key set but soft-deleted, key missing. */
+    /**
+     * Four rows: key set, key explicit null, key set but soft-deleted, key missing.
+     * @param array<mixed> $set
+     * @return array<mixed>
+     */
     protected function seedKey(string $db, string $key, array $set): array
     {
         $ids = \DB::table($db)->whereNull('deleted_at')->orderBy('id')->limit(4)->pluck('id')->map(function ($v) {
@@ -113,6 +118,9 @@ class ValueBulkWriteTest extends UnitTestBase
 
     /**
      * Every row equals $before except $changes (id => [key => value|unset]).
+     * @param array<mixed> $before
+     * @param array<mixed> $after
+     * @param array<mixed> $changes
      */
     protected function assertOnly(array $before, array $after, array $changes): void
     {

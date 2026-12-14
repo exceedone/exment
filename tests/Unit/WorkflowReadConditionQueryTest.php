@@ -93,11 +93,18 @@ class WorkflowReadConditionQueryTest extends UnitTestBase
         return [$ids, $log];
     }
 
+    /**
+     * @param array<mixed> $log
+     */
     protected function joinedSql(array $log): string
     {
         return implode("\n", array_column($log, 'query'));
     }
 
+    /**
+     * @param array<mixed> $log
+     * @return array<mixed>
+     */
     protected function allBindings(array $log): array
     {
         return array_merge(...array_map(function ($q) {
@@ -105,7 +112,10 @@ class WorkflowReadConditionQueryTest extends UnitTestBase
         }, $log ?: [['bindings' => []]]));
     }
 
-    /** Record ids of a table that have no workflow value yet, in id order. */
+    /**
+     * Record ids of a table that have no workflow value yet, in id order.
+     * @return array<mixed>
+     */
     protected function freshIds(CustomTable $table, int $count): array
     {
         $used = \DB::table(SystemTableName::WORKFLOW_VALUE)->where('morph_type', $table->table_name)->pluck('morph_id')->map(function ($id) {
@@ -167,7 +177,10 @@ class WorkflowReadConditionQueryTest extends UnitTestBase
         \DB::table($db)->where('id', $id)->update(['value' => json_encode($json)]);
     }
 
-    /** @return array<int> */
+    /**
+     * @param array<mixed> $ids
+     * @return array<int>
+     */
     protected function visibleIds(CustomTable $table, array $ids): array
     {
         System::clearRequestSession();
@@ -196,7 +209,10 @@ class WorkflowReadConditionQueryTest extends UnitTestBase
         return $executors;
     }
 
-    /** @return array<int, int> login id => the record ids whose last executor has that boss */
+    /**
+     * @param array<mixed> $executors
+     * @return array<int, int> login id => the record ids whose last executor has that boss
+     */
     protected function bossOracle(array $executors): array
     {
         $bosses = [];

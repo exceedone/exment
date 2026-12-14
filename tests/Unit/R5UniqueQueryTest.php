@@ -79,7 +79,10 @@ class R5UniqueQueryTest extends UnitTestBase
         $this->assertFalse((bool)$this->column($name)->index_enabled, "precondition: $name not indexed");
     }
 
-    /** Raw stored values of a row. */
+    /**
+     * Raw stored values of a row.
+     * @return array<mixed>
+     */
     protected function raw(int $id): array
     {
         return (array)json_decode(\DB::table($this->db())->where('id', $id)->value('value'), true);
@@ -93,12 +96,18 @@ class R5UniqueQueryTest extends UnitTestBase
         })->all();
     }
 
+    /**
+     * @return array<mixed>
+     */
     protected function triple(int $id): array
     {
         $raw = $this->raw($id);
         return ['integer' => $raw['integer'] ?? null, 'time' => $raw['time'] ?? null, 'yesno' => $raw['yesno'] ?? null];
     }
 
+    /**
+     * @param array<mixed> $names
+     */
     protected function message(array $names): string
     {
         $texts = array_map(function ($n) {
@@ -110,6 +119,8 @@ class R5UniqueQueryTest extends UnitTestBase
     /**
      * validateSaving() of a new (create) or loaded (update) record, with the count queries.
      *
+     * @param array<mixed> $values
+     * @param array<mixed> $options
      * @return array{0: array<string, mixed>, 1: array<int, array{query: string, bindings: array<mixed>}>}
      */
     protected function saving(array $values, ?int $id = null, array $options = []): array
@@ -131,11 +142,19 @@ class R5UniqueQueryTest extends UnitTestBase
         return [$errors, $log];
     }
 
+    /**
+     * @param array<mixed> $conditions
+     * @param array<mixed> $extra
+     */
     protected function countSql(array $conditions, array $extra = []): string
     {
         return 'select count(*) as ' . static::aggregateAlias() . ' from ' . static::q($this->db()) . ' where ' . implode(' and ', array_merge($conditions, $extra, [static::q('deleted_at') . ' is null']));
     }
 
+    /**
+     * @param array<mixed> $errors
+     * @param array<mixed> $names
+     */
     protected function isUniqueError(array $errors, string $key, array $names): bool
     {
         return in_array($this->message($names), (array)($errors[$key] ?? []), true);
@@ -294,7 +313,10 @@ class R5UniqueQueryTest extends UnitTestBase
 
     // ---------------------------------------------- single and multi-value
 
-    /** Injects the MULTI_UNIQUES settings of the table for this request. */
+    /**
+     * Injects the MULTI_UNIQUES settings of the table for this request.
+     * @param array<mixed> $sets
+     */
     protected function multiUniques(array $sets): void
     {
         $multis = [];

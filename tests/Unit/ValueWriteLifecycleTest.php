@@ -64,6 +64,9 @@ class ValueWriteLifecycleTest extends UnitTestBase
         return $model;
     }
 
+    /**
+     * @return array<mixed>
+     */
     protected function stored(int $id): array
     {
         return json_decode(\DB::table($this->db())->where('id', $id)->value('value'), true);
@@ -93,6 +96,7 @@ class ValueWriteLifecycleTest extends UnitTestBase
     }
 
     /**
+     * @param array<mixed> $log
      * @return array<int, array{query: string, bindings: array<mixed>}>
      */
     protected function writes(array $log): array

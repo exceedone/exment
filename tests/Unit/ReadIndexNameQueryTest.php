@@ -103,6 +103,9 @@ class ReadIndexNameQueryTest extends UnitTestBase
         return $column;
     }
 
+    /**
+     * @param array<mixed> $params
+     */
     protected function request(array $params): Request
     {
         $request = Request::create('/p14', 'GET', $params);

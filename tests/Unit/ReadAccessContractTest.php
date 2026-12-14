@@ -55,6 +55,10 @@ class ReadAccessContractTest extends UnitTestBase
         return [$result, $log];
     }
 
+    /**
+     * @param array<mixed> $log
+     * @return array<mixed>
+     */
     protected function matching(array $log, string $needle): array
     {
         return array_values(array_filter($log, function ($q) use ($needle) {
@@ -119,6 +123,10 @@ class ReadAccessContractTest extends UnitTestBase
 
     // ----------------------------------------- LoginService::validateUniques()
 
+    /**
+     * @param array<mixed> $values
+     * @param array<mixed> $settings
+     */
     protected function loginUser(string $login_id, array $values, array $settings): CustomLoginUserBase
     {
         $setting = new LoginSetting();
@@ -153,6 +161,10 @@ class ReadAccessContractTest extends UnitTestBase
         return exmtrans('custom_value.help.multiple_uniques', $column->column_view_name);
     }
 
+    /**
+     * @param array<mixed> $log
+     * @return array<mixed>
+     */
     protected function uniqueCounts(array $log): array
     {
         return $this->matching($log, 'select count(*) as ' . static::aggregateAlias() . ' from ' . static::q(getDBTableName(SystemTableName::USER)));
