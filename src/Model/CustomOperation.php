@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  * @method static int count($columns = '*')
  * @method static ExtendedBuilder whereNull($columns, $boolean = 'and', $not = false)
  * @method static ExtendedBuilder orderBy($column, $direction = 'asc')
- * @method static ExtendedBuilder create(array $attributes = [])
+ * @method static ExtendedBuilder create(array<mixed> $attributes = [])
  */
 class CustomOperation extends ModelBase
 {

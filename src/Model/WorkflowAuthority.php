@@ -14,7 +14,7 @@ use Exceedone\Exment\ConditionItems\ConditionItemBase;
  * @phpstan-consistent-constructor
  * @property mixed $related_id
  * @property mixed $related_type
- * @method static \Illuminate\Database\Query\Builder insert(array $values)
+ * @method static \Illuminate\Database\Query\Builder insert(array<mixed> $values)
  */
 class WorkflowAuthority extends ModelBase implements WorkflowAuthorityInterface
 {

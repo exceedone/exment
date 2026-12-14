@@ -15,7 +15,7 @@ use Exceedone\Exment\Database\Eloquent\ExtendedBuilder;
  * @property mixed $notify_body
  * @method static ExtendedBuilder take($value)
  * @method static ExtendedBuilder whereIn($column, $values, $boolean = 'and', $not = false)
- * @method static ExtendedBuilder withoutGlobalScopes(array $scopes = null)
+ * @method static ExtendedBuilder withoutGlobalScopes(array<mixed> $scopes = null)
  * @phpstan-consistent-constructor
  */
 class NotifyNavbar extends ModelBase

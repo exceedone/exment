@@ -79,12 +79,6 @@ parameters:
 			path: vendor/exceedone/exment/src/ColumnItems/CustomItem.php
 
 		-
-			message: '#^Interface Exceedone\\Exment\\ColumnItems\\ItemInterface has PHPDoc tag @method for method setOtherFormColumns\(\) parameter \#1 \$other_form_columns with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/ColumnItems/ItemInterface.php
-
-		-
 			message: '#^Property Exceedone\\Exment\\ColumnItems\\ParentItem\:\:\$custom_table \(Exceedone\\Exment\\Model\\CustomTable\) in isset\(\) is not nullable\.$#'
 			identifier: isset.property
 			count: 1
@@ -413,18 +407,6 @@ parameters:
 			identifier: class.notFound
 			count: 1
 			path: vendor/exceedone/exment/src/Controllers/ChangePasswordController.php
-
-		-
-			message: '#^Trait Exceedone\\Exment\\Controllers\\CodeTreeTrait has PHPDoc tag @method for method getDirectoryPaths\(\) return type with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Controllers/CodeTreeTrait.php
-
-		-
-			message: '#^Trait Exceedone\\Exment\\Controllers\\CodeTreeTrait has PHPDoc tag @method for method getFilePaths\(\) return type with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Controllers/CodeTreeTrait.php
 
 		-
 			message: '#^Unable to resolve the template type TKey in call to function collect$#'
@@ -865,12 +847,6 @@ parameters:
 			path: vendor/exceedone/exment/src/DataItems/Show/DefaultShow.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Database\\Eloquent\\ExtendedBuilder\:\:paginate\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Database/Eloquent/ExtendedBuilder.php
-
-		-
 			message: '#^Method Exceedone\\Exment\\Database\\Eloquent\\ExtendedBuilder\:\:paginate\(\) return type with generic class Illuminate\\Pagination\\LengthAwarePaginator does not specify its types\: TKey, TValue$#'
 			identifier: missingType.generics
 			count: 1
@@ -1117,72 +1093,6 @@ parameters:
 			path: vendor/exceedone/exment/src/ExmentServiceProvider.php
 
 		-
-			message: '#^Class Exceedone\\Exment\\Facades\\ExmentDBFacade has PHPDoc tag @method for method affectingStatement\(\) parameter \#2 \$bindings with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Facades/ExmentDBFacade.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Facades\\ExmentDBFacade has PHPDoc tag @method for method delete\(\) parameter \#2 \$bindings with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Facades/ExmentDBFacade.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Facades\\ExmentDBFacade has PHPDoc tag @method for method insert\(\) parameter \#2 \$bindings with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Facades/ExmentDBFacade.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Facades\\ExmentDBFacade has PHPDoc tag @method for method prepareBindings\(\) parameter \#1 \$bindings with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Facades/ExmentDBFacade.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Facades\\ExmentDBFacade has PHPDoc tag @method for method prepareBindings\(\) return type with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Facades/ExmentDBFacade.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Facades\\ExmentDBFacade has PHPDoc tag @method for method pretend\(\) return type with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Facades/ExmentDBFacade.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Facades\\ExmentDBFacade has PHPDoc tag @method for method select\(\) parameter \#2 \$bindings with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Facades/ExmentDBFacade.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Facades\\ExmentDBFacade has PHPDoc tag @method for method select\(\) return type with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Facades/ExmentDBFacade.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Facades\\ExmentDBFacade has PHPDoc tag @method for method selectOne\(\) parameter \#2 \$bindings with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Facades/ExmentDBFacade.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Facades\\ExmentDBFacade has PHPDoc tag @method for method statement\(\) parameter \#2 \$bindings with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Facades/ExmentDBFacade.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Facades\\ExmentDBFacade has PHPDoc tag @method for method update\(\) parameter \#2 \$bindings with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Facades/ExmentDBFacade.php
-
-		-
 			message: '#^PHPDoc tag @method for method Exceedone\\Exment\\Facades\\ExmentDBFacade\:\:raw\(\) return type contains generic class Illuminate\\Database\\Query\\Expression but does not specify its types\: TValue$#'
 			identifier: missingType.generics
 			count: 1
@@ -1423,22 +1333,10 @@ parameters:
 			path: vendor/exceedone/exment/src/Form/Field/Tinymce.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Form\\Field\\Workflow\\Options\:\:setElementClass\(\) has parameter \$class with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Form/Field/Workflow/Options.php
-
-		-
 			message: '#^Parameter \#1 \$value of function collect expects Illuminate\\Contracts\\Support\\Arrayable\<\(int\|string\), mixed\>\|iterable\<\(int\|string\), mixed\>\|null, array\|string given\.$#'
 			identifier: argument.type
 			count: 1
 			path: vendor/exceedone/exment/src/Form/Field/Workflow/Options.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Form\\Field\\Workflow\\StatusSelects\:\:setElementClass\(\) has parameter \$class with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Form/Field/Workflow/StatusSelects.php
 
 		-
 			message: '#^Parameter \#1 \$value of function collect expects Illuminate\\Contracts\\Support\\Arrayable\<\(int\|string\), mixed\>\|iterable\<\(int\|string\), mixed\>\|null, array\|string given\.$#'
@@ -1645,22 +1543,10 @@ parameters:
 			path: vendor/exceedone/exment/src/Middleware/Morph.php
 
 		-
-			message: '#^Class Exceedone\\Exment\\Model\\Condition has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/Condition.php
-
-		-
 			message: '#^PHPDoc tag @method for method Exceedone\\Exment\\Model\\Condition\:\:create\(\) return type contains generic class Exceedone\\Exment\\Database\\Eloquent\\ExtendedBuilder but does not specify its types\: TModelClass$#'
 			identifier: missingType.generics
 			count: 1
 			path: vendor/exceedone/exment/src/Model/Condition.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\CustomColumn has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomColumn.php
 
 		-
 			message: '#^PHPDoc tag @method for method Exceedone\\Exment\\Model\\CustomColumn\:\:create\(\) return type contains generic class Exceedone\\Exment\\Database\\Eloquent\\ExtendedBuilder but does not specify its types\: TModelClass$#'
@@ -1699,12 +1585,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Model/CustomColumn.php
 
 		-
-			message: '#^Class Exceedone\\Exment\\Model\\CustomCopy has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomCopy.php
-
-		-
 			message: '#^PHPDoc tag @method for method Exceedone\\Exment\\Model\\CustomCopy\:\:create\(\) return type contains generic class Exceedone\\Exment\\Database\\Eloquent\\ExtendedBuilder but does not specify its types\: TModelClass$#'
 			identifier: missingType.generics
 			count: 1
@@ -1725,12 +1605,6 @@ parameters:
 		-
 			message: '#^Cannot access property \$column_name on Exceedone\\Exment\\Model\\CustomColumn\|void\.$#'
 			identifier: property.nonObject
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomCopyColumn.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\CustomCopyColumn has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/src/Model/CustomCopyColumn.php
 
@@ -1767,12 +1641,6 @@ parameters:
 		-
 			message: '#^Cannot access property \$column_type on Exceedone\\Exment\\Model\\CustomColumn\|void\.$#'
 			identifier: property.nonObject
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomOperation.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\CustomOperation has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/src/Model/CustomOperation.php
 
@@ -1815,12 +1683,6 @@ parameters:
 		-
 			message: '#^Cannot access property \$column_name on Exceedone\\Exment\\Model\\CustomColumn\|void\.$#'
 			identifier: property.nonObject
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomOperationColumn.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\CustomOperationColumn has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/src/Model/CustomOperationColumn.php
 
@@ -1897,21 +1759,9 @@ parameters:
 			path: vendor/exceedone/exment/src/Model/CustomTable.php
 
 		-
-			message: '#^Class Exceedone\\Exment\\Model\\CustomTable has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomTable.php
-
-		-
 			message: '#^Method Exceedone\\Exment\\Model\\CustomTable\:\:putSelectedValue\(\) should return Illuminate\\Support\\Collection but returns array\|Illuminate\\Support\\Collection\.$#'
 			identifier: return.type
 			count: 4
-			path: vendor/exceedone/exment/src/Model/CustomTable.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Model\\CustomTable\:\:setSelectTableField\(\) has parameter \$options with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
 			path: vendor/exceedone/exment/src/Model/CustomTable.php
 
 		-
@@ -1955,12 +1805,6 @@ parameters:
 			identifier: parameterByRef.type
 			count: 2
 			path: vendor/exceedone/exment/src/Model/CustomTable.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\CustomValue has PHPDoc tag @method for method withoutGlobalScopes\(\) parameter \#1 \$scopes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomValue.php
 
 		-
 			message: '#^Method Exceedone\\Exment\\Model\\CustomValue\:\:delete\(\) should return bool\|null but return statement is missing\.$#'
@@ -2023,12 +1867,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Model/CustomValueAuthoritable.php
 
 		-
-			message: '#^Class Exceedone\\Exment\\Model\\CustomView has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomView.php
-
-		-
 			message: '#^PHPDoc tag @method for method Exceedone\\Exment\\Model\\CustomView\:\:orderBy\(\) return type contains generic class Exceedone\\Exment\\Database\\Eloquent\\ExtendedBuilder but does not specify its types\: TModelClass$#'
 			identifier: missingType.generics
 			count: 1
@@ -2059,12 +1897,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Model/CustomViewColumn.php
 
 		-
-			message: '#^Class Exceedone\\Exment\\Model\\CustomViewColumn has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomViewColumn.php
-
-		-
 			message: '#^Method Exceedone\\Exment\\Model\\CustomViewColumn\:\:getPivotUniqueKeyValues\(\) should return array\<null\> but returns array\<string, mixed\>\.$#'
 			identifier: return.type
 			count: 1
@@ -2079,12 +1911,6 @@ parameters:
 		-
 			message: '#^Cannot access property \$column_name on Exceedone\\Exment\\Model\\CustomColumn\|void\.$#'
 			identifier: property.nonObject
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomViewFilter.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\CustomViewFilter has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/src/Model/CustomViewFilter.php
 
@@ -2119,12 +1945,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Model/CustomViewSort.php
 
 		-
-			message: '#^Class Exceedone\\Exment\\Model\\CustomViewSort has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomViewSort.php
-
-		-
 			message: '#^Method Exceedone\\Exment\\Model\\CustomViewSort\:\:getPivotUniqueKeyValues\(\) should return array\<null\> but returns array\<string, mixed\>\.$#'
 			identifier: return.type
 			count: 1
@@ -2139,12 +1959,6 @@ parameters:
 		-
 			message: '#^Cannot access property \$column_name on Exceedone\\Exment\\Model\\CustomColumn\|void\.$#'
 			identifier: property.nonObject
-			count: 1
-			path: vendor/exceedone/exment/src/Model/CustomViewSummary.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\CustomViewSummary has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/src/Model/CustomViewSummary.php
 
@@ -2239,12 +2053,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Model/Linkage.php
 
 		-
-			message: '#^Class Exceedone\\Exment\\Model\\LoginSetting has PHPDoc tag @method for method create\(\) parameter \#1 \$attributes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/LoginSetting.php
-
-		-
 			message: '#^PHPDoc tag @method for method Exceedone\\Exment\\Model\\LoginSetting\:\:create\(\) return type contains generic class Exceedone\\Exment\\Database\\Eloquent\\ExtendedBuilder but does not specify its types\: TModelClass$#'
 			identifier: missingType.generics
 			count: 1
@@ -2279,12 +2087,6 @@ parameters:
 			identifier: argument.templateType
 			count: 2
 			path: vendor/exceedone/exment/src/Model/Notify.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\NotifyNavbar has PHPDoc tag @method for method withoutGlobalScopes\(\) parameter \#1 \$scopes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/NotifyNavbar.php
 
 		-
 			message: '#^PHPDoc tag @method for method Exceedone\\Exment\\Model\\NotifyNavbar\:\:take\(\) return type contains generic class Exceedone\\Exment\\Database\\Eloquent\\ExtendedBuilder but does not specify its types\: TModelClass$#'
@@ -2365,36 +2167,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Model/RelationTable.php
 
 		-
-			message: '#^Class Exceedone\\Exment\\Model\\System has PHPDoc tag @method for method backup_target\(\) return type with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/System.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\System has PHPDoc tag @method for method grid_filter_disable_flg\(\) return type with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/System.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\System has PHPDoc tag @method for method header_user_info\(\) return type with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/System.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\System has PHPDoc tag @method for method jit_rolegroups\(\) return type with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/System.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\System has PHPDoc tag @method for method system_admin_users\(\) return type with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/System.php
-
-		-
 			message: '#^PHPDoc tag @method for method Exceedone\\Exment\\Model\\Traits\\AutoSUuidTrait\:\:allRecords\(\) return type contains generic class Illuminate\\Support\\Collection but does not specify its types\: TKey, TValue$#'
 			identifier: missingType.generics
 			count: 1
@@ -2465,18 +2237,6 @@ parameters:
 			identifier: argument.templateType
 			count: 3
 			path: vendor/exceedone/exment/src/Model/WorkflowAction.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\WorkflowAuthority has PHPDoc tag @method for method insert\(\) parameter \#1 \$values with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/WorkflowAuthority.php
-
-		-
-			message: '#^Class Exceedone\\Exment\\Model\\WorkflowValueAuthority has PHPDoc tag @method for method insert\(\) parameter \#1 \$values with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Model/WorkflowValueAuthority.php
 
 		-
 			message: '#^Method Exceedone\\Exment\\Notifications\\Mail\\MailAttachment\:\:make\(\) should return Exceedone\\Exment\\Notifications\\Mail\\MailAttachment\|null but return statement is missing\.$#'
@@ -3067,12 +2827,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Services/Plugin/PluginCrud/CrudShow.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Services\\Plugin\\PluginCrudBase\:\:setForm\(\) has parameter \$options with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Services/Plugin/PluginCrudBase.php
-
-		-
 			message: '#^Parameter \#1 \$view of function view expects view\-string\|null, string given\.$#'
 			identifier: argument.type
 			count: 1
@@ -3275,12 +3029,6 @@ parameters:
 			identifier: argument.type
 			count: 2
 			path: vendor/exceedone/exment/src/Services/Workflow/WorkflowTaskService.php
-
-		-
-			message: '#^Trait Exceedone\\Exment\\Storage\\Adapter\\AdapterTrait has PHPDoc tag @method for method getMergeConfigKeys\(\) parameter \#2 \$options with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/src/Storage/Adapter/AdapterTrait.php
 
 		-
 			message: '#^Unable to resolve the template type TKey in call to function collect$#'

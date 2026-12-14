@@ -12,7 +12,7 @@ use Exceedone\Exment\Enums\LoginProviderType;
  * @property mixed $login_view_name
  * @property mixed $login_type
  * @property mixed $active_flg
- * @method static ExtendedBuilder create(array $attributes = [])
+ * @method static ExtendedBuilder create(array<mixed> $attributes = [])
  */
 class LoginSetting extends ModelBase
 {

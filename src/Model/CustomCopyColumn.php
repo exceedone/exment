@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property mixed $custom_view_id
  * @property mixed $copy_column_type
  * @method static int count($columns = '*')
- * @method static ExtendedBuilder create(array $attributes = [])
+ * @method static ExtendedBuilder create(array<mixed> $attributes = [])
  */
 class CustomCopyColumn extends ModelBase implements Interfaces\TemplateImporterInterface
 {

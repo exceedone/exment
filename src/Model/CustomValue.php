@@ -56,7 +56,7 @@ use Exceedone\Exment\Services\Dashboard\SummaryCache;
  * @property mixed $deleted_at
  * @property mixed $revisionEnabled
  * @method mixed getUserId()
- * @method static ExtendedBuilder withoutGlobalScopes(array $scopes = null)
+ * @method static ExtendedBuilder withoutGlobalScopes(array<mixed> $scopes = null)
  * @method static ExtendedBuilder where($column, $operator = null, $value = null, $boolean = 'and')
  */
 abstract class CustomValue extends ModelBase

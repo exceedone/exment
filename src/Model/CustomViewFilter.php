@@ -16,7 +16,7 @@ use Exceedone\Exment\Services\ViewFilter\ViewFilterBase;
  * @property mixed $view_filter_condition_value_text
  * @property mixed $view_filter_condition
  * @property mixed $view_group_condition
- * @method static ExtendedBuilder create(array $attributes = [])
+ * @method static ExtendedBuilder create(array<mixed> $attributes = [])
  */
 class CustomViewFilter extends ModelBase
 {

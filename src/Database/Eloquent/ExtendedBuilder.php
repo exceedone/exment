@@ -72,7 +72,7 @@ class ExtendedBuilder extends Builder
      * Paginate the given query.
      *
      * @param  int|null|\Closure  $perPage
-     * @param  array|string  $columns
+     * @param  array<mixed>|string  $columns
      * @param  string  $pageName
      * @param  int|null  $page
      * @param  \Closure|int|null  $total

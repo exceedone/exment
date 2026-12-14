@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property mixed $suuid
  * @property mixed $custom_view_id
  * @property mixed $custom_view
- * @method static ExtendedBuilder create(array $attributes = [])
+ * @method static ExtendedBuilder create(array<mixed> $attributes = [])
  */
 class CustomViewSummary extends ModelBase
 {

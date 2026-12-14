@@ -12,7 +12,7 @@ use Exceedone\Exment\Enums\ConditionType;
  * @property mixed $custom_view_id
  * @property mixed $sort
  * @property mixed $priority
- * @method static ExtendedBuilder create(array $attributes = [])
+ * @method static ExtendedBuilder create(array<mixed> $attributes = [])
  * @phpstan-consistent-constructor
  */
 class CustomViewSort extends ModelBase
