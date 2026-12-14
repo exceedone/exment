@@ -206,7 +206,7 @@ class UpgradeBlockSecurityTest extends UnitTestBase
         $causes = $this->causesOf($json);
         $this->assertSame([UpgradeBlockSecurity::CAUSE_SAML2, UpgradeBlockSecurity::CAUSE_PINNED], array_keys(UpgradeBlockSecurity::blockingCauses($causes)));
         $this->assertSame(exmtrans('security_check.item.upgrade_block.warning'), (new UpgradeBlockSecurity())->getMessage());
-        $this->assertStringEndsWith('composer update && php artisan exment:update', UpgradeBlockSecurity::FALLBACK_COMMAND);
+        $this->assertStringEndsWith('composer update -o && php artisan exment:update', UpgradeBlockSecurity::FALLBACK_COMMAND);
     }
 
     public function testTheWordsInEveryLanguage(): void
