@@ -1020,6 +1020,7 @@ return [
             'explain' => 'Los ajustes marcados se aplican desde esta página. Los ajustes del servidor (OPcache, cron, la cola...) corresponden al administrador del servidor: consulte los elementos de abajo.',
             'button' => 'Aplicar los ajustes marcados',
             'install_help' => 'Los ajustes marcados se aplican al final de la instalación. Desmarque los que no desee. También puede aplicarlos más tarde en Configuración: Sistema > Optimización.',
+            'config_cache_help' => 'Si se activa, la configuración se guarda en caché. Si después cambia .env a mano, ejecute php artisan config:clear (o config:cache). Cuando Exment escribe .env desde sus pantallas, la caché se elimina automáticamente.',
             'confirm' => 'Se aplicarán los siguientes ajustes. ¿Desea continuar? (Quedan registrados en el registro de operaciones).',
             'none_checked' => 'Marque los ajustes que desea aplicar.',
             'nothing' => 'No hay nada que configurar ahora.',
